@@ -1,0 +1,41 @@
+import { parseRecord, type SafeStorage } from './storage';
+
+export const SETTINGS_KEY = 'emberrun.settings';
+
+export interface Settings {
+  v: 1;
+  /** null = follow the OS `prefers-reduced-motion` setting. */
+  reducedMotion: boolean | null;
+  reducedFlash: boolean;
+}
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({ v: 1, reducedMotion: null, reducedFlash: false });
+
+/** Load settings; corrupt or unknown-version data falls back to defaults with a field-wise merge. */
+export function loadSettings(storage: SafeStorage): Settings {
+  const out: Settings = { ...DEFAULT_SETTINGS };
+  const rec = parseRecord(storage.get(SETTINGS_KEY));
+  if (!rec) return out;
+  if (typeof rec.reducedMotion === 'boolean' || rec.reducedMotion === null) out.reducedMotion = rec.reducedMotion;
+  if (typeof rec.reducedFlash === 'boolean') out.reducedFlash = rec.reducedFlash;
+  return out;
+}
+
+export function saveSettings(storage: SafeStorage, s: Settings): void {
+  storage.set(SETTINGS_KEY, JSON.stringify(s));
+}
+
+/** Effective reduced-motion flag: an explicit user choice beats the OS preference. */
+export function effectiveReducedMotion(s: Settings, osPrefersReduced: boolean): boolean {
+  return s.reducedMotion ?? osPrefersReduced;
+}
+
+export function osPrefersReducedMotion(): boolean {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+  } catch {
+    return false;
+  }
+}

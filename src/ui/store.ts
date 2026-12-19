@@ -1,0 +1,157 @@
+import { createStore, type SetStoreFunction } from 'solid-js/store';
+import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
+import type { RunStats } from '../sim/types';
+import type { InputMode } from '../game/input';
+import type { IconName } from './icons';
+
+export type Screen = 'title' | 'playing' | 'paused' | 'runOver';
+export type ToastKind = 'positive' | 'caution' | 'info' | 'objective';
+
+export interface ToastItem {
+  id: number;
+  /** Event family, e.g. `followerJoined` (exposed as `data-kind` for tests). */
+  type: string;
+  kind: ToastKind;
+  icon: IconName;
+  text: string;
+}
+
+export interface HintItem {
+  id: string;
+  text: string;
+}
+
+export interface HudState {
+  distance: number;
+  score: number;
+  heat: number;
+  stamina: number;
+  smoky: boolean;
+  following: number;
+  saved: number;
+  carrying: boolean;
+  emberLife: number;
+  emberInReach: boolean;
+  soaked: boolean;
+  soakT: number;
+  wind: number;
+  fireGap: number;
+  nextRefuge: number | null;
+  /** Increments every time a dash is refused for low stamina (drives the meter pulse). */
+  staminaPulse: number;
+  scorePop: { id: number; points: number } | null;
+}
+
+export interface RunOverState {
+  stats: RunStats;
+  newBest: boolean;
+}
+
+export interface AppState {
+  screen: Screen;
+  autoPaused: boolean;
+  titleSettingsOpen: boolean;
+  input: InputMode;
+  touch: boolean;
+  reducedMotion: boolean;
+  /** The stored user choice (null = follow the OS). */
+  reducedMotionSetting: boolean | null;
+  reducedFlash: boolean;
+  settingsNote: string | null;
+  storageOk: boolean;
+  bestScore: number;
+  bestDistance: number;
+  objectives: Record<ObjectiveId, boolean>;
+  firstLaunch: boolean;
+  hud: HudState;
+  toasts: ToastItem[];
+  hint: HintItem | null;
+  announcement: { id: number; text: string };
+  runOver: RunOverState | null;
+  error: 'webgl' | 'generic' | null;
+  rotate: boolean;
+  debug: string | null;
+}
+
+export function emptyHud(): HudState {
+  return {
+    distance: 0,
+    score: 0,
+    heat: 0,
+    stamina: 1,
+    smoky: false,
+    following: 0,
+    saved: 0,
+    carrying: false,
+    emberLife: 0,
+    emberInReach: false,
+    soaked: false,
+    soakT: 0,
+    wind: 2.5,
+    fireGap: 25,
+    nextRefuge: null,
+    staminaPulse: 0,
+    scorePop: null,
+  };
+}
+
+export function noObjectives(): Record<ObjectiveId, boolean> {
+  const o = {} as Record<ObjectiveId, boolean>;
+  for (const d of LEVEL_1_OBJECTIVES) o[d.id] = false;
+  return o;
+}
+
+export function initialAppState(overrides: Partial<AppState> = {}): AppState {
+  return {
+    screen: 'title',
+    autoPaused: false,
+    titleSettingsOpen: false,
+    input: 'kbd',
+    touch: false,
+    reducedMotion: false,
+    reducedMotionSetting: null,
+    reducedFlash: false,
+    settingsNote: null,
+    storageOk: true,
+    bestScore: 0,
+    bestDistance: 0,
+    objectives: noObjectives(),
+    firstLaunch: true,
+    hud: emptyHud(),
+    toasts: [],
+    hint: null,
+    announcement: { id: 0, text: '' },
+    runOver: null,
+    error: null,
+    rotate: false,
+    debug: null,
+    ...overrides,
+  };
+}
+
+export type AppStore = [AppState, SetStoreFunction<AppState>];
+
+export function createAppStore(overrides: Partial<AppState> = {}): AppStore {
+  return createStore<AppState>(initialAppState(overrides));
+}
+
+/** Everything the UI can ask the game to do. The UI never touches the sim or Pixi directly. */
+export interface GameActions {
+  play(): void;
+  pause(): void;
+  resume(): void;
+  restart(): void;
+  quitToTitle(): void;
+  runAgain(): void;
+  openTitleSettings(open: boolean): void;
+  setReducedMotion(v: boolean): void;
+  setReducedFlash(v: boolean): void;
+  retryRenderer(): void;
+  attachStage(el: HTMLElement): void;
+  /** Keys held right now (run-over lockout ignores them). */
+  heldKeys(): ReadonlySet<string>;
+  touchBrake(pointerId: number, down: boolean): void;
+  touchPress(button: 'dash' | 'ember'): void;
+  stagePointer(pointerId: number, down: boolean, mode: InputMode): void;
+  markTouch(): void;
+}

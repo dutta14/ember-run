@@ -1,0 +1,241 @@
+/**
+ * Every user-facing string in Ember Run (M1). Keys match the copy doc exactly.
+ * Arrays are variants (see `pickVariant`); `.sr` keys are screen-reader text;
+ * `_one` keys are singular forms (see `plural`).
+ */
+export const COPY = {
+  // Title
+  'title.name': 'Ember Run',
+  'title.tagline': 'Outrun the fire. Bring them home.',
+  'title.play': 'Play',
+  'title.settings': 'Settings',
+  'title.howTo': 'How to play',
+  'title.best': 'Best: {score}',
+  'title.bestDistance': 'Farthest: {n} m',
+  'title.objectivesHeading': 'Level 1',
+  'title.levelComplete': 'Level 1 complete',
+  'title.levelCompleteSub': 'All three done. Run on for a new best.',
+  'title.storageWarning': "Progress can't be saved in this browser. You can still play.",
+  'title.controls.kbd': '→ push · ← brake · Space jump (hold to leap) · Shift dash · E ember · Esc pause',
+  'title.controls.touch': 'Tap to jump · hold to leap · Dash · Ember · Brake · ‖ pause',
+  'title.controls.kbd.sr':
+    'Right arrow to push, left arrow to brake, Space to jump, hold to leap, Shift to dash, E for ember, Escape to pause.',
+  'title.controls.touch.sr': 'Tap anywhere to jump, hold to leap. Buttons for Dash, Ember and Brake. Pause is top right.',
+  'title.howToHeading': 'How to play',
+  'title.howTo.1': 'Run ahead of the fire. Jump, leap and dash to keep your lead.',
+  'title.howTo.2': 'Run past rabbits to gather them. Stop in a stream to shelter them.',
+  'title.howTo.3': 'Drop an ember just before the stream. The burned gap keeps them safe.',
+  'title.best.empty': 'No best score yet',
+
+  // HUD
+  'hud.distance': '{n} m',
+  'hud.score': '{n}',
+  'hud.following': 'Following {n}',
+  'hud.saved': 'Saved {n}',
+  'hud.heat': 'Heat',
+  'hud.stamina': 'Stamina',
+  'hud.ember': 'Ember',
+  'hud.soaked': 'Soaked',
+  'hud.nextRefuge': 'Stream {n} m',
+  'hud.wind': 'Wind {n}',
+  'hud.pause': 'Pause',
+  'touch.dash': 'Dash',
+  'touch.ember': 'Ember',
+  'touch.brake': 'Brake',
+  'hud.distance.sr': '{n} metres',
+  'hud.score.sr': 'Score {n}',
+  'hud.following.sr': '{n} rabbits following',
+  'hud.following.sr_one': '1 rabbit following',
+  'hud.saved.sr': '{n} rabbits saved',
+  'hud.saved.sr_one': '1 rabbit saved',
+  'hud.nextRefuge.sr': 'Next stream in {n} metres',
+  'hud.wind.sr': 'Wind {n} metres per second, at your back',
+  'hud.fireGap': 'Fire {n} m behind',
+  'hud.fireGap.sr': 'Fire {n} metres behind',
+  'hud.heat.valuetext': 'Heat {pct} percent',
+  'hud.heat.valuetextWarn': 'Heat {pct} percent. Too hot',
+  'hud.heat.valuetextSoaked': 'Heat {pct} percent. Soaked, heat-proof',
+  'hud.stamina.valuetext': 'Stamina {pct} percent',
+  'hud.stamina.valuetextLow': 'Stamina {pct} percent. Too low to dash',
+  'hud.stamina.valuetextSmoke': 'Stamina {pct} percent. Smoke is slowing recovery',
+  'hud.ember.valuetext': 'Ember, {secs} seconds left',
+  'hud.ember.valuetextFading': 'Ember fading, {secs} seconds left',
+  'hud.heat.tip': 'Rises near flames. Cool off in water or open ground.',
+  'hud.stamina.tip': 'Dashing uses stamina. Smoke slows recovery.',
+  'hud.ember.tip': 'Drop it on fuel before it fades.',
+  'hud.soaked.tip': "Flames can't add heat while you're soaked.",
+  'world.refuge.idle': '',
+  'world.refuge.sheltering': '{n}',
+  'world.refuge.banked': '{n}',
+  'world.refuge.failed': '',
+
+  // In-run events
+  'toast.followerJoined': ['A rabbit joined you', 'Another rabbit in line', 'A rabbit falls in behind', 'One more follows you'],
+  'toast.followersJoined': '{n} rabbits joined you',
+  'toast.lineFull': 'Your line is full',
+  'toast.lineFull.sr': 'Your line is full. 6 is the most',
+  'toast.scattered': ['A rabbit ran off', 'A rabbit scattered', 'A rabbit bolted for cover'],
+  'toast.scatteredMany': '{n} rabbits ran off',
+  'toast.sheltered_one': '1 sheltering in the stream',
+  'toast.sheltered': '{n} sheltering in the stream',
+  'toast.banked_one': ['1 safe. The fire passed.', '1 safe. The stream held.'],
+  'toast.banked': ['{n} safe. The fire passed.', '{n} safe. The stream held.', '{n} safe and sound.'],
+  'toast.bankedProtected_one': '1 safe. Your backburn held.',
+  'toast.bankedProtected': '{n} safe. Your backburn held.',
+  'toast.failed': ['Too hot. They fled downstream.', 'Too hot. They ran for cover.'],
+  'toast.emberPicked': ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'],
+  'toast.emberPicked.sr': 'Ember in mouth. 14 seconds',
+  'toast.emberDropped': ['Backburn lit', 'Backburn lit. Clear the way.', 'Burn line started'],
+  'toast.nothingToBurn': 'Nothing to burn here',
+  'toast.nothingToBurn.sr': 'Nothing to burn here. Still carrying',
+  'toast.noEmber': 'No ember in reach',
+  'toast.emberFading': 'Ember fading',
+  'toast.emberOutExpired': 'Your ember went out',
+  'toast.emberOutWater': 'The water put out your ember',
+  'toast.soaked': ['Soaked. Heat-proof for now.', "Soaked. Flames can't touch you."],
+  'toast.soaked.sr': 'Soaked. Heat-proof for a moment',
+  'toast.closeCall': ['Close call +50', 'Just made it +50', 'Cooled off in time +50'],
+  'toast.closeCall.sr': 'Close call. 50 points',
+  'toast.tooHot': ['Too hot. Find water or space.', 'Too hot. Get clear of flames.'],
+  'toast.lowStamina': 'Not enough stamina to dash',
+  'toast.objective': 'Objective complete: {name}',
+  'announce.runOver': 'The heat turned you back. Score {score}. {n} metres. {saved} saved.',
+  'announce.runOverBest': 'The heat turned you back. New best: {score}. {n} metres. {saved} saved.',
+
+  // Hints
+  'hint.jump.kbd': 'Space to jump. Hold it to leap further.',
+  'hint.jump.touch': 'Tap to jump. Hold to leap further.',
+  'hint.dash.kbd': 'Shift to dash ahead. It uses stamina.',
+  'hint.dash.touch': 'Dash bursts you ahead. It uses stamina.',
+  'hint.recruit': 'Run past rabbits to bring them along',
+  'hint.emberDrift': 'Glowing drift ahead. Embers can be carried.',
+  'hint.grabEmber.kbd': 'Near the flames? Press E to grab an ember.',
+  'hint.grabEmber.touch': 'Near the flames? Tap Ember to grab one.',
+  'hint.refugeAhead': "Stream ahead. It's a safe place for rabbits.",
+  'hint.backburn.kbd': 'Press E just before the stream to backburn',
+  'hint.backburn.touch': 'Tap Ember just before the stream to backburn',
+  'hint.emberNearWater': 'Water puts embers out. Drop it before the stream.',
+  'hint.shelter': 'Stop in the stream to shelter your rabbits',
+  'hint.waitPass': "They're safe once the fire passes them",
+  'hint.followersDanger': 'Your rabbits are too close to the flames. Move on.',
+
+  // Pause & settings
+  'pause.heading': 'Paused',
+  'pause.autoSub': 'Paused while you were away.',
+  'pause.resume': 'Resume',
+  'pause.restart': 'Restart',
+  'pause.settings': 'Settings',
+  'pause.quit': 'Quit to title',
+  'pause.quitNote': 'Best scores count only when a run ends.',
+  'settings.heading': 'Settings',
+  'settings.reducedMotion': 'Reduced motion',
+  'settings.reducedMotion.desc': 'Steadier camera, fewer particles and gentler transitions.',
+  'settings.reducedFlash': 'Reduced flashing',
+  'settings.reducedFlash.desc': 'A steady fire glow with no flicker or flashing light.',
+  'settings.osDefault': 'Matches your system setting until you change it.',
+  'settings.saved': 'Saved',
+  'settings.savedSession': 'Applied for this visit',
+  'settings.back': 'Back',
+
+  // Run over
+  'runOver.heading.newBest': 'New best. Time to rest',
+  'runOver.heading.savedMany': '{n} rabbits safe. Well run',
+  'runOver.heading.savedSome': 'They made it. You did too',
+  'runOver.heading.heat': 'The heat turned you back',
+  'runOver.sub': 'The fox slipped away to rest.',
+  'runOver.sub.savedMany': "The fox slipped away to rest. They're safe because of you.",
+  'runOver.sub.savedSome': 'The fox slipped away to rest. Every one counts.',
+  'runOver.sub.savedNone': 'The fox slipped away to rest. Next run, lead one to a stream.',
+  'runOver.sub.sheltering': 'Some were still sheltering. Rabbits count once the fire has passed them.',
+  'runOver.score': 'Score',
+  'runOver.distance': 'Distance',
+  'runOver.saved': 'Rabbits saved',
+  'runOver.lost': 'Ran off',
+  'runOver.protected': 'Refuges protected',
+  'runOver.sheltering': 'Still sheltering',
+  'runOver.newBest': 'New best!',
+  'runOver.again': 'Run again',
+  'runOver.title': 'Title',
+  'runOver.objectivesHeading': 'Level 1',
+
+  // Objectives
+  'obj.save3InRun': 'Save 3 rabbits in one run',
+  'obj.save3InRun.desc': 'Get 3 rabbits to safety in a single run. They count once the fire passes them.',
+  'obj.backburnRefuge': 'Protect a refuge with a backburn',
+  'obj.backburnRefuge.desc': 'Burn the ground just before a stream, then shelter rabbits there until the fire passes.',
+  'obj.reach800': 'Run 800 m',
+  'obj.reach800.desc': 'Stay ahead of the fire for 800 metres.',
+  'obj.state.done': 'Done',
+  'obj.state.todo': 'Not yet',
+  'obj.state.new': 'Just now',
+  'obj.item.sr': '{name}: {state}',
+
+  // Errors & device states
+  'error.webgl.heading': "The forest can't be drawn here",
+  'error.webgl.body': 'Ember Run needs WebGL. Turn on hardware acceleration or try another browser.',
+  'error.webgl.retry': 'Try again',
+  'error.generic.heading': 'Something went wrong',
+  'error.generic.body': 'Reload the page to start a fresh run. Your saved progress is safe.',
+  'error.generic.reload': 'Reload',
+  'rotate.heading': 'Turn your phone sideways',
+  'rotate.body': 'Ember Run plays in landscape. Your run is paused and waiting.',
+  'rotate.bodyTitle': 'Ember Run plays in landscape.',
+
+  // Meta
+  'meta.title': 'Ember Run: outrun the wildfire',
+  'meta.description':
+    'Race ahead of a wildfire as a fox, lead rabbits to safety and burn firebreaks to protect them. A calm, hopeful browser runner.',
+  'meta.ogTitle': 'Ember Run: lead them out of the fire',
+  'meta.ogDescription':
+    'A fox, a wildfire and the rabbits who follow. Lead them to the stream and keep it safe. Play free in your browser.',
+  'meta.readmeIntro':
+    "Ember Run is a calm, side-scrolling browser runner. You're a fox racing ahead of a wildfire, gathering rabbits along the way and leading them to the safety of a stream. Carry embers to burn firebreaks behind each refuge so they're still there when the fire passes.",
+
+  // UI-only additions not in the copy doc (accessible names for structural regions)
+  'a11y.stage': 'Ember Run',
+  'a11y.hud': 'Run status',
+  'a11y.escPauses': 'Escape pauses.',
+  'a11y.comfort': 'Comfort settings',
+  'a11y.newThisRun': 'new this run',
+} as const;
+
+type Copy = typeof COPY;
+export type CopyKey = keyof Copy;
+export type TextKey = { [K in CopyKey]: Copy[K] extends string ? K : never }[CopyKey];
+export type VariantKey = { [K in CopyKey]: Copy[K] extends readonly string[] ? K : never }[CopyKey];
+
+export type FmtVars = Readonly<Record<string, string | number>>;
+
+/** Replace `{name}` placeholders. Unknown placeholders are left untouched. */
+export function fmt(template: string, vars: FmtVars = {}): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => {
+    const v = vars[k];
+    return v === undefined ? m : String(v);
+  });
+}
+
+/** Look up a single-string key and interpolate. */
+export function t(key: TextKey, vars?: FmtVars): string {
+  return fmt(COPY[key], vars);
+}
+
+/** Use the `_one` form when n === 1 and it exists. */
+export function plural(key: TextKey, n: number, vars?: FmtVars): string {
+  const one = `${key}_one` as CopyKey;
+  const raw = n === 1 && one in COPY ? COPY[one] : COPY[key];
+  const s = typeof raw === 'string' ? raw : (raw[0] ?? '');
+  return fmt(s, { n, ...vars });
+}
+
+/** Pick a variant index at random but never repeat `lastIndex`. */
+export function pickVariantIndex(count: number, lastIndex: number, rand: () => number = Math.random): number {
+  if (count <= 1) return 0;
+  let i = Math.floor(rand() * (count - 1));
+  if (i >= lastIndex && lastIndex >= 0) i++;
+  return Math.min(i, count - 1);
+}
+
+/** Thousands-separated integer, e.g. 1,240. */
+export function formatInt(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}

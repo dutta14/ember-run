@@ -1,0 +1,257 @@
+/**
+ * Every tunable number in Ember Run lives here. `sim/` reads only this file
+ * (plus other `sim/` modules), so tuning never touches logic.
+ */
+
+export const SIM = {
+  /** Fixed simulation step (s). */
+  DT: 1 / 60,
+  /** Max sim steps per rendered frame; slow frames slow the game rather than skipping physics. */
+  MAX_STEPS_PER_FRAME: 5,
+} as const;
+
+export const LAYER = { GROUND: 0, SHRUB: 1, CANOPY: 2 } as const;
+export type Layer = (typeof LAYER)[keyof typeof LAYER];
+export const LAYERS = 3;
+
+export const WORLD = {
+  /** Leftmost generated column (m). The starting fire sits at x ∈ [-20, -5]. */
+  MIN_X: -60,
+  FOX_START_X: 20,
+  /** Terrain is generated at least this far ahead of the fox. */
+  GENERATE_AHEAD: 140,
+  /** Fire is simulated from (fox.x - BEHIND) unless the front or a refuge needs more. */
+  ACTIVE_BEHIND: 120,
+  ACTIVE_AHEAD: 90,
+  ACTIVE_FRONT_MARGIN: 30,
+  ACTIVE_REFUGE_MARGIN: 40,
+  START_FIRE_FROM: -20,
+  START_FIRE_TO: -5,
+} as const;
+
+export const TERRAIN = {
+  CHUNK: 256,
+  HILL_AMP: 6,
+  HILL_WAVELENGTH: 80,
+  HILL_OCTAVES: 3,
+  BUMP_AMP: 0.6,
+  BUMP_WAVELENGTH: 7,
+  /** x ∈ [MIN_X, FLAT_END] is flat; heights blend in over FLAT_BLEND metres after it. */
+  FLAT_END: 40,
+  FLAT_BLEND: 40,
+  FIRST_STREAM_X: 180,
+  STREAM_GAP_MIN: 220,
+  STREAM_GAP_MAX: 380,
+  STREAM_W_MIN: 5,
+  STREAM_W_MAX: 8,
+  /** Stream bed sits this far below the lower bank. */
+  STREAM_DIP: 1.2,
+  /** Water surface height above the stream bed. */
+  WATER_DEPTH: 0.55,
+  TREE_GAP_MIN: 3,
+  TREE_GAP_MAX: 9,
+  BANK_ZONE: 12,
+  BANK_TREE_GAP_MIN: 2,
+  BANK_TREE_GAP_MAX: 4,
+  TREE_H_MIN: 5,
+  TREE_H_MAX: 11,
+  CANOPY_MIN: 0.6,
+  CANOPY_MAX: 1.0,
+  SHRUB_CHANCE: 0.35,
+  SHRUB_MIN: 0.2,
+  SHRUB_MAX: 0.8,
+  GRASS_MIN: 0.4,
+  GRASS_MAX: 0.7,
+  MOISTURE_MIN: 0.08,
+  MOISTURE_MAX: 0.3,
+  /** Columns this close to water are a little damper (riparian strip). */
+  RIPARIAN_ZONE: 3,
+  RIPARIAN_MOISTURE: 0.45,
+  FIRST_RABBIT_X: 70,
+  RABBIT_GAP_MIN: 120,
+  RABBIT_GAP_MAX: 200,
+  /** Dense stand behind the start so the opening fire is a proper crown fire. */
+  START_STAND_TO: 0,
+} as const;
+
+export const FIRE = {
+  /** Fuel consumed per second, per layer (fuel is 0..1). */
+  BURN_RATE: [0.26, 0.2, 0.16] as readonly number[],
+  /** Heat emitted per second per unit of (spread weight × initial fuel). */
+  EMIT: 5.2,
+  /** Per-layer spread weight (canopy hottest). */
+  SPREAD_WEIGHT: [1.0, 1.15, 1.45] as readonly number[],
+  /** Per-layer exposure weight used for heat on actors and refuges. */
+  INTENSITY_WEIGHT: [0.5, 0.8, 1.2] as readonly number[],
+  /** Lateral falloff for neighbours 1, 2 and 3 columns away (gap of 3 stops spread). */
+  FALLOFF: [1.0, 0.42, 0.16] as readonly number[],
+  WIND_BIAS: 0.34,
+  UPWIND_MIN: 0.15,
+  SLOPE_FACTOR: 1.6,
+  SLOPE_MIN: 0.35,
+  UP_ONE: 1.6,
+  UP_TWO: 1.1,
+  DOWN: 0.2,
+  IGNITION_HEAT: 1.0,
+  /** Heat decays by this rate per second (exponential). */
+  HEAT_DECAY: 1.6,
+  /** Crown spotting: chance per second per burning canopy cell = SPOT_RATE × intensity × wind/2.5. */
+  SPOT_RATE: 0.05,
+  SPOT_MIN: 15,
+  SPOT_MAX: 45,
+  /** Spot fires land at least this far behind the fox: pressure from behind, never an unpassable wall ahead. */
+  SPOT_BEHIND_FOX: 12,
+  /** Backburns (ember-lit fire and anything they ignite) are lower intensity and never spot. */
+  BACKBURN_SPREAD: 0.85,
+  BACKBURN_INTENSITY: 0.2,
+  /** Flames lean downwind: sources upwind of a point radiate more onto it. */
+  EXPOSURE_LEAN: 0.35,
+} as const;
+
+export const FOX = {
+  RUN_SPEED: 7.5,
+  PUSH: 2,
+  WALK_BACK: -3,
+  ACCEL: 10,
+  BRAKE: 16,
+  AIR_CONTROL: 0.35,
+  UPHILL_SLOW: 0.35,
+  DOWNHILL_FAST: 0.3,
+  MAX_SLOPE: 0.5,
+  JUMP_VY: 9,
+  GRAVITY: 30,
+  JUMP_HOLD_MAX: 0.25,
+  JUMP_HOLD_GRAVITY: 0.4,
+  COYOTE: 0.1,
+  JUMP_BUFFER: 0.1,
+  DASH_BOOST: 6,
+  DASH_TIME: 0.35,
+  DASH_COST: 0.3,
+  STAMINA_REGEN: 0.15,
+  SMOKE_REGEN_MULT: 0.3,
+  SMOKE_RADIUS: 14,
+  SMOKE_EXPOSURE: 0.18,
+  HEAT_RADIUS: 6,
+  HEAT_GAIN: 0.32,
+  /** Extra heat per second per unit of column intensity when standing in flames. */
+  IN_FIRE_HEAT: 0.45,
+  HEAT_COOL: 0.12,
+  COOL_EXPOSURE: 0.12,
+  SOAK_TIME: 3,
+  CLOSE_CALL_HIGH: 0.85,
+  CLOSE_CALL_LOW: 0.5,
+  HEAT_WARN: 0.75,
+  /** Water surface tolerance for "in the water". */
+  WADE_TOLERANCE: 0.15,
+} as const;
+
+export const EMBER = {
+  LIFE: 14,
+  FADING_AT: 3,
+  PICKUP_RADIUS: 2.5,
+  DRIFT_TOUCH: 0.9,
+  DRIFT_FALL: 0.8,
+  DRIFT_START_HEIGHT: 4.5,
+  DRIFT_SMOLDER: 9,
+  DRIFT_EVERY_MIN: 6,
+  DRIFT_EVERY_MAX: 10,
+  DRIFT_AHEAD_MIN: 25,
+  DRIFT_AHEAD_MAX: 45,
+  NO_EMBER_TOAST_EVERY: 2,
+  MAX_DRIFTS: 6,
+} as const;
+
+export const FOLLOWER = {
+  MAX_LINE: 6,
+  RECRUIT_RADIUS: 3,
+  CRUMB_SECONDS: 6,
+  DELAY_PER_SLOT: 0.32,
+  MAX_SPEED: 14,
+  SCARE_INTENSITY: 0.55,
+  SCARE_EXPOSURE: 0.9,
+  SCARE_RADIUS: 4,
+  SCARE_TIME: 0.6,
+  SPAWN_HINT_RADIUS: 15,
+} as const;
+
+export const REFUGE = {
+  SAFE_RADIUS: 10,
+  /** Exposure is sampled this far into the water from the near bank, where rabbits huddle. */
+  EXPOSURE_INSET: 1,
+  FAIL_EXPOSURE: 0.22,
+  FAIL_TIME: 0.6,
+  APPROACH: 40,
+  CLEAR_TIME: 1.0,
+  SAFETY_VALVE: 90,
+  PROTECT_RANGE: 30,
+} as const;
+
+export const DIRECTOR = {
+  WIND_START: 2.5,
+  WIND_PER_M: 0.5 / 500,
+  WIND_MAX: 6,
+  /** Moisture multiplier falls with distance (fuel dries out), floored. */
+  DRYNESS_PER_M: 1 / 4000,
+  DRYNESS_MIN: 0.4,
+  SPOT_ESCALATION_PER_M: 1 / 1500,
+  /** Crown spotting fades in over the first metres so the opening is fair. */
+  SPOT_RAMP_M: 250,
+  RUBBER_BAND_GAP: 85,
+  RUBBER_BAND_BEHIND: 60,
+  RUBBER_BAND_IDLE: 6,
+  RUBBER_BAND_COOLDOWN: 2,
+  REIGNITE_AFTER: 3,
+  REIGNITE_AHEAD: 20,
+  FUEL_SEARCH: 30,
+} as const;
+
+export const SCORE = {
+  RABBIT_BASE: 100,
+  RABBIT_PER_M: 1 / 1000,
+  PROTECTED_BONUS: 250,
+  CLOSE_CALL: 50,
+} as const;
+
+export type ObjectiveId = 'save3InRun' | 'backburnRefuge' | 'reach800';
+
+export interface ObjectiveDef {
+  readonly id: ObjectiveId;
+  readonly kind: 'savedInRun' | 'protectedRefuges' | 'distance';
+  readonly target: number;
+}
+
+export const LEVEL_1_OBJECTIVES: readonly ObjectiveDef[] = [
+  { id: 'save3InRun', kind: 'savedInRun', target: 3 },
+  { id: 'backburnRefuge', kind: 'protectedRefuges', target: 1 },
+  { id: 'reach800', kind: 'distance', target: 800 },
+];
+
+export const RENDER = {
+  BASE_PX_PER_M: 24,
+  BASE_VIEW_H: 720,
+  SCALE_MIN: 0.6,
+  SCALE_MAX: 1.5,
+  ACTOR_SCALE: 1.6,
+  ACTOR_SCALE_SMALL: 1.9,
+  SMALL_VIEW_H: 480,
+  GROUND_BASELINE: 0.72,
+  FOX_ANCHOR: 0.35,
+  FOX_ANCHOR_NARROW: 0.3,
+  NARROW_ASPECT: 1.4,
+  NEARNESS_RANGE: 90,
+  NEARNESS_TAU: 0.6,
+  MAX_DPR: 2,
+} as const;
+
+export const UI = {
+  STORE_HZ: 20,
+  TOAST_MS: 2400,
+  OBJECTIVE_TOAST_MS: 3500,
+  MAX_TOASTS: 2,
+  MERGE_WINDOW_MS: 1500,
+  ANNOUNCE_GAP_MS: 1500,
+  HINT_MS: 4000,
+  RUN_OVER_DELAY_MS: 600,
+  RUN_OVER_LOCKOUT_MS: 600,
+  DASH_HINT_DELAY_S: 4,
+} as const;

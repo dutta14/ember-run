@@ -1,0 +1,163 @@
+import { LAYER } from '../config';
+import { CELL_BURNING, CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD } from './fire';
+import { createRng } from './rng';
+import { flatTerrain, setColumn } from './testHelpers';
+import { Terrain } from './terrain';
+
+function run(fire: FireGrid, seconds: number, wind = 2.5, seed = 1, spotScale = 0): void {
+  const rng = createRng(seed);
+  for (let i = 0; i < seconds * 60; i++) fire.step(1 / 60, wind, 1, rng, spotScale);
+}
+
+function grid(t: Terrain): FireGrid {
+  const f = new FireGrid(t);
+  f.setWindow(-60, 380);
+  return f;
+}
+
+function touched(f: FireGrid, col: number): boolean {
+  return f.cellState(col, LAYER.GROUND) !== CELL_UNBURNED;
+}
+
+describe('FireGrid', () => {
+  it('spreads through continuous grass downwind', () => {
+    const f = grid(flatTerrain());
+    f.ignite(40, LAYER.GROUND);
+    run(f, 10);
+    expect(touched(f, 70)).toBe(true);
+  });
+
+  it('stops at a fuel gap three columns wide', () => {
+    const t = flatTerrain();
+    for (const c of [50, 51, 52]) setColumn(t, c, { ground: 0 });
+    const f = grid(t);
+    f.ignite(40, LAYER.GROUND);
+    run(f, 20);
+    expect(touched(f, 49)).toBe(true);
+    expect(touched(f, 53)).toBe(false);
+  });
+
+  it('never crosses water', () => {
+    const t = flatTerrain();
+    for (let c = 60; c < 65; c++) setColumn(t, c, { ground: 0, water: true });
+    const f = grid(t);
+    f.ignite(40, LAYER.GROUND);
+    run(f, 20);
+    expect(touched(f, 59)).toBe(true);
+    expect(touched(f, 65)).toBe(false);
+  });
+
+  it('runs further downwind than upwind', () => {
+    const f = grid(flatTerrain());
+    f.ignite(150, LAYER.GROUND);
+    run(f, 4);
+    let right = 0;
+    let left = 0;
+    while (touched(f, 151 + right)) right++;
+    while (touched(f, 149 - left)) left++;
+    expect(right).toBeGreaterThan(left * 2);
+  });
+
+  it('climbs uphill faster than it crosses flat ground', () => {
+    const flat = flatTerrain();
+    const hill = flatTerrain();
+    for (let c = 101; c < 300; c++) setColumn(hill, c, { height: (c - 100) * 0.3 });
+    const timeTo = (t: Terrain): number => {
+      const f = grid(t);
+      f.ignite(100, LAYER.GROUND);
+      const rng = createRng(1);
+      for (let i = 0; i < 60 * 60; i++) {
+        f.step(1 / 60, 2.5, 1, rng, 0);
+        if (touched(f, 140)) return i;
+      }
+      return Infinity;
+    };
+    expect(timeTo(hill)).toBeLessThan(timeTo(flat));
+  });
+
+  it('climbs from the ground layer into the canopy', () => {
+    const t = flatTerrain();
+    setColumn(t, 80, { shrub: 0.6, canopy: 0.9 });
+    const f = grid(t);
+    f.ignite(80, LAYER.GROUND);
+    run(f, 3);
+    expect(f.cellState(80, LAYER.CANOPY)).not.toBe(CELL_UNBURNED);
+  });
+
+  it('burns ember-lit fire at a much lower intensity than wildfire', () => {
+    const f = grid(flatTerrain());
+    f.ignite(40, LAYER.GROUND, KIND_WILD);
+    f.ignite(80, LAYER.GROUND, KIND_BACKBURN);
+    expect(f.cellKind(80, LAYER.GROUND)).toBe(KIND_BACKBURN);
+    expect(f.layerIntensity(80, LAYER.GROUND)).toBeLessThan(f.layerIntensity(40, LAYER.GROUND) * 0.5);
+  });
+
+  it('reports more exposure close to flames than far from them', () => {
+    const f = grid(flatTerrain());
+    f.ignite(100, LAYER.GROUND);
+    run(f, 0.1);
+    expect(f.exposureAt(101, 10)).toBeGreaterThan(f.exposureAt(108, 10));
+  });
+
+  it('throws crown spot fires deterministically, downwind and never into water', () => {
+    const make = (): FireGrid => {
+      const t = flatTerrain(3, 500);
+      for (let c = 0; c < 400; c++) setColumn(t, c, { canopy: 0.9, shrub: 0.5 });
+      for (let c = 140; c < 148; c++) setColumn(t, c, { ground: 0, shrub: 0, canopy: 0, water: true });
+      const f = new FireGrid(t);
+      f.setWindow(-60, 480);
+      for (let c = 0; c < 10; c++) {
+        f.ignite(c, LAYER.GROUND);
+        f.ignite(c, LAYER.CANOPY);
+      }
+      return f;
+    };
+    const collect = (f: FireGrid): number[] => {
+      const rng = createRng(77);
+      const out: number[] = [];
+      for (let i = 0; i < 60 * 25; i++) {
+        f.step(1 / 60, 5, 1, rng, 4);
+        for (const s of f.spots) {
+          expect(s.toX).toBeGreaterThan(s.fromX);
+          out.push(s.toX);
+        }
+      }
+      return out;
+    };
+    const a = collect(make());
+    const b = collect(make());
+    expect(a.length).toBeGreaterThan(0);
+    expect(a).toEqual(b);
+    for (const x of a) expect(x < 140 || x >= 148).toBe(true);
+  });
+
+  it('never lands spot fires right of the spot ceiling', () => {
+    const t = flatTerrain(3, 500);
+    for (let c = 0; c < 400; c++) setColumn(t, c, { canopy: 0.9 });
+    const f = new FireGrid(t);
+    f.setWindow(-60, 480);
+    f.spotCeil = 60;
+    for (let c = 0; c < 10; c++) f.ignite(c, LAYER.CANOPY);
+    const rng = createRng(5);
+    for (let i = 0; i < 60 * 15; i++) {
+      f.step(1 / 60, 5, 1, rng, 4);
+      for (const s of f.spots) expect(s.toX).toBeLessThanOrEqual(61);
+    }
+  });
+
+  it('retires burning cells that fall behind the active window as burnt', () => {
+    const f = grid(flatTerrain());
+    f.ignite(10, LAYER.GROUND);
+    expect(f.cellState(10, LAYER.GROUND)).toBe(CELL_BURNING);
+    f.setWindow(50, 200);
+    expect(f.cellState(10, LAYER.GROUND)).not.toBe(CELL_BURNING);
+    expect(f.isBurning(10)).toBe(false);
+  });
+
+  it('finds the nearest unburned fuel to the left, skipping water', () => {
+    const t = flatTerrain();
+    setColumn(t, 30, { water: true, ground: 0 });
+    const f = grid(t);
+    expect(f.nearestFuelLeft(30, 5)).toBe(29);
+  });
+});

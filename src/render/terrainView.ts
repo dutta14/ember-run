@@ -1,0 +1,273 @@
+import { Container, Graphics } from 'pixi.js';
+import { LAYER } from '../config';
+import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../sim/fire';
+import { hash01 } from '../sim/rng';
+import type { Terrain } from '../sim/terrain';
+import type { Camera } from './camera';
+import { FIXED, mix, type Atmosphere } from './palette';
+
+export interface ViewFlags {
+  reducedMotion: boolean;
+  reducedFlash: boolean;
+}
+
+const enum Ground {
+  Fuel = 0,
+  Ash = 1,
+  Bed = 2,
+}
+
+/**
+ * Ground, water, shrubs and pines. Rebuilt every frame for visible columns only
+ * (about 60–120 columns), which keeps burn/ash transitions exact.
+ */
+export class TerrainView {
+  readonly view = new Container();
+  private readonly water = new Graphics();
+  private readonly trees = new Graphics();
+  private readonly ground = new Graphics();
+  private readonly detail = new Graphics();
+
+  constructor() {
+    this.view.addChild(this.water, this.trees, this.ground, this.detail);
+  }
+
+  private groundKind(terrain: Terrain, fire: FireGrid | null, c: number): Ground {
+    if (terrain.isWater(c)) return Ground.Bed;
+    if (fire && fire.cellState(c, LAYER.GROUND) === CELL_BURNT) return Ground.Ash;
+    return Ground.Fuel;
+  }
+
+  draw(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, time: number, wind: number, flags: ViewFlags): void {
+    const c0 = Math.floor(cam.left) - 2;
+    const c1 = Math.min(Math.ceil(cam.right) + 2, terrain.generatedTo - 1);
+    const bottom = cam.h + 40;
+    const sway = flags.reducedMotion ? 0 : 1;
+    this.drawWater(cam, terrain, atm, time, flags, c0, c1);
+    this.drawTrees(cam, terrain, fire, atm, time, wind * sway, c0, c1);
+
+    // Ground body: one continuous polygon with darker strata below, so state changes
+    // never cut vertical seams through the whole screen.
+    const g = this.ground;
+    g.clear();
+    const edge = (depth: number): number[] => {
+      const pts: number[] = [];
+      for (let c = c0; c <= c1 + 1; c++) pts.push(cam.sx(c), cam.sy(terrain.heightAt(c) - depth));
+      pts.push(cam.sx(c1 + 1), bottom, cam.sx(c0), bottom);
+      return pts;
+    };
+    g.poly(edge(0)).fill(atm.groundBody);
+    g.poly(edge(1.6)).fill(mix(atm.groundBody, 0x0b1014, 0.16));
+    g.poly(edge(4.5)).fill(mix(atm.groundBody, 0x0b1014, 0.32));
+
+    // Surface runs: char soaks ~1.4 m into the soil with a soft lower edge; top band on every run.
+    let runStart = c0;
+    let runKind = this.groundKind(terrain, fire, c0);
+    const flush = (a: number, b: number, kind: Ground): void => {
+      if (kind === Ground.Ash) {
+        for (const [d0, d1, alpha] of [
+          [0, 0.9, 1],
+          [0.9, 1.6, 0.55],
+          [1.6, 2.4, 0.25],
+        ] as const) {
+          // Depth tapers over ~2.5 m at each run end so the char fades out instead of cutting a vertical edge.
+          const taper = (c: number): number => Math.max(0.12, Math.min(1, (c - a) / 2.5, (b + 1 - c) / 2.5));
+          const char: number[] = [];
+          for (let c = a; c <= b + 1; c++) char.push(cam.sx(c), cam.sy(terrain.heightAt(c) - d0 * taper(c)));
+          for (let c = b + 1; c >= a; c--) char.push(cam.sx(c), cam.sy(terrain.heightAt(c) - d1 * taper(c)));
+          g.poly(char).fill({ color: FIXED.ashBody, alpha });
+        }
+      }
+      const band: number[] = [];
+      for (let c = a; c <= b + 1; c++) band.push(cam.sx(c), cam.sy(terrain.heightAt(c)));
+      for (let c = b + 1; c >= a; c--) band.push(cam.sx(c), cam.sy(terrain.heightAt(c) - 0.3));
+      const top = kind === Ground.Ash ? FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : atm.groundTop;
+      g.poly(band).fill(top);
+    };
+    for (let c = c0 + 1; c <= c1; c++) {
+      const k = this.groundKind(terrain, fire, c);
+      if (k !== runKind) {
+        flush(runStart, c - 1, runKind);
+        runStart = c;
+        runKind = k;
+      }
+    }
+    flush(runStart, c1, runKind);
+
+    this.drawDetail(cam, terrain, fire, atm, time, flags, c0, c1);
+  }
+
+  private drawWater(cam: Camera, terrain: Terrain, atm: Atmosphere, time: number, flags: ViewFlags, c0: number, c1: number): void {
+    const g = this.water;
+    g.clear();
+    for (const r of terrain.refuges) {
+      if (r.x1 < c0 || r.x0 > c1) continue;
+      const xa = cam.sx(r.x0 - 0.6);
+      const xb = cam.sx(r.x1 + 0.6);
+      const top = cam.sy(r.waterY);
+      const bot = cam.sy(r.bedY - 0.4);
+      g.rect(xa, top, xb - xa, bot - top).fill(atm.water);
+      g.rect(xa, top - 1, xb - xa, 2).fill(atm.waterLine);
+      // Drifting highlight dashes (flat + horizontal = safe).
+      const drift = flags.reducedMotion ? 0 : time * 0.15;
+      const span = r.x1 - r.x0 + 1.2;
+      for (let i = 0; i < 3; i++) {
+        const len = 0.4 + 0.5 * hash01(r.id * 7 + i, 91);
+        const off = (hash01(r.id * 13 + i, 37) * span + drift * (1 + i * 0.3)) % span;
+        const x = r.x0 - 0.6 + off;
+        const xe = Math.min(r.x1 + 0.6, x + len);
+        if (xe <= x) continue;
+        const y = r.waterY - 0.12 - i * 0.1;
+        g.rect(cam.sx(x), cam.sy(y), (xe - x) * cam.ppm, 1.5).fill({ color: atm.waterDash, alpha: atm.waterDashAlpha });
+      }
+    }
+  }
+
+  private drawTrees(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, time: number, wind: number, c0: number, c1: number): void {
+    const g = this.trees;
+    g.clear();
+    const ppm = cam.ppm;
+    for (const tree of terrain.trees) {
+      if (tree.x < c0 - 4 || tree.x > c1 + 4) continue;
+      const H = tree.height;
+      const baseY = terrain.heightAt(tree.x);
+      const state = fire ? fire.cellState(tree.col, LAYER.CANOPY) : 0;
+      const x = cam.sx(tree.x);
+      if (state === CELL_BURNT) {
+        const ft = fire ? fire.burntAt[fire.terrain.idx(tree.col)] ?? -1 : -1;
+        const age = ft >= 0 && fire ? fire.time - ft : 99;
+        const fade = Math.min(1, age / 0.6);
+        // Charcoal skeleton: narrowed trunk + three pairs of bare branches.
+        const tw = tree.trunkW * 0.8 * ppm;
+        g.rect(x - tw / 2, cam.sy(baseY + 0.92 * H), tw, 0.92 * H * ppm).fill(FIXED.charcoal);
+        for (const f of [0.45, 0.62, 0.78]) {
+          const y = cam.sy(baseY + f * H);
+          const len = 0.18 * H * ppm;
+          const dx = Math.cos((35 * Math.PI) / 180) * len;
+          const dy = Math.sin((35 * Math.PI) / 180) * len;
+          g.moveTo(x, y).lineTo(x - dx, y - dy).moveTo(x, y).lineTo(x + dx, y - dy);
+        }
+        g.stroke({ width: 2, color: FIXED.charcoal, alpha: 0.4 + 0.6 * fade, cap: 'round' });
+        if (fade < 1) this.foliage(g, cam, tree.x, baseY, H, 0, FIXED.charcoal, 1 - fade);
+        continue;
+      }
+      const tw = tree.trunkW * ppm;
+      g.rect(x - tw / 2, cam.sy(baseY + 0.3 * H), tw, 0.3 * H * ppm + 2).fill(atm.trunk);
+      let color = atm.foliage;
+      if (state === CELL_BURNING && fire) {
+        const f0 = fire.cellFuel0(tree.col, LAYER.CANOPY) || 1;
+        const burnFrac = 1 - fire.cellFuel(tree.col, LAYER.CANOPY) / f0;
+        color = mix(color, FIXED.burnTint, 0.25 + 0.35 * burnFrac);
+      }
+      const swayX = wind === 0 ? 0 : 0.04 * Math.sin(time * 1.3 + tree.x * 0.7) * (0.5 + wind / 6);
+      this.foliage(g, cam, tree.x, baseY, H, swayX, color, 1);
+    }
+  }
+
+  private foliage(g: Graphics, cam: Camera, tx: number, baseY: number, H: number, sway: number, color: number, alpha: number): void {
+    const tiers = H >= 8 ? 4 : 3;
+    const S = 0.78 * H;
+    const step = S / (tiers + 0.6);
+    for (let k = 0; k < tiers; k++) {
+      const by = 0.22 * H + k * step;
+      const ay = Math.min(H, by + 1.6 * step);
+      const half = 0.2 * H * (1 - 0.22 * k);
+      const apexSway = sway * (1 + 0.3 * k);
+      g.poly([
+        cam.sx(tx - half),
+        cam.sy(baseY + by),
+        cam.sx(tx + half),
+        cam.sy(baseY + by),
+        cam.sx(tx + apexSway),
+        cam.sy(baseY + ay),
+      ]);
+    }
+    g.fill({ color, alpha });
+  }
+
+  private drawDetail(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, time: number, flags: ViewFlags, c0: number, c1: number): void {
+    const g = this.detail;
+    g.clear();
+    const swayAmt = flags.reducedMotion ? 0 : 0.02;
+    // Grass tufts on unburned fuel ground: spiky edge = "this can burn".
+    let any = false;
+    for (let c = c0; c <= c1; c++) {
+      if (terrain.isWater(c)) continue;
+      const gs = fire ? fire.cellState(c, LAYER.GROUND) : 0;
+      if (gs !== 0) continue;
+      const fuel = terrain.groundFuel[terrain.idx(c)] ?? 0;
+      if (fuel <= 0) continue;
+      const h = 0.18 + 0.17 * fuel;
+      for (let k = 0; k < 2; k++) {
+        const x = c + 0.25 + k * 0.5 + (hash01(c, k + 3) - 0.5) * 0.24;
+        const gy = terrain.heightAt(x) - 0.04;
+        const tip = swayAmt * Math.sin(time * 2 + x);
+        for (const lean of [-0.27, 0, 0.21]) {
+          const bx = cam.sx(x);
+          const by = cam.sy(gy);
+          const tx = cam.sx(x + Math.sin(lean) * h + tip);
+          const ty = cam.sy(gy + Math.cos(lean) * h);
+          const half = 0.02 * cam.ppm + 0.4;
+          g.moveTo(bx - half, by).lineTo(tx, ty).lineTo(bx + half, by).closePath();
+          any = true;
+        }
+      }
+    }
+    if (any) g.fill(atm.grass);
+
+    // Shrubs: domes when alive / burning, stubs when burnt.
+    for (let c = c0; c <= c1; c++) {
+      const sf = fire ? fire.cellFuel0(c, LAYER.SHRUB) : terrain.shrubFuel[terrain.idx(c)] ?? 0;
+      if (sf <= 0) continue;
+      const st = fire ? fire.cellState(c, LAYER.SHRUB) : 0;
+      const x = c + 0.5;
+      const gy = terrain.heightAt(x);
+      if (st === CELL_BURNT) {
+        const n = 2 + (hash01(c, 71) > 0.5 ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+          const sx = x + (i - (n - 1) / 2) * 0.22;
+          const sh = 0.15 + 0.15 * hash01(c, 80 + i);
+          g.rect(cam.sx(sx) - 0.75, cam.sy(gy + sh), 1.5, sh * cam.ppm);
+        }
+        g.fill(FIXED.charcoal);
+        continue;
+      }
+      const r = 0.35 + 0.35 * sf;
+      let color = atm.shrub;
+      if (st === CELL_BURNING && fire) {
+        const burnFrac = 1 - fire.cellFuel(c, LAYER.SHRUB) / sf;
+        color = mix(color, FIXED.burnTint, 0.25 + 0.35 * burnFrac);
+      }
+      g.circle(cam.sx(x - 0.6 * r), cam.sy(gy + 0.55 * r), r * 0.8 * cam.ppm)
+        .circle(cam.sx(x), cam.sy(gy + 0.8 * r), r * cam.ppm)
+        .circle(cam.sx(x + 0.6 * r), cam.sy(gy + 0.5 * r), r * 0.78 * cam.ppm)
+        .fill(color);
+    }
+
+    if (!fire) return;
+    // Ash speckles (flat + speckled = "already burnt, safe") and fresh smoulder dots.
+    let specks = false;
+    for (let c = c0; c <= c1; c++) {
+      if (fire.cellState(c, LAYER.GROUND) !== CELL_BURNT || terrain.isWater(c)) continue;
+      for (let k = 0; k < 2; k++) {
+        if (k === 1 && hash01(c, 5) < 0.4) continue;
+        const x = c + 0.2 + k * 0.6 + (hash01(c, k + 9) - 0.5) * 0.2;
+        const y = terrain.heightAt(x) - 0.08 - hash01(c, k + 17) * 0.15;
+        const s = Math.max(1.2, 0.05 * cam.ppm);
+        g.rect(cam.sx(x), cam.sy(y), s, s);
+        specks = true;
+      }
+    }
+    if (specks) g.fill({ color: FIXED.ashSpeck, alpha: 0.5 });
+    for (let c = c0; c <= c1; c++) {
+      const bt = fire.burntAt[fire.terrain.idx(c)] ?? -1;
+      if (bt < 0) continue;
+      const age = fire.time - bt;
+      if (age < 0 || age > 6) continue;
+      const a = 0.7 * (1 - age / 6);
+      const x = c + 0.3 + hash01(c, 23) * 0.4;
+      const y = terrain.heightAt(x) - 0.05;
+      g.circle(cam.sx(x), cam.sy(y), Math.max(1.2, 0.06 * cam.ppm)).fill({ color: FIXED.smolder, alpha: a });
+    }
+  }
+}

@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SIM } from '../config';
+import { RIGHT, press } from '../sim/testHelpers';
+import { createAppStore, type AppStore } from '../ui/store';
+import { GameController, parseUrlOptions, type UrlOptions } from './loop';
+import { SafeStorage, type KeyValueStore } from './storage';
+
+describe('parseUrlOptions', () => {
+  it('uses a random seed and no debug overlay by default', () => {
+    expect(parseUrlOptions('')).toEqual({ seed: null, debug: false });
+  });
+
+  it('reads a fixed seed and the debug flag', () => {
+    expect(parseUrlOptions('?seed=12345&debug=1')).toEqual({ seed: 12345, debug: true });
+  });
+
+  it('coerces seeds to unsigned 32-bit integers', () => {
+    expect(parseUrlOptions('?seed=-1').seed).toBe(0xffffffff);
+  });
+
+  it('ignores a non-numeric seed', () => {
+    expect(parseUrlOptions('?seed=abc').seed).toBeNull();
+  });
+});
+
+const LEFT = press({ left: true });
+
+function memoryBacking(): KeyValueStore & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+}
+
+function controller(url: Partial<UrlOptions> = {}, backing: KeyValueStore | null = memoryBacking()): { game: GameController; store: AppStore } {
+  const store = createAppStore();
+  const game = new GameController(store, { seed: 7, debug: false, ...url }, null, new SafeStorage(backing));
+  return { game, store };
+}
+
+/** Tick at 60 fps from `from` for `n` frames; returns the time of the last frame. */
+function frames(game: GameController, from: number, n: number): number {
+  let t = from;
+  for (let i = 0; i < n; i++) {
+    t = from + (i * 1000) / 60;
+    game.tick(t);
+  }
+  return t;
+}
+
+describe('GameController', () => {
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('auto-pauses and releases held keys when the window loses focus', () => {
+    const { game, store } = controller();
+    game.start();
+    game.play();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
+    window.dispatchEvent(new Event('blur'));
+    expect(store[0].screen).toBe('paused');
+    expect(store[0].autoPaused).toBe(true);
+    expect(game.heldKeys().size).toBe(0);
+    game.destroy();
+  });
+
+  it('auto-pauses when the tab becomes hidden', () => {
+    const { game, store } = controller();
+    game.start();
+    game.play();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(store[0].screen).toBe('paused');
+    game.destroy();
+  });
+
+  it('ignores the pause key on the title screen', () => {
+    const { game, store } = controller();
+    game.start();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    expect(store[0].screen).toBe('title');
+    game.destroy();
+  });
+
+  it('does not advance the simulation while paused', () => {
+    const { game } = controller();
+    game.play();
+    const t = frames(game, 0, 10);
+    game.pause();
+    const steps = game.currentWorld.steps;
+    frames(game, t + 16, 60);
+    expect(game.currentWorld.steps).toBe(steps);
+  });
+
+  it('does not catch up on the time spent paused after resuming', () => {
+    const { game } = controller();
+    game.play();
+    frames(game, 0, 10);
+    game.pause();
+    game.resume();
+    const steps = game.currentWorld.steps;
+    game.tick(60_000);
+    expect(game.currentWorld.steps).toBe(steps);
+  });
+
+  it('runs at most five simulation steps in one long frame', () => {
+    const { game } = controller();
+    game.play();
+    game.tick(0);
+    game.tick(1000);
+    expect(game.currentWorld.steps).toBe(SIM.MAX_STEPS_PER_FRAME);
+  });
+
+  it('uses the ?seed value for every run, including restarts', () => {
+    const { game } = controller({ seed: 4242 });
+    game.play();
+    frames(game, 0, 5);
+    expect(game.currentWorld.seed).toBe(4242);
+    game.restart();
+    expect(game.currentWorld.seed).toBe(4242);
+  });
+
+  it('keeps settings across controller instances sharing storage', () => {
+    const backing = memoryBacking();
+    controller({}, backing).game.setReducedFlash(true);
+    const { store } = controller({}, backing);
+    expect(store[0].reducedFlash).toBe(true);
+  });
+
+  it('flags storage as unavailable when localStorage throws', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const broken: KeyValueStore = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+    };
+    const { game, store } = controller({}, broken);
+    expect(store[0].storageOk).toBe(false);
+    game.setReducedFlash(true);
+    expect(store[0].reducedFlash).toBe(true);
+  });
+
+  it('records a new best when a run ends', () => {
+    const { game, store } = controller();
+    game.play();
+    const w = game.currentWorld;
+    for (let i = 0; i < 300; i++) w.step(RIGHT);
+    for (let i = 0; i < 120 * 60 && !w.over; i++) w.step(LEFT);
+    frames(game, 0, 3);
+    expect(w.over).not.toBeNull();
+    expect(store[0].bestDistance).toBeGreaterThan(0);
+  });
+
+  it('does not record a best when quitting to the title mid-run', () => {
+    const { game, store } = controller();
+    game.play();
+    frames(game, 0, 120);
+    game.quitToTitle();
+    expect(store[0].bestDistance).toBe(0);
+  });
+
+  it('shows the same fire gap in the debug overlay as the HUD', () => {
+    const { game, store } = controller({ debug: true });
+    game.play();
+    frames(game, 0, 31);
+    const gap = Number(/gap (-?[\d.]+)/.exec(store[0].debug ?? '')?.[1]);
+    expect(gap).toBeCloseTo(game.currentWorld.snapshot().fireGap, 1);
+  });
+
+  it('freezes the HUD on the exact paused state', () => {
+    const { game, store } = controller();
+    game.play();
+    frames(game, 0, 3);
+    game.pause();
+    const s = game.currentWorld.snapshot();
+    expect(store[0].hud.fireGap).toBeCloseTo(s.fireGap, 6);
+    expect(store[0].hud.distance).toBe(s.distance);
+  });
+});
