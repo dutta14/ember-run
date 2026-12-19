@@ -2,6 +2,8 @@
 
 Ember Run is a calm, side-scrolling browser runner. You're a fox racing ahead of a wildfire, gathering rabbits along the way and leading them to the safety of a stream. Carry embers to burn firebreaks behind each refuge so they're still there when the fire passes.
 
+The full game design and roadmap live in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
+
 ## Controls
 
 | Action | Keyboard | Touch |
