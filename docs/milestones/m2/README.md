@@ -59,6 +59,10 @@ The polish pass fixed these: amber now arrives only within about 30 m of the fir
 
 The fix pass also stopped the sim from stepping during any renderer swap. See decisions #40–45.
 
+## Fixes after shipping
+
+- **2026-12-19, shrubs blinking** (owner report): the 3D renderer drew a shrub on every other column, counting from the left edge of the visible area. That edge moves one column per metre of scrolling, and also when the inset shows or hides, so the whole set of shrubs swapped between even and odd columns and blinked. Now it counts from an even world column. Covered by a regression test in `src/render/three/terrain.test.ts`.
+
 ## Still weak
 
 - **Huddle shots:** mostly orange and busy on the burning side.

@@ -441,7 +441,9 @@ export class TerrainView {
     const fire = f.title ? null : f.world.fire;
     let n = 0;
     const col = this.c;
-    for (let c = f.c0; c <= f.c1 && n < GRID_COLS; c += 2) {
+    // Step from an even world column so the sampled set doesn't flip between even and odd
+    // columns as the visible range scrolls, which made every shrub blink in and out.
+    for (let c = Math.ceil(f.c0 / 2) * 2; c <= f.c1 && n < GRID_COLS; c += 2) {
       if (!t.inRange(c)) continue;
       const fuel0 = t.shrubFuel[t.idx(c)] ?? 0;
       if (fuel0 < 0.08 || t.isWater(c)) continue;
