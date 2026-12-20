@@ -1,0 +1,116 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { AutopilotPlan } from '../src/game/autopilot';
+import { ConsoleWatch, open, startRun, until } from './helpers';
+
+/**
+ * M3.5 hotfix (owner playtest): "the fire just stopped coming at all", and the rabbit "was waiting
+ * forever". A backburn starved the wildfire at a gap while rabbits sheltered; the director could only
+ * relight 30 m left of x0 − 40 (all burnt), so the fire stayed out, the refuge never banked (the
+ * safety valve was disabled by an earlier close call), and the inset showed only sky as the fox ran on.
+ */
+
+// Mirrors src/config.ts (DIRECTOR.REIGNITE_AFTER + RUBBER_BAND_COOLDOWN + REFUGE.CLEAR_TIME, REFUGE.SAFETY_VALVE).
+const MAX_EXTINCT_S = 3 + 2 + 1;
+const SAFETY_VALVE_S = 90;
+
+/** Seed 22, backburn 3 m before stream 1, then run on: the fire used to stay out ~47 s. */
+const BURNT_GAP: AutopilotPlan = { refuge: 0, backburnOffset: 3, mode: 'runOn', holdS: 1 };
+
+interface Watch {
+  maxExtinct: number;
+  insetShown: number;
+  insetSky: number;
+  shelteredAt: number;
+  resolvedAt: number;
+  state: string;
+  foxPastRefuge: number;
+  burning: number;
+}
+
+/** In-page per-frame recorder: longest sim-time stretch with nothing burning, and inset framing. */
+async function startWatch(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const e = window.__ember!;
+    const s = { maxExtinct: 0, insetShown: 0, insetSky: 0, shelteredAt: -1, resolvedAt: -1, state: 'idle', foxPastRefuge: 0, burning: 0 };
+    (window as unknown as { __hotfix: typeof s }).__hotfix = s;
+    let lastBurning = e.world.time;
+    const tick = (): void => {
+      const w = e.world;
+      if (w.fire.burningCount > 0) lastBurning = w.time;
+      s.maxExtinct = Math.max(s.maxExtinct, w.time - lastBurning);
+      s.burning = w.fire.burningCount;
+      const r = w.refuges[0];
+      if (r) {
+        if (r.state === 'sheltering' && s.shelteredAt < 0) s.shelteredAt = w.time;
+        if ((r.state === 'banked' || r.state === 'failed') && s.resolvedAt < 0) s.resolvedAt = w.time;
+        s.state = r.state;
+        s.foxPastRefuge = w.fox.x - r.def.x1;
+      }
+      const i = e.info();
+      if (i && i.inset >= 0) {
+        s.insetShown++;
+        if (i.insetFramed !== true) s.insetSky++;
+      }
+      if (!w.over) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+const readWatch = (page: Page): Promise<Watch> => page.evaluate(() => (window as unknown as { __hotfix: Watch }).__hotfix);
+
+test.describe('Hotfix: the wildfire never stops, sheltering always resolves', () => {
+  test('after a backburn starves the fire at a gap, it relights within seconds, the refuge banks and the inset frames the refuge', async ({ page }) => {
+    test.setTimeout(200_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { seed: 22, settings: { quality: 'high' } });
+    await startRun(page, BURNT_GAP);
+    await startWatch(page);
+    await until(page, () => window.__ember!.world.refuges[0]?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
+    await until(page, () => {
+      const w = window.__ember!.world;
+      const r = w.refuges[0];
+      return !!r && r.state !== 'sheltering' && w.fox.x > r.def.x1 + 250;
+    }, 150_000, 'the refuge to resolve and the fox to run 250 m past it');
+
+    const s = await readWatch(page);
+    expect(s.state, 'the starved refuge banks').toBe('banked');
+    expect(s.resolvedAt - s.shelteredAt, 'it banks within the safety valve').toBeLessThanOrEqual(SAFETY_VALVE_S + 0.5);
+    expect(s.maxExtinct, `the fire was never out longer than ${MAX_EXTINCT_S} s`).toBeLessThanOrEqual(MAX_EXTINCT_S + 0.5);
+    expect(s.burning, 'the wildfire is burning behind the fox').toBeGreaterThan(0);
+    const gap = await page.evaluate(() => window.__ember!.world.snapshot().fireGap);
+    expect(gap, 'the fire is back on the fox’s heels (HUD indicator range)').toBeLessThan(95);
+    expect(s.insetShown, 'the inset showed the sheltering refuge').toBeGreaterThan(0);
+    expect(s.insetSky, 'the inset never framed unbuilt ground (sky)').toBe(0);
+    watch.expectClean();
+  });
+
+  test('a refuge that had a close call and then never sees the fire again still banks by the safety valve', async ({ page }) => {
+    test.setTimeout(200_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { seed: 3, settings: { quality: 'high' } });
+    await startRun(page, { refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
+    await startWatch(page);
+    await until(page, () => window.__ember!.world.refuges[0]?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
+    // The owner's state: a brief close call earlier, and a fuel-free cut left of the approach keeps the fire off.
+    await page.evaluate(() => {
+      const w = window.__ember!.world;
+      const r = w.refuges[0]!;
+      r.peakExposure = 0.32;
+      for (let c = r.def.x0 - 46; c <= r.def.x0 - 40; c++) for (let l = 0; l < 3; l++) w.fire.fuel[(c - w.fire.minCol) * 3 + l] = 0;
+    });
+    await until(page, () => window.__ember!.world.refuges[0]?.state !== 'sheltering', 120_000, 'the refuge to resolve');
+    await until(page, () => {
+      const w = window.__ember!.world;
+      return w.fox.x > w.refuges[0]!.def.x1 + 200;
+    }, 90_000, 'the fox to run 200 m past the refuge');
+
+    const s = await readWatch(page);
+    expect(s.state).toBe('banked');
+    expect(s.resolvedAt - s.shelteredAt, 'banked by the safety valve').toBeLessThanOrEqual(SAFETY_VALVE_S + 0.5);
+    expect(s.maxExtinct).toBeLessThanOrEqual(MAX_EXTINCT_S + 0.5);
+    expect(s.burning, 'the wildfire is burning behind the fox').toBeGreaterThan(0);
+    expect(s.insetSky).toBe(0);
+    watch.expectClean();
+  });
+});

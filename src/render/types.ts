@@ -20,6 +20,8 @@ export interface RendererDebugInfo {
   zoom: number;
   /** Refuge id shown in the picture-in-picture inset, or −1. */
   inset: number;
+  /** 3D: the inset refuge's water and near bank are inside the built scene columns (null = no inset). */
+  insetFramed?: boolean | null;
   particles: number;
   kind: RendererKind;
   /** 3D only. */

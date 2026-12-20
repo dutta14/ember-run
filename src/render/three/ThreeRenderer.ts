@@ -5,7 +5,7 @@ import type { Rabbit } from '../../sim/followers';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';
 import type { RendererOptions } from '../createRenderer';
-import { insetCandidates, insetRect, pickInsetRefuge, type InsetCandidate, type InsetRect } from '../shared/framing';
+import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, type ContentWindow, type InsetCandidate, type InsetRect } from '../shared/framing';
 import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
 import { TierManager } from '../shared/tierManager';
 import { createFoxPose, foxPose, nearness3d } from '../shared/view3d';
@@ -85,6 +85,10 @@ export class ThreeRenderer implements GameRenderer {
   private readonly resolvedAt = new Map<number, number>();
   private readonly cands: InsetCandidate[] = [];
   private readonly rect: InsetRect = { x: 0, y: 0, w: 0, h: 0, visible: false };
+  private readonly win: ContentWindow = { c0: 0, c1: 0, inset: false };
+  private readonly room = { c0: 0, c1: 0, maxCols: GRID_COLS };
+  /** Debug: the inset's refuge was inside the built columns last frame (null = no inset). */
+  private insetFramedLast: boolean | null = null;
   private readonly v = new Vector3();
   private readonly coarse: boolean;
   private quality: QualitySetting;
@@ -594,30 +598,29 @@ export class ThreeRenderer implements GameRenderer {
     const active = !title && !world.over;
     if (active) insetCandidates(world.refuges, this.resolvedAt, world.time, this.cands);
     else this.cands.length = 0;
-    const want = active ? pickInsetRefuge(this.cands, rig.left, rig.right) : null;
+    // Main content window first: the inset only picks refuges that fit in the column budget beside it.
+    const half = halfWidthAt(f, -70);
+    this.room.c0 = Math.floor(rig.tx - half);
+    this.room.c1 = Math.ceil(rig.tx + half);
+    const want = active ? pickInsetRefuge(this.cands, rig.left, rig.right, this.room) : null;
     this.project(pose.x, pose.y, 0);
     const rect = insetRect(this.w, this.h, rig.uiScale, this.touch, this.v.x, this.rect);
     const target = want !== null && rect.visible ? 1 : 0;
     if (target === 1 && want !== null) this.insetId = want;
     const fade = rm ? 0.12 : INSET.FADE_S;
     this.insetA = target ? Math.min(1, this.insetA + dt / fade) : Math.max(0, this.insetA - dt / fade);
-    const insetRef = this.insetId >= 0 && this.insetA > 0 && rect.visible ? (world.refuges[this.insetId] ?? null) : null;
+    let insetRef = this.insetId >= 0 && this.insetA > 0 && rect.visible ? (world.refuges[this.insetId] ?? null) : null;
 
     // ── content window ──
-    const half = halfWidthAt(f, -70);
-    let c0 = Math.floor(rig.tx - half);
-    let c1 = Math.ceil(rig.tx + half);
-    if (insetRef) {
-      c0 = Math.min(c0, Math.floor(insetRef.def.x0 - 70));
-      c1 = Math.max(c1, Math.ceil(insetRef.def.x1 + 12));
+    const win = contentWindow(this.room.c0, this.room.c1, insetRef ? insetRef.def : null, GRID_COLS, this.win);
+    if (insetRef && !win.inset) {
+      // A fading-out refuge that no longer fits: cut it rather than show unbuilt sky.
+      insetRef = null;
+      this.insetA = 0;
     }
-    if (c1 - c0 > GRID_COLS - 1) {
-      // Keep the main view; trim the far side of the inset range.
-      if (insetRef && insetRef.def.x0 < rig.tx) c0 = c1 - (GRID_COLS - 1);
-      else c1 = c0 + GRID_COLS - 1;
-    }
-    f.c0 = c0;
-    f.c1 = c1;
+    this.insetFramedLast = insetRef ? insetFramed(insetRef.def, win.c0, win.c1) : null;
+    f.c0 = win.c0;
+    f.c1 = win.c1;
 
     // ── scene modules ──
     this.applyAtmosphere(n, true);
@@ -867,6 +870,7 @@ export class ThreeRenderer implements GameRenderer {
       kind: '3d',
       zoom: this.rig.zoomS.value,
       inset: this.insetA > 0 ? this.insetId : -1,
+      insetFramed: this.insetFramedLast,
       particles: this.fire.particles + this.smoke.batch.count,
       tier: this.tier,
       drawCalls: this.drawCalls,

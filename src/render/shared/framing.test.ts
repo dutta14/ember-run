@@ -1,6 +1,6 @@
 import { FRAMING, INSET } from '../../config';
 import { World } from '../../sim/world';
-import { insetCandidates, insetRect, pickInsetRefuge, smoothDamp, targetFraming, type FramingInput, type InsetCandidate } from './framing';
+import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, smoothDamp, targetFraming, type FramingInput, type InsetCandidate } from './framing';
 
 const base: FramingInput = {
   viewW: 1280,
@@ -113,6 +113,45 @@ describe('pickInsetRefuge', () => {
     expect(pickInsetRefuge([a, b], 150, 200)).toBe(1);
     const c = cand({ id: 2, x0: 120, x1: 126, state: 'banked', resolvedAgo: 1 });
     expect(pickInsetRefuge([a, b, c], 150, 200)).toBe(2);
+  });
+});
+
+describe('inset content window (3D)', () => {
+  const COLS = 440;
+
+  it('builds the main view plus the refuge surroundings when both fit', () => {
+    const w = contentWindow(200, 340, { x0: 180, x1: 188 }, COLS);
+    expect(w).toEqual({ c0: 180 - INSET.CONTENT_BEHIND, c1: 340, inset: true });
+    expect(insetFramed({ x0: 180, x1: 188 }, w.c0, w.c1)).toBe(true);
+  });
+
+  it('trims the far side of the refuge range first, keeping the water and near bank', () => {
+    const w = contentWindow(380, 590, { x0: 182, x1: 190 }, COLS);
+    expect(w.inset).toBe(true);
+    expect(w.c1).toBe(590);
+    expect(w.c0).toBeGreaterThan(182 - INSET.CONTENT_BEHIND);
+    expect(w.c1 - w.c0).toBe(COLS - 1);
+    expect(insetFramed({ x0: 182, x1: 190 }, w.c0, w.c1)).toBe(true);
+  });
+
+  // Owner bug: fox at 663 m, rabbits sheltering in stream 1, fire out. The trimmed window left the
+  // refuge unbuilt and the inset showed only sky.
+  it('declines a refuge too far behind the main view instead of framing empty sky (no fire anywhere)', () => {
+    const w = contentWindow(600, 760, { x0: 182, x1: 190 }, COLS);
+    expect(w).toEqual({ c0: 600, c1: 760, inset: false });
+    const c = cand({ x0: 182, x1: 191 });
+    expect(pickInsetRefuge([c], 640, 720)).toBe(0);
+    expect(pickInsetRefuge([c], 640, 720, { c0: 600, c1: 760, maxCols: COLS })).toBeNull();
+  });
+
+  it('still picks a nearer refuge that fits when the endangered one is out of reach', () => {
+    const far = cand({ id: 0, x0: 182, x1: 191, danger: 0.9 });
+    const near = cand({ id: 1, x0: 480, x1: 487, danger: 0 });
+    expect(pickInsetRefuge([far, near], 640, 720, { c0: 600, c1: 760, maxCols: COLS })).toBe(1);
+  });
+
+  it('never drops the main view', () => {
+    expect(contentWindow(0, 1000, null, COLS)).toEqual({ c0: 0, c1: COLS - 1, inset: false });
   });
 });
 

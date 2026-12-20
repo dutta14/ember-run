@@ -359,6 +359,11 @@ export const INSET = {
   /** Seconds the inset lingers after the refuge resolves. */
   LINGER_S: 2.5,
   FADE_S: 0.25,
+  /** 3D: scene columns built around an inset refuge (left of x0 / right of the water). */
+  CONTENT_BEHIND: 70,
+  CONTENT_AHEAD: 12,
+  /** 3D: least ground left of x0 worth showing; with less room the inset hides instead of showing sky. */
+  CONTENT_MIN_BEHIND: 24,
 } as const;
 
 /** Fire spectacle budget and look (M1.5). Particle caps are per view (main / inset). */

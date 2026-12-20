@@ -1,5 +1,5 @@
 import { LAYER, REFUGE } from '../config';
-import { FireGrid } from './fire';
+import { CELL_BURNT, FireGrid } from './fire';
 import { approachBurnt, createRefuge, isProtectedBy, refugeDanger, stepRefuge } from './refuges';
 import { Terrain } from './terrain';
 import { runRefugeScenario } from './testHelpers';
@@ -131,10 +131,35 @@ describe('refuge rules', () => {
     expect(r.state).toBe('sheltering');
   });
 
-  it('does not use the 90-second safety valve once the refuge has been too hot', () => {
+  // Owner bug (M3.5 hotfix): this used to stay 'sheltering' forever once the refuge had been too hot.
+  it('banks by the safety valve after a brief close call, with the fire then gone', () => {
+    const { def, fire, r } = setup();
+    for (let c = def.x0 - 6; c < def.x0; c++) for (let l = 0; l < 3; l++) fire.ignite(c, l);
+    const rng = createRng(1);
+    let i = 0;
+    while (r.exposure <= REFUGE.FAIL_EXPOSURE && i < 5 * 60) {
+      fire.step(DT, 2.5, 1, rng, 0);
+      stepRefuge(r, fire, [], 2.5, DT);
+      i++;
+    }
+    // Put the fire out well before FAIL_TIME; the approach stays unburned, so only the valve can bank it.
+    for (let c = def.x0 - 6; c < def.x0; c++) for (let l = 0; l < 3; l++) fire.state[(c - fire.minCol) * 3 + l] = CELL_BURNT;
+    expect(r.peakExposure).toBeGreaterThan(REFUGE.FAIL_EXPOSURE);
+    expect(r.failAccum).toBeLessThan(REFUGE.FAIL_TIME);
+    let outcome = null;
+    for (; i < (REFUGE.SAFETY_VALVE + 0.1) * 60 && !outcome; i++) {
+      fire.step(DT, 2.5, 1, rng, 0);
+      outcome = stepRefuge(r, fire, [], 2.5, DT);
+    }
+    expect(outcome).toBe('banked');
+    expect(r.shelterT).toBeLessThanOrEqual(REFUGE.SAFETY_VALVE + 0.1);
+  });
+
+  it('does not bank by the safety valve while it is too hot right now', () => {
     const { fire, r } = setup();
-    r.peakExposure = REFUGE.FAIL_EXPOSURE + 0.1;
-    for (let i = 0; i < (REFUGE.SAFETY_VALVE + 5) * 60; i++) stepRefuge(r, fire, [], 2.5, DT);
+    r.shelterT = REFUGE.SAFETY_VALVE;
+    fire.colIntensity[r.def.x0 - 1 - fire.minCol] = 10;
+    expect(stepRefuge(r, fire, [], 2.5, DT)).toBeNull();
     expect(r.state).toBe('sheltering');
   });
 });

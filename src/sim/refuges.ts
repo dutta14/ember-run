@@ -55,12 +55,26 @@ export function approachBurnt(def: RefugeDef, fire: FireGrid): boolean {
   return true;
 }
 
+/**
+ * The fire can no longer reach the approach: nothing burns left of the refuge and no unburned
+ * ground is left at or left of `x0 − APPROACH` in the simulated window. That is exactly where the
+ * director may (re)ignite while rabbits shelter, so the approach would otherwise wait forever
+ * (e.g. a backburn or an earlier burn left a gap the fire died at). The fire held: bank.
+ */
+export function fireHeld(def: RefugeDef, fire: FireGrid): boolean {
+  if (fire.burningInRange(fire.activeMin, def.x0 - 1)) return false;
+  const t = fire.terrain;
+  for (let c = fire.activeMin; c <= def.x0 - REFUGE.APPROACH; c++) if (!t.isWater(c) && fire.groundUnburned(c)) return false;
+  return true;
+}
+
 export type RefugeOutcome = 'banked' | 'failed' | null;
 
 /**
  * Advance one sheltering refuge. Returns the outcome if it resolved this step.
- * Banking (PM OQ1): approach fully burnt + nothing burning near it for CLEAR_TIME,
- * or the 90-s safety valve when it never got too hot.
+ * Banking (PM OQ1): nothing burning near it for CLEAR_TIME and either the approach is fully
+ * burnt or the fire can no longer reach it (`fireHeld`); or the 90-s safety valve, whatever the
+ * fire or fox are doing, unless it is too hot at that moment.
  */
 export function stepRefuge(r: Refuge, fire: FireGrid, backburns: readonly Backburn[], wind: number, dt: number): RefugeOutcome {
   if (r.state !== 'sheltering') return null;
@@ -77,8 +91,11 @@ export function stepRefuge(r: Refuge, fire: FireGrid, backburns: readonly Backbu
   }
   const nearBurning = fire.burningInRange(def.x0 - REFUGE.SAFE_RADIUS, def.x1 - 1 + REFUGE.SAFE_RADIUS);
   r.clearT = nearBurning ? 0 : r.clearT + dt;
-  const settled = r.clearT >= REFUGE.CLEAR_TIME && approachBurnt(def, fire);
-  const valve = r.shelterT >= REFUGE.SAFETY_VALVE && r.peakExposure < REFUGE.FAIL_EXPOSURE;
+  const settled = r.clearT >= REFUGE.CLEAR_TIME && (approachBurnt(def, fire) || fireHeld(def, fire));
+  // Safety valve: always resolve by SAFETY_VALVE. It used to require that the refuge had *never*
+  // got too hot, so one brief close call left rabbits sheltering forever once the fire stopped
+  // coming. Now only a refuge that is too hot right now waits (it fails within FAIL_TIME or banks as it cools).
+  const valve = r.shelterT >= REFUGE.SAFETY_VALVE && r.exposure <= REFUGE.FAIL_EXPOSURE;
   if (settled || valve) {
     r.protected = isProtectedBy(def, backburns);
     r.state = 'banked';

@@ -326,3 +326,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Owner** likes the M3 sound mix and asked for permanent, soft, meditative background music. Added to M3.5; M7's adaptive music builds on it.
   - M3.5's visual pass was time-boxed; grade, shadows, god rays, props, ground detail and smoke were moved to the new **M3.6**.
   - **M3.5 shipped:** realistic trees, hills and fire, music bed, E2E suite. Leftovers moved to M3.6.
+  - **Hotfix after M3.5** (owner playtest): after a backburn, the fire could go out for good while rabbits sheltered, and the refuge never banked. The director now relights anywhere behind the fox outside the shelter approach. A refuge banks once the fire can't reach it or after 90 s unless it's too hot right now. The inset never shows sky. A 40-seed invariant test enforces D7.

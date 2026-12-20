@@ -16,7 +16,7 @@
 | [pm-spec.md](pm-spec.md) | 55 acceptance criteria and E2E coverage tags |
 | [design-spec.md](design-spec.md) | Art direction: moods, species, fire ramps, contrast guardrails, music mood |
 | [copy.md](copy.md) | Music slider, quality and reduced-motion descriptions |
-| [decisions.md](decisions.md) | Decisions #1–29 (includes owner references, bugs and deferrals) |
+| [decisions.md](decisions.md) | Decisions #1–30 (includes owner references, bugs and deferrals) |
 | [qa-report.md](qa-report.md) | E2E suite, coverage matrix, bugs |
 | [screens/](screens) | Before/after pairs; portrait and ultra-wide; tree close-up; probe logs |
 
@@ -34,6 +34,21 @@
 | Bundle (gzip) | Three about 190.6 KB (+16.5); main +3.6 KB (music) | +25 / +6 |
 | Contrast, fox/rabbits ≥ 3:1 | 56/58 probes (misses: 2.97, 2.74) | all |
 | Foreground trunks in the central 64% / floating | 0 bad frames across 7 camera/aspect runs | 0 |
+
+## Fixes after shipping
+
+- **Wildfire stopped for good, rabbit waited forever, inset showed sky** (owner playtest at 663 m). There were three causes:
+  - **Fire.** While rabbits shelter, the director caps re-ignition at x0 − 40 (the refuge approach). It then looked for fuel only 30 m further left. If a backburn or a gap had already burnt that band, nothing lit, and the check repeated every 6 s. With the fox far ahead, the simulated window also started exactly at x0 − 40, so any ignition further left was never stepped. Now `nearestFuel` searches the whole simulated window and is still capped behind the fox (`SPOT_BEHIND_FOX`) and outside the approach. A sheltering refuge also banks once the fire can no longer reach it: nothing is burning left of it and there is no unburnt ground left of the approach (`fireHeld`, D7 "the fire held"). The uncapped rubber band then brings the fire back behind the fox.
+  - **Safety valve.** The 90 s valve was gated on *peak* exposure. One brief close call earlier in the shelter disabled it forever. It now checks *current* exposure: a sheltering refuge always resolves by 90 s unless it is too hot right now.
+  - **Inset.** The 3D renderer builds 440 terrain columns. With the fox far ahead, that window was trimmed past the refuge, and the inset camera framed unbuilt ground (sky). The pure `contentWindow` in `render/shared/framing.ts` now gives the main view priority and shows the inset only when the refuge's water, rabbits and approach fit. Otherwise it hides the inset.
+  - **HUD.** While the fire is out, the indicator keeps the last known distance and hides past 90 m. Extinction is now at most about 6 s, so it doesn't get stuck.
+  - **Tests.**
+    - `src/sim/wildfire.test.ts` covers the owner repro (seed 22, 3 m backburn) and an invariant over 40 seeds × 180 s: the fire is never out for more than 6 s, never trails by more than 95 m for more than 3 s, and no refuge shelters forever. It also covers the valve-in-world case and director units.
+    - `refuges.test.ts` checks the valve after a close call.
+    - `framing.test.ts` has five content-window tests, including the no-fire case.
+    - `e2e/hotfix-fire.spec.ts` covers the burnt-gap case and the close-call valve case.
+    - The sim tests fail on the pre-fix code.
+  - **After the fix:** Vitest 559 passing, E2E 44/44, and the screenshot baselines are unchanged. See decision #30.
 
 ## Still weak → M3.6
 - No colour grade or vignette, no god rays, no shadow maps or blob shadows, and no props (rocks, logs). The near ground is fairly flat, smoke reads as haze, and mid-distance spruces still look slightly tiered.

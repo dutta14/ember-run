@@ -1,4 +1,4 @@
-import { DIRECTOR, EMBER, LAYER } from '../config';
+import { DIRECTOR, EMBER, FIRE, LAYER, REFUGE } from '../config';
 import { spawnDrift, type EmberState } from './embers';
 import { KIND_WILD, type FireGrid } from './fire';
 import type { Rng } from './rng';
@@ -35,10 +35,10 @@ export function updatePressure(d: DirectorState, distance: number): void {
   d.spotScale = Math.min(1, distance / DIRECTOR.SPOT_RAMP_M) * (1 + distance * DIRECTOR.SPOT_ESCALATION_PER_M);
 }
 
-/** Cap an ignition so it never lands right of `x0 − 40` of the leftmost sheltering refuge (PM OQ1). */
+/** Cap an ignition so it never lands right of `x0 − 40` (the approach) of the leftmost sheltering refuge (PM OQ1). */
 export function capIgnitionX(x: number, leftmostShelterX0: number | null): number {
   if (leftmostShelterX0 === null) return x;
-  return Math.min(x, leftmostShelterX0 - 40);
+  return Math.min(x, leftmostShelterX0 - REFUGE.APPROACH);
 }
 
 function igniteColumn(fire: FireGrid, col: number): boolean {
@@ -48,14 +48,22 @@ function igniteColumn(fire: FireGrid, col: number): boolean {
   return a || b || c;
 }
 
-/** Nearest unburned ground at or left of `col`, else to the right but never past `maxCol`. */
-function nearestFuel(fire: FireGrid, col: number, terrain: Terrain, maxCol: number): number | null {
-  const left = fire.nearestFuelLeft(col, DIRECTOR.FUEL_SEARCH);
-  if (left !== null) return left;
-  for (let c = col + 1; c <= Math.min(col + DIRECTOR.FUEL_SEARCH, maxCol); c++) {
-    if (!fire.inGrid(c)) return null;
-    if (!terrain.isWater(c) && fire.groundUnburned(c)) return c;
-  }
+function hasFuel(fire: FireGrid, terrain: Terrain, c: number): boolean {
+  return !terrain.isWater(c) && fire.groundUnburned(c);
+}
+
+/**
+ * Unburned ground to ignite near `col`, never right of `maxCol` and never left of the simulated
+ * window (an ignition there would never be stepped). Nearest within FUEL_SEARCH to the left, then
+ * to the right; failing that, anywhere right up to `maxCol`, then anywhere left in the window.
+ * Searching the whole window keeps the fire from staying extinct behind a burnt band.
+ */
+export function nearestFuel(fire: FireGrid, col: number, terrain: Terrain, maxCol: number): number | null {
+  const lo = fire.activeMin;
+  const start = Math.min(col, maxCol);
+  for (let c = start; c >= Math.max(lo, start - DIRECTOR.FUEL_SEARCH); c--) if (hasFuel(fire, terrain, c)) return c;
+  for (let c = start + 1; c <= maxCol && fire.inGrid(c); c++) if (hasFuel(fire, terrain, c)) return c;
+  for (let c = start - DIRECTOR.FUEL_SEARCH - 1; c >= lo; c--) if (hasFuel(fire, terrain, c)) return c;
   return null;
 }
 
@@ -82,7 +90,8 @@ export function stepDirector(d: DirectorState, ctx: DirectorContext): void {
   d.rubberCooldown = Math.max(0, d.rubberCooldown - dt);
 
   const frontX = fire.burningCount > 0 ? fire.frontX : d.lastFrontX;
-  const maxCol = Math.floor(capIgnitionX(Infinity, ctx.leftmostShelterX0));
+  // Never ignite inside a sheltering refuge's approach, nor ahead of the fox.
+  const maxCol = Math.floor(capIgnitionX(foxX - FIRE.SPOT_BEHIND_FOX, ctx.leftmostShelterX0));
   const gap = foxX - frontX;
   if (d.rubberCooldown <= 0 && (gap > DIRECTOR.RUBBER_BAND_GAP || d.noFireT >= DIRECTOR.RUBBER_BAND_IDLE)) {
     const x = capIgnitionX(foxX - DIRECTOR.RUBBER_BAND_BEHIND, ctx.leftmostShelterX0);

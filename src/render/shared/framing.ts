@@ -129,16 +129,25 @@ export interface InsetCandidate {
   danger: number;
 }
 
+const scratchWin: ContentWindow = { c0: 0, c1: 0, inset: false };
+
 /**
  * Which refuge (if any) the inset should show: one the player sheltered rabbits in,
  * that is off screen, and is either still sheltering or resolved within LINGER_S.
  * A fresh payoff wins, then the most endangered, then the leftmost (fire reaches it first).
  */
-export function pickInsetRefuge(list: readonly InsetCandidate[], viewLeft: number, viewRight: number): number | null {
+export function pickInsetRefuge(
+  list: readonly InsetCandidate[],
+  viewLeft: number,
+  viewRight: number,
+  /** 3D: built-column budget around the main view; refuges that can't fit in it are skipped. */
+  room: { c0: number; c1: number; maxCols: number } | null = null,
+): number | null {
   let best: InsetCandidate | null = null;
   let bestScore = -Infinity;
   for (const r of list) {
     if (r.count <= 0) continue;
+    if (room && !contentWindow(room.c0, room.c1, { x0: r.x0, x1: r.x1 - 1 }, room.maxCols, scratchWin).inset) continue;
     if (r.state === 'idle') continue;
     if (r.state !== 'sheltering' && (r.resolvedAgo === null || r.resolvedAgo > INSET.LINGER_S)) continue;
     const onScreen = r.x1 > viewLeft && r.x0 < viewRight;
@@ -150,6 +159,54 @@ export function pickInsetRefuge(list: readonly InsetCandidate[], viewLeft: numbe
     }
   }
   return best ? best.id : null;
+}
+
+export interface ContentWindow {
+  c0: number;
+  c1: number;
+  /** The inset refuge (water plus CONTENT_MIN_BEHIND of ground) is inside [c0, c1]. */
+  inset: boolean;
+}
+
+/**
+ * 3D scene columns to build this frame: the main view [mainC0, mainC1] plus, room permitting
+ * (at most `maxCols` columns), the inset refuge's surroundings. The main view always wins. A refuge
+ * too far from it to fit even its water and CONTENT_MIN_BEHIND of ground gets `inset: false`: the
+ * inset camera would otherwise look at unbuilt ground and show only sky (owner bug, fox far ahead
+ * of a sheltering refuge). `x1` is one past the last water column.
+ */
+export function contentWindow(
+  mainC0: number,
+  mainC1: number,
+  refuge: { x0: number; x1: number } | null,
+  maxCols: number,
+  out: ContentWindow = { c0: 0, c1: 0, inset: false },
+): ContentWindow {
+  const span = maxCols - 1;
+  let c0 = mainC0;
+  let c1 = Math.min(mainC1, mainC0 + span);
+  out.inset = false;
+  if (refuge) {
+    const want0 = Math.floor(refuge.x0 - INSET.CONTENT_BEHIND);
+    const need0 = Math.floor(refuge.x0 - INSET.CONTENT_MIN_BEHIND);
+    const need1 = Math.ceil(refuge.x1 + INSET.CONTENT_AHEAD);
+    const lo = Math.min(c0, need0);
+    const hi = Math.max(c1, need1);
+    if (hi - lo <= span) {
+      // Grow towards the refuge's far side as far as the budget allows.
+      c0 = Math.max(Math.min(c0, want0), hi - span);
+      c1 = hi;
+      out.inset = true;
+    }
+  }
+  out.c0 = c0;
+  out.c1 = c1;
+  return out;
+}
+
+/** True when the refuge's water [x0, x1) lies inside the built columns [c0, c1]. */
+export function insetFramed(refuge: { x0: number; x1: number }, c0: number, c1: number): boolean {
+  return refuge.x0 - INSET.CONTENT_MIN_BEHIND >= c0 && refuge.x1 <= c1;
 }
 
 export interface InsetRect {
