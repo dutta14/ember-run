@@ -68,6 +68,11 @@ export const COPY = {
   'world.refuge.sheltering': '{n}',
   'world.refuge.banked': '{n}',
   'world.refuge.failed': '',
+  'world.refuge.safe': 'Safe',
+  'inset.sheltering': 'Stream {n} · {count} sheltering',
+  'inset.danger': 'Stream {n} · fire closing in',
+  'inset.banked': 'Stream {n} · {count} safe',
+  'inset.failed': 'Stream {n} · they fled',
 
   // In-run events
   'toast.followerJoined': ['A rabbit joined you', 'Another rabbit in line', 'A rabbit falls in behind', 'One more follows you'],

@@ -1,5 +1,5 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { LAYER } from '../config';
+import { FIRE_FX, LAYER } from '../config';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../sim/fire';
 import { valueNoise1D } from '../sim/noise';
 import type { Terrain } from '../sim/terrain';
@@ -14,6 +14,8 @@ const enum PKind {
   Smoke = 2,
   Smolder = 3,
   Arc = 4,
+  Wall = 5,
+  Flash = 6,
 }
 
 interface Particle {
@@ -98,19 +100,45 @@ const GLOW_SLOTS = 64;
 
 export interface FireViewOptions {
   onCrownFlare(x: number): void;
+  /** Particle-cap multiplier (the picture-in-picture inset uses a smaller budget). */
+  budget?: number;
+  /** Draw the towering smoke plume and screen-edge glows (main view only). */
+  spectacle?: boolean;
 }
+
+interface PlumePuff {
+  sprite: Sprite;
+  phase: number;
+  seed: number;
+}
+
+const WALL_DARK = 0x8a1c0a;
+const PLUME_LIT = 0xb2603a;
+const PLUME_DARK = 0x2a2124;
+const PLUME_TOP = 0x5a4d4e;
 
 /** Flames, sparks, smoke, glow clusters, spot-fire arcs and the screen-space front glow. */
 export class FireView {
+  /** Sky-depth layers drawn behind the terrain: the smoke plume and the back flame wall. */
+  readonly plumeLayer = new Container();
+  readonly wallLayer = new Container();
   readonly glowLayer = new Container();
   readonly flameLayer = new Container();
   readonly smokeLayer = new Container();
   readonly frontGlow = new Container();
 
   private readonly flames: Pool;
+  private readonly walls: Pool;
   private readonly sparks: Pool;
   private readonly smoke: Pool;
   private readonly arcs: Pool;
+  private readonly flashes: Pool;
+  private readonly plume: PlumePuff[] = [];
+  private readonly plumeBase: Sprite;
+  private plumeX = Number.NaN;
+  private readonly burnGlow: Sprite;
+  private readonly caps: { flame: number; wall: number; spark: number; smoke: number };
+  private readonly spectacle: boolean;
   private readonly glows: Sprite[] = [];
   private readonly glowEma = new Float32Array(GLOW_SLOTS);
   private readonly front: Sprite;
@@ -129,10 +157,41 @@ export class FireView {
     this.flameLayer.blendMode = 'add';
     this.glowLayer.blendMode = 'add';
     this.frontGlow.blendMode = 'add';
-    this.flames = new Pool(this.flameLayer, tex.flameTongue, 480, 0.88);
-    this.sparks = new Pool(this.flameLayer, tex.softDisc, 120, 0.5);
+    this.wallLayer.blendMode = 'add';
+    const k = opts.budget ?? 1;
+    this.spectacle = opts.spectacle ?? true;
+    this.caps = {
+      flame: Math.round(FIRE_FX.FLAME_CAP * k),
+      wall: Math.round(FIRE_FX.WALL_CAP * k),
+      spark: Math.round(FIRE_FX.SPARK_CAP * k),
+      smoke: Math.round(FIRE_FX.SMOKE_CAP * k),
+    };
+    // Plume: a lit base glow, then big puffs cycling up a wind-bent column.
+    this.plumeBase = new Sprite(tex.softDisc);
+    this.plumeBase.anchor.set(0.5);
+    this.plumeBase.tint = FIXED.frontGlow;
+    this.plumeBase.blendMode = 'add';
+    this.plumeBase.visible = false;
+    if (this.spectacle) {
+      for (let i = 0; i < FIRE_FX.PLUME_PUFFS; i++) {
+        const sp = new Sprite(tex.smokePuff);
+        sp.anchor.set(0.5);
+        sp.visible = false;
+        this.plumeLayer.addChild(sp);
+        this.plume.push({ sprite: sp, phase: i / FIRE_FX.PLUME_PUFFS, seed: i * 37.7 });
+      }
+    }
+    this.plumeLayer.addChild(this.plumeBase);
+    this.walls = new Pool(this.wallLayer, tex.flameTongue, this.caps.wall, 0.9);
+    this.flames = new Pool(this.flameLayer, tex.flameTongue, this.caps.flame, 0.88);
+    this.sparks = new Pool(this.flameLayer, tex.softDisc, this.caps.spark, 0.5);
     this.arcs = new Pool(this.flameLayer, tex.softDisc, 12, 0.5);
-    this.smoke = new Pool(this.smokeLayer, tex.smokePuff, 100, 0.5);
+    this.flashes = new Pool(this.glowLayer, tex.softDisc, 16, 0.5);
+    this.smoke = new Pool(this.smokeLayer, tex.smokePuff, this.caps.smoke, 0.5);
+    this.burnGlow = new Sprite(tex.softDisc);
+    this.burnGlow.anchor.set(0.5);
+    this.burnGlow.tint = FIXED.frontGlow;
+    this.burnGlow.visible = false;
     for (let i = 0; i < GLOW_SLOTS; i++) {
       const s = new Sprite(tex.softDisc);
       s.anchor.set(0.5);
@@ -141,20 +200,30 @@ export class FireView {
       this.glowLayer.addChild(s);
       this.glows.push(s);
     }
-    this.front = new Sprite(tex.hRamp);
+    this.front = new Sprite(tex.softDisc);
+    this.front.anchor.set(0.5);
     this.front.tint = FIXED.frontGlow;
-    this.frontCore = new Sprite(tex.hRamp);
+    this.frontCore = new Sprite(tex.softDisc);
+    this.frontCore.anchor.set(0.5);
     this.frontCore.tint = FIXED.frontCore;
     this.wall = new Sprite(tex.hRamp);
     this.wall.tint = FIXED.frontGlow;
-    this.frontGlow.addChild(this.front, this.frontCore, this.wall);
+    this.frontGlow.addChild(this.burnGlow, this.front, this.frontCore, this.wall);
+  }
+
+  /** Total live particles (debug overlay / budget checks). */
+  get particleCount(): number {
+    return this.flames.alive + this.walls.alive + this.sparks.alive + this.smoke.alive + this.arcs.alive + this.flashes.alive;
   }
 
   reset(): void {
     this.flames.clear();
+    this.walls.clear();
     this.sparks.clear();
     this.smoke.clear();
     this.arcs.clear();
+    this.flashes.clear();
+    this.plumeX = Number.NaN;
     this.flareUntil.clear();
     this.acc.clear();
     this.lastFireTime = -1;
@@ -174,8 +243,20 @@ export class FireView {
     p.by = toY;
     p.x = fromX;
     p.y = fromY;
-    p.size0 = p.size1 = 0.12;
+    p.size0 = p.size1 = 0.22;
+    p.seed = rnd() * 1000;
     p.sprite.tint = FIXED.spark0;
+  }
+
+  private landFlash(x: number, y: number): void {
+    const p = this.flashes.spawn(16);
+    if (!p) return;
+    p.kind = PKind.Flash;
+    p.life = 1.4;
+    p.x = x;
+    p.y = y + 0.6;
+    p.size0 = 9;
+    p.sprite.tint = FIXED.frontGlow;
   }
 
   private emit(key: number, rate: number, dt: number): number {
@@ -188,9 +269,10 @@ export class FireView {
   update(cam: Camera, fire: FireGrid | null, terrain: Terrain, wind: number, n: number, dt: number, flags: ViewFlags): void {
     this.time += dt;
     const q = flags.reducedMotion ? 0.5 : 1;
-    const flameCap = flags.reducedMotion ? 240 : 480;
-    const sparkCap = flags.reducedMotion ? 60 : 120;
-    const smokeCap = flags.reducedMotion ? 50 : 100;
+    const flameCap = flags.reducedMotion ? this.caps.flame >> 1 : this.caps.flame;
+    const wallCap = flags.reducedMotion ? this.caps.wall >> 1 : this.caps.wall;
+    const sparkCap = flags.reducedMotion ? this.caps.spark >> 1 : this.caps.spark;
+    const smokeCap = flags.reducedMotion ? this.caps.smoke >> 1 : this.caps.smoke;
     const sparkRate = flags.reducedFlash ? 0.5 : 1;
 
     if (this.acc.size > 4096) this.acc.clear();
@@ -224,11 +306,15 @@ export class FireView {
           if (I <= 0) continue;
           const back = fire.cellKind(c, layer) === KIND_BACKBURN;
           if (inFlameRange) {
-            const fr = (layer === 0 ? 7 : layer === 1 ? 8 : 12) * I * q;
+            const fr = (layer === 0 ? 7 : layer === 1 ? 8 : 16) * I * q;
             const nf = this.emit(c * 16 + layer, fr, dt);
             for (let k = 0; k < nf; k++) this.spawnFlame(c, layer, gy, wind, terrain, back, flameCap);
+            // Back wall: tall dim tongues behind the trees so the front reads as a wall of fire.
+            const wr = (layer === 2 ? 5 : layer === 1 ? 2.5 : 1.6) * I * q * (back ? 0.4 : 1);
+            const nw = this.emit(c * 16 + 12 + layer, wr, dt);
+            for (let k = 0; k < nw; k++) this.spawnWall(c, layer, gy, wind, terrain, wallCap);
             const flare = layer === 2 && this.flareUntil.has(c) ? 3 : 1;
-            const sr = (layer === 0 ? 0.3 : layer === 1 ? 0.6 : 2) * I * q * sparkRate * flare;
+            const sr = (layer === 0 ? 0.6 : layer === 1 ? 1.2 : 3.5) * I * q * sparkRate * flare;
             const ns = this.emit(c * 16 + 3 + layer, sr, dt);
             for (let k = 0; k < ns; k++) this.spawnSpark(c, layer, gy, wind, terrain, sparkCap);
           }
@@ -242,11 +328,39 @@ export class FireView {
     }
 
     this.stepPool(this.flames, cam, dt, flags);
+    this.stepPool(this.walls, cam, dt, flags);
     this.stepPool(this.sparks, cam, dt, flags);
     this.stepPool(this.smoke, cam, dt, flags);
-    this.stepPool(this.arcs, cam, dt, flags);
+    this.stepArcs(cam, terrain, dt, flags, sparkCap);
+    this.stepPool(this.flashes, cam, dt, flags);
     this.drawGlows(cam, fire, terrain, dt, flags);
-    this.drawFront(cam, fire, n, flags);
+    this.drawPlume(cam, fire, terrain, wind, dt, flags);
+    this.drawFront(cam, fire, terrain, n, flags);
+  }
+
+  private stepArcs(cam: Camera, terrain: Terrain, dt: number, flags: ViewFlags, sparkCap: number): void {
+    if (this.arcs.alive === 0) return;
+    for (const p of this.arcs.items) {
+      if (!p.active) continue;
+      // Trail of sparks so the throw reads as a glowing streak.
+      if (dt > 0 && !flags.reducedFlash) {
+        const n = this.emit(-1 - (p.seed | 0), 40, dt);
+        for (let k = 0; k < n; k++) {
+          const sp = this.sparks.spawn(sparkCap);
+          if (!sp) break;
+          sp.kind = PKind.Spark;
+          sp.seed = rnd() * 1000;
+          sp.x = p.x;
+          sp.y = p.y;
+          sp.vx = range(-0.4, 0.4);
+          sp.vy = range(-0.4, 0.6);
+          sp.life = range(0.35, 0.6);
+          sp.size0 = range(0.07, 0.11);
+        }
+      }
+      if (p.age + dt >= p.life) this.landFlash(p.bx, terrain.heightAt(p.bx));
+    }
+    this.stepPool(this.arcs, cam, dt, flags);
   }
 
   private treeTop(c: number, terrain: Terrain): number {
@@ -271,9 +385,14 @@ export class FireView {
       p.x = tx + (rnd() * 2 - 1) * half;
       p.y = gy + yRel;
       p.vx = wind * 0.4;
-      p.vy = 2.4;
-      p.life = range(0.6, 1.0);
-      p.size0 = range(1.8, 3.0) * 1.3 * sizeK;
+      p.vy = 2.8;
+      p.life = range(0.6, 1.1);
+      p.size0 = range(2.2, 3.6) * 1.35 * sizeK;
+      // A third of the tongues lick above the crown.
+      if (v > 0.66) {
+        p.y = gy + H * range(0.8, 0.95);
+        p.size0 *= 1.25;
+      }
     } else if (layer === LAYER.SHRUB) {
       p.x = c + range(0.1, 0.9);
       p.y = gy + range(0.1, 0.5);
@@ -298,10 +417,24 @@ export class FireView {
     p.seed = rnd() * 1000;
     p.x = c + rnd();
     p.y = gy + (layer === 2 ? (terrain.treeAtCol(c)?.height ?? 6) * range(0.4, 0.9) : range(0.2, 1));
-    p.vx = wind * 0.8;
-    p.vy = range(2, 4);
-    p.life = range(1.0, 1.8);
-    p.size0 = range(0.06, 0.1);
+    p.vx = wind * 0.8 + range(-0.5, 0.5);
+    p.vy = range(3, 7);
+    p.life = range(1.4, 3.0);
+    p.size0 = range(0.07, 0.15);
+  }
+
+  private spawnWall(c: number, layer: number, gy: number, wind: number, terrain: Terrain, cap: number): void {
+    const p = this.walls.spawn(cap);
+    if (!p) return;
+    p.kind = PKind.Wall;
+    p.seed = rnd() * 1000;
+    const H = layer === 2 ? terrain.treeAtCol(c)?.height ?? 7 : layer === 1 ? 3.2 : 2.2;
+    p.x = c + rnd();
+    p.y = gy - 0.4;
+    p.vx = wind * 0.3;
+    p.vy = 1.2;
+    p.life = range(0.8, 1.4);
+    p.size0 = H * range(0.9, 1.5);
   }
 
   private spawnSmoke(c: number, y: number, wind: number, kind: PKind, cap: number, distFromFront = 0): void {
@@ -321,10 +454,10 @@ export class FireView {
       p.color = FIXED.smolderSmoke;
     } else {
       p.vx = wind * 0.6;
-      p.vy = 1.0;
-      p.life = range(3, 5);
-      p.size0 = 1.5;
-      p.size1 = 5;
+      p.vy = range(1.4, 2.4);
+      p.life = range(5, 8);
+      p.size0 = 2;
+      p.size1 = range(9, 14);
       p.color = mix(FIXED.smokeDark, FIXED.smokeWarm, Math.min(1, Math.max(0, Math.abs(distFromFront) / 40)));
     }
     p.sprite.tint = p.color;
@@ -356,13 +489,31 @@ export class FireView {
           s.height = size;
           break;
         }
+        case PKind.Wall: {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          const li = Math.min(LUT_SIZE - 1, (t * (LUT_SIZE - 1)) | 0);
+          const flick = flags.reducedFlash ? 1 : 0.8 + 0.2 * valueNoise1D(p.seed + p.age * 6, 5);
+          const size = p.size0 * (0.75 + 0.45 * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5)) * ppm;
+          s.tint = mix(FLAME_LUT_COLOR[li] ?? 0xffffff, WALL_DARK, 0.3 + 0.4 * t);
+          s.alpha = 0.55 * (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85) * flick;
+          s.width = size * 0.42;
+          s.height = size;
+          break;
+        }
+        case PKind.Flash: {
+          const a = flags.reducedFlash ? 0.35 : 0.8;
+          s.alpha = a * (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9);
+          s.width = s.height = p.size0 * ppm * (0.6 + 0.4 * t);
+          break;
+        }
         case PKind.Spark: {
           p.x += (p.vx + 0.4 * Math.sin(p.age * 6 * Math.PI + p.seed)) * dt;
           p.y += p.vy * dt;
           s.tint = mix(FIXED.spark0, FIXED.spark1, t);
           const a = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
           s.alpha = flags.reducedFlash ? a * 0.7 : a;
-          const px = Math.max(2.5, p.size0 * ppm * 2.2);
+          const px = Math.max(3, p.size0 * ppm * 2.4);
           s.width = s.height = px;
           break;
         }
@@ -370,7 +521,7 @@ export class FireView {
         case PKind.Smolder: {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
-          const maxA = p.kind === PKind.Smolder ? 0.25 : 0.35;
+          const maxA = p.kind === PKind.Smolder ? 0.25 : 0.42;
           s.alpha = maxA * (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8);
           const size = (p.size0 + (p.size1 - p.size0) * t) * ppm;
           s.width = s.height = size;
@@ -381,7 +532,7 @@ export class FireView {
           const peak = Math.max(p.ay, p.by) + 4;
           p.y = (1 - t) * (1 - t) * p.ay + 2 * (1 - t) * t * peak + t * t * p.by;
           s.alpha = flags.reducedFlash ? 0.7 : 1;
-          s.width = s.height = Math.max(4, p.size0 * ppm * 3);
+          s.width = s.height = Math.max(9, p.size0 * ppm * 3);
           break;
         }
       }
@@ -455,31 +606,90 @@ export class FireView {
     }
   }
 
-  private drawFront(cam: Camera, fire: FireGrid | null, n: number, flags: ViewFlags): void {
-    const vis = fire !== null && n > 0;
-    this.front.visible = this.frontCore.visible = vis;
+  /**
+   * The towering smoke column: puffs cycle up a wind-bent path from the fire front. It is
+   * drawn at a "far" scale (fixed px/m) and, when the front is off screen, anchored just
+   * past the left edge so its upper body leans into view from far away.
+   */
+  private drawPlume(cam: Camera, fire: FireGrid | null, terrain: Terrain, wind: number, dt: number, flags: ViewFlags): void {
+    const on = this.spectacle && fire !== null && fire.burningCount > 0;
+    if (!on || !fire) {
+      for (const p of this.plume) p.sprite.visible = false;
+      this.plumeBase.visible = false;
+      return;
+    }
+    const target = fire.frontX - 4;
+    this.plumeX = Number.isNaN(this.plumeX) ? target : this.plumeX + (target - this.plumeX) * (1 - Math.exp(-dt / 1.5));
+    const pp = cam.basePpm * 0.55;
+    const gy = terrain.heightAt(this.plumeX);
+    const rawX = cam.sx(this.plumeX);
+    const bx = Math.max(rawX, -0.18 * cam.w);
+    const by = cam.sy(gy);
+    const lean = 0.9 + 0.12 * Math.max(0, wind);
+    const H = FIRE_FX.PLUME_HEIGHT;
+    const rise = (FIRE_FX.PLUME_RISE / H) * (flags.reducedMotion ? 0.5 : 1);
+    const n = this.plume.length;
+    for (let i = 0; i < n; i++) {
+      const p = this.plume[i];
+      if (!p) continue;
+      p.phase = (p.phase + rise * dt) % 1;
+      const u = p.phase;
+      const wob = valueNoise1D(p.seed + this.time * 0.25, 3) * (2 + 6 * u);
+      const x = bx + (u * H * lean + wob) * pp;
+      const y = by - Math.pow(u, 0.85) * H * pp;
+      const size = (7 + 20 * u) * pp * (0.9 + 0.2 * valueNoise1D(p.seed, 9));
+      const sp = p.sprite;
+      sp.visible = true;
+      sp.x = x;
+      sp.y = y;
+      sp.width = sp.height = size;
+      sp.rotation = p.seed + this.time * 0.05 * (i % 2 === 0 ? 1 : -1);
+      sp.tint = u < 0.22 ? mix(PLUME_LIT, PLUME_DARK, u / 0.22) : mix(PLUME_DARK, PLUME_TOP, (u - 0.22) / 0.78);
+      sp.alpha = 0.95 * Math.min(1, u / 0.08) * Math.min(1, (1 - u) / 0.3);
+    }
+    const base = this.plumeBase;
+    base.visible = true;
+    base.x = bx + 4 * pp;
+    base.y = by - 8 * pp;
+    base.width = 34 * pp;
+    base.height = 26 * pp;
+    base.alpha = flags.reducedFlash ? 0.35 : 0.45 + 0.08 * Math.sin(this.time * 2.1);
+  }
+
+  private drawFront(cam: Camera, fire: FireGrid | null, terrain: Terrain, n: number, flags: ViewFlags): void {
+    const vis = fire !== null && fire.burningCount > 0;
+    this.front.visible = this.frontCore.visible = this.burnGlow.visible = vis;
     this.wall.visible = false;
     if (!vis || !fire) return;
     const breathe = flags.reducedFlash ? 1 : 1 + 0.08 * Math.sin(this.time * Math.PI);
-    const w = cam.w * (0.12 + 0.23 * n);
-    const a = 0.55 * (0.4 + 0.6 * n) * breathe;
-    this.front.x = 0;
-    this.front.y = 0;
-    this.front.width = w;
-    this.front.height = cam.h;
-    this.front.alpha = a;
-    this.frontCore.x = 0;
-    this.frontCore.y = 0;
-    this.frontCore.width = w * 0.3;
-    this.frontCore.height = cam.h;
-    this.frontCore.alpha = a * 0.5;
-    if (fire.frontX + 1 < cam.left) {
+    const ppm = cam.ppm;
+    const fx = cam.sx(fire.frontX + 1);
+    const gy = cam.sy(terrain.heightAt(fire.frontX));
+    // Heat glow reaching ahead of the front (world-anchored, so it moves with the fire).
+    this.front.x = fx;
+    this.front.y = gy - 4 * ppm;
+    this.front.width = 22 * ppm;
+    this.front.height = 20 * ppm;
+    this.front.alpha = 0.45 * breathe;
+    this.frontCore.x = fx - 1 * ppm;
+    this.frontCore.y = gy - 1.5 * ppm;
+    this.frontCore.width = 7 * ppm;
+    this.frontCore.height = 6 * ppm;
+    this.frontCore.alpha = 0.4 * breathe;
+    // Firelight on the smoke over the burning band.
+    this.burnGlow.x = fx - 14 * ppm;
+    this.burnGlow.y = gy - 8 * ppm;
+    this.burnGlow.width = 40 * ppm;
+    this.burnGlow.height = 26 * ppm;
+    this.burnGlow.alpha = 0.3 * breathe;
+    if (this.spectacle && fx < 0) {
+      // Off-screen front: the left edge glows, stronger as it nears.
       this.wall.visible = true;
       this.wall.x = 0;
-      this.wall.y = cam.h * 0.2;
-      this.wall.width = 24 * 1.5;
-      this.wall.height = cam.h * 0.8;
-      this.wall.alpha = (0.35 + 0.3 * n) * breathe;
+      this.wall.y = 0;
+      this.wall.width = cam.w * (0.1 + 0.2 * n);
+      this.wall.height = cam.h;
+      this.wall.alpha = (0.3 + 0.4 * n) * breathe;
     }
   }
 }

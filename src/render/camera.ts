@@ -1,4 +1,4 @@
-import { RENDER } from '../config';
+import { FRAMING, RENDER } from '../config';
 import { valueNoise1D } from '../sim/noise';
 import type { Terrain } from '../sim/terrain';
 
@@ -10,8 +10,17 @@ export class Camera {
   w = 1;
   h = 1;
   ppm: number = RENDER.BASE_PX_PER_M;
+  /** Pixels per metre at zoom 1 (the M1 scale); `ppm = basePpm × zoom`. */
+  basePpm: number = RENDER.BASE_PX_PER_M;
+  zoom = 1;
+  /** 0 = calm, 1 = fully pulled back to frame the fire. */
+  wide = 0;
+  /** Calm fox anchor as a fraction of the width. */
+  calmAnchor: number = RENDER.FOX_ANCHOR;
+  calmZoom: number = FRAMING.ZOOM_CALM;
   uiScale = 1;
   actorScale: number = RENDER.ACTOR_SCALE;
+  private baseActorScale: number = RENDER.ACTOR_SCALE;
   anchorPx = 0;
   baselinePx = 0;
   x = 0;
@@ -25,11 +34,38 @@ export class Camera {
     this.w = Math.max(1, w);
     this.h = Math.max(1, h);
     this.uiScale = Math.min(RENDER.SCALE_MAX, Math.max(RENDER.SCALE_MIN, this.h / RENDER.BASE_VIEW_H));
-    this.ppm = RENDER.BASE_PX_PER_M * this.uiScale;
-    this.actorScale = this.h < RENDER.SMALL_VIEW_H ? RENDER.ACTOR_SCALE_SMALL : RENDER.ACTOR_SCALE;
-    const anchor = this.w / this.h < RENDER.NARROW_ASPECT ? RENDER.FOX_ANCHOR_NARROW : RENDER.FOX_ANCHOR;
+    this.basePpm = RENDER.BASE_PX_PER_M * this.uiScale;
+    const small = this.h < RENDER.SMALL_VIEW_H;
+    this.baseActorScale = small ? RENDER.ACTOR_SCALE_SMALL : RENDER.ACTOR_SCALE;
+    this.calmZoom = small ? FRAMING.ZOOM_CALM_SMALL : FRAMING.ZOOM_CALM;
+    this.calmAnchor = this.w / this.h < RENDER.NARROW_ASPECT ? RENDER.FOX_ANCHOR_NARROW : RENDER.FOX_ANCHOR;
+    this.setFraming(this.zoom === 1 ? this.calmZoom : this.zoom, this.calmAnchor, this.wide);
+  }
+
+  /**
+   * Apply a (smoothed) framing. Actors shrink less than the world when pulling back so
+   * the fox and rabbits stay readable next to a big fire.
+   */
+  setFraming(zoom: number, anchor: number, wide: number): void {
+    this.zoom = zoom;
+    this.wide = wide;
+    this.ppm = this.basePpm * zoom;
+    this.actorScale = this.baseActorScale * Math.pow(this.calmZoom / zoom, 0.35);
     this.anchorPx = this.w * anchor;
-    this.baselinePx = this.h * RENDER.GROUND_BASELINE;
+    this.baselinePx = this.h * (FRAMING.BASELINE_CALM + (FRAMING.BASELINE_WIDE - FRAMING.BASELINE_CALM) * wide);
+  }
+
+  /** Configure a fixed view (used by the picture-in-picture inset). */
+  setView(w: number, h: number, ppm: number, anchorPx: number, baselinePx: number, actorScale: number, uiScale: number): void {
+    this.w = Math.max(1, w);
+    this.h = Math.max(1, h);
+    this.basePpm = ppm;
+    this.zoom = 1;
+    this.ppm = ppm;
+    this.anchorPx = anchorPx;
+    this.baselinePx = baselinePx;
+    this.actorScale = actorScale;
+    this.uiScale = uiScale;
   }
 
   sx(xm: number): number {

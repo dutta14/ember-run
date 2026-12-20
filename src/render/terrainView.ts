@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { LAYER } from '../config';
+import { FIRE_FX, LAYER } from '../config';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../sim/fire';
 import { hash01 } from '../sim/rng';
 import type { Terrain } from '../sim/terrain';
@@ -25,11 +25,14 @@ export class TerrainView {
   readonly view = new Container();
   private readonly water = new Graphics();
   private readonly trees = new Graphics();
+  /** Additive: burning crowns' glowing edges and burnt trunks' cooling cracks. */
+  private readonly treeGlow = new Graphics();
   private readonly ground = new Graphics();
   private readonly detail = new Graphics();
 
   constructor() {
-    this.view.addChild(this.water, this.trees, this.ground, this.detail);
+    this.treeGlow.blendMode = 'add';
+    this.view.addChild(this.water, this.trees, this.treeGlow, this.ground, this.detail);
   }
 
   private groundKind(terrain: Terrain, fire: FireGrid | null, c: number): Ground {
@@ -126,6 +129,8 @@ export class TerrainView {
   private drawTrees(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, time: number, wind: number, c0: number, c1: number): void {
     const g = this.trees;
     g.clear();
+    const glow = this.treeGlow;
+    glow.clear();
     const ppm = cam.ppm;
     for (const tree of terrain.trees) {
       if (tree.x < c0 - 4 || tree.x > c1 + 4) continue;
@@ -147,21 +152,68 @@ export class TerrainView {
           const dy = Math.sin((35 * Math.PI) / 180) * len;
           g.moveTo(x, y).lineTo(x - dx, y - dy).moveTo(x, y).lineTo(x + dx, y - dy);
         }
-        g.stroke({ width: 2, color: FIXED.charcoal, alpha: 0.4 + 0.6 * fade, cap: 'round' });
+        g.stroke({ width: Math.max(2, 0.12 * ppm), color: FIXED.charcoal, alpha: 0.4 + 0.6 * fade, cap: 'round' });
         if (fade < 1) this.foliage(g, cam, tree.x, baseY, H, 0, FIXED.charcoal, 1 - fade);
+        const cool = 1 - age / FIRE_FX.CRACK_COOL_S;
+        if (cool > 0) this.cracks(glow, cam, tree.x, tree.col, baseY, H, cool, time);
         continue;
       }
       const tw = tree.trunkW * ppm;
       g.rect(x - tw / 2, cam.sy(baseY + 0.3 * H), tw, 0.3 * H * ppm + 2).fill(atm.trunk);
       let color = atm.foliage;
+      const swayX = wind === 0 ? 0 : 0.04 * Math.sin(time * 1.3 + tree.x * 0.7) * (0.5 + wind / 6);
       if (state === CELL_BURNING && fire) {
         const f0 = fire.cellFuel0(tree.col, LAYER.CANOPY) || 1;
         const burnFrac = 1 - fire.cellFuel(tree.col, LAYER.CANOPY) / f0;
-        color = mix(color, FIXED.burnTint, 0.25 + 0.35 * burnFrac);
+        // Scorching: the crown darkens towards charcoal while its edges glow.
+        color = mix(mix(color, FIXED.burnTint, 0.3), FIXED.charcoal, 0.2 + 0.6 * burnFrac);
+        this.foliage(g, cam, tree.x, baseY, H, swayX, color, 1);
+        const flick = 0.75 + 0.25 * Math.sin(time * 11 + tree.x * 3.1);
+        this.foliage(glow, cam, tree.x, baseY, H, swayX, FIXED.burnTint, 0.22 * flick);
+        this.foliageEdge(glow, cam, tree.x, baseY, H, swayX, 0.5 * flick);
+        glow.rect(x - tw * 0.15, cam.sy(baseY + 0.3 * H), tw * 0.3, 0.3 * H * ppm).fill({ color: FIXED.smolder, alpha: 0.6 * flick });
+        continue;
       }
-      const swayX = wind === 0 ? 0 : 0.04 * Math.sin(time * 1.3 + tree.x * 0.7) * (0.5 + wind / 6);
       this.foliage(g, cam, tree.x, baseY, H, swayX, color, 1);
     }
+  }
+
+  /** Glowing outline of a burning crown. */
+  private foliageEdge(g: Graphics, cam: Camera, tx: number, baseY: number, H: number, sway: number, alpha: number): void {
+    const tiers = H >= 8 ? 4 : 3;
+    const step = (0.78 * H) / (tiers + 0.6);
+    for (let k = 0; k < tiers; k++) {
+      const by = 0.22 * H + k * step;
+      const ay = Math.min(H, by + 1.6 * step);
+      const half = 0.2 * H * (1 - 0.22 * k);
+      g.moveTo(cam.sx(tx - half), cam.sy(baseY + by))
+        .lineTo(cam.sx(tx + sway * (1 + 0.3 * k)), cam.sy(baseY + ay))
+        .lineTo(cam.sx(tx + half), cam.sy(baseY + by));
+    }
+    g.stroke({ width: Math.max(1.5, 0.08 * cam.ppm), color: FIXED.smolder, alpha, join: 'round' });
+  }
+
+  /** Cooling cracks along a burnt trunk and its branches: bright at first, fading over CRACK_COOL_S. */
+  private cracks(g: Graphics, cam: Camera, tx: number, col: number, baseY: number, H: number, cool: number, time: number): void {
+    const a = cool * cool * (0.75 + 0.25 * Math.sin(time * 3 + col));
+    const color = mix(FIXED.emberFade, FIXED.spark0, cool * 0.7);
+    let y = baseY + 0.05 * H;
+    let x = tx;
+    g.moveTo(cam.sx(x), cam.sy(y));
+    for (let k = 0; k < 6; k++) {
+      y += 0.13 * H;
+      x = tx + (hash01(col, 40 + k) - 0.5) * 0.12;
+      g.lineTo(cam.sx(x), cam.sy(y));
+    }
+    for (const f of [0.45, 0.62]) {
+      const by = cam.sy(baseY + f * H);
+      const len = 0.12 * H * cam.ppm;
+      const side = hash01(col, f * 100) > 0.5 ? 1 : -1;
+      g.moveTo(cam.sx(tx), by).lineTo(cam.sx(tx) + side * len * 0.82, by - len * 0.57);
+    }
+    g.stroke({ width: Math.max(1.5, 0.07 * cam.ppm), color, alpha: a, cap: 'round' });
+    // Glowing coals at the base.
+    g.circle(cam.sx(tx), cam.sy(baseY + 0.1), Math.max(2, 0.35 * cam.ppm)).fill({ color: FIXED.smolder, alpha: 0.5 * a });
   }
 
   private foliage(g: Graphics, cam: Camera, tx: number, baseY: number, H: number, sway: number, color: number, alpha: number): void {

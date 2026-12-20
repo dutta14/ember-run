@@ -241,6 +241,81 @@ export const RENDER = {
   NEARNESS_RANGE: 90,
   NEARNESS_TAU: 0.6,
   MAX_DPR: 2,
+  /** Rabbits are drawn this much larger than `ACTOR_SCALE` so ears and tail read. */
+  RABBIT_SCALE: 1.3,
+} as const;
+
+/** Dynamic camera framing (M1.5). Zoom multiplies `RENDER.BASE_PX_PER_M × uiScale`. */
+export const FRAMING = {
+  /** Calm running: close enough that the fox is ≥ 40 px tall at 720 p. */
+  ZOOM_CALM: 1.65,
+  ZOOM_CALM_SMALL: 1.25,
+  /** Never pull back further than this. */
+  ZOOM_MIN: 0.62,
+  /** Fox anchor (fraction of width) when the fire is framed behind it. */
+  ANCHOR_WIDE: 0.55,
+  /** Start framing the fire front when it is this close behind the fox (m)… */
+  FIRE_FRAME_DIST: 45,
+  /** …fully framed by this distance. */
+  FIRE_FRAME_FULL: 33,
+  /** Metres of burning forest kept in view behind the front. */
+  FIRE_MARGIN: 7,
+  /** A spot fire landing this close behind the fox pulls the camera back. */
+  SPOT_DIST: 40,
+  SPOT_HOLD_S: 3,
+  SPOT_MARGIN: 5,
+  /** Rabbits hopping into a refuge hold a gentle pull-back so the moment is seen. */
+  SHELTER_HOLD_S: 2.2,
+  SHELTER_MARGIN: 4,
+  /** Critically damped spring smooth time (s) for zoom and anchor. */
+  SMOOTH_S: 0.7,
+  SMOOTH_S_REDUCED: 1.1,
+  /** Ground baseline moves down when zoomed out so the smoke column has sky. */
+  BASELINE_CALM: 0.72,
+  BASELINE_WIDE: 0.78,
+} as const;
+
+/** Picture-in-picture view of an off-screen refuge (M1.5). */
+export const INSET = {
+  /** Width as a fraction of the viewport, clamped to [MIN_W, MAX_W] px. */
+  WIDTH_FRAC: 0.3,
+  MIN_W: 168,
+  MAX_W: 400,
+  ASPECT: 16 / 9,
+  MARGIN: 16,
+  /** Extra left offset when touch controls are shown (clears the Brake button). */
+  TOUCH_CLEAR: 104,
+  /** Hide when the viewport is shorter than this (it would cover the action). */
+  MIN_VIEW_H: 300,
+  /** Keep the inset's right edge this far left of the fox. */
+  FOX_CLEAR: 36,
+  /** World metres shown left / right of the refuge. */
+  VIEW_BEHIND: 17,
+  VIEW_AHEAD: 5,
+  /** Actors are drawn larger in the inset so the huddle reads at small size. */
+  ACTOR_BOOST: 2,
+  /** Seconds the inset lingers after the refuge resolves. */
+  LINGER_S: 2.5,
+  FADE_S: 0.25,
+} as const;
+
+/** Fire spectacle budget and look (M1.5). Particle caps are per view (main / inset). */
+export const FIRE_FX = {
+  FLAME_CAP: 520,
+  WALL_CAP: 240,
+  SPARK_CAP: 220,
+  SMOKE_CAP: 170,
+  INSET_SCALE: 0.35,
+  /** Towering plume: puffs cycling up a wind-bent column above the main fire. */
+  PLUME_PUFFS: 18,
+  PLUME_HEIGHT: 70,
+  PLUME_RISE: 5,
+  /** Burnt trees' glowing cracks cool over this many seconds. */
+  CRACK_COOL_S: 14,
+  /** Heat shimmer strength (px at 720 p) and reach ahead of the front (m). */
+  SHIMMER_PX: 9,
+  SHIMMER_AHEAD: 8,
+  SHIMMER_BEHIND: 16,
 } as const;
 
 export const UI = {

@@ -111,6 +111,51 @@ function vRamp(h: number): HTMLCanvasElement {
   return c;
 }
 
+/** Light beam: soft left/right edges, fading out towards the top. */
+function beam(w: number, h: number): HTMLCanvasElement {
+  const [c, ctx] = canvas(w, h);
+  const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    const v = y / (h - 1);
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const k = (y * w + x) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
+      img.data[k + 3] = Math.round(Math.sin(Math.PI * u) ** 1.5 * v ** 1.6 * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+/**
+ * Heat-shimmer displacement map: smooth R/G noise under a soft envelope that is
+ * exactly neutral (0.5) at the edges, so with clamped sampling only the area under
+ * the map sprite is displaced.
+ */
+function shimmerNoise(size: number): HTMLCanvasElement {
+  const [c, ctx] = canvas(size, size);
+  const img = ctx.createImageData(size, size);
+  const TAU = Math.PI * 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const env = Math.sin(Math.PI * u) ** 2 * Math.sin(Math.PI * v) ** 1.5;
+      const r = 0.5 + env * (0.25 * Math.sin(TAU * (v * 3 + u)) + 0.25 * Math.sin(TAU * (v * 7 - u * 2) + 1.3));
+      const g = 0.5 + env * (0.3 * Math.sin(TAU * (v * 4 + u * 2) + 0.7) + 0.2 * Math.sin(TAU * (u * 3 - v * 5)));
+      const k = (y * size + x) * 4;
+      img.data[k] = Math.round(Math.min(1, Math.max(0, r)) * 255);
+      img.data[k + 1] = Math.round(Math.min(1, Math.max(0, g)) * 255);
+      if (env < 0.004) img.data[k] = img.data[k + 1] = 128;
+      img.data[k + 2] = 128;
+      img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 export interface Textures {
   softDisc: Texture;
   flameTongue: Texture;
@@ -118,6 +163,8 @@ export interface Textures {
   vignette: Texture;
   hRamp: Texture;
   vRamp: Texture;
+  beam: Texture;
+  shimmer: Texture;
   sky: Texture;
   paintSky(top: RGB, mid: RGB, horizon: RGB): void;
   destroy(): void;
@@ -140,6 +187,12 @@ export function createTextures(): Textures {
     vignette: tex(vignette(512)),
     hRamp: tex(hRamp(256)),
     vRamp: tex(vRamp(256)),
+    beam: tex(beam(32, 128)),
+    shimmer: (() => {
+      const t = tex(shimmerNoise(256));
+      t.source.addressMode = 'clamp-to-edge';
+      return t;
+    })(),
     sky,
     paintSky(top, mid, horizon) {
       const g = skyCtx.createLinearGradient(0, 0, 0, 256);

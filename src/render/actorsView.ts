@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { REFUGE } from '../config';
+import { REFUGE, RENDER } from '../config';
+import { t } from '../copy';
 import type { Drift } from '../sim/embers';
 import type { Rabbit } from '../sim/followers';
 import type { FoxState } from '../sim/fox';
@@ -8,7 +9,7 @@ import { refugeDanger, type Refuge } from '../sim/refuges';
 import { hash01 } from '../sim/rng';
 import type { Terrain } from '../sim/terrain';
 import type { Camera } from './camera';
-import { FIXED, lerp3, smoothstep } from './palette';
+import { FIXED, lerp3, mix, smoothstep } from './palette';
 import type { Textures } from './textures';
 import type { ViewFlags } from './terrainView';
 
@@ -17,7 +18,15 @@ const TAIL_LEN = 0.55;
 const TRAIL_N = 14;
 const MAX_BADGES = 6;
 const MAX_DRIFT_GLOWS = 8;
-const MAX_FX = 20;
+const MAX_FX = 32;
+/** Seconds for a rabbit's hop from the bank into its huddle slot. */
+const HOP_IN_S = 0.6;
+/** Banked rabbits cheer for this long. */
+const CHEER_S = 2.4;
+/** Scattering rabbits run off for this long, fading at the end. */
+const SCATTER_S = 2.4;
+/** Huddle spacing in rabbit-scale units (≈ 0.6 m at the main view's scale). */
+const SLOT_DX = 0.3;
 
 export interface FoxPose {
   x: number;
@@ -37,7 +46,7 @@ export interface FoxPose {
 
 interface Fx {
   active: boolean;
-  kind: 'ring' | 'drop' | 'droplet' | 'sparkle';
+  kind: 'ring' | 'drop' | 'droplet' | 'sparkle' | 'splash' | 'bloom';
   x: number;
   y: number;
   t: number;
@@ -58,12 +67,17 @@ export class ActorsView {
   private readonly back = new Graphics();
   private readonly tail = new Graphics();
   private readonly rabbits = new Graphics();
+  /** Water drawn over the lower half of huddled rabbits so they read as "in" the stream. */
+  private readonly waterOver = new Graphics();
+  private readonly refugeG = new Graphics();
   private readonly fox = new Graphics();
   private readonly fxG = new Graphics();
   private readonly drifts = new Graphics();
   private readonly badgeLayer = new Container();
   private readonly badges: Badge[] = [];
   private readonly beacons: Sprite[] = [];
+  private readonly blooms: Sprite[] = [];
+  private readonly edgeGlow: Sprite;
   private readonly driftGlows: Sprite[] = [];
   private readonly emberGlow: Sprite;
 
@@ -85,12 +99,21 @@ export class ActorsView {
   private dropletClock = 0;
   private readonly bankedAt = new Map<number, number>();
   private readonly failedAt = new Map<number, number>();
+  /** Last drawn position per rabbit, so hop-ins and scatters start where the rabbit was. */
+  private readonly lastX = new Map<number, number>();
+  private readonly lastY = new Map<number, number>();
+  private readonly hopFromX = new Map<number, number>();
+  private readonly hopFromY = new Map<number, number>();
+  private readonly splashed = new Set<number>();
+  private readonly slotCount = new Map<number, number>();
+  private readonly slotTotal = new Map<number, number>();
+  private waterColor: number = FIXED.soak;
 
   constructor(
     tex: Textures,
     private readonly glowLayer: Container,
   ) {
-    this.view.addChild(this.back, this.tail, this.rabbits, this.fox, this.drifts, this.fxG, this.badgeLayer);
+    this.view.addChild(this.refugeG, this.back, this.tail, this.rabbits, this.waterOver, this.fox, this.drifts, this.fxG, this.badgeLayer);
     for (let i = 0; i < MAX_FX; i++) this.fx.push({ active: false, kind: 'ring', x: 0, y: 0, t: 0, life: 1 });
     for (let i = 0; i < MAX_BADGES; i++) {
       const root = new Container();
@@ -105,12 +128,23 @@ export class ActorsView {
       root.visible = false;
       this.badgeLayer.addChild(root);
       this.badges.push({ root, g, pill, text, shown: '' });
-      const b = new Sprite(tex.vRamp);
+      const b = new Sprite(tex.beam);
       b.tint = FIXED.coolRing;
       b.visible = false;
       glowLayer.addChild(b);
       this.beacons.push(b);
+      const bl = new Sprite(tex.softDisc);
+      bl.anchor.set(0.5);
+      bl.tint = FIXED.coolRing;
+      bl.visible = false;
+      glowLayer.addChild(bl);
+      this.blooms.push(bl);
     }
+    this.edgeGlow = new Sprite(tex.softDisc);
+    this.edgeGlow.anchor.set(0.5);
+    this.edgeGlow.tint = FIXED.coolRing;
+    this.edgeGlow.visible = false;
+    glowLayer.addChild(this.edgeGlow);
     for (let i = 0; i < MAX_DRIFT_GLOWS; i++) {
       const s = new Sprite(tex.softDisc);
       s.anchor.set(0.5);
@@ -131,6 +165,11 @@ export class ActorsView {
     this.hop.clear();
     this.bankedAt.clear();
     this.failedAt.clear();
+    this.lastX.clear();
+    this.lastY.clear();
+    this.hopFromX.clear();
+    this.hopFromY.clear();
+    this.splashed.clear();
     for (const f of this.fx) f.active = false;
   }
 
@@ -155,8 +194,10 @@ export class ActorsView {
     this.addFx('drop', x, y + 0.05, 0.3);
   }
 
-  refugeBanked(id: number): void {
+  refugeBanked(id: number, def?: Refuge['def']): void {
     this.bankedAt.set(id, this.time);
+    if (!def) return;
+    for (let k = 0; k < 8; k++) this.addFx('sparkle', def.x0 + ((k + 0.5) / 8) * (def.x1 - def.x0 + 1), def.waterY + 0.6 + hash01(k, id) * 1.6, 0.9 + 0.5 * hash01(id, k));
   }
 
   refugeFailed(id: number): void {
@@ -358,7 +399,6 @@ export class ActorsView {
   }
 
   drawFox(cam: Camera, pose: FoxPose, n: number, dt: number, flags: ViewFlags, carried: { life: number } | null): void {
-    this.time += dt;
     const S = cam.actorScale;
     const g = this.fox;
     g.clear();
@@ -443,76 +483,191 @@ export class ActorsView {
 
   // ───────────────────────────── rabbits ─────────────────────────────
 
-  drawRabbits(cam: Camera, list: readonly Rabbit[], simTime: number, alpha: number, n: number, dt: number, flags: ViewFlags): void {
+  /** World position of huddle slot `k` of `total` in a refuge (two staggered rows). */
+  private slot(d: Refuge['def'], k: number, total: number, S: number, out: { x: number; y: number; row: number }): void {
+    const cols = Math.ceil(total / 2);
+    const row = k % 2;
+    const i = k >> 1;
+    const cx = (d.x0 + d.x1 + 1) / 2 - 0.4;
+    const dx = SLOT_DX * S;
+    out.x = cx + (i - (cols - 1) / 2) * dx + (row === 1 ? dx / 2 : 0);
+    out.y = d.waterY - 0.2 + row * 0.1;
+    out.row = row;
+  }
+
+  private readonly slotPos = { x: 0, y: 0, row: 0 };
+
+  drawRabbits(cam: Camera, list: readonly Rabbit[], refuges: readonly Refuge[], terrain: Terrain, simTime: number, alpha: number, n: number, dt: number, flags: ViewFlags): void {
     const g = this.rabbits;
     g.clear();
-    const S = cam.actorScale;
-    const outlineA = smoothstep(0.3, 0.7, n) * 0.6;
+    const wo = this.waterOver;
+    wo.clear();
+    const S = cam.actorScale * RENDER.RABBIT_SCALE;
+    const outlineA = 0.45 + smoothstep(0.3, 0.7, n) * 0.35;
     const left = cam.left - 3;
     const right = cam.right + 3;
+    const calm = flags.reducedMotion ? 0.4 : 1;
+    // Huddle slots: count sheltered/banked rabbits per refuge first.
+    this.slotTotal.clear();
+    this.slotCount.clear();
+    for (const r of list) {
+      if (r.state === 'sheltered' || r.state === 'banked') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
+    }
     for (const r of list) {
       let x = r.prevX + (r.x - r.prevX) * alpha;
       let y = r.prevY + (r.y - r.prevY) * alpha;
-      if (x < left - 20 || x > right) continue;
       let a = 1;
       let facing = 1;
       let hopY = 0;
       let earTilt = 0;
+      let sq = 1;
+      let inWater = false;
       const st = r.state;
       if (st === 'scattered' || st === 'fled') {
+        // Run off downstream (away from the fire), hopping hard, then fade.
         const t = simTime - r.stateT;
-        if (t > 0.8) continue;
-        x += 9 * t * 0.8;
-        y += 9 * t * 0.6;
-        a = 1 - t / 0.8;
-        hopY = 0.12 * Math.abs(Math.sin(t * 18));
+        if (t > SCATTER_S) continue;
+        const x0 = this.lastX.get(r.id) ?? x;
+        const y0 = this.lastY.get(r.id) ?? y;
+        x = x0 + 6.5 * t;
+        const ground = terrain.heightAt(x);
+        const lift = t < 0.35 ? (1 - t / 0.35) * (y0 - ground) : 0;
+        const ph = t * 16 + r.id;
+        hopY = 0.35 * Math.abs(Math.sin(ph)) * calm;
+        y = ground + lift;
+        sq = 1 + 0.25 * Math.sin(ph * 2) * calm;
+        earTilt = 0.6;
+        a = t > SCATTER_S - 0.5 ? (SCATTER_S - t) / 0.5 : 1;
+      } else if (st === 'sheltered' || st === 'banked') {
+        const ref = refuges[r.refugeId];
+        if (!ref) continue;
+        const k = this.slotCount.get(r.refugeId) ?? 0;
+        this.slotCount.set(r.refugeId, k + 1);
+        this.slot(ref.def, k, this.slotTotal.get(r.refugeId) ?? 1, S, this.slotPos);
+        const sx = this.slotPos.x;
+        const sy = this.slotPos.y;
+        if (!this.hopFromX.has(r.id)) {
+          this.hopFromX.set(r.id, this.lastX.get(r.id) ?? ref.def.x0 - 0.4);
+          this.hopFromY.set(r.id, this.lastY.get(r.id) ?? terrain.heightAt(ref.def.x0 - 1));
+        }
+        const ht = (simTime - r.stateT) / HOP_IN_S;
+        if (st === 'sheltered' && ht < 1) {
+          // Hop down the bank into the water.
+          const fx = this.hopFromX.get(r.id) ?? sx;
+          const fy = this.hopFromY.get(r.id) ?? sy;
+          const e = ht < 0 ? 0 : ht;
+          x = fx + (sx - fx) * e;
+          y = fy + (sy - fy) * e + 4 * 0.8 * e * (1 - e);
+          sq = e < 0.15 ? 0.8 : e > 0.85 ? 0.85 : 1.15;
+          earTilt = 0.4;
+          inWater = e > 0.75;
+        } else {
+          if (!this.splashed.has(r.id)) {
+            this.splashed.add(r.id);
+            this.addFx('splash', sx, ref.def.waterY, 0.5);
+          }
+          x = sx;
+          y = sy;
+          inWater = true;
+          facing = (r.id & 1) === 0 ? 1 : -1;
+          const ph = this.time * 2.2 + r.id * 1.7;
+          hopY = 0.035 * Math.sin(ph) * calm;
+          const period = 1.6 + 1.4 * hash01(r.id, 17);
+          earTilt = (this.time + hash01(r.id, 19) * period) % period < 0.18 ? 0.3 : 0;
+          if (st === 'sheltered') {
+            const danger = refugeDanger(ref);
+            if (!flags.reducedMotion) x += danger * 0.035 * Math.sin(this.time * 47 + r.id * 3);
+            earTilt += danger * 0.5;
+            facing = 1;
+          } else {
+            const age = this.time - (this.bankedAt.get(r.refugeId) ?? -99);
+            if (age < CHEER_S) {
+              const c = Math.abs(Math.sin(age * 7 + r.id * 0.9)) * (1 - age / CHEER_S);
+              hopY = 0.55 * c * calm;
+              sq = 1 + 0.2 * c;
+              earTilt = -0.15;
+              inWater = hopY < 0.15;
+            }
+          }
+        }
       } else if (st === 'following' || st === 'committed') {
         let ph = this.hop.get(r.id) ?? hash01(r.id, 3) * 6;
         const moving = Math.abs(r.vx) > 0.2;
         if (moving || Math.abs(Math.sin(ph)) > 0.08) ph += dt * 2 * Math.PI * (2 + Math.abs(r.vx) / 3) * 0.5;
         this.hop.set(r.id, ph);
-        hopY = (flags.reducedMotion ? 0.06 : 0.12) * Math.abs(Math.sin(ph));
-        earTilt = hopY > 0.08 ? 0.26 : 0;
+        const s = Math.abs(Math.sin(ph));
+        hopY = (flags.reducedMotion ? 0.08 : 0.22) * s;
+        // Squash on landing, stretch in the air.
+        sq = flags.reducedMotion ? 1 : s < 0.2 ? 0.82 + 0.9 * s : 1 + 0.18 * s;
+        earTilt = 0.15 + 0.25 * s;
         if (r.vx < -0.3) facing = -1;
-      } else if (st === 'sheltered' || st === 'banked') {
-        y -= 0.06;
       } else {
         // idle: occasional ear twitch
         const period = 2 + 2 * hash01(r.id, 17);
         const ph = (this.time + hash01(r.id, 19) * period) % period;
         earTilt = ph < 0.15 ? 0.14 : 0;
       }
-      if (x < left || a <= 0) continue;
-      this.rabbit(g, cam, x, y + hopY, S, facing, earTilt, a, outlineA);
+      if (st !== 'scattered' && st !== 'fled') {
+        this.lastX.set(r.id, x);
+        this.lastY.set(r.id, y);
+      }
+      if (x < left || x > right || a <= 0) continue;
+      this.rabbit(g, cam, x, y + hopY, S, facing, earTilt, a, outlineA, sq);
+      if (inWater) {
+        // Lap water over the lower body.
+        const top = cam.sy(y + 0.03 * S + 0.05 * Math.sin(this.time * 2 + r.id));
+        const half = 0.26 * S * cam.ppm;
+        const bx = cam.sx(x);
+        wo.rect(bx - half, top, half * 2, cam.sy(y - 0.2) - top).fill({ color: this.waterColor, alpha: 0.82 });
+        wo.rect(bx - half, top - 1, half * 2, 2).fill({ color: FIXED.waterSparkle, alpha: 0.55 });
+      }
     }
   }
 
-  private rabbit(g: Graphics, cam: Camera, x: number, y: number, S: number, f: number, ear: number, a: number, outlineA: number): void {
+  private rabbit(g: Graphics, cam: Camera, x: number, y: number, S: number, f: number, ear: number, a: number, outlineA: number, sq = 1): void {
     const P = cam.ppm * S;
-    const X = (mx: number): number => cam.sx(x + mx * S * f);
-    const Y = (my: number): number => cam.sy(y + my * S);
-    // Ears (tilted back)
-    const earPoly = (bx: number, tilt: number, w: number, h: number): void => {
-      const t = (tilt + ear) * f;
-      const tipX = bx * f - Math.sin(t) * h;
-      const tipY = 0.27 + Math.cos(t) * h;
-      const cx = (bx * f + tipX) / 2;
-      const cy = (0.27 + tipY) / 2;
-      g.ellipse(cam.sx(x + cx * S), cam.sy(y + cy * S), (w / 2) * P, (h / 2) * P);
+    const kx = 1 / Math.sqrt(sq);
+    const ky = sq;
+    const X = (mx: number): number => cam.sx(x + mx * S * f * kx);
+    const Y = (my: number): number => cam.sy(y + my * S * ky);
+    const ears = (fill: boolean): void => {
+      for (const [bx, tilt] of [
+        [0.09, 0.42],
+        [0.14, 0.2],
+      ] as const) {
+        const t = (tilt + ear) * f;
+        const h = 0.2;
+        const tipX = bx * f * kx - Math.sin(t) * h;
+        const tipY = 0.27 * ky + Math.cos(t) * h * ky;
+        const cx = (bx * f * kx + tipX) / 2;
+        const cy = (0.27 * ky + tipY) / 2;
+        const ex = cam.sx(x + cx * S);
+        const ey = cam.sy(y + cy * S);
+        g.ellipse(ex, ey, 0.032 * P, 0.11 * P * ky);
+        if (fill) {
+          g.fill({ color: FIXED.rabbit, alpha: a });
+          g.ellipse(ex, ey, 0.014 * P, 0.075 * P * ky).fill({ color: FIXED.rabbitEar, alpha: a });
+        }
+      }
     };
-    earPoly(0.1, 0.35, 0.04, 0.14);
-    earPoly(0.13, 0.17, 0.04, 0.14);
-    g.ellipse(X(0), Y(0.12), 0.15 * P, 0.09 * P);
-    g.circle(X(0.13), Y(0.2), 0.085 * P);
-    g.fill({ color: FIXED.rabbit, alpha: a });
+    // Outline pass first (drawn slightly larger) so the rabbit pops against any ground.
     if (outlineA > 0.01) {
-      g.ellipse(X(0), Y(0.12), 0.15 * P, 0.09 * P);
-      g.circle(X(0.13), Y(0.2), 0.085 * P);
-      g.stroke({ width: 1.5, color: FIXED.ink, alpha: outlineA * a });
+      const o = Math.max(1.2, 0.012 * P);
+      g.ellipse(X(0), Y(0.13), 0.17 * P * kx + o, 0.1 * P * ky + o);
+      g.circle(X(0.14), Y(0.22), 0.09 * P + o);
+      g.circle(X(-0.17), Y(0.16), 0.055 * P + o);
+      g.fill({ color: FIXED.ink, alpha: outlineA * a });
+      ears(false);
+      g.stroke({ width: o * 2, color: FIXED.ink, alpha: outlineA * a });
     }
-    g.ellipse(X(0.04), Y(0.08), 0.08 * P, 0.04 * P).fill({ color: FIXED.rabbitBelly, alpha: a });
-    g.circle(X(-0.15), Y(0.15), 0.05 * P).fill({ color: FIXED.rabbitTail, alpha: a });
-    g.circle(X(0.17), Y(0.22), Math.max(1, 0.015 * P)).fill({ color: FIXED.ink, alpha: a });
+    ears(true);
+    g.ellipse(X(0), Y(0.13), 0.17 * P * kx, 0.1 * P * ky);
+    g.circle(X(0.14), Y(0.22), 0.09 * P);
+    g.fill({ color: FIXED.rabbit, alpha: a });
+    g.ellipse(X(0.05), Y(0.08), 0.09 * P * kx, 0.045 * P * ky).fill({ color: FIXED.rabbitBelly, alpha: a });
+    g.circle(X(-0.17), Y(0.16), 0.055 * P).fill({ color: FIXED.rabbitTail, alpha: a });
+    g.circle(X(0.18), Y(0.24), Math.max(1.2, 0.018 * P)).fill({ color: FIXED.ink, alpha: a });
+    g.circle(X(0.225), Y(0.2), Math.max(1, 0.012 * P)).fill({ color: FIXED.rabbitEar, alpha: a });
   }
 
   // ───────────────────────────── embers & refuges ─────────────────────────────
@@ -557,23 +712,62 @@ export class ActorsView {
     }
   }
 
-  drawRefuges(cam: Camera, refuges: readonly Refuge[], terrain: Terrain, flags: ViewFlags): void {
+  /**
+   * Refuges: a tall cool light column visible from a distance, a danger ring on the
+   * water that warms with exposure, a bloom + "Safe" when banked, and a grey-out when failed.
+   */
+  drawRefuges(cam: Camera, refuges: readonly Refuge[], terrain: Terrain, water: number, flags: ViewFlags, edgeMarker = true): void {
+    this.waterColor = water;
     let bi = 0;
     const S = cam.actorScale;
     const u = cam.uiScale;
+    const rg = this.refugeG;
+    rg.clear();
+    let nextAhead: Refuge | null = null;
     for (const r of refuges) {
       const d = r.def;
+      if (edgeMarker && r.state === 'idle' && d.x0 > cam.right && d.x0 < cam.right + 60 && (!nextAhead || d.x0 < nextAhead.def.x0)) nextAhead = r;
       if (d.x1 < cam.left - 2 || d.x0 > cam.right + 20 || bi >= MAX_BADGES) continue;
       const beacon = this.beacons[bi];
       const badge = this.badges[bi];
+      const bloom = this.blooms[bi];
       bi++;
-      if (!beacon || !badge) continue;
-      beacon.visible = true;
-      beacon.x = cam.sx(d.x0 - 0.5);
-      beacon.width = (d.x1 - d.x0 + 1) * cam.ppm;
-      beacon.height = 6 * cam.ppm;
+      if (!beacon || !badge || !bloom) continue;
+      const danger = refugeDanger(r);
+      const midX = (d.x0 + d.x1 + 1) / 2;
+      const width = d.x1 - d.x0 + 1;
+      // Light column.
+      let colA = 0.3;
+      let colTint: number = FIXED.coolRing;
+      const bankAge = this.time - (this.bankedAt.get(d.id) ?? -99);
+      const failAge = this.time - (this.failedAt.get(d.id) ?? -99);
+      if (r.state === 'idle') colA = 0.3 + (flags.reducedFlash ? 0 : 0.06 * Math.sin(this.time * 2));
+      else if (r.state === 'sheltering') {
+        colA = 0.36;
+        colTint = lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger);
+      } else if (r.state === 'banked') colA = 0.22 + 0.4 * Math.max(0, 1 - bankAge / 3);
+      else {
+        colTint = FIXED.failedRing;
+        colA = 0.25 * Math.max(0, 1 - failAge / 2);
+      }
+      beacon.visible = colA > 0.01;
+      beacon.tint = colTint;
+      beacon.x = cam.sx(d.x0 - 2);
+      beacon.width = (width + 4) * cam.ppm;
+      beacon.height = 16 * cam.ppm;
       beacon.y = cam.sy(d.waterY) - beacon.height;
-      beacon.alpha = 0.18;
+      beacon.alpha = Math.min(1, colA * 1.4);
+      // Banked bloom.
+      if (r.state === 'banked' && bankAge < 3.5) {
+        const k = bankAge / 3.5;
+        bloom.visible = true;
+        bloom.tint = FIXED.coolRing;
+        bloom.x = cam.sx(midX);
+        bloom.y = cam.sy(d.waterY + 1);
+        bloom.width = (width + 6) * cam.ppm * (0.7 + 0.5 * k);
+        bloom.height = 7 * cam.ppm * (0.7 + 0.5 * k);
+        bloom.alpha = (flags.reducedFlash ? 0.4 : 0.75) * (1 - k);
+      } else bloom.visible = false;
       if (!flags.reducedMotion) {
         for (let k = 0; k < 3; k++) {
           const cyc = Math.floor((this.time + k * 0.4) / 1.2);
@@ -583,11 +777,23 @@ export class ActorsView {
           this.fxG.circle(cam.sx(sxm), cam.sy(d.waterY + 0.02), Math.max(1.2, 0.05 * cam.ppm)).fill({ color: FIXED.waterSparkle, alpha: sa });
         }
       }
+      // Danger ring on the water around the huddle.
+      if (r.state === 'sheltering' || (r.state === 'banked' && bankAge < 3) || (r.state === 'failed' && failAge < 1.5)) {
+        const pulse = r.state === 'sheltering' && danger >= 0.6 && !flags.reducedFlash ? 0.5 + 0.5 * Math.sin(this.time * 3 * Math.PI) : 0;
+        const color = r.state === 'sheltering' ? lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger) : r.state === 'banked' ? FIXED.coolRing : FIXED.failedRing;
+        const ra = r.state === 'failed' ? 1 - failAge / 1.5 : r.state === 'banked' ? 1 - bankAge / 3 : 0.9;
+        const rx = (width / 2 + 0.6) * cam.ppm;
+        const ry = 0.45 * cam.ppm;
+        rg.ellipse(cam.sx(midX - 0.4), cam.sy(d.waterY - 0.05), rx, ry).stroke({ width: Math.max(2, (0.08 + 0.1 * danger) * cam.ppm) + 2 * pulse, color, alpha: ra });
+        if (r.state === 'sheltering' && danger > 0.05) {
+          rg.ellipse(cam.sx(midX - 0.4), cam.sy(d.waterY - 0.05), rx * 1.12, ry * 1.6).stroke({ width: 1.5, color, alpha: 0.5 * danger * ra });
+        }
+      }
       // Marker badge
-      const cx = cam.sx((d.x0 + d.x1 + 1) / 2);
+      const cx = cam.sx(midX);
       let bob = 0;
       if (r.state === 'idle' && !flags.reducedMotion) bob = 0.1 * Math.sin(this.time * Math.PI);
-      const cy = cam.sy(d.waterY + 3.2 * (S / 1.3) + bob);
+      const cy = cam.sy(d.waterY + 3.4 * (S / 1.3) + bob);
       void terrain;
       const { root, g, pill, text } = badge;
       root.visible = true;
@@ -604,7 +810,6 @@ export class ActorsView {
         g.circle(0, 0, R).stroke({ width: 2.5, color: FIXED.coolRing });
         this.iconDrop(g, 8 * u);
       } else if (r.state === 'sheltering') {
-        const danger = refugeDanger(r);
         const pulse = danger >= 0.7 && !flags.reducedFlash ? Math.sin(this.time * 3 * Math.PI) : 0;
         g.circle(0, 0, R).stroke({ width: 2.5 + 1.5 * danger + pulse, color: lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger) });
         const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);
@@ -615,20 +820,19 @@ export class ActorsView {
         if (danger >= 0.7) this.iconFlame(g, R * 0.75, -R * 0.75, 5 * u);
         label = String(r.count);
       } else if (r.state === 'banked') {
-        const age = this.time - (this.bankedAt.get(d.id) ?? -10);
         let sc = 1;
-        if (age < 0.3) sc = 1 + 0.2 * Math.sin((age / 0.3) * Math.PI);
-        if (age > 4) {
-          sc = 0.7;
-          root.alpha = 0.6;
+        if (bankAge < 0.3) sc = 1 + 0.25 * Math.sin((bankAge / 0.3) * Math.PI);
+        if (bankAge > 6) {
+          sc = 0.8;
+          root.alpha = 0.7;
         }
         root.scale.set(sc);
+        g.circle(0, 0, R).fill({ color: mix(FIXED.plate, FIXED.coolRing, 0.25), alpha: 0.9 });
         g.circle(0, 0, R).stroke({ width: 3, color: FIXED.coolRing });
         this.iconCheck(g, 8 * u);
-        label = String(r.count);
+        label = `${t('world.refuge.safe')} ${r.count}`;
       } else {
-        const age = this.time - (this.failedAt.get(d.id) ?? -10);
-        if (age > 3) root.alpha = 0.5;
+        if (failAge > 3) root.alpha = 0.5;
         for (let k = 0; k < 10; k++) {
           const a0 = (k / 10) * Math.PI * 2;
           g.arc(0, 0, R, a0, a0 + (Math.PI * 2) / 10 * 0.6).stroke({ width: 2.5, color: FIXED.failedRing });
@@ -654,9 +858,23 @@ export class ActorsView {
     for (let i = bi; i < MAX_BADGES; i++) {
       const b = this.badges[i];
       const be = this.beacons[i];
+      const bl = this.blooms[i];
       if (b) b.root.visible = false;
       if (be) be.visible = false;
+      if (bl) bl.visible = false;
     }
+    // A stream ahead, off screen: a cool glow on the right edge at water height.
+    const eg = this.edgeGlow;
+    if (nextAhead) {
+      const dist = nextAhead.def.x0 - cam.right;
+      const k = 1 - dist / 60;
+      eg.visible = true;
+      eg.x = cam.w;
+      eg.y = Math.min(cam.h * 0.85, Math.max(cam.h * 0.2, cam.sy(nextAhead.def.waterY + 2)));
+      eg.width = 5 * cam.ppm;
+      eg.height = 12 * cam.ppm;
+      eg.alpha = 0.25 + 0.35 * k + (flags.reducedFlash ? 0 : 0.08 * Math.sin(this.time * 3));
+    } else eg.visible = false;
   }
 
   private iconDrop(g: Graphics, s: number): void {
@@ -709,6 +927,22 @@ export class ActorsView {
         const e = 1 - Math.pow(1 - t, 3);
         const r = (0.1 + 1.1 * e) * cam.ppm;
         g.circle(cam.sx(f.x), cam.sy(f.y), r).stroke({ width: 2.5, color: FIXED.sweep, alpha: (flags.reducedFlash ? 0.5 : 0.9) * (1 - t) });
+      } else if (f.kind === 'splash') {
+        const e = 1 - Math.pow(1 - t, 2);
+        const rx = (0.15 + 0.7 * e) * cam.ppm * cam.actorScale;
+        g.ellipse(cam.sx(f.x), cam.sy(f.y), rx, rx * 0.3).stroke({ width: 2, color: FIXED.waterSparkle, alpha: 0.9 * (1 - t) });
+        if (!flags.reducedMotion) {
+          for (let k = -1; k <= 1; k += 2) {
+            const dx = k * (0.15 + 0.35 * t) * cam.actorScale;
+            const dy = 0.6 * t * (1 - t) * 4 * 0.3 * cam.actorScale;
+            g.circle(cam.sx(f.x + dx), cam.sy(f.y + dy), Math.max(1.5, 0.05 * cam.ppm)).fill({ color: FIXED.droplet, alpha: 1 - t });
+          }
+        }
+      } else if (f.kind === 'sparkle') {
+        const s2 = Math.max(2, 0.08 * cam.ppm) * (1 - t);
+        const x = cam.sx(f.x);
+        const y = cam.sy(f.y + 0.8 * t);
+        g.moveTo(x - s2 * 2, y).lineTo(x + s2 * 2, y).moveTo(x, y - s2 * 2).lineTo(x, y + s2 * 2).stroke({ width: 1.5, color: FIXED.sweep, alpha: 1 - t });
       } else if (f.kind === 'droplet') {
         f.y -= 2 * dt;
         g.circle(cam.sx(f.x), cam.sy(f.y), Math.max(1.2, 0.04 * cam.ppm)).fill({ color: FIXED.droplet, alpha: 1 - t });
@@ -716,8 +950,9 @@ export class ActorsView {
     }
   }
 
-  /** Clears the per-frame effects canvas; call before drawRefuges/drawFx. */
-  beginFrame(): void {
+  /** Advances animation time and clears the per-frame effects canvas; call before drawRefuges/drawFx. */
+  beginFrame(dt: number): void {
+    this.time += dt;
     this.fxG.clear();
   }
 

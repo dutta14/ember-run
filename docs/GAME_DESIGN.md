@@ -140,6 +140,26 @@ Whatever the art style, these principles fix it:
 3. **Characters are big enough to read.** The fox is at least 40 px tall on a laptop screen. Rabbits are visibly animals, with ears and a hop, and you can see them enter the water and huddle there.
 4. **The camera adjusts to the action:** it zooms out when the fire is close or something is happening at a refuge, and zooms in for calm running.
 
+**Fixed in the 2D renderer (M1.5).** This is a stopgap that becomes the 2D fallback once the Three.js renderer lands.
+
+- **Readable characters.** In calm running the camera is zoomed in (1.65× at desktop size, 1.25× on small screens), so the fox is about 46 px tall at 1280×720. Rabbits are bigger, outlined animals with ears, a tail and squash-and-stretch hops.
+- **Sheltering is shown in the scene.** Rabbits leave the line, hop down the bank and splash into the water. They huddle there, bobbing, twitching their ears and shivering when it gets hot.
+  - Every refuge has a cool light column you can see from a distance, plus a glow at the screen edge for the next stream.
+  - A ring on the water warms as the danger rises.
+  - Banking shows a bloom, sparkles, cheer hops and a "Safe N" badge.
+  - Failing turns the refuge grey and the rabbits scatter and run off.
+- **A big fire.**
+  - A layered, additive back flame wall, with flames climbing above the tree crowns.
+  - Burning crowns glow as they char. Burnt trunks are charcoal with cooling, glowing cracks.
+  - A wind-bent smoke plume you can see from far away.
+  - Heat shimmer near the front (off under reduced motion), more and longer-lived embers, and spot-fire arcs with a landing flash.
+  - Particles are pooled and capped by `FIRE_FX`.
+- **Dynamic camera.**
+  - Eased zoom and anchor (critically damped, so no popping). The camera pulls back to keep the fire front in frame within 45 m, and for nearby spot fires and the moment rabbits shelter.
+  - Under reduced motion the easing is slower, with no shake.
+- **Refuge picture-in-picture.** When a refuge holding your rabbits is off screen, a labelled inset (bottom left) renders it live: the huddle, the fire arriving at the burnt gap, then the banked or failed payoff. It hides about 2.5 s after the refuge resolves, and moves clear of the touch controls on phones.
+- **Reusable logic.** The framing and inset logic is pure and renderer-agnostic, in `src/render/shared/framing.ts`, so the Three.js renderer can reuse it.
+
 ### 4.2 Visual direction: 2.5D with Three.js (D1, decided 2026-12-19)
 
 We compared three options:
@@ -237,7 +257,7 @@ Every milestone ends playable. Each has an exit test that has to pass before the
 | # | Milestone | Scope | Exit test |
 | --- | --- | --- | --- |
 | **M1** ✅ | First playable | One biome, fox, rabbits, streams, fire layers, embers and backburning, heat, score, Level 1 goals, keyboard and touch, 215 tests | Built. **The fun test failed on visuals** (see 4.1) |
-| **M1.5** | See the story (2D stopgap) | Characters big enough to read. A camera that adjusts to the action and pulls back for refuge moments. Visible sheltering, banking and scattering. A big, readable fire | A new player can describe what happened at the refuge without reading the HUD |
+| **M1.5** ✅ | See the story (2D stopgap) | Characters big enough to read. A camera that adjusts to the action and pulls back for refuge moments. Visible sheltering, banking and scattering. A big, readable fire. **Done in the 2D renderer** (see 4.1), including the refuge picture-in-picture. It stays on as the 2D fallback | A new player can describe what happened at the refuge without reading the HUD. Scripted visual check: `?debug=1` autopilot plus `scripts/m15-shots.mjs` |
 | **M2** | 2.5D renderer | Three.js renderer behind the renderer contract: terrain strip, instanced pines with burn states, fire cards and lights, smoke column, fog, fox and rabbit models, dolly camera, refuge picture-in-picture, quality tiers, automatic 2D fallback | Side-by-side with 2D, a new player picks the 3D version and can tell what happened at the refuge; 60 fps on a mid-range phone |
 | **M3** | Feel | Jump and landing polish, speed lines, screen feedback, first audio pass (fire, wind, footsteps, chimes) | Players want "one more run" |
 | **M4** | Depth | Owlet and deer, rock-clearing refuges, wind changes with warnings, smoke that limits visibility | At least 2 different strategies show up in playtests |

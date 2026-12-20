@@ -7,6 +7,7 @@ import { World } from '../sim/world';
 import type { AppStore, GameActions, HudState } from '../ui/store';
 import { Feedback } from './feedback';
 import { Hints, type HintContext } from './hints';
+import { Autopilot, type AutopilotPlan } from './autopilot';
 import { InputController, isGameKey, isPauseKey, type InputMode } from './input';
 import { completedObjectives, completeObjective, loadProgress, markHintSeen, recordRunOver, type Progress } from './progress';
 import { effectiveReducedMotion, loadSettings, osPrefersReducedMotion, saveSettings, type Settings } from './settings';
@@ -42,6 +43,21 @@ function randomSeed(): number {
 
 type RendererFactory = (host: HTMLElement) => Promise<Renderer>;
 
+/** `window.__ember`, installed only with `?debug=1` (visual checks / scripted play). */
+export interface EmberDebugHook {
+  readonly world: World;
+  /** Start a deterministic scripted run (or null to hand control back). Cleared on restart. */
+  autopilot(plan: AutopilotPlan | null): void;
+  readonly phase: string | null;
+  info(): { zoom: number; inset: number; particles: number; fps: number } | null;
+}
+
+declare global {
+  interface Window {
+    __ember?: EmberDebugHook;
+  }
+}
+
 /**
  * Owns the frame loop: fixed-step sim, interpolated render, event fan-out to
  * renderer / feedback / persistence, and the store updates the Solid UI reads.
@@ -54,6 +70,7 @@ export class GameController implements GameActions {
   private readonly feedback: Feedback;
   private readonly hints: Hints;
   private renderer: Renderer | null = null;
+  private autopilot: Autopilot | null = null;
   private host: HTMLElement | null = null;
   private world: World;
   private raf = 0;
@@ -110,6 +127,26 @@ export class GameController implements GameActions {
       debug: url.debug ? '' : null,
     });
     this.input.onModeChange = (m) => set('input', m);
+    if (url.debug && typeof window !== 'undefined') this.installDebugHook();
+  }
+
+  private installDebugHook(): void {
+    const self = this;
+    window.__ember = {
+      get world() {
+        return self.world;
+      },
+      autopilot(plan) {
+        self.autopilot = plan ? new Autopilot(plan) : null;
+      },
+      get phase() {
+        return self.autopilot?.phase ?? null;
+      },
+      info() {
+        const d = self.renderer?.debugInfo;
+        return d ? { ...d, fps: self.fps } : null;
+      },
+    };
   }
 
   // ───────────────────────── lifecycle ─────────────────────────
@@ -250,7 +287,10 @@ export class GameController implements GameActions {
 
   play(): void {
     const [, set] = this.store;
-    if (this.world.steps > 0 || this.world.over) this.world = this.newWorld();
+    if (this.world.steps > 0 || this.world.over) {
+      this.world = this.newWorld();
+      this.autopilot = null;
+    }
     this.acc = 0;
     this.overAtMs = -1;
     this.overHandled = false;
@@ -296,6 +336,7 @@ export class GameController implements GameActions {
 
   restart(): void {
     this.world = this.newWorld();
+    this.autopilot = null;
     this.play();
   }
 
@@ -306,6 +347,7 @@ export class GameController implements GameActions {
   quitToTitle(): void {
     const [, set] = this.store;
     this.world = this.newWorld();
+    this.autopilot = null;
     this.renderer?.resetRun(this.world);
     this.input.clear();
     this.feedback.reset();
@@ -369,7 +411,7 @@ export class GameController implements GameActions {
       this.acc += dt;
       let steps = 0;
       while (this.acc >= SIM.DT && steps < SIM.MAX_STEPS_PER_FRAME && !w.over) {
-        const inp = this.input.sample();
+        const inp = this.autopilot ? this.autopilot.next(w) : this.input.sample();
         if (inp.jumpPressed) this.jumped = true;
         w.step(inp);
         if (w.fox.dashT > 0) this.dashed = true;
@@ -390,6 +432,7 @@ export class GameController implements GameActions {
     this.feedback.update(t);
 
     if (this.renderer) {
+      this.renderer.setTouchLayout(state.touch);
       let mode: RenderMode = 'title';
       if (screen === 'paused' || (screen === 'playing' && state.rotate)) mode = 'paused';
       else if (screen === 'playing') mode = w.over ? 'over' : 'play';
@@ -545,6 +588,7 @@ export class GameController implements GameActions {
       `fox x ${w.fox.x.toFixed(1)} heat ${w.fox.heat.toFixed(2)} stam ${w.fox.stamina.toFixed(2)}`,
       `front ${Number.isFinite(s.frontX) ? s.frontX.toFixed(0) : '—'} gap ${Number.isFinite(s.fireGap) ? s.fireGap.toFixed(1) : '—'} wind ${w.director.wind.toFixed(2)} burning ${w.fire.burningCount}`,
       `refuges\n  ${refuges || '—'}`,
+      this.renderer ? `zoom ${this.renderer.debugInfo.zoom.toFixed(2)} inset ${this.renderer.debugInfo.inset} particles ${this.renderer.debugInfo.particles}` : '',
     ].join('\n');
   }
 

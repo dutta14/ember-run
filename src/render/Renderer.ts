@@ -1,11 +1,15 @@
-import { Application, Container, Graphics, Sprite } from 'pixi.js';
-import { RENDER } from '../config';
+import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite } from 'pixi.js';
+import { FIRE_FX, FRAMING, RENDER } from '../config';
+import type { FireGrid } from '../sim/fire';
 import type { Rabbit } from '../sim/followers';
+import type { Terrain } from '../sim/terrain';
 import type { GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
 import { ActorsView, type FoxPose } from './actorsView';
 import { Camera } from './camera';
 import { FireView } from './fireView';
+import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from './shared/framing';
+import { RefugeInset } from './inset';
 import { atmosphere, nearnessFromGap, type Atmosphere } from './palette';
 import { Parallax } from './parallax';
 import { createTextures, type Textures } from './textures';
@@ -27,6 +31,22 @@ export class Renderer {
   private readonly terrain = new TerrainView();
   private readonly fire: FireView;
   private readonly actors: ActorsView;
+  private readonly playfield = new Container();
+  private readonly inset: RefugeInset;
+  private readonly shimmerSprite: Sprite;
+  private readonly shimmer: DisplacementFilter;
+  private readonly shimmerArea = new Rectangle();
+  private shimmerT = 0;
+  private readonly zoomS: Spring = { value: FRAMING.ZOOM_CALM, vel: 0 };
+  private readonly anchorS: Spring = { value: RENDER.FOX_ANCHOR, vel: 0 };
+  private readonly wideS: Spring = { value: 0, vel: 0 };
+  private readonly framing: Framing = { zoom: 1, anchor: 0, wide: 0 };
+  private readonly framingIn: FramingInput = { viewW: 1, basePpm: 1, foxX: 0, calmAnchor: 0, calmZoom: 1, frontX: null, spotX: null, focusX: null };
+  private spotX = 0;
+  private spotUntil = -1;
+  private focusX = 0;
+  private focusUntil = -1;
+  private touch = false;
   private readonly hazeFront = new Container();
   private readonly hazeLow: Sprite;
   private readonly vignette: Sprite;
@@ -60,6 +80,11 @@ export class Renderer {
       },
     });
     this.actors = new ActorsView(this.tex, this.fire.glowLayer);
+    this.inset = new RefugeInset(this.tex);
+    this.shimmerSprite = new Sprite(this.tex.shimmer);
+    this.shimmerSprite.renderable = false;
+    this.shimmer = new DisplacementFilter({ sprite: this.shimmerSprite, scale: 0 });
+    this.playfield.addChild(this.terrain.view, this.fire.glowLayer, this.actors.view, this.fire.flameLayer);
     this.hazeLow = new Sprite(this.tex.vRamp);
     this.vignette = new Sprite(this.tex.vignette);
     this.hazeFront.addChild(this.hazeLow, this.vignette);
@@ -67,14 +92,15 @@ export class Renderer {
     app.stage.addChild(
       this.sky,
       ...this.parallax.layers,
+      this.fire.plumeLayer,
       this.hazeBack,
-      this.terrain.view,
-      this.fire.glowLayer,
-      this.actors.view,
-      this.fire.flameLayer,
+      this.fire.wallLayer,
+      this.playfield,
       this.fire.smokeLayer,
       this.fire.frontGlow,
       this.hazeFront,
+      this.shimmerSprite,
+      this.inset.view,
     );
   }
 
@@ -107,10 +133,17 @@ export class Renderer {
     this.flags.reducedFlash = flags.reducedFlash;
   }
 
+  /** Touch controls shown: the inset moves clear of the Brake button. */
+  setTouchLayout(touch: boolean): void {
+    this.touch = touch;
+  }
+
   /** Called when a new World becomes current (title or restart). */
   resetRun(world: World): void {
     this.fire.reset();
     this.actors.reset();
+    this.inset.reset();
+    this.spotUntil = this.focusUntil = -1;
     this.leaveT = -1;
     this.lastHeat = 0;
     this.wasDashing = false;
@@ -121,6 +154,11 @@ export class Renderer {
       this.parallax.setSeed(world.seed);
     }
     this.syncSize();
+    this.zoomS.value = this.cam.calmZoom;
+    this.anchorS.value = this.cam.calmAnchor;
+    this.wideS.value = 0;
+    this.zoomS.vel = this.anchorS.vel = this.wideS.vel = 0;
+    this.cam.setFraming(this.cam.calmZoom, this.cam.calmAnchor, 0);
     this.cam.snap(world.fox.x, Camera.targetY(world.terrain, world.fox.x));
   }
 
@@ -135,15 +173,27 @@ export class Renderer {
         this.actors.dropRing(e.x, world.terrain.heightAt(e.x));
         break;
       case 'refugeBanked':
-        this.actors.refugeBanked(e.refugeId);
+        this.actors.refugeBanked(e.refugeId, world.refuges[e.refugeId]?.def);
+        this.inset.onResolved(e.refugeId, world, true);
         break;
       case 'refugeFailed':
         this.actors.refugeFailed(e.refugeId);
+        this.inset.onResolved(e.refugeId, world, false);
         break;
+      case 'sheltered': {
+        const d = world.refuges[e.refugeId]?.def;
+        if (d && e.n === 1) {
+          this.focusX = (d.x0 + d.x1 + 1) / 2;
+          this.focusUntil = this.time + FRAMING.SHELTER_HOLD_S;
+        }
+        break;
+      }
       case 'spotFire': {
         const fromTree = world.terrain.treeAtCol(Math.floor(e.fromX));
         const fy = world.terrain.heightAt(e.fromX) + (fromTree ? fromTree.height * 0.8 : 4);
         this.fire.spotArc(e.fromX, fy, e.toX, world.terrain.heightAt(e.toX));
+        this.spotX = e.toX;
+        this.spotUntil = this.time + FRAMING.SPOT_HOLD_S;
         break;
       }
       default:
@@ -184,6 +234,7 @@ export class Renderer {
       pose.leaveT = -1;
       pose.slope = terrain.slopeAt(TITLE_FOX_X);
       this.titleDrift += this.flags.reducedMotion ? 0 : animDt * 0.6;
+      cam.setFraming(cam.calmZoom, cam.calmAnchor, 0);
       // Wide screens: the fox sits right of the title column; narrow: at the normal anchor.
       const foxScreen = cam.w >= 768 ? cam.w * 0.68 : cam.anchorPx;
       cam.x = TITLE_FOX_X - (foxScreen - cam.anchorPx) / cam.ppm;
@@ -207,7 +258,10 @@ export class Renderer {
         pose.leaveT = t / LEAVE_S;
       } else {
         pose.leaveT = -1;
-        if (animDt > 0) cam.follow(pose.x, pose.y, pose.vx, terrain, animDt);
+        if (animDt > 0) {
+          this.updateFraming(world, pose.x, animDt);
+          cam.follow(pose.x, pose.y, pose.vx, terrain, animDt);
+        }
         if (world.fox.heat >= 0.85 && this.lastHeat < 0.85) cam.addTrauma(0.35);
         if (pose.dashing && !this.wasDashing) cam.addTrauma(0.1);
       }
@@ -231,7 +285,7 @@ export class Renderer {
     const h = cam.h;
     this.sky.width = w;
     this.sky.height = h;
-    this.parallax.update(cam.x + this.titleDrift, cam.y, w, h, cam.uiScale, cam.ppm, atm.layers, this.flags.reducedMotion);
+    this.parallax.update(cam.x + this.titleDrift, cam.y, w, h, cam.uiScale, cam.basePpm, atm.layers, this.flags.reducedMotion);
     this.hazeBack.clear().rect(0, 0, w, h).fill({ color: atm.haze, alpha: atm.hazeBackAlpha });
 
     // ── playfield ──
@@ -239,18 +293,20 @@ export class Renderer {
     this.terrain.draw(cam, terrain, fire, atm, this.time, title ? 1 : world.director.wind, this.flags);
     this.fire.update(cam, fire, terrain, title ? 0 : world.director.wind, n, animDt, this.flags);
 
-    this.actors.beginFrame();
-    this.actors.drawRefuges(cam, world.refuges, terrain, this.flags);
+    this.updateShimmer(fire, terrain, animDt);
+
+    this.actors.beginFrame(animDt);
+    this.actors.drawRefuges(cam, world.refuges, terrain, atm.water, this.flags, !title);
     if (title) {
       const r = this.titleRabbit[0];
       if (r) {
         r.y = r.prevY = terrain.heightAt(TITLE_RABBIT_X);
       }
-      this.actors.drawRabbits(cam, this.titleRabbit, 0, 1, 0, animDt, this.flags);
+      this.actors.drawRabbits(cam, this.titleRabbit, world.refuges, terrain, 0, 1, 0, animDt, this.flags);
       this.actors.drawDrifts(cam, [], 0, this.flags);
       this.actors.drawFox(cam, pose, 0, animDt, this.flags, null);
     } else {
-      this.actors.drawRabbits(cam, world.followers.rabbits, world.time, alpha, n, animDt, this.flags);
+      this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, n, animDt, this.flags);
       this.actors.drawDrifts(cam, world.embers.drifts, world.time, this.flags);
       this.actors.drawFox(cam, pose, n, animDt, this.flags, world.embers.carried);
     }
@@ -271,7 +327,64 @@ export class Renderer {
     this.vignette.y = h * 0.5 - vs * 0.5;
     this.vignette.alpha = atm.vignetteAlpha;
 
+    this.inset.update(world, cam, atm, this.touch, alpha, animDt, this.flags, !title && !world.over);
+
     this.app.render();
+  }
+
+  /** Eased zoom/anchor: calm running is close; the fire front, spot fires and refuge moments pull back. */
+  private updateFraming(world: World, foxX: number, dt: number): void {
+    const cam = this.cam;
+    const i = this.framingIn;
+    i.viewW = cam.w;
+    i.basePpm = cam.basePpm;
+    i.foxX = foxX;
+    i.calmAnchor = cam.calmAnchor;
+    i.calmZoom = cam.calmZoom;
+    i.frontX = world.fire.burningCount > 0 ? world.fire.frontX + 1 : null;
+    i.spotX = this.time < this.spotUntil ? this.spotX : null;
+    i.focusX = this.time < this.focusUntil ? this.focusX : null;
+    const f = targetFraming(i, this.framing);
+    const st = this.flags.reducedMotion ? FRAMING.SMOOTH_S_REDUCED : FRAMING.SMOOTH_S;
+    smoothDamp(this.zoomS, f.zoom, st, dt);
+    smoothDamp(this.anchorS, f.anchor, st, dt);
+    smoothDamp(this.wideS, f.wide, st, dt);
+    cam.setFraming(this.zoomS.value, this.anchorS.value, this.wideS.value);
+  }
+
+  /**
+   * Heat shimmer: a displacement map sprite laid over the band around the fire front.
+   * The map is neutral at its edges (clamped), so nothing outside the band moves;
+   * the filter area is the whole screen so nothing is clipped. Off under reduced motion.
+   */
+  private updateShimmer(fire: FireGrid | null, terrain: Terrain, dt: number): void {
+    const cam = this.cam;
+    const on = fire !== null && fire.burningCount > 0 && !this.flags.reducedMotion;
+    const x0 = on && fire ? cam.sx(fire.frontX + 1 - FIRE_FX.SHIMMER_BEHIND) : 0;
+    const x1 = on && fire ? cam.sx(fire.frontX + 1 + FIRE_FX.SHIMMER_AHEAD) : 0;
+    if (!on || !fire || x1 < 0 || x0 > cam.w) {
+      this.playfield.filters = null;
+      return;
+    }
+    const gy = cam.sy(terrain.heightAt(fire.frontX));
+    const top = gy - 16 * cam.ppm;
+    this.shimmerT += dt;
+    const t = this.shimmerT;
+    const sp = this.shimmerSprite;
+    sp.x = x0;
+    sp.y = top - Math.sin(t * 1.7) * 6;
+    sp.width = x1 - x0;
+    sp.height = gy + 2 * cam.ppm - top;
+    const k = FIRE_FX.SHIMMER_PX * cam.uiScale;
+    this.shimmer.scale.x = k * 0.6 * Math.sin(t * 6.1);
+    this.shimmer.scale.y = k * (0.55 + 0.45 * Math.sin(t * 4.3 + 1));
+    const a = this.shimmerArea;
+    a.x = 0;
+    a.y = 0;
+    a.width = cam.w;
+    a.height = cam.h;
+    this.playfield.filterArea = a;
+    if (this.playfield.filters === null || this.playfield.filters.length === 0) this.playfield.filters = [this.shimmer];
   }
 
   /** Debug-overlay helper. */
@@ -279,7 +392,13 @@ export class Renderer {
     return this.n;
   }
 
+  /** Debug helpers (?debug=1). */
+  get debugInfo(): { zoom: number; inset: number; particles: number } {
+    return { zoom: this.cam.zoom, inset: this.inset.showing, particles: this.fire.particleCount };
+  }
+
   destroy(): void {
+    this.inset.destroy();
     this.parallax.destroy();
     this.tex.destroy();
     this.app.destroy(true, { children: true });

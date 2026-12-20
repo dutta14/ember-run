@@ -31,7 +31,13 @@ npm run preview    # serve dist/ on http://localhost:4173
 URL parameters:
 
 - `?seed=12345` fixes the world seed, so every run is the same level.
-- `?debug=1` shows an overlay with fps, fox, front, wind and refuge state.
+- `?debug=1` shows an overlay with fps, fox, front, wind, refuge state, camera zoom, the inset refuge and the fire particle count. It also installs `window.__ember`, a debug-only hook:
+  - `world`: the live world.
+  - `autopilot({ refuge, backburnOffset, mode: 'runOn' | 'stay', holdS })`: a deterministic scripted run, or `autopilot(null)` to hand back control.
+  - `phase`: the autopilot's current phase.
+  - `info()`: `{ zoom, inset, particles, fps }`.
+
+  The hook never exists without `?debug=1`.
 
 ### Visual smoke test
 
@@ -41,6 +47,8 @@ npx playwright install chromium   # first time only
 npm run smoke -- smoke-screens    # screenshots + console errors
 ```
 
+`node scripts/m15-shots.mjs <outDir> http://localhost:4317/` uses the autopilot (seed 1) to capture each story beat at 1280×720 and 844×390: calm running, the fire close behind, rabbits hopping in and huddling, the refuge inset while the fire arrives, and the banked and failed payoffs. It also prints console errors and fps.
+
 On macOS the smoke script uses hardware GL (`--use-angle=metal`). Set `SMOKE_GL_ARGS` to override it. SwiftShader works but runs at single-digit fps.
 
 ## Architecture
@@ -48,7 +56,7 @@ On macOS the smoke script uses hardware GL (`--use-angle=metal`). Set `SMOKE_GL_
 | Folder | Responsibility |
 | --- | --- |
 | `src/sim/` | Pure, deterministic simulation: seeded RNG, terrain generation, the three-layer fire grid, fox physics and heat, embers and backburns, followers, refuges, the director (rubber-band pressure) and scoring. No DOM, no Pixi and no `Math.random`. `World.step()` runs at a fixed 60 Hz. |
-| `src/render/` | PixiJS 8 renderer. It reads sim state and never writes it: camera, sky/atmosphere gradient, layered parallax, terrain with trees, shrubs, ash and water, additive fire particles with smoke and sparks, and the fox and rabbits. |
+| `src/render/` | PixiJS 8 renderer. It reads sim state and never writes it. It covers:<br>• A dynamic camera: zoomed in for calm running, easing back to frame the fire front, spot fires and the moment rabbits shelter.<br>• Sky/atmosphere gradient and layered parallax.<br>• Terrain with trees (burning crowns, then charcoal with cooling cracks), shrubs, ash and water.<br>• A layered fire: flame wall, smoke plume, heat shimmer, sparks and spot-fire arcs.<br>• The fox, plus rabbits that hop into the water and huddle.<br>• Refuge light columns and danger rings.<br>• A picture-in-picture inset of off-screen refuges.<br><br>`render/shared/` holds pure framing and inset logic that the planned Three.js renderer can reuse. |
 | `src/game/` | Glue between the sim and everything else. `loop.ts` owns the frame loop (fixed-step sim, interpolated render), input merging, feedback (toasts and the announcer queue), contextual hints, settings, progress and safe `localStorage`. |
 | `src/ui/` | Solid DOM UI: HUD, title, pause, settings, run-over, touch controls, live region and overlays. Components read the store in `ui/store.ts` and call `GameActions`. They never touch the sim or Pixi. |
 | `src/config.ts` | Every tunable number. |
@@ -64,5 +72,6 @@ All gameplay numbers live in `src/config.ts`, grouped by system:
 - `DIRECTOR`: rubber-band ignition and the dryness ramp.
 - `TERRAIN`, `WORLD`, `SCORE`.
 - `RENDER`, `UI`: camera scale, actor scale, toast and announcer timing.
+- `FRAMING`, `INSET`, `FIRE_FX`: camera zoom and easing, the refuge inset's size and timing, and fire particle budgets.
 
 `src/sim/refuges.test.ts` locks in the key balance rule: without a backburn, a refuge usually fails, and with a backburn lit 8–25 m left of the stream, it usually banks. Re-run `npm run test:run` after tuning `FIRE` or `REFUGE`.
