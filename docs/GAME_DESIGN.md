@@ -303,7 +303,8 @@ Every milestone ends playable and documented. Its requirements, product and desi
 | D3 | Do saved animals appear later in the run (e.g. cheering at the next refuge)? | Yes in M6. It's an emotional payoff |
 | D4 | Is a run endless or a fixed length per biome? | Endless (decided) |
 | D5 | Monetization | None. It's a portfolio piece |
-| D6 | After sheltering, do rabbits stay huddled in the stream, or escape downstream toward the camera? | Open. The owner asked "who goes downstream?" (§4.1b). Recommendation: escape downstream, as a visible payoff that the backburn protects |
+| D6 | After sheltering, do rabbits stay huddled in the stream, or escape downstream toward the camera? | **Decided 2026-12-19: escape downstream.** Once a refuge banks, the rabbits swim away along the channel toward the camera, a visible payoff showing the backburn kept their way out open. Built in M3 |
+| D7 | Why does fire continue after a successful backburn? | **Decided 2026-12-19:** the rules stay the same (the wildfire is endless, a gap protects one place, and crown sparks can jump it), but this must be readable: (a) the fire visibly dies at the gap with a "Rabbits saved" message; (b) a spark jumping the gap is drawn as a clear arc, with a one-time "Sparks jumped the gap!" message; (c) the opening text says the fire won't stop and refuges are checkpoints. Built in M3 |
 
 ## 8. Decision log
 
@@ -316,3 +317,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **D1 decided: 2.5D with Three.js.** Same rules, new renderer; the PixiJS renderer stays as the fallback. The 2.5D renderer becomes M2, and later milestones move down one.
   - **M2 built:** the 2.5D Three.js renderer is the default and PixiJS 2D is the fallback. Calm running reads cool teal and green, and amber takes over only within about 30 m of the fire (a steeper curve than in 2D). The human playtest is still pending.
   - **Playtest of the 3D build:** backburning is unreadable (no visible ash, the fire never visibly stops) and it's unclear what you're saving. The readability fixes were added to M3 (§4.1b), and D6 was opened.
+  - **Owner:** "if I've thrown an ember and the rabbit got saved, why is there more fire after that?" D7: the rules are unchanged and the explanations are added to M3. D6 decided: rabbits escape downstream.
