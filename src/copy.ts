@@ -7,7 +7,6 @@ export const COPY = {
   // Title
   'title.name': 'Ember Run',
   'title.tagline': 'Outrun the fire. Bring them home.',
-  'title.play': 'Play',
   'title.settings': 'Settings',
   'title.howTo': 'How to play',
   'title.best': 'Best: {score}',
@@ -28,6 +27,17 @@ export const COPY = {
   // M3 (D7c): the wildfire is endless; refuges are checkpoints.
   'title.howTo.4': "The fire never stops. Each stream is a checkpoint, so keep running.",
   'title.best.empty': 'No best score yet',
+  // M3.6: minimal title. The prompt label follows state.input; Space also starts but isn't advertised.
+  'title.prompt.kbd': 'Press Enter to play',
+  'title.prompt.touch': 'Tap to play',
+  'title.goals': 'Goals',
+  'title.goals.progress': '{done}/{total}',
+  'title.goals.progress.sr': 'Goals, {done} of {total} done',
+  'title.controlsHeading': 'Controls',
+  'title.howTo.close': 'Close how to play',
+  /** Screen-reader suffix on the How to play footer prompt, so it isn't a second identical "Press Enter to play". */
+  'title.howTo.play.sr': ', closes How to play',
+  'title.goals.close': 'Close goals',
 
   // HUD
   'hud.distance': '{n} m',

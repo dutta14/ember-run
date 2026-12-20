@@ -1,40 +1,53 @@
-/* Title (prefix .title-) and objectives (.obj-) — design spec §B6 */
+/* Title (prefix .title-) and objectives (.obj-). M3.6 minimal centred title: design spec docs/milestones/m3.6 */
 
 .title {
+  /* Wordmark ember → ash gradient (owner typography reference, M3.6 decision 8) */
+  --ember-hot: #f08a50;
+  --ember-mid: #c49a86;
+  --ember-ash: #949fac;
+  --title-wordmark: 72px;
+  /* local scrim behind the prompt text: soft radial, no edge (owner feedback: subtle prompt, decision 12) */
+  --title-prompt-scrim: rgba(13, 22, 28, 0.55); /* --c-plate-solid at 55% */
   position: absolute;
   inset: 0;
   z-index: var(--z-hud);
   overflow-y: auto;
-  display: flex;
+  overflow-x: hidden;
+  display: grid;
+  place-items: center;
+  padding: max(24px, var(--safe-t)) max(16px, var(--safe-r)) max(24px, var(--safe-b)) max(16px, var(--safe-l));
 }
 
 .title-scrim {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(13, 22, 28, 0.72) 0%, rgba(13, 22, 28, 0.5) 40%, rgba(13, 22, 28, 0) 70%);
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 47%,
+      rgba(13, 22, 28, 0.78) 0%, rgba(13, 22, 28, 0.78) 45%, rgba(13, 22, 28, 0.45) 80%, rgba(13, 22, 28, 0.25) 100%),
+    linear-gradient(180deg, rgba(13, 22, 28, 0.15), rgba(13, 22, 28, 0.35));
 }
 
 .title-col {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  width: min(600px, calc(100vw - 32px));
-  margin: auto 0 auto max(8vw, calc(48px + var(--safe-l)));
-  padding: 24px 0;
+  align-items: center;
+  text-align: center;
+  width: min(640px, 100%);
+  /* optical centre: sit slightly above the true middle (margin, not transform, so fixed sheets stay viewport-anchored) */
+  margin-bottom: 6vh;
+}
+
+/* Entrance on the children, not the column: a transform on the column would capture the fixed bottom sheet. */
+.title-logo,
+.title-name,
+.title-rule,
+.title-tagline,
+.title-prompt,
+.title-link,
+.title-best {
   animation: title-in var(--dur-long) var(--ease-out) both;
-}
-
-.title-main,
-.title-side {
-  display: flex;
-  flex-direction: column;
-}
-
-.title-side {
-  gap: 12px;
-  max-width: 480px;
 }
 
 @keyframes title-in {
@@ -42,64 +55,262 @@
   to { opacity: 1; transform: none; }
 }
 
-.app[data-reduced-motion="true"] .title-col {
+.app[data-reduced-motion="true"] :is(.title-logo, .title-name, .title-rule, .title-tagline, .title-prompt, .title-link, .title-best) {
   animation: hud-in 100ms linear both;
 }
 
+/* ---------- logo ---------- */
+
+.title-logo {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 20px;
+}
+
+.title-logo svg { display: block; overflow: visible; }
+
+.title-logo::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 160, 87, 0.45) 0%, rgba(255, 160, 87, 0) 65%);
+  opacity: 0.6;
+  animation: ember-glow 3.6s linear infinite;
+}
+
+.title-logo .ember-core {
+  transform-origin: 12px 20px;
+  transform-box: view-box;
+  animation: ember-core 2.9s var(--ease-in-out) infinite;
+}
+
+@keyframes ember-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  17% { opacity: 0.75; transform: scale(1.06); }
+  31% { opacity: 0.5; transform: scale(0.98); }
+  54% { opacity: 0.7; transform: scale(1.04); }
+  72% { opacity: 0.58; transform: scale(1); }
+  86% { opacity: 0.68; transform: scale(1.03); }
+}
+
+@keyframes ember-core {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  23% { opacity: 0.82; transform: scaleY(0.95); }
+  48% { opacity: 0.95; transform: scaleY(1.02); }
+  77% { opacity: 0.86; transform: scaleY(0.97); }
+}
+
+.app[data-reduced-motion="true"] .title-logo::before,
+.app[data-reduced-motion="true"] .title-logo .ember-core {
+  animation: none;
+}
+
+/* ---------- wordmark ---------- */
+
 .title-name {
-  font-size: var(--fs-display);
+  font-size: var(--title-wordmark);
   font-weight: 300;
   line-height: 1;
   text-transform: uppercase;
   letter-spacing: var(--ls-display);
+  /* tracking adds trailing space after the last letter: pad the start to keep the glyphs centred */
+  padding-left: var(--ls-display);
+  white-space: nowrap;
   color: var(--c-ink);
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
-  white-space: nowrap;
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .title-name {
+    color: transparent;
+    background: linear-gradient(90deg, var(--ember-hot) 0%, var(--ember-mid) 50%, var(--ember-ash) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    /* a text-shadow would paint over clipped-text glyphs; a drop-shadow filter sits behind them */
+    text-shadow: none;
+    filter: drop-shadow(0 2px 16px rgba(0, 0, 0, 0.45));
+  }
+}
+
+.title-rule {
+  display: block;
+  width: 48px;
+  height: 1px;
+  margin: 20px 0 16px;
+  background: var(--c-ink-2);
+  opacity: 0.45;
 }
 
 .title-tagline {
-  margin-top: 12px;
+  max-width: 32ch;
   font-size: var(--fs-20);
   font-weight: 500;
   line-height: 1.4;
+  color: var(--c-ink-2);
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.4);
+  text-wrap: balance;
 }
 
-.title-actions {
+/* ---------- prompt ---------- */
+
+.title-prompt {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* plain text; the hit area stays ≥ 44 px tall but invisible */
+  min-height: 48px;
+  margin-top: var(--sp-12);
+  padding: 12px 24px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.title-prompt::before {
+  content: "";
+  position: absolute;
+  inset: -8px -32px;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--title-prompt-scrim), rgba(13, 22, 28, 0.3) 60%, transparent);
+  pointer-events: none;
+}
+
+.title-prompt:focus-visible { outline-offset: 2px; }
+
+/* How to play footer: the same quiet prompt, so a first-time player can start from the panel. */
+.title-flyout-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-line);
+}
+
+.title-flyout-play {
+  margin-top: 0;
+  animation: none;
+}
+
+.title-flyout-play::before { display: none; }
+.title-prompt[aria-busy="true"] { cursor: progress; }
+
+.title-prompt-label {
+  white-space: nowrap;
+  opacity: 0.9;
+  animation: title-pulse 2.8s var(--ease-in-out) infinite;
+}
+
+@keyframes title-pulse {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.55; }
+}
+
+.title-prompt:focus-visible .title-prompt-label,
+.title-prompt[aria-busy="true"] .title-prompt-label {
+  animation: none;
+  opacity: 1;
+}
+
+.app[data-reduced-motion="true"] .title-prompt-label {
+  animation: none;
+  opacity: 0.85;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .title-prompt:hover .title-prompt-label { animation: none; opacity: 1; }
+}
+
+/* ---------- link row ---------- */
+
+.title-links {
+  list-style: none;
+  padding: 0;
+  margin-top: var(--sp-6);
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 12px;
-  margin-top: 28px;
+  column-gap: 4px;
+  row-gap: 0;
 }
 
-.title-play { min-width: 200px; }
-.title-settings { min-width: 140px; }
-
-.title-howto,
-.title-objectives,
-.title-controls,
-.title-storage {
-  border-radius: var(--r-lg);
-}
-
-.title-howto {
-  padding: 14px 20px;
-}
-
-.title-howto-list {
-  margin-top: 8px;
-  padding-left: 1.3em;
+.title-link-item {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: var(--fs-14);
-  font-weight: 500;
+  align-items: center;
 }
+
+.title-link-item + .title-link-item::before {
+  content: "·";
+  margin-right: 4px;
+  font-size: var(--fs-16);
+  color: var(--c-ink-2);
+  opacity: 0.6;
+}
+
+.title-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  font-size: var(--fs-16);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--c-ink-2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+.title-link[aria-expanded="true"] {
+  color: var(--c-ink);
+  text-decoration: underline 2px var(--c-accent);
+}
+
+.title-link[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .title-link:not([aria-disabled="true"]):hover {
+    color: var(--c-ink);
+    text-decoration-line: underline;
+  }
+}
+
+.title-link-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.title-link[data-complete="true"] .title-link-count { color: var(--c-accent); }
 
 .title-best {
+  margin-top: var(--sp-3);
   font-size: var(--fs-14);
   font-weight: 600;
+  line-height: 1.4;
   color: var(--c-ink-2);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
 }
@@ -110,28 +321,149 @@
   font-variant-numeric: tabular-nums;
 }
 
-.title-controls {
-  align-self: flex-start;
-  padding: 8px 12px;
+/* ---------- flyouts: popover (default) ---------- */
+
+.title-flyout {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  z-index: var(--z-dialog);
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px 24px;
+  background: var(--c-panel);
+  -webkit-backdrop-filter: var(--blur-plate);
+  backdrop-filter: var(--blur-plate);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-panel);
+  text-align: left;
+  transform: translateX(calc(-50% + var(--flyout-shift, 0px)));
+  animation: flyout-in var(--dur-short) var(--ease-out) both;
+}
+
+.title-flyout[hidden] { display: none; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .title-flyout { background: var(--c-plate-fallback); }
+}
+
+.title-flyout--goals { width: 320px; }
+.title-flyout--howto { width: 420px; }
+
+@keyframes flyout-in {
+  from { opacity: 0; transform: translateX(calc(-50% + var(--flyout-shift, 0px))) translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: translateX(calc(-50% + var(--flyout-shift, 0px))); }
+}
+
+.title-flyout-grabber { display: none; }
+
+.title-flyout-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink-2);
+  cursor: pointer;
+}
+
+.title-flyout-close:active { background: rgba(245, 239, 228, 0.14); }
+
+@media (hover: hover) and (pointer: fine) {
+  .title-flyout-close:hover { color: var(--c-ink); background: rgba(245, 239, 228, 0.08); }
+}
+
+.title-flyout-heading,
+.title-flyout-subheading,
+.title-flyout .obj-heading {
+  padding-right: 40px;
   font-size: var(--fs-13);
+  font-weight: 700;
+  letter-spacing: var(--ls-overline);
+  text-transform: uppercase;
+  color: var(--c-ink-2);
+  line-height: 1.3;
+}
+
+.title-flyout-heading:focus { outline: none; }
+.title-flyout-heading:focus-visible { outline: 3px solid var(--c-focus); }
+
+.title-howto-list {
+  margin-top: 12px;
+  padding-left: 1.3em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--c-ink);
+}
+
+.title-howto-list li::marker {
+  color: var(--c-accent);
+  font-weight: 700;
+}
+
+.title-flyout-subheading {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-line);
+}
+
+.title-controls-list {
+  list-style: none;
+  padding: 0;
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 6px 32px;
+  font-size: var(--fs-14);
   font-weight: 500;
   line-height: 1.9;
   color: var(--c-ink-2);
 }
 
-.title-controls .hud-kbd {
-  color: var(--c-ink);
+.title-controls-list .hud-kbd { color: var(--c-ink); }
+
+@media (max-width: 399px) {
+  .title-controls-list { grid-template-columns: max-content; }
 }
+
+.title-flyout .title-goals-obj {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.title-flyout--goals:has(.obj[data-complete="true"]) {
+  box-shadow: inset 0 0 0 1.5px var(--c-accent), var(--shadow-panel);
+}
+
+.title-sheet-backdrop { display: none; }
+
+/* ---------- storage note ---------- */
 
 .title-storage {
   position: fixed;
-  left: max(16px, var(--safe-l));
+  left: 50%;
   bottom: max(16px, var(--safe-b));
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(480px, calc(100vw - 32px));
+  width: max-content;
+  max-width: calc(100vw - 32px);
   padding: 8px 12px;
   border-radius: var(--r-md);
   font-size: var(--fs-13);
@@ -208,33 +540,138 @@
   color: var(--c-ink-2);
 }
 
+/* ---------- responsive ---------- */
+
+@media (max-width: 991px) {
+  .title { --title-wordmark: 60px; }
+}
+
 @media (max-width: 767px) {
+  .title { --title-wordmark: 48px; }
   .title-scrim {
-    background: linear-gradient(180deg, rgba(13, 22, 28, 0.6), rgba(13, 22, 28, 0.35));
+    background: linear-gradient(180deg, rgba(13, 22, 28, 0.55), rgba(13, 22, 28, 0.78) 35%, rgba(13, 22, 28, 0.78) 70%, rgba(13, 22, 28, 0.6));
   }
-  .title-col {
-    margin: auto;
-    padding: 24px 16px;
-  }
-  .title-name { white-space: normal; }
+  .title-tagline { font-size: var(--fs-16); }
+  .title-prompt { margin-top: 40px; font-size: var(--fs-16); }
 }
 
-@media (max-width: 480px) {
-  .title-actions { flex-direction: column; align-items: stretch; }
-  .title-play,
-  .title-settings { width: 100%; }
+@media (max-width: 479px) {
+  .title { --title-wordmark: clamp(30px, 9.2vw, 40px); }
+  .title-logo { width: 36px; height: 36px; }
+  .title-link { font-size: var(--fs-14); }
 }
 
-@media (max-height: 420px) {
-  :root { --fs-display: 36px; }
-  .title { align-items: flex-start; }
-  .title-col {
+@media (max-height: 599px) {
+  .title-storage { position: static; transform: none; margin-top: 16px; }
+}
+
+@media (max-height: 479px) {
+  .title { --title-wordmark: 36px; }
+  .title-col { margin-bottom: 0; }
+  .title-logo { width: 32px; height: 32px; margin-bottom: 12px; }
+  .title-rule { margin: 12px 0 8px; }
+  .title-tagline { font-size: var(--fs-16); }
+  .title-prompt { margin-top: 16px; min-height: 44px; padding-block: 10px; font-size: var(--fs-16); }
+  .title-links { margin-top: 12px; }
+  .title-link { font-size: var(--fs-14); }
+  .title-best { margin-top: 4px; }
+}
+
+/* Bottom sheet: narrow or short viewports (decision 6). Must match SHEET_QUERY in TitleScreen.tsx. */
+@media (max-width: 479px), (max-height: 479px) {
+  .title-flyout,
+  .title-flyout--goals,
+  .title-flyout--howto {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-width: 560px;
+    max-height: min(70dvh, 560px);
+    margin: 0 auto;
+    padding: 12px 20px calc(24px + var(--safe-b));
+    border-bottom: 0;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    transform: none;
+    animation: sheet-in var(--dur-med) var(--ease-out) both;
+  }
+
+  .title-flyout-grabber {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 12px;
+    border-radius: var(--r-pill);
+    background: var(--c-line-strong);
+    opacity: 0.5;
+  }
+
+  .title-flyout-close { top: 16px; }
+
+  .title-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-dialog) - 1);
+    background: rgba(8, 12, 15, 0.4);
+    animation: hud-in var(--dur-med) var(--ease-out) both;
+  }
+}
+
+@media (max-height: 479px) {
+  .title-flyout,
+  .title-flyout--goals,
+  .title-flyout--howto { max-height: 85dvh; }
+}
+
+/* Landscape phone: How to play side by side (steps | controls) so it fits the short sheet without scrolling. */
+@media (max-height: 479px) and (min-width: 640px) {
+  .title-flyout--howto {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-    width: min(880px, calc(100vw - 32px));
-    margin: auto;
-    padding: 16px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-content: start;
+    max-width: 780px;
   }
-  .title-actions { margin-top: 20px; }
+
+  .title-flyout--howto > * { grid-column: 1 / -1; }
+  .title-flyout--howto .title-howto-list { grid-column: 1; grid-row: 3 / span 3; }
+
+  .title-flyout--howto .title-flyout-subheading {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .title-flyout--howto .title-controls-list {
+    grid-column: 2;
+    grid-row: 4;
+    grid-template-columns: max-content max-content;
+    align-content: start;
+    gap: 4px 16px;
+    line-height: 1.6;
+  }
+
+  /* footer prompt under the controls, so the sheet still fits 390 px tall */
+  .title-flyout--howto .title-flyout-footer {
+    grid-column: 2;
+    grid-row: 5;
+    justify-content: flex-start;
+    margin-top: 4px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .title-flyout--howto .title-flyout-play { padding-inline: 0; }
 }
+
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+.app[data-reduced-motion="true"] .title-flyout { animation: hud-in var(--dur-short) linear both; }

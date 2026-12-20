@@ -525,10 +525,17 @@ export const ART = {
   },
   /** §E.2 shadows. */
   SHADOW: { mapSize: 1024, halfX: 32, top: 24, strength: [0.55, 0.3] },
-  /** §G fox/rabbit outlines (always on) and the refuge ring backing. */
-  OUTLINE: { fox: [0.016, 0.026], rabbit: 0.012, rabbitColor: 0x2a2018, backing: 0x0d161c, backingA: 0.6 },
-  /** Dual outline (fire-scene contrast): warm-white outer halo beyond the dark line, ≈2 px at 1×; alpha calm → fire. */
-  HALO: { color: 0xfff1dc, fox: 0.055, rabbit: 0.05, alpha: [0.2, 1] },
+  /**
+   * §G fox/rabbit outlines and the refuge ring backing. M3.6 owner bug: the dark line is thin and soft in calm
+   * (≈1 px at 1×, colour `*Soft`) and thickens to the full width and ink colour only as the fire nears (`fox`/`rabbit`
+   * are [calm, fire] widths in local units). Parts smaller than `minPart` (eyes, nose) get no hull of their own.
+   */
+  OUTLINE: { fox: [0.01, 0.03], rabbit: [0.01, 0.028], foxColor: 0x1a120d, foxSoft: 0x5a2c18, rabbitColor: 0x2a2018, rabbitSoft: 0x5e4e3e, minPart: 0.03, backing: 0x0d161c, backingA: 0.6 },
+  /**
+   * Dual outline (fire-scene contrast): warm-white outer halo beyond the dark line, ≈2 px at 1× when full.
+   * M3.6 owner bug: fully off in calm; ramps in from `rampM[0]` metres of fire gap to full at `rampM[1]`.
+   */
+  HALO: { color: 0xfff1dc, fox: 0.065, rabbit: 0.06, rampM: [30, 15] },
   /** Foreground trunks (owner bug): pine bark, haze toward fog (soft focus), fire rim strength × n. */
   FG: { plate: 0x4a3326, litPlate: 0x6a4a36, groove: 0x2a1c14, haze: 0.1, rim: 0xff7a2a, rimK: 0.9 },
   /** §F.1 per-tier art features. */

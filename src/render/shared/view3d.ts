@@ -1,4 +1,4 @@
-import { RENDER, RENDER3D } from '../../config';
+import { ART, RENDER, RENDER3D } from '../../config';
 import type { FoxState } from '../../sim/fox';
 import type { Terrain } from '../../sim/terrain';
 
@@ -62,6 +62,30 @@ export function zoomRange3d(viewW: number, viewH: number, desktopCalm: number, m
 export function nearness3d(gap: number): number {
   const t = Math.min(1, Math.max(0, (RENDER3D.NEAR_FAR_M - gap) / (RENDER3D.NEAR_FAR_M - RENDER3D.NEAR_FULL_M)));
   return Math.pow(t, RENDER3D.NEAR_POW);
+}
+
+// ───────────────────────────── actor outlines ─────────────────────────────
+
+const smooth01 = (e0: number, e1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Opacity (0..1) of the warm-white outline halo for smoothed fire nearness `n` (M3.6 owner bug):
+ * exactly 0 in calm (fire ART.HALO.rampM[0] m or more behind) and ramps smoothly to 1 by rampM[1] m,
+ * so the fire moods keep the ≥ 3:1 boundary while a calm meadow never shows a halo.
+ */
+export function haloAlpha(n: number): number {
+  return smooth01(nearness3d(ART.HALO.rampM[0]), nearness3d(ART.HALO.rampM[1]), n);
+}
+
+/**
+ * The dark inner line: 0 = thin, soft calm line → 1 = full fire-mood width and ink colour (lerp factor for
+ * ART.OUTLINE). Reaches 1 where the halo does.
+ */
+export function outlineK(n: number): number {
+  return smooth01(0, nearness3d(ART.HALO.rampM[1]), n);
 }
 
 // ───────────────────────────── fire lights ─────────────────────────────

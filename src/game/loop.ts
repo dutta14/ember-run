@@ -498,6 +498,8 @@ export class GameController implements GameActions {
       if (!e.repeat) this.toggleSound();
       return;
     }
+    // The title consumes its own start key (preventDefault); don't also feed it to the run it just started.
+    if (e.defaultPrevented) return;
     const screen = this.store[0].screen;
     if (screen === 'playing' && !this.store[0].rotate) {
       if (isPauseKey(e.code)) {

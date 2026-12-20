@@ -97,12 +97,28 @@ export async function waitReady3(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 30_000 });
 }
 
-/** Start a run from the title with a real key press (also the first audio gesture). */
+/** The title's play prompt ("Press Enter to play", or "Tap to play" after a touch). */
+export const playPrompt = (page: Page) => page.getByRole('button', { name: /^(Press Enter|Tap) to play$/ });
+
+/**
+ * The first-launch How to play can cover the prompt: as a bottom sheet on small screens, or centred over the
+ * title when it fits neither above nor below the links (e.g. 1280×720). Close it (Esc) before clicking.
+ */
+export async function closeTitleSheet(page: Page): Promise<void> {
+  const covering = page.locator('.title-sheet-backdrop, .title-flyout[data-place="centre"]:not([hidden])');
+  if (await covering.first().isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(covering).toHaveCount(0);
+  }
+}
+
+/** Start a run from the title with a real click on the play prompt (also the first audio gesture). */
 export async function startRun(page: Page, plan: AutopilotPlan | null = null): Promise<void> {
   // Set the plan on the title (no steps yet, so Play keeps it): the autopilot then drives from
   // step 0 and the run is identical every time, instead of starting a frame-dependent few steps late.
   if (plan) await page.evaluate((p) => window.__ember!.autopilot(p), plan);
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await closeTitleSheet(page);
+  await playPrompt(page).click();
   await page.waitForFunction(() => (window.__ember?.world.time ?? 0) > 0, null, { timeout: 10_000 });
   if (plan) expect(await page.evaluate(() => window.__ember!.phase), 'the autopilot survived Play').not.toBeNull();
 }

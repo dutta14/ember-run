@@ -87,6 +87,20 @@ describe('GameController', () => {
     game.destroy();
   });
 
+  it('does not feed a key the title already consumed into the run it started', () => {
+    const { game } = controller();
+    game.start();
+    const onTitleKey = (e: KeyboardEvent): void => {
+      e.preventDefault();
+      game.play();
+    };
+    window.addEventListener('keydown', onTitleKey, { capture: true });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }));
+    window.removeEventListener('keydown', onTitleKey, { capture: true });
+    expect(game.heldKeys().has('Space')).toBe(false);
+    game.destroy();
+  });
+
   it('times the paused audio suspend in real seconds on a 144 Hz display', () => {
     const fakes: FakeAudioContext[] = [];
     vi.stubGlobal(

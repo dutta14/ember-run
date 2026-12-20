@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ConsoleWatch, STAY, open, startRun, until, walkIntoFire } from './helpers';
+import { ConsoleWatch, STAY, closeTitleSheet, open, playPrompt, startRun, until, walkIntoFire } from './helpers';
 
 /**
  * Hold Space for `holdMs` and report how high the fox rises above its take-off height. Key
@@ -171,7 +171,8 @@ test.describe('M1 touch controls (phone landscape)', () => {
 
   test('a tap on the play area makes the fox jump and shows the touch layout', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Play', exact: true }).tap();
+    await closeTitleSheet(page);
+    await playPrompt(page).tap();
     await until(page, () => window.__ember!.world.time > 0.5, 10_000, 'the run');
     await expect(page.locator('.touch[data-visible="true"]')).toBeVisible();
     await until(page, () => window.__ember!.world.fox.grounded, 5_000);

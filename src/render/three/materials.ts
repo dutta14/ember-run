@@ -212,12 +212,16 @@ export function actorLambert(fog: FogUniforms, u: ActorUniforms, key: string): M
   return m;
 }
 
-/** Inverted-hull outline (back faces pushed out along the normal by `width.value` local units). */
+/**
+ * Inverted-hull outline: back faces pushed out by `width.value` local units along the smoothed
+ * `outlineNormal` (withOutlineNormals), so hard edges never tear. Opaque (a translucent hull double-darkens
+ * where part shells overlap); the colour is softened per frame in calm instead.
+ */
 export function outlineMaterial(width: { value: number }, key: string, color = 0x1a120d): MeshBasicMaterial {
   const m = new MeshBasicMaterial({ color, side: BackSide, fog: false });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uOutline = width;
-    shader.vertexShader = 'uniform float uOutline;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline;');
+    shader.vertexShader = 'uniform float uOutline;\nattribute vec3 outlineNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += outlineNormal * uOutline;');
   };
   m.customProgramCacheKey = () => `er-outline-${key}`;
   return m;
@@ -235,9 +239,9 @@ export function haloMaterial(width: { value: number }, key: string, color: numbe
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uOutline = width;
     shader.vertexShader =
-      'uniform float uOutline;\n' +
+      'uniform float uOutline;\nattribute vec3 outlineNormal;\n' +
       shader.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += outlineNormal * uOutline;')
         .replace('#include <project_vertex>', `#include <project_vertex>\nmvPosition.xyz += normalize(mvPosition.xyz) * ${push.toFixed(3)};\ngl_Position = projectionMatrix * mvPosition;`);
   };
   m.customProgramCacheKey = () => `er-halo-${key}`;

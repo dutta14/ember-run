@@ -1,4 +1,5 @@
-import { createSignal, For, onMount, Show, type JSX } from 'solid-js';
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { LEVEL_1_OBJECTIVES } from '../config';
 import { formatInt, t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Icon } from './icons';
@@ -6,92 +7,295 @@ import { KbdText } from './KbdText';
 import { Objectives } from './Objectives';
 import { SettingsView, type SoundActionName } from './Settings';
 import { useDialogKeys } from './dialog';
+import { EmberLogo } from './EmberLogo';
+import { Flyout } from './Flyout';
 
 export interface TitleScreenProps {
   state: AppState;
   actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
 }
 
-/** Title over the live idle scene: Play, Settings, how-to, objectives, best, controls. */
-export function TitleScreen(props: TitleScreenProps): JSX.Element {
-  let playBtn: HTMLButtonElement | undefined;
-  let settingsBtn: HTMLButtonElement | undefined;
-  const [howTo, setHowTo] = createSignal(props.state.firstLaunch);
+type FlyoutId = 'howto' | 'goals';
 
-  onMount(() => queueMicrotask(() => playBtn?.focus()));
+/** Flyouts become a bottom sheet below this width or height (design spec §4.2, decision 6). */
+export const SHEET_QUERY = '(max-width: 479px), (max-height: 479px)';
+
+function useMedia(query: string): () => boolean {
+  const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;
+  const [matches, setMatches] = createSignal(mql?.matches ?? false);
+  if (mql) {
+    const onChange = (): void => {
+      setMatches(mql.matches);
+    };
+    mql.addEventListener('change', onChange);
+    onCleanup(() => mql.removeEventListener('change', onChange));
+  }
+  return matches;
+}
+
+const isStartKey = (e: KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ' || e.code === 'Space';
+
+/**
+ * Minimal centred title over the live idle scene (M3.6): ember logo, wordmark, a "Press Enter to
+ * play" prompt, and a quiet row of How to play · Settings · Goals (flyouts), plus the best score.
+ */
+export function TitleScreen(props: TitleScreenProps): JSX.Element {
+  let root: HTMLElement | undefined;
+  let col: HTMLDivElement | undefined;
+  let prompt: HTMLButtonElement | undefined;
+  let settingsBtn: HTMLButtonElement | undefined;
+  const triggers: Partial<Record<FlyoutId, HTMLButtonElement>> = {};
+  const panels: Partial<Record<FlyoutId, HTMLElement>> = {};
+
+  const [open, setOpen] = createSignal<FlyoutId | null>(props.state.firstLaunch ? 'howto' : null);
+  const sheet = useMedia(SHEET_QUERY);
+  const touch = (): boolean => props.state.input === 'touch';
+  const pending = (): boolean => props.state.playPending;
+  /** A modal (title Settings, rotate, error, view lost) owns the keyboard. */
+  const modalOpen = (): boolean =>
+    props.state.titleSettingsOpen || props.state.rotate || props.state.error !== null || props.state.viewLost === 'final';
+
+  const goalsDone = (): number => LEVEL_1_OBJECTIVES.filter((o) => props.state.objectives[o.id]).length;
+  const goalsTotal = LEVEL_1_OBJECTIVES.length;
+  const goalsComplete = (): boolean => goalsDone() === goalsTotal;
+
+  const close = (returnFocus: boolean): void => {
+    const id = open();
+    if (!id) return;
+    setOpen(null);
+    if (returnFocus) triggers[id]?.focus();
+  };
+
+  const toggle = (id: FlyoutId): void => {
+    if (pending()) return;
+    if (open() === id) {
+      setOpen(null);
+      return;
+    }
+    setOpen(id);
+    // The sheet hides its trigger, so focus moves to the sheet heading (design spec §4.2).
+    if (sheet()) {
+      queueMicrotask(() => {
+        const h = panels[id]?.querySelector<HTMLElement>('h2');
+        if (!h) return;
+        h.tabIndex = -1;
+        h.focus({ preventScroll: true });
+      });
+    }
+  };
+
+  const start = (): void => {
+    if (pending()) return;
+    props.actions.play();
+  };
+
+  /** The How to play footer prompt: first-time players can start straight from the panel (M3.6 decision 14). */
+  const startFromPanel = (): void => {
+    if (pending()) return;
+    setOpen(null);
+    start();
+  };
+
+  const openSettings = (): void => {
+    if (pending()) return;
+    setOpen(null);
+    props.actions.openTitleSettings(true);
+  };
 
   const closeSettings = (): void => {
     props.actions.openTitleSettings(false);
     queueMicrotask(() => settingsBtn?.focus());
   };
 
-  const touch = (): boolean => props.state.input === 'touch';
+  // A pending run closes any flyout; the links are disabled until the run starts.
+  createEffect(on(pending, (p) => p && setOpen(null), { defer: true }));
+
+  onMount(() => {
+    queueMicrotask(() => prompt?.focus({ preventScroll: true }));
+
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || modalOpen()) return;
+      if (e.key === 'Escape') {
+        if (open()) {
+          e.preventDefault();
+          close(true);
+        }
+        return;
+      }
+      if (!isStartKey(e)) return;
+      const active = document.activeElement;
+      const onPrompt = active === prompt;
+      const modified = e.ctrlKey || e.metaKey || e.altKey;
+      if (e.repeat || modified || e.isComposing) {
+        // Stop a held or modified key from re-activating the prompt natively.
+        if (onPrompt) e.preventDefault();
+        return;
+      }
+      // On the prompt the native button press starts the run (decision 4); elsewhere Enter belongs to the focused control.
+      if (onPrompt) return;
+      const neutral = !active || active === document.body || active === document.documentElement || active === root || active === col;
+      if (!neutral || open() || pending()) return;
+      e.preventDefault();
+      start();
+    };
+
+    // Outside clicks close the open flyout. Focus goes back to the trigger only if it was inside the flyout.
+    let focusWasInside = false;
+    const inside = (id: FlyoutId, target: EventTarget | null): boolean =>
+      target instanceof Node && (panels[id]?.contains(target) === true || triggers[id]?.contains(target) === true);
+    const onPointerDown = (): void => {
+      const id = open();
+      focusWasInside = !!id && !!panels[id]?.contains(document.activeElement);
+    };
+    const onClick = (e: MouseEvent): void => {
+      const id = open();
+      if (!id || inside(id, e.target)) return;
+      close(focusWasInside);
+      focusWasInside = false;
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('click', onClick, true);
+    onCleanup(() => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('click', onClick, true);
+    });
+  });
+
+  const triggerProps = (id: FlyoutId) => ({
+    ref: (el: HTMLButtonElement) => (triggers[id] = el),
+    type: 'button' as const,
+    class: 'title-link',
+    'aria-expanded': open() === id,
+    'aria-controls': `title-${id}`,
+    'aria-disabled': pending() ? ('true' as const) : undefined,
+    onClick: () => toggle(id),
+  });
+
+  const controls = (): string => (touch() ? t('title.controls.touch') : t('title.controls.kbd'));
 
   return (
-    <main class="title" aria-labelledby="title-name">
+    <main ref={root} class="title" aria-labelledby="title-name" data-flyout={open() ?? undefined}>
       <div class="title-scrim" aria-hidden="true" />
-      <div class="title-col" inert={props.state.titleSettingsOpen}>
-        <div class="title-main">
-          <h1 id="title-name" class="title-name">
-            {t('title.name')}
-          </h1>
-          <p class="title-tagline">{t('title.tagline')}</p>
-          <div class="title-actions">
-            <button
-              ref={playBtn}
-              type="button"
-              class="btn btn--primary title-play"
-              aria-busy={props.state.playPending ? 'true' : undefined}
-              onClick={() => props.actions.play()}
+      <div ref={col} class="title-col" inert={props.state.titleSettingsOpen}>
+        <EmberLogo class="title-logo" />
+        <h1 id="title-name" class="title-name">
+          {t('title.name')}
+        </h1>
+        <span class="title-rule" aria-hidden="true" />
+        <p class="title-tagline">{t('title.tagline')}</p>
+
+        <button
+          ref={prompt}
+          type="button"
+          class="title-prompt"
+          aria-busy={pending() ? 'true' : undefined}
+          onClick={start}
+        >
+          <span class="title-prompt-label">
+            {pending() ? t('loading.view3d') : touch() ? t('title.prompt.touch') : t('title.prompt.kbd')}
+          </span>
+        </button>
+
+        <ul class="title-links" role="list">
+          <li class="title-link-item">
+            <button {...triggerProps('howto')}>{t('title.howTo')}</button>
+            <Flyout
+              id="title-howto"
+              class="title-flyout--howto"
+              ref={(el) => (panels.howto = el)}
+              open={open() === 'howto'}
+              sheet={sheet()}
+              labelledBy="title-howto-heading"
+              closeLabel={t('title.howTo.close')}
+              onClose={() => close(true)}
             >
-              {props.state.playPending ? t('loading.view3d') : t('title.play')}
-            </button>
-            <button
-              ref={settingsBtn}
-              type="button"
-              class="btn btn--ghost title-settings"
-              aria-haspopup="dialog"
-              onClick={() => props.actions.openTitleSettings(true)}
-            >
-              {t('title.settings')}
-            </button>
-            <button
-              type="button"
-              class="btn btn--quiet title-howto-toggle"
-              aria-expanded={howTo()}
-              aria-controls="title-howto"
-              onClick={() => setHowTo(!howTo())}
-            >
-              {t('title.howTo')}
-            </button>
-          </div>
-        </div>
-        <div class="title-side">
-          <Show when={howTo()}>
-            <section id="title-howto" class="title-howto" aria-labelledby="title-howto-heading">
-              <h2 id="title-howto-heading" class="obj-heading">
+              <h2 id="title-howto-heading" class="title-flyout-heading">
                 {t('title.howToHeading')}
               </h2>
               <ol class="title-howto-list">
                 <For each={[t('title.howTo.1'), t('title.howTo.2'), t('title.howTo.3'), t('title.howTo.4')]}>{(s) => <li>{s}</li>}</For>
               </ol>
-            </section>
-          </Show>
-          <Objectives objectives={props.state.objectives} headingId="obj-heading" class="title-objectives" />
-          <Show when={props.state.bestScore > 0}>
-            <p class="title-best">
-              {t('title.best', { score: '' }).trim()}{' '}
-              <span class="title-best-num">{formatInt(props.state.bestScore)}</span>
-            </p>
-          </Show>
-          <p class="title-controls">
-            <span aria-hidden="true">
-              <KbdText text={touch() ? t('title.controls.touch') : t('title.controls.kbd')} />
-            </span>
-            <span class="sr-only">{touch() ? t('title.controls.touch.sr') : t('title.controls.kbd.sr')}</span>
+              <h3 class="title-flyout-subheading">{t('title.controlsHeading')}</h3>
+              <ul class="title-controls-list" aria-hidden="true">
+                <For each={controls().split(' · ')}>
+                  {(c) => (
+                    <li>
+                      <KbdText text={c} />
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <p class="sr-only">{touch() ? t('title.controls.touch.sr') : t('title.controls.kbd.sr')}</p>
+              <div class="title-flyout-footer">
+                <button type="button" class="title-prompt title-flyout-play" aria-busy={pending() ? 'true' : undefined} onClick={startFromPanel}>
+                  <span class="title-prompt-label">{touch() ? t('title.prompt.touch') : t('title.prompt.kbd')}</span>
+                  <span class="sr-only">{t('title.howTo.play.sr')}</span>
+                </button>
+              </div>
+            </Flyout>
+          </li>
+          <li class="title-link-item">
+            <button
+              ref={settingsBtn}
+              type="button"
+              class="title-link"
+              aria-haspopup="dialog"
+              aria-disabled={pending() ? 'true' : undefined}
+              onClick={openSettings}
+            >
+              {t('title.settings')}
+            </button>
+          </li>
+          <li class="title-link-item">
+            <button
+              {...triggerProps('goals')}
+              aria-label={t('title.goals.progress.sr', { done: goalsDone(), total: goalsTotal })}
+              data-complete={goalsComplete()}
+            >
+              {t('title.goals')}{' '}
+              <span class="title-link-count">
+                <Show when={goalsComplete()}>
+                  <Icon name="star" size={14} class="title-link-star" />
+                </Show>
+                {t('title.goals.progress', { done: goalsDone(), total: goalsTotal })}
+              </span>
+            </button>
+            <Flyout
+              id="title-goals"
+              class="title-flyout--goals"
+              ref={(el) => (panels.goals = el)}
+              open={open() === 'goals'}
+              sheet={sheet()}
+              labelledBy="obj-heading"
+              closeLabel={t('title.goals.close')}
+              onClose={() => close(true)}
+            >
+              <Objectives objectives={props.state.objectives} headingId="obj-heading" class="title-goals-obj" />
+            </Flyout>
+          </li>
+        </ul>
+
+        <Show when={props.state.bestScore > 0}>
+          <p class="title-best">
+            {t('title.best', { score: '' }).trim()} <span class="title-best-num">{formatInt(props.state.bestScore)}</span>
           </p>
-        </div>
+        </Show>
       </div>
+      <Show when={sheet() && open() !== null}>
+        <div
+          class="title-sheet-backdrop"
+          aria-hidden="true"
+          onClick={(e) => {
+            // Swallow the tap so it can't fall through to the prompt and start a run.
+            e.preventDefault();
+            e.stopPropagation();
+            close(true);
+          }}
+        />
+      </Show>
       <Show when={!props.state.storageOk}>
         <p class="title-storage" role="note">
           <Icon name="alert" size={16} />

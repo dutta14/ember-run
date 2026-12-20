@@ -156,15 +156,15 @@ describe('TitleScreen: Play while the view loads', () => {
     return actions;
   }
 
-  it('marks Play busy and says the forest is loading while a run waits for the view', () => {
+  it('marks the play prompt busy and says the forest is loading while a run waits for the view', () => {
     renderTitle({ playPending: true });
     const play = screen.getByRole('button', { name: t('loading.view3d') });
     expect(play).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('shows a normal, idle Play button once nothing is waiting', () => {
+  it('shows a normal, idle play prompt once nothing is waiting', () => {
     renderTitle({ playPending: false });
-    expect(screen.getByRole('button', { name: t('title.play') })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByRole('button', { name: t('title.prompt.kbd') })).not.toHaveAttribute('aria-busy');
   });
 });
 

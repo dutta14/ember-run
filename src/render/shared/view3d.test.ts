@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FRAMING, RENDER, RENDER3D } from '../../config';
-import { basePpmFor, clusterFireLights, dollyDistance, legAmplitude, nearness3d, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
+import { ART, FRAMING, RENDER, RENDER3D } from '../../config';
+import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, legAmplitude, nearness3d, outlineK, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
 
 const DEG = Math.PI / 180;
 
@@ -109,5 +109,36 @@ describe('nearness3d', () => {
   it('is fully near once the fire is within 3 m', () => {
     expect(nearness3d(3)).toBe(1);
     expect(nearness3d(-5)).toBe(1);
+  });
+});
+
+describe('haloAlpha (M3.6 owner bug: no halo in calm)', () => {
+  const [offM, fullM] = ART.HALO.rampM;
+
+  it.each([0, nearness3d(45), nearness3d(offM)])('is fully off in calm (nearness %f)', (n) => {
+    expect(haloAlpha(n)).toBe(0);
+  });
+
+  it('is fully on once the fire is within the full-ramp distance', () => {
+    expect(haloAlpha(nearness3d(fullM))).toBe(1);
+    expect(haloAlpha(nearness3d(3))).toBe(1);
+  });
+
+  it('ramps in partially and monotonically between the two distances', () => {
+    let prev = 0;
+    for (let gap = offM - 1; gap > fullM; gap -= 1) {
+      const a = haloAlpha(nearness3d(gap));
+      expect(a).toBeGreaterThan(0);
+      expect(a).toBeLessThan(1);
+      expect(a).toBeGreaterThanOrEqual(prev);
+      prev = a;
+    }
+  });
+});
+
+describe('outlineK', () => {
+  it('keeps the dark line at its thin calm setting with no fire and full by the time the halo is', () => {
+    expect(outlineK(0)).toBe(0);
+    expect(outlineK(nearness3d(ART.HALO.rampM[1]))).toBe(1);
   });
 });

@@ -22,11 +22,11 @@ import type { Drift } from '../../sim/embers';
 import type { Rabbit } from '../../sim/followers';
 import { valueNoise1D } from '../../sim/noise';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
-import { FIXED, smoothstep } from '../shared/palette';
-import { gaitHz, legAmplitude, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
+import { FIXED } from '../shared/palette';
+import { gaitHz, haloAlpha, legAmplitude, nearness3d, outlineK, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
 import { Batch } from './batch';
 import { h01, type Frame } from './frame';
-import { mergeOwned } from './geometry';
+import { mergeOwned, withOutlineNormals } from './geometry';
 import { actorLambert, haloMaterial, outlineMaterial, type ActorUniforms, type FogUniforms } from './materials';
 import { floorOffset, floorY, meander } from './terrain';
 import { ART, FOLLOWER } from '../../config';
@@ -37,16 +37,14 @@ const TAIL_SEG = 0.095;
 const TAIL_R = [0.06, 0.085, 0.09, 0.085, 0.065, 0.035] as const;
 const MAX_RABBITS = 48;
 const MAX_FX = 48;
+/** Smoothing of the rabbits' fire nearness (s), like RENDER.NEARNESS_TAU, so the halo never pops. */
+const RABBIT_NEAR_TAU = 0.5;
 const HOP_IN_S = 0.45;
 const CHEER_S = 2.4;
 const SCATTER_S = 1.1;
 const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
 const FOLLOW_Z = [0.3, -0.3, 0.5, -0.1, 0.2, -0.4] as const;
 const FOX_Z = 0.15;
-/** Fox outline width in fox-local units: always on (M3.5 decision 6, §G.1), thicker under smoke. */
-const OUTLINE_W: readonly [number, number] = [0.03, 0.045];
-/** Rabbit outline (§G.3: carries rabbit-vs-ash contrast and the dual outline's dark line on bright water/glare), always on. */
-const RABBIT_OUTLINE_W = 0.05;
 
 const lin = (hex: number): Color => new Color(hex);
 const C = {
@@ -55,6 +53,10 @@ const C = {
   dark: lin(FIXED.foxDark),
   tip: lin(FIXED.foxTailTip),
   ink: lin(0x1a120d),
+  foxLine: lin(ART.OUTLINE.foxColor),
+  foxLineSoft: lin(ART.OUTLINE.foxSoft),
+  rabbitLine: lin(ART.OUTLINE.rabbitColor),
+  rabbitLineSoft: lin(ART.OUTLINE.rabbitSoft),
   rabbit: lin(FIXED.rabbit),
   belly: lin(FIXED.rabbitBelly),
   haunch: lin(0xcdbda4),
@@ -97,8 +99,24 @@ function part(g: BufferGeometry, sx: number, sy: number, sz: number, x: number, 
 
 const ico = (d = 1): BufferGeometry => new IcosahedronGeometry(1, d);
 
-function foxTorso(): BufferGeometry {
-  return mergeOwned([
+/** A body part and its outline hull. */
+interface Shape {
+  geo: BufferGeometry;
+  /** Silhouette parts only (eyes and nose get no hull of their own), with smoothed extrusion normals. */
+  hull: BufferGeometry;
+}
+
+function shape(parts: BufferGeometry[]): Shape {
+  const big = parts.filter((p) => {
+    p.computeBoundingSphere();
+    return (p.boundingSphere?.radius ?? 0) >= ART.OUTLINE.minPart;
+  });
+  const hull = withOutlineNormals(mergeOwned(big.map((p) => p.clone())));
+  return { geo: mergeOwned(parts), hull };
+}
+
+function foxTorso(): Shape {
+  return shape([
     part(ico(), 0.31, 0.15, 0.13, -0.02, 0.42, 0, (_x, _y, _z, _nx, ny) => (ny < -0.4 ? C.cream : C.fox)),
     part(ico(), 0.11, 0.1, 0.1, 0.18, 0.38, 0, C.cream),
     part(new CylinderGeometry(0.07, 0.07, 0.14, 6), 1, 1, 1, 0.24, 0.48, 0, C.fox, 0, 0, -40 * DEG),
@@ -106,11 +124,11 @@ function foxTorso(): BufferGeometry {
 }
 
 /** Head in the head pivot's frame (pivot at (0.26, 0.5) on the body). */
-function foxHead(): BufferGeometry {
+function foxHead(): Shape {
   const ox = -0.26;
   const oy = -0.5;
   const snout = new ConeGeometry(0.07, 0.18, 4);
-  return mergeOwned([
+  return shape([
     part(ico(), 0.15, 0.13, 0.12, 0.33 + ox, 0.56 + oy, 0, (_x, y) => (y < -0.3 ? C.cream : C.fox)),
     part(snout, 1, 1, 1, 0.51 + ox, 0.53 + oy, 0, (_x, y, _z, _nx, ny) => (y > 0.03 || ny < -0.3 ? C.cream : C.fox), 0, 0, -90 * DEG),
     part(new IcosahedronGeometry(0.025, 0), 1, 1, 1, 0.6 + ox, 0.53 + oy, 0, C.ink),
@@ -122,22 +140,22 @@ function foxHead(): BufferGeometry {
 }
 
 /** Leg hanging from its hip pivot (origin), with a dark sock and paw. */
-function foxLeg(): BufferGeometry {
-  return mergeOwned([
+function foxLeg(): Shape {
+  return shape([
     part(new BoxGeometry(0.05, 0.26, 0.05), 1, 1, 1, 0, -0.13, 0, (_x, y) => (y < 0 ? C.dark : C.fox)),
     part(new BoxGeometry(0.07, 0.03, 0.05), 1, 1, 1, 0.012, -0.26, 0, C.dark),
   ]);
 }
 
-function tailSeg(i: number): BufferGeometry {
+function tailSeg(i: number): Shape {
   const r0 = TAIL_R[i] ?? 0.05;
   const r1 = TAIL_R[i + 1] ?? 0.012;
   // Cylinder axis +y rotated to −x; local y < 0 is the tip end after rotation.
-  return mergeOwned([part(new CylinderGeometry(r1, r0, TAIL_SEG * 1.12, 6, 1), 1, 1, 1, -TAIL_SEG / 2, 0, 0, (_x, y) => (i === 5 || (i === 4 && y > 0) ? C.tip : C.fox), 0, 0, 90 * DEG)]);
+  return shape([part(new CylinderGeometry(r1, r0, TAIL_SEG * 1.12, 6, 1), 1, 1, 1, -TAIL_SEG / 2, 0, 0, (_x, y) => (i === 5 || (i === 4 && y > 0) ? C.tip : C.fox), 0, 0, 90 * DEG)]);
 }
 
-function rabbitBody(): BufferGeometry {
-  return mergeOwned([
+function rabbitBody(): Shape {
+  return shape([
     part(ico(), 0.15, 0.1, 0.09, 0, 0.12, 0, (_x, _y, _z, _nx, ny) => (ny < -0.4 ? C.belly : C.rabbit)),
     part(ico(0), 0.07, 0.06, 0.04, -0.07, 0.08, 0.06, C.haunch),
     part(ico(0), 0.07, 0.06, 0.04, -0.07, 0.08, -0.06, C.haunch),
@@ -209,10 +227,10 @@ export class ActorsView {
   /** Drawn rabbits this frame as [x, feetY, z, topY] quads (debug contrast probe). */
   readonly rabbitPts: number[] = [];
 
-  private readonly outlineW = { value: OUTLINE_W[0] };
-  private readonly rabbitOutlineW = { value: RABBIT_OUTLINE_W };
-  private readonly haloW = { value: OUTLINE_W[0] + ART.HALO.fox };
-  private readonly rabbitHaloW = { value: RABBIT_OUTLINE_W + ART.HALO.rabbit };
+  private readonly outlineW: { value: number } = { value: ART.OUTLINE.fox[0] };
+  private readonly rabbitOutlineW: { value: number } = { value: ART.OUTLINE.rabbit[0] };
+  private readonly haloW: { value: number } = { value: ART.OUTLINE.fox[0] };
+  private readonly rabbitHaloW: { value: number } = { value: ART.OUTLINE.rabbit[0] };
   private readonly haloMat: MeshBasicMaterial;
   private readonly rabbitHaloMat: MeshBasicMaterial;
   private readonly rBodyHalo: InstancedMesh;
@@ -237,6 +255,9 @@ export class ActorsView {
   private readonly slotCount = new Map<number, number>();
 
   private time = 0;
+  /** Smoothed fire nearness of the most exposed drawn rabbit (drives the rabbit line and halo). */
+  private rabbitN = 0;
+  private rabbitNRaw = 0;
   private gait = 0;
   private yawK = 0;
   private wasGrounded = true;
@@ -256,35 +277,33 @@ export class ActorsView {
   constructor(fog: FogUniforms, time: { value: number }) {
     this.foxMat = actorLambert(fog, this.uniforms, 'fox');
     this.rabbitMat = actorLambert(fog, this.rabbitUniforms, 'rabbit');
-    this.outlineMat = outlineMaterial(this.outlineW, 'fox');
-    this.rabbitOutlineMat = outlineMaterial(this.rabbitOutlineW, 'rabbit', 0x2a2018);
+    this.outlineMat = outlineMaterial(this.outlineW, 'fox', ART.OUTLINE.foxColor);
+    this.rabbitOutlineMat = outlineMaterial(this.rabbitOutlineW, 'rabbit', ART.OUTLINE.rabbitColor);
     this.haloMat = haloMaterial(this.haloW, 'fox', ART.HALO.color);
     this.rabbitHaloMat = haloMaterial(this.rabbitHaloW, 'rabbit', ART.HALO.color);
 
-    const add = (g: BufferGeometry, parent: Object3D, outline: boolean): Mesh => {
-      this.geos.push(g);
-      const m = new Mesh(g, this.foxMat);
-      m.frustumCulled = false;
-      parent.add(m);
-      if (outline) {
-        const o = new Mesh(g, this.outlineMat);
-        o.frustumCulled = false;
-        parent.add(o);
-        const h = new Mesh(g, this.haloMat);
-        h.frustumCulled = false;
-        parent.add(h);
+    // Every fox part, legs included, gets the same dark line and halo (M3.6: consistent coverage).
+    const add = (sh: Shape, parent: Object3D, own = true): void => {
+      if (own) this.geos.push(sh.geo, sh.hull);
+      for (const [g, mat] of [
+        [sh.geo, this.foxMat],
+        [sh.hull, this.outlineMat],
+        [sh.hull, this.haloMat],
+      ] as const) {
+        const m = new Mesh(g, mat);
+        m.frustumCulled = false;
+        parent.add(m);
       }
-      return m;
     };
     this.foxRoot.add(this.bodyG);
-    add(foxTorso(), this.bodyG, true);
+    add(foxTorso(), this.bodyG);
     this.headG.position.set(0.26, 0.5, 0);
     this.bodyG.add(this.headG);
-    add(foxHead(), this.headG, true);
+    add(foxHead(), this.headG);
     this.snout.position.set(0.34, 0.03, 0);
     this.headG.add(this.snout);
-    const legGeo = foxLeg();
-    this.geos.push(legGeo);
+    const legShape = foxLeg();
+    this.geos.push(legShape.geo, legShape.hull);
     for (const [x, z] of [
       [0.16, 0.06],
       [0.16, -0.06],
@@ -293,9 +312,7 @@ export class ActorsView {
     ] as const) {
       const g = new Group();
       g.position.set(x, 0.32, z);
-      const m = new Mesh(legGeo, this.foxMat);
-      m.frustumCulled = false;
-      g.add(m);
+      add(legShape, g, false);
       this.bodyG.add(g);
       this.legs.push(g);
     }
@@ -305,7 +322,7 @@ export class ActorsView {
       if (i === 0) g.position.set(-0.3, 0.46, 0);
       else g.position.set(-TAIL_SEG, 0, 0);
       parent.add(g);
-      add(tailSeg(i), g, true);
+      add(tailSeg(i), g);
       this.tail.push(g);
       this.tailSprings.push({ value: 0, vel: 0 });
       parent = g;
@@ -314,11 +331,11 @@ export class ActorsView {
 
     const rb = rabbitBody();
     const re = rabbitEar();
-    this.geos.push(rb, re);
-    this.rBody = new InstancedMesh(rb, this.rabbitMat, MAX_RABBITS);
-    this.rBodyOutline = new InstancedMesh(rb, this.rabbitOutlineMat, MAX_RABBITS);
+    this.geos.push(rb.geo, rb.hull, re);
+    this.rBody = new InstancedMesh(rb.geo, this.rabbitMat, MAX_RABBITS);
+    this.rBodyOutline = new InstancedMesh(rb.hull, this.rabbitOutlineMat, MAX_RABBITS);
     this.rEars = new InstancedMesh(re, this.rabbitMat, MAX_RABBITS * 2);
-    this.rBodyHalo = new InstancedMesh(rb, this.rabbitHaloMat, MAX_RABBITS);
+    this.rBodyHalo = new InstancedMesh(rb.hull, this.rabbitHaloMat, MAX_RABBITS);
     this.rBodyHalo.instanceMatrix = this.rBodyOutline.instanceMatrix;
     for (const m of [this.rBody, this.rBodyOutline, this.rBodyHalo, this.rEars]) {
       m.frustumCulled = false;
@@ -380,18 +397,33 @@ export class ActorsView {
     // Readability lift: the smoke darkens the world, never the animals.
     // M3.5 §G.3: the calm lift keeps the fox ≥ 3:1 against the darker, richer meadow (probe-verified).
     this.uniforms.uLift.value = 0.8 + 0.6 * f.n;
-    this.rabbitUniforms.uLift.value = 0.2 + 0.35 * f.n;
-    this.outlineW.value = OUTLINE_W[0] + (OUTLINE_W[1] - OUTLINE_W[0]) * smoothstep(0, 1, f.n);
-    this.haloW.value = this.outlineW.value + ART.HALO.fox;
-    // Light outer halo: subtle on the bright calm meadow, full against dark fire/smoke/ash backgrounds.
-    const ha = ART.HALO.alpha[0] + (ART.HALO.alpha[1] - ART.HALO.alpha[0]) * smoothstep(0.02, 0.2, f.n);
+    // M3.6 owner bug: a thin, soft line and no halo in calm; both ramp in with fire nearness (§G, WCAG 1.4.11).
+    const k = outlineK(f.n);
+    const O = ART.OUTLINE;
+    this.outlineW.value = O.fox[0] + (O.fox[1] - O.fox[0]) * k;
+    this.outlineMat.color.lerpColors(C.foxLineSoft, C.foxLine, k);
+    const ha = haloAlpha(f.n);
+    this.haloW.value = this.outlineW.value + ART.HALO.fox * ha;
     this.haloMat.opacity = ha;
-    this.rabbitHaloMat.opacity = ha;
+    this.haloMat.visible = ha > 0.002;
     this.glows.begin();
     this.shadows.begin();
     this.rings.begin();
     this.updateFox(f, input, dt);
     this.updateRabbits(f, rabbits, refuges, input.scale, dt);
+    // Rabbits can be in the fire while the fox is far ahead (a failing refuge): their line and halo follow the
+    // nearest drawn rabbit's own fire gap (smoothed like f.n), never less than the fox's.
+    this.rabbitN += (Math.max(f.n, this.rabbitNRaw) - this.rabbitN) * (1 - Math.exp(-dt / RABBIT_NEAR_TAU));
+    if (f.title) this.rabbitN = 0;
+    // M3.6: a touch more fire lift now the rabbit halo ring is thinner (small portrait rabbits stay ≥ 3:1).
+    this.rabbitUniforms.uLift.value = 0.2 + 0.45 * this.rabbitN;
+    const rk = outlineK(this.rabbitN);
+    const rha = haloAlpha(this.rabbitN);
+    this.rabbitOutlineW.value = O.rabbit[0] + (O.rabbit[1] - O.rabbit[0]) * rk;
+    this.rabbitOutlineMat.color.lerpColors(C.rabbitLineSoft, C.rabbitLine, rk);
+    this.rabbitHaloW.value = this.rabbitOutlineW.value + ART.HALO.rabbit * rha;
+    this.rabbitHaloMat.opacity = rha;
+    this.rabbitHaloMat.visible = rha > 0.002;
     this.updateDrifts(f, drifts, input.scale);
     this.updateFx(f, dt);
     this.glows.end();
@@ -543,6 +575,7 @@ export class ActorsView {
   }
 
   private updateRabbits(f: Frame, list: readonly Rabbit[], refuges: readonly Refuge[], foxScale: number, dt: number): void {
+    this.rabbitNRaw = 0;
     const Sr = foxScale * 1.5;
     const t = f.world.terrain;
     const simTime = f.world.time;
@@ -691,6 +724,7 @@ export class ActorsView {
       this.rBody.setMatrixAt(n, this.m4);
       this.rBodyOutline.setMatrixAt(n, this.m4);
       this.rabbitPts.push(x, y, z, y + hop + 0.3 * scale);
+      if (f.frontX !== null) this.rabbitNRaw = Math.max(this.rabbitNRaw, nearness3d(x - f.frontX));
       for (let side = 0; side < 2; side++) {
         const zz = side === 0 ? 0.03 : -0.03;
         const tilt = (side === 0 ? 20 : 10) * DEG + ear;

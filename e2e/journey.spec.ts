@@ -1,23 +1,24 @@
 import { expect, test } from '@playwright/test';
-import { ConsoleWatch, open, until, walkIntoFire } from './helpers';
+import { ConsoleWatch, open, playPrompt, until, walkIntoFire } from './helpers';
 
 const steps = (page: import('@playwright/test').Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
 const savedMusic = (page: import('@playwright/test').Page): Promise<unknown> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings') ?? '{}').volMusic);
 
-test.describe('Player journey (M1 flow, M3.5 music setting)', () => {
+test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => {
   test('title, play, pause, settings, resume, run over, run again and reload keep working with no console errors', async ({ page }) => {
     test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
     await open(page);
 
-    // Title
+    // Title (M3.6): the prompt has focus, so Enter starts the run
     await expect(page.getByRole('heading', { name: 'Ember Run' })).toBeVisible();
-    const play = page.getByRole('button', { name: 'Play', exact: true });
-    await expect(play).toBeVisible();
+    const play = playPrompt(page);
+    await expect(play).toHaveText('Press Enter to play');
+    await expect(play).toBeFocused();
 
     // Play
-    await play.click();
+    await page.keyboard.press('Enter');
     await until(page, () => window.__ember!.world.time > 1, 15_000, 'the run to start');
     await expect(page.locator('.hud')).toBeVisible();
     await expect(play).toBeHidden();
@@ -58,6 +59,22 @@ test.describe('Player journey (M1 flow, M3.5 music setting)', () => {
     expect(fresh.over).toBe(false);
     expect(fresh.x).toBeLessThan(40);
     await until(page, () => window.__ember!.world.time > 1, 10_000, 'the new run to play');
+
+    // Enter mid-run never goes through the title handler: no restart, same seed
+    const before = await page.evaluate(() => {
+      (window as unknown as { __w0: unknown }).__w0 = window.__ember!.world;
+      return { steps: window.__ember!.world.steps, seed: window.__ember!.world.seed };
+    });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    const after = await page.evaluate(() => ({
+      same: (window as unknown as { __w0: unknown }).__w0 === window.__ember!.world,
+      steps: window.__ember!.world.steps,
+      seed: window.__ember!.world.seed,
+    }));
+    expect(after.same, 'Enter mid-run does not restart the run').toBe(true);
+    expect(after.seed).toBe(before.seed);
+    expect(after.steps).toBeGreaterThan(before.steps);
 
     // Reload: the Music setting persisted
     await page.reload();
