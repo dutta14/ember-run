@@ -1,0 +1,30 @@
+# Ember Run docs
+
+- **[GAME_DESIGN.md](GAME_DESIGN.md)** is the living source of truth: the idea, game systems, visual direction, architecture, roadmap, decisions and decision log.
+- **`milestones/`** is the permanent record of how each milestone was planned and checked. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
+
+## How each milestone is documented
+
+Each milestone gets a folder, `milestones/<id>/`, containing:
+
+| File | Author role | What it is |
+| --- | --- | --- |
+| `architecture.md` | Architect | Module boundaries, data flow, contracts, budgets |
+| `pm-spec.md` | PM | Goal, user stories, acceptance criteria, edge cases, scope |
+| `design-spec.md` | Designer | Visual and interaction spec, accessibility |
+| `copy.md` | Copywriter | Every on-screen string, keyed for `src/copy.ts` |
+| `qa-report.md` | QA | Which test covers each acceptance criterion, bugs found and fixed |
+| `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
+| `screens/` | | Key screenshots from the visual checks |
+
+Small milestones can skip files. Their README says which ones and why.
+
+## Architecture log
+
+| Date | Milestone | Status | Key architecture decisions | Docs |
+| --- | --- | --- | --- | --- |
+| 2026-12-18 | Concept | Done | Side-on camera, endless runs with goals, Solid for the UI | [concept v0.1](milestones/m1/concept-v0.1.md) |
+| 2026-12-19 | **M1** First playable | Done (`1c1de7e`) | The sim is pure and deterministic, with a seeded random-number generator. It runs at a fixed 60 Hz with smoothing between updates. Three-layer fire grid stored in typed arrays. `sim / render / ui / game` boundaries. All tuning in `config.ts`, all text in `copy.ts`. A refuge banks only once the ground to its left has fully burnt (PM review). Backburns are a separate low-intensity kind of fire | [architecture](milestones/m1/architecture.md) · [PM](milestones/m1/pm-spec.md) · [design](milestones/m1/design-spec.md) · [copy](milestones/m1/copy.md) · [QA](milestones/m1/qa-report.md) |
+| 2026-12-19 | **M1.5** See the story | Done (`3da7955`) | Camera framing and inset logic pulled out into pure, renderer-agnostic `render/shared/framing.ts`. A debug-only autopilot hook drives the visual checks | [summary](milestones/m1.5/README.md) |
+| 2026-12-19 | Decision D1 | Decided (`8d2f2f6`) | 2.5D with Three.js as the main renderer, with PixiJS 2D as the fallback | [GAME_DESIGN §4.2](GAME_DESIGN.md) |
+| 2026-12-19 | **M2** 2.5D renderer | In progress | A `GameRenderer` interface that both renderers implement. The 2D and 3D renderers are each loaded only when used, with automatic fallback to 2D. Quality levels picked automatically from measured frame time. A fixed pool of lights | [architecture](milestones/m2/architecture.md) |
