@@ -109,6 +109,11 @@ Every feature has to serve at least one of these.
 
 - **Day and night:** at night, the fire is the main source of light.
 - **Weather:** a wind change is signaled by leaves and smoke turning direction. Dry lightning starts spot fires. Rain arrives at each biome change as a moment of relief.
+  - **Proposed additions for M5 (owner approved them as proposals, 2026-12-20):** each changes how you play, and each is announced a few seconds early (sky, sound, HUD) so it's never unfair.
+    - **Heat wave:** everything ignites faster, and backburns spread further than you intend. The heat bar fills faster and dashing costs more stamina.
+    - **Morning mist:** the ground is a little damper, so fire spreads a bit slower, but you can see less far ahead, so streams and rabbits are harder to spot.
+    - **Smoke inversion:** smoke settles low and thick and hides the fire front. You rely on sound and the HUD. Spread is unchanged.
+    - **Weather by biome:** e.g. more dry lightning in alpine, more heat waves in dry scrub. No snow or hail; they'd mostly just stop the fire.
 - **Zen mode:** the burned forest months later. You walk through the regrowth with no fire and no score, and the animals you saved appear there.
 
 ### 3.9 Audio
@@ -332,3 +337,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Hotfix after M3.5** (owner playtest): after a backburn, the fire could go out for good while rabbits sheltered, and the refuge never banked. The director now relights anywhere behind the fox outside the shelter approach. A refuge banks once the fire can't reach it or after 90 s unless it's too hot right now. The inset never shows sky. A 40-seed invariant test enforces D7.
   - **Owner** asked for a minimal title screen before the next milestone. Added it as M3.6; Visual fidelity II was renumbered to M3.7.
   - **Owner** asked for the brand manager's view on Ember Run as a portfolio app. It led to D9 and milestone **M9 Portfolio launch** at the end of the roadmap, after M8 Ship, with the owner's to-dos included.
+  - **Owner** approved three proposed weathers for M5: heat wave, morning mist and smoke inversion (§3).
