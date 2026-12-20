@@ -68,6 +68,24 @@ Every feature has to serve at least one of these.
 | Deer | Can't make big jumps, but tramples brush into a small firebreak | Later |
 | Hedgehog | Slow but tough; rolls through small flames | Idea |
 
+**Proposed details (owner reviewed, 2026-12-20; the M4 PM and designer finalise them).** M4's goal is that each animal changes *how* you play.
+- **Owlet: precious cargo.**
+  - **Where:** found on the ground under burning or scorched trees, so you go *toward* danger to grab it.
+  - **How it's carried:** on the fox's back, not in the line, so it can't trail behind. Each owlet makes you about 10–15% slower and your jumps shorter. Max 2.
+  - **The catch:** while carrying an owlet you can't pick up embers (your mouth is busy), so no backburning.
+  - **Score:** about 2.5× a rabbit.
+  - **Strategy:** grab owlets and sprint to a natural stream, or skip them to keep embers.
+- **Deer: a living firebreak.**
+  - **Following:** follows like a rabbit but can't clear big jumps. It waits at a gap it can't make, and you find a lower route or come back for it.
+  - **Trampling:** flattens brush along the route (clears the shrub layer in a narrow strip), so fire crawls slower there. Weaker than an ember backburn, but free.
+  - **Score:** sturdier than rabbits (tolerates more heat), about 2×.
+  - **Strategy:** lead deer along a route that makes your firebreak for you.
+- **Hedgehog: can't keep up, but can't burn.** *Idea, not scheduled: owner to decide between M4 and an M6 unlock.*
+  - **Speed:** slower than the fox, so the follower line stretches.
+  - **Toughness:** curls and rolls through ground and shrub flames unharmed for a few seconds; crown fire or long exposure still scatters it.
+  - **Score:** about 1.5×, but it's rarely lost.
+  - **Strategy:** slow down to keep the line together, or let it fall behind and trust it.
+
 ### 3.5 Refuges
 - **Types:** streams now; rock clearings, ponds and burnt meadows later.
 - **States:** idle → sheltering → banked (saved) or failed (the animals scatter).
@@ -338,3 +356,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Owner** asked for a minimal title screen before the next milestone. Added it as M3.6; Visual fidelity II was renumbered to M3.7.
   - **Owner** asked for the brand manager's view on Ember Run as a portfolio app. It led to D9 and milestone **M9 Portfolio launch** at the end of the roadmap, after M8 Ship, with the owner's to-dos included.
   - **Owner** approved three proposed weathers for M5: heat wave, morning mist and smoke inversion (§3).
+  - **Owner** reviewed the follower designs. Proposed details for the owlet, deer and hedgehog went into §3.4; the hedgehog stays unscheduled.
