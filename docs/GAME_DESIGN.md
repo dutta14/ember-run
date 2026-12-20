@@ -11,6 +11,17 @@ A fox runs ahead of a wildfire through a forest. Along the way it gathers animal
 - **Feel:** it moves and looks like Alto's Adventure, with the strategy of a fire-management game layered on top.
 - **Tone:** hopeful and calm, never grim. No animal is ever shown dying. Lost animals run off; the fox's run ends when the heat turns it back.
 
+### North star (owner, 2026-12-20)
+
+> *"One of the main themes of this game is the world building and the nature around it. The game itself is simple, but the depth of the world and the quality of the experience is what should bring people back."*
+
+What this means in practice; it overrides everything else in this doc:
+- **Simple to play, deep to be in.** Controls and rules stay few and readable. New mechanics have to earn their place; when in doubt, add depth to the **world** (living nature, places, light, weather, seasons, sound) rather than complexity to the **rules**.
+- **The world is the reward.** People come back to see more of it: new biomes, times of day, weather, wildlife going about its life, the forest regrowing (Zen mode). Progression should unlock *places and moments*, not just numbers.
+- **Nature is a character.** Ambient life everywhere (birds lifting from the canopy as the fire approaches, deer bounding in the distance, insects in calm meadows, fish in streams), all reacting believably to the fire. The forest has to feel alive *before* it's threatened, so the threat matters.
+- **Quality over quantity.** A milestone ships fewer things done beautifully rather than many things done roughly (see D9: polished before public). Every feature needs its look, sound, motion and readability finished, not just its logic.
+- **The test for every spec:** *does this make the world deeper or the experience better, without making the game harder to understand?* If a feature only adds rules, simplify it or cut it.
+
 ### Pillars
 
 Every feature has to serve at least one of these.
@@ -20,6 +31,7 @@ Every feature has to serve at least one of these.
 3. **Using the fire.** Your most powerful tool is the thing chasing you. Backburning is the signature move.
 4. **Somebody to protect.** The animals following you are why you're there. Saving them is the score, and losing them hurts a little.
 5. **Atmosphere.** Light, smoke, color and sound tell you how close danger is before any number does.
+6. **A living world.** Nature is rich, specific and alive: biomes, wildlife, weather, light and seasons that are worth exploring for their own sake (north star).
 
 ---
 
@@ -396,3 +408,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Owner:** the hedgehog goes in M6 as an unlockable follower.
   - **Owner:** the Hare goes in M6, and the Badger and its digging mechanic split out into **M6.2**.
   - **Owner** asked for build-ready refuge specs (§3.5.1): rock clearing and burnt meadow in M4, pond in M5.
+  - **Owner set the north star:** world-building and nature come first; the game stays simple, and depth and quality bring people back. Added as a north star and Pillar 6. Proposed mechanics (§3.4, §3.5.1) are to be re-checked against it in M4/M5 specs.
