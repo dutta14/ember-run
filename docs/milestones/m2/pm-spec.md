@@ -400,3 +400,21 @@ Debug overlay text is not player-facing and stays out of `copy.ts`.
    - **Recommended:** keep bloom at reduced strength. It's the main contributor to "fire looks hot", and it's cheap at a 1.5 pixel ratio cap.
 8. **OQ8 — Where does the next-refuge edge glow live in 3D?**
    - **Recommended:** a screen-space sprite drawn by the 3D renderer, so it stays out of the accessibility tree and the UI layer doesn't change. A DOM version is acceptable if the engineer prefers it, as long as it is `aria-hidden`.
+
+## E2E coverage
+
+Added by QA for M3.5 (see [m3.5/qa-report.md](../m3.5/qa-report.md)). Run with `npm run e2e`. [E2E] marks criteria with an asserting Playwright test; the others stay covered by unit tests (`npx vitest run`), the scripts in `scripts/` or the manual/playtest protocol.
+
+| Criterion | Tag | Test (file › name) |
+|---|---|---|
+| §3.1.1 Selection: 3D by default | [E2E] | `e2e/m2-renderer.spec.ts` › a fresh session loads the 3D renderer by default |
+| §3.1 Fallback: no WebGL2 → 2D, notice, 3D disabled | [E2E] | `e2e/m2-renderer.spec.ts` › without WebGL2 the game falls back to 2D, says so at run start, disables 3D in Settings and still plays |
+| §3.1 Fallback: 3D chunk fails to load | [E2E] | `e2e/m2-renderer.spec.ts` › when the 3D chunk fails to load the game falls back to 2D with one warning |
+| §3.1 Fallback: first 3D frame throws | [E2E] | `e2e/m2-renderer.spec.ts` › when the first 3D frame throws the game falls back to 2D with one warning and no error screen |
+| §3.1.1 `?renderer=2d` | [E2E] | `e2e/m2-renderer.spec.ts` › ?renderer=2d starts the 2D view without loading Three, and it plays |
+| §3.6.3 Persistence; §3.6.4 applies immediately | [E2E] | `e2e/m2-renderer.spec.ts` › switching the graphics tier from Pause applies immediately and is saved |
+| §3.10.2 No growth over 20 restarts | [E2E] | `e2e/m2-renderer.spec.ts` › 20 restarts keep geometry, texture, canvas and audio counts flat |
+| §3.10.4 Context loss | [E2E] | `e2e/m2-renderer.spec.ts` › a lost WebGL context auto-pauses and restores; a second loss offers 2D and the run continues there |
+| §3.3 Visual: shrubs stable (blinking regression) | [E2E] | `e2e/m2-renderer.spec.ts` › shrubs keep their places from frame to frame while the view scrolls (no blinking) |
+| §3.4 Camera; §3.5 Inset | [E2E] | `e2e/m15-camera.spec.ts` › see the M1.5 rows (shared framing) |
+| §3.3 [V] visual acceptance, §3.9 performance, §3.11 orientation, §3.13 playtest | manual / scripts | Not E2E: perceptual and fps budgets; see scripts/m2-qa.mjs and the playtest protocol |

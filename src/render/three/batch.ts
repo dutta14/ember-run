@@ -9,6 +9,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
+import { FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
 import { NOISE_GLSL, type FogUniforms } from './materials';
 
 /**
@@ -21,7 +22,7 @@ import { NOISE_GLSL, type FogUniforms } from './materials';
  * (fbm puff with a lit underside), `ring` (annulus with an optional sweep arc).
  *
  * Per instance: iPos (xyz), iSize (w, h), iCol (rgb, alpha), iMisc (rotation, a, b, seed).
- *  - flame: a = heat 0..1, b = HDR gain; rgb tints the fire ramp
+ *  - flame: rotation = kind (0 wildfire, 1 backburn), a = intensity 0..1, b = HDR gain; rgb tints the ramp
  *  - soft: a = HDR gain
  *  - smoke: a = underside glow 0..1
  *  - ring: a = ring width (fraction of radius), b = sweep 0..1 (1 = full circle), rotation = dash count (0 = solid)
@@ -38,8 +39,10 @@ varying vec2 vUv;
 varying vec4 vCol;
 varying vec4 vMisc;
 varying float vDepth;
+varying vec2 vSize;
 void main() {
   vUv = uv;
+  vSize = iSize;
   vCol = iCol;
   vMisc = iMisc;
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
@@ -68,6 +71,13 @@ uniform vec3 uFogColor;
 uniform float uFogK;
 uniform float uFogMax;
 uniform vec3 uLit;
+uniform float uWind;
+uniform float uOct;
+uniform float uTear;
+uniform float uFrozen;
+uniform float uCoreK;
+uniform float uFlick;
+varying vec2 vSize;
 varying vec2 vUv;
 varying vec4 vCol;
 varying vec4 vMisc;
@@ -84,29 +94,61 @@ vec3 fireRamp(float h) {
   if (h < 0.75) return mix(c2, c3, (h - 0.5) / 0.25);
   return mix(c3, c4, (h - 0.75) / 0.25);
 }
+${FLAME_RAMP_GLSL}
+${FLAME_BLUE_GLSL}
 float fogF() { return min(uFogMax, 1.0 - exp(-uFogK * vDepth)); }
 `;
 
 const FRAG_BODY: Record<Shape, string> = {
   flame: /* glsl */ `
+float flameNoise(vec2 p) {
+  if (uOct < 1.5) return erNoise(p);
+  if (uOct < 2.5) return (0.5 * erNoise(p) + 0.25 * erNoise(p * 2.03 + 17.0)) / 0.75;
+  return erFbm(p);
+}
 void main() {
-  float seed = vMisc.w;
-  vec2 uv = vUv;
-  float n = erFbm(vec2(uv.x * 2.6 + seed * 7.0, uv.y * 2.2 - uTime * 2.4 + seed * 13.0));
-  float x = (uv.x - 0.5) * 2.0 + (n - 0.5) * 0.55 * uv.y;
-  float prof = pow(max(0.0, 1.0 - uv.y), 0.75) * smoothstep(0.0, 0.18, uv.y + 0.06);
-  float d = abs(x) / max(0.02, prof);
-  float body = 1.0 - smoothstep(0.55, 1.0, d + (n - 0.5) * 0.6);
-  float tip = 1.0 - smoothstep(0.55, 1.0, uv.y + (n - 0.5) * 0.35);
-  float mask = body * tip;
-  if (mask <= 0.003) discard;
-  float heat = clamp(vMisc.y * (1.15 - uv.y * 0.85) * (0.55 + 0.6 * (1.0 - d)), 0.0, 1.0);
-  // Capped HDR: only the core crosses the bloom threshold, and stacked cards can't blow out to a flat white blob.
-  // vCol.rgb tints the ramp (1,1,1 = wildfire; backburn passes a cooler amber).
-  vec3 c = min(fireRamp(heat) * vCol.rgb * vMisc.z * (1.0 + 1.2 * heat * heat), vec3(1.9));
-  float a = clamp(mask * 1.4, 0.0, 1.0) * vCol.a;
+  // §D.2: domain-warped, scrolling noise tongues in metres; T drives the §D.1 ramp.
+  // Canopy cards float mid-crown: seed is offset by +100 so their base tapers and fades (no flat cap).
+  float aloft = step(50.0, vMisc.w);
+  float seed = mod(vMisc.w, 50.0);
+  float back = step(0.5, vMisc.x);
+  float I = vMisc.y;
+  float Hm = max(0.2, vSize.y);
+  float wm = max(0.2, vSize.x);
+  vec2 uv = vec2(vUv.x * 2.0 - 1.0, vUv.y);
+  float t = uFrozen > 0.5 ? seed * 3.1 : uTime;
+  float Vs = mix(2.2, 1.4, back);
+  vec2 T2 = mix(vec2(1.8, 1.1), vec2(1.2, 0.8), back);
+  float Wk = mix(0.22, 0.12, back);
+  vec2 q = vec2(uv.x * wm * 0.5, uv.y * Hm);
+  vec2 warp = vec2(erNoise(q * 0.9 + vec2(seed, -t * Vs * 0.6)), erNoise(q * 0.9 + vec2(seed + 7.0, -t * Vs * 0.6))) - 0.5;
+  vec2 q2 = q + warp * Wk * 4.0;
+  float f = flameNoise(q2 * T2 + vec2(seed, -t * Vs));
+  float prof = pow(max(0.0, 1.0 - uv.y), 0.7) * (1.0 + 0.25 * sin(3.14159 * min(uv.y * 2.0, 1.0)));
+  float dir = uWind >= 0.0 ? 1.0 : -1.0;
+  float lean = back > 0.5 ? uv.y * 0.35 * dir : uv.y * uv.y * uWind * 0.06;
+  prof *= mix(1.0, 0.35 + 0.65 * smoothstep(0.0, 0.45, uv.y), aloft);
+  float edge = prof - abs(uv.x + lean);
+  float tongue = smoothstep(0.0, 0.25, edge + (f - 0.5) * 0.55 - uv.y * 0.35);
+  float tear = uTear * (1.0 - back) * step(0.62, uv.y) * smoothstep(0.55, 0.75, f) * 0.6;
+  float shape = clamp(tongue - tear, 0.0, 1.0);
+  shape *= mix(smoothstep(0.0, 0.06, uv.y + 0.02), smoothstep(0.0, 0.3, uv.y), aloft);
+  if (shape <= 0.003) discard;
+  float T = clamp(shape * (1.05 - uv.y) * (1.0 - 0.45 * abs(uv.x)) * (0.7 + 0.35 * I), 0.0, 1.0);
+  vec4 ramp = back > 0.5 ? backRamp(T) : wildRamp(T);
+  vec3 c = ramp.rgb;
+  if (back > 0.5 && uv.y < 0.1 && T > 0.5) c = mix(c, FLAME_BLUE, 0.55 * (1.0 - uv.y / 0.1));
+  float hdr = back > 0.5 ? 1.0 + 0.2 * T : 1.0 + 0.6 * T * T * uCoreK;
+  float fl = uFlick > 0.5
+    ? (back > 0.5 ? 0.92 + 0.08 * erNoise(vec2(uTime * 5.0 + seed, seed)) : 0.88 + 0.12 * erNoise(vec2(uTime * 9.0 + seed, seed)))
+    : 0.95 + 0.05 * erNoise(vec2(uTime * 2.0 + seed, seed));
+  c = c * vCol.rgb * hdr * fl * vMisc.z;
+  // Hue-preserving clamp: scale the whole colour down so no channel clips (yellow core, never white).
+  c *= min(1.0, 1.3 / max(max(c.r, c.g), max(c.b, 1e-3)));
+  float a = clamp(ramp.a * shape * 1.3, 0.0, 1.0) * vCol.a;
   c *= 1.0 - fogF() * 0.6;
-  gl_FragColor = vec4(c * a, a);
+  // Premultiplied: bodies occlude, hot cores add (wildfire only).
+  gl_FragColor = vec4(c * a, a * (1.0 - 0.15 * T * (1.0 - back)));
 }
 `,
   soft: /* glsl */ `
@@ -124,7 +166,9 @@ void main() {
   smoke: /* glsl */ `
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
-  float seed = vMisc.w;
+  // Canopy cards float mid-crown: seed is offset by +100 so their base tapers and fades (no flat cap).
+  float aloft = step(50.0, vMisc.w);
+  float seed = mod(vMisc.w, 50.0);
   float n = erFbm(p * 1.6 + vec2(seed * 11.0, seed * 5.0 - uTime * 0.08));
   float r = length(p) + (n - 0.5) * 0.55;
   float a = (1.0 - smoothstep(0.35, 1.0, r)) * vCol.a;
@@ -163,7 +207,26 @@ export interface BatchOptions {
   time: { value: number };
   /** Lit-underside colour for smoke. */
   lit?: { value: Color };
+  /** Flame switches shared across flame batches (§D.2, §F.1, §H). */
+  fx?: FlameFx;
   renderOrder: number;
+}
+
+export interface FlameFx {
+  uWind: { value: number };
+  /** Noise octaves 1..3 (tier). */
+  uOct: { value: number };
+  /** Detached tongues (High). */
+  uTear: { value: number };
+  /** Reduced motion: the turbulence is frozen per card. */
+  uFrozen: { value: number };
+  /** Reduced flash: core HDR × 0.7 and a gentle ≤ 2 Hz flicker. */
+  uCoreK: { value: number };
+  uFlick: { value: number };
+}
+
+export function createFlameFx(): FlameFx {
+  return { uWind: { value: 1 }, uOct: { value: 3 }, uTear: { value: 1 }, uFrozen: { value: 0 }, uCoreK: { value: 1 }, uFlick: { value: 1 } };
 }
 
 export class Batch {
@@ -212,6 +275,7 @@ export class Batch {
         uFogK: o.fog.uFogK,
         uFogMax: o.fog.uFogMax,
         uLit: o.lit ?? { value: new Color(0xff8a3d) },
+        ...(o.fx ?? createFlameFx()),
       },
       transparent: true,
       depthWrite: false,

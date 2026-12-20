@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Color, Matrix4, Vector3 } from 'three';
-import { QUALITY } from '../../config';
+import { ART, QUALITY } from '../../config';
 import { World } from '../../sim/world';
 import { atmosphere } from '../shared/palette';
 import type { Frame } from './frame';
@@ -19,6 +19,7 @@ function frame(world: World, c0: number, c1: number): Frame {
     atm: atmosphere(0),
     flags: { reducedMotion: false, reducedFlash: false },
     caps: QUALITY.high,
+    art: ART.TIER.high,
     c0,
     c1,
     viewL: c0,
@@ -39,7 +40,6 @@ function frame(world: World, c0: number, c1: number): Frame {
       grass: c(),
       groundBody: c(),
       water: c(),
-      layers: [c(), c(), c(), c()],
     },
   };
 }

@@ -1,14 +1,14 @@
 import { batch } from 'solid-js';
-import { AudioEngine, renderSoundOffline, type AudioCounters, type OfflineLevel } from '../audio/AudioEngine';
+import { AudioEngine, renderSoundOffline, type AudioCounters, type AudioVolumes, type OfflineId, type OfflineLevel } from '../audio/AudioEngine';
 import { createScene, Footsteps, foxPan, stepDb, stingersFor, updateScene, worldPan, type SceneInput, type Stinger } from '../audio/scene';
-import type { SoundId, SoundParams } from '../audio/soundBank';
+import type { SoundParams } from '../audio/soundBank';
 import { SIM, UI } from '../config';
 import { COPY, t } from '../copy';
 import type { LoadedRenderer, RendererChoice, RendererOptions } from '../render/createRenderer';
 import type { GameRenderer, QualitySetting, RendererCallbacks, RendererDebugInfo, RendererKind, RenderMode } from '../render/types';
 import type { GameEvent, Snapshot } from '../sim/types';
 import { World } from '../sim/world';
-import type { AppStore, GameActions, HudState, VolumeKind } from '../ui/store';
+import { setToasts, type AppStore, type GameActions, type HudState, type VolumeKind } from '../ui/store';
 import { Feedback } from './feedback';
 import { Feel, FireWatch, surfaceAt, type FeelCue, type FeelCueType } from './feel';
 import { browserHapticsEnv, Haptics } from './haptics';
@@ -76,11 +76,15 @@ export interface EmberDebugHook {
   audio(): AudioCounters | null;
   /** Feel cues seen this run, by type (scripted juice checks). */
   readonly cues: Readonly<Partial<Record<FeelCueType, number>>>;
-  /** Offline render of one sound through the real master chain (peak / RMS check). */
-  renderOffline(id: SoundId | 'bed:fire', params?: SoundParams, seconds?: number): Promise<OfflineLevel>;
+  /** Offline render of one sound, a bed or the music through the real master chain (peak / RMS check). */
+  renderOffline(id: OfflineId, params?: SoundParams, seconds?: number): Promise<OfflineLevel>;
   /** Fire one feel cue through renderer/audio/haptics (moments the autopilot can't reach, e.g. ember pickup). */
   cue(c: FeelCue): void;
+  /** The live renderer, untyped (E2E only: reads scene internals such as shrub instances). */
+  readonly renderer: unknown;
 }
+
+const VOLUME_KEYS = { master: 'volMaster', effects: 'volEffects', ambience: 'volAmbience', music: 'volMusic' } as const satisfies Record<VolumeKind, keyof Settings>;
 
 /** Story beats (§4.1b, D6, D7) the renderers show even in the `?feel=0` arm: readability, not juice. */
 const STORY_CUES: ReadonlySet<FeelCueType> = new Set<FeelCueType>(['firebreak', 'fireStopped', 'sparksJumped', 'rabbitsEscaping']);
@@ -193,7 +197,7 @@ export class GameController implements GameActions {
     this.mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.coarse = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
     this.feedback = new Feedback({
-      toasts: (list) => set('toasts', list),
+      toasts: (list) => setToasts(set, list),
       announce: (text) => set('announcement', (a) => ({ id: a.id + 1, text })),
     });
     this.hints = new Hints(new Set(this.progress.hintsSeen), (id, text) => {
@@ -221,6 +225,7 @@ export class GameController implements GameActions {
       volMaster: this.settings.volMaster,
       volEffects: this.settings.volEffects,
       volAmbience: this.settings.volAmbience,
+      volMusic: this.settings.volMusic,
       vibration: this.settings.vibration,
       vibrationSupported: this.haptics?.supported ?? false,
     });
@@ -258,6 +263,9 @@ export class GameController implements GameActions {
       },
       cue(c) {
         self.fanOut(c, self.world.fox.x, performance.now());
+      },
+      get renderer() {
+        return self.renderer;
       },
     };
   }
@@ -538,9 +546,9 @@ export class GameController implements GameActions {
     if (!on) a.setEnabled(false);
   }
 
-  private volumes(): { master: number; effects: number; ambience: number } {
+  private volumes(): AudioVolumes {
     const s = this.settings;
-    return { master: s.volMaster, effects: s.volEffects, ambience: s.volAmbience };
+    return { master: s.volMaster, effects: s.volEffects, ambience: s.volAmbience, music: s.volMusic };
   }
 
   heldKeys(): ReadonlySet<string> {
@@ -742,7 +750,7 @@ export class GameController implements GameActions {
 
   setVolume(kind: VolumeKind, v: number, commit: boolean): void {
     const value = Math.max(0, Math.min(100, Math.round(v)));
-    const key = kind === 'master' ? 'volMaster' : kind === 'effects' ? 'volEffects' : 'volAmbience';
+    const key = VOLUME_KEYS[kind];
     this.settings[key] = value;
     this.store[1](key, value);
     this.audio?.setVolumes(this.volumes());

@@ -1,24 +1,32 @@
 import { Color, type PointLight } from 'three';
-import { LAYER, RENDER3D } from '../../config';
+import { ART, LAYER, RENDER3D } from '../../config';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
-import { Batch } from './batch';
+import { Batch, createFlameFx, type FlameFx } from './batch';
+import { FlameFront, frontSpan, preheatK, smoothNoise1, tailK, type EntrySide } from './flameFront';
+import { BACK_GAIN } from './flame';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
 
 const LAYER_W = [1, 1.6, 3] as const;
 const C_GROUND = new Color(0xff8a3d);
-const C_CANOPY = new Color(0xff7a2a);
-const C_BACK = new Color(0xffa050);
+const C_SHRUB = new Color(0xff7a2a);
+const C_CANOPY = new Color(0xff6a20);
+const C_BACK = new Color(ART.FIRELIGHT.back);
 const C_GLOW = new Color(0xff6a2a);
 const C_SPARK0 = new Color(0xffd27a);
 const C_SPARK1 = new Color(0xff6a2a);
 const C_DRIFT = new Color(0xffd27a);
 const C_RING = new Color(0xfff3d6);
-/** §4.1b: backburn flames are low, amber and creep downwind (vs the tall yellow-orange wildfire). */
-const BACK_TINT = [1.0, 0.72, 0.5] as const;
-const BACK_HK = 0.42;
+/** §D.1: backburn flames use their own ramp, are 0.45× as tall and never bloom; wildfire × 1.1. */
+const BACK_HK = ART.FLAME.backH;
+const WILD_HK = ART.FLAME.wildH;
+/** Flame-card kinds (iMisc.x) for the §D.1 ramps. */
+const K_WILD = 0;
+const K_BACK = 1;
+/** §D.3 ember streak: length = |v|·0.035 s, aspect ≤ 4:1. */
+const STREAK_S = 0.035;
 const C_FIZZLE = new Color(0xb8a898);
 /** D7b: a spark that jumped a gap gets a brighter, longer arc. */
 const C_JUMP = new Color(0xffe2a0);
@@ -52,6 +60,10 @@ export class FireView {
   readonly glows: Batch;
   readonly sparks: Batch;
   readonly lights: PointLight[];
+  /** Shared flame-shader switches (wind, tier octaves, tear, reduced motion/flash). */
+  readonly fx: FlameFx = createFlameFx();
+  /** §D.3 streaked embers (H/M); Low draws round points. */
+  streaks = true;
   private readonly slots: LightSlot[] = [];
   private readonly lstate: LightState[] = [];
   private readonly arcs: Arc[] = [];
@@ -62,11 +74,16 @@ export class FireView {
   private gutterX = 0;
   private gutterT0 = -1;
   private now = 0;
+  /** Owner item 5: renderer-side creeping-front state (per-cell ignition time, creep, release). */
+  readonly front = new FlameFront();
+  /** Pre-ignition hot spots this frame, flat [x, y, k] (read by the smoke view for wisps). */
+  readonly preheat: number[] = [];
+  private readonly span: [number, number] = [0, 0];
   particles = 0;
   activeLights = 0;
 
   constructor(fog: FogUniforms, time: { value: number }, lights: PointLight[]) {
-    this.flames = new Batch({ cap: 900, facing: 'cyl', shape: 'flame', additive: false, fog, time, renderOrder: 20 });
+    this.flames = new Batch({ cap: 900, facing: 'cyl', shape: 'flame', additive: false, fog, time, fx: this.fx, renderOrder: 20 });
     this.glows = new Batch({ cap: 80, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 19 });
     this.sparks = new Batch({ cap: 480, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 21 });
     this.lights = lights;
@@ -78,6 +95,25 @@ export class FireView {
     for (const a of this.arcs) a.active = false;
     for (const l of this.lstate) l.i = 0;
     this.gutterT0 = -1;
+    this.front.reset();
+  }
+
+  /** Owner item 5: a cell about to ignite glows at the edge facing the fire and shows a few tiny flames. */
+  private preheatCell(fire: FireGrid, col: number, gy: number, time: number, cap: number): void {
+    if (!fire.groundUnburned(col)) return;
+    const pk = preheatK(this.front.heatRatio(fire, col, LAYER.GROUND));
+    if (pk <= 0) return;
+    const edge = fire.isBurning(col - 1) ? 0.08 : fire.isBurning(col + 1) ? 0.92 : col <= fire.frontX ? 0.92 : 0.08;
+    const x = col + edge;
+    this.glows.push(x, gy + 0.12, 0.5, 1.3, 0.55, 1, 0.55, 0.25, 0.4 * pk, 0, 1.2, 0, 0);
+    this.preheat.push(x, gy, pk);
+    if (pk < 0.15) return;
+    for (let k = 0; k < 2 && this.flames.count < cap; k++) {
+      const s1 = h01(col, 820 + k);
+      const g = smoothNoise1(time / (0.5 + 0.3 * s1) + s1 * 19, col * 8 + 5 + k);
+      const h = (0.2 + 0.55 * pk) * (0.5 + 0.5 * g) * WILD_HK;
+      this.flames.push(x + (s1 - 0.5) * 0.3, gy - 0.1, k === 0 ? 0.4 : -0.8, 0.45, h, 1, 1, 1, 0.75 * pk, K_WILD, 0.45 + 0.3 * pk, 1, s1 * 10);
+    }
   }
 
   /** §4.1b: the main front stalled at a gap starting at `x0`: its flames gutter, sparks fizzle. */
@@ -145,38 +181,59 @@ export class FireView {
     const t = fr.world.terrain;
     const wind = fr.wind;
     const dir = wind >= 0 ? 1 : -1;
-    if (fire && fire.burningCount > 0) {
+    this.fx.uWind.value = wind;
+    const front = this.front;
+    if (fire) front.update(fire, time, fr.alpha, fr.dt);
+    else front.reset();
+    this.preheat.length = 0;
+    if (fire && (fire.burningCount > 0 || front.live)) {
       const lo = Math.max(fr.c0, fire.activeMin);
       const hi = Math.min(fr.c1, fire.activeMax);
+      const span = this.span;
       // Back wall first (furthest), then the strip.
       this.backWall(fr, fire, flameCap);
       for (let col = lo; col <= hi; col++) {
-        if (!fire.isBurning(col)) continue;
         const gy = t.heightAt(col + 0.5);
         for (let l = 0; l < 3; l++) {
-          const I = fire.layerIntensity(col, l);
+          const fk = front.idx(fire, col, l);
+          const vis = front.vis[fk] ?? 0;
+          if (vis <= 0) {
+            if (l === LAYER.GROUND) this.preheatCell(fire, col, gy, time, flameCap);
+            continue;
+          }
+          const I = front.lastI[fk] ?? 0;
           if (I <= 0) continue;
+          // Owner item 5: the cell fills from the burning neighbour's side, grows over 0.4–0.8 s,
+          // shrinks over its last fuel and fades out after burning stops: never a binary on/off.
+          frontSpan(front.progress(fk), (front.side[fk] ?? 0) as EntrySide, span);
+          const a0 = span[0];
+          const sw = span[1] - span[0];
+          const f0 = fire.cellFuel0(col, l);
+          const presence = front.growth(fk) * (f0 > 0 ? tailK(fire.cellFuel(col, l) / f0) : 0.3) * (0.4 + 0.6 * vis);
           const back = fire.cellKind(col, l) === KIND_BACKBURN;
           const nCards = caps.cardsPerCell[l] ?? 1;
           const gk = back ? 0 : this.gutterK(col);
-          const hk = back ? BACK_HK : 1 - 0.65 * gk;
-          const heat = Math.min(1, (0.55 + 0.45 * I) * (back ? 0.72 : 1 - 0.35 * gk));
-          const tr = back ? BACK_TINT[0] : 1;
-          const tg = back ? BACK_TINT[1] : 1;
-          const tb = back ? BACK_TINT[2] : 1;
+          const hk = back ? BACK_HK : WILD_HK * (1 - 0.65 * gk);
+          // Gutter: intensity drops easeInQuad-style as the front hits burnt ground.
+          const heat = back ? Math.min(1, 0.5 + 0.4 * I) : Math.min(1, (0.55 + 0.45 * I) * (1 - 0.6 * gk * gk));
+          const kind = back ? K_BACK : K_WILD;
+          const gain = back ? BACK_GAIN : 1 + 0.15 * I;
           for (let k = 0; k < nCards; k++) {
             if (fl.count >= flameCap) break;
             const s1 = h01(col * 3 + l, k);
             const s2 = h01(col * 3 + l, k + 50);
             const life = 0.55 + 0.5 * s2;
             const ph = (time / life + s1) % 1;
-            const grow = Math.sin(Math.PI * Math.min(1, ph * 1.15));
+            // Wild cards breathe on smooth time noise (no collapse/re-roll); backburn keeps its crawl cycle.
+            const grow = back ? Math.sin(Math.PI * Math.min(1, ph * 1.15)) : smoothNoise1(time / life + s1 * 37, (col * 3 + l) * 8 + k);
+            const u = 0.5 + (s2 - 0.5) * (back ? 0.6 : 0.95);
             // Backburn cards creep in the spread direction over their life (a readable crawl).
-            const x = back ? col + 0.5 + (s2 - 0.5) * 0.6 + dir * (ph - 0.3) * 0.9 : col + 0.5 + (s2 - 0.5) * 0.95 + wind * 0.03 * ph;
+            const x = back ? col + a0 + u * sw + dir * (ph - 0.3) * 0.9 * sw : col + a0 + u * sw + wind * 0.03 * grow;
             let y = gy;
             let z = 0;
             let w = 1.0;
             let h = 1.7 + 0.9 * s1;
+            let aloft = 0;
             if (l === LAYER.GROUND) {
               z = k % 2 === 0 ? -1.2 : 0.6;
               y = gy - 0.1;
@@ -189,8 +246,9 @@ export class FireView {
               const tree = t.treeAtCol(col);
               const H = tree ? tree.height : 8;
               z = treeZ(H) + 0.4;
-              w = 2.6;
+              w = 2.2;
               h = 4 + 2.4 * s1;
+              aloft = 100;
               y = gy + H * (0.25 + 0.5 * h01(col, k + 90));
               if (k === nCards - 1) {
                 // Crown plume rising off the top of the tree.
@@ -199,21 +257,25 @@ export class FireView {
                 y = gy + 0.55 * H;
               }
             }
-            fl.push(x, y, z, w * (0.75 + 0.35 * grow) * (back ? 1.15 : 1), h * hk * (0.55 + 0.6 * grow) * (0.6 + 0.6 * I), tr, tg, tb, 0.85 * Math.min(1, grow * 1.6), 0, heat, (1 + 0.6 * I) * (back ? 0.85 : 1), s1 * 10);
+            const ch = h * hk * (0.55 + 0.6 * grow) * (0.6 + 0.6 * I) * presence;
+            let cw = w * (0.75 + 0.35 * grow) * (back ? 1.2 : 1) * (0.55 + 0.45 * Math.max(sw, presence));
+            // Cards floating in a crown stay upright tongues (≤ 0.45 h wide), never a flat wide cap.
+            if (aloft) cw = Math.min(cw, 0.45 * ch);
+            const al = back ? 0.9 * Math.min(1, grow * 1.6) : 0.9;
+            fl.push(x, y, z, cw, ch, 1, 1, 1, al * vis, kind, heat, gain, s1 * 10 + aloft);
           }
           // Foreground licks in front of the strip for ground fire.
           if (l === LAYER.GROUND && col % 3 === 0 && fl.count < flameCap) {
             const s1 = h01(col, 777);
-            const ph = (time / 0.7 + s1) % 1;
-            const grow = Math.sin(Math.PI * ph);
-            fl.push(col + 0.5, gy - 0.27, 1.2, 0.9, (1.2 + 0.8 * I) * grow * hk, tr, tg, tb, 0.8, 0, heat * 0.9, 1, s1 * 10);
+            const grow = smoothNoise1(time / 0.7 + s1 * 23, col * 8 + 7);
+            fl.push(col + a0 + 0.5 * sw, gy - 0.27, 1.2, 0.9 * (back ? 1.2 : 1), (1.2 + 0.8 * I) * (0.3 + 0.7 * grow) * hk * presence, 1, 1, 1, 0.85 * vis, kind, heat * 0.9, gain, s1 * 10);
           }
           // Backburn leading edge: a low creeping glow line + embers crawling downwind.
           if (back && l === LAYER.GROUND && !fire.isBurning(col + dir) && fire.cellState(col + dir, LAYER.GROUND) !== CELL_BURNT) {
-            gl.push(col + 0.5 + dir * 0.5, gy + 0.15, 0.4, 1.6, 0.5, 1, 0.62, 0.3, 0.5, 0, 1.4, 0, 0);
+            gl.push(col + (dir > 0 ? span[1] : span[0]), gy + 0.15, 0.4, 1.6, 0.5, 1, 0.62, 0.3, 0.5 * vis * presence, 0, 1.4, 0, 0);
             for (let k = 0; k < 3 && sp.count < sparkCap; k++) {
               const u = (time * 0.9 + k / 3) % 1;
-              sp.push(col + 0.5 + dir * (0.2 + 1.2 * u), gy + 0.08, 0.9 - k * 0.6, 0.12, 0.12, 1, 0.7, 0.35, 0.9 * (1 - u), 0, 3, 0, 0);
+              sp.push(col + (dir > 0 ? span[1] : span[0]) + dir * (1.2 * u - 0.3), gy + 0.08, 0.9 - k * 0.6, 0.12, 0.12, 1, 0.7, 0.35, 0.9 * (1 - u) * vis * presence, 0, 3, 0, 0);
             }
           }
           // Sparks off canopy and ground fire.
@@ -229,12 +291,23 @@ export class FireView {
             const by = gy + (tree ? tree.height * 0.7 : 1);
             const rise = 2 + 2 * s1;
             const fz = gk > 0 && l !== LAYER.CANOPY ? gk : 0;
-            const px = col + 0.5 + (s2 - 0.5) + wind * 0.5 * age + 0.4 * Math.sin(age * 5 + s1 * 9) * rm;
+            const curl = 0.4 * Math.sin(age * 5 + s1 * 9) * rm;
+            const px = col + a0 + s2 * sw + wind * (0.6 + 0.4 * age) * 0.5 * age + curl;
             // Fizzling at a gap: sparks barely lift, grey out and die fast.
-            const py = by + rise * age * (1 - 0.7 * fz);
+            const decay = Math.exp(-age / 2.5);
+            const py = by + rise * age * decay * (1 - 0.7 * fz);
             this.c.copy(C_SPARK0).lerp(C_SPARK1, u).lerp(C_FIZZLE, fz * Math.min(1, u * 2));
-            const a = (1 - u) * (u < 0.1 ? u * 10 : 1) * (1 - 0.5 * fz);
-            sp.push(px, py, (tree ? treeZ(tree.height) : -0.5) + 0.8, 0.14, 0.14, this.c.r, this.c.g, this.c.b, a, 0, 4, 0, 0);
+            const a = (1 - u) * (u < 0.1 ? u * 10 : 1) * (1 - 0.5 * fz) * vis * presence;
+            const sz = 0.12;
+            let len = sz;
+            let rot = 0;
+            if (this.streaks) {
+              const vx = wind * 0.5 * (0.6 + 0.8 * age) + 2 * 0.4 * Math.cos(age * 5 + s1 * 9) * rm;
+              const vy = rise * decay * (1 - age / 2.5) * (1 - 0.7 * fz);
+              len = Math.min(sz * 4, Math.max(sz, Math.hypot(vx, vy) * STREAK_S + sz));
+              rot = Math.atan2(vy, vx) - Math.PI / 2;
+            }
+            sp.push(px, py, (tree ? treeZ(tree.height) : -0.5) + 0.8, sz, len, this.c.r, this.c.g, this.c.b, a, rot, u < 0.25 ? 4 + 2 * (1 - u * 4) : 4, 0, 0);
           }
         }
       }
@@ -259,31 +332,34 @@ export class FireView {
   /** Forest burning behind the strip: tall cards at z −6 over [frontX − 20, frontX]. */
   private backWall(fr: Frame, fire: FireGrid, cap: number): void {
     if (fr.frontX === null) return;
+    // Owner item 5: follow the creeping visual edge, on a world-anchored step grid (no re-sampling
+    // as the front advances a column), with soft fades at both ends of the wall.
+    const lead = this.front.leadX ?? fr.frontX;
     const t = fr.world.terrain;
     const fl = this.flames;
     const step = fr.caps.wallStep;
-    const x0 = Math.max(fr.c0, Math.floor(fr.frontX - 22));
-    for (let x = x0; x <= fr.frontX + 1; x += step) {
+    const tail = lead - 22;
+    const x0 = Math.ceil(Math.max(fr.c0, tail) / step) * step;
+    for (let x = x0; x <= lead + 1; x += step) {
       if (fl.count >= cap) return;
       const col = Math.floor(x);
       const gs = fire.cellState(col, LAYER.GROUND);
       const cs = fire.cellState(col, LAYER.CANOPY);
-      if (gs === 0 && cs === 0) continue;
+      if (gs === 0 && cs === 0 && x < lead - 1) continue;
       if (fire.cellKind(col, LAYER.GROUND) === KIND_BACKBURN) continue;
-      let k = 1;
+      let k = Math.min(1, (lead + 1 - x) / 2.5) * Math.min(1, (x - tail) / 3);
       if (gs === CELL_BURNT && cs !== CELL_BURNING) {
         const bt = fire.burntAt[t.idx(col)] ?? -1;
         const age = bt >= 0 ? fire.time - bt : 0;
-        k = Math.max(0, 1 - age / 5);
-        if (k <= 0) continue;
+        k *= Math.max(0, 1 - age / 5);
       }
-      const s1 = h01(col, 900);
+      if (k <= 0) continue;
+      const s1 = h01(Math.round(x / step), 900);
       const life = 0.8 + 0.5 * s1;
-      const ph = (fr.time / life + s1) % 1;
-      const grow = Math.sin(Math.PI * Math.min(1, ph * 1.1));
-      const dist = (fr.frontX - x) / 22;
-      const h = Math.max(6, (8 + 6 * h01(col, 901)) * (1 - 0.4 * dist)) * k * (0.65 + 0.45 * grow);
-      fl.push(x + (s1 - 0.5) * step, t.heightAt(x) - 0.4, -6 - 2 * h01(col, 902), 5, h, 1, 1, 1, 0.8 * k, 0, 0.75, 1.1, s1 * 10);
+      const grow = smoothNoise1(fr.time / life + s1 * 29, Math.round(x / step));
+      const dist = (lead - x) / 22;
+      const h = Math.max(6, (8 + 6 * h01(Math.round(x / step), 901)) * (1 - 0.4 * dist)) * k * (0.65 + 0.45 * grow);
+      fl.push(x + (s1 - 0.5) * step * 0.6, t.heightAt(x) - 0.4, -6 - 2 * h01(Math.round(x / step), 902), 5, h * WILD_HK, 1, 1, 1, 0.85 * k, K_WILD, 0.8 * k, 1.05, s1 * 10);
     }
   }
 
@@ -349,20 +425,23 @@ export class FireView {
         }
         s.x += (slot.x - s.x) * k;
         s.y += (ty - s.y) * k;
-        const cd = tree ? 130 : 55;
+        const cd = (tree ? 130 : 55) * ART.FIRELIGHT.intensityK;
         const mean = Math.min(1.6, slot.score / (RENDER3D.LIGHT_BIN_M * 2));
         const target = cd * (0.45 + 0.55 * mean);
         s.i += (target - s.i) * fadeK;
-        s.color.copy(back ? C_BACK : tree ? C_CANOPY : C_GROUND);
+        s.color.copy(back ? C_BACK : tree ? C_CANOPY : fire.layerIntensity(col, LAYER.SHRUB) > 0 ? C_SHRUB : C_GROUND);
       } else {
         s.i += (0 - s.i) * fadeK;
         if (s.i < 0.01) s.i = 0;
       }
-      const flick = fr.flags.reducedFlash ? 1 : 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(fr.time * 13.7 + i * 2.1) * Math.sin(fr.time * 7.3 + i));
+      // §D.5: fbm-ish flicker × slow breathing; one seed per light so clusters don't strobe.
+      const tt = fr.time;
+      const nz = 0.5 + 0.25 * Math.sin(tt * 6.1 + i * 2.1) + 0.15 * Math.sin(tt * 11.3 + i * 4.7) + 0.1 * Math.sin(tt * 17.9 + i);
+      const flick = fr.flags.reducedFlash ? 1 : (0.78 + 0.22 * nz) * (1 + 0.06 * Math.sin(2 * Math.PI * 0.4 * tt));
       L.position.set(s.x, s.y, RENDER3D.LIGHT_Z);
       L.intensity = s.i * flick;
       L.color.copy(s.color);
-      L.distance = RENDER3D.LIGHT_DISTANCE;
+      L.distance = ART.FIRELIGHT.distance;
       if (s.i > 0) active++;
       // Base glow under each light cluster.
       if (s.i > 0.5) this.glows.pushC(s.x, t.heightAt(s.x) + 1.2, -1.5, 20, 5, C_GLOW, Math.min(0.3, s.i / 200), 0, 1, 0, 0);

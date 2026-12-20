@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { BACK_GAIN, BLOOM_THRESHOLD, FLAME_RAMP_GLSL, flameHdr, flameRamp } from './flame';
+
+const lum = (c: { r: number; g: number; b: number }): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+
+describe('flame colour ramps (§D.1)', () => {
+  it('gets brighter with temperature along the wildfire ramp', () => {
+    let prev = -1;
+    for (let T = 0.12; T <= 1.0001; T += 0.02) {
+      const l = lum(flameRamp('wild', T)) * flameHdr('wild', T);
+      expect(l).toBeGreaterThanOrEqual(prev - 1e-6);
+      prev = l;
+    }
+  });
+
+  it('fades to transparent soot at T = 0 and is opaque at the core', () => {
+    expect(flameRamp('wild', 0).a).toBe(0);
+    expect(flameRamp('back', 0).a).toBe(0);
+    expect(flameRamp('wild', 1).a).toBe(1);
+  });
+
+  it('blooms wildfire cores but never a backburn', () => {
+    expect(lum(flameRamp('wild', 1)) * flameHdr('wild', 1)).toBeGreaterThan(BLOOM_THRESHOLD);
+    expect(lum(flameRamp('wild', 0.55)) * flameHdr('wild', 0.55)).toBeLessThan(BLOOM_THRESHOLD);
+    for (let T = 0; T <= 1.0001; T += 0.05) expect(lum(flameRamp('back', T)) * flameHdr('back', T) * BACK_GAIN).toBeLessThan(BLOOM_THRESHOLD);
+  });
+
+  it('never has a white core: yellow core, orange body, red tips (blue stays well below red)', () => {
+    for (const k of ['wild', 'back'] as const) {
+      const core = flameRamp(k, 1);
+      expect(core.b, k).toBeLessThan(core.r * 0.4);
+    }
+    const body = flameRamp('wild', 0.45);
+    const tip = flameRamp('wild', 0.2);
+    expect(body.g / body.r).toBeLessThan(flameRamp('wild', 1).g / flameRamp('wild', 1).r);
+    expect(tip.g / tip.r).toBeLessThan(body.g / body.r);
+  });
+
+  it('clamps T outside 0..1 and emits both GLSL lookups', () => {
+    expect(flameRamp('wild', 2)).toEqual(flameRamp('wild', 1));
+    expect(flameRamp('back', -1)).toEqual(flameRamp('back', 0));
+    expect(FLAME_RAMP_GLSL).toContain('vec4 wildRamp(float T)');
+    expect(FLAME_RAMP_GLSL).toContain('vec4 backRamp(float T)');
+  });
+});

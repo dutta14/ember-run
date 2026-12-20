@@ -34,3 +34,12 @@ Decisions: [decisions.md](decisions.md). No separate PM, design or copy specs we
 | --- | --- |
 | ![Rabbits huddling](screens/03b-rabbits-huddle.png) | ![Inset: fire at the gap](screens/04b-inset-fire-at-gap.png) |
 | ![Refuge banked](screens/05c-onscreen-banked.png) | |
+
+## E2E coverage
+
+Added by QA for M3.5 (see [m3.5/qa-report.md](../m3.5/qa-report.md)). Run with `npm run e2e`. [E2E] marks criteria with an asserting Playwright test; the others stay covered by unit tests (`npx vitest run`), the scripts in `scripts/` or the manual/playtest protocol.
+
+| Criterion | Tag | Test (file › name) |
+|---|---|---|
+| Camera eases out when the fire is within 45 m | [E2E] | `e2e/m15-camera.spec.ts` › the camera pulls back when the fire is within 45 m and returns to calm framing when it is far |
+| Off-screen refuge inset, hidden about 2.5 s after the refuge resolves | [E2E] | `e2e/m15-camera.spec.ts` › the refuge inset appears while a sheltering refuge is off screen and hides about 2.5 s after it resolves |

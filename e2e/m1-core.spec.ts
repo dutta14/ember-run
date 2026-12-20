@@ -1,0 +1,184 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ConsoleWatch, STAY, open, startRun, until, walkIntoFire } from './helpers';
+
+/**
+ * Hold Space for `holdMs` and report how high the fox rises above its take-off height. Key
+ * events are dispatched from an animation frame so the hold length doesn't depend on the
+ * Playwright round-trip, and the rise is sampled every frame in the page.
+ */
+async function jump(page: Page, holdMs: number): Promise<{ rise: number; jumps: number }> {
+  await until(page, () => window.__ember!.world.fox.grounded && window.__ember!.world.fox.vy === 0, 10_000, 'the fox to be grounded');
+  return page.evaluate(
+    (hold) =>
+      new Promise<{ rise: number; jumps: number }>((resolve) => {
+        const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
+        const fox = window.__ember!.world.fox;
+        const j0 = fox.jumps;
+        const y0 = fox.y;
+        let rise = 0;
+        let up = false;
+        const t0 = performance.now();
+        key('keydown');
+        const frame = (): void => {
+          const dt = performance.now() - t0;
+          rise = Math.max(rise, fox.y - y0);
+          if (!up && dt >= hold) {
+            key('keyup');
+            up = true;
+          }
+          if (dt < 1600) requestAnimationFrame(frame);
+          else resolve({ rise, jumps: fox.jumps - j0 });
+        };
+        requestAnimationFrame(frame);
+      }),
+    holdMs,
+  );
+}
+
+test.describe('M1 core loop', () => {
+  test('pressing Space makes the fox jump once', async ({ page }) => {
+    await open(page);
+    await startRun(page);
+    const r = await jump(page, 40);
+    expect(r.jumps).toBe(1);
+    expect(r.rise).toBeGreaterThan(0.5);
+  });
+
+  test('holding Space leaps clearly higher than a tap', async ({ page }) => {
+    await open(page);
+    await startRun(page);
+    await page.waitForTimeout(500);
+    const tap = await jump(page, 40);
+    const hold = await jump(page, 450);
+    expect(tap.jumps).toBe(1);
+    expect(hold.jumps).toBe(1);
+    expect(hold.rise, `tap rose ${tap.rise.toFixed(2)} m`).toBeGreaterThan(tap.rise * 1.3);
+  });
+
+  test('a dash drains about 0.3 stamina and bursts the fox forward', async ({ page }) => {
+    await open(page);
+    await startRun(page);
+    await until(page, () => window.__ember!.world.fox.stamina >= 0.99 && window.__ember!.world.fox.grounded, 10_000);
+    const before = await page.evaluate(() => ({ s: window.__ember!.world.fox.stamina, d: window.__ember!.world.fox.dashes, vx: window.__ember!.world.fox.vx }));
+    // Peak speed and lowest stamina over the dash window, sampled every frame in the page.
+    const window1 = page.evaluate(
+      () =>
+        new Promise<{ vx: number; stamina: number }>((resolve) => {
+          let vx = 0;
+          let stamina = 1;
+          const t0 = performance.now();
+          const loop = (): void => {
+            const f = window.__ember!.world.fox;
+            vx = Math.max(vx, f.vx);
+            stamina = Math.min(stamina, f.stamina);
+            if (performance.now() - t0 < 1200) requestAnimationFrame(loop);
+            else resolve({ vx, stamina });
+          };
+          requestAnimationFrame(loop);
+        }),
+    );
+    await page.keyboard.press('ShiftLeft');
+    await until(page, () => window.__ember!.world.fox.dashes > 0, 3_000, 'the dash');
+    const seen = await window1;
+    expect(await page.evaluate(() => window.__ember!.world.fox.dashes)).toBe(before.d + 1);
+    expect(before.s - seen.stamina, 'stamina spent on one dash').toBeGreaterThan(0.25);
+    expect(before.s - seen.stamina).toBeLessThan(0.35);
+    expect(seen.vx, `peak vx vs ${before.vx.toFixed(2)} before`).toBeGreaterThan(before.vx + 3);
+  });
+
+  test('running past rabbits raises the Following count in the sim and the HUD', async ({ page }) => {
+    await open(page);
+    await startRun(page);
+    await expect(page.locator('.hud-following')).toContainText('Following 0');
+    const n = await until(page, () => window.__ember!.world.snapshot().following, 45_000, 'a rabbit to follow');
+    expect(n).toBeGreaterThanOrEqual(1);
+    await expect(page.locator('.hud-following')).toContainText(/Following [1-9]/);
+    await expect(page.locator('.hud-following .sr-only')).toHaveText(/1 rabbit following|\d+ rabbits following/);
+  });
+
+  test('E picks up a glowing ember drift and E again drops it, lighting backburn cells', async ({ page }) => {
+    const watch = new ConsoleWatch(page);
+    await open(page);
+    await startRun(page);
+    // Press E on the exact frame the fox touches the first drift (seed 1: about 12 s in). A Playwright
+    // round-trip is too slow for a 0.9 m touch window at run speed, so the key is dispatched in-page.
+    await page.evaluate(() => {
+      const press = (): void => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true }));
+        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true }));
+      };
+      const loop = (): void => {
+        const w = window.__ember!.world;
+        const f = w.fox;
+        if (w.embers.carried || w.over) return;
+        if (w.embers.drifts.some((d) => Math.abs(d.x - f.x) <= 0.8 && Math.abs(d.y - (f.y + 0.45)) <= 1.1)) press();
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    });
+    await until(page, () => window.__ember!.world.embers.carried !== null, 40_000, 'an ember in the mouth');
+    expect(await page.evaluate(() => window.__ember!.cues.emberPicked ?? 0)).toBe(1);
+
+    // Drop it while well ahead of the fire.
+    expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap)).toBeGreaterThan(10);
+    expect(await page.evaluate(() => window.__ember!.world.embers.backburns.length)).toBe(0);
+    await page.keyboard.press('KeyE');
+    await until(page, () => window.__ember!.world.embers.backburns.length === 1, 2_000, 'the drop');
+    const burn = await page.evaluate(() => {
+      const w = window.__ember!.world;
+      const col = Math.floor(w.embers.backburns[0]!.x);
+      const layers = [0, 1, 2].map((l) => ({ state: w.fire.cellState(col, l), kind: w.fire.cellKind(col, l) }));
+      return { carried: w.embers.carried, layers };
+    });
+    expect(burn.carried).toBeNull();
+    expect(burn.layers.some((l) => l.state === 1 && l.kind === 1), JSON.stringify(burn.layers)).toBe(true);
+    watch.expectClean();
+  });
+
+  test('heat rises near the fire, ends the run and shows the run-over screen', async ({ page }) => {
+    await open(page);
+    await startRun(page);
+    expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBe(0);
+    await page.keyboard.down('ArrowLeft');
+    await until(page, () => window.__ember!.world.fox.heat > 0.3 && !window.__ember!.world.over, 20_000, 'heat to build');
+    await page.keyboard.up('ArrowLeft');
+    await walkIntoFire(page);
+    expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBeGreaterThanOrEqual(1);
+    await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
+    await expect(page.getByRole('button', { name: 'Run again', exact: true })).toBeVisible();
+  });
+
+  test('banking rabbits behind a backburn completes and saves the matching objectives', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    await startRun(page, STAY);
+    await until(page, () => window.__ember!.world.snapshot().objectives.backburnRefuge, 120_000, 'the backburn objective');
+    const obj = await page.evaluate(() => window.__ember!.world.snapshot().objectives);
+    expect(obj).toMatchObject({ save3InRun: true, backburnRefuge: true });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.progress') ?? '{}').objectives);
+    expect(saved, 'objectives are saved the moment they complete').toMatchObject({ save3InRun: true, backburnRefuge: true });
+
+    await walkIntoFire(page);
+    const done = page.locator('.runover .obj-item[data-done="true"]');
+    await expect(done.filter({ hasText: 'Save 3 rabbits in one run' })).toBeVisible();
+    await expect(done.filter({ hasText: 'Save rabbits using a backburn' })).toBeVisible();
+    await expect(page.locator('.runover .obj-item[data-new="true"]')).toHaveCount(2);
+  });
+});
+
+test.describe('M1 touch controls (phone landscape)', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('a tap on the play area makes the fox jump and shows the touch layout', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Play', exact: true }).tap();
+    await until(page, () => window.__ember!.world.time > 0.5, 10_000, 'the run');
+    await expect(page.locator('.touch[data-visible="true"]')).toBeVisible();
+    await until(page, () => window.__ember!.world.fox.grounded, 5_000);
+    const j0 = await page.evaluate(() => window.__ember!.world.fox.jumps);
+    await page.touchscreen.tap(420, 170);
+    await until(page, () => window.__ember!.world.fox.jumps > 0, 3_000, 'a jump from the tap');
+    expect(await page.evaluate(() => window.__ember!.world.fox.jumps)).toBe(j0 + 1);
+    await expect(page.getByRole('button', { name: /dash/i })).toBeVisible();
+  });
+});

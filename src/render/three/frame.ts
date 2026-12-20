@@ -1,10 +1,11 @@
 import type { Color } from 'three';
-import type { QUALITY } from '../../config';
+import type { ART, QUALITY } from '../../config';
 import type { World } from '../../sim/world';
 import type { Atmosphere } from '../shared/palette';
 import type { RenderFlags } from '../types';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
+export type ArtTier = (typeof ART.TIER)['high' | 'medium' | 'low'];
 
 /** Everything a scene module needs for one frame. Mutated in place, never reallocated. */
 export interface Frame {
@@ -20,6 +21,8 @@ export interface Frame {
   atm: Atmosphere;
   flags: RenderFlags;
   caps: TierCaps;
+  /** M3.5 art features for the tier (ART.TIER). */
+  art: ArtTier;
   /** Content window (integer columns, inclusive) covering the main view and the inset. */
   c0: number;
   c1: number;
@@ -49,7 +52,6 @@ export interface FrameColors {
   grass: Color;
   groundBody: Color;
   water: Color;
-  layers: [Color, Color, Color, Color];
 }
 
 /** Deterministic 0..1 hash of an integer pair (render-only; never feeds the sim). */

@@ -221,3 +221,68 @@ export class VoiceGraph {
     return x * (1 + (this.rng.next() * 2 - 1) * frac);
   }
 }
+
+export interface FdnReverb {
+  /** Send into this node. */
+  readonly input: GainNode;
+  readonly nodes: AudioNode[];
+}
+
+/** Line lengths (s): mutually prime-ish so the echoes never line up into a pitch. */
+const FDN_LINES = [0.0531, 0.0673, 0.0797, 0.0919] as const;
+
+/**
+ * Convolution-free reverb (M3.5): a 4-line feedback delay network with a Householder
+ * feedback matrix (A = I − ½·11ᵀ, orthogonal, so it's stable for any loop gain < 1), one-pole
+ * style damping in every loop and per-line gains set for the requested RT60. Lines 0/2 feed
+ * the left side and 1/3 the right, for width without a channel merger.
+ */
+export function fdnReverb(ctx: BaseAudioContext, out: AudioNode, rt60: number, predelay: number, dampHz: number, wet = 0.6): FdnReverb {
+  const nodes: AudioNode[] = [];
+  const gain = (v: number): GainNode => {
+    const g = ctx.createGain();
+    g.gain.value = v;
+    nodes.push(g);
+    return g;
+  };
+  const input = gain(1);
+  const pre = ctx.createDelay(1);
+  pre.delayTime.value = Math.max(0, predelay);
+  nodes.push(pre);
+  input.connect(pre);
+  const wetGain = gain(wet);
+  wetGain.connect(out);
+  const sides = [-0.8, 0.8].map((p) => {
+    const n = ctx.createStereoPanner();
+    n.pan.value = p;
+    n.connect(wetGain);
+    nodes.push(n);
+    return n;
+  });
+  const house = gain(-2 / FDN_LINES.length);
+  const sums = FDN_LINES.map(() => gain(1));
+  FDN_LINES.forEach((len, i) => {
+    const sum = sums[i];
+    const side = sides[i % 2];
+    if (!sum || !side) return;
+    const d = ctx.createDelay(1);
+    d.delayTime.value = len;
+    nodes.push(d);
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = dampHz;
+    // Lowpass Q is in dB in Web Audio: −3.01 dB = Butterworth, never above unity, so the loop stays stable.
+    damp.Q.value = -3.0103;
+    nodes.push(damp);
+    const fb = gain(Math.pow(10, (-3 * len) / Math.max(0.1, rt60)));
+    pre.connect(sum);
+    sum.connect(d);
+    d.connect(damp);
+    damp.connect(fb);
+    fb.connect(sum);
+    fb.connect(house);
+    fb.connect(side);
+  });
+  for (const s of sums) house.connect(s);
+  return { input, nodes };
+}

@@ -176,6 +176,7 @@ describe('Settings: Sound', () => {
       volMaster: 80,
       volEffects: 80,
       volAmbience: 60,
+      volMusic: 40,
       soundUnavailable: false,
       vibration: true,
       vibrationSupported: false,
@@ -202,14 +203,35 @@ describe('Settings: Sound', () => {
     return actions;
   }
 
-  it('shows a Sound switch and three volume sliders with spoken percentages', () => {
+  it('shows a Sound switch and four volume sliders with spoken percentages', () => {
     renderSound();
     const group = screen.getByRole('group', { name: t('settings.sound') });
     expect(within(group).getByRole('switch', { name: t('settings.sound.on') })).toBeChecked();
     const sliders = within(group).getAllByRole('slider');
-    expect(sliders).toHaveLength(3);
+    expect(sliders).toHaveLength(4);
     expect(sliders[0]).toHaveAttribute('aria-valuetext', t('settings.volume.valuetext', { pct: 80 }));
-    expect(sliders[2]).toHaveAttribute('aria-valuetext', t('settings.volume.valuetext', { pct: 60 }));
+    expect(sliders[3]).toHaveAttribute('aria-valuetext', t('settings.volume.valuetext', { pct: 60 }));
+  });
+
+  it('places the Music volume slider right under Master, described as music that plays throughout', () => {
+    renderSound();
+    const names = screen.getAllByRole('slider').map((s) => s.getAttribute('id'));
+    const music = screen.getByRole('slider', { name: t('settings.volume.music') });
+    expect(names.indexOf(music.getAttribute('id'))).toBe(1);
+    expect(music).toHaveAttribute('aria-valuetext', t('settings.volume.valuetext', { pct: 40 }));
+    expect(music).toHaveAccessibleDescription(t('settings.volume.music.desc'));
+  });
+
+  it('reads a silent Music volume as 0 percent, silent', () => {
+    renderSound({ volMusic: 0 });
+    expect(screen.getByRole('slider', { name: t('settings.volume.music') })).toHaveAttribute('aria-valuetext', t('settings.volume.valuetextZero'));
+  });
+
+  it('steps the Music volume with the arrow keys and previews it', () => {
+    const actions = renderSound();
+    fireEvent.keyDown(screen.getByRole('slider', { name: t('settings.volume.music') }), { key: 'ArrowRight' });
+    expect(actions.setVolume).toHaveBeenCalledWith('music', 45, true);
+    expect(actions.volumeTick).toHaveBeenCalledWith('music', 45);
   });
 
   it('turns sound off through the switch', () => {

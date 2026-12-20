@@ -503,3 +503,22 @@ Character limits:
    - **Recommended:** `?debug=1` shows fps, seed, `frontX`, wind, fox x and heat, and refuge states. It's not shipped as a visible control, and it's useful for tuning the [P] targets.
 9. **OQ9 — Fire spread constants.** The architecture leaves `ignitionHeat`, `burnRate`, `windBias`, `REFUGE_FAIL`, `HEAT_GAIN` and `HEAT_COOL` unset.
    - **Recommended:** Engineering picks the starting values. The [P] targets in §3.3 rules 13–14 and §3.6 rule 10 are the acceptance bar, enforced with seed-sweep sim tests.
+
+## E2E coverage
+
+Added by QA for M3.5 (see [m3.5/qa-report.md](../m3.5/qa-report.md)). Run with `npm run e2e`. [E2E] marks criteria with an asserting Playwright test; the others stay covered by unit tests (`npx vitest run`), the scripts in `scripts/` or the manual/playtest protocol.
+
+| Criterion | Tag | Test (file › name) |
+|---|---|---|
+| §3.1.1 Keyboard mapping (Space jump) | [E2E] | `e2e/m1-core.spec.ts` › pressing Space makes the fox jump once |
+| §3.1.5 Touch layout; §3.1.6 tap to jump | [E2E] | `e2e/m1-core.spec.ts` › a tap on the play area makes the fox jump and shows the touch layout |
+| §3.2.5 Jump; §3.1.9 hold for a long leap | [E2E] | `e2e/m1-core.spec.ts` › holding Space leaps clearly higher than a tap |
+| §3.2.6 Dash; §3.2.7 stamina | [E2E] | `e2e/m1-core.spec.ts` › a dash drains about 0.3 stamina and bursts the fox forward |
+| §3.4 Embers (pick up and drop a drift; backburn cells) | [E2E] | `e2e/m1-core.spec.ts` › E picks up a glowing ember drift and E again drops it, lighting backburn cells |
+| §3.5.3 Following | [E2E] | `e2e/m1-core.spec.ts` › running past rabbits raises the Following count in the sim and the HUD |
+| §3.6.6 Banking; §3.6.7 backburn protection; §3.8.2–3 objectives | [E2E] | `e2e/m1-core.spec.ts` › banking rabbits behind a backburn completes and saves the matching objectives |
+| §3.7.1 Heat; §3.7.3 heat death; §3.9.5 run-over screen | [E2E] | `e2e/m1-core.spec.ts` › heat rises near the fire, ends the run and shows the run-over screen |
+| §3.9.2–3, §3.9.5 Title, pause, run over, run again; §3.11.1 Settings; §3.10 persistence | [E2E] | `e2e/journey.spec.ts` › title, play, pause, settings, resume, run over, run again and reload keep working with no console errors |
+| §3.2.10 Camera | [E2E] | `e2e/m15-camera.spec.ts` › the camera pulls back when the fire is within 45 m and returns to calm framing when it is far |
+| §3.11.6 Announcer | [E2E] | `e2e/m3-feel.spec.ts` › the fire stopping at the firebreak is announced through the polite live region once |
+| §3.12 Performance, §3.1.7–8 multi-touch/gestures, hints, auto-pause | unit / manual | Not E2E: timing budgets and multi-touch are covered by unit tests, scripts and manual checks |

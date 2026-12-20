@@ -1,0 +1,262 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ConsoleWatch, RUN_ON, open, recordToasts, startRun, toasts, until } from './helpers';
+
+const kind = (page: Page): Promise<string | undefined> => page.evaluate(() => window.__ember!.info()?.kind);
+const steps = (page: Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
+const canvases = (page: Page): Promise<number> => page.locator('canvas').count();
+const NOTICE = 'Using the 2D view on this device';
+/** Vite dev serves the lazy 3D chunk as this module. */
+const THREE_MODULE = /\/src\/render\/three\/ThreeRenderer\.ts/;
+
+/** The toast can come and go during a 2D warm-up stall, so it is read from the toast recorder. */
+async function expectNoticeShown(page: Page): Promise<void> {
+  await expect.poll(async () => (await toasts(page)).filter((t) => t.includes(NOTICE)).length, { message: 'the 2D notice toast shows once' }).toBe(1);
+}
+
+async function expectPlays(page: Page): Promise<void> {
+  const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
+  await until(page, () => window.__ember!.world.time > 3, 15_000, '3 s of play');
+  expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+}
+
+test.describe('M2 renderer selection and fallback', () => {
+  test('a fresh session loads the 3D renderer by default', async ({ page }) => {
+    const watch = new ConsoleWatch(page);
+    const requested: string[] = [];
+    page.on('request', (r) => requested.push(r.url()));
+    await open(page, { settings: null });
+    expect(await kind(page)).toBe('3d');
+    expect(requested.some((u) => THREE_MODULE.test(u)), 'the Three chunk is loaded').toBe(true);
+    expect(await canvases(page)).toBe(1);
+    await startRun(page);
+    await expectPlays(page);
+    const i = await page.evaluate(() => window.__ember!.info()!);
+    expect(i.drawCalls).toBeGreaterThan(0);
+    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
+    watch.expectClean();
+  });
+
+  test('without WebGL2 the game falls back to 2D, says so at run start, disables 3D in Settings and still plays', async ({ page }) => {
+    await recordToasts(page);
+    const watch = new ConsoleWatch(page);
+    await page.addInitScript(() => {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        if (type === 'webgl2') return null;
+        return (orig as (...a: unknown[]) => RenderingContext | null).call(this, type, ...rest);
+      } as typeof orig;
+    });
+    const requested: string[] = [];
+    page.on('request', (r) => requested.push(r.url()));
+    await open(page, { query: 'renderer=3d' });
+    expect(await kind(page)).toBe('2d');
+    expect(requested.some((u) => THREE_MODULE.test(u)), 'no WebGL2 never requests the Three chunk').toBe(false);
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeDisabled();
+    await expect(page.getByRole('radio', { name: 'High', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+    await startRun(page);
+    await expectNoticeShown(page);
+    await expectPlays(page);
+    watch.expectClean();
+  });
+
+  test('when the 3D chunk fails to load the game falls back to 2D with one warning', async ({ page }) => {
+    await recordToasts(page);
+    const watch = new ConsoleWatch(page, [/Failed to fetch dynamically imported module|404|Failed to load resource/i]);
+    await page.route(THREE_MODULE, (r) => r.fulfill({ status: 404, body: '' }));
+    await open(page);
+    expect(await kind(page)).toBe('2d');
+    expect(watch.warnings.filter((w) => /Falling back|2D/i.test(w)).length, watch.warnings.join(' | ')).toBe(1);
+    expect(await canvases(page)).toBe(1);
+    await startRun(page);
+    await expectNoticeShown(page);
+    await expectPlays(page);
+    watch.expectClean();
+  });
+
+  test('when the first 3D frame throws the game falls back to 2D with one warning and no error screen', async ({ page }) => {
+    await recordToasts(page);
+    const watch = new ConsoleWatch(page);
+    await page.addInitScript(() => {
+      let thrown = false;
+      const proto = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+      for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+        const orig = proto[name]!;
+        proto[name] = function (this: unknown, ...a: unknown[]) {
+          if (!thrown) {
+            thrown = true;
+            throw new Error('simulated first-frame GPU failure');
+          }
+          return orig.apply(this, a);
+        };
+      }
+    });
+    await open(page, { query: 'renderer=3d', waitReady: false });
+    await page.waitForFunction(() => window.__ember?.info()?.kind === '2d', null, { timeout: 30_000 });
+    expect(watch.warnings.filter((w) => /3D view failed while drawing/.test(w))).toHaveLength(1);
+    expect(await canvases(page)).toBe(1);
+    await startRun(page);
+    await expectNoticeShown(page);
+    await expectPlays(page);
+    watch.expectClean();
+  });
+
+  test('?renderer=2d starts the 2D view without loading Three, and it plays', async ({ page }) => {
+    const watch = new ConsoleWatch(page);
+    const requested: string[] = [];
+    page.on('request', (r) => requested.push(r.url()));
+    await open(page, { query: 'renderer=2d' });
+    expect(await kind(page)).toBe('2d');
+    expect(requested.some((u) => THREE_MODULE.test(u))).toBe(false);
+    await startRun(page);
+    await expectPlays(page);
+    watch.expectClean();
+  });
+});
+
+test.describe('M2 graphics tiers and resources', () => {
+  test('switching the graphics tier from Pause applies immediately and is saved', async ({ page }) => {
+    const watch = new ConsoleWatch(page);
+    await open(page, { settings: { quality: 'high' } });
+    await startRun(page, RUN_ON);
+    expect(await page.evaluate(() => window.__ember!.info()!.tier)).toBe('high');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('radio', { name: 'Low', exact: true }).check();
+    await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier)).toBe('low');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings')!).quality)).toBe('low');
+    await page.getByRole('radio', { name: 'Medium', exact: true }).check();
+    await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier)).toBe('medium');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    const s0 = await steps(page);
+    await expect.poll(() => steps(page)).toBeGreaterThan(s0 + 60);
+    expect(await page.evaluate(() => window.__ember!.info()!.tier)).toBe('medium');
+    watch.expectClean();
+  });
+
+  test('20 restarts keep geometry, texture, canvas and audio counts flat', async ({ page }) => {
+    test.setTimeout(150_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { settings: { quality: 'high' } });
+    await startRun(page, RUN_ON);
+    await page.waitForTimeout(3000);
+    const rows: { geo: number; tex: number; nodes: number; contexts: number; voices: number }[] = [];
+    for (let i = 0; i < 20; i++) {
+      await page.evaluate((p) => {
+        window.__ember!.restart();
+        window.__ember!.autopilot(p);
+      }, RUN_ON);
+      await page.waitForTimeout(900);
+      rows.push(
+        await page.evaluate(() => {
+          const i = window.__ember!.info()!;
+          const a = window.__ember!.audio()!;
+          return { geo: i.geometries ?? 0, tex: i.textures ?? 0, nodes: a.nodes, contexts: a.contexts, voices: a.voices };
+        }),
+      );
+    }
+    const first = rows[0]!;
+    for (const r of rows) {
+      expect(Math.abs(r.geo - first.geo), `geometries ${rows.map((x) => x.geo).join(' ')}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(r.tex - first.tex), `textures ${rows.map((x) => x.tex).join(' ')}`).toBeLessThanOrEqual(2);
+      expect(r.contexts).toBe(1);
+    }
+    const nodes = rows.map((r) => r.nodes);
+    expect(Math.max(...nodes) - Math.min(...nodes), `audio nodes ${nodes.join(' ')}`).toBeLessThan(120);
+    expect(Math.max(...rows.map((r) => r.voices))).toBeLessThanOrEqual(24);
+    expect(await canvases(page)).toBe(1);
+    watch.expectClean();
+  });
+
+  test('shrubs keep their places from frame to frame while the view scrolls (no blinking)', async ({ page }) => {
+    await open(page, { settings: { quality: 'high' } });
+    await startRun(page);
+    await until(page, () => window.__ember!.world.time > 2, 10_000);
+    const r = await page.evaluate(
+      () =>
+        new Promise<{ frames: number; compared: number; missing: number; worst: string }>((resolve) => {
+          // Debug-only accessor (loop.ts installDebugHook): the Three renderer's shrub InstancedMesh.
+          type Shrubs = { count: number; instanceMatrix: { array: ArrayLike<number> } };
+          const shrubs = (window.__ember!.renderer as { terrain: { shrubs: Shrubs } }).terrain.shrubs;
+          const xs = (): number[] => {
+            const out: number[] = [];
+            for (let i = 0; i < shrubs.count; i++) out.push(shrubs.instanceMatrix.array[i * 16 + 12]!);
+            return out;
+          };
+          let prev: number[] | null = null;
+          let frames = 0;
+          let compared = 0;
+          let missing = 0;
+          let worst = '';
+          const frame = (): void => {
+            const cur = xs();
+            if (prev && prev.length && cur.length) {
+              const lo = Math.max(Math.min(...prev), Math.min(...cur)) + 1;
+              const hi = Math.min(Math.max(...prev), Math.max(...cur)) - 1;
+              for (const x of prev) {
+                if (x < lo || x > hi) continue;
+                compared++;
+                if (!cur.some((y) => Math.abs(y - x) < 1e-3)) {
+                  missing++;
+                  if (!worst) worst = `shrub at x=${x.toFixed(2)} vanished at frame ${frames}`;
+                }
+              }
+            }
+            prev = cur;
+            if (++frames < 180) requestAnimationFrame(frame);
+            else resolve({ frames, compared, missing, worst });
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
+    expect(r.compared, 'shrubs were on screen to compare').toBeGreaterThan(500);
+    expect(r.missing, r.worst).toBe(0);
+  });
+});
+
+test.describe('M2 context loss', () => {
+  test('a lost WebGL context auto-pauses and restores; a second loss offers 2D and the run continues there', async ({ page }) => {
+    const watch = new ConsoleWatch(page, [/CONTEXT_LOST|context lost/i]);
+    await open(page, { settings: { quality: 'high' } });
+    await startRun(page, RUN_ON);
+    await page.waitForTimeout(800);
+    const lose = (): Promise<void> =>
+      page.evaluate(() => {
+        const gl = document.querySelector('canvas')!.getContext('webgl2')!;
+        (window as unknown as { __lose: WEBGL_lose_context }).__lose = gl.getExtension('WEBGL_lose_context')!;
+        (window as unknown as { __lose: WEBGL_lose_context }).__lose.loseContext();
+      });
+
+    await lose();
+    await expect(page.getByText('The view paused. Redrawing…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+    const l0 = await steps(page);
+    await page.waitForTimeout(400);
+    expect(await steps(page), 'the sim is frozen while the view is lost').toBe(l0);
+
+    await page.evaluate(() => (window as unknown as { __lose: WEBGL_lose_context }).__lose.restoreContext());
+    await expect(page.getByText('View restored. Still paused.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => steps(page)).toBeGreaterThan(l0 + 20);
+    expect(await page.evaluate(() => window.__ember!.info()!.drawCalls)).toBeGreaterThan(0);
+
+    const seed = await page.evaluate(() => window.__ember!.world.seed);
+    await lose();
+    const offer = page.getByRole('alertdialog', { name: "The 3D view couldn't restart" });
+    await expect(offer).toBeVisible();
+    const s2 = await steps(page);
+    await page.getByRole('button', { name: 'Continue in 2D' }).click();
+    await page.waitForFunction(() => window.__ember!.info()?.kind === '2d', null, { timeout: 15_000 });
+    expect(await page.evaluate(() => window.__ember!.world.seed)).toBe(seed);
+    expect(await steps(page), 'the same paused run is kept').toBe(s2);
+    expect(await canvases(page)).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => steps(page)).toBeGreaterThan(s2 + 20);
+    watch.expectClean();
+  });
+});

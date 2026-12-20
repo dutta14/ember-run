@@ -22,7 +22,8 @@
   height: 30px;
   border-radius: 50%;
   background: var(--c-plate);
-  box-shadow: inset 0 0 0 2.5px var(--er-ring, var(--c-cool-ring)), var(--shadow-plate);
+  /* Dark backing ring (M3.5 §G.3, decision 6) keeps the cool ring ≥ 3:1 over flame and ash. */
+  box-shadow: inset 0 0 0 2.5px var(--er-ring, var(--c-cool-ring)), 0 0 0 5px rgba(13, 22, 28, 0.6), var(--shadow-plate);
   display: grid;
   place-items: center;
   position: relative;
@@ -31,11 +32,11 @@
 
 .er3d-marker[data-state='banked'] .er3d-plate {
   background: rgba(39, 61, 67, 0.9);
-  box-shadow: inset 0 0 0 3px var(--c-cool-ring), var(--shadow-plate);
+  box-shadow: inset 0 0 0 3px var(--c-cool-ring), 0 0 0 5px rgba(13, 22, 28, 0.6), var(--shadow-plate);
 }
 
 .er3d-marker[data-state='failed'] .er3d-plate {
-  box-shadow: var(--shadow-plate);
+  box-shadow: 0 0 0 5px rgba(13, 22, 28, 0.6), var(--shadow-plate);
   outline: 2.5px dashed #9a948c;
   outline-offset: -2.5px;
 }

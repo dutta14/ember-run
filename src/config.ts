@@ -418,10 +418,126 @@ export const RENDER3D = {
   LOAD_TIMEOUT_MS: 10000,
 } as const;
 
+/**
+ * M3.5 visual fidelity (art direction, docs/milestones/m3.5/design-spec.md). 3D renderer only;
+ * render-side, never read by the sim. Colour triples are [calm, n = 0.5, n = 1] (§A.2).
+ */
+export const ART = {
+  SKY: {
+    top: [0x35587a, 0x3b3256, 0x2a1420],
+    mid: [0xa8c4cc, 0xa88a7c, 0x6e3428],
+    horizon: [0xf4ecd4, 0xf6b070, 0xff7a2e],
+    sunDisc: [0xfff1d0, 0xffc89a, 0xff8a5a],
+    sunDiscA: [0.6, 0.45, 0.35],
+    sunR: [0.045, 0.048, 0.054],
+    haloCol: [0xfff1d0, 0xffb070, 0xff6a3a],
+    haloA: [0.1, 0.18, 0.24],
+    cloudLit: [0xf4e8d8, 0xf6c49a, 0xc8704a],
+    cloudShade: [0x9fb0b8, 0x8a6a70, 0x4a2a2a],
+    cloudA: [0.55, 0.45, 0.2],
+  },
+  LIGHT: {
+    sun: [0xffe2b8, 0xffb070, 0xff7848],
+    sunI: [1.8, 1.25, 0.6],
+    hemiSky: [0xc4dcd8, 0xd6b0a0, 0x9a6a70],
+    hemiGround: [0x34442f, 0x4a3226, 0x3a1c16],
+    hemiI: [0.9, 0.75, 0.5],
+    exposure: [1, 0.96, 0.9],
+  },
+  FOG: {
+    color: [0xdcdfcc, 0xc4c0b0, 0x7a5448],
+    k: [0.009, 0.012, 0.017],
+    max: [0.72, 0.76, 0.82],
+    /** Height-fog scale H0 (m) and sun in-scatter strength (§C.4). */
+    h0: [14, 22, 40],
+    inscatter: [0.3, 0.22, 0.1],
+    /** Fog browns over the burning section (§C.4). */
+    smoke: 0x5a3a34,
+  },
+  VIGNETTE: { calm: 0x0d1a1e, fire: 0x1a0806, a: [0.1, 0.22, 0.4] },
+  /** §B.3 crown ramps and §B.7 scorch per species: pine, fir, aspen. */
+  TREE: {
+    pine: { base: 0x1e4a2c, inner: 0x10281a, tip: 0x2f5f35, sunlit: 0xb4bc5a, nearBase: 0x1e1a16, nearTip: 0x3a2a20, scorch0: 0x4a3c24, scorch1: 0x5e3a20, groove: 0x2a1c14, plate: 0x4a3326, litPlate: 0x6a4a36, sway: 0.03, freq: 0.32 },
+    fir: { base: 0x1f3a2a, inner: 0x0f2219, tip: 0x2c4a30, sunlit: 0x9bb04a, nearBase: 0x191716, nearTip: 0x302622, scorch0: 0x423624, scorch1: 0x56341e, groove: 0x22191a, plate: 0x3a302c, litPlate: 0x56463e, sway: 0.022, freq: 0.38 },
+    aspen: { base: 0x4f7f3a, inner: 0x34582a, tip: 0x6f9a4a, sunlit: 0xc8c870, nearBase: 0x2a2418, nearTip: 0x4a3a26, scorch0: 0x5e4a24, scorch1: 0x6a3e1e, groove: 0x2a2420, plate: 0xcfc8b8, litPlate: 0xe6e0d2, sway: 0.04, freq: 0.45 },
+    /** Species shares [pine, fir, aspen] for the gameplay row, B1, B2, B3 (§B.1). */
+    shares: [
+      [0.55, 0.3, 0.15],
+      [0.5, 0.35, 0.15],
+      [0.45, 0.45, 0.1],
+      [0.4, 0.6, 0],
+    ],
+    /** Aspen never within this many m of a refuge span (gameplay row). */
+    aspenRefugeM: 8,
+    /** Scorch eases up with this time constant (s) and never decreases (§B.7). */
+    scorchTau: 1.5,
+    char: 0x1b1716,
+  },
+  /** §C.1–C.3 ridge layers, far → near. */
+  RIDGES: [
+    { z: -420, hMin: 60, hMax: 230, lambda: 340, oct: 4, gain: 0.5, lac: 2.1, dx: 10, kind: 'ridged', flat: 0x6a7e8c, rock: 0x7a8690, crest: 0x8494a0, shade: 0.78, desat: [0.2, 0.8], tint: [0.72, 0.9] },
+    { z: -320, hMin: 40, hMax: 150, lambda: 260, oct: 4, gain: 0.48, lac: 2, dx: 8, kind: 'mixed', flat: 0x4e6670, rock: 0x5e6a72, crest: 0x667a80, shade: 0.74, desat: [0.2, 0.7], tint: [0.55, 0.78] },
+    { z: -200, hMin: 40, hMax: 80, lambda: 160, oct: 4, gain: 0.45, lac: 2, dx: 6, kind: 'warped', flat: 0x34503e, rock: 0x4e5a5c, crest: 0x4a6448, shade: 0.7, desat: [0.2, 0.6], tint: [0.38, 0.65] },
+    { z: -110, hMin: 18, hMax: 40, lambda: 90, oct: 3, gain: 0.45, lac: 2, dx: 4, kind: 'rolling', flat: 0x2a4432, rock: 0x4a4e4a, crest: 0x52683e, shade: 0.66, desat: [0.15, 0.5], tint: [0.22, 0.5] },
+  ],
+  /** Ridges and slopes brown toward this near the fire (§C.2). */
+  RIDGE_NEAR: 0x3a2a22,
+  /** Calm aerial-perspective target for ridge layers: soft blue-grey (owner ref #1), not the beige fog. */
+  RIDGE_AERIAL: 0x9aaabb,
+  /** §C.6 ground litter [calm, n = 1]. */
+  GROUND: { meadow: 0x6e6030, patch: 0x3c5a2c, grass: [0x3e5636, 0x3a2a22], litter: [0x4a3a26, 0x3e2a1e], soil: [0x2e241c, 0x241a14], body: 0x2a3c2c, ash: 0xc4beb4, ashDark: 0xa8a198, ashEdge: 0xe6e0d6 },
+  /** §D.1 flame ramps (T = 1 → 0) and alphas. */
+  FLAME: {
+    wild: [0xffe68a, 0xffd668, 0xffb846, 0xff9a32, 0xff7a24, 0xe2462a, 0x9a2a1c, 0x3a2a28],
+    wildT: [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0.12, 0],
+    wildA: [1, 1, 0.95, 0.9, 0.85, 0.7, 0.4, 0],
+    back: [0xffd890, 0xffb560, 0xf08a3a, 0xc25a26, 0x7a3a20, 0xb8b0a4],
+    backT: [1, 0.8, 0.6, 0.4, 0.2, 0],
+    backA: [0.85, 0.85, 0.8, 0.65, 0.35, 0],
+    blueRoot: 0x7fb8d8,
+    /** Backburn card height factor (§D.1 "× 0.45") and wildfire height boost. */
+    backH: 0.45,
+    wildH: 1.1,
+    /**
+     * Owner feedback (choppy fire): the front creeps through each 1 m cell instead of popping.
+     * `creepMin/Max` (s) bound the sub-cell creep, tied to the time between neighbour ignitions;
+     * `growMin` is the floor of the 0.4–0.8 s height ramp; `fadeOut` (s) the burn-out release;
+     * `tailFuel` the fuel fraction below which flames shrink; `preheat` the heat ratio that starts the pre-glow;
+     * `maxDelay` (s) caps how far the creeping edge may trail the sim (readability beats smoothness).
+     */
+    front: { creepMin: 0.15, creepMax: 0.8, growMin: 0.4, fadeOut: 0.4, tailFuel: 0.3, preheat: 0.3, maxDelay: 0.5 },
+  },
+  /** §D.4 two-tone smoke [calm, n = 1]. */
+  SMOKE: { top: [0xb8b4ae, 0x6a5452], shade: [0x5a5250, 0x2b2224], back: 0xc8c0b4 },
+  /** §D.5 firelight. */
+  FIRELIGHT: { distance: 32, intensityK: 1.15, back: 0xffb060 },
+  /** §E.3 grade LUTs. */
+  GRADE: {
+    size: 32,
+    calm: { shadow: 0x2a4a5a, sStr: 0.35, mid: 0xf6efe4, mStr: 0.15, hi: 0xffe6c0, hStr: 0.25, lift: 0.03, contrast: 1.06, sat: 0.92 },
+    fire: { shadow: 0x3a1a2a, sStr: 0.45, mid: 0xffcfa8, mStr: 0.3, hi: 0xffc890, hStr: 0.35, lift: 0.04, contrast: 1.12, sat: 1.04 },
+    hueProtect: 0.7,
+  },
+  /** §E.2 shadows. */
+  SHADOW: { mapSize: 1024, halfX: 32, top: 24, strength: [0.55, 0.3] },
+  /** §G fox/rabbit outlines (always on) and the refuge ring backing. */
+  OUTLINE: { fox: [0.016, 0.026], rabbit: 0.012, rabbitColor: 0x2a2018, backing: 0x0d161c, backingA: 0.6 },
+  /** Dual outline (fire-scene contrast): warm-white outer halo beyond the dark line, ≈2 px at 1×; alpha calm → fire. */
+  HALO: { color: 0xfff1dc, fox: 0.055, rabbit: 0.05, alpha: [0.2, 1] },
+  /** Foreground trunks (owner bug): pine bark, haze toward fog (soft focus), fire rim strength × n. */
+  FG: { plate: 0x4a3326, litPlate: 0x6a4a36, groove: 0x2a1c14, haze: 0.1, rim: 0xff7a2a, rimK: 0.9 },
+  /** §F.1 per-tier art features. */
+  TIER: {
+    high: { lod: [0, 1, 2], density: 1, swayZ: true, gusts: true, flutter: true, bark: 2, translucency: 2, ridges: 4, mist: true, clouds: 2, litter: 2, props: 1, flameOct: 3, tear: true, streaks: true, twinkle: true, shadows: 'map', godRays: true, lut: true },
+    medium: { lod: [0, 1, 2], density: 0.85, swayZ: false, gusts: true, flutter: true, bark: 1, translucency: 1, ridges: 4, mist: true, clouds: 2, litter: 1, props: 0.7, flameOct: 2, tear: false, streaks: true, twinkle: false, shadows: 'blob', godRays: false, lut: true },
+    low: { lod: [1, 2, 2], density: 0.6, swayZ: false, gusts: false, flutter: false, bark: 0, translucency: 0, ridges: 3, mist: false, clouds: 1, litter: 0, props: 0.4, flameOct: 1, tear: false, streaks: false, twinkle: false, shadows: 'actors', godRays: false, lut: false },
+  },
+} as const;
+
 /** Per-tier budgets for the 3D renderer (design spec §9). */
 export const QUALITY = {
-  high: { lights: 6, dprDesktop: 2, dprPhone: 1.5, flames: 700, sparks: 400, smoke: 160, misc: 80, bloom: 0.75, bloomThreshold: 0.9, bloomRadius: 0.5, shimmer: true, msaa: 4, cardsPerCell: [3, 3, 6], wallStep: 1.5, tufts: 4 },
-  medium: { lights: 4, dprDesktop: 1.25, dprPhone: 1.25, flames: 480, sparks: 260, smoke: 110, misc: 60, bloom: 0.55, bloomThreshold: 0.9, bloomRadius: 0.45, shimmer: false, msaa: 2, cardsPerCell: [2, 2, 4], wallStep: 2, tufts: 3 },
+  high: { lights: 6, dprDesktop: 1.5, dprPhone: 1.5, flames: 700, sparks: 400, smoke: 160, misc: 80, bloom: 0.5, bloomThreshold: 0.95, bloomRadius: 0.45, shimmer: true, msaa: 4, cardsPerCell: [3, 3, 6], wallStep: 1.5, tufts: 4 },
+  medium: { lights: 4, dprDesktop: 1.25, dprPhone: 1.25, flames: 480, sparks: 260, smoke: 110, misc: 60, bloom: 0.4, bloomThreshold: 0.95, bloomRadius: 0.4, shimmer: false, msaa: 2, cardsPerCell: [2, 2, 4], wallStep: 2, tufts: 3 },
   low: { lights: 2, dprDesktop: 1, dprPhone: 1, flames: 300, sparks: 160, smoke: 70, misc: 40, bloom: 0, bloomThreshold: 1, bloomRadius: 0, shimmer: false, msaa: 0, cardsPerCell: [1, 1, 2], wallStep: 3, tufts: 2 },
   /** Rolling frame-time window and thresholds for Auto. */
   WINDOW_S: 2,
@@ -524,4 +640,68 @@ export const AUDIO = {
   VOL_AMBIENCE: 60,
   /** Debug: master analyser window (s). */
   METER_S: 0.3,
+} as const;
+
+/** M3.5 music bed (design spec I, PM §3.9). Times in seconds, levels in dB, slider 0..100. */
+export const MUSIC = {
+  VOL_DEFAULT: 40,
+  /** Bus trim after the slider: places the bed ≈ 6 dB under the calm ambience at defaults (offline RMS, m3-qa). */
+  TRIM: -16.5,
+  MAX_VOICES: 8,
+  /** Pad chords alive at once (the old one releasing under the new one). */
+  PAD_VOICES: 2,
+  SEED: 0xd1a0,
+  /** Look-ahead scheduling window on the AudioContext clock; events later than SKIP_S are dropped, not replayed. */
+  LOOKAHEAD_S: 0.6,
+  SKIP_S: 0.25,
+  CHORD_MIN_S: 8,
+  CHORD_MAX_S: 16,
+  /** The old chord starts releasing this long after the new one starts (3–5 s audible overlap). */
+  OVERLAP_S: 1.2,
+  PAD_ATTACK_MIN_S: 3,
+  PAD_ATTACK_MAX_S: 4,
+  PAD_RELEASE_S: 6,
+  PAD_DETUNE_CENTS: 6,
+  PAD_SAW_DB: -12,
+  PAD_TONE_DB: -40,
+  PAD_PAN: 0.3,
+  PAD_LP_HZ: 900,
+  PAD_LP_Q: 0.5,
+  PAD_LP_SWING_HZ: 200,
+  PAD_BREATH_MIN_S: 20,
+  PAD_BREATH_MAX_S: 30,
+  BELL_PEAK_DB: -28,
+  BELL_PARTIAL: 2.76,
+  BELL_PARTIAL_DB: -14,
+  BELL_DECAY_MIN_S: 2.5,
+  BELL_DECAY_MAX_S: 5,
+  BELL_LP_HZ: 3500,
+  /** Note density: Poisson rate (per s), minimum gap, figures, rests and the 3-in-4-s cap. */
+  NOTE_RATE: 0.18,
+  NOTE_MIN_GAP_S: 0.8,
+  FIGURE_P: 0.15,
+  REST_P: 0.2,
+  REST_MIN_S: 6,
+  REST_MAX_S: 12,
+  NOTES_PER_WINDOW: 3,
+  NOTE_WINDOW_S: 4,
+  /** Feedback-delay-network reverb: RT60, predelay, damping and sends. */
+  VERB_RT60_S: 4.5,
+  VERB_PREDELAY_S: 0.03,
+  VERB_DAMP_HZ: 4000,
+  VERB_SEND_PAD: 0.2,
+  VERB_SEND_BELL: 0.35,
+  /** Lifecycle fades. */
+  START_FADE_S: 3,
+  GATE_FADE_S: 2,
+  PAUSE_DB: -6,
+  PAUSE_FADE_S: 0.3,
+  IDLE_FADE_S: 2,
+  HIDE_FADE_S: 0.08,
+  SHOW_FADE_S: 2,
+  /** Big-cue duck (PM AC 45): depth, attack, hold, release. */
+  DUCK_DB: -4,
+  DUCK_ATTACK_S: 0.2,
+  DUCK_HOLD_S: 1.5,
+  DUCK_RELEASE_S: 2,
 } as const;

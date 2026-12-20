@@ -1,4 +1,4 @@
-import { AUDIO } from '../config';
+import { AUDIO, MUSIC } from '../config';
 import type { QualitySetting, RendererKind } from '../render/types';
 import { parseRecord, type SafeStorage } from './storage';
 
@@ -18,6 +18,8 @@ export interface Settings {
   volMaster: number;
   volEffects: number;
   volAmbience: number;
+  /** M3.5: music bed volume (0..100). */
+  volMusic: number;
   /** M3: vibration on supported touch devices. */
   vibration: boolean;
 }
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   volMaster: AUDIO.VOL_MASTER,
   volEffects: AUDIO.VOL_EFFECTS,
   volAmbience: AUDIO.VOL_AMBIENCE,
+  volMusic: MUSIC.VOL_DEFAULT,
   vibration: true,
 });
 
@@ -57,6 +60,7 @@ export function loadSettings(storage: SafeStorage): Settings {
   out.volMaster = readVolume(rec.volMaster) ?? out.volMaster;
   out.volEffects = readVolume(rec.volEffects) ?? out.volEffects;
   out.volAmbience = readVolume(rec.volAmbience) ?? out.volAmbience;
+  out.volMusic = readVolume(rec.volMusic) ?? out.volMusic;
   return out;
 }
 

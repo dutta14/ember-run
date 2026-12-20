@@ -1,5 +1,5 @@
-import { Color, DirectionalLight, HemisphereLight, NeutralToneMapping, PointLight, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
-import { FEEL, FIRE_FX, FRAMING, INSET, QUALITY, RENDER, RENDER3D } from '../../config';
+import { Color, DirectionalLight, type Object3D, HemisphereLight, NeutralToneMapping, PointLight, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
+import { ART, FEEL, FIRE_FX, FRAMING, INSET, QUALITY, RENDER, RENDER3D } from '../../config';
 import type { FeelCue } from '../../game/feel';
 import type { Rabbit } from '../../sim/followers';
 import type { GameEvent } from '../../sim/types';
@@ -13,6 +13,7 @@ import type { GameRenderer, QualitySetting, QualityTier, RenderFlags, RendererCa
 import { ActorsView, type ActorInput } from './actors';
 import { Backdrop } from './backdrop';
 import { FireView } from './fire';
+import { Forest } from './forest';
 import type { Frame, FrameColors, TierCaps } from './frame';
 import { halfWidthAt } from './frame';
 import { InsetView } from './inset';
@@ -21,6 +22,7 @@ import { createFogUniforms, type FogUniforms } from './materials';
 import { Overlay } from './overlay';
 import { Post } from './post';
 import { RefugeView } from './refuge';
+import { Ridges, type RidgeLight } from './ridges';
 import { CameraRig } from './rig';
 import { SkyQuads } from './sky';
 import { SmokeView } from './smoke';
@@ -39,19 +41,6 @@ const SUN_DIR = new Vector3(0.55, 0.42, 0.72).normalize();
 const HEMI_CAL = Math.PI * 0.62;
 const SUN_CAL = 0.42;
 
-/** 3D sky stops [calm, amber, near]: violet zenith, cool mid, warm horizon (calm → fire). */
-const SKY3D = {
-  top: [0x2c3f6e, 0x3a2d55, 0x2a1424],
-  mid: [0x6f93a8, 0x8a6a78, 0x7a3428],
-  horizon: [0xe8d2a8, 0xf2a060, 0xff7a2e],
-} as const;
-/** 3D parallax ridge stops (far → near) [calm, amber, near]. */
-const LAYERS3D: readonly (readonly [number, number, number])[] = [
-  [0x6f8f95, 0x8a7480, 0x7a4a4c],
-  [0x4f7076, 0x6a5462, 0x5e3438],
-  [0x35555a, 0x4a3a46, 0x43262a],
-  [0x24403f, 0x32282e, 0x2e1618],
-];
 const l3 = (a: number, b: number, c: number, n: number): number => (n <= 0.5 ? a + (b - a) * (n / 0.5) : b + (c - b) * ((n - 0.5) / 0.5));
 
 /**
@@ -67,6 +56,9 @@ export class ThreeRenderer implements GameRenderer {
   private readonly time = { value: 0 };
   private readonly sky = new SkyQuads();
   private readonly backdrop: Backdrop;
+  private readonly forest: Forest;
+  private readonly ridges = new Ridges();
+  private readonly ridgeLight: RidgeLight = { sunDir: SUN_DIR, sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
   private readonly terrain: TerrainView;
   private readonly trees: TreesView;
   private readonly fire: FireView;
@@ -94,7 +86,6 @@ export class ThreeRenderer implements GameRenderer {
   private readonly cands: InsetCandidate[] = [];
   private readonly rect: InsetRect = { x: 0, y: 0, w: 0, h: 0, visible: false };
   private readonly v = new Vector3();
-  private readonly cTmp = new Color();
   private readonly coarse: boolean;
   private quality: QualitySetting;
   private tier: QualityTier;
@@ -127,6 +118,7 @@ export class ThreeRenderer implements GameRenderer {
   private fbShown = false;
   private world: World | null = null;
   private clock = 0;
+  private lastFrameMs = 0;
   private w = 0;
   private h = 0;
   private dpr = 1;
@@ -168,7 +160,6 @@ export class ThreeRenderer implements GameRenderer {
       grass: new Color(),
       groundBody: new Color(),
       water: new Color(),
-      layers: [new Color(), new Color(), new Color(), new Color()],
     };
     this.frame = {
       world: null as unknown as World,
@@ -180,6 +171,7 @@ export class ThreeRenderer implements GameRenderer {
       atm: this.atm,
       flags: this.flags,
       caps: QUALITY[this.tier],
+      art: ART.TIER[this.tier],
       c0: 0,
       c1: 1,
       viewL: 0,
@@ -202,11 +194,14 @@ export class ThreeRenderer implements GameRenderer {
       this.lights.push(l);
       s.add(l);
     }
-    this.backdrop = new Backdrop(this.fog);
+    this.forest = new Forest(this.fog);
+    this.backdrop = new Backdrop(this.fog, this.forest);
     this.terrain = new TerrainView(this.fog);
-    this.trees = new TreesView(this.fog);
+    this.trees = new TreesView(this.forest);
     this.fire = new FireView(this.fog, this.time, this.lights);
     this.smoke = new SmokeView(this.fog, this.time);
+    this.smoke.preheat = this.fire.preheat;
+    this.smoke.front = this.fire.front;
     this.actors = new ActorsView(this.fog, this.time);
     this.refuge = new RefugeView(this.fog, this.time);
     this.juice = new JuiceView(this.fog, this.time);
@@ -214,10 +209,11 @@ export class ThreeRenderer implements GameRenderer {
       if (this.lastMode === 'play' && Math.abs(x - this.pose.x) < 20) this.rig.addTrauma(0.5);
     };
     s.add(this.sky.sky, this.sky.overlay);
-    for (const r of this.backdrop.ridges) s.add(r);
-    s.add(this.backdrop.pines, this.backdrop.skels, this.backdrop.fg);
+    for (const r of this.ridges.meshes) s.add(r);
+    for (const m of this.forest.meshes) s.add(m);
+    s.add(this.forest.contact);
+    s.add(this.backdrop.fg);
     s.add(this.terrain.ground, this.terrain.water, this.terrain.shrubs, this.terrain.tufts);
-    s.add(this.trees.crowns, this.trees.trunks, this.trees.skels);
     s.add(this.fire.flames.mesh, this.fire.glows.mesh, this.fire.sparks.mesh);
     s.add(this.smoke.batch.mesh);
     s.add(this.juice.puffs.mesh, this.juice.glows.mesh, this.juice.rings.mesh);
@@ -257,7 +253,21 @@ export class ThreeRenderer implements GameRenderer {
         if (signal?.aborted) onAbort();
         else signal?.addEventListener('abort', onAbort, { once: true });
       });
-      await Promise.race([gl.compileAsync(r.scene, r.rig.camera), aborted]);
+      // compileAsync skips invisible objects, and the fire/smoke batches hide while empty, so
+      // the first flame used to compile its programs mid-run (a ~1.3 s hitch, item 5). Show
+      // everything for the compile, then restore.
+      const hidden: Object3D[] = [];
+      r.scene.traverse((o) => {
+        if (!o.visible) {
+          hidden.push(o);
+          o.visible = true;
+        }
+      });
+      try {
+        await Promise.race([gl.compileAsync(r.scene, r.rig.camera), aborted]);
+      } finally {
+        for (const o of hidden) o.visible = false;
+      }
       return r;
     } catch (err) {
       // Leave no partial 3D state behind: the 2D fallback must be the only canvas.
@@ -295,6 +305,7 @@ export class ThreeRenderer implements GameRenderer {
   private applyTier(): void {
     const caps: TierCaps = QUALITY[this.tier];
     this.frame.caps = caps;
+    this.frame.art = ART.TIER[this.tier];
     const dev = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.dpr = Math.min(dev, this.coarse ? caps.dprPhone : caps.dprDesktop);
     this.gl.setPixelRatio(this.dpr);
@@ -343,7 +354,7 @@ export class ThreeRenderer implements GameRenderer {
     this.insetId = -1;
     if (world.seed !== this.lastSeed) {
       this.lastSeed = world.seed;
-      this.backdrop.setSeed(world.seed);
+      this.ridges.setSeed(world.seed);
     }
     this.syncSize();
     this.rig.snap(world.fox.x, world.terrain);
@@ -466,6 +477,7 @@ export class ThreeRenderer implements GameRenderer {
 
   render(world: World, mode: RenderMode, alpha: number, frameDt: number, frameMs: number = frameDt * 1000): void {
     if (this.lost || this.destroyed) return;
+    this.lastFrameMs = frameMs;
     this.world = world;
     this.syncSize();
     const dt = Math.min(0.1, frameDt);
@@ -609,9 +621,14 @@ export class ThreeRenderer implements GameRenderer {
 
     // ── scene modules ──
     this.applyAtmosphere(n, true);
-    this.backdrop.update(f);
+    this.updateForestUniforms();
+    this.syncFlameFx(rm);
+    this.forest.begin();
+    this.backdrop.update(f, rig.camera);
     this.terrain.update(f);
     this.trees.update(f);
+    this.forest.end();
+    this.ridges.update(f, this.ridgeLight);
     this.fire.update(f, true);
     this.smoke.update(f);
     this.juice.reducedMotion = rm;
@@ -713,6 +730,27 @@ export class ThreeRenderer implements GameRenderer {
     this.foxPx = Math.abs(fy - this.v.y);
   }
 
+  private foxBox(): [number, number, number] {
+    this.project(this.actors.foxFeet.x, this.actors.foxFeet.y, this.actors.foxFeet.z);
+    const x = this.v.x;
+    const feet = this.v.y;
+    this.project(this.actors.foxTop.x, this.actors.foxTop.y, this.actors.foxTop.z);
+    return [x, this.v.y, feet];
+  }
+
+  private rabbitBoxes(): number[] {
+    const p = this.actors.rabbitPts;
+    const out: number[] = [];
+    for (let i = 0; i + 3 < p.length; i += 4) {
+      this.project(p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0);
+      const x = this.v.x;
+      const feet = this.v.y;
+      this.project(p[i] ?? 0, p[i + 3] ?? 0, p[i + 2] ?? 0);
+      out.push(x, this.v.y, feet);
+    }
+    return out;
+  }
+
   /** Project a world point into CSS px (result in `this.v`; z > 1 means behind the camera). */
   private project(x: number, y: number, z: number): void {
     const v = this.v.set(x, y, z).project(this.rig.camera);
@@ -733,41 +771,96 @@ export class ThreeRenderer implements GameRenderer {
     c.grass.setHex(a.grass);
     c.groundBody.setHex(a.groundBody);
     c.water.setHex(a.water);
-    // 3D ridge colours: dusky violet as the fire nears (not the 2D brown), so the far
-    // layers stay lighter and cooler than the dark gameplay-row silhouettes.
-    const n = a.n;
-    for (let i = 0; i < 4; i++) {
-      const s = LAYERS3D[i];
-      if (s) c.layers[i]?.setHex(lerp3(s[0], s[1], s[2], n));
-    }
   }
 
-  /** Fog, sky, hemisphere, sun and exposure for nearness `n` (main view or inset-local). */
+  /** Fog, sky, hemisphere, sun and exposure for nearness `n` (main view or inset-local), from ART (§A.2). */
   private applyAtmosphere(n: number, main: boolean): void {
     const a = main ? this.atm : atmosphere(n, this.insetAtm);
     const fog = this.fog;
-    fog.uFogK.value = l3(0.009, 0.012, 0.016, n);
-    fog.uFogMax.value = l3(0.7, 0.74, 0.8, n);
-    // Aerial perspective toward the 3D sky (cool when calm, dusky mauve-orange near the fire).
-    fog.uFogColor.value.setHex(lerp3(SKY3D.mid[0], SKY3D.mid[1], SKY3D.mid[2], n)).lerp(this.cTmp.setHex(lerp3(SKY3D.horizon[0], SKY3D.horizon[1], SKY3D.horizon[2], n)), 0.35);
-    // 3D sky: blue-violet zenith over a cool mid when calm; the fire warms it from the horizon up.
-    this.sky.top.setHex(lerp3(SKY3D.top[0], SKY3D.top[1], SKY3D.top[2], n));
-    this.sky.mid.setHex(lerp3(SKY3D.mid[0], SKY3D.mid[1], SKY3D.mid[2], n));
-    this.sky.horizon.setHex(lerp3(SKY3D.horizon[0], SKY3D.horizon[1], SKY3D.horizon[2], n));
-    this.sky.sunColor.setHex(lerp3(0xfff1d0, 0xffb98a, 0xff8a5a, n));
-    this.sky.sun.w = 0.55 - 0.2 * n;
+    const F = ART.FOG;
+    const S = ART.SKY;
+    const L = ART.LIGHT;
+    fog.uFogK.value = l3(F.k[0], F.k[1], F.k[2], n);
+    fog.uFogMax.value = l3(F.max[0], F.max[1], F.max[2], n);
+    fog.uFogH0.value = l3(F.h0[0], F.h0[1], F.h0[2], n);
+    fog.uFogColor.value.setHex(lerp3(F.color[0], F.color[1], F.color[2], n));
+    this.sky.top.setHex(lerp3(S.top[0], S.top[1], S.top[2], n));
+    this.sky.mid.setHex(lerp3(S.mid[0], S.mid[1], S.mid[2], n));
+    this.sky.horizon.setHex(lerp3(S.horizon[0], S.horizon[1], S.horizon[2], n));
+    this.sky.sunColor.setHex(lerp3(S.sunDisc[0], S.sunDisc[1], S.sunDisc[2], n));
+    this.sky.sun.w = l3(S.sunDiscA[0], S.sunDiscA[1], S.sunDiscA[2], n);
+    this.sky.haloColor.setHex(lerp3(S.haloCol[0], S.haloCol[1], S.haloCol[2], n));
+    this.sky.cloudLit.setHex(lerp3(S.cloudLit[0], S.cloudLit[1], S.cloudLit[2], n));
+    this.sky.cloudShade.setHex(lerp3(S.cloudShade[0], S.cloudShade[1], S.cloudShade[2], n));
+    const su = this.sky.skyU;
+    su.uHaloA.value = l3(S.haloA[0], S.haloA[1], S.haloA[2], n);
+    su.uCloudA.value = l3(S.cloudA[0], S.cloudA[1], S.cloudA[2], n);
+    su.uClouds.value = this.frame.art.clouds;
+    const drift = this.flags.reducedMotion ? 0 : this.clock * 0.004 * Math.sign(this.frame.wind || 1);
+    su.uCloudX.value = ((this.frame.camX * 0.0005 + drift) % 64 + 64) % 64;
     this.sky.haze.setHex(a.haze);
     this.sky.edge.setHex(FIXED.frontGlow);
-    this.hemi.color.setHex(lerp3(0xbcd6d2, 0xc8b4b0, 0x9a7a88, n));
-    this.hemi.groundColor.setHex(lerp3(0x3a4a3a, 0x4a3226, 0x3a1c16, n));
-    this.hemi.intensity = l3(0.95, 0.75, 0.5, n) * HEMI_CAL;
-    this.sun.color.setHex(lerp3(0xffd9a8, 0xffb070, 0xff8050, n));
-    this.sun.intensity = l3(1.7, 1.3, 0.75, n) * SUN_CAL;
+    this.hemi.color.setHex(lerp3(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2], n));
+    this.hemi.groundColor.setHex(lerp3(L.hemiGround[0], L.hemiGround[1], L.hemiGround[2], n));
+    this.hemi.intensity = l3(L.hemiI[0], L.hemiI[1], L.hemiI[2], n) * HEMI_CAL;
+    this.sun.color.setHex(lerp3(L.sun[0], L.sun[1], L.sun[2], n));
+    const sunI = l3(L.sunI[0], L.sunI[1], L.sunI[2], n);
+    this.sun.intensity = sunI * SUN_CAL;
     this.sun.position.copy(SUN_DIR).multiplyScalar(100).add(this.sun.target.position);
-    this.gl.toneMappingExposure = 1 - 0.08 * n;
+    this.gl.toneMappingExposure = l3(L.exposure[0], L.exposure[1], L.exposure[2], n);
     this.terrain.waterU.uLight.value = l3(1, 0.8, 0.62, n);
     this.terrain.waterU.uRefl.value.copy(this.sky.mid).lerp(this.sky.top, 0.35);
+    // Ridge lighting (unfogged ShaderMaterial, same radiance as the Lambert scene).
+    const rl = this.ridgeLight;
+    rl.sunCol.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI);
+    rl.hemiSky.copy(this.hemi.color).multiplyScalar(this.hemi.intensity / Math.PI);
+    rl.hemiGround.copy(this.hemi.groundColor).multiplyScalar(this.hemi.intensity / Math.PI);
+    rl.fogCol.copy(fog.uFogColor.value);
+    rl.inscat.copy(this.sun.color).multiplyScalar(l3(F.inscatter[0], F.inscatter[1], F.inscatter[2], n) * 0.25);
+    this.forest.shared.uSunK.value = sunI / L.sunI[0];
   }
+
+  /** Per-frame tree uniforms: time, wind, nearness, tier/reduced-motion switches, the two strongest fire lights. */
+  private updateForestUniforms(): void {
+    const u = this.forest.shared;
+    const art = this.frame.art;
+    const rm = this.flags.reducedMotion;
+    u.uTime.value = this.clock;
+    u.uWind.value = this.frame.wind;
+    u.uNear.value = this.frame.n;
+    u.uBark.value = art.bark;
+    u.uTrans.value = art.translucency > 0 ? 1 : 0;
+    u.uGust.value = art.gusts && !rm ? 1 : 0;
+    u.uSwayZ.value = art.swayZ && !rm ? 1 : 0;
+    u.uFlutter.value = art.flutter && !rm ? 1 : 0;
+    let a: PointLight | null = null;
+    let b: PointLight | null = null;
+    for (const l of this.lights) {
+      if (l.intensity <= 0) continue;
+      if (!a || l.intensity > a.intensity) {
+        b = a;
+        a = l;
+      } else if (!b || l.intensity > b.intensity) b = l;
+    }
+    const k = 1 / Math.max(1, RENDER3D.LIGHT_DISTANCE);
+    if (a) u.uFireL0.value.set(a.position.x, a.position.y, a.position.z, Math.min(1.5, a.intensity * k));
+    else u.uFireL0.value.w = 0;
+    if (b && art.translucency > 1) u.uFireL1.value.set(b.position.x, b.position.y, b.position.z, Math.min(1.5, b.intensity * k));
+    else u.uFireL1.value.w = 0;
+  }
+
+  /** §D.2/§F.1/§H flame switches: octaves and tear by tier, frozen turbulence (RM), gentler cores and flicker (RF). */
+  private syncFlameFx(rm: boolean): void {
+    const art = this.frame.art;
+    const fx = this.fire.fx;
+    fx.uOct.value = art.flameOct;
+    fx.uTear.value = art.tear ? 1 : 0;
+    fx.uFrozen.value = rm ? 1 : 0;
+    fx.uCoreK.value = this.flags.reducedFlash ? 0.7 : 1;
+    fx.uFlick.value = this.flags.reducedFlash ? 0 : 1;
+    this.fire.streaks = art.streaks;
+  }
+
   get debugInfo(): RendererDebugInfo {
     const mem = this.gl.info.memory;
     return {
@@ -782,6 +875,12 @@ export class ThreeRenderer implements GameRenderer {
       geometries: mem.geometries,
       textures: mem.textures,
       foxPx: Math.round(this.foxPx),
+      fgInnerNdc: this.backdrop.fgMinInnerNdc(this.rig.camera),
+      fgFloating: this.backdrop.fgFloating(this.rig.camera),
+      foxBox: this.foxBox(),
+      rabbitBoxes: this.rabbitBoxes(),
+      fireLeadX: this.fire.front.leadX,
+      frameMs: this.lastFrameMs,
     };
   }
 
@@ -792,6 +891,8 @@ export class ThreeRenderer implements GameRenderer {
     canvas.removeEventListener('webglcontextlost', this.onLost);
     canvas.removeEventListener('webglcontextrestored', this.onRestored);
     this.backdrop.dispose();
+    this.ridges.dispose();
+    this.forest.dispose();
     this.terrain.dispose();
     this.trees.dispose();
     this.fire.flames.dispose();

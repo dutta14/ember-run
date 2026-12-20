@@ -1,7 +1,8 @@
-import { AUDIO } from '../config';
+import { AUDIO, MUSIC } from '../config';
 import { createRng } from '../sim/rng';
 import { Ambience } from './ambience';
-import { createScene, updateScene, type AudioScene } from './scene';
+import { Music, type MusicState } from './music';
+import { createScene, updateScene, type AudioScene, type SceneInput } from './scene';
 import { SOUNDS, type SoundId, type SoundParams } from './soundBank';
 import { dbToGain, gainToDb, NoiseBank, sliderGain, VoiceGraph } from './synth';
 
@@ -12,6 +13,8 @@ export interface AudioVolumes {
   master: number;
   effects: number;
   ambience: number;
+  /** M3.5 music bed. */
+  music: number;
 }
 
 export type SliderKind = keyof AudioVolumes;
@@ -33,7 +36,14 @@ export interface AudioCounters {
   /** Current game-bus gains (sfx, ambience); both fade toward 0 while paused. */
   busSfx: number;
   busAmb: number;
+  /** M3.5: music game gain (1 playing, −6 dB paused, 0 hidden / idle) and scheduler state. */
+  busMusic: number;
+  musicVoices: number;
+  music: MusicState | null;
 }
+
+/** Big cues that duck the music (PM AC 45). */
+const MUSIC_DUCK: ReadonlySet<SoundId> = new Set<SoundId>(['banked', 'firebreak', 'fireStopped', 'runOver']);
 
 interface Voice {
   id: SoundId;
@@ -58,7 +68,15 @@ interface Chain {
   duck: GainNode;
   tunnel: BiquadFilterNode;
   runOverLp: BiquadFilterNode;
+  /** M3.5 music bus: gate (start / on-off fades) → duck → game (pause / hidden / idle) → slider → master. */
+  music: GainNode;
+  musicGame: GainNode;
+  musicDuck: GainNode;
+  musicGate: GainNode;
 }
+
+const musicGain = (v: number): number => sliderGain(v) * dbToGain(MUSIC.TRIM);
+const MUSIC_PAUSED = dbToGain(MUSIC.PAUSE_DB);
 
 function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain {
   const nodes: AudioNode[] = [];
@@ -121,7 +139,16 @@ function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain 
   tunnel.connect(duck);
   const ambIn = gain(1);
   ambIn.connect(tunnel);
-  return { nodes, master, effects, ambience, sfxIn, uiIn, ambIn, sfxGame, ambGame, duck, tunnel, runOverLp };
+
+  const music = gain(musicGain(v.music));
+  music.connect(master);
+  const musicGame = gain(1);
+  musicGame.connect(music);
+  const musicDuck = gain(1);
+  musicDuck.connect(musicGame);
+  const musicGate = gain(1);
+  musicGate.connect(musicDuck);
+  return { nodes, master, effects, ambience, sfxIn, uiIn, ambIn, sfxGame, ambGame, duck, tunnel, runOverLp, music, musicGame, musicDuck, musicGate };
 }
 
 /**
@@ -130,16 +157,26 @@ function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain 
  * per-ID rate limit, a per-frame start cap and ambience ducking. Pausing fades the game
  * buses but keeps the context running for UI sounds; the context is suspended only when the
  * tab is hidden or after AUDIO.PAUSE_SUSPEND_S paused.
+ *
+ * M3.5: one continuous music bed per context, on its own bus under master. It starts with the
+ * context, never restarts with a run, sits 6 dB lower while paused, fades out before the idle
+ * suspend and when the tab is hidden, and stops making notes while sound or its volume is off.
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private chain: Chain | null = null;
   private bank: NoiseBank | null = null;
   private amb: Ambience | null = null;
+  private music: Music | null = null;
+  /** Music scheduler running (sound on, master and music volume above 0). */
+  private musicOn = false;
+  /** The pre-suspend idle fade has taken the music out (pause only). */
+  private musicIdle = false;
+  private musicPreviewUntil = 0;
   private readonly voices: Voice[] = [];
   private readonly lastStart = new Map<SoundId, number>();
   private readonly rng = createRng(0xa0d10);
-  private readonly vol: AudioVolumes = { master: AUDIO.VOL_MASTER, effects: AUDIO.VOL_EFFECTS, ambience: AUDIO.VOL_AMBIENCE };
+  private readonly vol: AudioVolumes = { master: AUDIO.VOL_MASTER, effects: AUDIO.VOL_EFFECTS, ambience: AUDIO.VOL_AMBIENCE, music: MUSIC.VOL_DEFAULT };
   private enabled = true;
   private paused = false;
   private hidden = false;
@@ -166,6 +203,7 @@ export class AudioEngine {
   get counters(): AudioCounters {
     let nodes = this.chain ? this.chain.nodes.length : 0;
     if (this.amb) nodes += this.amb.nodes.length;
+    if (this.music) nodes += this.music.nodeCount;
     for (const v of this.voices) nodes += v.graph.nodes.length;
     return {
       contexts: this.contexts,
@@ -178,6 +216,9 @@ export class AudioEngine {
       enabled: this.enabled,
       busSfx: this.chain ? this.chain.sfxGame.gain.value : 0,
       busAmb: this.chain ? this.chain.ambGame.gain.value : 0,
+      busMusic: this.chain ? this.chain.musicGame.gain.value : 0,
+      musicVoices: this.music ? this.music.state.voices : 0,
+      music: this.music ? this.music.state : null,
     };
   }
 
@@ -200,6 +241,11 @@ export class AudioEngine {
       this.chain = buildChain(ctx, this.vol, this.enabled);
       this.bank = new NoiseBank(ctx);
       this.amb = new Ambience(ctx, this.bank, this.chain.ambIn, this.chain.sfxIn);
+      this.music = new Music(ctx, this.bank, this.chain.musicGate);
+      // Music fades in from the unlocking gesture (PM AC 46).
+      this.chain.musicGate.gain.value = 0;
+      this.musicOn = this.musicActive();
+      if (this.musicOn) this.ramp(this.chain.musicGate.gain, 1, MUSIC.START_FADE_S);
       if (this.paused) this.setPaused(true);
     }
     this.activity();
@@ -220,7 +266,33 @@ export class AudioEngine {
    * thrashes between suspended and running under a stream of menu input (PM §3.8 rule 3).
    */
   private activity(): void {
-    if (this.paused) this.pausedFor = 0;
+    if (!this.paused) return;
+    this.pausedFor = 0;
+    this.restoreIdleMusic();
+  }
+
+  /** Activity after the idle fade began: bring the paused music back over 2 s (PM AC 48). */
+  private restoreIdleMusic(): void {
+    if (!this.musicIdle) return;
+    this.musicIdle = false;
+    const c = this.chain;
+    if (c && !this.hidden) this.ramp(c.musicGame.gain, this.paused ? MUSIC_PAUSED : 1, MUSIC.SHOW_FADE_S);
+  }
+
+  private musicActive(): boolean {
+    return this.enabled && this.vol.master > 0 && this.vol.music > 0;
+  }
+
+  /** Big-cue music duck: −4 dB within 0.2 s, hold, recover over 2 s. Re-triggers extend, never deepen. */
+  private duckMusic(): void {
+    const c = this.chain;
+    const ctx = this.ctx;
+    if (!c || !ctx) return;
+    const now = ctx.currentTime;
+    const p = c.musicDuck.gain;
+    p.cancelScheduledValues(now);
+    p.setTargetAtTime(dbToGain(MUSIC.DUCK_DB), now, MUSIC.DUCK_ATTACK_S / 3);
+    p.setTargetAtTime(1, now + MUSIC.DUCK_ATTACK_S + MUSIC.DUCK_HOLD_S, MUSIC.DUCK_RELEASE_S / 3);
   }
 
   /** A UI sound or preview: wake (unless hidden) and restart the paused idle timer. */
@@ -262,17 +334,25 @@ export class AudioEngine {
     this.vol.master = v.master;
     this.vol.effects = v.effects;
     this.vol.ambience = v.ambience;
+    this.vol.music = v.music;
     const c = this.chain;
     if (!c) return;
     const tau = AUDIO.SLIDER_TAU * 3;
     if (this.enabled) this.ramp(c.master.gain, sliderGain(v.master), tau);
     this.ramp(c.effects.gain, sliderGain(v.effects), tau);
     this.ramp(c.ambience.gain, sliderGain(v.ambience) * dbToGain(AUDIO.AMB_TRIM), tau);
+    this.ramp(c.music.gain, musicGain(v.music), tau);
   }
 
-  /** Slider tick while dragging: master/effects play a pitched tick on that bus; ambience lifts the beds briefly (even while paused). */
+  /** Slider tick while dragging: master/effects play a pitched tick on that bus; ambience and music lift their bed briefly (even while paused). */
   preview(kind: SliderKind, value: number): void {
     if (!this.chain || !this.ctx) return;
+    if (kind === 'music') {
+      this.musicPreviewUntil = this.ctx.currentTime + 1.2;
+      this.holdAwake();
+      if (this.paused && !this.hidden) this.ramp(this.chain.musicGame.gain, 1, 0.1);
+      return;
+    }
     if (kind === 'ambience') {
       this.ambPreviewUntil = this.ctx.currentTime + 1.2;
       this.holdAwake();
@@ -286,8 +366,11 @@ export class AudioEngine {
   setPaused(p: boolean): void {
     this.paused = p;
     this.pausedFor = 0;
+    const idle = this.musicIdle;
+    this.musicIdle = false;
     const c = this.chain;
     if (!c) return;
+    if (!this.hidden) this.ramp(c.musicGame.gain, p ? MUSIC_PAUSED : 1, idle ? MUSIC.SHOW_FADE_S : MUSIC.PAUSE_FADE_S);
     if (p) {
       this.ramp(c.sfxGame.gain, 0, AUDIO.PAUSE_FADE_S);
       this.ramp(c.ambGame.gain, 0, AUDIO.PAUSE_FADE_S);
@@ -311,8 +394,14 @@ export class AudioEngine {
           p.setValueAtTime(0, ctx.currentTime);
         }
       }
+      // Music: out within 0.1 s; its voices keep their place (audio time freezes while suspended).
+      if (c) this.ramp(c.musicGame.gain, 0, MUSIC.HIDE_FADE_S);
       this.sleep();
-    } else if (!(this.paused && this.pausedFor >= AUDIO.PAUSE_SUSPEND_S)) this.wake();
+    } else if (!(this.paused && this.pausedFor >= AUDIO.PAUSE_SUSPEND_S)) {
+      this.wake();
+      const c = this.chain;
+      if (c && !this.musicIdle) this.ramp(c.musicGame.gain, this.paused ? MUSIC_PAUSED : 1, MUSIC.SHOW_FADE_S);
+    }
   }
 
   /** Run over: the beds and heartbeat fade out under the run-over stinger. */
@@ -444,10 +533,11 @@ export class AudioEngine {
     this.startsThisFrame++;
     this.played++;
     if (def.duck) this.duck(def.duck[0], def.duck[1], def.duck[2], def.duck[3]);
+    if (MUSIC_DUCK.has(id)) this.duckMusic();
     return true;
   }
 
-  /** Once per rendered frame: drive the beds (≤ 30 Hz), schedule heartbeats, reap finished voices. */
+  /** Once per rendered frame: drive the beds (≤ 30 Hz) and the music scheduler, schedule heartbeats, reap finished voices. */
   update(scene: AudioScene | null, dt: number): void {
     this.startsThisFrame = 0;
     const ctx = this.ctx;
@@ -456,11 +546,29 @@ export class AudioEngine {
     this.reap(now);
     if (this.paused) {
       this.pausedFor += dt;
+      // Music fades out over the last IDLE_FADE_S before the idle suspend (PM AC 48).
+      if (!this.musicIdle && this.pausedFor >= AUDIO.PAUSE_SUSPEND_S - MUSIC.IDLE_FADE_S && this.chain) {
+        this.musicIdle = true;
+        this.musicPreviewUntil = 0;
+        this.ramp(this.chain.musicGame.gain, 0, MUSIC.IDLE_FADE_S);
+      }
       if (this.pausedFor >= AUDIO.PAUSE_SUSPEND_S && ctx.state === 'running') this.sleep();
       if (this.ambPreviewUntil > 0 && now > this.ambPreviewUntil && this.chain) {
         this.ambPreviewUntil = 0;
         this.ramp(this.chain.ambGame.gain, 0, AUDIO.PAUSE_FADE_S);
       }
+      if (this.musicPreviewUntil > 0 && now > this.musicPreviewUntil && this.chain) {
+        this.musicPreviewUntil = 0;
+        if (!this.musicIdle && !this.hidden) this.ramp(this.chain.musicGame.gain, MUSIC_PAUSED, MUSIC.PAUSE_FADE_S);
+      }
+    }
+    if (this.music && this.chain) {
+      const on = this.musicActive();
+      if (on !== this.musicOn) {
+        this.musicOn = on;
+        this.ramp(this.chain.musicGate.gain, on ? 1 : 0, on ? MUSIC.GATE_FADE_S : AUDIO.MUTE_FADE_S);
+      }
+      this.music.update(now, on);
     }
     if (!scene || !this.amb || !this.chain) return;
     this.bedTimer += dt;
@@ -498,6 +606,8 @@ export class AudioEngine {
     this.voices.length = 0;
     this.amb?.dispose();
     this.amb = null;
+    this.music?.dispose();
+    this.music = null;
     if (this.chain) for (const n of this.chain.nodes) n.disconnect();
     this.chain = null;
     this.bank = null;
@@ -510,35 +620,52 @@ export class AudioEngine {
 export interface OfflineLevel {
   id: string;
   peakDb: number;
+  /** Loudest 100 ms window (one-shots are mostly silence). */
   rmsDb: number;
+  /** M3.5: whole-render RMS after the first OFFLINE_SETTLE_S (beds and music). */
+  avgDb: number;
+  /** M3.5: longest stretch below −60 dBFS (s), after the settle time. */
+  maxSilenceS: number;
+  /** M3.5: largest sample-to-sample jump (dBFS of |Δ|), a click detector. */
+  maxStepDb: number;
 }
 
+export type OfflineId = SoundId | 'bed:fire' | 'bed:calm' | 'bed:music';
+
+const OFFLINE_SETTLE_S = 4;
+
+/** Scene inputs for the offline bed renders: right at the fire, and a calm run with the fire ~30 m behind. */
+const BED_FIRE: SceneInput = { foxX: 0, foxVx: 12, grounded: true, inWater: false, surface: 'grass', fireGap: 2, exposure: 1, wind: 2.5, waterX: null, carrying: true, emberLife: 20, heatHigh: false, heat: 0.5, speed: 1 };
+const BED_CALM: SceneInput = { ...BED_FIRE, foxVx: 8, fireGap: 30, exposure: 0, carrying: false, heat: 0, speed: 0.3 };
+
 /**
- * Offline render check (Playwright): renders one sound (or the near-fire bed) through the
- * same master chain at default volumes and reports peak and RMS (dBFS).
+ * Offline render check (Playwright): renders one sound, a bed (near-fire or calm) or the music
+ * through the same master chain at default volumes and reports peak, RMS, silence and click
+ * measures (dBFS). Music renders through its real scheduler, planned for the whole duration.
  */
-export async function renderSoundOffline(id: SoundId | 'bed:fire', params: SoundParams = {}, seconds = 3): Promise<OfflineLevel> {
+export async function renderSoundOffline(id: OfflineId, params: SoundParams = {}, seconds = 3): Promise<OfflineLevel> {
   const sr = 48000;
   const ctx = new OfflineAudioContext(2, Math.floor(sr * seconds), sr);
-  const chain = buildChain(ctx, { master: AUDIO.VOL_MASTER, effects: AUDIO.VOL_EFFECTS, ambience: AUDIO.VOL_AMBIENCE }, true);
+  const chain = buildChain(ctx, { master: AUDIO.VOL_MASTER, effects: AUDIO.VOL_EFFECTS, ambience: AUDIO.VOL_AMBIENCE, music: MUSIC.VOL_DEFAULT }, true);
   const bank = new NoiseBank(ctx);
   const rng = createRng(0xa0d10);
-  if (id === 'bed:fire') {
+  if (id === 'bed:fire' || id === 'bed:calm') {
     const amb = new Ambience(ctx, bank, chain.ambIn, chain.sfxIn);
-    const s = updateScene(
-      { foxX: 0, foxVx: 12, grounded: true, inWater: false, surface: 'grass', fireGap: 2, exposure: 1, wind: 2.5, waterX: null, carrying: true, emberLife: 20, heatHigh: false, heat: 0.5, speed: 1 },
-      createScene(),
-    );
-    amb.apply(s, false);
+    amb.apply(updateScene(id === 'bed:fire' ? BED_FIRE : BED_CALM, createScene()), false);
+  } else if (id === 'bed:music') {
+    new Music(ctx, bank, chain.musicGate).plan(seconds);
   } else {
     const g = new VoiceGraph(ctx, bank, rng, SOUNDS[id].bus === 'ui' ? chain.uiIn : chain.sfxIn, 0);
     SOUNDS[id].build(g, params, 0.05);
   }
   const buf = await ctx.startRendering();
-  // Peak over the whole render; RMS as the loudest 100 ms window (one-shots are mostly silence).
   let peak = 0;
   let best = 0;
+  let step = 0;
+  let sum = 0;
+  let count = 0;
   const win = Math.floor(sr * 0.1);
+  const settle = Math.min(Math.floor(sr * OFFLINE_SETTLE_S), Math.floor(buf.length / 2));
   const L = buf.getChannelData(0);
   const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
   let acc = 0;
@@ -546,14 +673,38 @@ export async function renderSoundOffline(id: SoundId | 'bed:fire', params: Sound
     const l = L[i] ?? 0;
     const r = R[i] ?? 0;
     peak = Math.max(peak, Math.abs(l), Math.abs(r));
-    acc += (l * l + r * r) / 2;
+    if (i > 0) step = Math.max(step, Math.abs(l - (L[i - 1] ?? 0)), Math.abs(r - (R[i - 1] ?? 0)));
+    const e = (l * l + r * r) / 2;
+    acc += e;
     if (i >= win) {
       const lo = L[i - win] ?? 0;
       const ro = R[i - win] ?? 0;
       acc -= (lo * lo + ro * ro) / 2;
     }
     if (i >= win - 1 && acc > best) best = acc;
+    if (i >= settle) {
+      sum += e;
+      count++;
+    }
   }
   const rms = Math.sqrt(Math.max(0, best) / win);
-  return { id, peakDb: gainToDb(peak), rmsDb: gainToDb(rms) };
+  const avg = Math.sqrt(count > 0 ? sum / count : 0);
+  // Silence = consecutive 100 ms blocks (after the settle) more than 30 dB under the average.
+  const floor = Math.max(avg * dbToGain(-30), dbToGain(-100));
+  let quiet = 0;
+  let maxQuiet = 0;
+  for (let b = settle; b + win <= L.length; b += win) {
+    let be = 0;
+    for (let i = b; i < b + win; i++) be += ((L[i] ?? 0) ** 2 + (R[i] ?? 0) ** 2) / 2;
+    quiet = Math.sqrt(be / win) < floor ? quiet + win : 0;
+    maxQuiet = Math.max(maxQuiet, quiet);
+  }
+  return {
+    id,
+    peakDb: gainToDb(peak),
+    rmsDb: gainToDb(rms),
+    avgDb: gainToDb(avg),
+    maxSilenceS: maxQuiet / sr,
+    maxStepDb: gainToDb(step),
+  };
 }

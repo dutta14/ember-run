@@ -428,3 +428,20 @@ Debug overlay text and `__ember` counters are not player-facing and stay out of 
     - **Recommended:** no. Haptics have their own setting, as audio does (architecture). The Vibration description says what it does.
 12. **OQ12 — Bump the settings version for the new fields?**
     - **Recommended:** no. Keep `v: 1`. The field-wise merge already handles missing fields, and bumping would add a migration for no benefit.
+
+## E2E coverage
+
+Added by QA for M3.5 (see [m3.5/qa-report.md](../m3.5/qa-report.md)). Run with `npm run e2e`. [E2E] marks criteria with an asserting Playwright test; the others stay covered by unit tests (`npx vitest run`), the scripts in `scripts/` or the manual/playtest protocol.
+
+| Criterion | Tag | Test (file › name) |
+|---|---|---|
+| Decisions 17 / M3.5 AC 27: Firebreak pill once | [E2E] | `e2e/m3-feel.spec.ts` › the backburn shows the Firebreak label over the gap exactly once |
+| Decisions 16, 19: "The fire stopped at your firebreak" announced | [E2E] | `e2e/m3-feel.spec.ts` › the fire stopping at the firebreak is announced through the polite live region once |
+| Decisions 18 (D6): banked rabbits escape downstream | [E2E] | `e2e/m3-feel.spec.ts` › banked rabbits escape downstream: they are seen escaping, then removed |
+| Decisions 20 (D7b): "Sparks jumped the gap!" once | [E2E] | `e2e/m3-feel.spec.ts` › "Sparks jumped the gap!" is shown and announced once when a spot fire lands near the fox |
+| Decisions 31: HUD "Fire stopped N m behind" | [E2E] | `e2e/m3-feel.spec.ts` › the HUD reads "Fire stopped N m behind" while the front is held at the firebreak |
+| Run-over "Saved by your backburn" | [E2E] | `e2e/m3-feel.spec.ts` › the run-over screen credits the backburn under "Saved by your backburn" |
+| §3.8.1 First-gesture unlock; §3.8.2 one context; §3.8.9 no growth | [E2E] | `e2e/m3-feel.spec.ts` › no AudioContext exists before a gesture, and exactly one, running, after Play and restarts |
+| §3.8.3 Pause; §3.8.5 Resume | [E2E] | `e2e/m3-feel.spec.ts` › pause fades the game buses and keeps the context running for UI sounds; resume restores them |
+| §3.10 Toast/announcer hygiene | [E2E] (BUG-1 regression, fixed) | `e2e/m3-feel.spec.ts` › a toast already on screen is not re-mounted (and re-animated) when another toast arrives or expires |
+| §3.1 Movement feel, §3.2 cues, §3.4 haptics, §3.5–3.7 audio IDs/mixer/scene, §3.11 perf, §3.12 playtest | unit / manual | Not E2E: pure modules with unit tests; haptics and loudness are not observable in headless Chromium |

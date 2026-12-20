@@ -31,6 +31,18 @@ export interface RendererDebugInfo {
   textures?: number;
   /** Fox height on screen in CSS px (feet → ear tip). 3D only. */
   foxPx?: number;
+  /** NDC distance from the screen centre to the nearest foreground-trunk inner edge (Infinity = none on screen). 3D only. */
+  fgInnerNdc?: number;
+  /** Foreground trunks with an end inside the frame (floating bottom / cut top); must be 0. 3D only. */
+  fgFloating?: number;
+  /** Fox screen box [centreX, topY, feetY] in CSS px (contrast probe). 3D only. */
+  foxBox?: [number, number, number];
+  /** Drawn rabbits as flattened [centreX, topY, feetY] triples in CSS px (contrast probe). 3D only. */
+  rabbitBoxes?: number[];
+  /** M3.5 item 5: world x of the creeping wildfire leading edge (null when no fire is drawn). */
+  fireLeadX?: number | null;
+  /** Last frame time passed in by the loop (ms). */
+  frameMs?: number;
 }
 
 /** Notifications from a renderer back to the game controller. */

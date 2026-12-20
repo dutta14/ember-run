@@ -90,9 +90,3 @@ export function skeleton(): BufferGeometry {
   return mergeOwned(parts);
 }
 
-/** Tall foreground trunk silhouette (unit height). */
-export function fgTrunk(): BufferGeometry {
-  const t = new CylinderGeometry(0.35, 0.5, 1, 6, 1, true);
-  t.translate(0, 0.5, 0);
-  return mergeOwned([t]);
-}

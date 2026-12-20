@@ -154,7 +154,7 @@ export const COPY = {
   'pause.quitNote': 'Best scores count only when a run ends.',
   'settings.heading': 'Settings',
   'settings.reducedMotion': 'Reduced motion',
-  'settings.reducedMotion.desc': 'Steadier camera, fewer particles and gentler transitions.',
+  'settings.reducedMotion.desc': 'Steadier camera and trees, fewer particles, gentler moves.',
   'settings.reducedFlash': 'Reduced flashing',
   'settings.reducedFlash.desc': 'A steady fire glow with no flicker or flashing light.',
   'settings.osDefault': 'Matches your system setting until you change it.',
@@ -166,8 +166,8 @@ export const COPY = {
   'settings.sound': 'Sound',
   'settings.soundVibration': 'Sound and vibration',
   'settings.sound.on': 'Sound',
-  'settings.sound.on.desc.kbd': 'Fire, wind, footsteps and cues. M turns it on or off.',
-  'settings.sound.on.desc.touch': 'Fire, wind, footsteps and cues.',
+  'settings.sound.on.desc.kbd': 'Music, fire, wind, footsteps and cues. M turns it on or off.',
+  'settings.sound.on.desc.touch': 'Music, fire, wind, footsteps and cues.',
   'settings.sound.offNote': "Sound is off. Volume changes apply when it's on.",
   'settings.sound.silentSwitch': "Your phone's silent switch can mute the game too.",
   'settings.sound.unavailable': "Sound isn't available in this browser.",
@@ -190,11 +190,11 @@ export const COPY = {
   'settings.graphics.auto': 'Auto',
   'settings.graphics.auto.desc': 'Adjusts as you play to keep the run smooth.',
   'settings.graphics.high': 'High',
-  'settings.graphics.high.desc': 'Bloom, heat shimmer and the most firelight.',
+  'settings.graphics.high.desc': 'Richest fire, light through trees and heat shimmer.',
   'settings.graphics.medium': 'Medium',
-  'settings.graphics.medium.desc': 'No heat shimmer. Smooth on most devices.',
+  'settings.graphics.medium.desc': 'Softer glow, no heat shimmer. Smooth on most devices.',
   'settings.graphics.low': 'Low',
-  'settings.graphics.low.desc': 'No glow effects. Smoothest on older phones.',
+  'settings.graphics.low.desc': 'Simpler fire and trees, no glow. Smoothest on older phones.',
   'settings.graphics.autoNow': 'Now: {tier}',
   'settings.graphics.autoNow.sr': 'Auto is using {tier} right now',
   'settings.graphics.comfort': 'Reduced motion and flashing apply at every level.',
@@ -287,6 +287,10 @@ export const COPY = {
   'a11y.mSound': 'M turns sound on or off.',
   'a11y.comfort': 'Comfort settings',
   'a11y.newThisRun': 'new this run',
+
+  // M3.5 music (append-only block, copy.md §1)
+  'settings.volume.music': 'Music volume',
+  'settings.volume.music.desc': 'Soft, slow music that plays throughout.',
 } as const;
 
 type Copy = typeof COPY;

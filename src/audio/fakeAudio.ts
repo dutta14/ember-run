@@ -40,6 +40,7 @@ export class FakeNode {
   readonly ratio = new FakeParam(12);
   readonly attack = new FakeParam(0.003);
   readonly release = new FakeParam(0.25);
+  readonly delayTime = new FakeParam(0);
   type = '';
   buffer: unknown = null;
   loop = false;
@@ -91,6 +92,9 @@ export class FakeAudioContext {
   }
   createDynamicsCompressor(): FakeNode {
     return this.mk('compressor');
+  }
+  createDelay(): FakeNode {
+    return this.mk('delay');
   }
   createBuffer(_ch: number, length: number, sampleRate: number): { duration: number; getChannelData: () => Float32Array } {
     const data = new Float32Array(length);

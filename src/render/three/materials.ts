@@ -9,6 +9,8 @@ export interface FogUniforms {
   uFogColor: { value: Color };
   uFogK: { value: number };
   uFogMax: { value: number };
+  /** Height-fog scale (m): density grows with world height so treetops melt into mist while trunks stay clear. */
+  uFogH0: { value: number };
 }
 
 export function createFogUniforms(): FogUniforms {
@@ -16,11 +18,13 @@ export function createFogUniforms(): FogUniforms {
     uFogColor: { value: new Color(0xcfd8cf) },
     uFogK: { value: 0.012 },
     uFogMax: { value: 0.86 },
+    uFogH0: { value: 40 },
   };
 }
 
 const VERT_DECL = /* glsl */ `
 varying float vErDepth;
+varying float vErH;
 `;
 const VERT_BODY = /* glsl */ `
 #include <project_vertex>
@@ -31,28 +35,35 @@ const VERT_BODY = /* glsl */ `
   #endif
   erW = modelMatrix * erW;
   vErDepth = max(0.0, -erW.z - 2.0);
+  vErH = erW.y;
 }
 `;
 const FRAG_DECL = /* glsl */ `
 uniform vec3 uFogColor;
 uniform float uFogK;
 uniform float uFogMax;
+uniform float uFogH0;
 varying float vErDepth;
+varying float vErH;
 `;
 const FRAG_BODY = /* glsl */ `
 {
-  float erF = min(uFogMax, 1.0 - exp(-uFogK * vErDepth));
+  // Exponential height fog: thin near the ground, thick at crown height and above (owner ref #2).
+  float erHt = 0.45 + 1.1 * (1.0 - exp(-max(vErH, 0.0) / uFogH0));
+  float erF = min(uFogMax, 1.0 - exp(-uFogK * vErDepth * erHt));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, erF);
 }
 `;
 
 /** Patch a built-in material's shader with the depth fog. */
-export function applyDepthFog(shader: WebGLProgramParametersWithUniforms, fog: FogUniforms): void {
+export function applyDepthFog(shader: WebGLProgramParametersWithUniforms, fog: FogUniforms, scale = 1): void {
   shader.uniforms.uFogColor = fog.uFogColor;
   shader.uniforms.uFogK = fog.uFogK;
   shader.uniforms.uFogMax = fog.uFogMax;
+  shader.uniforms.uFogH0 = fog.uFogH0;
   shader.vertexShader = VERT_DECL + shader.vertexShader.replace('#include <project_vertex>', VERT_BODY);
-  shader.fragmentShader = FRAG_DECL + shader.fragmentShader.replace('#include <fog_fragment>', FRAG_BODY);
+  const body = scale === 1 ? FRAG_BODY : FRAG_BODY.replace('float erF = min(', `float erF = ${scale.toFixed(2)} * min(`);
+  shader.fragmentShader = FRAG_DECL + shader.fragmentShader.replace('#include <fog_fragment>', body);
 }
 
 /** Flat-shaded Lambert with depth fog: the low-poly look for terrain, trees and actors. */
@@ -188,7 +199,8 @@ const ACTOR_FRAG_BODY = /* glsl */ `
 export function actorLambert(fog: FogUniforms, u: ActorUniforms, key: string): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
   m.onBeforeCompile = (shader) => {
-    applyDepthFog(shader, fog);
+    // Actors take a third of the depth/smoke fog so their silhouettes keep ≥ 3:1 (decision 6).
+    applyDepthFog(shader, fog, 0.35);
     shader.uniforms.uRim = u.uRim;
     shader.uniforms.uLift = u.uLift;
     shader.uniforms.uSoak = u.uSoak;
@@ -201,12 +213,33 @@ export function actorLambert(fog: FogUniforms, u: ActorUniforms, key: string): M
 }
 
 /** Inverted-hull outline (back faces pushed out along the normal by `width.value` local units). */
-export function outlineMaterial(width: { value: number }, key: string): MeshBasicMaterial {
-  const m = new MeshBasicMaterial({ color: 0x1a120d, side: BackSide });
+export function outlineMaterial(width: { value: number }, key: string, color = 0x1a120d): MeshBasicMaterial {
+  const m = new MeshBasicMaterial({ color, side: BackSide, fog: false });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uOutline = width;
     shader.vertexShader = 'uniform float uOutline;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline;');
   };
   m.customProgramCacheKey = () => `er-outline-${key}`;
+  return m;
+}
+
+/**
+ * Outer light halo of the dual outline: a transparent back-face hull wider than the dark one (opacity set
+ * per frame). It is pushed `push` metres back along the view ray (same screen position) so one part's halo
+ * never paints over a neighbouring part of the same animal, only over the background around the silhouette.
+ */
+export function haloMaterial(width: { value: number }, key: string, color: number, push = 0.6): MeshBasicMaterial {
+  // fog off: smoke fog would grey the halo toward the very background it must stand out from.
+  const m = new MeshBasicMaterial({ color, side: BackSide, transparent: true, depthWrite: false, fog: false });
+  m.toneMapped = false;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uOutline = width;
+    shader.vertexShader =
+      'uniform float uOutline;\n' +
+      shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * uOutline;')
+        .replace('#include <project_vertex>', `#include <project_vertex>\nmvPosition.xyz += normalize(mvPosition.xyz) * ${push.toFixed(3)};\ngl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => `er-halo-${key}`;
   return m;
 }

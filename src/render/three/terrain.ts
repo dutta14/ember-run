@@ -16,7 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
-import { LAYER } from '../../config';
+import { ART, LAYER } from '../../config';
 import { FIXED } from '../shared/palette';
 import { h01, type Frame } from './frame';
 import { emissiveLambert, lambert, NOISE_GLSL, type FogUniforms } from './materials';
@@ -65,6 +65,17 @@ const C_BANK = new Color(0x2c2620);
 const C_SMOLDER = new Color(FIXED.smolder);
 const C_CHAR = new Color(FIXED.charcoal);
 const C_EMBER = new Color(0xff5a1e);
+const C_MEADOW = new Color(ART.GROUND.meadow);
+const C_PATCH = new Color(ART.GROUND.patch);
+const C_SOIL = new Color(ART.GROUND.soil[0]);
+
+/** Smooth 1D value noise over columns (meadow patches). */
+function patchNoise(x: number, seed: number): number {
+  const i = Math.floor(x);
+  const u = x - i;
+  const s = u * u * (3 - 2 * u);
+  return h01(i, seed) + (h01(i + 1, seed) - h01(i, seed)) * s;
+}
 
 const WATER_VERT = /* glsl */ `
 attribute float aFail;
@@ -372,10 +383,23 @@ export class TerrainView {
             eb = C_EMBER.b * k;
           } else {
             c.copy(grass);
-            if (back) c.lerp(body, 0.35 + 0.4 * depthK);
+            // Owner ref #1 meadow: golden dry-grass drifts, greener patches and bare soil/needle
+            // litter, fading with the fire mood (n) so the M3 fire-near ground is unchanged.
+            const calm = 1 - f.n;
+            if (calm > 0 && z <= 3) {
+              const zx = z * 0.37;
+              const dry = patchNoise(x / 11 + zx, 811 + r) * 0.65 + patchNoise(x / 3.5 - zx, 821) * 0.35;
+              const mk = (dry - 0.45) / 0.3;
+              const kd = Math.min(1, Math.max(0, mk)) * calm * (back ? 0.75 : 0.5);
+              if (kd > 0) c.lerp(C_MEADOW, kd);
+              const kg = Math.min(1, Math.max(0, (0.38 - dry) / 0.2)) * calm * 0.5;
+              if (kg > 0) c.lerp(C_PATCH, kg);
+              if (h01(col, 830 + r) > 0.9) c.lerp(C_SOIL, 0.45 * calm);
+            }
+            if (back) c.lerp(body, 0.25 + 0.4 * depthK);
             else if (z > 3) c.lerp(body, 0.25);
             const hv = h01(col, r) - 0.5;
-            c.offsetHSL(0, 0, hv * 0.03);
+            c.offsetHSL(hv * 0.015, 0, hv * 0.06);
             // Fire light pooling on the grass near the flames (gameplay strip and just behind).
             const wk = (W[Math.min(i, ncols)] ?? 0) * (z > -14 && z < 7 ? (1 - Math.max(0, -z - 3) / 11) * (1 - Math.max(0, z - 3) / 4) : 0) * 0.35;
             if (wk > 0) {

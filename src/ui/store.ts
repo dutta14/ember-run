@@ -1,4 +1,4 @@
-import { createStore, type SetStoreFunction } from 'solid-js/store';
+import { createStore, reconcile, type SetStoreFunction } from 'solid-js/store';
 import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
 import type { RunStats } from '../sim/types';
 import type { InputMode } from '../game/input';
@@ -94,6 +94,8 @@ export interface AppState {
   volMaster: number;
   volEffects: number;
   volAmbience: number;
+  /** M3.5 music bed volume. */
+  volMusic: number;
   /** The browser can't play sound (Settings explains; M toasts once). */
   soundUnavailable: boolean;
   vibration: boolean;
@@ -101,7 +103,7 @@ export interface AppState {
   vibrationSupported: boolean;
 }
 
-export type VolumeKind = 'master' | 'effects' | 'ambience';
+export type VolumeKind = 'master' | 'effects' | 'ambience' | 'music';
 
 export function emptyHud(): HudState {
   return {
@@ -168,6 +170,7 @@ export function initialAppState(overrides: Partial<AppState> = {}): AppState {
     volMaster: 80,
     volEffects: 80,
     volAmbience: 60,
+    volMusic: 40,
     soundUnavailable: false,
     vibration: true,
     vibrationSupported: false,
@@ -179,6 +182,14 @@ export type AppStore = [AppState, SetStoreFunction<AppState>];
 
 export function createAppStore(overrides: Partial<AppState> = {}): AppStore {
   return createStore<AppState>(initialAppState(overrides));
+}
+
+/**
+ * Publish the toast list, keeping each toast's store object (and so its DOM node) by id. Feedback sends
+ * fresh objects every time; without this the HUD's <For> re-mounts every toast and replays its entry animation.
+ */
+export function setToasts(set: SetStoreFunction<AppState>, list: ToastItem[]): void {
+  set('toasts', reconcile(list, { key: 'id' }));
 }
 
 /** Everything the UI can ask the game to do. The UI never touches the sim or Pixi directly. */

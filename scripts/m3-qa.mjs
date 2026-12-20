@@ -165,6 +165,23 @@ if (runs.has('offline')) {
       check(`offline ${id}`, false, String(e).slice(0, 160));
     }
   }
+  // M3.5 music bed: 30 s renders of the calm bed, the fire bed and the music (design §9, PM AC 43).
+  try {
+    const bed = {};
+    for (const id of ['bed:calm', 'bed:fire', 'bed:music']) bed[id] = await page.evaluate((i) => window.__ember.renderOffline(i, {}, 30), id);
+    const m = bed['bed:music'];
+    const under = bed['bed:calm'].avgDb - m.avgDb;
+    const line = (r) => `peak ${r.peakDb.toFixed(1)}, RMS100 ${r.rmsDb.toFixed(1)}, avg ${r.avgDb.toFixed(1)} dBFS`;
+    log.push(`INFO offline bed:calm — ${line(bed['bed:calm'])}`);
+    log.push(`INFO offline bed:fire — ${line(bed['bed:fire'])}`);
+    check('offline bed:music not silent (no gap > 4 s more than 30 dB under its average)', m.avgDb > -85 && m.maxSilenceS <= 4, `${line(m)}, longest silence ${m.maxSilenceS.toFixed(2)} s`);
+    check('offline bed:music no clip (peak ≤ −20 dBFS)', m.peakDb <= -20, `peak ${m.peakDb.toFixed(1)} dBFS`);
+    check('offline bed:music ≈ 6 dB under the calm bed (4–9 dB)', under >= 4 && under <= 9, `${under.toFixed(1)} dB under`);
+    check('offline bed:music ≥ 3 dB under the fire bed', bed['bed:fire'].avgDb - m.avgDb >= 3, `${(bed['bed:fire'].avgDb - m.avgDb).toFixed(1)} dB under`);
+    check('offline bed:music no clicks', m.maxStepDb < -30, `max sample step ${m.maxStepDb.toFixed(1)} dB`);
+  } catch (e) {
+    check('offline bed:music', false, String(e).slice(0, 160));
+  }
   await page.close();
 }
 

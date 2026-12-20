@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { t } from '../copy';
 import { Hud } from './Hud';
-import { createAppStore, emptyHud, type HudState } from './store';
+import { createAppStore, emptyHud, setToasts, type HudState, type ToastItem } from './store';
 
 function renderHud(patch: Partial<HudState> = {}) {
   const [state, setState] = createAppStore({ screen: 'playing', hud: { ...emptyHud(), ...patch } });
@@ -34,6 +34,21 @@ describe('Hud', () => {
       'aria-valuetext',
       t('hud.stamina.valuetextLow', { pct: 5 }),
     );
+  });
+
+  it('keeps a visible toast on screen (no re-mount) when another toast arrives, it merges, or one expires', () => {
+    const { setState } = renderHud();
+    const a: ToastItem = { id: 1, type: 'sheltered', kind: 'positive', icon: 'rabbit', text: '1 sheltering' };
+    const b: ToastItem = { id: 2, type: 'soaked', kind: 'info', icon: 'droplet', text: 'Soaked' };
+    setToasts(setState, [{ ...a }]);
+    const first = screen.getByText('1 sheltering').closest('.hud-toast');
+    setToasts(setState, [{ ...a }, { ...b }]);
+    expect(screen.getByText('1 sheltering').closest('.hud-toast')).toBe(first);
+    setToasts(setState, [{ ...a, text: '2 sheltering' }, { ...b }]);
+    expect(screen.getByText('2 sheltering').closest('.hud-toast')).toBe(first);
+    setToasts(setState, [{ ...b }]);
+    expect(screen.queryByText('2 sheltering')).not.toBeInTheDocument();
+    expect(screen.getByText('Soaked')).toBeInTheDocument();
   });
 
   it('shows the ember meter only while carrying an ember', () => {

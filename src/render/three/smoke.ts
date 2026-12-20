@@ -3,6 +3,7 @@ import { FIRE_FX, LAYER } from '../../config';
 import { CELL_BURNT } from '../../sim/fire';
 import { FIXED } from '../shared/palette';
 import { Batch } from './batch';
+import type { FlameFront } from './flameFront';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
@@ -22,6 +23,9 @@ const COLUMN_Z = -66;
 export class SmokeView {
   readonly batch: Batch;
   readonly lit = { value: new Color(0xff8a3d) };
+  /** Owner item 5: pre-ignition hot spots [x, y, k] from the fire view, and its creeping-front state. */
+  preheat: readonly number[] = [];
+  front: FlameFront | null = null;
   private cx = 0;
   private strength = 0;
   private readonly c = new Color();
@@ -114,6 +118,7 @@ export class SmokeView {
       for (let col = lo; col <= hi && b.count < cap; col++) {
         const I = fire.layerIntensity(col, LAYER.CANOPY);
         if (I <= 0) continue;
+        const fv = this.front ? this.front.growth(this.front.idx(fire, col, LAYER.CANOPY)) : 1;
         const tree = t.treeAtCol(col);
         const Ht = tree ? tree.height : 8;
         const gy = t.heightAt(col + 0.5);
@@ -124,9 +129,20 @@ export class SmokeView {
           const x = col + 0.5 + f.wind * 0.8 * ph * 3;
           const s = 2 + 5 * ph;
           this.c.copy(C_DARK).lerp(C_WARM, 0.5);
-          b.pushC(x, y, treeZ(Ht) - 0.5, s, s, this.c, 0.45 * Math.min(1, ph * 5) * (1 - ph), 0, 0.8 * (1 - ph), 0, hs);
+          b.pushC(x, y, treeZ(Ht) - 0.5, s, s, this.c, 0.45 * fv * Math.min(1, ph * 5) * (1 - ph), 0, 0.8 * (1 - ph), 0, hs);
         }
       }
+    }
+    // Pre-ignition wisps: thin smoke curling off ground that is about to catch.
+    for (let i = 0; i + 2 < this.preheat.length && b.count < cap; i += 3) {
+      const x0 = this.preheat[i] ?? 0;
+      const y0 = this.preheat[i + 1] ?? 0;
+      const pk = this.preheat[i + 2] ?? 0;
+      const hs = h01(Math.floor(x0), 6100);
+      const ph = (time / 2.2 + hs) % 1;
+      const s = 0.8 + 1.6 * ph;
+      this.c.copy(C_TOP).lerp(C_WARM, 0.3);
+      b.pushC(x0 + f.wind * 0.5 * ph, y0 + 0.3 + ph * 2.5, 0.2, s, s, this.c, 0.3 * pk * Math.min(1, ph * 6) * (1 - ph), 0, 0.4 * (1 - ph), 0, hs);
     }
     // Smoulder wisps over fresh ash (every 2nd column).
     if (fire) {

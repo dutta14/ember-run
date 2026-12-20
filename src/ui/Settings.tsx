@@ -6,7 +6,7 @@ import type { AppState, GameActions, VolumeKind } from './store';
 export type DisplaySettings = Pick<AppState, 'quality' | 'view' | 'rendererKind' | 'autoTier' | 'webgl2'>;
 export type SoundState = Pick<
   AppState,
-  'sound' | 'volMaster' | 'volEffects' | 'volAmbience' | 'soundUnavailable' | 'vibration' | 'vibrationSupported' | 'touch'
+  'sound' | 'volMaster' | 'volEffects' | 'volAmbience' | 'volMusic' | 'soundUnavailable' | 'vibration' | 'vibrationSupported' | 'touch'
 >;
 export type SoundActions = Pick<GameActions, 'setSound' | 'setVolume' | 'volumeTick' | 'setVibration'>;
 export type SoundActionName = keyof SoundActions;
@@ -28,8 +28,10 @@ export interface SettingsViewProps {
   sound?: { state: SoundState; actions: SoundActions };
 }
 
-const VOLUMES: readonly { kind: VolumeKind; key: 'volMaster' | 'volEffects' | 'volAmbience'; label: TextKey; desc: TextKey }[] = [
+/** Order (M3.5 copy §1): Master, Music, Effects, Ambience. */
+const VOLUMES: readonly { kind: VolumeKind; key: 'volMaster' | 'volMusic' | 'volEffects' | 'volAmbience'; label: TextKey; desc: TextKey }[] = [
   { kind: 'master', key: 'volMaster', label: 'settings.volume.master', desc: 'settings.volume.master.desc' },
+  { kind: 'music', key: 'volMusic', label: 'settings.volume.music', desc: 'settings.volume.music.desc' },
   { kind: 'effects', key: 'volEffects', label: 'settings.volume.effects', desc: 'settings.volume.effects.desc' },
   { kind: 'ambience', key: 'volAmbience', label: 'settings.volume.ambience', desc: 'settings.volume.ambience.desc' },
 ];
@@ -104,7 +106,7 @@ function VolumeSlider(props: { id: string; kind: VolumeKind; value: number; labe
   );
 }
 
-/** M3 Sound (and Vibration) group: switch, three volume sliders, then Vibration on touch devices. */
+/** M3 Sound (and Vibration) group: switch, four volume sliders (M3.5 adds Music), then Vibration on touch devices. */
 function SoundSettingsGroup(props: { id: string; state: SoundState; actions: SoundActions }): JSX.Element {
   const legend = (): string => (props.state.vibrationSupported ? t('settings.soundVibration') : t('settings.sound'));
   return (

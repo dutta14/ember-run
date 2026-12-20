@@ -70,4 +70,23 @@ describe('settings', () => {
     const s = loadSettings(st);
     expect([s.sound, s.volMaster, s.vibration]).toEqual([true, 80, true]);
   });
+
+  it('defaults the music volume to 40 and keeps old records without it at 40', () => {
+    const st = new SafeStorage(null);
+    expect(loadSettings(st).volMusic).toBe(40);
+    st.set(SETTINGS_KEY, JSON.stringify({ v: 1, sound: true, volMaster: 70, volEffects: 50, volAmbience: 20 }));
+    const s = loadSettings(st);
+    expect([s.volMusic, s.volMaster, s.volEffects, s.volAmbience]).toEqual([40, 70, 50, 20]);
+  });
+
+  it('saves the music volume as volMusic, clamps and rounds it, and loads invalid values as 40', () => {
+    const st = new SafeStorage(null);
+    saveSettings(st, S({ volMusic: 0 }));
+    expect(JSON.parse(st.get(SETTINGS_KEY) ?? '{}')).toMatchObject({ v: 1, volMusic: 0 });
+    expect(loadSettings(st).volMusic).toBe(0);
+    for (const [raw, want] of [[140, 100], [-3, 0], [12.6, 13], ['loud', 40], [null, 40], [Number.NaN, 40]] as const) {
+      st.set(SETTINGS_KEY, JSON.stringify({ v: 1, volMusic: raw }));
+      expect(loadSettings(st).volMusic).toBe(want);
+    }
+  });
 });

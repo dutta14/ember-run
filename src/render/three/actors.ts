@@ -27,9 +27,9 @@ import { gaitHz, legAmplitude, springStep, tailDroop, type FoxPose, type SpringS
 import { Batch } from './batch';
 import { h01, type Frame } from './frame';
 import { mergeOwned } from './geometry';
-import { actorLambert, outlineMaterial, type ActorUniforms, type FogUniforms } from './materials';
+import { actorLambert, haloMaterial, outlineMaterial, type ActorUniforms, type FogUniforms } from './materials';
 import { floorOffset, floorY, meander } from './terrain';
-import { FOLLOWER } from '../../config';
+import { ART, FOLLOWER } from '../../config';
 
 const DEG = Math.PI / 180;
 const TAIL_N = 6;
@@ -43,7 +43,10 @@ const SCATTER_S = 1.1;
 const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
 const FOLLOW_Z = [0.3, -0.3, 0.5, -0.1, 0.2, -0.4] as const;
 const FOX_Z = 0.15;
-const OUTLINE_W = 0.022;
+/** Fox outline width in fox-local units: always on (M3.5 decision 6, §G.1), thicker under smoke. */
+const OUTLINE_W: readonly [number, number] = [0.03, 0.045];
+/** Rabbit outline (§G.3: carries rabbit-vs-ash contrast and the dual outline's dark line on bright water/glare), always on. */
+const RABBIT_OUTLINE_W = 0.05;
 
 const lin = (hex: number): Color => new Color(hex);
 const C = {
@@ -203,8 +206,16 @@ export class ActorsView {
   /** World-space feet and ear tip of the fox (for the foxPx measurement). */
   readonly foxFeet = new Vector3();
   readonly foxTop = new Vector3();
+  /** Drawn rabbits this frame as [x, feetY, z, topY] quads (debug contrast probe). */
+  readonly rabbitPts: number[] = [];
 
-  private readonly outlineW = { value: 0 };
+  private readonly outlineW = { value: OUTLINE_W[0] };
+  private readonly rabbitOutlineW = { value: RABBIT_OUTLINE_W };
+  private readonly haloW = { value: OUTLINE_W[0] + ART.HALO.fox };
+  private readonly rabbitHaloW = { value: RABBIT_OUTLINE_W + ART.HALO.rabbit };
+  private readonly haloMat: MeshBasicMaterial;
+  private readonly rabbitHaloMat: MeshBasicMaterial;
+  private readonly rBodyHalo: InstancedMesh;
   private readonly foxMat: MeshLambertMaterial;
   private readonly rabbitMat: MeshLambertMaterial;
   private readonly outlineMat: MeshBasicMaterial;
@@ -246,7 +257,9 @@ export class ActorsView {
     this.foxMat = actorLambert(fog, this.uniforms, 'fox');
     this.rabbitMat = actorLambert(fog, this.rabbitUniforms, 'rabbit');
     this.outlineMat = outlineMaterial(this.outlineW, 'fox');
-    this.rabbitOutlineMat = outlineMaterial(this.outlineW, 'rabbit');
+    this.rabbitOutlineMat = outlineMaterial(this.rabbitOutlineW, 'rabbit', 0x2a2018);
+    this.haloMat = haloMaterial(this.haloW, 'fox', ART.HALO.color);
+    this.rabbitHaloMat = haloMaterial(this.rabbitHaloW, 'rabbit', ART.HALO.color);
 
     const add = (g: BufferGeometry, parent: Object3D, outline: boolean): Mesh => {
       this.geos.push(g);
@@ -257,6 +270,9 @@ export class ActorsView {
         const o = new Mesh(g, this.outlineMat);
         o.frustumCulled = false;
         parent.add(o);
+        const h = new Mesh(g, this.haloMat);
+        h.frustumCulled = false;
+        parent.add(h);
       }
       return m;
     };
@@ -302,7 +318,9 @@ export class ActorsView {
     this.rBody = new InstancedMesh(rb, this.rabbitMat, MAX_RABBITS);
     this.rBodyOutline = new InstancedMesh(rb, this.rabbitOutlineMat, MAX_RABBITS);
     this.rEars = new InstancedMesh(re, this.rabbitMat, MAX_RABBITS * 2);
-    for (const m of [this.rBody, this.rBodyOutline, this.rEars]) {
+    this.rBodyHalo = new InstancedMesh(rb, this.rabbitHaloMat, MAX_RABBITS);
+    this.rBodyHalo.instanceMatrix = this.rBodyOutline.instanceMatrix;
+    for (const m of [this.rBody, this.rBodyOutline, this.rBodyHalo, this.rEars]) {
       m.frustumCulled = false;
       m.count = 0;
       this.group.add(m);
@@ -357,12 +375,18 @@ export class ActorsView {
   update(f: Frame, input: ActorInput, rabbits: readonly Rabbit[], refuges: readonly Refuge[], drifts: readonly Drift[]): void {
     this.time = f.time;
     const dt = f.dt;
-    this.uniforms.uRim.value = 0.15 + 0.85 * f.n;
+    this.uniforms.uRim.value = 0.25 + 0.75 * f.n;
     this.rabbitUniforms.uRim.value = 0.15 + 0.85 * f.n;
     // Readability lift: the smoke darkens the world, never the animals.
-    this.uniforms.uLift.value = 0.06 + 0.3 * f.n;
-    this.rabbitUniforms.uLift.value = 0.1 + 0.4 * f.n;
-    this.outlineW.value = OUTLINE_W * smoothstep(0.3, 0.7, f.n);
+    // M3.5 §G.3: the calm lift keeps the fox ≥ 3:1 against the darker, richer meadow (probe-verified).
+    this.uniforms.uLift.value = 0.8 + 0.6 * f.n;
+    this.rabbitUniforms.uLift.value = 0.2 + 0.35 * f.n;
+    this.outlineW.value = OUTLINE_W[0] + (OUTLINE_W[1] - OUTLINE_W[0]) * smoothstep(0, 1, f.n);
+    this.haloW.value = this.outlineW.value + ART.HALO.fox;
+    // Light outer halo: subtle on the bright calm meadow, full against dark fire/smoke/ash backgrounds.
+    const ha = ART.HALO.alpha[0] + (ART.HALO.alpha[1] - ART.HALO.alpha[0]) * smoothstep(0.02, 0.2, f.n);
+    this.haloMat.opacity = ha;
+    this.rabbitHaloMat.opacity = ha;
     this.glows.begin();
     this.shadows.begin();
     this.rings.begin();
@@ -529,6 +553,7 @@ export class ActorsView {
       if (r.state === 'sheltered' || r.state === 'banked' || r.state === 'escaping') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
     }
     let n = 0;
+    this.rabbitPts.length = 0;
     let followIdx = 0;
     for (const r of list) {
       if (n >= MAX_RABBITS) break;
@@ -665,6 +690,7 @@ export class ActorsView {
       this.m4.compose(this.v, this.q, this.s);
       this.rBody.setMatrixAt(n, this.m4);
       this.rBodyOutline.setMatrixAt(n, this.m4);
+      this.rabbitPts.push(x, y, z, y + hop + 0.3 * scale);
       for (let side = 0; side < 2; side++) {
         const zz = side === 0 ? 0.03 : -0.03;
         const tilt = (side === 0 ? 20 : 10) * DEG + ear;
@@ -686,11 +712,13 @@ export class ActorsView {
     }
     this.rBody.count = n;
     this.rBodyOutline.count = n;
+    this.rBodyHalo.count = n;
     this.rEars.count = n * 2;
     this.rBody.instanceMatrix.needsUpdate = true;
     this.rBodyOutline.instanceMatrix.needsUpdate = true;
     this.rEars.instanceMatrix.needsUpdate = true;
-    this.rBodyOutline.visible = this.outlineW.value > 0.001;
+    this.rBodyOutline.visible = n > 0;
+    this.rBodyHalo.visible = n > 0;
   }
 
   // ───────────────────────────── drifts & fx ─────────────────────────────
@@ -748,8 +776,11 @@ export class ActorsView {
     this.rabbitMat.dispose();
     this.outlineMat.dispose();
     this.rabbitOutlineMat.dispose();
+    this.haloMat.dispose();
+    this.rabbitHaloMat.dispose();
     this.rBody.dispose();
     this.rBodyOutline.dispose();
+    this.rBodyHalo.dispose();
     this.rEars.dispose();
     this.glows.dispose();
     this.shadows.dispose();
