@@ -84,9 +84,8 @@ Every feature has to serve at least one of these.
 - **Owlet: precious cargo.**
   - **Where:** found on the ground under burning or scorched trees, so you go *toward* danger to grab it.
   - **How it's carried:** on the fox's back, not in the line, so it can't trail behind. Each owlet makes you about 10–15% slower and your jumps shorter. Max 2.
-  - **The catch:** while carrying an owlet you can't pick up embers (your mouth is busy), so no backburning.
   - **Score:** about 2.5× a rabbit.
-  - **Strategy:** grab owlets and sprint to a natural stream, or skip them to keep embers.
+  - **Strategy:** grab owlets and accept being slower, or skip them to keep your speed.
 - **Deer: a living firebreak.**
   - **Following:** follows like a rabbit but can't clear big jumps. It waits at a gap it can't make, and you find a lower route or come back for it.
   - **Trampling:** flattens brush along the route (clears the shrub layer in a narrow strip), so fire crawls slower there. Weaker than an ember backburn, but free.
@@ -125,15 +124,15 @@ Every feature has to serve at least one of these.
 |---|---|---|---|---|
 | **Core idea** | Soak in water; the fuel at the bank is the danger | No fuel to burn, but no water to cool you | A refuge *you create* by backburning | The big-haul refuge, hard to reach |
 | **Where it comes from** | Terrain generation, every 220–380 m | Terrain generation: replaces about 1 in 3 streams from 600 m onward, never twice in a row | Created by the player: a burnt, no-longer-burning strip ≥ 14 m wide with no water | Terrain generation in wetland and valley biomes (M5), about 1 per biome segment, 14–22 m wide |
-| **Capacity** | Follower line (max 6) | Max 4: the rocks are small | Max 6 | **Max 10.** The follower cap rises to 10 when you're within 60 m of a pond |
+| **Capacity** | Follower line (max 6) | Max 4: the rocks are small | Max 6 | Follower line (max 6), same as a stream |
 | **What threatens it** | Burning trees at the bank (exposure) | **Radiant heat only.** Banks have no trees within 6 m, so no flame contact, but exposure builds from any fire within 15 m at 1.5× the stream rate. Animals shelter on top, not soaked | **Smoulder heat:** low constant exposure of 0.05/s while the ground is < 20 s since burning. Fails if the wildfire reaches any unburnt pocket inside the strip | Dense brush ring: banks get 1.5× shrub fuel, so a hot approach. Boggy shallows slow the fox to 60% for the last 8 m |
-| **How it banks** | Base rules | Base rules, plus banking immediately once the fire front passes the rock's right edge. **No safety valve:** if you arrive early and wait, heat builds | Base rules; the approach counts as burnt by construction. Banks when the wildfire front passes, or after 45 s (shorter valve) | Base rules, with a longer valve of 120 s because it's big |
-| **Scoring** | Base | Base × 1.0, plus "Close call" if exposure peaked > 0.18 | Base × 1.2: you built it. Counts toward "Saved by your backburn" | Base; capacity is the reward |
-| **What it adds to play** | — | **Timing:** arrive just ahead of the fire, not early. Pairs with the hare in M6 | **Creation:** backburning becomes refuge-building, not just protection. The advanced move | **Greed:** gather a big line, then risk the boggy approach |
+| **How it banks** | Base rules | Base rules (including the 90 s safety valve), plus banking immediately once the fire front passes the rock's right edge | Base rules; the approach counts as burnt by construction. Banks when the wildfire front passes, or after 45 s (shorter valve) | Base rules, with a longer valve of 120 s because it's big |
+| **Scoring** | Base | Base × 1.0, plus "Close call" if exposure peaked > 0.18 | Base × 1.2: you built it. Counts toward "Saved by your backburn" | Base |
+| **What it adds to play** | — | **Timing:** arrive just ahead of the fire, not early. Pairs with the hare in M6 | **Creation:** backburning becomes refuge-building, not just protection. The advanced move | **A place, not a rule:** the most beautiful refuge, reached through a boggy approach |
 | **Visual and readability** | Water, ripples, huddle | Grey granite slabs with lichen and a few hardy grass tufts. Animals crouch on top. A shimmering heat haze grows with exposure | Pale ash ground with black stubble (as M3) and a soft dashed outline once it qualifies, with a one-time "Burnt ground. Safe for now" label. Wisps of smoulder fade as it cools | Wide still water with reeds and lily pads, plus a mud ring around it. Animals swim in the middle |
 | **After banking** | Escape downstream (D6) | Animals hop down the far side of the rocks and away right | Animals walk off right across the ash | Animals swim to the far bank and slip into reeds |
 | **New sounds** | — | Stone scrape on landing; rising tick of heat | Soft hiss of smoulder | Splash, frogs, reeds |
-| **Key tests** | Existing | It can't fail from bank-tree flames; it fails if you wait with fire within 15 m for long enough; it banks when the front passes; it never spawns twice in a row | It qualifies only at ≥ 14 m wide, fully burnt and not burning; an unburnt pocket hit by fire fails it; smoulder decays; the score multiplier; [E2E] backburn → label → shelter → bank | Capacity of 10 near a pond; the fox slows in the shallows; the longer valve; spawns only in wetland and valley biomes |
+| **Key tests** | Existing | It can't fail from bank-tree flames; it fails if you wait with fire within 15 m for long enough; it banks when the front passes; it never spawns twice in a row | It qualifies only at ≥ 14 m wide, fully burnt and not burning; an unburnt pocket hit by fire fails it; smoulder decays; the score multiplier; [E2E] backburn → label → shelter → bank | The fox slows in the shallows; the longer valve; spawns only in wetland and valley biomes |
 
 **Open questions for the M4 and M5 PMs** (defaults in brackets):
 - Can animals shelter on rocks *and* a burnt meadow in the same run? [yes]
@@ -409,3 +408,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Owner:** the Hare goes in M6, and the Badger and its digging mechanic split out into **M6.2**.
   - **Owner** asked for build-ready refuge specs (§3.5.1): rock clearing and burnt meadow in M4, pond in M5.
   - **Owner set the north star:** world-building and nature come first; the game stays simple, and depth and quality bring people back. Added as a north star and Pillar 6. Proposed mechanics (§3.4, §3.5.1) are to be re-checked against it in M4/M5 specs.
+  - **Owner** cut three extra rules per the north star: no owlet ember restriction; no pond follower-cap increase; rock clearings keep the 90 s safety valve.
