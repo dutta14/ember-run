@@ -123,7 +123,7 @@ Every feature has to serve at least one of these.
 
 ---
 
-## 4. Presentation and the open visual question
+## 4. Presentation
 
 ### 4.1 What M1 looks like today (feedback, 2026-12-19)
 Playtest feedback: *"the 2D is not doing justice… I don't see the rabbits going downstream or the fire really."* The screenshots confirm it:
@@ -140,15 +140,71 @@ Whatever the art style, these principles fix it:
 3. **Characters are big enough to read.** The fox is at least 40 px tall on a laptop screen. Rabbits are visibly animals, with ears and a hop, and you can see them enter the water and huddle there.
 4. **The camera adjusts to the action:** it zooms out when the fire is close or something is happening at a refuge, and zooms in for calm running.
 
-### 4.2 Visual direction: decision needed (D1)
+### 4.2 Visual direction: 2.5D with Three.js (D1, decided 2026-12-19)
 
-| Option | What it is | Pros | Cons |
-| --- | --- | --- | --- |
-| **A. Better 2D** (PixiJS, keep what we have) | Bigger actors, dynamic camera, light/shader effects, more detailed silhouettes | Least rework; the logic and rendering we have stay | Still flat; it's hard to make fire look spectacular in flat 2D |
-| **B. 2.5D with Three.js** (recommended) | The same side-on gameplay with the existing simulation, rendered as a stylized 3D scene. Low-poly forest with depth, real lighting from the fire, volumetric-looking smoke, a camera that can tilt and dolly | Fire lights up the scene, there's real depth and parallax, a much more "modern" look, and the existing simulation is reused unchanged | New renderer (about one milestone), more performance work on phones, models to create |
-| **C. Full 3D** | Free camera in a 3D world, with the fire spreading in two dimensions | The most spectacular option | Rewrites the simulation and the core design; a different game |
+We compared three options:
 
-**Recommendation: B.** The simulation doesn't know how anything is drawn, so the rules, tests and UI carry over. Only `src/render/` gets replaced. This is the payoff of the architecture.
+| Option | What it is | Verdict |
+| --- | --- | --- |
+| A. Better 2D (PixiJS) | Bigger actors, dynamic camera, shader effects | Kept as the **fallback** renderer, not the main look |
+| **B. 2.5D with Three.js** | Same side-on gameplay, rendered as a stylized 3D scene | **Chosen** |
+| C. Full 3D | Free camera, fire spreading in two dimensions | Rejected: a different game and a rewrite of the rules |
+
+**Why B:** the game rules don't know how anything is drawn, so the simulation, its tests and the whole UI carry over unchanged. Only the renderer is new. In return we get real depth, fire that lights the forest, smoke with volume, and a camera that can move like a film camera.
+
+#### What 2.5D means here
+
+- **Gameplay stays on a line.** The fox, animals, fire and terrain all live on the plane z = 0, exactly where the rules put them (1 unit = 1 m). Nothing in the rules changes.
+- **The world gets depth around that line.**
+  - Behind it: forest rows and ridges at real distances (5–300 m back). Parallax comes from the camera's perspective instead of being faked.
+  - In front of it: a few close trunks and grass clumps that briefly pass between the camera and the fox, for a sense of depth.
+- **Camera:**
+  - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°.
+  - Zooming is a dolly: the camera moves closer or further away. It reuses the same framing rules as the 2D camera (§4.1): pull back when the fire is close or a refuge has a moment.
+  - Refuge picture-in-picture is a second camera drawing into a corner of the screen.
+- **Terrain:** a low-poly ground strip about 6 m deep, built from the rules' heightfield, with flat shading and vertex colors.
+  - The ground darkens to ash as it burns.
+  - Streams are a real water surface that reflects the fire glow.
+- **Trees:** low-poly pines, drawn in bulk with instancing (one draw call for all of them). Each tree has a burn state: alive → burning (glowing from inside, flames up the crown) → charcoal with glowing cracks that cool over about 10 s.
+- **Fire:**
+  - GPU-driven flame cards and particles, blended additively so they glow, with a bright core and red tips.
+  - A small pool of real point lights (4–6) moves to the hottest clusters, so the fire lights the trees, the ground and the fox.
+  - Heat shimmer near the front, and bloom on the flames.
+- **Smoke:** large soft billboards with a noise shader, lit from below by the fire.
+  - Distance fog takes on the smoke color as the fire nears.
+  - Together they form a towering smoke column you can see from far away.
+- **Light and atmosphere:**
+  - A sky light plus a sun whose color follows the color journey in §4.3.
+  - The same "fire nearness" value as today drives fog, tint and vignette.
+- **Characters:**
+  - The fox and rabbit are built in code from simple low-poly shapes at first, with no model files. Animation comes from moving body parts (legs, a segmented flowing tail, rabbit ears and hop squash).
+  - Models made in modeling software (glTF files) can replace them later without touching anything else.
+
+#### Renderer contract and fallback
+
+- Both renderers implement one interface: `GameRenderer { init, render(world, alpha), resize, setSettings, destroy }`.
+  - `render(world, alpha)` takes `alpha`, the 0–1 fraction between logic updates used to smooth motion (§5).
+  - The game loop doesn't know which renderer it's talking to.
+- **Choosing a renderer:** Three.js by default. It falls back automatically to the current PixiJS 2D renderer if WebGL2 isn't available or the device is too slow. `?renderer=2d` forces the fallback.
+- **Shared code lives outside both renderers:** camera framing, refuge-inset visibility, palette and atmosphere math. Each renderer only draws.
+
+#### Performance budget
+
+| Target | Budget |
+| --- | --- |
+| Frame rate | 60 fps on a mid-range phone; never below 45 fps |
+| Draw calls | ≤ 150 per frame |
+| Dynamic lights | ≤ 6 |
+| Particles | ≤ 1,500 (GPU) |
+| Pixel density | Capped at 1.5× on phones |
+| Download | ≤ 350 KB gzip for the Three.js renderer code, loaded only when it's used |
+
+**Quality tiers** are picked automatically by measuring frame time:
+- **High:** bloom, heat shimmer, 6 lights.
+- **Medium:** no shimmer, 4 lights.
+- **Low:** no post-processing, 2 lights, half the particles.
+
+Reduced-motion and reduced-flash settings apply in every tier.
 
 ### 4.3 Art direction (applies to every option)
 - **Look:** stylized and low-detail, with a smoky sky that gives a sense of distance. Inspired by Alto's palette and by Firewatch's color blocking.
@@ -160,13 +216,13 @@ Whatever the art style, these principles fix it:
 
 ## 5. Technical architecture
 
-- **Stack:** TypeScript + Vite. PixiJS 8 draws the game today; Three.js would replace it under D1 = B. Solid 1.9 drives the HUD and menus. Tests use Vitest.
+- **Stack:** TypeScript + Vite. Three.js draws the game (2.5D, §4.2); PixiJS 8 is the 2D fallback renderer. Solid 1.9 drives the HUD and menus. Tests use Vitest.
 - **Fixed-step game logic:** the rules update 60 times a second at a steady rate. Drawing is smoothed between updates. Runs come from a seed, so `?seed=` replays a run exactly. `?debug=1` shows a stats overlay.
 
 | Folder | Responsibility | Rule |
 | --- | --- | --- |
 | `src/sim/` | Pure game rules: terrain, fire, fox, followers, embers, refuges, director, scoring, world | No DOM, no graphics, no `Math.random`; fully unit-tested |
-| `src/render/` | Draws the world | Reads game state only, never changes it |
+| `src/render/` | Draws the world. `render/three/` is the 2.5D renderer, `render/pixi/` the 2D fallback, and `render/shared/` holds camera framing, inset visibility and palette math | Reads game state only, never changes it |
 | `src/ui/` | Solid HUD and screens | Never imports the graphics library |
 | `src/game/` | Glue: loop, input, settings, progress | The only layer that connects the others |
 | `src/config.ts` | Every number you can tune | Single source of truth |
@@ -181,23 +237,24 @@ Every milestone ends playable. Each has an exit test that has to pass before the
 | # | Milestone | Scope | Exit test |
 | --- | --- | --- | --- |
 | **M1** ✅ | First playable | One biome, fox, rabbits, streams, fire layers, embers and backburning, heat, score, Level 1 goals, keyboard and touch, 215 tests | Built. **The fun test failed on visuals** (see 4.1) |
-| **M1.5** | See the story | Decide D1. Characters big enough to read. A camera that adjusts to the action and pulls back for refuge moments. Visible sheltering, banking and scattering. A big, readable fire | A new player can describe what happened at the refuge without reading the HUD |
-| **M2** | Feel | Jump and landing polish, speed lines, screen feedback, first audio pass (fire, wind, footsteps, chimes) | Players want "one more run" |
-| **M3** | Depth | Owlet and deer, rock-clearing refuges, wind changes with warnings, smoke that limits visibility | At least 2 different strategies show up in playtests |
-| **M4** | World | Four biomes, day/night, weather and rain relief | A 10-minute run feels varied |
-| **M5** | Progression | Levels 1–10 of goals, unlocking the Badger and Crow, an end-of-run summary | Players come back for goals |
-| **M6** | Atmosphere | Adaptive music, Zen mode, final art pass | It feels like a finished game |
-| **M7** | Ship | Installable web app, offline play, GitHub Pages, phone performance at 60 fps, a share card for your score | Public link |
+| **M1.5** | See the story (2D stopgap) | Characters big enough to read. A camera that adjusts to the action and pulls back for refuge moments. Visible sheltering, banking and scattering. A big, readable fire | A new player can describe what happened at the refuge without reading the HUD |
+| **M2** | 2.5D renderer | Three.js renderer behind the renderer contract: terrain strip, instanced pines with burn states, fire cards and lights, smoke column, fog, fox and rabbit models, dolly camera, refuge picture-in-picture, quality tiers, automatic 2D fallback | Side-by-side with 2D, a new player picks the 3D version and can tell what happened at the refuge; 60 fps on a mid-range phone |
+| **M3** | Feel | Jump and landing polish, speed lines, screen feedback, first audio pass (fire, wind, footsteps, chimes) | Players want "one more run" |
+| **M4** | Depth | Owlet and deer, rock-clearing refuges, wind changes with warnings, smoke that limits visibility | At least 2 different strategies show up in playtests |
+| **M5** | World | Four biomes, day/night, weather and rain relief | A 10-minute run feels varied |
+| **M6** | Progression | Levels 1–10 of goals, unlocking the Badger and Crow, an end-of-run summary | Players come back for goals |
+| **M7** | Atmosphere | Adaptive music, Zen mode, final art pass | It feels like a finished game |
+| **M8** | Ship | Installable web app, offline play, GitHub Pages, phone performance at 60 fps, a share card for your score | Public link |
 
 ---
 
-## 7. Open decisions
+## 7. Decisions
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| D1 | Visual direction: better 2D, 2.5D with Three.js, or full 3D | **2.5D with Three.js** |
+| D1 | Visual direction: better 2D, 2.5D with Three.js, or full 3D | **Decided: 2.5D with Three.js**, with 2D as the fallback |
 | D2 | Should the camera ever leave the fox to show a refuge? | Yes. A short pull-back or a picture-in-picture view, never a full cut |
-| D3 | Do saved animals appear later in the run (e.g. cheering at the next refuge)? | Yes in M5. It's an emotional payoff |
+| D3 | Do saved animals appear later in the run (e.g. cheering at the next refuge)? | Yes in M6. It's an emotional payoff |
 | D4 | Is a run endless or a fixed length per biome? | Endless (decided) |
 | D5 | Monetization | None. It's a portfolio piece |
 
@@ -209,3 +266,4 @@ Every milestone ends playable. Each has an exit test that has to pass before the
   - A refuge banks only once the ground to its left has burnt (from the PM review).
   - Backburns are their own low-intensity kind of fire.
   - Playtest: the visuals don't sell the story, so M1.5 was added.
+  - **D1 decided: 2.5D with Three.js.** Same rules, new renderer; the PixiJS renderer stays as the fallback. The 2.5D renderer becomes M2, and later milestones move down one.
