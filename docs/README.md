@@ -29,6 +29,15 @@ A milestone isn't done until:
 4. The architecture log below has a row for the milestone, and [GAME_DESIGN.md](GAME_DESIGN.md) is updated where the decisions changed the plan (systems, roadmap, decision log).
 5. All of the above is committed in the same change as the code, or the change immediately after it.
 
+## Iteration speed and when E2E runs (owner rule, 2026-12-20)
+
+> *"I don't want you to run E2E test suite this often, only when I push to main or ask for it."* / *"We cannot be this slow between iterations."*
+
+- **The Playwright E2E suite (`npm run e2e`) and screenshot-baseline updates run ONLY when the owner asks, or right before a push to the remote `main`.** Never during a milestone, never in a fix pass, and never for a single spec "just to check".
+- **During a milestone, check only:** `npx tsc --noEmit`, plus Vitest scoped to the files touched (`npx vitest run <paths>`); the full `npx vitest run` runs once before the milestone commit. Screenshot scripts (`scripts/m*-shots.mjs`) are allowed for visual review, but keep them to the shots needed.
+- **Still write E2E specs** for [E2E] criteria (the test definition of done below). They're run in the next owner-requested or pre-push pass, and the milestone README marks them "pending E2E run".
+- **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
+
 ## Definition of done (tests), from M3.5
 
 Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per milestone?" Until then they didn't, and the per-milestone Playwright scripts only took screenshots.
@@ -39,7 +48,7 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
    - **Test side:** each [E2E] criterion has at least one asserting test.
    - **How the tests run:** each test uses a fixed `?seed=` and the `window.__ember` debug hook, so it's deterministic.
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
-3. **Regression.** The whole `e2e/` suite from previous milestones must stay green. Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
+3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
 4. **Visual sanity.** Key scenes get screenshot comparisons with a tolerance (`toHaveScreenshot`) for each viewport: desktop, portrait and ultra-wide. They're updated deliberately when the art changes.
 5. **No Storybook.** Menus and HUD are covered by the component tests (@solidjs/testing-library) and the E2E tests. It can be revisited if the UI grows a component library.
 
@@ -54,3 +63,4 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
 | 2026-12-19 | **M2** 2.5D renderer | Built (playtest pending) | A `GameRenderer` interface that both renderers implement. The 2D and 3D renderers are each loaded only when used, with automatic fallback to 2D. Quality levels picked automatically from measured frame time. A fixed pool of lights. The sim never steps while a renderer is loading. Any 3D failure falls back to 2D for the session | [summary](milestones/m2/README.md) · [architecture](milestones/m2/architecture.md) · [PM](milestones/m2/pm-spec.md) · [design](milestones/m2/design-spec.md) · [copy](milestones/m2/copy.md) · [decisions](milestones/m2/decisions.md) · [QA](milestones/m2/qa-report.md) |
 | 2026-12-19 | **M3** Feel | ✅ Shipped (QA: 5 bugs, review: 1, all fixed; 488 tests). Human listening and playtest pending | Pure cue derivation (`game/feel.ts`) fanned out to optional renderer `cue()`, one lazily created Web Audio engine (procedural, no files) and haptics. Pause fades the game buses; the context suspends only when hidden or after 30 s. `?feel=0` A/B arm. Pooled 3D juice in 3 draw calls. Backburn readability (§4.1b), rabbits escaping downstream (D6) and gap-jump arcs (D7) | [summary](milestones/m3/README.md) · [architecture](milestones/m3/architecture.md) · [PM](milestones/m3/pm-spec.md) · [design](milestones/m3/design-spec.md) · [copy](milestones/m3/copy.md) · [decisions](milestones/m3/decisions.md) · [QA](milestones/m3/qa-report.md) |
 | 2026-12-19 | **M3.5** Visual fidelity | ✅ Shipped (545 unit + 42 E2E tests; review: 2 bugs, QA: 2 bugs, all fixed). Owner playtest pending | Procedural tree kit (3 species, wind sway, burn stages), mist-layered ridges with aerial perspective and height fog, a noise flame shader with a visual-only creeping front, dual outlines for contrast, shader prewarm. Generative music bus. First Playwright E2E suite (test definition of done). Deferred work moved to M3.7 | [summary](milestones/m3.5/README.md) · [architecture](milestones/m3.5/architecture.md) · [PM](milestones/m3.5/pm-spec.md) · [design](milestones/m3.5/design-spec.md) · [copy](milestones/m3.5/copy.md) · [decisions](milestones/m3.5/decisions.md) · [QA](milestones/m3.5/qa-report.md) |
+| 2026-12-20 | **M3.6** Minimal title screen | ✅ Built (598 unit tests + new `m36-title` E2E). Owner review pending | A centred title: ember logo, gradient wordmark, "Press Enter to play" as quiet text, How to play · Settings · Goals n/3 links. Collision-aware `Flyout` becomes a bottom sheet under 480 px. Owner outline bug fixed: no halo in calm, smoothed-normal hulls | [summary](milestones/m3.6/README.md) · [architecture](milestones/m3.6/architecture.md) · [PM](milestones/m3.6/pm-spec.md) · [design](milestones/m3.6/design-spec.md) · [copy](milestones/m3.6/copy.md) · [decisions](milestones/m3.6/decisions.md) |
