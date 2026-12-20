@@ -87,11 +87,46 @@ Every feature has to serve at least one of these.
   - **Strategy:** slow down to keep the line together, or let it fall behind and trust it.
 
 ### 3.5 Refuges
-- **Types:** streams now; rock clearings, ponds and burnt meadows later.
+- **Types:** stream (M1, built); rock clearing and burnt meadow (M4); pond (M5). Specs below, added 2026-12-20 at the owner's request: *"add details for each of these in the right milestones so that they can be built."*
 - **States:** idle → sheltering → banked (saved) or failed (the animals scatter).
 - **When a refuge fails:** if it gets too hot, because trees right at the bank burn hard, the animals scatter.
 - **When a refuge banks:** once all the ground to its left has burnt and the fire has passed.
 - **Why backburning matters:** a backburn 8–25 m before the stream removes the fuel near the bank. That's how a dangerous refuge becomes safe. The main strategy depends on this.
+
+#### 3.5.1 Refuge types: build specs
+
+**What every type shares** (today's stream rules in `src/sim/refuges.ts`, which become the base for all types):
+- **Joining:** a refuge holds the follower line when the fox lands on it (grounded, not mid-leap).
+- **States:** idle → sheltering → banked or failed.
+- **Banking:** banks when the approach (`REFUGE.APPROACH` = 40 m to its left) has fully burnt and nothing has burned within `SAFE_RADIUS` for `CLEAR_TIME`. It also banks via the `fireHeld` rule, or via the `SAFETY_VALVE` (90 s) on current exposure.
+- **Failing:** fails when exposure > `FAIL_EXPOSURE` (0.22) for `FAIL_TIME` (0.6 s).
+- **Scoring:** 100 × (1 + km) per animal, plus the backburn bonus within `PROTECT_RANGE`.
+- **After banking (D6):** animals leave safely away from the fire.
+
+**How to build it:**
+- **Code:** add `kind: 'stream' | 'rock' | 'meadow' | 'pond'` to `RefugeDef`. Per-type tuning goes in a new `REFUGE_KINDS` config block. Per-type logic stays in pure functions in `refuges.ts`.
+- **Renderer:** 3D draws each kind (`render/three/refuge.ts`); 2D uses a simple flat version.
+- **HUD and copy:** keys like `refuge.<kind>.name` in `copy.ts` ("Stream", "Rocks", "Pond", "Burnt ground").
+- **Tests:** each kind gets unit tests (banking, failing, capacity, generation determinism) and at least one [E2E] test.
+
+| | **Stream** (built) | **Rock clearing** (M4) | **Burnt meadow** (M4) | **Pond** (M5) |
+|---|---|---|---|---|
+| **Core idea** | Soak in water; the fuel at the bank is the danger | No fuel to burn, but no water to cool you | A refuge *you create* by backburning | The big-haul refuge, hard to reach |
+| **Where it comes from** | Terrain generation, every 220–380 m | Terrain generation: replaces about 1 in 3 streams from 600 m onward, never twice in a row | Created by the player: a burnt, no-longer-burning strip ≥ 14 m wide with no water | Terrain generation in wetland and valley biomes (M5), about 1 per biome segment, 14–22 m wide |
+| **Capacity** | Follower line (max 6) | Max 4: the rocks are small | Max 6 | **Max 10.** The follower cap rises to 10 when you're within 60 m of a pond |
+| **What threatens it** | Burning trees at the bank (exposure) | **Radiant heat only.** Banks have no trees within 6 m, so no flame contact, but exposure builds from any fire within 15 m at 1.5× the stream rate. Animals shelter on top, not soaked | **Smoulder heat:** low constant exposure of 0.05/s while the ground is < 20 s since burning. Fails if the wildfire reaches any unburnt pocket inside the strip | Dense brush ring: banks get 1.5× shrub fuel, so a hot approach. Boggy shallows slow the fox to 60% for the last 8 m |
+| **How it banks** | Base rules | Base rules, plus banking immediately once the fire front passes the rock's right edge. **No safety valve:** if you arrive early and wait, heat builds | Base rules; the approach counts as burnt by construction. Banks when the wildfire front passes, or after 45 s (shorter valve) | Base rules, with a longer valve of 120 s because it's big |
+| **Scoring** | Base | Base × 1.0, plus "Close call" if exposure peaked > 0.18 | Base × 1.2: you built it. Counts toward "Saved by your backburn" | Base; capacity is the reward |
+| **What it adds to play** | — | **Timing:** arrive just ahead of the fire, not early. Pairs with the hare in M6 | **Creation:** backburning becomes refuge-building, not just protection. The advanced move | **Greed:** gather a big line, then risk the boggy approach |
+| **Visual and readability** | Water, ripples, huddle | Grey granite slabs with lichen and a few hardy grass tufts. Animals crouch on top. A shimmering heat haze grows with exposure | Pale ash ground with black stubble (as M3) and a soft dashed outline once it qualifies, with a one-time "Burnt ground. Safe for now" label. Wisps of smoulder fade as it cools | Wide still water with reeds and lily pads, plus a mud ring around it. Animals swim in the middle |
+| **After banking** | Escape downstream (D6) | Animals hop down the far side of the rocks and away right | Animals walk off right across the ash | Animals swim to the far bank and slip into reeds |
+| **New sounds** | — | Stone scrape on landing; rising tick of heat | Soft hiss of smoulder | Splash, frogs, reeds |
+| **Key tests** | Existing | It can't fail from bank-tree flames; it fails if you wait with fire within 15 m for long enough; it banks when the front passes; it never spawns twice in a row | It qualifies only at ≥ 14 m wide, fully burnt and not burning; an unburnt pocket hit by fire fails it; smoulder decays; the score multiplier; [E2E] backburn → label → shelter → bank | Capacity of 10 near a pond; the fox slows in the shallows; the longer valve; spawns only in wetland and valley biomes |
+
+**Open questions for the M4 and M5 PMs** (defaults in brackets):
+- Can animals shelter on rocks *and* a burnt meadow in the same run? [yes]
+- Does the burnt-meadow refuge need you to *stop* on it, like water? [yes, grounded and standing still for 0.3 s]
+- Do pond lily pads count as jumpable platforms? [no, decorative only]
 
 ### 3.6 Heat, stamina, smoke
 - **Heat:** rises near flames and falls when you're clear of them. When it maxes out, the run ends.
@@ -312,8 +347,8 @@ Every milestone ends playable and documented. Its requirements, product and desi
 | **M3.5** ✅ | Visual fidelity | Trees, hills and fire feel real: a "grounded stylized" look (D8), not flat shapes. **Trees:** several species, swaying in the wind, burning in stages (green, then scorched, then charred). **Hills:** layered ridges fading into haze. **Fire:** animated, noise-driven flames with glow; billowing smoke; firelight flickering on the ground and trees; drifting embers. **Lighting:** sun, firelight and colour grading. **Music:** a soft, meditative bed that plays throughout (slow pads, sparse notes, no beat) under the existing sound mix, with its own volume slider; it's generated in the browser like the rest of the audio and loops seamlessly. Must still run at 60 fps on desktop, with a lighter mode for phones | A screenshot side by side with M2 looks like a different, better game, with no fps drop on desktop |
 | **M3.6** | Title screen | A minimal title screen, asked for by the owner before M3.7. Centred "Ember Run" wordmark with a small ember logo. A single prompt, "Press Enter to play" ("Tap to play" on touch). Key controls move into the How to play flyout. Settings, goals and the best score shrink to quiet, secondary elements. The live 3D forest stays as the backdrop | Someone opening the game sees the name and how to start within 2 seconds, with nothing else competing |
 | **M3.7** | Visual fidelity II | The M3.5 items deferred to keep it shippable: a colour grade blending from calm to fire, vignette, god rays, High-tier shadow maps and Medium/Low blob shadows, ground props (rocks, logs, stumps), a detailed near ground, volumetric-looking smoke in fire moods, and less tiering in mid-distance spruces | Closes the gap to the owner's reference photos |
-| **M4** | Depth | Owlet and deer, rock-clearing refuges, wind changes with warnings, smoke that limits visibility | At least 2 different strategies show up in playtests |
-| **M5** | World | Four biomes, day/night, weather and rain relief | A 10-minute run feels varied |
+| **M4** | Depth | Owlet and deer, **rock-clearing** and **burnt-meadow** refuges (§3.5.1), wind changes with warnings, smoke that limits visibility | At least 2 different strategies show up in playtests |
+| **M5** | World | Four biomes, day/night, weather and rain relief (§3.8), **pond** refuges in wetland and valley biomes (§3.5.1) | A 10-minute run feels varied |
 | **M6** | Progression | Levels 1–10 of goals; unlockable characters **Crow** (glides, drops embers from the air; can't lead deer) and **Hare** (fastest, only one follower); the **hedgehog** as an unlockable follower; an end-of-run summary | Players come back for goals |
 | **M6.2** | Badger | The **Badger** as an unlockable character: slow, but **digs** firebreaks instead of burning them. A new dig mechanic (dug soil strips that stop ground and shrub fire with no flames or embers needed), with its own animation, sound, readability cues and balance against ember backburns. Split out of M6 because it adds a new core mechanic | The badger's digging gives a viable alternative strategy to backburning in playtests |
 | **M7** | Atmosphere | Adaptive music (layers that react to the fire, built on the M3.5 music bed), Zen mode, final art pass | It feels like a finished game |
@@ -360,3 +395,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Owner** reviewed the follower designs. Proposed details for the owlet, deer and hedgehog went into §3.4; the hedgehog stays unscheduled.
   - **Owner:** the hedgehog goes in M6 as an unlockable follower.
   - **Owner:** the Hare goes in M6, and the Badger and its digging mechanic split out into **M6.2**.
+  - **Owner** asked for build-ready refuge specs (§3.5.1): rock clearing and burnt meadow in M4, pond in M5.
