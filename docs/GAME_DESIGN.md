@@ -252,7 +252,7 @@ Reduced-motion and reduced-flash settings apply in every tier.
 
 ## 6. Roadmap
 
-Every milestone ends playable. Each has an exit test that has to pass before the next one starts.
+Every milestone ends playable and documented. Its requirements, product and design decisions and architecture notes go in `docs/milestones/<id>/` (see [docs/README.md](README.md)), and count as part of the deliverable. Each has an exit test that has to pass before the next one starts.
 
 | # | Milestone | Scope | Exit test |
 | --- | --- | --- | --- |

@@ -8,6 +8,7 @@
   - [PM spec](pm-spec.md)
   - [design spec](design-spec.md)
   - [copy](copy.md)
+- **Decisions:** [decisions](decisions.md)
 - **QA:** [QA report](qa-report.md). QA found and fixed 5 bugs; tests went from 162 to 215.
 - **Code review:** 2 bugs found, both fixed.
   - Rabbits heading into a refuge that resolved before they arrived were never counted.

@@ -1,7 +1,7 @@
 # Ember Run docs
 
 - **[GAME_DESIGN.md](GAME_DESIGN.md)** is the living source of truth: the idea, game systems, visual direction, architecture, roadmap, decisions and decision log.
-- **`milestones/`** is the permanent record of how each milestone was planned and checked. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
+- **`milestones/`** is the permanent record of how each milestone was planned and checked. **It's a deliverable just like the code.** Every milestone records its requirements, product decisions, design decisions and architecture notes, each with its reasoning. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
 
 ## How each milestone is documented
 
@@ -13,11 +13,21 @@ Each milestone gets a folder, `milestones/<id>/`, containing:
 | `pm-spec.md` | PM | Goal, user stories, acceptance criteria, edge cases, scope |
 | `design-spec.md` | Designer | Visual and interaction spec, accessibility |
 | `copy.md` | Copywriter | Every on-screen string, keyed for `src/copy.ts` |
+| `decisions.md` | Orchestrator | Every product, design and architecture decision made during the milestone: what was decided, the options considered, why, and who raised it (a spec, a review, a playtest, the owner) |
 | `qa-report.md` | QA | Which test covers each acceptance criterion, bugs found and fixed |
 | `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
 | `screens/` | | Key screenshots from the visual checks |
 
 Small milestones can skip files. Their README says which ones and why.
+
+## Definition of done (docs)
+
+A milestone isn't done until:
+1. Its folder has the specs it used, **as they were built**. If the engineer changed something from the spec, that change is recorded in `decisions.md` with the reason.
+2. `decisions.md` lists every decision made during the milestone, including those made in review, QA and playtests.
+3. `README.md` records the status, the commit, the exit-test result and what's still weak.
+4. The architecture log below has a row for the milestone, and [GAME_DESIGN.md](GAME_DESIGN.md) is updated where the decisions changed the plan (systems, roadmap, decision log).
+5. All of the above is committed in the same change as the code, or the change immediately after it.
 
 ## Architecture log
 

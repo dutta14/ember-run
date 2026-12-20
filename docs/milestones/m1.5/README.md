@@ -3,7 +3,7 @@
 **Status:** done on 2026-12-19, in commit `3da7955`.
 **Why:** M1 playtest feedback: *"the 2D is not doing justice… I don't see the rabbits going downstream or the fire really."* See [GAME_DESIGN §4.1](../../GAME_DESIGN.md).
 
-No separate PM, design or copy specs were written for this milestone. Its spec was the four principles in GAME_DESIGN §4.1, given straight to the engineer.
+Decisions: [decisions.md](decisions.md). No separate PM, design or copy specs were written for this milestone. Its spec was the four principles in GAME_DESIGN §4.1, given straight to the engineer.
 
 ## Goals and results
 
