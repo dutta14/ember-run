@@ -1,15 +1,15 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { REFUGE, RENDER } from '../config';
-import { t } from '../copy';
-import type { Drift } from '../sim/embers';
-import type { Rabbit } from '../sim/followers';
-import type { FoxState } from '../sim/fox';
-import { valueNoise1D } from '../sim/noise';
-import { refugeDanger, type Refuge } from '../sim/refuges';
-import { hash01 } from '../sim/rng';
-import type { Terrain } from '../sim/terrain';
+import { REFUGE, RENDER } from '../../config';
+import { t } from '../../copy';
+import type { Drift } from '../../sim/embers';
+import type { Rabbit } from '../../sim/followers';
+import type { FoxState } from '../../sim/fox';
+import { valueNoise1D } from '../../sim/noise';
+import { refugeDanger, type Refuge } from '../../sim/refuges';
+import { hash01 } from '../../sim/rng';
+import type { Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
-import { FIXED, lerp3, mix, smoothstep } from './palette';
+import { FIXED, lerp3, mix, smoothstep } from '../shared/palette';
 import type { Textures } from './textures';
 import type { ViewFlags } from './terrainView';
 

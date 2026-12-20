@@ -210,6 +210,12 @@ export class Feedback {
     this.announce('runOver', t(key, { score: formatInt(stats.score), n: stats.distance, saved: stats.saved }));
   }
 
+  /** A one-off notice (e.g. the 2D fallback) as an info toast plus its screen-reader text. */
+  notice(text: string, srText: string, nowMs: number): void {
+    this.toast('notice', 'info', 'alert', text, nowMs);
+    this.announce('hint', srText);
+  }
+
   hint(text: string): void {
     this.announce('hint', text);
   }

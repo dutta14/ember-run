@@ -142,6 +142,48 @@ export const COPY = {
   'settings.savedSession': 'Applied for this visit',
   'settings.back': 'Back',
 
+  // Settings: Graphics + View (M2)
+  'settings.graphics': 'Graphics',
+  'settings.graphics.desc': 'Higher looks richer. Lower runs smoother.',
+  'settings.graphics.auto': 'Auto',
+  'settings.graphics.auto.desc': 'Adjusts as you play to keep the run smooth.',
+  'settings.graphics.high': 'High',
+  'settings.graphics.high.desc': 'Bloom, heat shimmer and the most firelight.',
+  'settings.graphics.medium': 'Medium',
+  'settings.graphics.medium.desc': 'No heat shimmer. Smooth on most devices.',
+  'settings.graphics.low': 'Low',
+  'settings.graphics.low.desc': 'No glow effects. Smoothest on older phones.',
+  'settings.graphics.autoNow': 'Now: {tier}',
+  'settings.graphics.autoNow.sr': 'Auto is using {tier} right now',
+  'settings.graphics.comfort': 'Reduced motion and flashing apply at every level.',
+  'settings.graphics.only3d': 'Graphics levels apply to the 3D view.',
+  'settings.view': 'View',
+  'settings.view.3d': '3D',
+  'settings.view.3d.desc': 'Depth, firelight and smoke. Best on newer devices.',
+  'settings.view.2d': '2D',
+  'settings.view.2d.desc': 'Flat and light. Runs on almost any device.',
+  'settings.view.next': 'Changes start with your next run.',
+  'settings.view.next.sr': 'View changes start with your next run',
+  'settings.view.3dUnavailable': "The 3D view isn't available on this device.",
+
+  // 3D view notices (M2)
+  'notice.fallback2d': 'Using the 2D view on this device',
+  'notice.fallback2d.sr': 'Using the 2D view on this device. The game plays the same.',
+  'notice.fallbackSlow': 'Now using 2D for a smoother run',
+  'notice.fallbackSlow.sr': 'Now using the 2D view for a smoother run. You can change this in Settings.',
+  'view.lost': 'The view paused. Redrawing…',
+  'view.lost.sr': 'The view paused. Your run is paused while it redraws.',
+  'view.restored': 'View restored. Still paused.',
+  'view.restored.sr': 'View restored. Your run is paused. Resume when ready.',
+  'view.lostFinal.heading': "The 3D view couldn't restart",
+  'view.lostFinal.body': 'Switch to the 2D view to keep playing. Your saved progress is safe.',
+  'view.lostFinal.cta': 'Continue in 2D',
+  'view.lostFinal.reload': 'Reload',
+  'loading.view3d': 'Drawing the forest…',
+  'loading.view3d.sr': 'Loading the 3D view',
+  'loading.view3dSlow': 'Still drawing…',
+  'loading.done.sr': 'Ready',
+
   // Run over
   'runOver.heading.newBest': 'New best. Time to rest',
   'runOver.heading.savedMany': '{n} rabbits safe. Well run',
@@ -189,10 +231,10 @@ export const COPY = {
   // Meta
   'meta.title': 'Ember Run: outrun the wildfire',
   'meta.description':
-    'Race ahead of a wildfire as a fox, lead rabbits to safety and burn firebreaks to protect them. A calm, hopeful browser runner.',
+    'Race a wildfire as a fox through a 3D forest. Lead rabbits to safety and burn firebreaks to protect them. A calm, hopeful browser runner.',
   'meta.ogTitle': 'Ember Run: lead them out of the fire',
   'meta.ogDescription':
-    'A fox, a wildfire and the rabbits who follow. Lead them to the stream and keep it safe. Play free in your browser.',
+    'A fox, a wildfire and the rabbits who follow, in a glowing 3D forest. Lead them to the stream and keep it safe. Play free in your browser.',
   'meta.readmeIntro':
     "Ember Run is a calm, side-scrolling browser runner. You're a fox racing ahead of a wildfire, gathering rabbits along the way and leading them to the safety of a stream. Carry embers to burn firebreaks behind each refuge so they're still there when the fire passes.",
 

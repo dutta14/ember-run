@@ -2,6 +2,7 @@ import { createStore, type SetStoreFunction } from 'solid-js/store';
 import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
 import type { RunStats } from '../sim/types';
 import type { InputMode } from '../game/input';
+import type { QualitySetting, QualityTier, RendererKind } from '../render/types';
 import type { IconName } from './icons';
 
 export type Screen = 'title' | 'playing' | 'paused' | 'runOver';
@@ -71,6 +72,21 @@ export interface AppState {
   error: 'webgl' | 'generic' | null;
   rotate: boolean;
   debug: string | null;
+  /** Stored Graphics setting (3D quality). */
+  quality: QualitySetting;
+  /** Stored View setting; null = automatic. */
+  view: RendererKind | null;
+  /** The renderer running now (null while loading). */
+  rendererKind: RendererKind | null;
+  /** The tier Auto is using right now (3D only). */
+  autoTier: QualityTier | null;
+  webgl2: boolean;
+  /** 3D view loading text: shown after 300 ms, "slow" after 4 s. */
+  loading: 'none' | 'loading' | 'slow';
+  /** Play was pressed before the view was ready; the run starts once it is. */
+  playPending: boolean;
+  /** 3D view interrupted (context lost) state. */
+  viewLost: 'lost' | 'restored' | 'final' | null;
 }
 
 export function emptyHud(): HudState {
@@ -125,6 +141,14 @@ export function initialAppState(overrides: Partial<AppState> = {}): AppState {
     error: null,
     rotate: false,
     debug: null,
+    quality: 'auto',
+    view: null,
+    rendererKind: null,
+    autoTier: null,
+    webgl2: true,
+    loading: 'none',
+    playPending: false,
+    viewLost: null,
     ...overrides,
   };
 }
@@ -146,6 +170,10 @@ export interface GameActions {
   openTitleSettings(open: boolean): void;
   setReducedMotion(v: boolean): void;
   setReducedFlash(v: boolean): void;
+  setQuality(q: QualitySetting): void;
+  setView(v: RendererKind): void;
+  /** After the 3D view couldn't restart: switch to 2D and keep the run paused. */
+  continueIn2d(): void;
   retryRenderer(): void;
   attachStage(el: HTMLElement): void;
   /** Keys held right now (run-over lockout ignores them). */

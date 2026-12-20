@@ -1,5 +1,5 @@
 import { Texture } from 'pixi.js';
-import { cssHex, type RGB } from './palette';
+import { cssHex, type RGB } from '../shared/palette';
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');

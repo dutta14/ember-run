@@ -318,6 +318,58 @@ export const FIRE_FX = {
   SHIMMER_BEHIND: 16,
 } as const;
 
+/** 2.5D Three.js renderer (M2). 3D-only values; shared framing still comes from FRAMING/INSET. */
+export const RENDER3D = {
+  /** Vertical field of view and camera pitch (degrees, negative = looking down). */
+  FOV: 30,
+  PITCH: -8,
+  NEAR: 0.5,
+  FAR: 1200,
+  /** 3D nearness curve: 0 beyond NEAR_FAR_M, 1 at NEAR_FULL_M, shaped by NEAR_POW. */
+  NEAR_FAR_M: 45,
+  NEAR_FULL_M: 3,
+  NEAR_POW: 1.8,
+  /** Small viewports (h < RENDER.SMALL_VIEW_H): calm framing shows this many metres; never wider than MAX_W_SMALL. */
+  CALM_W_SMALL: 32,
+  MAX_W_SMALL: 72,
+  /** Ground line under the fox, fraction of the height from the top: [calm, wide]. */
+  GROUND_LINE: [0.7, 0.76] as readonly number[],
+  GROUND_LINE_SMALL: [0.62, 0.7] as readonly number[],
+  /** Phones: calm fox anchor while the refuge inset is live, so the inset fits left of the fox. */
+  INSET_ANCHOR_SMALL: 0.42,
+  ACTOR_SCALE: 1.9,
+  ACTOR_SCALE_SMALL: 2.2,
+  /** Rabbits are this much larger than the fox scale. */
+  RABBIT_SCALE: 1.5,
+  /** Extra actor scale in the inset pass. */
+  INSET_ACTOR_BOOST: 1.3,
+  /** Title camera. */
+  TITLE_DIST: 40,
+  TITLE_PITCH: -6,
+  TITLE_FOX_FRAC: 0.62,
+  TITLE_GROUND_LINE: 0.74,
+  /** Fire point lights. */
+  LIGHT_BIN_M: 4,
+  LIGHT_DISTANCE: 26,
+  LIGHT_Z: 1.5,
+  /** Milliseconds allowed for the 3D chunk + scene build before falling back to 2D. */
+  LOAD_TIMEOUT_MS: 10000,
+} as const;
+
+/** Per-tier budgets for the 3D renderer (design spec §9). */
+export const QUALITY = {
+  high: { lights: 6, dprDesktop: 2, dprPhone: 1.5, flames: 700, sparks: 400, smoke: 160, misc: 80, bloom: 0.75, bloomThreshold: 0.9, bloomRadius: 0.5, shimmer: true, msaa: 4, cardsPerCell: [3, 3, 6], wallStep: 1.5, tufts: 4 },
+  medium: { lights: 4, dprDesktop: 1.25, dprPhone: 1.25, flames: 480, sparks: 260, smoke: 110, misc: 60, bloom: 0.55, bloomThreshold: 0.9, bloomRadius: 0.45, shimmer: false, msaa: 2, cardsPerCell: [2, 2, 4], wallStep: 2, tufts: 3 },
+  low: { lights: 2, dprDesktop: 1, dprPhone: 1, flames: 300, sparks: 160, smoke: 70, misc: 40, bloom: 0, bloomThreshold: 1, bloomRadius: 0, shimmer: false, msaa: 0, cardsPerCell: [1, 1, 2], wallStep: 3, tufts: 2 },
+  /** Rolling frame-time window and thresholds for Auto. */
+  WINDOW_S: 2,
+  /** Ignore frames for this long after a run start, resize, tier change or tab return. */
+  SETTLE_S: 2,
+  DOWN_MS: 20,
+  FALLBACK_MS: 24,
+  FALLBACK_HOLD_S: 5,
+} as const;
+
 export const UI = {
   STORE_HZ: 20,
   TOAST_MS: 2400,

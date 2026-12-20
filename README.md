@@ -39,6 +39,10 @@ URL parameters:
 
   The hook never exists without `?debug=1`.
 
+### Renderer
+
+`?renderer=3d` (the default) or `?renderer=2d` forces a renderer for testing. A view chosen in Settings → View outranks the URL. `node scripts/m2-shots.mjs` captures the 3D and 2D story beats, and `node scripts/m2-qa.mjs` runs the M2 browser checks: fallback, one canvas at a time, no Three download on the 2D path, restarts and quality tiers.
+
 ### Visual smoke test
 
 ```bash
@@ -56,7 +60,7 @@ On macOS the smoke script uses hardware GL (`--use-angle=metal`). Set `SMOKE_GL_
 | Folder | Responsibility |
 | --- | --- |
 | `src/sim/` | Pure, deterministic simulation: seeded RNG, terrain generation, the three-layer fire grid, fox physics and heat, embers and backburns, followers, refuges, the director (rubber-band pressure) and scoring. No DOM, no Pixi and no `Math.random`. `World.step()` runs at a fixed 60 Hz. |
-| `src/render/` | PixiJS 8 renderer. It reads sim state and never writes it. It covers:<br>• A dynamic camera: zoomed in for calm running, easing back to frame the fire front, spot fires and the moment rabbits shelter.<br>• Sky/atmosphere gradient and layered parallax.<br>• Terrain with trees (burning crowns, then charcoal with cooling cracks), shrubs, ash and water.<br>• A layered fire: flame wall, smoke plume, heat shimmer, sparks and spot-fire arcs.<br>• The fox, plus rabbits that hop into the water and huddle.<br>• Refuge light columns and danger rings.<br>• A picture-in-picture inset of off-screen refuges.<br><br>`render/shared/` holds pure framing and inset logic that the planned Three.js renderer can reuse. |
+| `src/render/` | Draws the world and never writes sim state. Both renderers implement `GameRenderer` (`render/types.ts`), and `createRenderer.ts` picks one, loading it only when it's used.<br>• `render/three/` is the default 2.5D Three.js renderer: low-poly forest at real depth, fire that lights the scene, a smoke column, a dolly camera and the refuge picture-in-picture. Quality tiers (Auto/High/Medium/Low) adjust to measured frame time.<br>• `render/pixi/` is the PixiJS 2D fallback, used when WebGL2 isn't available, when 3D fails to start or crashes, when it's too slow, or when chosen in Settings → View.<br>• `render/shared/` holds pure camera framing, inset, palette, dolly-distance, light-cluster and tier logic used by both. |
 | `src/game/` | Glue between the sim and everything else. `loop.ts` owns the frame loop (fixed-step sim, interpolated render), input merging, feedback (toasts and the announcer queue), contextual hints, settings, progress and safe `localStorage`. |
 | `src/ui/` | Solid DOM UI: HUD, title, pause, settings, run-over, touch controls, live region and overlays. Components read the store in `ui/store.ts` and call `GameActions`. They never touch the sim or Pixi. |
 | `src/config.ts` | Every tunable number. |

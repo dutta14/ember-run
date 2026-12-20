@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { t } from '../copy';
 import { App } from './App';
 import { createAppStore, type GameActions } from './store';
 
@@ -14,6 +15,9 @@ function actions(): GameActions {
     openTitleSettings: vi.fn(),
     setReducedMotion: vi.fn(),
     setReducedFlash: vi.fn(),
+    setQuality: vi.fn(),
+    setView: vi.fn(),
+    continueIn2d: vi.fn(),
     retryRenderer: vi.fn(),
     attachStage: vi.fn(),
     heldKeys: () => new Set<string>(),
@@ -50,5 +54,27 @@ describe('App', () => {
     fireEvent.pointerDown(stage, { pointerId: 1, pointerType: 'mouse' });
     fireEvent(stage, new Event('lostpointercapture'));
     expect(a.stagePointer).toHaveBeenLastCalledWith(undefined, false, 'touch');
+  });
+});
+
+describe('App: 3D view status', () => {
+  it('offers to continue in 2D in a focused alert dialog when the 3D view cannot restart', async () => {
+    const [state] = createAppStore({ screen: 'paused', viewLost: 'final' });
+    const a = actions();
+    render(() => <App state={state} actions={a} />);
+    const dialog = screen.getByRole('alertdialog', { name: t('view.lostFinal.heading') });
+    expect(dialog).toHaveAccessibleDescription(t('view.lostFinal.body'));
+    const cta = screen.getByRole('button', { name: t('view.lostFinal.cta') });
+    await Promise.resolve();
+    expect(cta).toHaveFocus();
+    fireEvent.click(cta);
+    expect(a.continueIn2d).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the loading and redrawing notes out of the accessibility tree', () => {
+    const [state] = createAppStore({ loading: 'loading', viewLost: 'lost' });
+    render(() => <App state={state} actions={actions()} />);
+    expect(screen.getByText(t('loading.view3d'))).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText(t('view.lost'))).toHaveAttribute('aria-hidden', 'true');
   });
 });

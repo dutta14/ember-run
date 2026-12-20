@@ -7,7 +7,7 @@ import { PauseMenu } from './PauseMenu';
 import { RunOver } from './RunOver';
 import { TouchControls } from './TouchControls';
 import { Announcer } from './Announcer';
-import { ErrorScreen, Rotate } from './Overlays';
+import { ErrorScreen, Rotate, ViewLostDialog, ViewStatus } from './Overlays';
 
 export interface AppProps {
   state: AppState;
@@ -19,7 +19,7 @@ export function App(props: AppProps): JSX.Element {
   let stage: HTMLDivElement | undefined;
   const s = () => props.state;
   const dialogOpen = (): boolean =>
-    s().screen === 'paused' || s().screen === 'runOver' || s().rotate || s().error !== null || s().titleSettingsOpen;
+    s().screen === 'paused' || s().screen === 'runOver' || s().rotate || s().error !== null || s().titleSettingsOpen || s().viewLost === 'final';
 
   onMount(() => {
     if (stage) props.actions.attachStage(stage);
@@ -102,6 +102,18 @@ export function App(props: AppProps): JSX.Element {
 
       <Show when={s().rotate}>
         <Rotate inRun={s().screen !== 'title'} />
+      </Show>
+
+      <Show when={s().loading !== 'none'}>
+        <ViewStatus text={s().loading === 'slow' ? t('loading.view3dSlow') : t('loading.view3d')} />
+      </Show>
+
+      <Show when={s().viewLost === 'lost' || s().viewLost === 'restored'}>
+        <ViewStatus text={s().viewLost === 'lost' ? t('view.lost') : t('view.restored')} />
+      </Show>
+
+      <Show when={s().viewLost === 'final'}>
+        <ViewLostDialog onContinue={() => props.actions.continueIn2d()} />
       </Show>
 
       <Show when={s().error}>

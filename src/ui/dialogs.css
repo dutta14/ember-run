@@ -200,6 +200,49 @@
   color: var(--c-cool);
 }
 
+/* graphics + view radio groups */
+.pause-settings--radio {
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.pause-settings-legend {
+  padding: 0;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-ink-2);
+}
+
+.pause-settings-desc {
+  margin: 2px 0 4px;
+  font-size: var(--fs-13);
+  color: var(--c-ink-3);
+}
+
+.pause-setting--radio {
+  min-height: 48px;
+  padding: 8px;
+}
+
+.pause-setting--radio input {
+  border-radius: 50%;
+}
+
+.pause-setting--radio input:checked {
+  background: radial-gradient(circle, var(--c-ink-inverse) 0 4px, var(--c-accent) 5px);
+  border-color: var(--c-accent);
+}
+
+.pause-setting input:disabled,
+.pause-setting input:disabled + .pause-setting-text,
+.pause-setting input[aria-disabled="true"],
+.pause-setting input[aria-disabled="true"] + .pause-setting-text {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* run over */
 .runover-heading {
   font-size: var(--fs-32);

@@ -6,14 +6,22 @@ import './ui/dialogs.css';
 import './ui/touch.css';
 import { App } from './ui/App';
 import { createAppStore } from './ui/store';
-import { GameController, parseUrlOptions } from './game/loop';
-import { Renderer } from './render/Renderer';
+import { GameController, parseUrlOptions, type RendererFactory } from './game/loop';
+import { loadRenderer, parseRendererParam, probeWebGL2, selectRenderer } from './render/createRenderer';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app root element missing');
 
 const store = createAppStore();
-const game = new GameController(store, parseUrlOptions(window.location.search), (host) => Renderer.create(host));
+const param = parseRendererParam(window.location.search);
+const webgl2 = probeWebGL2();
+const factory: RendererFactory = {
+  webgl2,
+  choose: (view, sessionFallback, viewChosen) =>
+    selectRenderer({ param: viewChosen ? null : param, view, webgl2, sessionFallback }),
+  load: loadRenderer,
+};
+const game = new GameController(store, parseUrlOptions(window.location.search), factory);
 
 window.addEventListener('error', () => store[1]('error', (e) => e ?? 'generic'));
 window.addEventListener('unhandledrejection', () => store[1]('error', (e) => e ?? 'generic'));

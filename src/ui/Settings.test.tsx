@@ -1,0 +1,165 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@solidjs/testing-library';
+import { t } from '../copy';
+import { SettingsView, type DisplaySettings } from './Settings';
+import { TitleScreen } from './TitleScreen';
+import { createAppStore, type AppState } from './store';
+
+function renderSettings(display: Partial<DisplaySettings> = {}) {
+  const props = {
+    onReducedMotion: vi.fn(),
+    onReducedFlash: vi.fn(),
+    onQuality: vi.fn(),
+    onView: vi.fn(),
+    onBack: vi.fn(),
+  };
+  const d: DisplaySettings = { quality: 'auto', view: null, rendererKind: '3d', autoTier: 'high', webgl2: true, ...display };
+  render(() => (
+    <SettingsView headingId="s" reducedMotion={false} reducedMotionSetting={null} reducedFlash={false} note={null} display={d} {...props} />
+  ));
+  return props;
+}
+
+const graphics = () => screen.getByRole('group', { name: t('settings.graphics') });
+const viewGroup = () => screen.getByRole('group', { name: t('settings.view') });
+
+describe('Settings: Graphics and View', () => {
+  it('offers Auto, High, Medium and Low in that order as one radio group', () => {
+    renderSettings();
+    const radios = within(graphics()).getAllByRole('radio');
+    expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual(['auto', 'high', 'medium', 'low']);
+    expect(new Set(radios.map((r) => (r as HTMLInputElement).name)).size).toBe(1);
+  });
+
+  it('describes the Graphics group and each level', () => {
+    renderSettings();
+    expect(graphics()).toHaveAccessibleDescription(t('settings.graphics.desc'));
+    expect(within(graphics()).getByRole('radio', { name: t('settings.graphics.medium') })).toHaveAccessibleDescription(
+      t('settings.graphics.medium.desc'),
+    );
+  });
+
+  it('checks the stored quality level', () => {
+    renderSettings({ quality: 'medium' });
+    expect(within(graphics()).getByRole('radio', { name: t('settings.graphics.medium') })).toBeChecked();
+  });
+
+  it('shows the tier Auto is using while the 3D view runs', () => {
+    renderSettings({ quality: 'auto', autoTier: 'medium' });
+    expect(screen.getByText(t('settings.graphics.autoNow', { tier: t('settings.graphics.medium') }))).toBeInTheDocument();
+    expect(screen.getByText(t('settings.graphics.autoNow.sr', { tier: t('settings.graphics.medium') }))).toBeInTheDocument();
+  });
+
+  it('hides the live tier when a fixed level is chosen', () => {
+    renderSettings({ quality: 'high', autoTier: 'high' });
+    expect(screen.queryByText(t('settings.graphics.autoNow', { tier: t('settings.graphics.high') }))).not.toBeInTheDocument();
+  });
+
+  it('hides the live tier while the 2D view runs', () => {
+    renderSettings({ quality: 'auto', rendererKind: '2d', autoTier: 'high' });
+    expect(screen.queryByText(t('settings.graphics.autoNow', { tier: t('settings.graphics.high') }))).not.toBeInTheDocument();
+  });
+
+  it('reports the chosen level when a quality radio is picked', () => {
+    const props = renderSettings();
+    fireEvent.click(within(graphics()).getByRole('radio', { name: t('settings.graphics.low') }));
+    expect(props.onQuality).toHaveBeenCalledWith('low');
+  });
+
+  it('marks every level aria-disabled but keeps it focusable and explained while the 2D view runs', () => {
+    renderSettings({ quality: 'high', rendererKind: '2d' });
+    const radios = within(graphics()).getAllByRole('radio');
+    for (const r of radios) {
+      expect(r).not.toHaveAttribute('disabled');
+      expect(r).toHaveAttribute('aria-disabled', 'true');
+      expect(r).toHaveAccessibleDescription(t('settings.graphics.only3d'));
+    }
+    expect(graphics()).toHaveAccessibleDescription(t('settings.graphics.only3d'));
+    const low = within(graphics()).getByRole('radio', { name: t('settings.graphics.low') });
+    low.focus();
+    expect(low).toHaveFocus();
+    expect(within(graphics()).getByRole('radio', { name: t('settings.graphics.high') })).toBeChecked();
+  });
+
+  it('ignores picking a level while the 2D view runs and keeps the stored choice checked', async () => {
+    const props = renderSettings({ quality: 'high', rendererKind: '2d' });
+    const low = within(graphics()).getByRole('radio', { name: t('settings.graphics.low') });
+    fireEvent.click(low);
+    await Promise.resolve();
+    expect(props.onQuality).not.toHaveBeenCalled();
+    expect(low).not.toBeChecked();
+    expect(within(graphics()).getByRole('radio', { name: t('settings.graphics.high') })).toBeChecked();
+  });
+
+  it('keeps graphics levels enabled while the 3D view runs', () => {
+    renderSettings({ rendererKind: '3d' });
+    for (const r of within(graphics()).getAllByRole('radio')) {
+      expect(r).toBeEnabled();
+      expect(r).not.toHaveAttribute('aria-disabled');
+    }
+  });
+
+  it('tells the player that a View change starts with the next run', () => {
+    renderSettings();
+    expect(viewGroup()).toHaveAccessibleDescription(t('settings.view.next'));
+  });
+
+  it('checks the running view when no view was chosen', () => {
+    renderSettings({ view: null, rendererKind: '2d' });
+    expect(within(viewGroup()).getByRole('radio', { name: t('settings.view.2d') })).toBeChecked();
+  });
+
+  it('checks 2D and disables 3D with an explanation on a device without WebGL2', () => {
+    renderSettings({ view: null, rendererKind: null, webgl2: false });
+    const three = within(viewGroup()).getByRole('radio', { name: t('settings.view.3d') });
+    expect(three).toBeDisabled();
+    expect(three).toHaveAccessibleDescription(t('settings.view.3dUnavailable'));
+    expect(within(viewGroup()).getByRole('radio', { name: t('settings.view.2d') })).toBeChecked();
+  });
+
+  it('reports the chosen view when a View radio is picked', () => {
+    const props = renderSettings({ view: '3d' });
+    fireEvent.click(within(viewGroup()).getByRole('radio', { name: t('settings.view.2d') }));
+    expect(props.onView).toHaveBeenCalledWith('2d');
+  });
+
+  it('places Graphics and View after Reduced flashing and before Back in focus order', () => {
+    renderSettings();
+    const focusables = Array.from(document.querySelectorAll<HTMLElement>('input, button'));
+    const flash = screen.getByRole('checkbox', { name: t('settings.reducedFlash') });
+    const firstQuality = within(graphics()).getAllByRole('radio')[0];
+    const lastView = within(viewGroup()).getAllByRole('radio')[1];
+    const back = screen.getByRole('button', { name: t('settings.back') });
+    const idx = (el: HTMLElement | undefined) => focusables.indexOf(el as HTMLElement);
+    expect(idx(flash)).toBeLessThan(idx(firstQuality));
+    expect(idx(firstQuality)).toBeLessThan(idx(lastView));
+    expect(idx(lastView)).toBeLessThan(idx(back));
+  });
+});
+
+describe('TitleScreen: Play while the view loads', () => {
+  function renderTitle(overrides: Partial<AppState> = {}) {
+    const [state] = createAppStore(overrides);
+    const actions = {
+      play: vi.fn(),
+      openTitleSettings: vi.fn(),
+      setReducedMotion: vi.fn(),
+      setReducedFlash: vi.fn(),
+      setQuality: vi.fn(),
+      setView: vi.fn(),
+    };
+    render(() => <TitleScreen state={state} actions={actions} />);
+    return actions;
+  }
+
+  it('marks Play busy and says the forest is loading while a run waits for the view', () => {
+    renderTitle({ playPending: true });
+    const play = screen.getByRole('button', { name: t('loading.view3d') });
+    expect(play).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('shows a normal, idle Play button once nothing is waiting', () => {
+    renderTitle({ playPending: false });
+    expect(screen.getByRole('button', { name: t('title.play') })).not.toHaveAttribute('aria-busy');
+  });
+});

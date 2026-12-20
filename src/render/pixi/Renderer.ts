@@ -1,28 +1,30 @@
 import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { FIRE_FX, FRAMING, RENDER } from '../config';
-import type { FireGrid } from '../sim/fire';
-import type { Rabbit } from '../sim/followers';
-import type { Terrain } from '../sim/terrain';
-import type { GameEvent } from '../sim/types';
-import type { World } from '../sim/world';
+import { FIRE_FX, FRAMING, RENDER } from '../../config';
+import type { FireGrid } from '../../sim/fire';
+import type { Rabbit } from '../../sim/followers';
+import type { Terrain } from '../../sim/terrain';
+import type { GameEvent } from '../../sim/types';
+import type { World } from '../../sim/world';
 import { ActorsView, type FoxPose } from './actorsView';
 import { Camera } from './camera';
 import { FireView } from './fireView';
-import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from './shared/framing';
+import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from '../shared/framing';
 import { RefugeInset } from './inset';
-import { atmosphere, nearnessFromGap, type Atmosphere } from './palette';
+import { atmosphere, nearnessFromGap, type Atmosphere } from '../shared/palette';
 import { Parallax } from './parallax';
 import { createTextures, type Textures } from './textures';
 import { TerrainView, type ViewFlags } from './terrainView';
+import type { GameRenderer, RenderMode, RendererDebugInfo } from '../types';
 
-export type RenderMode = 'title' | 'play' | 'paused' | 'over';
+export type { RenderMode } from '../types';
 
 const TITLE_FOX_X = 14;
 const TITLE_RABBIT_X = 19;
 const LEAVE_S = 0.6;
 
 /** Owns the Pixi application and every view. The game loop calls `render` once per frame. */
-export class Renderer {
+export class Renderer implements GameRenderer {
+  readonly kind = '2d' as const;
   private readonly cam = new Camera();
   private readonly tex: Textures;
   private readonly sky: Sprite;
@@ -393,8 +395,8 @@ export class Renderer {
   }
 
   /** Debug helpers (?debug=1). */
-  get debugInfo(): { zoom: number; inset: number; particles: number } {
-    return { zoom: this.cam.zoom, inset: this.inset.showing, particles: this.fire.particleCount };
+  get debugInfo(): RendererDebugInfo {
+    return { kind: '2d', zoom: this.cam.zoom, inset: this.inset.showing, particles: this.fire.particleCount };
   }
 
   destroy(): void {

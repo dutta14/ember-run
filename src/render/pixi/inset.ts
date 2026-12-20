@@ -1,13 +1,13 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { FIRE_FX, INSET, RENDER } from '../config';
-import { t, type TextKey } from '../copy';
-import { refugeDanger, type Refuge } from '../sim/refuges';
-import type { World } from '../sim/world';
+import { FIRE_FX, INSET, RENDER } from '../../config';
+import { t, type TextKey } from '../../copy';
+import { refugeDanger, type Refuge } from '../../sim/refuges';
+import type { World } from '../../sim/world';
 import { ActorsView } from './actorsView';
 import { Camera } from './camera';
 import { FireView } from './fireView';
-import { insetCandidates, insetRect, pickInsetRefuge, type InsetCandidate, type InsetRect } from './shared/framing';
-import { FIXED, type Atmosphere } from './palette';
+import { insetCandidates, insetRect, pickInsetRefuge, type InsetCandidate, type InsetRect } from '../shared/framing';
+import { FIXED, type Atmosphere } from '../shared/palette';
 import type { Textures } from './textures';
 import { TerrainView, type ViewFlags } from './terrainView';
 

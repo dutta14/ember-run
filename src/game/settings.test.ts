@@ -11,20 +11,42 @@ describe('settings', () => {
   });
 
   it('lets an explicit user choice override the OS preference', () => {
-    expect(effectiveReducedMotion({ v: 1, reducedMotion: false, reducedFlash: false }, true)).toBe(false);
+    expect(effectiveReducedMotion({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'auto', view: null }, true)).toBe(false);
   });
 
   it('round-trips saved settings', () => {
     const st = new SafeStorage(null);
-    saveSettings(st, { v: 1, reducedMotion: true, reducedFlash: true });
-    expect(loadSettings(st)).toEqual({ v: 1, reducedMotion: true, reducedFlash: true });
+    saveSettings(st, { v: 1, reducedMotion: true, reducedFlash: true, quality: 'auto', view: null });
+    expect(loadSettings(st)).toEqual({ v: 1, reducedMotion: true, reducedFlash: true, quality: 'auto', view: null });
   });
 
   it('falls back to defaults for corrupt or wrongly typed values', () => {
     const st = new SafeStorage(null);
     st.set(SETTINGS_KEY, JSON.stringify({ reducedMotion: 'on', reducedFlash: 1 }));
-    expect(loadSettings(st)).toEqual({ v: 1, reducedMotion: null, reducedFlash: false });
+    expect(loadSettings(st)).toEqual({ v: 1, reducedMotion: null, reducedFlash: false, quality: 'auto', view: null });
     st.set(SETTINGS_KEY, 'not json');
     expect(loadSettings(st).reducedFlash).toBe(false);
+  });
+
+  it('saves and restores the chosen graphics level and view', () => {
+    const st = new SafeStorage(null);
+    saveSettings(st, { v: 1, reducedMotion: null, reducedFlash: false, quality: 'low', view: '2d' });
+    const s = loadSettings(st);
+    expect(s.quality).toBe('low');
+    expect(s.view).toBe('2d');
+  });
+
+  it('treats an unknown graphics level or view as Auto', () => {
+    const st = new SafeStorage(null);
+    st.set(SETTINGS_KEY, JSON.stringify({ v: 1, quality: 'ultra', view: '4d' }));
+    const s = loadSettings(st);
+    expect(s.quality).toBe('auto');
+    expect(s.view).toBeNull();
+  });
+
+  it('keeps comfort settings saved before graphics settings existed', () => {
+    const st = new SafeStorage(null);
+    st.set(SETTINGS_KEY, JSON.stringify({ v: 1, reducedMotion: true, reducedFlash: true }));
+    expect(loadSettings(st)).toEqual({ v: 1, reducedMotion: true, reducedFlash: true, quality: 'auto', view: null });
   });
 });

@@ -1,6 +1,6 @@
-import { FRAMING, RENDER } from '../config';
-import { valueNoise1D } from '../sim/noise';
-import type { Terrain } from '../sim/terrain';
+import { FRAMING, RENDER } from '../../config';
+import { valueNoise1D } from '../../sim/noise';
+import type { Terrain } from '../../sim/terrain';
 
 /**
  * World ↔ screen mapping (design spec §A9). World y is up, screen y is down.

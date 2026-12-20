@@ -1,10 +1,10 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { FIRE_FX, LAYER } from '../config';
-import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../sim/fire';
-import { valueNoise1D } from '../sim/noise';
-import type { Terrain } from '../sim/terrain';
+import { FIRE_FX, LAYER } from '../../config';
+import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
+import { valueNoise1D } from '../../sim/noise';
+import type { Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
-import { FIXED, FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from './palette';
+import { FIXED, FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from '../shared/palette';
 import type { Textures } from './textures';
 import type { ViewFlags } from './terrainView';
 

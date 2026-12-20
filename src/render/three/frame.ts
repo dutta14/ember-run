@@ -1,0 +1,66 @@
+import type { Color } from 'three';
+import type { QUALITY } from '../../config';
+import type { World } from '../../sim/world';
+import type { Atmosphere } from '../shared/palette';
+import type { RenderFlags } from '../types';
+
+export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
+
+/** Everything a scene module needs for one frame. Mutated in place, never reallocated. */
+export interface Frame {
+  world: World;
+  title: boolean;
+  /** Render clock (s): advances while not paused. Drives animation. */
+  time: number;
+  dt: number;
+  /** Sim interpolation factor 0..1. */
+  alpha: number;
+  /** Smoothed fire nearness 0..1. */
+  n: number;
+  atm: Atmosphere;
+  flags: RenderFlags;
+  caps: TierCaps;
+  /** Content window (integer columns, inclusive) covering the main view and the inset. */
+  c0: number;
+  c1: number;
+  /** Main-view visible range (m) at the strip. */
+  viewL: number;
+  viewR: number;
+  wind: number;
+  /** Rightmost burning x + 1, or null. */
+  frontX: number | null;
+  /** Ridge rows follow the camera height (parallax like the 2D backdrop). */
+  camY: number;
+  camX: number;
+  /** Main camera distance to its target (m), aspect and tan(fov/2). */
+  camDist: number;
+  aspect: number;
+  tanHalf: number;
+  /** Linear-space atmosphere colours (Color objects reused). */
+  colors: FrameColors;
+}
+
+export interface FrameColors {
+  haze: Color;
+  skyHorizon: Color;
+  foliage: Color;
+  trunk: Color;
+  shrub: Color;
+  grass: Color;
+  groundBody: Color;
+  water: Color;
+  layers: [Color, Color, Color, Color];
+}
+
+/** Deterministic 0..1 hash of an integer pair (render-only; never feeds the sim). */
+export function h01(a: number, b: number): number {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/** Half the visible width (m) at world depth z, with margin, for the current main camera. */
+export function halfWidthAt(f: Pick<Frame, 'camDist' | 'aspect' | 'tanHalf'>, z: number, margin = 1.1): number {
+  return (f.camDist + Math.max(0, -z)) * f.tanHalf * f.aspect * margin;
+}

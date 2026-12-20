@@ -386,3 +386,19 @@ input {
   margin-top: var(--sp-2);
   color: var(--c-ink-2);
 }
+
+/* 3D view loading + interrupted notes (over the stage, under dialogs) */
+.view-status {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, var(--safe-b));
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--c-plate-fallback);
+  color: var(--c-ink);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  pointer-events: none;
+}

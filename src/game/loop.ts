@@ -1,7 +1,8 @@
 import { batch } from 'solid-js';
 import { SIM, UI } from '../config';
-import { COPY } from '../copy';
-import type { Renderer, RenderMode } from '../render/Renderer';
+import { COPY, t } from '../copy';
+import type { LoadedRenderer, RendererChoice, RendererOptions } from '../render/createRenderer';
+import type { GameRenderer, QualitySetting, RendererCallbacks, RendererDebugInfo, RendererKind, RenderMode } from '../render/types';
 import type { GameEvent, Snapshot } from '../sim/types';
 import { World } from '../sim/world';
 import type { AppStore, GameActions, HudState } from '../ui/store';
@@ -41,7 +42,19 @@ function randomSeed(): number {
   }
 }
 
-type RendererFactory = (host: HTMLElement) => Promise<Renderer>;
+/** How the controller picks and starts renderers (main.tsx wires the real one; tests pass null). */
+export interface RendererFactory {
+  readonly webgl2: boolean;
+  /** `viewChosen`: the player picked a view this session, so it outranks a `?renderer=` URL override. */
+  choose(view: RendererKind | null, sessionFallback: boolean, viewChosen?: boolean): RendererChoice;
+  load(host: HTMLElement, kind: RendererKind, opts: RendererOptions): Promise<LoadedRenderer>;
+}
+
+const NOTICES_KEY = 'emberrun.notices';
+const LOADING_SHOW_MS = 300;
+const LOADING_SLOW_MS = 4000;
+const LOST_FINAL_MS = 5000;
+const RESTORED_SHOW_MS = 3000;
 
 /** `window.__ember`, installed only with `?debug=1` (visual checks / scripted play). */
 export interface EmberDebugHook {
@@ -49,7 +62,9 @@ export interface EmberDebugHook {
   /** Start a deterministic scripted run (or null to hand control back). Cleared on restart. */
   autopilot(plan: AutopilotPlan | null): void;
   readonly phase: string | null;
-  info(): { zoom: number; inset: number; particles: number; fps: number } | null;
+  info(): (RendererDebugInfo & { fps: number }) | null;
+  /** Start a fresh run (scripted checks: memory stability over restarts). */
+  restart(): void;
 }
 
 declare global {
@@ -69,7 +84,23 @@ export class GameController implements GameActions {
   private readonly input = new InputController();
   private readonly feedback: Feedback;
   private readonly hints: Hints;
-  private renderer: Renderer | null = null;
+  private renderer: GameRenderer | null = null;
+  private loadSeq = 0;
+  private swapPending = false;
+  private sessionFallback = false;
+  private viewChosen = false;
+  private pendingNotice: 'fallback2d' | 'fallbackSlow' | null = null;
+  /** A renderer load is in flight (initial, retry or swap). */
+  private loadingRenderer = false;
+  /** Play was pressed before the renderer was ready: start the run once it is. */
+  private playQueued = false;
+  /** The 3D view failed while rendering: 2D for the rest of this session, whatever the settings or URL say. */
+  private forced2d = false;
+  /** View setting before a slow-device fallback, so a manual quality pick can cancel it. */
+  private slowFallbackPrev: { view: RendererKind | null } | null = null;
+  private contextLosses = 0;
+  private lostTimer: ReturnType<typeof setTimeout> | undefined;
+  private restoredTimer: ReturnType<typeof setTimeout> | undefined;
   private autopilot: Autopilot | null = null;
   private host: HTMLElement | null = null;
   private world: World;
@@ -125,6 +156,9 @@ export class GameController implements GameActions {
       reducedMotion: effectiveReducedMotion(this.settings, osPrefersReducedMotion()),
       reducedFlash: this.settings.reducedFlash,
       debug: url.debug ? '' : null,
+      quality: this.settings.quality,
+      view: this.settings.view,
+      webgl2: createRenderer?.webgl2 ?? true,
     });
     this.input.onModeChange = (m) => set('input', m);
     if (url.debug && typeof window !== 'undefined') this.installDebugHook();
@@ -145,6 +179,9 @@ export class GameController implements GameActions {
       info() {
         const d = self.renderer?.debugInfo;
         return d ? { ...d, fps: self.fps } : null;
+      },
+      restart() {
+        self.restart();
       },
     };
   }
@@ -192,6 +229,8 @@ export class GameController implements GameActions {
     for (const fn of this.cleanup) fn();
     this.renderer?.destroy();
     this.renderer = null;
+    clearTimeout(this.lostTimer);
+    clearTimeout(this.restoredTimer);
   }
 
   attachStage(el: HTMLElement): void {
@@ -199,23 +238,147 @@ export class GameController implements GameActions {
     void this.initRenderer();
   }
 
+  private readonly rendererCallbacks: RendererCallbacks = {
+    onFallbackRequest: () => {
+      // Auto on Low is still too slow: 2D from the next run, told once at its start.
+      this.slowFallbackPrev = { view: this.settings.view };
+      this.sessionFallback = true;
+      this.settings.view = '2d';
+      saveSettings(this.storage, this.settings);
+      this.store[1]('view', '2d');
+      this.swapPending = true;
+      this.queueNotice('fallbackSlow');
+    },
+    onContextLost: () => {
+      const [, set] = this.store;
+      this.autoPause();
+      clearTimeout(this.restoredTimer);
+      clearTimeout(this.lostTimer);
+      // A second loss in one session goes straight to the 2D offer: no loop of retries.
+      if (++this.contextLosses > 1) {
+        set('viewLost', 'final');
+        return;
+      }
+      set('viewLost', 'lost');
+      this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('view.lost.sr') }));
+      clearTimeout(this.lostTimer);
+      this.lostTimer = setTimeout(() => {
+        if (this.store[0].viewLost === 'lost') set('viewLost', 'final');
+      }, LOST_FINAL_MS);
+    },
+    onContextRestored: () => {
+      const [, set] = this.store;
+      clearTimeout(this.lostTimer);
+      if (this.store[0].viewLost === 'final') return;
+      set('viewLost', 'restored');
+      this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('view.restored.sr') }));
+      clearTimeout(this.restoredTimer);
+      this.restoredTimer = setTimeout(() => {
+        if (this.store[0].viewLost === 'restored') set('viewLost', null);
+      }, RESTORED_SHOW_MS);
+    },
+    onTierChange: (tier) => this.store[1]('autoTier', tier),
+  };
+
   private async initRenderer(): Promise<void> {
     if (!this.host || !this.createRenderer) return;
     const [, set] = this.store;
+    const seq = ++this.loadSeq;
+    this.swapPending = false;
+    this.slowFallbackPrev = null;
+    this.loadingRenderer = true;
+    const f = this.createRenderer;
+    const choice: RendererChoice = this.forced2d
+      ? { kind: '2d', notice: null, autoFallback: false }
+      : f.choose(this.settings.view, this.sessionFallback, this.viewChosen);
+    let showT: ReturnType<typeof setTimeout> | undefined;
+    let slowT: ReturnType<typeof setTimeout> | undefined;
+    if (choice.kind === '3d') {
+      showT = setTimeout(() => {
+        if (seq === this.loadSeq) {
+          set('loading', 'loading');
+          this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('loading.view3d.sr') }));
+        }
+      }, LOADING_SHOW_MS);
+      slowT = setTimeout(() => seq === this.loadSeq && set('loading', 'slow'), LOADING_SLOW_MS);
+    }
     try {
-      const r = await this.createRenderer(this.host);
-      if (this.destroyed) {
+      const rm = effectiveReducedMotion(this.settings, this.mql?.matches ?? false);
+      const { renderer: r, notice } = await f.load(this.host, choice.kind, {
+        quality: this.settings.quality,
+        flags: { reducedMotion: rm, reducedFlash: this.settings.reducedFlash },
+        autoFallback: choice.autoFallback,
+        callbacks: this.rendererCallbacks,
+      });
+      if (this.destroyed || seq !== this.loadSeq) {
         r.destroy();
         return;
       }
+      this.loadingRenderer = false;
       this.renderer = r;
+      // The sim was held while no view was up: restart the frame clock so it doesn't catch up.
+      this.lastT = -1;
+      this.acc = 0;
       this.applyFlags();
       r.resetRun(this.world);
-      set('error', null);
+      const wasLoading = this.store[0].loading !== 'none';
+      batch(() => {
+        set('error', null);
+        set('loading', 'none');
+        set('rendererKind', r.kind);
+        set('autoTier', r.debugInfo.tier ?? null);
+      });
+      if (wasLoading) this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('loading.done.sr') }));
+      const why = choice.notice ?? notice;
+      if (why) {
+        if (notice) this.sessionFallback = true;
+        this.queueNotice(why);
+      }
+      if (this.playQueued) {
+        this.playQueued = false;
+        set('playPending', false);
+        this.play();
+      }
     } catch (err) {
       console.error(err);
-      set('error', 'webgl');
+      if (seq === this.loadSeq) {
+        this.loadingRenderer = false;
+        this.playQueued = false;
+        batch(() => {
+          set('playPending', false);
+          set('loading', 'none');
+          set('error', 'webgl');
+        });
+      }
+    } finally {
+      clearTimeout(showT);
+      clearTimeout(slowT);
     }
+  }
+
+  /** Tear down the current renderer and start the one the settings now call for. */
+  private swapRenderer(): void {
+    this.renderer?.destroy();
+    this.renderer = null;
+    this.store[1]('rendererKind', null);
+    void this.initRenderer();
+  }
+
+  /** A fallback notice shows once per install, at the start of the next run. */
+  private queueNotice(kind: 'fallback2d' | 'fallbackSlow'): void {
+    if (this.storage.get(NOTICES_KEY)?.includes(kind)) return;
+    this.pendingNotice = kind;
+  }
+
+  private showPendingNotice(): void {
+    const kind = this.pendingNotice;
+    if (!kind) return;
+    this.pendingNotice = null;
+    const prev = this.storage.get(NOTICES_KEY) ?? '';
+    this.storage.set(NOTICES_KEY, prev ? `${prev},${kind}` : kind);
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (kind === 'fallback2d') this.feedback.notice(t('notice.fallback2d'), t('notice.fallback2d.sr'), now);
+    else this.feedback.notice(t('notice.fallbackSlow'), t('notice.fallbackSlow.sr'), now);
   }
 
   retryRenderer(): void {
@@ -287,6 +450,14 @@ export class GameController implements GameActions {
 
   play(): void {
     const [, set] = this.store;
+    if (this.playQueued) return;
+    if (this.swapPending) this.swapRenderer();
+    if (!this.renderer && this.loadingRenderer) {
+      // Never run the sim with nothing on screen: start as soon as the view is ready.
+      this.playQueued = true;
+      set('playPending', true);
+      return;
+    }
     if (this.world.steps > 0 || this.world.over) {
       this.world = this.newWorld();
       this.autopilot = null;
@@ -300,6 +471,7 @@ export class GameController implements GameActions {
     this.feedback.reset();
     this.hints.clear();
     this.renderer?.resetRun(this.world);
+    this.showPendingNotice();
     this.hud = { ...this.store[0].hud, ...this.readHud(), staminaPulse: 0, scorePop: null };
     batch(() => {
       set('hud', this.hud);
@@ -348,7 +520,9 @@ export class GameController implements GameActions {
     const [, set] = this.store;
     this.world = this.newWorld();
     this.autopilot = null;
-    this.renderer?.resetRun(this.world);
+    // A pending renderer swap applies on reaching the title (a run boundary).
+    if (this.swapPending) this.swapRenderer();
+    else this.renderer?.resetRun(this.world);
     this.input.clear();
     this.feedback.reset();
     this.hints.clear();
@@ -384,6 +558,51 @@ export class GameController implements GameActions {
     this.applyFlags();
   }
 
+  setQuality(q: QualitySetting): void {
+    this.settings.quality = q;
+    const prev = this.slowFallbackPrev;
+    if (q !== 'auto' && prev) {
+      // A manual level pins the 3D view: cancel the not-yet-applied slow-device fallback.
+      this.slowFallbackPrev = null;
+      this.settings.view = prev.view;
+      this.sessionFallback = false;
+      this.swapPending = false;
+      if (this.pendingNotice === 'fallbackSlow') this.pendingNotice = null;
+      this.store[1]('view', prev.view);
+    }
+    this.store[1]('quality', q);
+    this.saveSettingsNow();
+    this.renderer?.setQuality?.(q);
+    const tier = this.renderer?.debugInfo.tier;
+    if (tier) this.store[1]('autoTier', tier);
+  }
+
+  /** The View setting swaps renderers between runs (straight away on the title screen). */
+  setView(v: RendererKind): void {
+    this.settings.view = v;
+    this.viewChosen = true;
+    if (v === '3d') this.sessionFallback = false;
+    this.store[1]('view', v);
+    this.saveSettingsNow();
+    const want = this.createRenderer?.choose(v, this.sessionFallback, true).kind ?? v;
+    this.swapPending = want !== (this.renderer?.kind ?? this.store[0].rendererKind);
+    if (this.swapPending && this.store[0].screen === 'title') this.swapRenderer();
+    else if (this.swapPending) this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('settings.view.next.sr') }));
+  }
+
+  continueIn2d(): void {
+    clearTimeout(this.lostTimer);
+    this.settings.view = '2d';
+    this.viewChosen = true;
+    this.sessionFallback = true;
+    saveSettings(this.storage, this.settings);
+    batch(() => {
+      this.store[1]('view', '2d');
+      this.store[1]('viewLost', null);
+    });
+    this.swapRenderer();
+  }
+
   // ───────────────────────── frame loop ─────────────────────────
 
   private readonly frame = (t: number): void => {
@@ -400,11 +619,16 @@ export class GameController implements GameActions {
 
   /** One animation frame. Public for tests (`t` in ms, like rAF). */
   tick(t: number): void {
-    const dt = this.lastT < 0 ? 0 : Math.min(0.25, (t - this.lastT) / 1000);
+    // Real frame time for frame-rate measurement; the clamp is only for the sim and animation.
+    const frameMs = this.lastT < 0 ? 0 : t - this.lastT;
+    const dt = Math.min(0.25, frameMs / 1000);
     this.lastT = t;
     const [state] = this.store;
     const screen = state.screen;
-    const running = screen === 'playing' && !state.rotate;
+    // Never step the sim while no view is up (a renderer load or swap is in flight): events
+    // like refugeBanked would reach no renderer and the player would be playing blind.
+    const viewReady = this.renderer !== null || !this.createRenderer;
+    const running = screen === 'playing' && !state.rotate && viewReady;
     const w = this.world;
 
     if (running && !w.over) {
@@ -438,7 +662,11 @@ export class GameController implements GameActions {
       else if (screen === 'playing') mode = w.over ? 'over' : 'play';
       else if (screen === 'runOver') mode = 'over';
       const alpha = mode === 'play' ? Math.min(1, this.acc / SIM.DT) : 1;
-      this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? dt : 0);
+      try {
+        this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? dt : 0, frameMs);
+      } catch (err) {
+        if (!this.recoverFromRenderFailure(err)) throw err;
+      }
     }
 
     this.frames++;
@@ -448,6 +676,34 @@ export class GameController implements GameActions {
       this.lastDebugMs = t;
       this.store[1]('debug', this.debugText());
     }
+  }
+
+  /**
+   * A 3D frame threw (e.g. a driver rejects a shader on the first draw): drop the 3D view,
+   * start 2D for the rest of the session and tell the player, instead of the error screen.
+   * The run carries on; the sim is held until the 2D view is up. 2D failures still throw.
+   */
+  private recoverFromRenderFailure(err: unknown): boolean {
+    const r = this.renderer;
+    if (!r || r.kind !== '3d' || !this.createRenderer || this.forced2d) return false;
+    console.warn('The 3D view failed while drawing; switching to the 2D view:', err);
+    this.renderer = null;
+    try {
+      r.destroy();
+    } catch (e) {
+      console.warn(e);
+    }
+    this.forced2d = true;
+    this.sessionFallback = true;
+    this.swapPending = false;
+    this.slowFallbackPrev = null;
+    this.store[1]('rendererKind', null);
+    this.queueNotice('fallback2d');
+    // Mid-run (or paused) the player should hear it now, not at the next run.
+    const screen = this.store[0].screen;
+    if (screen === 'playing' || screen === 'paused') this.showPendingNotice();
+    void this.initRenderer();
+    return true;
   }
 
   private dispatch(events: readonly GameEvent[], nowMs: number): void {

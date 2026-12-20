@@ -7,7 +7,7 @@ import { useDialogKeys } from './dialog';
 
 export interface PauseMenuProps {
   state: AppState;
-  actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash'>;
+  actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView'>;
 }
 
 /** Pause dialog with an in-place Settings view. Esc/P resume; in Settings, Esc goes back. */
@@ -72,6 +72,9 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
               note={props.state.settingsNote}
               onReducedMotion={(v) => props.actions.setReducedMotion(v)}
               onReducedFlash={(v) => props.actions.setReducedFlash(v)}
+              display={props.state}
+              onQuality={(q) => props.actions.setQuality(q)}
+              onView={(v) => props.actions.setView(v)}
               onBack={back}
             />
           }

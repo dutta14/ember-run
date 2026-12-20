@@ -1,10 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
-import { FIRE_FX, LAYER } from '../config';
-import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../sim/fire';
-import { hash01 } from '../sim/rng';
-import type { Terrain } from '../sim/terrain';
+import { FIRE_FX, LAYER } from '../../config';
+import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
+import { hash01 } from '../../sim/rng';
+import type { Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
-import { FIXED, mix, type Atmosphere } from './palette';
+import { FIXED, mix, type Atmosphere } from '../shared/palette';
 
 export interface ViewFlags {
   reducedMotion: boolean;

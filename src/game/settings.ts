@@ -1,3 +1,4 @@
+import type { QualitySetting, RendererKind } from '../render/types';
 import { parseRecord, type SafeStorage } from './storage';
 
 export const SETTINGS_KEY = 'emberrun.settings';
@@ -7,9 +8,15 @@ export interface Settings {
   /** null = follow the OS `prefers-reduced-motion` setting. */
   reducedMotion: boolean | null;
   reducedFlash: boolean;
+  /** 3D graphics level ('auto' adapts to the device). */
+  quality: QualitySetting;
+  /** Chosen view; null = automatic (3D when the device can run it). */
+  view: RendererKind | null;
 }
 
-export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({ v: 1, reducedMotion: null, reducedFlash: false });
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({ v: 1, reducedMotion: null, reducedFlash: false, quality: 'auto', view: null });
+
+const QUALITY_VALUES: readonly QualitySetting[] = ['auto', 'high', 'medium', 'low'];
 
 /** Load settings; corrupt or unknown-version data falls back to defaults with a field-wise merge. */
 export function loadSettings(storage: SafeStorage): Settings {
@@ -18,6 +25,9 @@ export function loadSettings(storage: SafeStorage): Settings {
   if (!rec) return out;
   if (typeof rec.reducedMotion === 'boolean' || rec.reducedMotion === null) out.reducedMotion = rec.reducedMotion;
   if (typeof rec.reducedFlash === 'boolean') out.reducedFlash = rec.reducedFlash;
+  const q = QUALITY_VALUES.find((v) => v === rec.quality);
+  if (q) out.quality = q;
+  if (rec.view === '3d' || rec.view === '2d') out.view = rec.view;
   return out;
 }
 

@@ -9,7 +9,7 @@ import { useDialogKeys } from './dialog';
 
 export interface TitleScreenProps {
   state: AppState;
-  actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash'>;
+  actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView'>;
 }
 
 /** Title over the live idle scene: Play, Settings, how-to, objectives, best, controls. */
@@ -37,8 +37,14 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
           </h1>
           <p class="title-tagline">{t('title.tagline')}</p>
           <div class="title-actions">
-            <button ref={playBtn} type="button" class="btn btn--primary title-play" onClick={() => props.actions.play()}>
-              {t('title.play')}
+            <button
+              ref={playBtn}
+              type="button"
+              class="btn btn--primary title-play"
+              aria-busy={props.state.playPending ? 'true' : undefined}
+              onClick={() => props.actions.play()}
+            >
+              {props.state.playPending ? t('loading.view3d') : t('title.play')}
             </button>
             <button
               ref={settingsBtn}
@@ -127,6 +133,9 @@ function TitleSettingsDialog(props: {
           note={props.state.settingsNote}
           onReducedMotion={(v) => props.actions.setReducedMotion(v)}
           onReducedFlash={(v) => props.actions.setReducedFlash(v)}
+          display={props.state}
+          onQuality={(q) => props.actions.setQuality(q)}
+          onView={(v) => props.actions.setView(v)}
           onBack={() => props.onClose()}
         />
       </div>

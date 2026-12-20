@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
-import { fbm1D } from '../sim/noise';
-import { hash01 } from '../sim/rng';
+import { fbm1D } from '../../sim/noise';
+import { hash01 } from '../../sim/rng';
 
 /** Layer-space tile width in base pixels (720-px-tall viewport). */
 const TILE = 2048;

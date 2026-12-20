@@ -11,6 +11,8 @@ function renderTitle(overrides: Partial<AppState> = {}) {
     openTitleSettings: vi.fn((open: boolean) => setState('titleSettingsOpen', open)),
     setReducedMotion: vi.fn(),
     setReducedFlash: vi.fn(),
+    setQuality: vi.fn(),
+    setView: vi.fn(),
   };
   render(() => <TitleScreen state={state} actions={actions} />);
   return { state, setState, actions };
@@ -89,5 +91,27 @@ describe('TitleScreen', () => {
     const { actions } = renderTitle({ titleSettingsOpen: true });
     fireEvent.click(screen.getByRole('checkbox', { name: t('settings.reducedFlash') }));
     expect(actions.setReducedFlash).toHaveBeenCalledWith(true);
+  });
+  it('saves a graphics quality chosen from the settings dialog', () => {
+    const { actions } = renderTitle({ titleSettingsOpen: true, webgl2: true, rendererKind: '3d' });
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(`^${t('settings.graphics.low')}`) }));
+    expect(actions.setQuality).toHaveBeenCalledWith('low');
+  });
+
+  it('switches to the 2D view from the settings dialog', () => {
+    const { actions } = renderTitle({ titleSettingsOpen: true, webgl2: true, rendererKind: '3d' });
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(`^${t('settings.view.2d')}`) }));
+    expect(actions.setView).toHaveBeenCalledWith('2d');
+  });
+
+  it('disables the 3D view and explains why when the device has no WebGL2', () => {
+    renderTitle({ titleSettingsOpen: true, webgl2: false, rendererKind: '2d' });
+    expect(screen.getByRole('radio', { name: new RegExp(`^${t('settings.view.3d')}`) })).toBeDisabled();
+    expect(screen.getByText(t('settings.view.3dUnavailable'))).toBeInTheDocument();
+  });
+
+  it('marks graphics levels aria-disabled while playing in the 2D view', () => {
+    renderTitle({ titleSettingsOpen: true, webgl2: true, rendererKind: '2d' });
+    expect(screen.getByRole('radio', { name: new RegExp(`^${t('settings.graphics.high')}`) })).toHaveAttribute('aria-disabled', 'true');
   });
 });
