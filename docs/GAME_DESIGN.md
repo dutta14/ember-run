@@ -111,9 +111,9 @@ Every feature has to serve at least one of these.
 | Character | Playstyle |
 | --- | --- |
 | Fox | Balanced |
-| Badger | Slow, but digs firebreaks instead of burning them |
-| Crow | Glides and drops embers from the air; can't lead deer |
-| Hare | The fastest, but only one animal can follow it |
+| Badger | Slow, but digs firebreaks instead of burning them (M6.2) |
+| Crow | Glides and drops embers from the air; can't lead deer (M6) |
+| Hare | The fastest, but only one animal can follow it (M6) |
 
 ### 3.8 World
 - **Biomes**, changing every ~1.5 km:
@@ -314,7 +314,8 @@ Every milestone ends playable and documented. Its requirements, product and desi
 | **M3.7** | Visual fidelity II | The M3.5 items deferred to keep it shippable: a colour grade blending from calm to fire, vignette, god rays, High-tier shadow maps and Medium/Low blob shadows, ground props (rocks, logs, stumps), a detailed near ground, volumetric-looking smoke in fire moods, and less tiering in mid-distance spruces | Closes the gap to the owner's reference photos |
 | **M4** | Depth | Owlet and deer, rock-clearing refuges, wind changes with warnings, smoke that limits visibility | At least 2 different strategies show up in playtests |
 | **M5** | World | Four biomes, day/night, weather and rain relief | A 10-minute run feels varied |
-| **M6** | Progression | Levels 1–10 of goals, unlocking the Badger and Crow, the hedgehog as an unlockable follower, an end-of-run summary | Players come back for goals |
+| **M6** | Progression | Levels 1–10 of goals; unlockable characters **Crow** (glides, drops embers from the air; can't lead deer) and **Hare** (fastest, only one follower); the **hedgehog** as an unlockable follower; an end-of-run summary | Players come back for goals |
+| **M6.2** | Badger | The **Badger** as an unlockable character: slow, but **digs** firebreaks instead of burning them. A new dig mechanic (dug soil strips that stop ground and shrub fire with no flames or embers needed), with its own animation, sound, readability cues and balance against ember backburns. Split out of M6 because it adds a new core mechanic | The badger's digging gives a viable alternative strategy to backburning in playtests |
 | **M7** | Atmosphere | Adaptive music (layers that react to the fire, built on the M3.5 music bed), Zen mode, final art pass | It feels like a finished game |
 | **M8** | Ship | Installable web app, offline play, GitHub Pages, phone performance at 60 fps, a share card for your score | Public link |
 | **M9** | Portfolio launch | Take Ember Run public as a portfolio case study in directing an AI engineering team (D9). **Team builds:** a first-minute onboarding pass, fixing whatever cold playtesters get stuck on; a README for visitors (play link, 20 s GIF, "how this was built", one well-chosen decision log; dev setup below); an evidence table tagging every decision in M1–M8 as owner, agent, review or QA, and counting bugs by who found them; draft portfolio case-study content for dutta14.github.io in a "Lab" slot, not "What I've Shipped". **Owner does:** the pending playtests (M2–M8); recruit 3 cold playtesters and watch their first minute; approve the case-study framing; write essay #1, "What I actually did while the agents wrote the code" (with the anindya-writer workflow), then the LinkedIn teaser; decide on essays #2–3 and a talk | A public link where a first-time player banks a refuge within 60 s; the case study is live on the portfolio; essay #1 is published |
@@ -358,3 +359,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - **Owner** approved three proposed weathers for M5: heat wave, morning mist and smoke inversion (§3).
   - **Owner** reviewed the follower designs. Proposed details for the owlet, deer and hedgehog went into §3.4; the hedgehog stays unscheduled.
   - **Owner:** the hedgehog goes in M6 as an unlockable follower.
+  - **Owner:** the Hare goes in M6, and the Badger and its digging mechanic split out into **M6.2**.
