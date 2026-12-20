@@ -160,6 +160,32 @@ Whatever the art style, these principles fix it:
 - **Refuge picture-in-picture.** When a refuge holding your rabbits is off screen, a labelled inset (bottom left) renders it live: the huddle, the fire arriving at the burnt gap, then the banked or failed payoff. It hides about 2.5 s after the refuge resolves, and moves clear of the touch controls on phones.
 - **Reusable logic.** The framing and inset logic is pure and renderer-agnostic, in `src/render/shared/framing.ts`, so the Three.js renderer can reuse it.
 
+### 4.1b Playtest of the 3D build (owner, 2026-12-19)
+
+> *"The part where the ember is burning something and turning into ash is not understandable, because there is no ash, and we don't see the fire stopping."*
+> *"What am I saving in this, vs who goes downstream?"*
+
+**Diagnosis.** The core strategy, backburning, is invisible from start to finish:
+1. **Drop.** Dropping an ember starts a few small flames. Nothing tells you that you started a controlled burn, or which way it will spread.
+2. **Gap.** Burnt ground barely changes colour. There's no ash, stubble or smoke, so a fuel-free gap doesn't look different from forest.
+3. **Stop.** The main fire runs out of fuel at the gap, usually off screen and with no moment marking it. The payoff ("your gap stopped the fire") is never shown.
+4. **Goal.** What you're saving (rabbits) and where they are (waiting in the water) isn't clear. "Sheltering until the fire passes" looks like nothing is happening.
+
+**Principle: every step of a backburn has to be readable without the HUD.**
+- **Backburn flames look different.** They're low and creeping, with a cooler orange tint, and a short arrow-like flicker shows which way they spread. They're never confused with the wildfire.
+- **Burnt ground looks safe.**
+  - Grey-white ash, with black stubble where the grass was and smouldering wisps for a few seconds after.
+  - Shrubs are reduced to charred stumps.
+  - The burnt strip's edges are marked clearly, so you can see the width of the gap.
+- **A firebreak is labelled the first time.** A small world-space marker ("Firebreak") appears over the burnt gap once it's wide enough to stop the fire.
+- **The fire visibly stops.**
+  - When the front reaches burnt ground, its flames gutter and drop, sparks fizzle, and the smoke turns from dark to pale.
+  - A one-time callout says "The fire stopped at your firebreak".
+  - The camera or inset makes sure this moment is on screen.
+- **Rabbits' fate: open question D6** (§7). Either they stay huddled in the water (today), or after sheltering they escape **downstream**, toward the camera along the stream, away from the fire. In that version the backburn keeps their escape route open.
+
+Tracked in M3 (Feel); see `docs/milestones/m3/`.
+
 ### 4.2 Visual direction: 2.5D with Three.js (D1, decided 2026-12-19)
 
 We compared three options:
@@ -277,6 +303,7 @@ Every milestone ends playable and documented. Its requirements, product and desi
 | D3 | Do saved animals appear later in the run (e.g. cheering at the next refuge)? | Yes in M6. It's an emotional payoff |
 | D4 | Is a run endless or a fixed length per biome? | Endless (decided) |
 | D5 | Monetization | None. It's a portfolio piece |
+| D6 | After sheltering, do rabbits stay huddled in the stream, or escape downstream toward the camera? | Open. The owner asked "who goes downstream?" (§4.1b). Recommendation: escape downstream, as a visible payoff that the backburn protects |
 
 ## 8. Decision log
 
@@ -288,3 +315,4 @@ Every milestone ends playable and documented. Its requirements, product and desi
   - Playtest: the visuals don't sell the story, so M1.5 was added.
   - **D1 decided: 2.5D with Three.js.** Same rules, new renderer; the PixiJS renderer stays as the fallback. The 2.5D renderer becomes M2, and later milestones move down one.
   - **M2 built:** the 2.5D Three.js renderer is the default and PixiJS 2D is the fallback. Calm running reads cool teal and green, and amber takes over only within about 30 m of the fire (a steeper curve than in 2D). The human playtest is still pending.
+  - **Playtest of the 3D build:** backburning is unreadable (no visible ash, the fire never visibly stops) and it's unclear what you're saving. The readability fixes were added to M3 (§4.1b), and D6 was opened.
