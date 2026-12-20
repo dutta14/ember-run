@@ -116,7 +116,6 @@ export const FOX = {
   BRAKE: 16,
   AIR_CONTROL: 0.35,
   UPHILL_SLOW: 0.35,
-  DOWNHILL_FAST: 0.3,
   MAX_SLOPE: 0.5,
   JUMP_VY: 9,
   GRAVITY: 30,
@@ -124,7 +123,6 @@ export const FOX = {
   JUMP_HOLD_GRAVITY: 0.4,
   COYOTE: 0.1,
   JUMP_BUFFER: 0.1,
-  DASH_BOOST: 6,
   DASH_TIME: 0.35,
   DASH_COST: 0.3,
   STAMINA_REGEN: 0.15,
@@ -143,6 +141,67 @@ export const FOX = {
   HEAT_WARN: 0.75,
   /** Water surface tolerance for "in the water". */
   WADE_TOLERANCE: 0.15,
+} as const;
+
+/** Movement tuning that changed in M3 (design spec A.3). `?feel=0` swaps in `MOVE_M2`. */
+export interface MoveTuning {
+  DOWNHILL_FAST: number;
+  DASH_BOOST: number;
+  /** Multiplier on vy when the jump button is released while still rising (1 = no cut). */
+  JUMP_CUT: number;
+  /** Below this |vy| while airborne, gravity × APEX_HANG_GRAVITY. */
+  APEX_HANG_VY: number;
+  APEX_HANG_GRAVITY: number;
+  /** Gravity multiplier while falling (vy < 0). */
+  FALL_GRAVITY: number;
+  MAX_FALL: number;
+  /** Grounded, not braking, faster than the target: slow down at this rate. */
+  COAST_DECEL: number;
+  /** Impact speed (m/s, along the ground normal) where the landing dip starts. */
+  LAND_HARD: number;
+  LAND_DIP_MAX: number;
+  /** Clean landing onto a downslope (slope ≤ −0.1, impact < 6): +vx. */
+  LAND_SLOPE_BOOST: number;
+  MAX_SPEED: number;
+}
+
+export const MOVE: MoveTuning = {
+  DOWNHILL_FAST: 0.4,
+  DASH_BOOST: 5,
+  JUMP_CUT: 0.6,
+  APEX_HANG_VY: 1.5,
+  APEX_HANG_GRAVITY: 0.7,
+  FALL_GRAVITY: 1.25,
+  MAX_FALL: 20,
+  COAST_DECEL: 4,
+  LAND_HARD: 12,
+  LAND_DIP_MAX: 1.5,
+  LAND_SLOPE_BOOST: 1,
+  MAX_SPEED: 16,
+};
+
+/** M2 movement (the `?feel=0` A/B arm): identical to the pre-M3 `moveFox`. */
+export const MOVE_M2: MoveTuning = {
+  DOWNHILL_FAST: 0.3,
+  DASH_BOOST: 6,
+  JUMP_CUT: 1,
+  APEX_HANG_VY: 0,
+  APEX_HANG_GRAVITY: 1,
+  FALL_GRAVITY: 1,
+  MAX_FALL: Infinity,
+  COAST_DECEL: 10,
+  LAND_HARD: Infinity,
+  LAND_DIP_MAX: 0,
+  LAND_SLOPE_BOOST: 0,
+  MAX_SPEED: Infinity,
+};
+
+/** Landing classification shared by the sim (clean landing) and feel cues. */
+export const LANDING = {
+  CLEAN_SLOPE: -0.1,
+  CLEAN_MAX_IMPACT: 6,
+  DIP_MIN_SLOPE: -0.08,
+  DIP_RANGE: 4,
 } as const;
 
 export const EMBER = {
@@ -172,6 +231,9 @@ export const FOLLOWER = {
   SCARE_RADIUS: 4,
   SCARE_TIME: 0.6,
   SPAWN_HINT_RADIUS: 15,
+  /** D6: after a refuge banks, its rabbits huddle this long, then swim downstream (toward the camera) and leave. */
+  ESCAPE_DELAY: 0.8,
+  ESCAPE_S: 3.5,
 } as const;
 
 export const REFUGE = {
@@ -381,4 +443,85 @@ export const UI = {
   RUN_OVER_DELAY_MS: 600,
   RUN_OVER_LOCKOUT_MS: 600,
   DASH_HINT_DELAY_S: 4,
+} as const;
+
+/** Feel cues + render juice (M3; design spec B, PM §3.2–3.3). */
+export const FEEL = {
+  /** Landing tiers by impact (m/s): soft < 7, medium 7–11, hard ≥ 11 (visual/audio, separate from the sim dip). */
+  LAND_MEDIUM: 7,
+  LAND_HARD: 11,
+  /** Landing intensity i = clamp((impact − I0) / RANGE): hop ≈ 0.33, leap ≈ 0.85. */
+  LAND_I0: 6,
+  LAND_I_RANGE: 9,
+  SPEED_MIN: 10,
+  SPEED_MAX: 13,
+  /** Speed lines hysteresis (m/s) and arming delay (s). */
+  LINES_ON: 10.5,
+  LINES_OFF: 10,
+  LINES_ARM_S: 0.15,
+  NEAR_MISS_CLEARANCE: 2,
+  NEAR_MISS_INTENSITY: 0.2,
+  NEAR_MISS_COOLDOWN: 1.5,
+  /** Heat-critical latch (HUD pulse + heartbeat). */
+  HEAT_ON: 0.75,
+  HEAT_OFF: 0.7,
+  /** Camera kicks (3D metres; 2D converts with ppm). */
+  KICK_LAND_PX: 5,
+  KICK_LAND_MIN_I: 0.35,
+  KICK_DASH_M: 0.35,
+  FOV_DASH_DEG: 1.2,
+  FOV_SPEED_DEG: 1.5,
+  /** Near-miss vignette peak alpha (normal / reduced flash). */
+  VIGNETTE_PEAK: 0.22,
+  VIGNETTE_PEAK_RF: 0.12,
+  /** §4.1b: cleared columns (burnt ground+shrub, or water) that stop ground fire (matches FIRE.FALLOFF reach). */
+  GAP_MIN: 3,
+  /** The wild front must sit still at a gap this long before it counts as "stopped". */
+  STALL_HOLD_S: 1.2,
+} as const;
+
+/** Haptic patterns (ms) and gate (design spec C; PM §3.4). */
+export const HAPTICS = {
+  LAND_HARD: [14],
+  DASH: [8, 30, 12],
+  EMBER: [6, 40, 6],
+  BANKED: [10, 100, 10, 100, 10, 100, 24],
+  RUN_OVER: [20, 140, 40],
+  SAMPLE: [10],
+  MIN_GAP_MS: 150,
+} as const;
+
+/** Procedural audio (design spec D/E). Levels in dBFS unless noted. */
+export const AUDIO = {
+  MAX_VOICES: 24,
+  MAX_STARTS_PER_FRAME: 8,
+  SAME_ID_MS: 50,
+  STEAL_FADE_S: 0.02,
+  /** Gain ramps (setTargetAtTime τ). */
+  SLIDER_TAU: 0.03,
+  MUTE_FADE_S: 0.12,
+  UNMUTE_FADE_S: 0.25,
+  PAUSE_FADE_S: 0.15,
+  RESUME_FADE_S: 0.3,
+  /** Suspend the context after this long paused (s). */
+  PAUSE_SUSPEND_S: 30,
+  RUN_OVER_FADE_S: 2.4,
+  QUIT_FADE_S: 0.3,
+  BED_TAU: 0.15,
+  /** Bus trims (dB). */
+  UI_TRIM: -6,
+  AMB_TRIM: -4,
+  LIMIT_THRESHOLD: -3,
+  LIMIT_RATIO: 20,
+  /** Footsteps are gait-phase driven; minimum speed for a step. */
+  STEP_MIN_V: 0.5,
+  WATER_NEAR_M: 40,
+  FIRE_SILENT_M: 80,
+  PAN_MAX: 0.7,
+  /** Default slider values 0..100. */
+  VOL_MASTER: 80,
+  VOL_EFFECTS: 80,
+  VOL_AMBIENCE: 60,
+  /** Debug: master analyser window (s). */
+  METER_S: 0.3,
 } as const;

@@ -28,6 +28,7 @@ export function Hud(props: HudProps): JSX.Element {
   const staminaLow = (): boolean => hud().stamina < FOX.DASH_COST;
   const emberFading = (): boolean => hud().emberLife <= EMBER.FADING_AT;
   const gap = (): number => Math.max(0, Math.round(hud().fireGap));
+  const closing = (): boolean => !hud().fireHeld && gap() < FIRE_NEAR_GAP;
   const windN = (): number => Math.round(hud().wind * 10) / 10;
   const windChevrons = (): number => (hud().wind < 2.5 ? 1 : hud().wind < 4.5 ? 2 : 3);
 
@@ -120,6 +121,7 @@ export function Hud(props: HudProps): JSX.Element {
           type="button"
           class="hud-pause"
           aria-label={t('hud.pause')}
+          data-sound="own"
           onClick={() => props.actions.pause()}
         >
           <Icon name="pause" size={20} />
@@ -166,17 +168,17 @@ export function Hud(props: HudProps): JSX.Element {
         <div
           class="hud-fire"
           role="img"
-          aria-label={t('hud.fireGap.sr', { n: gap() })}
-          data-near={gap() < FIRE_NEAR_GAP}
+          aria-label={t(hud().fireHeld ? 'hud.fireGapHeld.sr' : 'hud.fireGap.sr', { n: gap() })}
+          data-near={closing()}
         >
-          <Show when={gap() < FIRE_NEAR_GAP}>
+          <Show when={closing()}>
             <span class="hud-fire-chevrons" aria-hidden="true">
               <Icon name="chevronLeft" size={14} />
               <Icon name="chevronLeft" size={14} />
             </span>
           </Show>
           <Icon name="flame" size={16} />
-          <span aria-hidden="true">{t('hud.fireGap', { n: gap() })}</span>
+          <span aria-hidden="true">{t(hud().fireHeld ? 'hud.fireGapHeld' : 'hud.fireGap', { n: gap() })}</span>
         </div>
       </Show>
 

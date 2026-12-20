@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SIM } from '../config';
+import { AUDIO, SIM } from '../config';
+import { FakeAudioContext } from '../audio/fakeAudio';
 import { RIGHT, press } from '../sim/testHelpers';
 import { createAppStore, type AppStore } from '../ui/store';
 import { GameController, parseUrlOptions, type UrlOptions } from './loop';
@@ -83,6 +84,42 @@ describe('GameController', () => {
     game.start();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     expect(store[0].screen).toBe('title');
+    game.destroy();
+  });
+
+  it('times the paused audio suspend in real seconds on a 144 Hz display', () => {
+    const fakes: FakeAudioContext[] = [];
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        constructor() {
+          const f = new FakeAudioContext();
+          fakes.push(f);
+          return f.asContext();
+        }
+      },
+    );
+    const { game } = controller();
+    game.start();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+    const ctx = fakes[0];
+    if (!ctx) throw new Error('no audio context');
+    game.play();
+    game.pause();
+    const hz = 144;
+    const tick = (from: number, seconds: number): number => {
+      let t = from;
+      for (let i = 0; i < seconds * hz; i++) {
+        t += 1000 / hz;
+        ctx.currentTime += 1 / hz;
+        game.tick(t);
+      }
+      return t;
+    };
+    const t = tick(0, AUDIO.PAUSE_SUSPEND_S - 2);
+    expect(ctx.state).toBe('running');
+    tick(t, 3);
+    expect(ctx.state).toBe('suspended');
     game.destroy();
   });
 

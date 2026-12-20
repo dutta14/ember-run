@@ -60,6 +60,22 @@ export function h01(a: number, b: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** Where a point at world (x, z) lands on the z = 0 strip as seen from the main camera (m). */
+export function stripX(f: Pick<Frame, 'camX' | 'camDist'>, x: number, z: number): number {
+  return f.camX + ((x - f.camX) * f.camDist) / Math.max(1, f.camDist - z);
+}
+
+/** Foreground trunks never cover the fox: full width beyond CLEAR + RAMP (m on the strip), thinning to 0 inside CLEAR. */
+export const FG_FOX_CLEAR = 7;
+export const FG_FOX_RAMP = 6;
+export function fgTrunkScale(sx: number, foxX: number): number {
+  const d = Math.abs(sx - foxX) - FG_FOX_CLEAR;
+  if (d <= 0) return 0;
+  if (d >= FG_FOX_RAMP) return 1;
+  const k = d / FG_FOX_RAMP;
+  return k * k * (3 - 2 * k);
+}
+
 /** Half the visible width (m) at world depth z, with margin, for the current main camera. */
 export function halfWidthAt(f: Pick<Frame, 'camDist' | 'aspect' | 'tanHalf'>, z: number, margin = 1.1): number {
   return (f.camDist + Math.max(0, -z)) * f.tanHalf * f.aspect * margin;

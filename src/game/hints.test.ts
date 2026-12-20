@@ -15,6 +15,7 @@ const ctx = (patch: Partial<HintContext> = {}): HintContext => ({
   refugeAhead: null,
   sheltering: false,
   followerInDanger: false,
+  bankedThisRun: false,
   ...patch,
 });
 
@@ -41,5 +42,10 @@ describe('Hints', () => {
     const h = new Hints(new Set(), () => {});
     h.update(ctx(), 0);
     expect(h.update(ctx(), 10_000)).toBeNull();
+  });
+
+  it("says the fire won't stop once a refuge has banked and the fox has moved on", () => {
+    const h = new Hints(new Set(['jump']), () => {});
+    expect(h.update(ctx({ bankedThisRun: true, runTime: 0.1 }), 0)?.text).toBe(t('hint.fireEndless'));
   });
 });

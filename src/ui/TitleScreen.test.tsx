@@ -13,6 +13,10 @@ function renderTitle(overrides: Partial<AppState> = {}) {
     setReducedFlash: vi.fn(),
     setQuality: vi.fn(),
     setView: vi.fn(),
+    setSound: vi.fn(),
+    setVolume: vi.fn(),
+    volumeTick: vi.fn(),
+    setVibration: vi.fn(),
   };
   render(() => <TitleScreen state={state} actions={actions} />);
   return { state, setState, actions };

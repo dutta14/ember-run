@@ -1,3 +1,4 @@
+import type { FeelCue } from '../game/feel';
 import type { GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
 
@@ -56,6 +57,10 @@ export interface GameRenderer {
   render(world: World, mode: RenderMode, alpha: number, dt: number, frameMs?: number): void;
   resetRun(world: World): void;
   onEvent(e: GameEvent, world: World): void;
+  /** M3 feel cue (juice, §4.1b firebreak beats, D6/D7). Optional: renderers draw what they support. */
+  cue?(c: FeelCue): void;
+  /** M3 continuous feel levels for this frame (speed 0..1 drives speed lines). Not called with `?feel=0`. */
+  feelLevels?(speed: number): void;
   setFlags(f: RenderFlags): void;
   setTouchLayout(touch: boolean): void;
   setQuality?(q: QualitySetting): void;

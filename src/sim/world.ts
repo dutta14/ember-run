@@ -1,8 +1,8 @@
-import { FIRE, LEVEL_1_OBJECTIVES, REFUGE, SIM, WORLD, type ObjectiveId } from '../config';
+import { FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, REFUGE, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
 import { createEmbers, emberSource, stepEmbers, type EmberState } from './embers';
 import { FireGrid } from './fire';
-import { createFollowers, commitLine, resolveSheltered, stepFollowers, type FollowerState } from './followers';
+import { createFollowers, commitLine, resolveSheltered, stepEscapes, stepFollowers, type FollowerState } from './followers';
 import { createFox, exposeFox, moveFox, type FoxState } from './fox';
 import { acceptsCommits, createRefuge, refugeCenter, refugeDanger, stepRefuge, type Refuge } from './refuges';
 import { createRng, RUNTIME_SEED_SALT, type Rng } from './rng';
@@ -14,6 +14,8 @@ export interface WorldOptions {
   seed: number;
   /** Objectives already completed in earlier runs (never re-announced). */
   completedObjectives?: readonly ObjectiveId[];
+  /** M3 movement tuning (default on). `false` = M2 movement, for the `?feel=0` A/B arm. */
+  feel?: boolean;
 }
 
 /** Owns the whole simulation. `step` is deterministic for a given seed and input sequence. */
@@ -31,6 +33,7 @@ export class World {
   time = 0;
   steps = 0;
   over: RunStats | null = null;
+  readonly move: MoveTuning;
 
   private events: GameEvent[] = [];
   private spare: GameEvent[] = [];
@@ -47,6 +50,7 @@ export class World {
     this.followers = createFollowers();
     this.score = createScore();
     this.completed = new Set(opts.completedObjectives ?? []);
+    this.move = opts.feel === false ? MOVE_M2 : MOVE;
     this.syncRefuges();
     for (let c = WORLD.START_FIRE_FROM; c <= WORLD.START_FIRE_TO; c++) {
       this.fire.ignite(c, 0);
@@ -74,6 +78,10 @@ export class World {
   private refugeSpan = (id: number): { x0: number; x1: number; waterY: number } | null => {
     const r = this.refuges[id];
     return r ? r.def : null;
+  };
+
+  private onEscape = (refugeId: number, n: number): void => {
+    this.events.push({ type: 'rabbitsEscaping', refugeId, n, protected: this.refuges[refugeId]?.protected ?? false });
   };
 
   private onArrive = (refugeId: number): void => {
@@ -114,7 +122,7 @@ export class World {
     this.fire.sync();
     this.syncRefuges();
 
-    moveFox(fox, input, this.terrain, dt, this.events);
+    moveFox(fox, input, this.terrain, dt, this.events, this.move);
     this.score.distance = distanceFrom(fox.maxX, WORLD.FOX_START_X);
     updatePressure(this.director, this.score.distance);
     const wind = this.director.wind;
@@ -155,6 +163,8 @@ export class World {
         this.events.push({ type: 'refugeBanked', refugeId: r.def.id, n, protected: r.protected, points });
       }
     }
+
+    stepEscapes(this.followers, this.time, this.onEscape);
 
     stepDirector(this.director, {
       foxX: fox.x,

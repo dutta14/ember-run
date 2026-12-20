@@ -1,0 +1,245 @@
+import { AUDIO, DIRECTOR, EMBER } from '../config';
+import type { FeelCue, Surface } from '../game/feel';
+import type { SoundId, SoundParams } from './soundBank';
+import { clamp01, dbToGain, smoothstep } from './synth';
+
+/**
+ * PURE audio scene mapping (design spec D.3/D.4, PM §3.7): world facts → bed levels,
+ * pans, footstep triggers and which stinger a feel cue plays. Fully unit-tested.
+ */
+
+export interface SceneInput {
+  foxX: number;
+  foxVx: number;
+  grounded: boolean;
+  inWater: boolean;
+  surface: Surface;
+  /** Metres between the fox and the fire front (positive = fire behind). */
+  fireGap: number;
+  /** Fox heat exposure 0..1 (fire right next to the fox). */
+  exposure: number;
+  wind: number;
+  /** Nearest refuge stream centre (m), or null. */
+  waterX: number | null;
+  carrying: boolean;
+  emberLife: number;
+  heatHigh: boolean;
+  heat: number;
+  /** 0..1 speed level (feel). */
+  speed: number;
+}
+
+export interface AudioScene {
+  /** Fire nearness 0..1. */
+  n: number;
+  roar: number;
+  roarCutoff: number;
+  firePan: number;
+  crackleSparse: number;
+  crackleDense: number;
+  crackleCutoff: number;
+  wind: number;
+  windCenter: number;
+  whistle: number;
+  water: number;
+  waterPan: number;
+  waterCutoff: number;
+  carried: number;
+  carriedCutoff: number;
+  /** Heartbeat beats per minute (0 = off). */
+  heartbeat: number;
+  /** Ambience lowpass (heat "tunnel"). */
+  tunnel: number;
+}
+
+export function createScene(): AudioScene {
+  return { n: 0, roar: 0, roarCutoff: 180, firePan: -0.75, crackleSparse: 0, crackleDense: 0, crackleCutoff: 2200, wind: 0, windCenter: 320, whistle: 0, water: 0, waterPan: 0, waterCutoff: 3500, carried: 0, carriedCutoff: 2400, heartbeat: 0, tunnel: 18000 };
+}
+
+/** Fire nearness: 1 at the fox, 0 at ≥ AUDIO.FIRE_SILENT_M (also lifted by direct exposure). */
+export function fireNearness(gap: number, exposure: number): number {
+  const d = clamp01(Math.max(0, gap) / AUDIO.FIRE_SILENT_M);
+  return Math.max(clamp01(exposure), (1 - d) * (1 - d));
+}
+
+/** Screen x (0..1) of a world x given the fox at FOX_SX and a ~VIEW_M visible width. */
+export function screenX(x: number, foxX: number): number {
+  return SCENE.FOX_SX + (x - foxX) / SCENE.VIEW_M;
+}
+
+/** World pan: never hard-panned (headphone comfort). */
+export function worldPan(x: number, foxX: number): number {
+  return Math.max(-1, Math.min(1, 2 * screenX(x, foxX) - 1)) * AUDIO.PAN_MAX;
+}
+
+export const foxPan = (): number => 0.5 * (2 * SCENE.FOX_SX - 1);
+
+export const SCENE = {
+  FOX_SX: 0.35,
+  VIEW_M: 36,
+} as const;
+
+export function updateScene(i: SceneInput, s: AudioScene): AudioScene {
+  const n = fireNearness(i.fireGap, i.exposure);
+  s.n = n;
+  s.roar = n < 0.05 ? 0 : dbToGain(-46 + 30 * Math.pow(n, 1.3));
+  s.roarCutoff = 180 + 420 * n;
+  s.firePan = -0.75 + 0.55 * n;
+  const crackle = n < 0.1 ? 0 : dbToGain(-44 + 26 * n);
+  s.crackleSparse = crackle * (1 - smoothstep(0.4, 0.8, n));
+  s.crackleDense = crackle * smoothstep(0.3, 0.9, n);
+  s.crackleCutoff = 2200 + 3800 * n;
+
+  const v = Math.abs(i.foxVx);
+  s.wind = dbToGain(-40 + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10));
+  s.windCenter = 320 + 55 * v;
+  s.whistle = i.speed > 0 ? dbToGain(-48 + 14 * i.speed) : 0;
+
+  if (i.waterX === null) {
+    s.water = 0;
+    s.waterPan = 0;
+  } else {
+    const d = Math.abs(i.foxX - i.waterX);
+    const k = 1 - smoothstep(3, AUDIO.WATER_NEAR_M, d);
+    s.water = dbToGain(-20 + (i.inWater ? 3 : 0)) * k * k;
+    s.waterPan = worldPan(i.waterX, i.foxX);
+  }
+  s.waterCutoff = i.inWater ? 2200 : 3500;
+
+  if (i.carrying) {
+    const fading = i.emberLife <= EMBER.FADING_AT;
+    const f = fading ? clamp01(i.emberLife / EMBER.FADING_AT) : 1;
+    s.carried = dbToGain(fading ? -44 + 6 * f : -38);
+    s.carriedCutoff = 1600 + 800 * f;
+  } else {
+    s.carried = 0;
+    s.carriedCutoff = 2400;
+  }
+
+  s.heartbeat = i.heatHigh ? 70 + 30 * clamp01((i.heat - 0.85) / 0.15) : 0;
+  s.tunnel = i.heatHigh ? 2500 : 18000;
+  return s;
+}
+
+/** Gait-phase footsteps (D.4): two triggers per gait cycle (back pair at 0.10, front pair at 0.60). */
+export class Footsteps {
+  phase = 0;
+
+  reset(): void {
+    this.phase = 0;
+  }
+
+  /** Returns 0 (none), 1 (back pair) or 2 (front pair) for this frame. */
+  update(vx: number, grounded: boolean, dt: number): 0 | 1 | 2 {
+    const v = Math.abs(vx);
+    if (!grounded || v < AUDIO.STEP_MIN_V) return 0;
+    const hz = Math.max(1.1, Math.min(4.2, 1.1 + 0.28 * v));
+    const a = this.phase;
+    const b = a + hz * dt;
+    this.phase = b % 1;
+    if (Math.floor(b - 0.1) > Math.floor(a - 0.1)) return 1;
+    if (Math.floor(b - 0.6) > Math.floor(a - 0.6)) return 2;
+    return 0;
+  }
+}
+
+/** Footstep level offset (dB) by speed: −6 at a walk, 0 at run speed, +2 when fast. */
+export function stepDb(v: number): number {
+  const a = Math.abs(v);
+  if (a < 2) return -6;
+  if (a <= 7.5) return -6 + (6 * (a - 2)) / 5.5;
+  return Math.min(2, (2 * (a - 7.5)) / 3.5);
+}
+
+export interface Stinger {
+  id: SoundId;
+  params: SoundParams;
+  /** World x for panning (null = fox-local). */
+  x: number | null;
+  /** Delay (s). */
+  delay: number;
+}
+
+/** Which sound(s) a feel cue plays. Returns how many entries were written into `out`. */
+export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
+  const start = out.length;
+  const add = (id: SoundId, params: SoundParams = {}, x: number | null = null, delay = 0): void => {
+    out.push({ id, params, x, delay });
+  };
+  switch (c.type) {
+    case 'jump':
+      add('jump', { surface: c.surface });
+      break;
+    case 'land':
+      if (c.surface === 'water') add('landWater', { i: c.i });
+      else if (c.slopeBoost) add('landClean', { surface: c.surface });
+      else if (c.tier === 'hard') add('landHard', { surface: c.surface, i: c.i });
+      else add('land', { surface: c.surface, i: c.i });
+      break;
+    case 'dash':
+      add('dash');
+      break;
+    case 'dashDenied':
+      add('dashDenied');
+      break;
+    case 'emberPicked':
+      add('emberPick');
+      break;
+    case 'emberDropped':
+      add('emberDrop', {}, c.x);
+      break;
+    case 'emberOut':
+      add(c.reason === 'water' ? 'emberOutWater' : 'emberOutExpired');
+      break;
+    case 'emberDenied':
+      add('emberDenied');
+      break;
+    case 'spotFire': {
+      const d = Math.abs(c.toX - foxX);
+      if (d <= 40) add('spotFire', { db: 20 * Math.log10(1 / (1 + (d / 12) ** 2)) }, c.toX);
+      break;
+    }
+    case 'followerJoined':
+      add('join', { index: c.index }, c.x);
+      break;
+    case 'lineFull':
+      add('lineFull');
+      break;
+    case 'followerScattered':
+      add('scatter', {}, c.x);
+      break;
+    case 'sheltered':
+      for (let k = 0; k < Math.min(4, Math.max(1, c.n)); k++) add('plop', {}, c.x, 0.12 * k);
+      add('shelterChord', {}, c.x, 0.12 * Math.min(3, Math.max(0, c.n - 1)) + 0.15);
+      break;
+    case 'refugeBanked':
+      add('banked', { protected: c.protected }, c.x);
+      break;
+    case 'refugeFailed':
+      add('failed', {}, c.x);
+      break;
+    case 'closeCall':
+      add('closeCall');
+      break;
+    case 'objective':
+      add('objective');
+      break;
+    case 'runOver':
+      add('runOver');
+      break;
+    case 'rabbitsEscaping':
+      for (let k = 0; k < Math.min(3, Math.max(1, c.n)); k++) add('plop', { db: -4 }, c.x, 0.18 * k);
+      break;
+    case 'firebreak':
+      add('firebreak', {}, (c.x0 + c.x1) / 2);
+      break;
+    case 'fireStopped':
+      if (c.firebreak) add('fireStopped', { protected: c.saved }, c.x0);
+      break;
+    case 'nearMiss':
+    case 'sparksJumped':
+      // Sparks already play the spotFire sizzle; near miss is visual + haptic only.
+      break;
+  }
+  return out.length - start;
+}

@@ -21,7 +21,7 @@ import { NOISE_GLSL, type FogUniforms } from './materials';
  * (fbm puff with a lit underside), `ring` (annulus with an optional sweep arc).
  *
  * Per instance: iPos (xyz), iSize (w, h), iCol (rgb, alpha), iMisc (rotation, a, b, seed).
- *  - flame: a = heat 0..1, b = HDR gain
+ *  - flame: a = heat 0..1, b = HDR gain; rgb tints the fire ramp
  *  - soft: a = HDR gain
  *  - smoke: a = underside glow 0..1
  *  - ring: a = ring width (fraction of radius), b = sweep 0..1 (1 = full circle), rotation = dash count (0 = solid)
@@ -102,7 +102,8 @@ void main() {
   if (mask <= 0.003) discard;
   float heat = clamp(vMisc.y * (1.15 - uv.y * 0.85) * (0.55 + 0.6 * (1.0 - d)), 0.0, 1.0);
   // Capped HDR: only the core crosses the bloom threshold, and stacked cards can't blow out to a flat white blob.
-  vec3 c = min(fireRamp(heat) * vMisc.z * (1.0 + 1.2 * heat * heat), vec3(1.9));
+  // vCol.rgb tints the ramp (1,1,1 = wildfire; backburn passes a cooler amber).
+  vec3 c = min(fireRamp(heat) * vCol.rgb * vMisc.z * (1.0 + 1.2 * heat * heat), vec3(1.9));
   float a = clamp(mask * 1.4, 0.0, 1.0) * vCol.a;
   c *= 1.0 - fogF() * 0.6;
   gl_FragColor = vec4(c * a, a);

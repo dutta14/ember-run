@@ -37,6 +37,8 @@ export interface HudState {
   soakT: number;
   wind: number;
   fireGap: number;
+  /** The wild front is held at a gap (fire stopped): the distance shows without closing-in styling. */
+  fireHeld: boolean;
   nextRefuge: number | null;
   /** Increments every time a dash is refused for low stamina (drives the meter pulse). */
   staminaPulse: number;
@@ -87,7 +89,19 @@ export interface AppState {
   playPending: boolean;
   /** 3D view interrupted (context lost) state. */
   viewLost: 'lost' | 'restored' | 'final' | null;
+  /** M3 sound settings (volumes 0..100). */
+  sound: boolean;
+  volMaster: number;
+  volEffects: number;
+  volAmbience: number;
+  /** The browser can't play sound (Settings explains; M toasts once). */
+  soundUnavailable: boolean;
+  vibration: boolean;
+  /** Touch device with navigator.vibrate (the Vibration row renders only then). */
+  vibrationSupported: boolean;
 }
+
+export type VolumeKind = 'master' | 'effects' | 'ambience';
 
 export function emptyHud(): HudState {
   return {
@@ -105,6 +119,7 @@ export function emptyHud(): HudState {
     soakT: 0,
     wind: 2.5,
     fireGap: 25,
+    fireHeld: false,
     nextRefuge: null,
     staminaPulse: 0,
     scorePop: null,
@@ -149,6 +164,13 @@ export function initialAppState(overrides: Partial<AppState> = {}): AppState {
     loading: 'none',
     playPending: false,
     viewLost: null,
+    sound: true,
+    volMaster: 80,
+    volEffects: 80,
+    volAmbience: 60,
+    soundUnavailable: false,
+    vibration: true,
+    vibrationSupported: false,
     ...overrides,
   };
 }
@@ -172,6 +194,13 @@ export interface GameActions {
   setReducedFlash(v: boolean): void;
   setQuality(q: QualitySetting): void;
   setView(v: RendererKind): void;
+  /** M3: sound on/off (Settings switch; the M key goes through the loop directly). */
+  setSound(on: boolean): void;
+  /** Volume slider: `commit` false on `input` (live), true on `change` (persist + preview). */
+  setVolume(kind: VolumeKind, v: number, commit: boolean): void;
+  /** Keyboard step on a volume slider: a pitched tick. */
+  volumeTick(kind: VolumeKind, v: number): void;
+  setVibration(on: boolean): void;
   /** After the 3D view couldn't restart: switch to 2D and keep the run paused. */
   continueIn2d(): void;
   retryRenderer(): void;

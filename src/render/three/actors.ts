@@ -28,7 +28,8 @@ import { Batch } from './batch';
 import { h01, type Frame } from './frame';
 import { mergeOwned } from './geometry';
 import { actorLambert, outlineMaterial, type ActorUniforms, type FogUniforms } from './materials';
-import { floorY } from './terrain';
+import { floorOffset, floorY, meander } from './terrain';
+import { FOLLOWER } from '../../config';
 
 const DEG = Math.PI / 180;
 const TAIL_N = 6;
@@ -525,7 +526,7 @@ export class ActorsView {
     this.slotTotal.clear();
     this.slotCount.clear();
     for (const r of list) {
-      if (r.state === 'sheltered' || r.state === 'banked') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
+      if (r.state === 'sheltered' || r.state === 'banked' || r.state === 'escaping') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
     }
     let n = 0;
     let followIdx = 0;
@@ -556,7 +557,7 @@ export class ActorsView {
         yaw = 0.927 * Math.min(1, tt / 0.15);
         ear = 15 * DEG;
         shrink = tt > 0.6 ? Math.max(0, 1 - (tt - 0.6) / 0.5) : 1;
-      } else if (st === 'sheltered' || st === 'banked') {
+      } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
         const ref = refuges[r.refugeId];
         if (!ref) continue;
         const d = ref.def;
@@ -613,6 +614,22 @@ export class ActorsView {
               sink = c > 0.3 ? 0 : 1;
               yaw = -1.22;
             } else if (age >= 0.64 && age < CHEER_S) yaw = -1.22;
+          }
+          if (st === 'escaping') {
+            // D6: swim off down the stream channel toward the camera (+z), following its meander,
+            // then fade out downstream.
+            const tt = Math.max(0, simTime - r.stateT - (k % 4) * 0.12);
+            const dz = 5.2 * tt * Math.min(1, 0.35 + tt);
+            z = sz + dz;
+            const cx0 = (d.x0 + d.x1) / 2;
+            x = sx + meander(z) - meander(sz);
+            y = d.waterY + floorOffset(cx0 + meander(z), z) - 0.4 * 0.22 * Sr;
+            hop = 0.06 * Sr * Math.abs(Math.sin(tt * 7 + r.id)) * calm;
+            yaw = -Math.PI / 2 + 0.15 * Math.sin(tt * 3 + r.id);
+            ear = 10 * DEG;
+            sink = 1;
+            const left = FOLLOWER.ESCAPE_S - (simTime - r.stateT);
+            shrink = Math.max(0, Math.min(1, left / 1.1));
           }
         }
       } else if (st === 'following' || st === 'committed') {

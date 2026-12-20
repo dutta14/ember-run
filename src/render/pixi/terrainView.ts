@@ -311,6 +311,19 @@ export class TerrainView {
       }
     }
     if (specks) g.fill({ color: FIXED.ashSpeck, alpha: 0.5 });
+    // §4.1b: black stubble where the grass was, standing on the pale ash.
+    let stub = false;
+    for (let c = c0; c <= c1; c++) {
+      if (fire.cellState(c, LAYER.GROUND) !== CELL_BURNT || terrain.isWater(c)) continue;
+      for (let k = 0; k < 3; k++) {
+        if (hash01(c, k + 140) < 0.35) continue;
+        const x = c + 0.15 + k * 0.33;
+        const h = 0.12 + 0.12 * hash01(c, k + 150);
+        g.rect(cam.sx(x), cam.sy(terrain.heightAt(x) + h), Math.max(1, 0.04 * cam.ppm), h * cam.ppm);
+        stub = true;
+      }
+    }
+    if (stub) g.fill(FIXED.stubble);
     for (let c = c0; c <= c1; c++) {
       const bt = fire.burntAt[fire.terrain.idx(c)] ?? -1;
       if (bt < 0) continue;

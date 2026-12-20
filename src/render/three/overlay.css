@@ -103,3 +103,33 @@
   padding: 2px 8px;
   white-space: nowrap;
 }
+
+/* §4.1b: "Firebreak" label over the first backburned gap. Calm plate, pale ash keyline. */
+.er3d-firebreak {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 700 var(--fs-12) / 1 var(--font-ui);
+  letter-spacing: 0.04em;
+  color: var(--c-ink);
+  background: var(--c-plate);
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1.5px #c9c2b6, var(--shadow-plate);
+  padding: 5px 10px 5px 9px;
+  white-space: nowrap;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.er3d-firebreak::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--c-plate);
+  transform: rotate(45deg);
+  border-radius: 1px;
+}

@@ -374,7 +374,8 @@ export class FireView {
     if (!p) return;
     p.kind = PKind.Flame;
     p.seed = rnd() * 1000;
-    const sizeK = back ? 0.75 : 1;
+    // §4.1b: backburn tongues stay low and creeping (wildfire stands tall).
+    const sizeK = back ? 0.55 : 1;
     if (layer === LAYER.CANOPY) {
       const tree = terrain.treeAtCol(c);
       const H = tree ? tree.height : 6;

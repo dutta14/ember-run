@@ -1,4 +1,4 @@
-import { WORLD } from '../config';
+import { FOLLOWER, SIM, WORLD } from '../config';
 import { RIGHT, press, runRefugeScenario } from './testHelpers';
 import type { Rabbit } from './followers';
 import type { RefugeDef } from './terrain';
@@ -262,6 +262,24 @@ describe('World distance and determinism', () => {
 });
 
 describe('World late arrivals', () => {
+  it('lets a fox dashing flat out through a stream stand in its water for at least one frame (M3 retune vs refuges)', () => {
+    for (const feel of [true, false]) {
+      for (let seed = 1; seed <= 8; seed++) {
+        const w = new World({ seed, feel });
+        const def = w.terrain.refuges[0];
+        if (!def) throw new Error('missing refuge');
+        let wet = 0;
+        for (let i = 0; i < 60 * 60 && w.fox.x < def.x1 + 2 && !w.over; i++) {
+          w.step(i % 45 === 0 ? press({ right: true, dashPressed: true }) : RIGHT);
+          if (w.fox.grounded && w.fox.inWater) wet++;
+          w.drainEvents();
+        }
+        expect(w.fox.x, `seed ${seed} feel ${feel}`).toBeGreaterThan(def.x1);
+        expect(wet, `seed ${seed} feel ${feel}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('counts a committed rabbit that reaches a refuge after it failed as ran off', () => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
@@ -273,5 +291,67 @@ describe('World late arrivals', () => {
     drain(w, 20);
     expect(late.state).toBe('scattered');
     expect(w.score.ranOff).toBe(1);
+  });
+
+  describe('escape downstream (D6)', () => {
+    function bankedWorld(): { w: World; def: RefugeDef; rabbits: Rabbit[] } {
+      const w = new World({ seed: 1 });
+      w.step(NO_INPUT);
+      const def = standInRefuge(w);
+      const refuge = w.refuges[def.id];
+      if (!refuge) throw new Error('missing refuge');
+      refuge.state = 'banked';
+      const rabbits = [addRabbit(w, def.x0 - 1, 'committed', def.id), addRabbit(w, def.x0 - 1, 'committed', def.id)];
+      return { w, def, rabbits };
+    }
+    const steps = (s: number): number => Math.ceil(s / SIM.DT);
+
+    it('keeps banked rabbits huddled in the stream until the escape delay has passed', () => {
+      const { w, rabbits } = bankedWorld();
+      drain(w, steps(FOLLOWER.ESCAPE_DELAY) - 2);
+      expect(rabbits.map((r) => r.state)).toEqual(['banked', 'banked']);
+    });
+
+    it('starts the escape for every rabbit of the refuge at once with one rabbitsEscaping event', () => {
+      const { w, def, rabbits } = bankedWorld();
+      const events = drain(w, steps(FOLLOWER.ESCAPE_DELAY + 0.4));
+      expect(rabbits.map((r) => r.state)).toEqual(['escaping', 'escaping']);
+      expect(events.filter((e) => e.type === 'rabbitsEscaping')).toEqual([{ type: 'rabbitsEscaping', refugeId: def.id, n: 2, protected: false }]);
+    });
+
+    it('removes escaped rabbits after the escape time without changing the score', () => {
+      const { w, rabbits } = bankedWorld();
+      drain(w, 5);
+      const saved = w.score.saved;
+      const score = w.snapshot().score;
+      drain(w, steps(FOLLOWER.ESCAPE_DELAY + FOLLOWER.ESCAPE_S) + 5);
+      for (const r of rabbits) expect(w.followers.rabbits).not.toContain(r);
+      expect(w.score.saved).toBe(saved);
+      expect(w.snapshot().score).toBeGreaterThanOrEqual(score);
+    });
+
+    it('scores a straggler that reaches a refuge whose rabbits are already escaping exactly once, without recounting them', () => {
+      const { w, def, rabbits } = bankedWorld();
+      drain(w, steps(FOLLOWER.ESCAPE_DELAY + 0.4));
+      expect(rabbits.map((r) => r.state)).toEqual(['escaping', 'escaping']);
+      const saved = w.score.saved;
+      const straggler = addRabbit(w, def.x0 - 1, 'committed', def.id);
+      const events = drain(w, steps(FOLLOWER.ESCAPE_DELAY + 0.6));
+      expect(w.score.saved).toBe(saved + 1);
+      expect(events.filter((e) => e.type === 'refugeBanked')).toEqual([expect.objectContaining({ refugeId: def.id, n: 1 })]);
+      expect(events.filter((e) => e.type === 'rabbitsEscaping')).toEqual([expect.objectContaining({ refugeId: def.id, n: 1 })]);
+      expect(straggler.state).toBe('escaping');
+      drain(w, steps(FOLLOWER.ESCAPE_S + 1));
+      expect(w.score.saved).toBe(saved + 1);
+    });
+
+    it('keeps the escape deterministic for the same seed and inputs', () => {
+      const a = bankedWorld();
+      const b = bankedWorld();
+      const ea = drain(a.w, steps(2));
+      const eb = drain(b.w, steps(2));
+      expect(ea).toEqual(eb);
+      expect(a.w.followers.rabbits).toEqual(b.w.followers.rabbits);
+    });
   });
 });

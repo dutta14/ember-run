@@ -15,7 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
+import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import { LAYER } from '../../config';
 import { FIXED } from '../shared/palette';
 import { h01, type Frame } from './frame';
@@ -57,7 +57,8 @@ export function floorY(t: HeightSource, x: number, z: number): number {
 }
 
 const C_ASH_TOP = new Color(FIXED.ashTop);
-const C_ASH_FLOOR = new Color(FIXED.ashBody);
+const C_ASH_FLOOR = new Color(FIXED.ashFloor);
+const C_STUBBLE = new Color(FIXED.stubble);
 const C_SPECK = new Color(FIXED.ashSpeck);
 const C_SCORCH = new Color(0x4a2c1c);
 const C_BANK = new Color(0x2c2620);
@@ -343,15 +344,24 @@ export class TerrainView {
           if (gs === CELL_BURNT) {
             c.copy(back ? C_ASH_FLOOR : C_ASH_TOP);
             const hs = h01(col, r * 31 + 7);
-            if (hs > 0.82) c.lerp(C_SPECK, 0.3);
+            if (hs > 0.82) c.lerp(C_SPECK, 0.5);
+            else if (hs < 0.12) c.lerp(C_CHAR, 0.45);
+            // A charred rim where the ash meets live grass, so the strip's width reads at a glance.
+            if (!back && fire && (this.liveEdge(fire, t, col - 1) || this.liveEdge(fire, t, col + 1))) c.lerp(C_CHAR, 0.8);
+            // Faint self-light: the ash stays pale in the dark (fire-near grade, reduced flash).
+            // Slightly cool, so it still reads as grey-white under the orange fire-near grade.
+            const sl = back ? 0.12 : 0.32;
+            er = c.r * sl * 0.9;
+            eg = c.g * sl * 0.97;
+            eb = c.b * sl * 1.1;
             const bt = fire ? (fire.burntAt[t.idx(col)] ?? -1) : -1;
             const age = bt >= 0 && fire ? fire.time - bt : 99;
             if (age < 6) {
               const fl = 0.7 + 0.3 * Math.sin(time * 5 + col * 1.7 + r);
               const k = (1 - age / 6) * (1 - age / 6) * 0.9 * fl * (hs > 0.4 ? 1 : 0.35);
-              er = C_SMOLDER.r * k;
-              eg = C_SMOLDER.g * k;
-              eb = C_SMOLDER.b * k;
+              er += C_SMOLDER.r * k;
+              eg += C_SMOLDER.g * k;
+              eb += C_SMOLDER.b * k;
             }
           } else if (gs === CELL_BURNING && fire) {
             const I = fire.layerIntensity(col, LAYER.GROUND);
@@ -388,6 +398,11 @@ export class TerrainView {
     (g.getAttribute('color') as BufferAttribute).needsUpdate = true;
     (g.getAttribute('aEm') as BufferAttribute).needsUpdate = true;
     g.setDrawRange(0, Math.max(0, ncols) * (NR - 1) * 6);
+  }
+
+  /** True when `col` is live (unburnt) land, i.e. a burnt neighbour sits on the strip's edge. */
+  private liveEdge(fire: FireGrid, t: Frame['world']['terrain'], col: number): boolean {
+    return t.inRange(col) && !t.isWater(col) && fire.cellState(col, LAYER.GROUND) === 0;
   }
 
   private updateWater(f: Frame): void {
@@ -448,16 +463,21 @@ export class TerrainView {
       const fuel0 = t.shrubFuel[t.idx(c)] ?? 0;
       if (fuel0 < 0.08 || t.isWater(c)) continue;
       const st = fire ? fire.cellState(c, LAYER.SHRUB) : 0;
-      if (st === CELL_BURNT) continue;
       const hs = h01(c, 91);
       const x = c + 0.5 + (hs - 0.5) * 0.8;
       const z = -0.6 + (h01(c, 92) - 0.5) * 0.5;
       const sz = 0.45 + 0.6 * fuel0 + 0.2 * hs;
       let k = 1;
+      let ky = 1;
       let er = 0;
       let eg = 0;
       let eb = 0;
-      if (st === CELL_BURNING && fire) {
+      if (st === CELL_BURNT) {
+        // §4.1b: a small charred stump instead of vanishing.
+        k = 0.32;
+        ky = 0.7;
+        col.copy(C_CHAR);
+      } else if (st === CELL_BURNING && fire) {
         const I = fire.layerIntensity(c, LAYER.SHRUB);
         const left = fire.cellFuel(c, LAYER.SHRUB) / (fire.cellFuel0(c, LAYER.SHRUB) || 1);
         k = 0.55 + 0.45 * left;
@@ -472,7 +492,7 @@ export class TerrainView {
       }
       this.v.set(x, t.heightAt(x) - 0.05, z);
       this.q.setFromAxisAngle(this.e.set(0, 1, 0), hs * 6.28);
-      this.s.set(sz * k, sz * k * (0.8 + 0.3 * hs), sz * k);
+      this.s.set(sz * k, sz * k * ky * (0.8 + 0.3 * hs), sz * k);
       this.m.compose(this.v, this.q, this.s);
       this.shrubs.setMatrixAt(n, this.m);
       this.shrubs.setColorAt(n, col);
@@ -500,23 +520,27 @@ export class TerrainView {
     const col = this.c;
     for (let c = Math.max(f.c0, Math.floor(f.viewL) - 4); c <= Math.min(f.c1, Math.ceil(f.viewR) + 4); c++) {
       if (t.isWater(c) || t.isWater(c - 1) || t.isWater(c + 1)) continue;
-      if (fire && fire.cellState(c, LAYER.GROUND) !== 0) continue;
+      const gs = fire ? fire.cellState(c, LAYER.GROUND) : 0;
+      if (gs === CELL_BURNING) continue;
+      // §4.1b: burnt grass leaves short black stubble tufts on the ash.
+      const burnt = gs === CELL_BURNT;
       for (let r = 0; r < rows && n < cap; r++) {
         const hs = h01(c, 200 + r);
         if (hs < 0.35) continue;
         const x = c + h01(c, 300 + r);
         const z = (TerrainView.TUFT_Z[r] ?? 0) + (h01(c, 400 + r) - 0.5) * 0.4;
         const y = t.heightAt(x);
-        const sc = 0.8 + 0.9 * hs;
+        const sc = (0.8 + 0.9 * hs) * (burnt ? 0.55 : 1);
         this.v.set(x, y - 0.03, z);
-        const lean = sway * 0.12 * Math.sin(f.time * 1.6 + x * 0.6 + r) + 0.01 * f.wind;
+        const lean = burnt ? 0.08 * (hs - 0.5) : sway * 0.12 * Math.sin(f.time * 1.6 + x * 0.6 + r) + 0.01 * f.wind;
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (0.9 + 0.4 * h01(c, 500 + r)), sc);
+        this.s.set(sc, sc * (burnt ? 0.35 : 0.9 + 0.4 * h01(c, 500 + r)), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
-        col.copy(f.colors.grass).offsetHSL((hs - 0.5) * 0.03, 0, (h01(c, 600 + r) - 0.5) * 0.08);
+        if (burnt) col.copy(C_STUBBLE);
+        else col.copy(f.colors.grass).offsetHSL((hs - 0.5) * 0.03, 0, (h01(c, 600 + r) - 0.5) * 0.08);
         this.tufts.setColorAt(n, col);
         n++;
       }

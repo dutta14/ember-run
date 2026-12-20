@@ -147,6 +147,10 @@ describe('TitleScreen: Play while the view loads', () => {
       setReducedFlash: vi.fn(),
       setQuality: vi.fn(),
       setView: vi.fn(),
+      setSound: vi.fn(),
+      setVolume: vi.fn(),
+      volumeTick: vi.fn(),
+      setVibration: vi.fn(),
     };
     render(() => <TitleScreen state={state} actions={actions} />);
     return actions;
@@ -161,5 +165,80 @@ describe('TitleScreen: Play while the view loads', () => {
   it('shows a normal, idle Play button once nothing is waiting', () => {
     renderTitle({ playPending: false });
     expect(screen.getByRole('button', { name: t('title.play') })).not.toHaveAttribute('aria-busy');
+  });
+});
+
+describe('Settings: Sound', () => {
+  function renderSound(state: Partial<import('./Settings').SoundState> = {}) {
+    const actions = { setSound: vi.fn(), setVolume: vi.fn(), volumeTick: vi.fn(), setVibration: vi.fn() };
+    const s = {
+      sound: true,
+      volMaster: 80,
+      volEffects: 80,
+      volAmbience: 60,
+      soundUnavailable: false,
+      vibration: true,
+      vibrationSupported: false,
+      touch: false,
+      ...state,
+    };
+    const d: DisplaySettings = { quality: 'auto', view: null, rendererKind: '3d', autoTier: 'high', webgl2: true };
+    render(() => (
+      <SettingsView
+        headingId="s"
+        reducedMotion={false}
+        reducedMotionSetting={null}
+        reducedFlash={false}
+        note={null}
+        display={d}
+        onReducedMotion={vi.fn()}
+        onReducedFlash={vi.fn()}
+        onQuality={vi.fn()}
+        onView={vi.fn()}
+        onBack={vi.fn()}
+        sound={{ state: s, actions }}
+      />
+    ));
+    return actions;
+  }
+
+  it('shows a Sound switch and three volume sliders with spoken percentages', () => {
+    renderSound();
+    const group = screen.getByRole('group', { name: t('settings.sound') });
+    expect(within(group).getByRole('switch', { name: t('settings.sound.on') })).toBeChecked();
+    const sliders = within(group).getAllByRole('slider');
+    expect(sliders).toHaveLength(3);
+    expect(sliders[0]).toHaveAttribute('aria-valuetext', t('settings.volume.valuetext', { pct: 80 }));
+    expect(sliders[2]).toHaveAttribute('aria-valuetext', t('settings.volume.valuetext', { pct: 60 }));
+  });
+
+  it('turns sound off through the switch', () => {
+    const actions = renderSound();
+    fireEvent.click(screen.getByRole('switch', { name: t('settings.sound.on') }));
+    expect(actions.setSound).toHaveBeenCalledWith(false);
+  });
+
+  it('steps a volume by 20 with Page Up and plays a tick', () => {
+    const actions = renderSound();
+    fireEvent.keyDown(screen.getByRole('slider', { name: t('settings.volume.ambience') }), { key: 'PageUp' });
+    expect(actions.setVolume).toHaveBeenCalledWith('ambience', 80, true);
+    expect(actions.volumeTick).toHaveBeenCalledWith('ambience', 80);
+  });
+
+  it('says sliders still save while sound is off', () => {
+    renderSound({ sound: false });
+    expect(screen.getByText(t('settings.sound.offNote'))).toBeInTheDocument();
+  });
+
+  it('explains when the browser cannot play sound instead of showing controls', () => {
+    renderSound({ soundUnavailable: true });
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.getByText(t('settings.sound.unavailable'))).toBeInTheDocument();
+  });
+
+  it('shows the Vibration switch only on devices that can vibrate', () => {
+    renderSound({ vibrationSupported: true });
+    expect(screen.getByRole('group', { name: t('settings.soundVibration') })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: t('settings.vibration') })).toBeChecked();
   });
 });

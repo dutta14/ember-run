@@ -82,3 +82,45 @@ describe('Feedback', () => {
     expect(sink.said[0]).toContain('300');
   });
 });
+
+describe('Feedback (M3)', () => {
+  it('holds the saved message back until the rabbits start their escape downstream', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'refugeBanked', refugeId: 0, n: 2, protected: false, points: 10 }, 0);
+    expect(sink.list).toHaveLength(0);
+    fb.handle({ type: 'rabbitsEscaping', refugeId: 0, n: 2, protected: false }, 800);
+    expect(sink.list[0]?.text).toBe(fmt(COPY['toast.banked'][0], { n: 2 }));
+  });
+
+  it('says the backburn held when the escaping rabbits were protected', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'rabbitsEscaping', refugeId: 0, n: 3, protected: true }, 0);
+    fb.update(10_000);
+    expect(sink.said).toEqual([fmt(COPY['toast.bankedProtected'], { n: 3 })]);
+  });
+
+  it('shows and announces that rabbits were saved when the fire stops at a firebreak behind a saved refuge', () => {
+    const { fb, sink } = setup();
+    fb.fireStopped(true, 0);
+    fb.update(1);
+    expect(sink.list[0]?.text).toBe(t('toast.fireStoppedSaved'));
+    expect(sink.said).toEqual([t('toast.fireStoppedSaved.sr')]);
+  });
+
+  it('shows and announces the sparks-jumped callout', () => {
+    const { fb, sink } = setup();
+    fb.sparksJumped(0);
+    fb.update(1);
+    expect(sink.list[0]?.text).toBe(t('toast.sparksJumped'));
+    expect(sink.said).toEqual([t('toast.sparksJumped.sr')]);
+  });
+
+  it('replaces an earlier sound toast instead of stacking on fast M presses', () => {
+    const { fb, sink } = setup();
+    fb.sound('off', 0);
+    fb.sound('on', 100);
+    fb.update(101);
+    expect(sink.list.map((x) => x.text)).toEqual([t('toast.soundOn')]);
+    expect(sink.said).toEqual([t('toast.soundOn.sr')]);
+  });
+});

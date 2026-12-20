@@ -44,6 +44,9 @@ export class Overlay {
   private readonly insetLabel = document.createElement('div');
   private insetText = '';
   private insetState = '';
+  /** §4.1b: world-space "Firebreak" label over the first wide-enough backburned gap. */
+  private readonly fb = document.createElement('div');
+  private fbOn = false;
 
   constructor(host: HTMLElement) {
     this.root.className = 'er3d-overlay';
@@ -78,6 +81,10 @@ export class Overlay {
     this.insetLabel.className = 'er3d-inset-label';
     this.inset.appendChild(this.insetLabel);
     this.root.appendChild(this.inset);
+    this.fb.className = 'er3d-firebreak';
+    this.fb.style.display = 'none';
+    this.fb.textContent = t('world.firebreak');
+    this.root.appendChild(this.fb);
     host.appendChild(this.root);
   }
 
@@ -156,6 +163,24 @@ export class Overlay {
       this.insetText = text;
       this.insetLabel.textContent = text;
     }
+  }
+
+  /** Place the Firebreak label (CSS px, centred above the gap); `a` 0 hides it. */
+  firebreak(x: number, y: number, a: number, uiScale: number): void {
+    const el = this.fb;
+    if (a <= 0.001) {
+      if (this.fbOn) {
+        this.fbOn = false;
+        el.style.display = 'none';
+      }
+      return;
+    }
+    if (!this.fbOn) {
+      this.fbOn = true;
+      el.style.display = '';
+    }
+    el.style.opacity = a.toFixed(3);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.85, uiScale).toFixed(3)})`;
   }
 
   dispose(): void {

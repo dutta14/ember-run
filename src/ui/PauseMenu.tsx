@@ -2,12 +2,12 @@ import { createSignal, onMount, Show, type JSX } from 'solid-js';
 import { formatInt, t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Objectives } from './Objectives';
-import { SettingsView } from './Settings';
+import { SettingsView, type SoundActionName } from './Settings';
 import { useDialogKeys } from './dialog';
 
 export interface PauseMenuProps {
   state: AppState;
-  actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView'>;
+  actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
 }
 
 /** Pause dialog with an in-place Settings view. Esc/P resume; in Settings, Esc goes back. */
@@ -75,6 +75,7 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
               display={props.state}
               onQuality={(q) => props.actions.setQuality(q)}
               onView={(v) => props.actions.setView(v)}
+              sound={{ state: props.state, actions: props.actions }}
               onBack={back}
             />
           }

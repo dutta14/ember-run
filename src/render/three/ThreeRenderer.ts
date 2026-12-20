@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, HemisphereLight, NeutralToneMapping, PointLight, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
-import { FIRE_FX, FRAMING, INSET, QUALITY, RENDER, RENDER3D } from '../../config';
+import { FEEL, FIRE_FX, FRAMING, INSET, QUALITY, RENDER, RENDER3D } from '../../config';
+import type { FeelCue } from '../../game/feel';
 import type { Rabbit } from '../../sim/followers';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';
@@ -15,6 +16,7 @@ import { FireView } from './fire';
 import type { Frame, FrameColors, TierCaps } from './frame';
 import { halfWidthAt } from './frame';
 import { InsetView } from './inset';
+import { JuiceView } from './juice';
 import { createFogUniforms, type FogUniforms } from './materials';
 import { Overlay } from './overlay';
 import { Post } from './post';
@@ -72,6 +74,7 @@ export class ThreeRenderer implements GameRenderer {
   private readonly actors: ActorsView;
   private readonly refuge: RefugeView;
   private readonly overlay: Overlay;
+  private readonly juice: JuiceView;
   private readonly post: Post;
   private readonly insetView = new InsetView();
   private readonly hemi = new HemisphereLight(0xffffff, 0x000000, 1);
@@ -111,6 +114,18 @@ export class ThreeRenderer implements GameRenderer {
   private spotUntil = -1;
   private focusX = 0;
   private focusUntil = -1;
+  /** M3 feel state: speed from the loop (feel on only), speed-lines latch, near-miss vignette. */
+  private feelOn = false;
+  private speed = 0;
+  private linesOn = false;
+  private linesArm = 0;
+  private nearT0 = -99;
+  private nearPeak = 0;
+  /** §4.1b: Firebreak label (once per run). */
+  private fbX = 0;
+  private fbT0 = -1;
+  private fbShown = false;
+  private world: World | null = null;
   private clock = 0;
   private w = 0;
   private h = 0;
@@ -194,6 +209,7 @@ export class ThreeRenderer implements GameRenderer {
     this.smoke = new SmokeView(this.fog, this.time);
     this.actors = new ActorsView(this.fog, this.time);
     this.refuge = new RefugeView(this.fog, this.time);
+    this.juice = new JuiceView(this.fog, this.time);
     this.trees.onCrownFlare = (x) => {
       if (this.lastMode === 'play' && Math.abs(x - this.pose.x) < 20) this.rig.addTrauma(0.5);
     };
@@ -204,6 +220,7 @@ export class ThreeRenderer implements GameRenderer {
     s.add(this.trees.crowns, this.trees.trunks, this.trees.skels);
     s.add(this.fire.flames.mesh, this.fire.glows.mesh, this.fire.sparks.mesh);
     s.add(this.smoke.batch.mesh);
+    s.add(this.juice.puffs.mesh, this.juice.glows.mesh, this.juice.rings.mesh);
     s.add(this.actors.group);
     s.add(this.refuge.group);
     this.overlay = new Overlay(host);
@@ -302,7 +319,15 @@ export class ThreeRenderer implements GameRenderer {
   }
 
   resetRun(world: World): void {
+    this.world = world;
     this.fire.reset();
+    this.juice.reset();
+    this.linesOn = false;
+    this.linesArm = 0;
+    this.speed = 0;
+    this.nearT0 = -99;
+    this.fbT0 = -1;
+    this.fbShown = false;
     this.actors.reset();
     this.refuge.reset();
     this.smoke.reset();
@@ -365,8 +390,83 @@ export class ThreeRenderer implements GameRenderer {
     }
   }
 
+  feelLevels(speed: number): void {
+    this.feelOn = true;
+    this.speed = speed;
+  }
+
+  /** M3 feel cues: juice particles, camera kicks, and the §4.1b / D6 / D7 story beats. */
+  cue(c: FeelCue): void {
+    const world = this.world;
+    if (!world || this.destroyed) return;
+    const t = world.terrain;
+    const pose = this.pose;
+    const rm = this.flags.reducedMotion;
+    switch (c.type) {
+      case 'land': {
+        const ppm = this.rig.ppm;
+        this.juice.land(pose.x, t.heightAt(pose.x), 0.3, c.i, c.surface);
+        if (!rm && c.i >= FEEL.KICK_LAND_MIN_I && ppm > 0) this.rig.kick((FEEL.KICK_LAND_PX * c.i) / ppm);
+        if (!rm && c.tier === 'hard') this.rig.addTrauma(0.12);
+        break;
+      }
+      case 'dash':
+        this.juice.dash(pose.x, pose.y, pose.facing);
+        this.rig.widen(FEEL.FOV_DASH_DEG, 0);
+        break;
+      case 'emberPicked':
+        this.juice.emberFlash(pose.x - pose.facing * 0.45 * this.rig.actorScale, pose.y + 0.9 * this.rig.actorScale);
+        break;
+      case 'emberDropped':
+        this.juice.backburnLit(c.x, t.heightAt(c.x));
+        break;
+      case 'followerJoined':
+        this.juice.followerPop(c.x, t.heightAt(c.x));
+        break;
+      case 'refugeBanked': {
+        const d = world.refuges[c.refugeId]?.def;
+        if (d) this.juice.bankedBurst((d.x0 + d.x1 + 1) / 2, d.waterY, d.x1 - d.x0 + 1);
+        break;
+      }
+      case 'nearMiss':
+        this.nearT0 = this.clock;
+        this.nearPeak = Math.min(1, c.strength);
+        break;
+      case 'firebreak':
+        if (!this.fbShown) {
+          this.fbShown = true;
+          this.fbX = (c.x0 + c.x1 + 1) / 2;
+          this.fbT0 = this.clock;
+        }
+        break;
+      case 'fireStopped':
+        this.fire.gutter(c.x0);
+        this.juice.gutter(c.x0, t.heightAt(c.x0));
+        // Keep the stopped front and the gap on screen (pull back toward it).
+        this.focusX = c.x0 + 1;
+        this.focusUntil = this.clock + 4;
+        break;
+      case 'sparksJumped':
+        this.fire.jumpArc(c.fromX, c.toX);
+        this.spotX = c.toX;
+        this.spotUntil = this.clock + FRAMING.SPOT_HOLD_S * 1.5;
+        break;
+      case 'rabbitsEscaping': {
+        const d = world.refuges[c.refugeId]?.def;
+        if (d) {
+          this.focusX = (d.x0 + d.x1 + 1) / 2;
+          this.focusUntil = this.clock + 3.5;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
   render(world: World, mode: RenderMode, alpha: number, frameDt: number, frameMs: number = frameDt * 1000): void {
     if (this.lost || this.destroyed) return;
+    this.world = world;
     this.syncSize();
     const dt = Math.min(0.1, frameDt);
     const animDt = mode === 'paused' ? 0 : dt;
@@ -439,6 +539,19 @@ export class ThreeRenderer implements GameRenderer {
       }
       this.lastHeat = world.fox.heat;
       this.wasDashing = pose.dashing;
+      // Speed lines latch on sustained top speed (hysteresis + arming delay), feel on only.
+      const v = Math.abs(world.fox.vx);
+      if (!this.feelOn || world.over || mode !== 'play') {
+        this.linesOn = false;
+        this.linesArm = 0;
+      } else if (!this.linesOn) {
+        this.linesArm = v >= FEEL.LINES_ON ? this.linesArm + animDt : 0;
+        if (this.linesArm >= FEEL.LINES_ARM_S) this.linesOn = true;
+      } else if (v < FEEL.LINES_OFF) {
+        this.linesOn = false;
+        this.linesArm = 0;
+      }
+      rig.widen(0, this.linesOn ? FEEL.FOV_SPEED_DEG * this.speed : 0);
       rig.update(animDt, mode, !rm, rm);
     }
 
@@ -501,6 +614,10 @@ export class ThreeRenderer implements GameRenderer {
     this.trees.update(f);
     this.fire.update(f, true);
     this.smoke.update(f);
+    this.juice.reducedMotion = rm;
+    this.juice.reducedFlash = this.flags.reducedFlash;
+    if (!title && this.linesOn && animDt > 0) this.juice.speedLines(pose.x, pose.y, pose.vx, Math.max(0.2, this.speed), animDt);
+    this.juice.update(f);
     this.input.pose = pose;
     this.input.foxVisible = pose.leaveT < 1;
     this.input.carried = !title && world.embers.carried ? world.embers.carried.life : -1;
@@ -521,7 +638,11 @@ export class ThreeRenderer implements GameRenderer {
       const breathe = this.flags.reducedFlash ? 1 : 0.85 + 0.15 * Math.sin(this.clock * 2.2);
       edge = (0.3 + 0.4 * n) * breathe * Math.max(0, 1 - (rig.left - frontX) / 60);
     }
-    this.sky.setOverlay(this.atm.vignetteAlpha, n > 0.5 ? this.atm.hazeFrontAlpha * 0.6 : 0, edge * 0.6);
+    // Near-miss: a brief extra vignette (fast in, slow out), softer in reduced flash.
+    const na = this.clock - this.nearT0;
+    const peak = this.flags.reducedFlash ? FEEL.VIGNETTE_PEAK_RF : FEEL.VIGNETTE_PEAK;
+    const near = na < 0 || na > 0.7 ? 0 : peak * this.nearPeak * (na < 0.08 ? na / 0.08 : 1 - (na - 0.08) / 0.62);
+    this.sky.setOverlay(Math.min(1, this.atm.vignetteAlpha + near), n > 0.5 ? this.atm.hazeFrontAlpha * 0.6 : 0, edge * 0.6);
 
     // Heat shimmer band (High, not reduced motion).
     if (this.frame.caps.shimmer && !rm && frontX !== null) {
@@ -571,6 +692,18 @@ export class ThreeRenderer implements GameRenderer {
       }
     }
     this.overlay.endMarkers(mi);
+    // §4.1b: "Firebreak" label floats over the gap for ~8 s, once per run.
+    let fbA = 0;
+    if (!title && this.fbT0 >= 0) {
+      const age = this.clock - this.fbT0;
+      fbA = age < 0.4 ? age / 0.4 : age < 7 ? 1 : Math.max(0, 1 - (age - 7) / 1);
+      if (fbA > 0) {
+        const lift = rm ? 0 : 0.15 * Math.min(1, age / 0.4);
+        this.project(this.fbX, terrain.heightAt(this.fbX) + 2.4 + lift, 0);
+        if (this.v.z > 1 || this.v.x < -40 || this.v.x > this.w + 40) fbA = 0;
+      }
+    }
+    this.overlay.firebreak(this.v.x, this.v.y, fbA, rig.uiScale);
 
     this.drawCalls = gl.info.render.calls;
     this.triangles = gl.info.render.triangles;
@@ -665,6 +798,7 @@ export class ThreeRenderer implements GameRenderer {
     this.fire.glows.dispose();
     this.fire.sparks.dispose();
     this.smoke.dispose();
+    this.juice.dispose();
     this.actors.dispose();
     this.refuge.dispose();
     this.sky.dispose();

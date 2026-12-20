@@ -55,6 +55,16 @@ describe('Hud', () => {
     expect(screen.getByRole('img', { name: t('hud.fireGap.sr', { n: 0 }) })).toBeInTheDocument();
   });
 
+  it('drops the closing-in chevrons and says the fire stopped while the front is held at a gap', () => {
+    const { setState } = renderHud({ fireGap: 6 });
+    expect(screen.getByRole('img', { name: t('hud.fireGap.sr', { n: 6 }) })).toHaveAttribute('data-near', 'true');
+    setState('hud', 'fireHeld', true);
+    const el = screen.getByRole('img', { name: t('hud.fireGapHeld.sr', { n: 6 }) });
+    expect(el).toHaveAttribute('data-near', 'false');
+    expect(el.querySelector('.hud-fire-chevrons')).toBeNull();
+    expect(el).toHaveTextContent(t('hud.fireGapHeld', { n: 6 }));
+  });
+
   it('pauses the game from the pause button', () => {
     const { pause } = renderHud();
     fireEvent.click(screen.getByRole('button', { name: t('hud.pause') }));

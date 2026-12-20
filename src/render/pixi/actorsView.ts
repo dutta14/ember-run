@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { REFUGE, RENDER } from '../../config';
+import { FOLLOWER, REFUGE, RENDER } from '../../config';
 import { t } from '../../copy';
 import type { Drift } from '../../sim/embers';
 import type { Rabbit } from '../../sim/followers';
@@ -46,7 +46,7 @@ export interface FoxPose {
 
 interface Fx {
   active: boolean;
-  kind: 'ring' | 'drop' | 'droplet' | 'sparkle' | 'splash' | 'bloom';
+  kind: 'ring' | 'drop' | 'droplet' | 'sparkle' | 'splash' | 'bloom' | 'dust' | 'ashDust' | 'flash';
   x: number;
   y: number;
   t: number;
@@ -184,6 +184,15 @@ export class ActorsView {
       f.life = life;
       return;
     }
+  }
+
+  /** M3 2D juice (cheap subset): landing dust/ash puffs and the ember-pickup flash. */
+  landDust(x: number, y: number, ash: boolean): void {
+    this.addFx(ash ? 'ashDust' : 'dust', x, y + 0.05, 0.5);
+  }
+
+  emberFlash(x: number, y: number): void {
+    this.addFx('flash', x, y, 0.3);
   }
 
   recruitRing(x: number, y: number): void {
@@ -511,7 +520,7 @@ export class ActorsView {
     this.slotTotal.clear();
     this.slotCount.clear();
     for (const r of list) {
-      if (r.state === 'sheltered' || r.state === 'banked') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
+      if (r.state === 'sheltered' || r.state === 'banked' || r.state === 'escaping') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
     }
     for (const r of list) {
       let x = r.prevX + (r.x - r.prevX) * alpha;
@@ -538,7 +547,7 @@ export class ActorsView {
         sq = 1 + 0.25 * Math.sin(ph * 2) * calm;
         earTilt = 0.6;
         a = t > SCATTER_S - 0.5 ? (SCATTER_S - t) / 0.5 : 1;
-      } else if (st === 'sheltered' || st === 'banked') {
+      } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
         const ref = refuges[r.refugeId];
         if (!ref) continue;
         const k = this.slotCount.get(r.refugeId) ?? 0;
@@ -588,6 +597,16 @@ export class ActorsView {
               earTilt = -0.15;
               inWater = hopY < 0.15;
             }
+          }
+          if (st === 'escaping') {
+            // D6 (2D): slide down the stream (down-screen, toward the viewer) and fade off.
+            const tt = Math.max(0, simTime - r.stateT - (k % 4) * 0.12);
+            y = sy - 1.4 * tt * Math.min(1, 0.35 + tt);
+            hopY = 0.04 * Math.sin(tt * 7 + r.id) * calm;
+            facing = 1;
+            const left = FOLLOWER.ESCAPE_S - (simTime - r.stateT);
+            a = Math.max(0, Math.min(1, left / 1.1, 1 - tt / FOLLOWER.ESCAPE_S));
+            if (a <= 0.01) continue;
           }
         }
       } else if (st === 'following' || st === 'committed') {
@@ -943,6 +962,17 @@ export class ActorsView {
         const x = cam.sx(f.x);
         const y = cam.sy(f.y + 0.8 * t);
         g.moveTo(x - s2 * 2, y).lineTo(x + s2 * 2, y).moveTo(x, y - s2 * 2).lineTo(x, y + s2 * 2).stroke({ width: 1.5, color: FIXED.sweep, alpha: 1 - t });
+      } else if (f.kind === 'dust' || f.kind === 'ashDust') {
+        const e = 1 - Math.pow(1 - t, 2);
+        const color = f.kind === 'ashDust' ? FIXED.ashTop : 0x9c9374;
+        const a = (f.kind === 'ashDust' ? 0.7 : 0.5) * (1 - t);
+        for (let k = -1; k <= 1; k += 2) {
+          const dx = k * (0.2 + 0.7 * e) * cam.actorScale;
+          g.circle(cam.sx(f.x + dx), cam.sy(f.y + 0.15 * e), (0.12 + 0.18 * e) * cam.ppm * cam.actorScale).fill({ color, alpha: a });
+        }
+      } else if (f.kind === 'flash') {
+        const r = (0.3 + 0.6 * t) * cam.ppm * cam.actorScale;
+        g.circle(cam.sx(f.x), cam.sy(f.y), r).fill({ color: FIXED.emberGlow, alpha: (flags.reducedFlash ? 0.2 : 0.4) * (1 - t) });
       } else if (f.kind === 'droplet') {
         f.y -= 2 * dt;
         g.circle(cam.sx(f.x), cam.sy(f.y), Math.max(1.2, 0.04 * cam.ppm)).fill({ color: FIXED.droplet, alpha: 1 - t });

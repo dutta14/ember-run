@@ -1,4 +1,4 @@
-import { FOX, SCORE } from '../config';
+import { FOX, LANDING, MOVE, SCORE, type MoveTuning } from '../config';
 import type { FireGrid } from './fire';
 import type { Terrain } from './terrain';
 import type { GameEvent, Input } from './types';
@@ -26,6 +26,14 @@ export interface FoxState {
   smoky: boolean;
   closeCallArmed: boolean;
   heatWarnArmed: boolean;
+  /** Monotonic action counters (read by feel cues; never by gameplay). */
+  jumps: number;
+  dashes: number;
+  lands: number;
+  /** Last touchdown: impact speed along the ground normal (m/s), slope, clean-landing boost given. */
+  landImpact: number;
+  landSlope: number;
+  landClean: boolean;
 }
 
 export function createFox(terrain: Terrain, x: number): FoxState {
@@ -53,13 +61,19 @@ export function createFox(terrain: Terrain, x: number): FoxState {
     smoky: false,
     closeCallArmed: false,
     heatWarnArmed: true,
+    jumps: 0,
+    dashes: 0,
+    lands: 0,
+    landImpact: 0,
+    landSlope: 0,
+    landClean: false,
   };
 }
 
 /** Speed the fox auto-runs toward on the current slope (no push/brake). */
-export function slopeTargetSpeed(slope: number): number {
+export function slopeTargetSpeed(slope: number, tune: MoveTuning = MOVE): number {
   if (slope > 0) return FOX.RUN_SPEED * (1 - FOX.UPHILL_SLOW * Math.min(1, slope / FOX.MAX_SLOPE));
-  return FOX.RUN_SPEED * (1 + FOX.DOWNHILL_FAST * Math.min(1, -slope / FOX.MAX_SLOPE));
+  return FOX.RUN_SPEED * (1 + tune.DOWNHILL_FAST * Math.min(1, -slope / FOX.MAX_SLOPE));
 }
 
 /** Is the fox standing/wading in water (not leaping over it)? */
@@ -71,7 +85,12 @@ export function foxInWater(fox: FoxState, terrain: Terrain): boolean {
 }
 
 /** Movement, jump, dash, stamina. Pure physics, no fire. */
-export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: number, events: GameEvent[]): void {
+/** Impact speed along the ground normal for a touchdown on slope `s`. */
+export function landingImpact(vx: number, vy: number, s: number): number {
+  return Math.max(0, -(vy - s * vx)) / Math.sqrt(1 + s * s);
+}
+
+export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: number, events: GameEvent[], tune: MoveTuning = MOVE): void {
   fox.prevX = fox.x;
   fox.prevY = fox.y;
 
@@ -79,8 +98,9 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
   if (input.dashPressed) {
     if (fox.stamina >= FOX.DASH_COST) {
       fox.stamina -= FOX.DASH_COST;
-      fox.vx += FOX.DASH_BOOST * (fox.vx < -0.5 ? -1 : 1);
+      fox.vx += tune.DASH_BOOST * (fox.vx < -0.5 ? -1 : 1);
       fox.dashT = FOX.DASH_TIME;
+      fox.dashes++;
     } else {
       events.push({ type: 'lowStamina' });
     }
@@ -95,14 +115,15 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
     target = FOX.WALK_BACK;
     rate = fox.vx > 0 ? FOX.BRAKE : FOX.ACCEL;
   } else {
-    target = slopeTargetSpeed(slope) + (push ? FOX.PUSH : 0);
+    target = slopeTargetSpeed(slope, tune) + (push ? FOX.PUSH : 0);
     rate = FOX.ACCEL;
   }
   if (fox.dashT > 0) {
     fox.dashT = Math.max(0, fox.dashT - dt);
-    if (!brake) target += FOX.DASH_BOOST;
+    if (!brake) target += tune.DASH_BOOST;
   }
   if (!fox.grounded) rate *= FOX.AIR_CONTROL;
+  else if (!brake && fox.vx > target) rate = tune.COAST_DECEL;
   const dv = target - fox.vx;
   const maxDv = rate * dt;
   fox.vx += dv > maxDv ? maxDv : dv < -maxDv ? -maxDv : dv;
@@ -117,16 +138,25 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
     fox.bufferT = 0;
     fox.jumpHoldT = 0;
     fox.jumpHolding = true;
+    fox.jumps++;
   }
 
   let g = FOX.GRAVITY;
+  let holding = false;
   if (fox.jumpHolding) {
     if (input.jumpHeld && fox.jumpHoldT < FOX.JUMP_HOLD_MAX && fox.vy > 0) {
       g *= FOX.JUMP_HOLD_GRAVITY;
       fox.jumpHoldT += dt;
+      holding = true;
     } else {
+      // Released early while still rising: cut the rise (tap = hop). Hold expiry doesn't cut.
+      if (!input.jumpHeld && fox.vy > 0) fox.vy *= tune.JUMP_CUT;
       fox.jumpHolding = false;
     }
+  }
+  if (!holding && !fox.grounded) {
+    if (Math.abs(fox.vy) < tune.APEX_HANG_VY) g *= tune.APEX_HANG_GRAVITY;
+    if (fox.vy < 0) g *= tune.FALL_GRAVITY;
   }
 
   fox.x += fox.vx * dt;
@@ -148,18 +178,42 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
   }
   if (!fox.grounded) {
     fox.vy -= g * dt;
+    if (fox.vy < -tune.MAX_FALL) fox.vy = -tune.MAX_FALL;
     fox.y += fox.vy * dt;
     if (fox.y <= ground) {
+      land(fox, terrain, tune);
       fox.y = ground;
       fox.vy = 0;
       fox.grounded = true;
       fox.jumpHolding = false;
     }
   }
+  if (fox.vx > tune.MAX_SPEED) fox.vx = tune.MAX_SPEED;
+  else if (fox.vx < -tune.MAX_SPEED) fox.vx = -tune.MAX_SPEED;
 
   if (fox.vx < -0.5) fox.facing = -1;
   else if (fox.vx > 0.5) fox.facing = 1;
   if (fox.x > fox.maxX) fox.maxX = fox.x;
+}
+
+/** Touchdown: record the impact for feel cues, apply the hard-landing dip or the clean-landing boost. */
+function land(fox: FoxState, terrain: Terrain, tune: MoveTuning): void {
+  const s = terrain.slopeAt(fox.x);
+  const impact = landingImpact(fox.vx, fox.vy, s);
+  const water = terrain.isWater(Math.floor(fox.x));
+  let clean = false;
+  if (fox.vx > 0 && !water) {
+    if (impact > tune.LAND_HARD && s >= LANDING.DIP_MIN_SLOPE) {
+      fox.vx -= tune.LAND_DIP_MAX * Math.min(1, (impact - tune.LAND_HARD) / LANDING.DIP_RANGE);
+    } else if (s <= LANDING.CLEAN_SLOPE && impact < LANDING.CLEAN_MAX_IMPACT && tune.LAND_SLOPE_BOOST > 0) {
+      fox.vx += tune.LAND_SLOPE_BOOST;
+      clean = true;
+    }
+  }
+  fox.lands++;
+  fox.landImpact = impact;
+  fox.landSlope = s;
+  fox.landClean = clean;
 }
 
 /** Heat, soak and stamina regen from the fire and water around the fox. */

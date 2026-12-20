@@ -17,6 +17,8 @@ export interface HintContext {
   refugeAhead: number | null;
   sheltering: boolean;
   followerInDanger: boolean;
+  /** A refuge has banked this run (D7c: then say the fire keeps going). */
+  bankedThisRun: boolean;
 }
 
 interface HintDef {
@@ -73,6 +75,7 @@ export const HINTS: readonly HintDef[] = [
     done: (c) => c.carrying,
   },
   { id: 'emberDrift', key: 'hint.emberDrift', when: (c) => c.driftAhead !== null && c.driftAhead <= 30 && !c.carrying },
+  { id: 'fireEndless', key: 'hint.fireEndless', when: (c) => c.bankedThisRun && !c.sheltering },
   {
     id: 'refugeAhead',
     key: 'hint.refugeAhead',

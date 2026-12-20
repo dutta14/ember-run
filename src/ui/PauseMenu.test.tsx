@@ -14,6 +14,10 @@ function renderPause(overrides: Partial<AppState> = {}) {
     setReducedFlash: vi.fn(),
     setQuality: vi.fn(),
     setView: vi.fn(),
+    setSound: vi.fn(),
+    setVolume: vi.fn(),
+    volumeTick: vi.fn(),
+    setVibration: vi.fn(),
   };
   render(() => <PauseMenu state={state} actions={actions} />);
   return actions;

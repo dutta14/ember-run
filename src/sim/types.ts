@@ -31,6 +31,8 @@ export type GameEvent =
   | { type: 'sheltered'; refugeId: number; n: number }
   | { type: 'refugeBanked'; refugeId: number; n: number; protected: boolean; points: number }
   | { type: 'refugeFailed'; refugeId: number; n: number }
+  /** D6: rabbits of a banked refuge start their escape downstream ("Rabbits saved" moment). */
+  | { type: 'rabbitsEscaping'; refugeId: number; n: number; protected: boolean }
   | { type: 'emberPicked'; source: 'fire' | 'drift' }
   | { type: 'emberDropped'; x: number }
   | { type: 'emberFading' }

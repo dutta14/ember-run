@@ -4,7 +4,7 @@ import type { FoxState } from './fox';
 import type { Terrain } from './terrain';
 import type { GameEvent } from './types';
 
-export type RabbitState = 'idle' | 'following' | 'committed' | 'sheltered' | 'banked' | 'scattered' | 'fled';
+export type RabbitState = 'idle' | 'following' | 'committed' | 'sheltered' | 'banked' | 'escaping' | 'scattered' | 'fled';
 
 export interface Rabbit {
   id: number;
@@ -214,4 +214,41 @@ export function resolveSheltered(f: FollowerState, refugeId: number, outcome: 'b
     }
   }
   return n;
+}
+
+/**
+ * D6: banked rabbits huddle for ESCAPE_DELAY, then escape downstream for ESCAPE_S and are
+ * removed. Scoring already happened at the bank moment. `onEscape` is called once per refuge
+ * per step with the number of rabbits that started escaping.
+ */
+export function stepEscapes(f: FollowerState, time: number, onEscape: (refugeId: number, n: number) => void): void {
+  const rs = f.rabbits;
+  let w = 0;
+  for (let i = 0; i < rs.length; i++) {
+    const r = rs[i];
+    if (!r) continue;
+    if (r.state === 'escaping' && time - r.stateT >= FOLLOWER.ESCAPE_S - 1e-9) continue;
+    rs[w++] = r;
+  }
+  rs.length = w;
+  for (;;) {
+    let refugeId = -1;
+    for (const r of rs) {
+      if (r.state === 'banked' && time - r.stateT >= FOLLOWER.ESCAPE_DELAY - 1e-9) {
+        refugeId = r.refugeId;
+        break;
+      }
+    }
+    if (refugeId < 0) return;
+    let n = 0;
+    for (const r of rs) {
+      if (r.state === 'banked' && r.refugeId === refugeId && time - r.stateT >= FOLLOWER.ESCAPE_DELAY - 1e-9) {
+        r.state = 'escaping';
+        r.stateT = time;
+        r.vx = 0;
+        n++;
+      }
+    }
+    onEscape(refugeId, n);
+  }
 }

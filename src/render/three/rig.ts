@@ -40,6 +40,11 @@ export class CameraRig {
   ty = 0;
   pitch: number = RENDER3D.PITCH;
   trauma = 0;
+  /** M3: landing dip (m, decays fast) and FOV widening (deg) from dash/speed. */
+  private kickY = 0;
+  private fovKick = 0;
+  private fovSpeed = 0;
+  private fovNow: number = RENDER3D.FOV;
   /** Visible half-range on z = 0 (m). */
   left = 0;
   right = 0;
@@ -75,7 +80,19 @@ export class CameraRig {
     this.wideS.value = 0;
     this.zoomS.vel = this.anchorS.vel = this.wideS.vel = 0;
     this.trauma = 0;
+    this.kickY = this.fovKick = this.fovSpeed = 0;
     this.overT = -1;
+  }
+
+  /** Landing dip (m); M3 feel. */
+  kick(m: number): void {
+    this.kickY = Math.max(this.kickY, m);
+  }
+
+  /** Dash FOV pulse (deg) and the sustained speed widening (deg). */
+  widen(pulseDeg: number, speedDeg: number): void {
+    if (pulseDeg > 0) this.fovKick = Math.max(this.fovKick, pulseDeg);
+    this.fovSpeed = speedDeg;
   }
 
   addTrauma(v: number): void {
@@ -148,6 +165,7 @@ export class CameraRig {
     this.yaw = reducedMotion ? 0 : 2.5 * DEG * Math.sin((2 * Math.PI * this.time) / 24);
     this.actorScale = this.small ? RENDER3D.ACTOR_SCALE_SMALL : RENDER3D.ACTOR_SCALE;
     this.trauma = 0;
+    this.kickY = this.fovKick = this.fovSpeed = 0;
     this.apply(false);
   }
 
@@ -156,6 +174,9 @@ export class CameraRig {
     this.time += dt;
     this.yaw = 0;
     this.trauma = Math.max(0, this.trauma - 1.8 * dt);
+    this.kickY *= Math.exp(-dt * 12);
+    this.fovKick *= Math.exp(-dt * 5);
+    if (reducedMotion || mode !== 'play') this.kickY = this.fovKick = this.fovSpeed = 0;
     if (mode === 'over') {
       if (this.overT < 0) this.overT = 0;
       this.overT += dt;
@@ -173,8 +194,15 @@ export class CameraRig {
   private apply(shake: boolean): void {
     const p = this.pitch * DEG;
     const c = this.camera;
-    c.position.set(this.tx + Math.sin(this.yaw) * this.dist * Math.cos(p), this.ty - Math.sin(p) * this.dist, this.dist * Math.cos(p) * Math.cos(this.yaw));
-    c.lookAt(this.tx, this.ty, 0);
+    const fov = RENDER3D.FOV + this.fovKick + this.fovSpeed;
+    if (Math.abs(fov - this.fovNow) > 0.005) {
+      this.fovNow = fov;
+      c.fov = fov;
+      c.updateProjectionMatrix();
+    }
+    const ty = this.ty - this.kickY;
+    c.position.set(this.tx + Math.sin(this.yaw) * this.dist * Math.cos(p), ty - Math.sin(p) * this.dist, this.dist * Math.cos(p) * Math.cos(this.yaw));
+    c.lookAt(this.tx, ty, 0);
     if (shake && this.trauma > 0) {
       const a = this.trauma * this.trauma;
       c.rotateX(0.18 * DEG * a * valueNoise1D(this.time * 22, 11));

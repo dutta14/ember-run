@@ -1,12 +1,17 @@
 import { batch } from 'solid-js';
+import { AudioEngine, renderSoundOffline, type AudioCounters, type OfflineLevel } from '../audio/AudioEngine';
+import { createScene, Footsteps, foxPan, stepDb, stingersFor, updateScene, worldPan, type SceneInput, type Stinger } from '../audio/scene';
+import type { SoundId, SoundParams } from '../audio/soundBank';
 import { SIM, UI } from '../config';
 import { COPY, t } from '../copy';
 import type { LoadedRenderer, RendererChoice, RendererOptions } from '../render/createRenderer';
 import type { GameRenderer, QualitySetting, RendererCallbacks, RendererDebugInfo, RendererKind, RenderMode } from '../render/types';
 import type { GameEvent, Snapshot } from '../sim/types';
 import { World } from '../sim/world';
-import type { AppStore, GameActions, HudState } from '../ui/store';
+import type { AppStore, GameActions, HudState, VolumeKind } from '../ui/store';
 import { Feedback } from './feedback';
+import { Feel, FireWatch, surfaceAt, type FeelCue, type FeelCueType } from './feel';
+import { browserHapticsEnv, Haptics } from './haptics';
 import { Hints, type HintContext } from './hints';
 import { Autopilot, type AutopilotPlan } from './autopilot';
 import { InputController, isGameKey, isPauseKey, type InputMode } from './input';
@@ -18,9 +23,11 @@ export interface UrlOptions {
   /** Fixed seed from `?seed=`, or null for a fresh random seed every run. */
   seed: number | null;
   debug: boolean;
+  /** `?feel=0`: the M2-feel arm of the A/B playtest (no juice, audio, haptics or movement tuning). */
+  feel?: boolean;
 }
 
-/** Parse `?seed=` (coerced to uint32; NaN → random) and `?debug=1`. */
+/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1` and `?feel=0`. */
 export function parseUrlOptions(search: string): UrlOptions {
   const p = new URLSearchParams(search);
   const raw = p.get('seed');
@@ -29,7 +36,7 @@ export function parseUrlOptions(search: string): UrlOptions {
     const v = Number(raw);
     if (Number.isFinite(v)) seed = v >>> 0;
   }
-  return { seed, debug: p.get('debug') === '1' };
+  return { seed, debug: p.get('debug') === '1', ...(p.get('feel') === '0' ? { feel: false } : {}) };
 }
 
 function randomSeed(): number {
@@ -65,6 +72,24 @@ export interface EmberDebugHook {
   info(): (RendererDebugInfo & { fps: number }) | null;
   /** Start a fresh run (scripted checks: memory stability over restarts). */
   restart(): void;
+  /** M3 audio counters (live voices / nodes), or null with `?feel=0`. */
+  audio(): AudioCounters | null;
+  /** Feel cues seen this run, by type (scripted juice checks). */
+  readonly cues: Readonly<Partial<Record<FeelCueType, number>>>;
+  /** Offline render of one sound through the real master chain (peak / RMS check). */
+  renderOffline(id: SoundId | 'bed:fire', params?: SoundParams, seconds?: number): Promise<OfflineLevel>;
+  /** Fire one feel cue through renderer/audio/haptics (moments the autopilot can't reach, e.g. ember pickup). */
+  cue(c: FeelCue): void;
+}
+
+/** Story beats (§4.1b, D6, D7) the renderers show even in the `?feel=0` arm: readability, not juice. */
+const STORY_CUES: ReadonlySet<FeelCueType> = new Set<FeelCueType>(['firebreak', 'fireStopped', 'sparksJumped', 'rabbitsEscaping']);
+
+function createAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+  const Ctor = w.AudioContext ?? w.webkitAudioContext;
+  return Ctor ? new Ctor({ latencyHint: 'interactive' }) : null;
 }
 
 declare global {
@@ -84,6 +109,33 @@ export class GameController implements GameActions {
   private readonly input = new InputController();
   private readonly feedback: Feedback;
   private readonly hints: Hints;
+  /** M3 feel: cue derivation, fire story beats, audio and haptics (audio/haptics null with `?feel=0`). */
+  private readonly feelOn: boolean;
+  private readonly feel = new Feel();
+  private readonly fireWatch = new FireWatch();
+  private readonly audio: AudioEngine | null;
+  private readonly haptics: Haptics | null;
+  private readonly footsteps = new Footsteps();
+  private readonly scene = createScene();
+  private readonly sceneIn: SceneInput = {
+    foxX: 0,
+    foxVx: 0,
+    grounded: true,
+    inWater: false,
+    surface: 'grass',
+    fireGap: 99,
+    exposure: 0,
+    wind: 0,
+    waterX: null,
+    carrying: false,
+    emberLife: 0,
+    heatHigh: false,
+    heat: 0,
+    speed: 0,
+  };
+  private readonly frameEvents: GameEvent[] = [];
+  private readonly stingers: Stinger[] = [];
+  private cueCounts: Partial<Record<FeelCueType, number>> = {};
   private renderer: GameRenderer | null = null;
   private loadSeq = 0;
   private swapPending = false;
@@ -131,6 +183,12 @@ export class GameController implements GameActions {
     this.storage = storage ?? new SafeStorage();
     this.progress = loadProgress(this.storage);
     this.settings = loadSettings(this.storage);
+    this.feelOn = url.feel !== false;
+    this.audio = this.feelOn ? new AudioEngine(createAudioContext) : null;
+    this.audio?.setEnabled(this.settings.sound);
+    this.audio?.setVolumes(this.volumes());
+    this.haptics = this.feelOn && typeof window !== 'undefined' ? new Haptics(browserHapticsEnv()) : null;
+    if (this.haptics) this.haptics.enabled = this.settings.vibration;
     const [, set] = store;
     this.mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.coarse = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
@@ -159,6 +217,12 @@ export class GameController implements GameActions {
       quality: this.settings.quality,
       view: this.settings.view,
       webgl2: createRenderer?.webgl2 ?? true,
+      sound: this.settings.sound,
+      volMaster: this.settings.volMaster,
+      volEffects: this.settings.volEffects,
+      volAmbience: this.settings.volAmbience,
+      vibration: this.settings.vibration,
+      vibrationSupported: this.haptics?.supported ?? false,
     });
     this.input.onModeChange = (m) => set('input', m);
     if (url.debug && typeof window !== 'undefined') this.installDebugHook();
@@ -183,13 +247,25 @@ export class GameController implements GameActions {
       restart() {
         self.restart();
       },
+      audio() {
+        return self.audio?.counters ?? null;
+      },
+      get cues() {
+        return self.cueCounts;
+      },
+      renderOffline(id, params, seconds) {
+        return renderSoundOffline(id, params, seconds);
+      },
+      cue(c) {
+        self.fanOut(c, self.world.fox.x, performance.now());
+      },
     };
   }
 
   // ───────────────────────── lifecycle ─────────────────────────
 
   private newWorld(): World {
-    return new World({ seed: this.url.seed ?? randomSeed(), completedObjectives: completedObjectives(this.progress) });
+    return new World({ seed: this.url.seed ?? randomSeed(), completedObjectives: completedObjectives(this.progress), feel: this.feelOn });
   }
 
   /** Listen to window events and start the rAF loop. */
@@ -202,15 +278,26 @@ export class GameController implements GameActions {
     on('keyup', (e) => this.input.keyUp(e.code));
     // Any touch anywhere (e.g. tapping Play) switches prompts and shows the touch controls.
     on('pointerdown', (e) => {
+      this.unlockAudio();
       if (e.pointerType === 'mouse') return;
       this.markTouch();
       this.input.setMode('touch');
+    });
+    // ui.click for menu buttons, checkboxes and radios (controls with their own sound opt out).
+    on('click', (e) => {
+      const el = e.target instanceof Element ? e.target.closest('button, input[type="checkbox"], input[type="radio"]') : null;
+      if (el && !el.closest('[data-sound="own"]')) this.audio?.play('uiClick');
     });
     on('blur', () => this.autoPause());
     on('resize', () => this.checkRotate());
     on('orientationchange', () => this.checkRotate());
     const onVis = (): void => {
-      if (document.visibilityState === 'hidden') this.autoPause();
+      const hidden = document.visibilityState === 'hidden';
+      if (hidden) {
+        this.autoPause();
+        this.haptics?.stop();
+      }
+      this.audio?.setHidden(hidden);
     };
     document.addEventListener('visibilitychange', onVis);
     this.cleanup.push(() => document.removeEventListener('visibilitychange', onVis));
@@ -229,6 +316,8 @@ export class GameController implements GameActions {
     for (const fn of this.cleanup) fn();
     this.renderer?.destroy();
     this.renderer = null;
+    this.audio?.dispose();
+    this.haptics?.stop();
     clearTimeout(this.lostTimer);
     clearTimeout(this.restoredTimer);
   }
@@ -396,6 +485,11 @@ export class GameController implements GameActions {
   // ───────────────────────── input ─────────────────────────
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
+    this.unlockAudio();
+    if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!e.repeat) this.toggleSound();
+      return;
+    }
     const screen = this.store[0].screen;
     if (screen === 'playing' && !this.store[0].rotate) {
       if (isPauseKey(e.code)) {
@@ -411,6 +505,43 @@ export class GameController implements GameActions {
     // Outside play, still track held keys (the run-over lockout needs them) but never act on them.
     if (isGameKey(e.code)) this.input.keyDown(e.code, e.repeat);
   };
+
+  /** Every user gesture: create the AudioContext the first time (never before), resume it after. */
+  private unlockAudio(): void {
+    const a = this.audio;
+    if (!a || a.unavailable) return;
+    a.unlock();
+    if (a.unavailable) this.store[1]('soundUnavailable', true);
+  }
+
+  /** M key: works on every screen. A toast while playing; elsewhere only the announcement. */
+  private toggleSound(): void {
+    const on = !this.settings.sound;
+    this.applySound(on);
+    saveSettings(this.storage, this.settings);
+    const unavailable = this.audio?.unavailable ?? false;
+    const state = on && unavailable ? 'unavailable' : on ? 'on' : 'off';
+    if (this.store[0].screen === 'playing') this.feedback.sound(state, performance.now());
+    else {
+      const sr = state === 'on' ? t('toast.soundOn.sr') : state === 'off' ? t('toast.soundOff.sr') : t('toast.soundUnavailable');
+      this.store[1]('announcement', (a) => ({ id: a.id + 1, text: sr }));
+    }
+  }
+
+  private applySound(on: boolean): void {
+    this.settings.sound = on;
+    this.store[1]('sound', on);
+    const a = this.audio;
+    if (!a) return;
+    if (on) a.setEnabled(true);
+    a.play(on ? 'uiToggleOn' : 'uiToggleOff');
+    if (!on) a.setEnabled(false);
+  }
+
+  private volumes(): { master: number; effects: number; ambience: number } {
+    const s = this.settings;
+    return { master: s.volMaster, effects: s.volEffects, ambience: s.volAmbience };
+  }
 
   heldKeys(): ReadonlySet<string> {
     return this.input.heldKeys();
@@ -470,6 +601,13 @@ export class GameController implements GameActions {
     this.input.clear();
     this.feedback.reset();
     this.hints.clear();
+    this.feel.reset(this.world.fox);
+    this.fireWatch.reset();
+    this.footsteps.reset();
+    this.frameEvents.length = 0;
+    this.cueCounts = {};
+    this.audio?.setPaused(false);
+    this.audio?.startRun();
     this.renderer?.resetRun(this.world);
     this.showPendingNotice();
     this.hud = { ...this.store[0].hud, ...this.readHud(), staminaPulse: 0, scorePop: null };
@@ -495,6 +633,9 @@ export class GameController implements GameActions {
     // The throttled HUD fields can lag the sim by up to 50 ms; freeze them on the paused state.
     this.store[1]('hud', this.readHud());
     this.pushSnapshot();
+    this.audio?.setPaused(true);
+    if (!auto) this.audio?.play('uiPause');
+    this.haptics?.stop();
     set({ screen: 'paused', autoPaused: auto });
   }
 
@@ -503,6 +644,7 @@ export class GameController implements GameActions {
     if (state.screen !== 'paused') return;
     this.input.clear();
     this.lastT = -1;
+    this.audio?.setPaused(false);
     set({ screen: 'playing', autoPaused: false });
   }
 
@@ -526,6 +668,9 @@ export class GameController implements GameActions {
     this.input.clear();
     this.feedback.reset();
     this.hints.clear();
+    this.audio?.setPaused(false);
+    this.audio?.quit();
+    this.haptics?.stop();
     set({
       screen: 'title',
       autoPaused: false,
@@ -590,6 +735,36 @@ export class GameController implements GameActions {
     else if (this.swapPending) this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('settings.view.next.sr') }));
   }
 
+  setSound(on: boolean): void {
+    this.applySound(on);
+    this.saveSettingsNow();
+  }
+
+  setVolume(kind: VolumeKind, v: number, commit: boolean): void {
+    const value = Math.max(0, Math.min(100, Math.round(v)));
+    const key = kind === 'master' ? 'volMaster' : kind === 'effects' ? 'volEffects' : 'volAmbience';
+    this.settings[key] = value;
+    this.store[1](key, value);
+    this.audio?.setVolumes(this.volumes());
+    if (!commit) return;
+    this.saveSettingsNow();
+    if (this.settings.sound) this.audio?.preview(kind, value);
+  }
+
+  volumeTick(kind: VolumeKind, v: number): void {
+    if (this.settings.sound) this.audio?.preview(kind, v);
+  }
+
+  setVibration(on: boolean): void {
+    this.settings.vibration = on;
+    this.store[1]('vibration', on);
+    if (this.haptics) {
+      this.haptics.enabled = on;
+      if (on) this.haptics.sample();
+    }
+    this.saveSettingsNow();
+  }
+
   continueIn2d(): void {
     clearTimeout(this.lostTimer);
     this.settings.view = '2d';
@@ -631,13 +806,14 @@ export class GameController implements GameActions {
     const running = screen === 'playing' && !state.rotate && viewReady;
     const w = this.world;
 
+    let steps = 0;
     if (running && !w.over) {
       this.acc += dt;
-      let steps = 0;
       while (this.acc >= SIM.DT && steps < SIM.MAX_STEPS_PER_FRAME && !w.over) {
         const inp = this.autopilot ? this.autopilot.next(w) : this.input.sample();
         if (inp.jumpPressed) this.jumped = true;
         w.step(inp);
+        this.fireWatch.spots(w);
         if (w.fox.dashT > 0) this.dashed = true;
         this.acc -= SIM.DT;
         steps++;
@@ -647,6 +823,7 @@ export class GameController implements GameActions {
     } else {
       this.input.discardEdges();
     }
+    this.updateFeel(steps * SIM.DT, t, dt);
     if (w.over && !this.overHandled) this.onRunOver(t);
     if (this.overHandled && screen === 'playing' && this.overAtMs >= 0 && t - this.overAtMs >= UI.RUN_OVER_DELAY_MS) {
       this.store[1]('screen', 'runOver');
@@ -706,8 +883,81 @@ export class GameController implements GameActions {
     return true;
   }
 
+  /** Derive this frame's feel cues and fan them out to the renderer, audio and haptics. */
+  /** `frameDt` is the real (capped) frame time, used while the sim isn't stepping (paused timers). */
+  private updateFeel(simDt: number, nowMs: number, frameDt: number): void {
+    const w = this.world;
+    const frame = this.feel.update(w, this.frameEvents, simDt);
+    this.frameEvents.length = 0;
+    const cues = frame.cues;
+    this.fireWatch.update(w, simDt, cues);
+    const foxX = w.fox.x;
+    for (const c of cues) this.fanOut(c, foxX, nowMs);
+    if (this.feelOn) this.renderer?.feelLevels?.(frame.speed);
+    const a = this.audio;
+    if (!a) return;
+    const screen = this.store[0].screen;
+    const live = screen === 'playing' && simDt > 0;
+    if (live) {
+      const step = this.footsteps.update(w.fox.vx, w.fox.grounded, simDt);
+      const surface = surfaceAt(w, foxX);
+      if (step !== 0) a.play('step', { surface, front: step === 2, db: stepDb(w.fox.vx) }, foxPan());
+      this.fillScene(surface, frame.speed, frame.heatHigh);
+      updateScene(this.sceneIn, this.scene);
+    }
+    a.update(live || screen === 'paused' ? this.scene : null, simDt > 0 ? simDt : frameDt);
+  }
+
+  private fanOut(c: FeelCue, foxX: number, nowMs: number): void {
+    this.cueCounts[c.type] = (this.cueCounts[c.type] ?? 0) + 1;
+    if (c.type === 'fireStopped' && c.first) this.feedback.fireStopped(c.saved, nowMs);
+    else if (c.type === 'sparksJumped' && c.first) this.feedback.sparksJumped(nowMs);
+    if (!this.feelOn && !STORY_CUES.has(c.type)) return;
+    this.renderer?.cue?.(c);
+    this.haptics?.cue(c, true);
+    const a = this.audio;
+    if (!a) return;
+    const out = this.stingers;
+    out.length = 0;
+    stingersFor(c, foxX, out);
+    for (const s of out) a.play(s.id, s.params, s.x === null ? foxPan() : worldPan(s.x, foxX), s.delay);
+  }
+
+  private fillScene(surface: SceneInput['surface'], speed: number, heatHigh: boolean): void {
+    const w = this.world;
+    const f = w.fox;
+    const i = this.sceneIn;
+    const front = w.fire.burningCount > 0 ? w.fire.frontX : w.director.lastFrontX;
+    let waterX: number | null = null;
+    let best = Infinity;
+    for (const r of w.refuges) {
+      const cx = (r.def.x0 + r.def.x1) / 2;
+      const d = Math.abs(cx - f.x);
+      if (d < best) {
+        best = d;
+        waterX = cx;
+      }
+    }
+    const carried = w.embers.carried;
+    i.foxX = f.x;
+    i.foxVx = f.vx;
+    i.grounded = f.grounded;
+    i.inWater = f.inWater;
+    i.surface = surface;
+    i.fireGap = f.x - front;
+    i.exposure = f.exposure;
+    i.wind = w.director.wind;
+    i.waterX = waterX;
+    i.carrying = carried !== null;
+    i.emberLife = carried ? carried.life : 0;
+    i.heatHigh = heatHigh;
+    i.heat = f.heat;
+    i.speed = speed;
+  }
+
   private dispatch(events: readonly GameEvent[], nowMs: number): void {
     for (const e of events) {
+      this.frameEvents.push(e);
       this.renderer?.onEvent(e, this.world);
       this.feedback.handle(e, nowMs);
       switch (e.type) {
@@ -736,6 +986,7 @@ export class GameController implements GameActions {
     if (!stats) return;
     this.overHandled = true;
     this.overAtMs = nowMs;
+    this.audio?.runOver();
     const { newBest } = recordRunOver(this.storage, this.progress, stats);
     this.feedback.announceRunOver(stats, newBest);
     this.hints.clear();
@@ -792,7 +1043,9 @@ export class GameController implements GameActions {
       saved: s.saved,
       emberInReach: s.emberInReach,
       wind: s.wind,
-      fireGap: s.fireGap,
+      // While the wild front is held at a gap, measure to it: the backburn flames beyond are the fox's own fire.
+      fireGap: this.fireWatch.held ? this.world.fox.x - this.fireWatch.heldX : s.fireGap,
+      fireHeld: this.fireWatch.held,
       nextRefuge: s.nearestRefugeAhead,
     });
     return s;
@@ -815,7 +1068,11 @@ export class GameController implements GameActions {
       if (dist > -2 && (driftAhead === null || dist < driftAhead)) driftAhead = Math.max(0, dist);
     }
     let sheltering = false;
-    for (const r of w.refuges) if (r.state === 'sheltering' && r.count > 0) sheltering = true;
+    let banked = false;
+    for (const r of w.refuges) {
+      if (r.state === 'sheltering' && r.count > 0) sheltering = true;
+      else if (r.state === 'banked') banked = true;
+    }
     return {
       runTime: w.time,
       mode: this.input.mode,
@@ -828,6 +1085,7 @@ export class GameController implements GameActions {
       carrying,
       refugeAhead,
       sheltering,
+      bankedThisRun: banked,
       followerInDanger: inDanger,
     };
   }

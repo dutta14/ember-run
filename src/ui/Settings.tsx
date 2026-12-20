@@ -1,9 +1,15 @@
 import { For, onMount, Show, type JSX } from 'solid-js';
 import { t, type TextKey } from '../copy';
 import type { QualitySetting, RendererKind } from '../render/types';
-import type { AppState } from './store';
+import type { AppState, GameActions, VolumeKind } from './store';
 
 export type DisplaySettings = Pick<AppState, 'quality' | 'view' | 'rendererKind' | 'autoTier' | 'webgl2'>;
+export type SoundState = Pick<
+  AppState,
+  'sound' | 'volMaster' | 'volEffects' | 'volAmbience' | 'soundUnavailable' | 'vibration' | 'vibrationSupported' | 'touch'
+>;
+export type SoundActions = Pick<GameActions, 'setSound' | 'setVolume' | 'volumeTick' | 'setVibration'>;
+export type SoundActionName = keyof SoundActions;
 
 export interface SettingsViewProps {
   headingId: string;
@@ -18,6 +24,161 @@ export interface SettingsViewProps {
   onQuality(q: QualitySetting): void;
   onView(v: RendererKind): void;
   onBack(): void;
+  /** M3 Sound group (omitted = not shown). */
+  sound?: { state: SoundState; actions: SoundActions };
+}
+
+const VOLUMES: readonly { kind: VolumeKind; key: 'volMaster' | 'volEffects' | 'volAmbience'; label: TextKey; desc: TextKey }[] = [
+  { kind: 'master', key: 'volMaster', label: 'settings.volume.master', desc: 'settings.volume.master.desc' },
+  { kind: 'effects', key: 'volEffects', label: 'settings.volume.effects', desc: 'settings.volume.effects.desc' },
+  { kind: 'ambience', key: 'volAmbience', label: 'settings.volume.ambience', desc: 'settings.volume.ambience.desc' },
+];
+
+const VOL_STEP = 5;
+const VOL_PAGE = 20;
+
+/** Keys that step a volume slider (handled explicitly so every browser steps the same). */
+function steppedValue(key: string, v: number): number | null {
+  switch (key) {
+    case 'ArrowLeft':
+    case 'ArrowDown':
+      return v - VOL_STEP;
+    case 'ArrowRight':
+    case 'ArrowUp':
+      return v + VOL_STEP;
+    case 'PageDown':
+      return v - VOL_PAGE;
+    case 'PageUp':
+      return v + VOL_PAGE;
+    case 'Home':
+      return 0;
+    case 'End':
+      return 100;
+    default:
+      return null;
+  }
+}
+
+function VolumeSlider(props: { id: string; kind: VolumeKind; value: number; label: TextKey; desc: TextKey; muted: boolean; actions: SoundActions }): JSX.Element {
+  const inputId = (): string => `${props.id}-vol-${props.kind}`;
+  const valuetext = (): string =>
+    props.value === 0 ? t('settings.volume.valuetextZero') : t('settings.volume.valuetext', { pct: props.value });
+  return (
+    <div class="pause-slider" data-muted={props.muted ? 'true' : 'false'}>
+      <div class="pause-slider-head">
+        <label id={`${inputId()}-label`} for={inputId()} class="pause-setting-label">
+          {t(props.label)}
+        </label>
+        <output class="pause-slider-value" for={inputId()} aria-hidden="true">
+          {t('settings.volume.value', { pct: props.value })}
+        </output>
+      </div>
+      <input
+        id={inputId()}
+        type="range"
+        class="ui-range"
+        min="0"
+        max="100"
+        step={VOL_STEP}
+        value={props.value}
+        aria-valuetext={valuetext()}
+        aria-describedby={`${inputId()}-desc`}
+        style={{ '--fill': `${props.value}%` }}
+        onKeyDown={(e) => {
+          const next = steppedValue(e.key, props.value);
+          if (next === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const v = Math.max(0, Math.min(100, next));
+          if (v === props.value) return;
+          props.actions.setVolume(props.kind, v, true);
+          if (!props.muted) props.actions.volumeTick(props.kind, v);
+        }}
+        onInput={(e) => props.actions.setVolume(props.kind, Number(e.currentTarget.value), false)}
+        onChange={(e) => props.actions.setVolume(props.kind, Number(e.currentTarget.value), true)}
+      />
+      <span id={`${inputId()}-desc`} class="pause-setting-desc pause-slider-desc">
+        {t(props.desc)}
+      </span>
+    </div>
+  );
+}
+
+/** M3 Sound (and Vibration) group: switch, three volume sliders, then Vibration on touch devices. */
+function SoundSettingsGroup(props: { id: string; state: SoundState; actions: SoundActions }): JSX.Element {
+  const legend = (): string => (props.state.vibrationSupported ? t('settings.soundVibration') : t('settings.sound'));
+  return (
+    <fieldset class="pause-settings pause-settings--sound" aria-describedby={props.state.soundUnavailable ? `${props.id}-snd-na` : undefined}>
+      <legend class="pause-settings-legend">{legend()}</legend>
+      <Show
+        when={!props.state.soundUnavailable}
+        fallback={
+          <p id={`${props.id}-snd-na`} class="pause-settings-desc">
+            <span aria-hidden="true">{t('settings.sound.unavailable')}</span>
+            <span class="sr-only">{t('settings.sound.unavailable.sr')}</span>
+          </p>
+        }
+      >
+        <label class="pause-setting pause-setting--switch">
+          <span class="pause-setting-text">
+            <span id={`${props.id}-snd`} class="pause-setting-label">
+              {t('settings.sound.on')}
+            </span>
+            <span id={`${props.id}-snd-desc`} class="pause-setting-desc">
+              {props.state.touch ? t('settings.sound.on.desc.touch') : t('settings.sound.on.desc.kbd')}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="ui-switch"
+            data-sound="own"
+            checked={props.state.sound}
+            aria-labelledby={`${props.id}-snd`}
+            aria-describedby={`${props.id}-snd-desc`}
+            onChange={(e) => props.actions.setSound(e.currentTarget.checked)}
+          />
+        </label>
+        <For each={VOLUMES}>
+          {(v) => (
+            <VolumeSlider
+              id={props.id}
+              kind={v.kind}
+              value={props.state[v.key]}
+              label={v.label}
+              desc={v.desc}
+              muted={!props.state.sound}
+              actions={props.actions}
+            />
+          )}
+        </For>
+        <p class="pause-settings-desc pause-sound-note" aria-live="polite">
+          {props.state.sound ? '' : t('settings.sound.offNote')}
+        </p>
+      </Show>
+      <Show when={props.state.vibrationSupported}>
+        <label class="pause-setting pause-setting--switch">
+          <span class="pause-setting-text">
+            <span id={`${props.id}-vib`} class="pause-setting-label">
+              {t('settings.vibration')}
+            </span>
+            <span id={`${props.id}-vib-desc`} class="pause-setting-desc">
+              {t('settings.vibration.desc')}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="ui-switch"
+            checked={props.state.vibration}
+            aria-labelledby={`${props.id}-vib`}
+            aria-describedby={`${props.id}-vib-desc`}
+            onChange={(e) => props.actions.setVibration(e.currentTarget.checked)}
+          />
+        </label>
+      </Show>
+    </fieldset>
+  );
 }
 
 const QUALITY_OPTIONS: readonly { value: QualitySetting; label: TextKey; desc: TextKey }[] = [
@@ -192,6 +353,7 @@ export function SettingsView(props: SettingsViewProps): JSX.Element {
           </span>
         </label>
       </fieldset>
+      <Show when={props.sound}>{(snd) => <SoundSettingsGroup id={props.headingId} state={snd().state} actions={snd().actions} />}</Show>
       <DisplaySettingsGroups id={props.headingId} d={props.display} onQuality={(q) => props.onQuality(q)} onView={(v) => props.onView(v)} />
       <p class="pause-setting-note">
         {props.note ?? ''}

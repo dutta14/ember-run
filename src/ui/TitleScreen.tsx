@@ -4,12 +4,12 @@ import type { AppState, GameActions } from './store';
 import { Icon } from './icons';
 import { KbdText } from './KbdText';
 import { Objectives } from './Objectives';
-import { SettingsView } from './Settings';
+import { SettingsView, type SoundActionName } from './Settings';
 import { useDialogKeys } from './dialog';
 
 export interface TitleScreenProps {
   state: AppState;
-  actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView'>;
+  actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
 }
 
 /** Title over the live idle scene: Play, Settings, how-to, objectives, best, controls. */
@@ -73,7 +73,7 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
                 {t('title.howToHeading')}
               </h2>
               <ol class="title-howto-list">
-                <For each={[t('title.howTo.1'), t('title.howTo.2'), t('title.howTo.3')]}>{(s) => <li>{s}</li>}</For>
+                <For each={[t('title.howTo.1'), t('title.howTo.2'), t('title.howTo.3'), t('title.howTo.4')]}>{(s) => <li>{s}</li>}</For>
               </ol>
             </section>
           </Show>
@@ -136,6 +136,7 @@ function TitleSettingsDialog(props: {
           display={props.state}
           onQuality={(q) => props.actions.setQuality(q)}
           onView={(v) => props.actions.setView(v)}
+          sound={{ state: props.state, actions: props.actions }}
           onBack={() => props.onClose()}
         />
       </div>

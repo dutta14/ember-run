@@ -16,15 +16,17 @@ export const COPY = {
   'title.levelComplete': 'Level 1 complete',
   'title.levelCompleteSub': 'All three done. Run on for a new best.',
   'title.storageWarning': "Progress can't be saved in this browser. You can still play.",
-  'title.controls.kbd': '→ push · ← brake · Space jump (hold to leap) · Shift dash · E ember · Esc pause',
+  'title.controls.kbd': '→ push · ← brake · Space jump (hold to leap) · Shift dash · E ember · M sound · Esc pause',
   'title.controls.touch': 'Tap to jump · hold to leap · Dash · Ember · Brake · ‖ pause',
   'title.controls.kbd.sr':
-    'Right arrow to push, left arrow to brake, Space to jump, hold to leap, Shift to dash, E for ember, Escape to pause.',
+    'Right arrow to push, left arrow to brake, Space to jump, hold to leap, Shift to dash, E for ember, M to turn sound on or off, Escape to pause.',
   'title.controls.touch.sr': 'Tap anywhere to jump, hold to leap. Buttons for Dash, Ember and Brake. Pause is top right.',
   'title.howToHeading': 'How to play',
   'title.howTo.1': 'Run ahead of the fire. Jump, leap and dash to keep your lead.',
   'title.howTo.2': 'Run past rabbits to gather them. Stop in a stream to shelter them.',
   'title.howTo.3': 'Drop an ember just before the stream. The burned gap keeps them safe.',
+  // M3 (D7c): the wildfire is endless; refuges are checkpoints.
+  'title.howTo.4': "The fire never stops. Each stream is a checkpoint, so keep running.",
   'title.best.empty': 'No best score yet',
 
   // HUD
@@ -52,6 +54,8 @@ export const COPY = {
   'hud.wind.sr': 'Wind {n} metres per second, at your back',
   'hud.fireGap': 'Fire {n} m behind',
   'hud.fireGap.sr': 'Fire {n} metres behind',
+  'hud.fireGapHeld': 'Fire stopped {n} m behind',
+  'hud.fireGapHeld.sr': 'Fire stopped {n} metres behind',
   'hud.heat.valuetext': 'Heat {pct} percent',
   'hud.heat.valuetextWarn': 'Heat {pct} percent. Too hot',
   'hud.heat.valuetextSoaked': 'Heat {pct} percent. Soaked, heat-proof',
@@ -69,6 +73,8 @@ export const COPY = {
   'world.refuge.banked': '{n}',
   'world.refuge.failed': '',
   'world.refuge.safe': 'Safe',
+  // M3 (§4.1b): world-space label over the first backburned gap of a run.
+  'world.firebreak': 'Firebreak',
   'inset.sheltering': 'Stream {n} · {count} sheltering',
   'inset.danger': 'Stream {n} · fire closing in',
   'inset.banked': 'Stream {n} · {count} safe',
@@ -87,6 +93,18 @@ export const COPY = {
   'toast.banked': ['{n} safe. The fire passed.', '{n} safe. The stream held.', '{n} safe and sound.'],
   'toast.bankedProtected_one': '1 safe. Your backburn held.',
   'toast.bankedProtected': '{n} safe. Your backburn held.',
+  // M3 (§4.1b, D6, D7)
+  'toast.fireStopped': 'The fire stopped at your firebreak',
+  'toast.fireStoppedSaved': 'Rabbits saved. The fire stopped at your firebreak',
+  'toast.fireStopped.sr': 'The fire stopped at your firebreak.',
+  'toast.fireStoppedSaved.sr': 'Rabbits saved. The fire stopped at your firebreak.',
+  'toast.sparksJumped': 'Sparks jumped the gap!',
+  'toast.sparksJumped.sr': 'Sparks jumped the gap. The fire is behind you again.',
+  'toast.soundOn': 'Sound on',
+  'toast.soundOn.sr': 'Sound on. Press M to mute',
+  'toast.soundOff': 'Sound off',
+  'toast.soundOff.sr': 'Sound off. Press M to turn it on',
+  'toast.soundUnavailable': 'No sound in this browser',
   'toast.failed': ['Too hot. They fled downstream.', 'Too hot. They ran for cover.'],
   'toast.emberPicked': ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'],
   'toast.emberPicked.sr': 'Ember in mouth. 14 seconds',
@@ -123,6 +141,8 @@ export const COPY = {
   'hint.shelter': 'Stop in the stream to shelter your rabbits',
   'hint.waitPass': "They're safe once the fire passes them",
   'hint.followersDanger': 'Your rabbits are too close to the flames. Move on.',
+  // M3 (D7c): after the first save, explain why the fire keeps coming.
+  'hint.fireEndless': "The fire won't stop. Run on to the next stream.",
 
   // Pause & settings
   'pause.heading': 'Paused',
@@ -141,6 +161,28 @@ export const COPY = {
   'settings.saved': 'Saved',
   'settings.savedSession': 'Applied for this visit',
   'settings.back': 'Back',
+
+  // Settings: Sound (M3)
+  'settings.sound': 'Sound',
+  'settings.soundVibration': 'Sound and vibration',
+  'settings.sound.on': 'Sound',
+  'settings.sound.on.desc.kbd': 'Fire, wind, footsteps and cues. M turns it on or off.',
+  'settings.sound.on.desc.touch': 'Fire, wind, footsteps and cues.',
+  'settings.sound.offNote': "Sound is off. Volume changes apply when it's on.",
+  'settings.sound.silentSwitch': "Your phone's silent switch can mute the game too.",
+  'settings.sound.unavailable': "Sound isn't available in this browser.",
+  'settings.sound.unavailable.sr': "Sound isn't available in this browser. The game plays the same.",
+  'settings.volume.master': 'Master volume',
+  'settings.volume.master.desc': 'Sets the level for every sound.',
+  'settings.volume.effects': 'Effects volume',
+  'settings.volume.effects.desc': 'Footsteps, jumps, embers and rabbits.',
+  'settings.volume.ambience': 'Ambience volume',
+  'settings.volume.ambience.desc': 'The fire, the wind and the water.',
+  'settings.volume.value': '{pct}%',
+  'settings.volume.valuetext': '{pct} percent',
+  'settings.volume.valuetextZero': '0 percent, silent',
+  'settings.vibration': 'Vibration',
+  'settings.vibration.desc': 'A short pulse when you land, dash or save rabbits.',
 
   // Settings: Graphics + View (M2)
   'settings.graphics': 'Graphics',
@@ -198,7 +240,7 @@ export const COPY = {
   'runOver.distance': 'Distance',
   'runOver.saved': 'Rabbits saved',
   'runOver.lost': 'Ran off',
-  'runOver.protected': 'Refuges protected',
+  'runOver.protected': 'Saved by your backburn',
   'runOver.sheltering': 'Still sheltering',
   'runOver.newBest': 'New best!',
   'runOver.again': 'Run again',
@@ -208,7 +250,7 @@ export const COPY = {
   // Objectives
   'obj.save3InRun': 'Save 3 rabbits in one run',
   'obj.save3InRun.desc': 'Get 3 rabbits to safety in a single run. They count once the fire passes them.',
-  'obj.backburnRefuge': 'Protect a refuge with a backburn',
+  'obj.backburnRefuge': 'Save rabbits using a backburn',
   'obj.backburnRefuge.desc': 'Burn the ground just before a stream, then shelter rabbits there until the fire passes.',
   'obj.reach800': 'Run 800 m',
   'obj.reach800.desc': 'Stay ahead of the fire for 800 metres.',
@@ -242,6 +284,7 @@ export const COPY = {
   'a11y.stage': 'Ember Run',
   'a11y.hud': 'Run status',
   'a11y.escPauses': 'Escape pauses.',
+  'a11y.mSound': 'M turns sound on or off.',
   'a11y.comfort': 'Comfort settings',
   'a11y.newThisRun': 'new this run',
 } as const;

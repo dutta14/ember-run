@@ -10,6 +10,9 @@ const PRIORITY = {
   tooHot: 9,
   refugeFailed: 8,
   refugeBanked: 7,
+  fireStopped: 7,
+  sparksJumped: 6,
+  sound: 6,
   objective: 6,
   sheltered: 5,
   followerScattered: 4,
@@ -141,13 +144,16 @@ export class Feedback {
         else this.announce('sheltered', text);
         break;
       }
-      case 'refugeBanked': {
+      case 'refugeBanked':
+        // D6: the "saved" message waits for the escape downstream (rabbitsEscaping), the visible payoff.
+        break;
+      case 'rabbitsEscaping': {
         let text: string;
         if (e.protected) text = plural('toast.bankedProtected', e.n);
         else if (e.n === 1) text = this.variant('toast.banked_one');
         else text = this.variant('toast.banked', { n: e.n });
         const sr = e.protected ? text : e.n === 1 ? COPY['toast.banked_one'][0] : fmt(COPY['toast.banked'][0], { n: e.n });
-        this.toast(e.type, 'positive', 'checkCircle', text, nowMs);
+        this.toast('refugeBanked', 'positive', 'checkCircle', text, nowMs);
         this.announce('refugeBanked', sr);
         break;
       }
@@ -201,6 +207,30 @@ export class Feedback {
         break;
       }
     }
+  }
+
+  /** §4.1b / D7a: the first time the fire dies at the player's firebreak in a run. */
+  fireStopped(saved: boolean, nowMs: number): void {
+    this.toast('fireStopped', 'positive', 'checkCircle', t(saved ? 'toast.fireStoppedSaved' : 'toast.fireStopped'), nowMs);
+    this.announce('fireStopped', t(saved ? 'toast.fireStoppedSaved.sr' : 'toast.fireStopped.sr'));
+  }
+
+  /** D7b: the first spark that jumps a gap in a run. */
+  sparksJumped(nowMs: number): void {
+    this.toast('sparksJumped', 'caution', 'flameAlert', t('toast.sparksJumped'), nowMs);
+    this.announce('sparksJumped', t('toast.sparksJumped.sr'));
+  }
+
+  /** M key: replaces any sound toast still showing so fast presses don't stack. */
+  sound(state: 'on' | 'off' | 'unavailable', nowMs: number): void {
+    const before = this.toastList.length;
+    this.toastList = this.toastList.filter((x) => x.type !== 'sound');
+    if (this.toastList.length !== before) this.publish();
+    this.queue = this.queue.filter((p) => p.type !== 'sound');
+    const text = state === 'on' ? t('toast.soundOn') : state === 'off' ? t('toast.soundOff') : t('toast.soundUnavailable');
+    const sr = state === 'on' ? t('toast.soundOn.sr') : state === 'off' ? t('toast.soundOff.sr') : text;
+    this.toast('sound', 'info', state === 'on' ? 'sound' : 'soundOff', text, nowMs);
+    this.announce('sound', sr);
   }
 
   /** The once-per-run results announcement. */

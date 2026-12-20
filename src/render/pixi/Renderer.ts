@@ -1,5 +1,6 @@
 import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { FIRE_FX, FRAMING, RENDER } from '../../config';
+import { FEEL, FIRE_FX, FRAMING, RENDER } from '../../config';
+import type { FeelCue } from '../../game/feel';
 import type { FireGrid } from '../../sim/fire';
 import type { Rabbit } from '../../sim/followers';
 import type { Terrain } from '../../sim/terrain';
@@ -48,6 +49,10 @@ export class Renderer implements GameRenderer {
   private spotUntil = -1;
   private focusX = 0;
   private focusUntil = -1;
+  /** M3 2D cheap juice: near-miss vignette pulse. */
+  private nearT0 = -99;
+  private nearPeak = 0;
+  private world: World | null = null;
   private touch = false;
   private readonly hazeFront = new Container();
   private readonly hazeLow: Sprite;
@@ -142,6 +147,8 @@ export class Renderer implements GameRenderer {
 
   /** Called when a new World becomes current (title or restart). */
   resetRun(world: World): void {
+    this.world = world;
+    this.nearT0 = -99;
     this.fire.reset();
     this.actors.reset();
     this.inset.reset();
@@ -203,6 +210,44 @@ export class Renderer implements GameRenderer {
     }
   }
 
+  /** M3 feel cues, cheap 2D subset: dust, ember flash, near-miss vignette, story-beat framing. */
+  cue(c: FeelCue): void {
+    const world = this.world;
+    if (!world) return;
+    const t = world.terrain;
+    const p = this.pose;
+    switch (c.type) {
+      case 'land':
+        if (c.surface !== 'water') this.actors.landDust(p.x, t.heightAt(p.x), c.surface === 'ash');
+        break;
+      case 'emberPicked':
+        this.actors.emberFlash(p.x, p.y + 0.8 * this.cam.actorScale);
+        break;
+      case 'nearMiss':
+        this.nearT0 = this.time;
+        this.nearPeak = Math.min(1, c.strength);
+        break;
+      case 'fireStopped':
+        this.focusX = c.x0 + 1;
+        this.focusUntil = this.time + 4;
+        break;
+      case 'sparksJumped':
+        this.spotX = c.toX;
+        this.spotUntil = this.time + FRAMING.SPOT_HOLD_S * 1.5;
+        break;
+      case 'rabbitsEscaping': {
+        const d = world.refuges[c.refugeId]?.def;
+        if (d) {
+          this.focusX = (d.x0 + d.x1 + 1) / 2;
+          this.focusUntil = this.time + 3.5;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
   private syncSize(): void {
     const w = this.app.screen.width;
     const h = this.app.screen.height;
@@ -214,6 +259,7 @@ export class Renderer implements GameRenderer {
   }
 
   render(world: World, mode: RenderMode, alpha: number, frameDt: number): void {
+    this.world = world;
     this.syncSize();
     const cam = this.cam;
     const dt = Math.min(0.1, frameDt);
@@ -327,7 +373,10 @@ export class Renderer implements GameRenderer {
     this.vignette.height = vs;
     this.vignette.x = w * 0.6 - vs * 0.6;
     this.vignette.y = h * 0.5 - vs * 0.5;
-    this.vignette.alpha = atm.vignetteAlpha;
+    const na = this.time - this.nearT0;
+    const peak = this.flags.reducedFlash ? FEEL.VIGNETTE_PEAK_RF : FEEL.VIGNETTE_PEAK;
+    const near = na < 0 || na > 0.7 ? 0 : peak * this.nearPeak * (na < 0.08 ? na / 0.08 : 1 - (na - 0.08) / 0.62);
+    this.vignette.alpha = Math.min(1, atm.vignetteAlpha + near);
 
     this.inset.update(world, cam, atm, this.touch, alpha, animDt, this.flags, !title && !world.over);
 

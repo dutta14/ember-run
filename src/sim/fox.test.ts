@@ -1,6 +1,6 @@
-import { FOX, LAYER } from '../config';
+import { FOX, LAYER, MOVE, MOVE_M2, type MoveTuning } from '../config';
 import { FireGrid } from './fire';
-import { createFox, exposeFox, moveFox, type FoxState } from './fox';
+import { createFox, exposeFox, landingImpact, moveFox, type FoxState } from './fox';
 import { createRng } from './rng';
 import { Terrain } from './terrain';
 import { flatTerrain, press } from './testHelpers';
@@ -190,3 +190,130 @@ describe('fox exposure', () => {
     expect(events.find((e) => e.type === 'closeCall')).toBeDefined();
   });
 });
+
+/** Apex above flat ground for a press held for `holdS` seconds (the press step counts). */
+function apexFor(holdS: number, tune: MoveTuning = MOVE): number {
+  const t = flatTerrain();
+  const fox = createFox(t, 20);
+  const y0 = fox.y;
+  const holdSteps = Math.max(1, Math.round(holdS / DT));
+  let peak = 0;
+  for (let i = 0; i < 120; i++) {
+    moveFox(fox, press({ jumpPressed: i === 0, jumpHeld: i < holdSteps }), t, DT, [], tune);
+    peak = Math.max(peak, fox.y - y0);
+  }
+  return peak;
+}
+
+describe('fox movement feel (M3)', () => {
+  it('turns an 80 ms tap into a hop of about the fox\'s own height', () => {
+    const h = apexFor(0.08);
+    expect(h).toBeGreaterThanOrEqual(1.0);
+    expect(h).toBeLessThanOrEqual(1.15);
+  });
+
+  it('turns a full hold into a leap of about two and a half metres', () => {
+    const h = apexFor(0.3);
+    expect(h).toBeGreaterThanOrEqual(2.4);
+    expect(h).toBeLessThanOrEqual(2.6);
+  });
+
+  it('keeps the M2 tap height when the feel tuning is off', () => {
+    expect(apexFor(0.08, MOVE_M2)).toBeGreaterThan(1.6);
+  });
+
+  it('jumps when the press comes 0.09 s after running off a crest', () => {
+    const t = flatTerrain();
+    const fox = createFox(t, 20);
+    fox.grounded = false;
+    fox.y = 3;
+    steps(fox, t, NO_INPUT, 1);
+    for (let i = 0; i < 4; i++) moveFox(fox, NO_INPUT, t, DT, []);
+    moveFox(fox, press({ jumpPressed: true, jumpHeld: true }), t, DT, []);
+    expect(fox.jumps).toBe(1);
+    expect(fox.vy).toBeGreaterThan(FOX.JUMP_VY * 0.9);
+  });
+
+  it('jumps on touchdown when the press comes 0.09 s before landing', () => {
+    const t = flatTerrain();
+    const fox = createFox(t, 20);
+    const ground = fox.y;
+    fox.grounded = false;
+    fox.y = ground + 2;
+    let pressedAt = -1;
+    for (let i = 0; i < 120 && fox.jumps === 0; i++) {
+      // Predict touchdown ~0.09 s ahead from the current fall speed.
+      const willLandIn = (fox.y - ground) / Math.max(0.1, -fox.vy);
+      const doPress = pressedAt < 0 && fox.vy < 0 && willLandIn <= 0.09;
+      if (doPress) pressedAt = i;
+      moveFox(fox, press({ jumpPressed: doPress, jumpHeld: pressedAt >= 0 }), t, DT, []);
+    }
+    expect(pressedAt).toBeGreaterThanOrEqual(0);
+    expect(fox.jumps).toBe(1);
+  });
+
+  it('falls faster than it rises and never faster than the terminal speed', () => {
+    const t = flatTerrain();
+    const fox = createFox(t, 20);
+    fox.grounded = false;
+    fox.y += 40;
+    steps(fox, t, NO_INPUT, 100);
+    expect(fox.vy).toBeGreaterThanOrEqual(-MOVE.MAX_FALL);
+    expect(fox.vy).toBeLessThan(-MOVE.MAX_FALL + 0.01);
+  });
+
+  it('loses a little speed on a hard flat landing', () => {
+    const t = flatTerrain();
+    const fox = createFox(t, 20);
+    steps(fox, t, NO_INPUT, 120);
+    fox.grounded = false;
+    fox.y += 5;
+    fox.vy = -10;
+    for (let i = 0; i < 60 && fox.lands === 0; i++) moveFox(fox, NO_INPUT, t, DT, []);
+    expect(fox.landImpact).toBeGreaterThan(MOVE.LAND_HARD);
+    expect(fox.vx).toBeLessThan(FOX.RUN_SPEED - 0.5);
+    expect(fox.landClean).toBe(false);
+  });
+
+  it('keeps all its speed on a light landing', () => {
+    const t = flatTerrain();
+    const fox = createFox(t, 20);
+    steps(fox, t, NO_INPUT, 120);
+    fox.grounded = false;
+    fox.y += 0.2;
+    moveFox(fox, NO_INPUT, t, DT, []);
+    for (let i = 0; i < 30 && fox.lands === 0; i++) moveFox(fox, NO_INPUT, t, DT, []);
+    expect(fox.lands).toBe(1);
+    expect(fox.vx).toBeCloseTo(FOX.RUN_SPEED, 1);
+  });
+
+  it('measures impact along the ground normal so a downslope landing is softer', () => {
+    expect(landingImpact(7.5, -8, 0)).toBeCloseTo(8, 5);
+    expect(landingImpact(7.5, -8, -0.4)).toBeLessThan(landingImpact(7.5, -8, 0));
+  });
+
+  it('coasts down from a dash instead of snapping back to run speed', () => {
+    const t = flatTerrain();
+    const coast = createFox(t, 20);
+    const m2 = createFox(t, 20);
+    steps(coast, t, NO_INPUT, 120);
+    for (let i = 0; i < 120; i++) moveFox(m2, NO_INPUT, t, DT, [], MOVE_M2);
+    moveFox(coast, press({ dashPressed: true }), t, DT, []);
+    moveFox(m2, press({ dashPressed: true }), t, DT, [], MOVE_M2);
+    for (let i = 0; i < 45; i++) {
+      moveFox(coast, NO_INPUT, t, DT, []);
+      moveFox(m2, NO_INPUT, t, DT, [], MOVE_M2);
+    }
+    expect(coast.vx).toBeGreaterThan(m2.vx + 1);
+    expect(coast.dashes).toBe(1);
+  });
+
+  it('never exceeds the hard speed cap', () => {
+    const t = flatTerrain();
+    const fox = createFox(t, 20);
+    fox.vx = 30;
+    moveFox(fox, NO_INPUT, t, DT, []);
+    expect(fox.vx).toBeLessThanOrEqual(MOVE.MAX_SPEED);
+  });
+});
+

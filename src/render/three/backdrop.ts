@@ -16,7 +16,7 @@ import { LAYER } from '../../config';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { fbm1D } from '../../sim/noise';
 import { FIXED } from '../shared/palette';
-import { halfWidthAt, h01, type Frame } from './frame';
+import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import { backdropPine, fgTrunk, skeleton } from './geometry';
 import { emissiveLambert, lambert, type FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
@@ -264,7 +264,10 @@ export class Backdrop {
       if (nearRefuge) continue;
       const z = 4 + 3 * h01(i, 2002);
       const H = 40;
-      const w = 1.3 + 0.7 * h01(i, 2003);
+      // Thin out (no popping) as the trunk's on-screen position nears the fox, so a held camera never parks one over the action.
+      const k = fgTrunkScale(stripX(f, x, z), f.world.fox.x);
+      if (k <= 0.02) continue;
+      const w = (1.3 + 0.7 * h01(i, 2003)) * k;
       this.v.set(x, t.heightAt(x) - (z - 3) / 17 - 0.5, z);
       this.q.identity();
       this.s.set(w, H, w);

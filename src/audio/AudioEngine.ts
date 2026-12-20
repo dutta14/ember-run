@@ -1,0 +1,559 @@
+import { AUDIO } from '../config';
+import { createRng } from '../sim/rng';
+import { Ambience } from './ambience';
+import { createScene, updateScene, type AudioScene } from './scene';
+import { SOUNDS, type SoundId, type SoundParams } from './soundBank';
+import { dbToGain, gainToDb, NoiseBank, sliderGain, VoiceGraph } from './synth';
+
+/** Creates the real context; returns null when Web Audio is unavailable. Injected so tests can fake it. */
+export type AudioFactory = () => AudioContext | null;
+
+export interface AudioVolumes {
+  master: number;
+  effects: number;
+  ambience: number;
+}
+
+export type SliderKind = keyof AudioVolumes;
+
+export interface AudioCounters {
+  /** Contexts ever created (must stay ≤ 1 per page). */
+  contexts: number;
+  /** Live one-shot voices (including ones fading after a steal). */
+  voices: number;
+  /** Beds reserved by the ambience (0 before the context exists). */
+  beds: number;
+  /** Live audio nodes owned by the engine (chain + beds + voices). */
+  nodes: number;
+  played: number;
+  dropped: number;
+  state: string;
+  /** Sound setting (M key / Settings). */
+  enabled: boolean;
+  /** Current game-bus gains (sfx, ambience); both fade toward 0 while paused. */
+  busSfx: number;
+  busAmb: number;
+}
+
+interface Voice {
+  id: SoundId;
+  prio: number;
+  start: number;
+  end: number;
+  graph: VoiceGraph;
+  stolen: boolean;
+}
+
+/** Master chain (design spec E.1), shared by the live engine and the offline render check. */
+interface Chain {
+  nodes: AudioNode[];
+  master: GainNode;
+  effects: GainNode;
+  ambience: GainNode;
+  sfxIn: GainNode;
+  uiIn: GainNode;
+  ambIn: GainNode;
+  sfxGame: GainNode;
+  ambGame: GainNode;
+  duck: GainNode;
+  tunnel: BiquadFilterNode;
+  runOverLp: BiquadFilterNode;
+}
+
+function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain {
+  const nodes: AudioNode[] = [];
+  const gain = (g: number): GainNode => {
+    const n = ctx.createGain();
+    n.gain.value = g;
+    nodes.push(n);
+    return n;
+  };
+  const filt = (type: BiquadFilterType, f: number, q = 0.7): BiquadFilterNode => {
+    const n = ctx.createBiquadFilter();
+    n.type = type;
+    n.frequency.value = f;
+    n.Q.value = q;
+    nodes.push(n);
+    return n;
+  };
+  const master = gain(on ? sliderGain(v.master) : 0);
+  const hp = filt('highpass', 30);
+  const shelf = filt('highshelf', 7000);
+  shelf.gain.value = -3;
+  const runOverLp = filt('lowpass', 20000);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = AUDIO.LIMIT_THRESHOLD;
+  limiter.knee.value = 0;
+  limiter.ratio.value = AUDIO.LIMIT_RATIO;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.1;
+  nodes.push(limiter);
+  master.connect(hp);
+  hp.connect(shelf);
+  shelf.connect(runOverLp);
+  runOverLp.connect(limiter);
+  limiter.connect(ctx.destination);
+
+  const effects = gain(sliderGain(v.effects));
+  effects.connect(master);
+  const sfxIn = gain(1);
+  const sfxComp = ctx.createDynamicsCompressor();
+  sfxComp.threshold.value = -20;
+  sfxComp.ratio.value = 3;
+  sfxComp.knee.value = 6;
+  sfxComp.attack.value = 0.01;
+  sfxComp.release.value = 0.2;
+  nodes.push(sfxComp);
+  const sfxGame = gain(1);
+  sfxIn.connect(sfxComp);
+  sfxComp.connect(sfxGame);
+  sfxGame.connect(effects);
+  const uiIn = gain(dbToGain(AUDIO.UI_TRIM));
+  uiIn.connect(master);
+
+  const ambience = gain(sliderGain(v.ambience) * dbToGain(AUDIO.AMB_TRIM));
+  ambience.connect(master);
+  const ambGame = gain(1);
+  ambGame.connect(ambience);
+  const duck = gain(1);
+  duck.connect(ambGame);
+  const tunnel = filt('lowpass', 18000);
+  tunnel.connect(duck);
+  const ambIn = gain(1);
+  ambIn.connect(tunnel);
+  return { nodes, master, effects, ambience, sfxIn, uiIn, ambIn, sfxGame, ambGame, duck, tunnel, runOverLp };
+}
+
+/**
+ * The game's single AudioContext and mixer (M3). Created lazily on the first user gesture,
+ * never before. Owns a 24-voice pool (7 reserved for the beds) with priority stealing, a
+ * per-ID rate limit, a per-frame start cap and ambience ducking. Pausing fades the game
+ * buses but keeps the context running for UI sounds; the context is suspended only when the
+ * tab is hidden or after AUDIO.PAUSE_SUSPEND_S paused.
+ */
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private chain: Chain | null = null;
+  private bank: NoiseBank | null = null;
+  private amb: Ambience | null = null;
+  private readonly voices: Voice[] = [];
+  private readonly lastStart = new Map<SoundId, number>();
+  private readonly rng = createRng(0xa0d10);
+  private readonly vol: AudioVolumes = { master: AUDIO.VOL_MASTER, effects: AUDIO.VOL_EFFECTS, ambience: AUDIO.VOL_AMBIENCE };
+  private enabled = true;
+  private paused = false;
+  private hidden = false;
+  private pausedFor = 0;
+  private startsThisFrame = 0;
+  private bedTimer = 0;
+  private nextBeat = 0;
+  private duckDb = 0;
+  private duckUntil = 0;
+  private ambPreviewUntil = 0;
+  private over = false;
+  private contexts = 0;
+  private played = 0;
+  private dropped = 0;
+  /** True when the browser can't give us an AudioContext (Settings shows "unavailable"). */
+  unavailable = false;
+
+  constructor(private readonly factory: AudioFactory) {}
+
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
+  get counters(): AudioCounters {
+    let nodes = this.chain ? this.chain.nodes.length : 0;
+    if (this.amb) nodes += this.amb.nodes.length;
+    for (const v of this.voices) nodes += v.graph.nodes.length;
+    return {
+      contexts: this.contexts,
+      voices: this.voices.length,
+      beds: this.amb ? Ambience.RESERVED : 0,
+      nodes,
+      played: this.played,
+      dropped: this.dropped,
+      state: this.ctx ? this.ctx.state : 'none',
+      enabled: this.enabled,
+      busSfx: this.chain ? this.chain.sfxGame.gain.value : 0,
+      busAmb: this.chain ? this.chain.ambGame.gain.value : 0,
+    };
+  }
+
+  /** Call from a user gesture. Creates the context the first time (if sound is on), resumes it after. */
+  unlock(): void {
+    if (this.unavailable || !this.enabled) return;
+    if (!this.ctx) {
+      let ctx: AudioContext | null = null;
+      try {
+        ctx = this.factory();
+      } catch {
+        ctx = null;
+      }
+      if (!ctx) {
+        this.unavailable = true;
+        return;
+      }
+      this.ctx = ctx;
+      this.contexts++;
+      this.chain = buildChain(ctx, this.vol, this.enabled);
+      this.bank = new NoiseBank(ctx);
+      this.amb = new Ambience(ctx, this.bank, this.chain.ambIn, this.chain.sfxIn);
+      if (this.paused) this.setPaused(true);
+    }
+    this.activity();
+    this.wake();
+  }
+
+  private wake(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.hidden) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => undefined);
+    }
+  }
+
+  /**
+   * Player activity while paused (gesture, UI sound, preview, sound toggle) restarts the idle
+   * timer, so the context only suspends after PAUSE_SUSPEND_S of real inactivity and never
+   * thrashes between suspended and running under a stream of menu input (PM §3.8 rule 3).
+   */
+  private activity(): void {
+    if (this.paused) this.pausedFor = 0;
+  }
+
+  /** A UI sound or preview: wake (unless hidden) and restart the paused idle timer. */
+  private holdAwake(): void {
+    this.activity();
+    this.wake();
+  }
+
+  private sleep(): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    ctx.suspend().catch(() => undefined);
+  }
+
+  private ramp(p: AudioParam, to: number, seconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    p.cancelScheduledValues(t);
+    p.setTargetAtTime(to, t, Math.max(0.001, seconds / 3));
+  }
+
+  setEnabled(on: boolean): void {
+    if (on === this.enabled) return;
+    this.enabled = on;
+    this.activity();
+    if (on) this.unlock();
+    const c = this.chain;
+    if (!c) return;
+    this.ramp(c.master.gain, on ? sliderGain(this.vol.master) : 0, on ? AUDIO.UNMUTE_FADE_S : AUDIO.MUTE_FADE_S);
+    if (!on) this.stopVoices(AUDIO.MUTE_FADE_S);
+  }
+
+  get isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  setVolumes(v: AudioVolumes): void {
+    this.vol.master = v.master;
+    this.vol.effects = v.effects;
+    this.vol.ambience = v.ambience;
+    const c = this.chain;
+    if (!c) return;
+    const tau = AUDIO.SLIDER_TAU * 3;
+    if (this.enabled) this.ramp(c.master.gain, sliderGain(v.master), tau);
+    this.ramp(c.effects.gain, sliderGain(v.effects), tau);
+    this.ramp(c.ambience.gain, sliderGain(v.ambience) * dbToGain(AUDIO.AMB_TRIM), tau);
+  }
+
+  /** Slider tick while dragging: master/effects play a pitched tick on that bus; ambience lifts the beds briefly (even while paused). */
+  preview(kind: SliderKind, value: number): void {
+    if (!this.chain || !this.ctx) return;
+    if (kind === 'ambience') {
+      this.ambPreviewUntil = this.ctx.currentTime + 1.2;
+      this.holdAwake();
+      if (this.paused) this.ramp(this.chain.ambGame.gain, 1, 0.1);
+      return;
+    }
+    this.play('uiSlider', { i: value }, 0, 0, kind === 'effects' ? this.chain.effects : this.chain.uiIn);
+  }
+
+  /** Pause fades the game buses (sfx + ambience); UI sounds keep working. */
+  setPaused(p: boolean): void {
+    this.paused = p;
+    this.pausedFor = 0;
+    const c = this.chain;
+    if (!c) return;
+    if (p) {
+      this.ramp(c.sfxGame.gain, 0, AUDIO.PAUSE_FADE_S);
+      this.ramp(c.ambGame.gain, 0, AUDIO.PAUSE_FADE_S);
+    } else {
+      this.wake();
+      this.ramp(c.sfxGame.gain, 1, AUDIO.RESUME_FADE_S);
+      if (!this.over) this.ramp(c.ambGame.gain, 1, AUDIO.RESUME_FADE_S);
+    }
+  }
+
+  setHidden(h: boolean): void {
+    this.hidden = h;
+    if (h) {
+      // Suspending freezes audio time: cut in-flight voices and the pause fade now, or their tails replay on return (PM edge cases 9, 10).
+      const c = this.chain;
+      const ctx = this.ctx;
+      this.stopVoices(0);
+      if (c && ctx && this.paused) {
+        for (const p of [c.sfxGame.gain, c.ambGame.gain]) {
+          p.cancelScheduledValues(ctx.currentTime);
+          p.setValueAtTime(0, ctx.currentTime);
+        }
+      }
+      this.sleep();
+    } else if (!(this.paused && this.pausedFor >= AUDIO.PAUSE_SUSPEND_S)) this.wake();
+  }
+
+  /** Run over: the beds and heartbeat fade out under the run-over stinger. */
+  runOver(): void {
+    this.over = true;
+    const c = this.chain;
+    if (!c) return;
+    this.ramp(c.ambGame.gain, 0, AUDIO.RUN_OVER_FADE_S);
+    this.amb?.silenceCarried();
+  }
+
+  /** Quit to title: everything game-side fades quickly. */
+  quit(): void {
+    this.over = true;
+    const c = this.chain;
+    if (!c) return;
+    this.ramp(c.ambGame.gain, 0, AUDIO.QUIT_FADE_S);
+    this.amb?.silenceCarried();
+    this.stopVoices(AUDIO.QUIT_FADE_S);
+  }
+
+  /** A run (re)starts: clear one-shots, restore the game buses. */
+  startRun(): void {
+    this.over = false;
+    this.nextBeat = 0;
+    this.lastStart.clear();
+    const c = this.chain;
+    if (!c) return;
+    this.stopVoices(AUDIO.STEAL_FADE_S);
+    this.ramp(c.runOverLp.frequency, 20000, 0.05);
+    if (!this.paused) {
+      this.ramp(c.sfxGame.gain, 1, AUDIO.RESUME_FADE_S);
+      this.ramp(c.ambGame.gain, 1, AUDIO.RESUME_FADE_S);
+    }
+  }
+
+  private stopVoices(fade: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const v of this.voices) if (!v.stolen) this.fadeVoice(v, ctx.currentTime, fade);
+  }
+
+  private fadeVoice(v: Voice, now: number, fade: number): void {
+    v.stolen = true;
+    const g = v.graph.out.gain;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(0, now, Math.max(0.002, fade / 4));
+    const end = now + fade + 0.01;
+    for (const s of v.graph.sources) {
+      try {
+        s.stop(end);
+      } catch {
+        // already stopped
+      }
+    }
+    v.end = Math.min(v.end, end);
+  }
+
+  /** Ambience duck: deepest active duck wins, floor −9 dB. */
+  duck(db: number, a: number, h: number, r: number): void {
+    const c = this.chain;
+    const ctx = this.ctx;
+    if (!c || !ctx) return;
+    const now = ctx.currentTime;
+    const d = Math.max(-9, db);
+    if (now < this.duckUntil && d >= this.duckDb) return;
+    this.duckDb = d;
+    this.duckUntil = now + a + h;
+    const p = c.duck.gain;
+    p.cancelScheduledValues(now);
+    p.setTargetAtTime(dbToGain(d), now, Math.max(0.005, a / 3));
+    p.setTargetAtTime(1, now + a + h, Math.max(0.01, r / 3));
+  }
+
+  /**
+   * Play a one-shot. `pan` −1..1, `delay` seconds. Returns false if it was dropped
+   * (sound off, no context, rate-limited, frame cap, or every voice outranks it).
+   */
+  play(id: SoundId, params: SoundParams = {}, pan = 0, delay = 0, dest?: AudioNode): boolean {
+    const ctx = this.ctx;
+    const c = this.chain;
+    const bank = this.bank;
+    if (!ctx || !c || !bank || !this.enabled || this.vol.master <= 0) return false;
+    const def = SOUNDS[id];
+    if (def.bus === 'sfx' && (this.paused || this.hidden) && !dest) return false;
+    const now = ctx.currentTime;
+    const at = now + Math.max(0, delay);
+    const last = this.lastStart.get(id);
+    if (last !== undefined && Math.abs(at - last) * 1000 < AUDIO.SAME_ID_MS) {
+      this.dropped++;
+      return false;
+    }
+    if (this.startsThisFrame >= AUDIO.MAX_STARTS_PER_FRAME) {
+      this.dropped++;
+      return false;
+    }
+    if (def.bus === 'ui' || dest) this.holdAwake();
+    // Per-sound cap: steal the oldest of the same ID.
+    let same = 0;
+    let oldestSame: Voice | null = null;
+    for (const v of this.voices) {
+      if (v.stolen || v.id !== id) continue;
+      same++;
+      if (!oldestSame || v.start < oldestSame.start) oldestSame = v;
+    }
+    if (same >= def.max && oldestSame) this.fadeVoice(oldestSame, now, AUDIO.STEAL_FADE_S);
+    // Global cap (beds reserved): steal the lowest priority, oldest first; drop if all outrank us.
+    const cap = AUDIO.MAX_VOICES - Ambience.RESERVED;
+    let live = 0;
+    let victim: Voice | null = null;
+    for (const v of this.voices) {
+      if (v.stolen) continue;
+      live++;
+      if (!victim || v.prio < victim.prio || (v.prio === victim.prio && v.start < victim.start)) victim = v;
+    }
+    if (live >= cap) {
+      if (!victim || victim.prio > def.prio) {
+        this.dropped++;
+        return false;
+      }
+      this.fadeVoice(victim, now, AUDIO.STEAL_FADE_S);
+    }
+    const to = dest ?? (def.bus === 'ui' ? c.uiIn : c.sfxIn);
+    const g = new VoiceGraph(ctx, bank, this.rng, to, pan);
+    def.build(g, params, at);
+    if (g.end <= at) g.end = at + 0.05;
+    this.voices.push({ id, prio: def.prio, start: at, end: g.end, graph: g, stolen: false });
+    this.lastStart.set(id, at);
+    this.startsThisFrame++;
+    this.played++;
+    if (def.duck) this.duck(def.duck[0], def.duck[1], def.duck[2], def.duck[3]);
+    return true;
+  }
+
+  /** Once per rendered frame: drive the beds (≤ 30 Hz), schedule heartbeats, reap finished voices. */
+  update(scene: AudioScene | null, dt: number): void {
+    this.startsThisFrame = 0;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.reap(now);
+    if (this.paused) {
+      this.pausedFor += dt;
+      if (this.pausedFor >= AUDIO.PAUSE_SUSPEND_S && ctx.state === 'running') this.sleep();
+      if (this.ambPreviewUntil > 0 && now > this.ambPreviewUntil && this.chain) {
+        this.ambPreviewUntil = 0;
+        this.ramp(this.chain.ambGame.gain, 0, AUDIO.PAUSE_FADE_S);
+      }
+    }
+    if (!scene || !this.amb || !this.chain) return;
+    this.bedTimer += dt;
+    if (this.bedTimer >= 1 / 30) {
+      this.bedTimer = 0;
+      this.amb.apply(scene, now < this.ambPreviewUntil);
+      this.chain.tunnel.frequency.setTargetAtTime(scene.tunnel, now, AUDIO.BED_TAU);
+    }
+    if (scene.heartbeat > 0 && !this.paused && !this.over && this.enabled) {
+      if (this.nextBeat < now) this.nextBeat = now + 0.05;
+      while (this.nextBeat < now + 0.1) {
+        this.play('heartbeat', {}, 0, this.nextBeat - now);
+        this.nextBeat += 60 / scene.heartbeat;
+      }
+    } else this.nextBeat = 0;
+  }
+
+  private reap(now: number): void {
+    const vs = this.voices;
+    let w = 0;
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (!v) continue;
+      if (now > v.end + 0.05) {
+        for (const n of v.graph.nodes) n.disconnect();
+        continue;
+      }
+      vs[w++] = v;
+    }
+    vs.length = w;
+  }
+
+  dispose(): void {
+    for (const v of this.voices) for (const n of v.graph.nodes) n.disconnect();
+    this.voices.length = 0;
+    this.amb?.dispose();
+    this.amb = null;
+    if (this.chain) for (const n of this.chain.nodes) n.disconnect();
+    this.chain = null;
+    this.bank = null;
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx) ctx.close().catch(() => undefined);
+  }
+}
+
+export interface OfflineLevel {
+  id: string;
+  peakDb: number;
+  rmsDb: number;
+}
+
+/**
+ * Offline render check (Playwright): renders one sound (or the near-fire bed) through the
+ * same master chain at default volumes and reports peak and RMS (dBFS).
+ */
+export async function renderSoundOffline(id: SoundId | 'bed:fire', params: SoundParams = {}, seconds = 3): Promise<OfflineLevel> {
+  const sr = 48000;
+  const ctx = new OfflineAudioContext(2, Math.floor(sr * seconds), sr);
+  const chain = buildChain(ctx, { master: AUDIO.VOL_MASTER, effects: AUDIO.VOL_EFFECTS, ambience: AUDIO.VOL_AMBIENCE }, true);
+  const bank = new NoiseBank(ctx);
+  const rng = createRng(0xa0d10);
+  if (id === 'bed:fire') {
+    const amb = new Ambience(ctx, bank, chain.ambIn, chain.sfxIn);
+    const s = updateScene(
+      { foxX: 0, foxVx: 12, grounded: true, inWater: false, surface: 'grass', fireGap: 2, exposure: 1, wind: 2.5, waterX: null, carrying: true, emberLife: 20, heatHigh: false, heat: 0.5, speed: 1 },
+      createScene(),
+    );
+    amb.apply(s, false);
+  } else {
+    const g = new VoiceGraph(ctx, bank, rng, SOUNDS[id].bus === 'ui' ? chain.uiIn : chain.sfxIn, 0);
+    SOUNDS[id].build(g, params, 0.05);
+  }
+  const buf = await ctx.startRendering();
+  // Peak over the whole render; RMS as the loudest 100 ms window (one-shots are mostly silence).
+  let peak = 0;
+  let best = 0;
+  const win = Math.floor(sr * 0.1);
+  const L = buf.getChannelData(0);
+  const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  let acc = 0;
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i] ?? 0;
+    const r = R[i] ?? 0;
+    peak = Math.max(peak, Math.abs(l), Math.abs(r));
+    acc += (l * l + r * r) / 2;
+    if (i >= win) {
+      const lo = L[i - win] ?? 0;
+      const ro = R[i - win] ?? 0;
+      acc -= (lo * lo + ro * ro) / 2;
+    }
+    if (i >= win - 1 && acc > best) best = acc;
+  }
+  const rms = Math.sqrt(Math.max(0, best) / win);
+  return { id, peakDb: gainToDb(peak), rmsDb: gainToDb(rms) };
+}
