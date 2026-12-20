@@ -27,7 +27,7 @@
 | Unit tests (Vitest) | 545 passing in 47 files (up from 488) | Green |
 | E2E (Playwright, `npm run e2e`) | 42/42, twice in a row; 9 screenshot baselines | Green |
 | Frame pacing, High @1×, large fire | p50 16.7 / p95 18.6 / p99 18.7 ms | 60 fps |
-| Frame pacing, High forced @2× DPR | p50 18.6 / p95 34.8 ms (Auto steps down) | known issue → M3.6 |
+| Frame pacing, High forced @2× DPR | p50 18.6 / p95 34.8 ms (Auto steps down) | known issue → M3.7 |
 | Draw calls, High | about 65–73 | ≤ 80 |
 | First-fire shader hitch | 1268 ms → 17.7 ms (prewarm) | no hitch |
 | 20 restarts | flat memory on all tiers | no growth |
@@ -50,7 +50,7 @@
     - The sim tests fail on the pre-fix code.
   - **After the fix:** Vitest 559 passing, E2E 44/44, and the screenshot baselines are unchanged. See decision #30.
 
-## Still weak → M3.6
+## Still weak → M3.7
 - No colour grade or vignette, no god rays, no shadow maps or blob shadows, and no props (rocks, logs). The near ground is fairly flat, smoke reads as haze, and mid-distance spruces still look slightly tiered.
 - Two marginal contrast probes, and the halo is a little heavy on rabbits.
 - Spot fires still appear suddenly ahead of the front, and the backburn glow line is a harsh strip.
