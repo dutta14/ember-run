@@ -29,6 +29,20 @@ A milestone isn't done until:
 4. The architecture log below has a row for the milestone, and [GAME_DESIGN.md](GAME_DESIGN.md) is updated where the decisions changed the plan (systems, roadmap, decision log).
 5. All of the above is committed in the same change as the code, or the change immediately after it.
 
+## Definition of done (tests), from M3.5
+
+Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per milestone?" Until then they didn't, and the per-milestone Playwright scripts only took screenshots.
+
+1. **Unit and integration (Vitest).** Every new pure module and every sim rule has tests. Each bug fix comes with a regression test.
+2. **E2E (Playwright Test, in `e2e/`, run with `npm run e2e`).**
+   - **Spec side:** the PM spec tags each acceptance criterion that needs a real browser with **[E2E]**.
+   - **Test side:** each [E2E] criterion has at least one asserting test.
+   - **How the tests run:** each test uses a fixed `?seed=` and the `window.__ember` debug hook, so it's deterministic.
+   - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
+3. **Regression.** The whole `e2e/` suite from previous milestones must stay green. Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
+4. **Visual sanity.** Key scenes get screenshot comparisons with a tolerance (`toHaveScreenshot`) for each viewport: desktop, portrait and ultra-wide. They're updated deliberately when the art changes.
+5. **No Storybook.** Menus and HUD are covered by the component tests (@solidjs/testing-library) and the E2E tests. It can be revisited if the UI grows a component library.
+
 ## Architecture log
 
 | Date | Milestone | Status | Key architecture decisions | Docs |
