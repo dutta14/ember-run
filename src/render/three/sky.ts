@@ -1,5 +1,13 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
+import { ART } from '../../config';
 import { NOISE_GLSL } from './materials';
+
+const glslHex = (hex: number): string => {
+  const c = new Color(hex);
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+};
+const SC = ART.SKY_CLOUD;
+const SF = ART.SKY_FIRE;
 
 /**
  * Screen-space quads: the sky (gradient + sun disc), drawn first, and the overlay
@@ -37,9 +45,26 @@ float erCloud(vec2 q, float y0, float y1, float seed) {
   float f = erFbm(p);
   return band * smoothstep(0.48, 0.62, f);
 }
+// M4.5 W11: a slow, domain-warped fbm cloud deck across the visible upper sky (fewer, larger forms).
+float erSkyDeck(vec2 q) {
+  float asp = uView.x / uView.y;
+  vec2 p = vec2((q.x + uCloudX * 0.7) * ${SC.scale.toFixed(2)} * asp, q.y * 7.0 + 3.0);
+  p.x += 0.8 * erFbm(p * vec2(0.6, 1.2) + 11.0);
+  float f = 0.7 * erFbm(p) + 0.3 * erFbm(p * vec2(2.7, 3.1) + 5.0);
+  float vert = smoothstep(0.0, 0.08, q.y) * (1.0 - smoothstep(0.26, 0.4, q.y));
+  return vert * smoothstep(${SC.cover.toFixed(2)}, ${(SC.cover + 0.16).toFixed(2)}, f);
+}
 void main() {
   float t = 1.0 - vUv.y; // 0 top → 1 bottom
-  vec3 c = t < 0.55 ? mix(uTop, uMid, t / 0.55) : mix(uMid, uHorizon, (t - 0.55) / 0.45);
+  // M4.5 W11: smooth 3-stop gradient (eased segments, no linear kink at the mid stop).
+  vec3 c = t < 0.55 ? mix(uTop, uMid, smoothstep(0.0, 1.0, t / 0.55)) : mix(uMid, uHorizon, pow((t - 0.55) / 0.45, 1.4));
+  // M4.5 T-fix W11: in fire the gradient moves to an ember 3-stop ramp (no magenta: b ≤ 0.6 r).
+  float fireK = smoothstep(1.1, 2.2, uCloudShade.r / max(uCloudShade.b, 1e-3));
+  {
+    vec3 f = t < 0.5 ? mix(${glslHex(SF.top)}, ${glslHex(SF.mid)}, smoothstep(0.0, 1.0, t / 0.5)) : mix(${glslHex(SF.mid)}, ${glslHex(SF.horizon)}, smoothstep(0.0, 1.0, (t - 0.5) / 0.5));
+    c = mix(c, f, ${SF.mix.toFixed(2)} * fireK);
+    c.b = mix(c.b, min(c.b, 0.6 * c.r), fireK);
+  }
   vec2 q = vec2(vUv.x, t);
   vec2 p = q - uSun.xy;
   p.x *= uView.x / uView.y;
@@ -64,6 +89,22 @@ void main() {
     float band = smoothstep(0.18, 0.22, t) * (1.0 - smoothstep(0.24, 0.3, t));
     float s = 0.6 + 0.4 * sin((q.x + uCloudX) * 7.0) * sin((q.x + uCloudX) * 2.3 + 1.0);
     c = mix(c, mix(uCloudShade, uCloudLit, 0.6), band * s * uCloudA * 0.6);
+  }
+  if (uClouds > 0.5) {
+    // Fire mood (warm cloud shade) turns the deck into smoke strata lit from below by the fire.
+    float k = erSkyDeck(q);
+    if (k > 0.0) {
+      float e = 0.018;
+      float up = erSkyDeck(q - vec2(0.0, e));
+      float dn = erSkyDeck(q + vec2(0.0, e));
+      float litTop = clamp(0.55 + (k - up) * 3.0, 0.0, 1.0);
+      float litBot = clamp(0.35 + (k - dn) * 3.0, 0.0, 1.0);
+      vec3 lit = mix(uCloudLit * (1.0 + 0.3 * toSun), ${glslHex(SC.fireLit)}, fireK);
+      vec3 sh = mix(uCloudShade, ${glslHex(SC.fireShade)}, fireK);
+      vec3 cc = mix(sh, lit, mix(litTop, litBot, fireK));
+      float a = mix(uCloudA, ${SF.cloudA.toFixed(2)}, fireK) * (uClouds > 1.5 ? 1.0 : 0.6);
+      c = mix(c, cc, k * a);
+    }
   }
   float disc = 1.0 - smoothstep(0.7, 1.0, d);
   float halo = exp(-d * 0.35) * uHaloA;

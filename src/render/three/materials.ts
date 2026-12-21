@@ -227,21 +227,6 @@ export function actorLambert(fog: FogUniforms, u: ActorUniforms, key: string): M
 }
 
 /**
- * Inverted-hull outline: back faces pushed out by `width.value` local units along the smoothed
- * `outlineNormal` (withOutlineNormals), so hard edges never tear. Opaque (a translucent hull double-darkens
- * where part shells overlap); the colour is softened per frame in calm instead.
- */
-export function outlineMaterial(width: { value: number }, key: string, color = 0x1a120d): MeshBasicMaterial {
-  const m = new MeshBasicMaterial({ color, side: BackSide, fog: false });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.uOutline = width;
-    shader.vertexShader = 'uniform float uOutline;\nattribute vec3 outlineNormal;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += outlineNormal * uOutline;');
-  };
-  m.customProgramCacheKey = () => `er-outline-${key}`;
-  return m;
-}
-
-/**
  * Outer light halo of the dual outline: a transparent back-face hull wider than the dark one (opacity set
  * per frame). It is pushed `push` metres back along the view ray (same screen position) so one part's halo
  * never paints over a neighbouring part of the same animal, only over the background around the silhouette.

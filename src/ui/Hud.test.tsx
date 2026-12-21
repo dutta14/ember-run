@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { t } from '../copy';
 import { Hud } from './Hud';
 import { createAppStore, emptyHud, setToasts, type HudState, type ToastItem } from './store';
@@ -36,7 +36,7 @@ describe('Hud', () => {
     );
   });
 
-  it('keeps a visible toast on screen (no re-mount) when another toast arrives, it merges, or one expires', () => {
+  it('keeps a visible toast on screen (no re-mount) when another toast arrives, it merges, or one expires', async () => {
     const { setState } = renderHud();
     const a: ToastItem = { id: 1, type: 'sheltered', kind: 'positive', icon: 'rabbit', text: '1 sheltering' };
     const b: ToastItem = { id: 2, type: 'soaked', kind: 'info', icon: 'droplet', text: 'Soaked' };
@@ -47,8 +47,25 @@ describe('Hud', () => {
     setToasts(setState, [{ ...a, text: '2 sheltering' }, { ...b }]);
     expect(screen.getByText('2 sheltering').closest('.hud-toast')).toBe(first);
     setToasts(setState, [{ ...b }]);
-    expect(screen.queryByText('2 sheltering')).not.toBeInTheDocument();
+    // U2: an expired toast fades out (data-leaving) before it is removed.
+    expect(screen.getByText('2 sheltering').closest('.hud-toast')).toHaveAttribute('data-leaving');
     expect(screen.getByText('Soaked')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('2 sheltering')).not.toBeInTheDocument());
+  });
+
+  it('labels the score under the distance', () => {
+    renderHud({ score: 421 });
+    expect(screen.getByText(t('hud.score.label')).closest('.hud-score')).toHaveTextContent(`${t('hud.score.label')}421`);
+  });
+
+  it('shows the hint as the top row of the one toast stack, with at most two rows in all', () => {
+    const { setState } = renderHud();
+    setToasts(setState, [1, 2].map((id) => ({ id, type: 'x', kind: 'info', icon: 'ember', text: `toast ${id}` }) satisfies ToastItem));
+    setState('hint', { id: 'dash', text: t('hint.dash.kbd') });
+    const rows = document.querySelectorAll('.hud-toasts > .hud-toast:not([data-leaving])');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute('data-hint', 'dash');
+    expect(rows[1]).toHaveTextContent('toast 2');
   });
 
   it('shows the ember meter only while carrying an ember', () => {

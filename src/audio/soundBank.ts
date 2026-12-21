@@ -4,6 +4,9 @@ import { dbToGain, type NoiseKind, type VoiceGraph } from './synth';
 /** Abstract sound IDs (samples can replace recipes later without touching callers). */
 export type SoundId =
   | 'step'
+  | 'stepHoof'
+  | 'stepThump'
+  | 'trample'
   | 'jump'
   | 'land'
   | 'landHard'
@@ -119,6 +122,24 @@ function footstep(v: VoiceGraph, s: Surface, at: number, db: number): void {
   if (ash && v.rng.chance(0.2)) hit(v, 'crackleSparse', at + 0.03, 'highpass', 300, 0.5, 0.002, 0.08, lvl - 8);
 }
 
+/** S2: deer hoof — a short hard click with a brushed-grass tail. */
+function hoof(v: VoiceGraph, s: Surface, at: number, db: number): void {
+  if (s === 'water') return footstep(v, 'water', at, db + 2);
+  const lvl = db + (v.rng.next() * 3 - 1.5);
+  hit(v, 'white', at, 'bandpass', v.vary(s === 'ash' ? 3200 : 2600, 0.12), 3, 0.001, 0.018, lvl, 7000);
+  tone(v, 'triangle', v.vary(520, 0.08), at, 0.001, 0.02, lvl - 9);
+  hit(v, 'pink', at + 0.012, 'bandpass', v.vary(1400, 0.2), 0.9, 0.01, 0.09, lvl - 7, 3500);
+}
+
+/** S2: rabbit — a soft low thump, almost felt rather than heard. */
+function thump(v: VoiceGraph, s: Surface, at: number, db: number): void {
+  if (s === 'water') return footstep(v, 'water', at, db);
+  const lvl = db + (v.rng.next() * 3 - 1.5);
+  const o = tone(v, 'sine', v.vary(105, 0.1), at, 0.003, 0.06, lvl, 0, 400);
+  v.sweep(o.frequency, 120, 70, at, 0.05);
+  hit(v, 'pink', at, 'lowpass', 700, 0.7, 0.003, 0.04, lvl - 10, 900);
+}
+
 function rustle(v: VoiceGraph, at: number, from: number, to: number, dur: number, db: number): void {
   const f = hit(v, 'pink', at, 'bandpass', from, 1, 0.03, dur, db);
   v.sweep(f.frequency, v.vary(from, 0.1), to, at, dur * 0.85);
@@ -130,6 +151,30 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     max: 2,
     bus: 'sfx',
     build: (v, p, at) => footstep(v, p.surface ?? 'grass', at, -32 + (p.surface === 'water' ? 3 : p.surface === 'ash' ? 1 : 0) + (p.front ? -2 : 0) + (p.db ?? 0)),
+  },
+  stepHoof: {
+    // Prio 0: a follower's foley never steals the fox's own footsteps.
+    prio: 0,
+    max: 3,
+    bus: 'sfx',
+    build: (v, p, at) => hoof(v, p.surface ?? 'grass', at, -34 + (p.db ?? 0)),
+  },
+  stepThump: {
+    // Prio 0: a follower's foley never steals the fox's own footsteps.
+    prio: 0,
+    max: 3,
+    bus: 'sfx',
+    build: (v, p, at) => thump(v, p.surface ?? 'grass', at, -32 + (p.db ?? 0)),
+  },
+  trample: {
+    // Prio 0: a follower's foley never steals the fox's own footsteps.
+    prio: 0,
+    max: 2,
+    bus: 'sfx',
+    build: (v, p, at) => {
+      rustle(v, at, 900, 2600, 0.28, -30 + (p.db ?? 0));
+      hit(v, 'crackleSparse', at + 0.05, 'highpass', 1800, 0.6, 0.004, 0.12, -40 + (p.db ?? 0));
+    },
   },
   jump: {
     prio: 3,

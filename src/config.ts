@@ -1,3 +1,5 @@
+// M4.5 A2: type-only, so config stays import-free at runtime.
+import type { Species } from './sim/model';
 /**
  * Every tunable number in Ember Run lives here. `sim/` reads only this file
  * (plus other `sim/` modules), so tuning never touches logic.
@@ -356,6 +358,12 @@ export const FRAMING = {
   /** Calm running: close enough that the fox is ≥ 40 px tall at 720 p. */
   ZOOM_CALM: 1.65,
   ZOOM_CALM_SMALL: 1.25,
+  /**
+   * M4.5 review-2: portrait (aspect < 1) zoom multiplier on the 3D rig's calm AND minimum zoom. 1 = off.
+   * At 390 px the fire framing holds ZOOM_MIN whenever the front is within ~33 m, so the fox is ~13% wide;
+   * 1.4 makes it ~18% but shows ~9 m behind the fox instead of ~12 m. Owner call (decisions U-15).
+   */
+  ZOOM_PORTRAIT: 1,
   /** Never pull back further than this. */
   ZOOM_MIN: 0.62,
   /** Fox anchor (fraction of width) when the fire is framed behind it. */
@@ -494,9 +502,9 @@ export const ART = {
     exposure: [1, 0.96, 0.9],
   },
   FOG: {
-    color: [0xdcdfcc, 0xc4c0b0, 0x7a5448],
+    color: [0x9fabb4, 0xc4c0b0, 0x7a5448], // M4.5 T-fix3 P0-1: calm fog blue-grey (was cream 0xdcdfcc)
     k: [0.009, 0.012, 0.017],
-    max: [0.72, 0.76, 0.82],
+    max: [0.58, 0.76, 0.82], // M4.5 T-fix3 P0-1: calm 0.72 → 0.58
     /** Height-fog scale H0 (m) and sun in-scatter strength (§C.4). */
     h0: [14, 22, 40],
     inscatter: [0.3, 0.22, 0.1],
@@ -574,12 +582,54 @@ export const ART = {
    * (≈1 px at 1×, colour `*Soft`) and thickens to the full width and ink colour only as the fire nears (`fox`/`rabbit`
    * are [calm, fire] widths in local units). Parts smaller than `minPart` (eyes, nose) get no hull of their own.
    */
-  OUTLINE: { fox: [0.01, 0.03], rabbit: [0.01, 0.028], foxColor: 0x1a120d, foxSoft: 0x5a2c18, rabbitColor: 0x2a2018, rabbitSoft: 0x5e4e3e, minPart: 0.03, backing: 0x0d161c, backingA: 0.6 },
+  OUTLINE: { fox: [0.01, 0.03], rabbit: [0.01, 0.028], minPart: 0.03 },
   /**
    * Dual outline (fire-scene contrast): warm-white outer halo beyond the dark line, ≈2 px at 1× when full.
    * M3.6 owner bug: fully off in calm; ramps in from `rampM[0]` metres of fire gap to full at `rampM[1]`.
    */
   HALO: { color: 0xfff1dc, fox: 0.065, rabbit: 0.06, rampM: [30, 15] },
+  // ── M4.5 A1: actor look (actor-fidelity-spec §2, R1–R5) ──
+  /**
+   * The actor look that replaces the halo. Rows are [calm n<0.15, approaching n≈0.45, crown n≥0.8], blended
+   * with grade.ts smoothstep; `smoke` and `soak` rows override by s and soak. Colours sRGB hex.
+   */
+  LOOK: {
+    /** k [calm, fire]: the contour darkens toward 0.30 × coat in fire (art review §3.6). */
+    contour: { px: [1.0, 1.25], pxSmall: [0.85, 1.1], k: [0.22, 0.3], maxL: 0.03, alpha: [0.85, 1] },
+    /** Spec §2.2 table, tuned by the A1 probe and the art review §3.2 (warm rim wider and stronger in fire). */
+    warm: { col: [0xffcf9a, 0xffb36b, 0xffa04d], pow: [2.4, 2.0, 1.8], i: [0.4, 1.2, 1.6] },
+    cool: { col: [0xbcd6f2, 0xb0c4dc, 0x9fb2c8], pow: [2.0, 2.4, 3.0], i: [0.65, 0.35, 0.14] },
+    smoke: { warm: 0xff9a5a, warmPow: 2.6, warmI: 0.55, cool: 0xc8b8a8, coolPow: 3.0, coolI: 0.12, s: [0.35, 0.6] },
+    /** Cool rim on the lower legs, ramped in by fire nearness so legs separate from orange ground (A1-16).
+     *  `h`: the band fades out between h[0] and h[1] × body length above the feet. */
+    leg: { col: 0xa8c6e4, pow: 1.8, i: [0, 0.6], h: [0.2, 0.36] },
+    /** Soak: cool-rim blend (coolPow/coolI) plus an always-on wet sheen (`sheenPow`/`sheenI`, not gated by facing). */
+    soak: { warmK: 0.6, cool: 0x8fd3dc, coolPow: 3.0, coolI: 0.45, sheenPow: 3.0, sheenI: 0.45 },
+    /** Carried-ember glow on the fox body: radius (m) and peak intensity. */
+    ember: { r: 0.6, i: 0.9 },
+    /** Albedo lift [calm, fire] for a family with no row in `liftBy`, capped at liftMax. */
+    lift: [0.2, 0.25],
+    /** Per-species body lift (art review §3.3): mid-brown coats sit at the ground value, so they lift more. */
+    /** A [calm, fire] pair blends with fire nearness (art review 2 §2: fox 0.20 → 0.24 in fire). */
+    // M4.5 A2 code review: keyed by actor family (no `as Record<string, …>`), so a missing species fails tsc.
+    liftBy: { fox: [0.2, 0.24], rabbit: 0.28, deer: 0.28, owlet: 0.3 } as const satisfies Record<Species | 'fox', number | readonly [number, number]>,
+    /** Parent owl (decorative, no follower row): mid-coat for its look. */
+    parentCoat: 0x6e5440,
+    liftMax: 0.3,
+    /** R5a: backlit edge colour, ramp bgL 0.12 → 0.30 to intensity 0 → max, 250 ms fade. */
+    backlit: { col: 0xffe2bf, bgL: [0.12, 0.3], max: 1.6, fadeS: 0.25 },
+    /** R5b: local backdrop in every mood (art review §3.4): on below `on`, off above `off`, α [calm, fire/smoke] (art review 2: fire 0.6). */
+    backdrop: { col: 0x0d0a08, on: 3.5, off: 3.9, a: [0.3, 0.6], inS: 0.3, outS: 0.6, size: 1.8, push: 0.6 },
+    /** R4: contact shadow peak α [calm, fire], size × body length, colour. */
+    shadow: { a: [0.55, 0.4], w: 1.15, h: 0.45, col: 0x0b0806 },
+    /** Contact-zone stage: a wide feathered ellipse that darkens the ground under each actor by α (≈ 15% L). */
+    stage: { a: 0.15, w: 3.0, h: 1.5 },
+    /** CPU body-luminance light factor [calm, fire] and the no-sensor background curve [calm, fire, smoke]. */
+    bodyLight: [0.9, 0.7],
+    fireBgL: [0.06, 0.16, 0.12],
+    /** Contrast sensor: async framebuffer readback every `every` frames, ≤ `cap` device px per side per actor. */
+    sensor: { every: 10, cap: 96, timeout: 8 },
+  },
   /** Foreground trunks (owner bug): pine bark, haze toward fog (soft focus), fire rim strength × n. */
   FG: { plate: 0x4a3326, litPlate: 0x6a4a36, groove: 0x2a1c14, haze: 0.1, rim: 0xff7a2a, rimK: 0.9 },
   /** §F.1 per-tier art features. */
@@ -606,6 +656,103 @@ export const ART = {
   SMOKE2: { fire: [0xff8a3d, 0xff7a2a], roll: 0.1, growth: 2.2, riseK: 45, shear: 25, wisp: 0x8a837c },
   /** Spot fires grow in (visual only): a small flare to `flare` over `flareS`, then a `rampS` smoothstep ramp to full. */
   SPOT: { flare: 0.42, flareS: 0.18, dipS: 0.22, dip: 0.28, rampS: 1.4 },
+  // ── M4.5 track W: ground and water (fidelity audit W1, W6–W8, W10, W13, #8) ──
+  /**
+   * W1 streams: water colour by distance from the bank (`shallow` at the edge → `deep` at `deepM`),
+   * Fresnel sky [calm] and fire reflection, two flow-normal octaves (m/s), the wet mud band on the bank.
+   */
+  WATER: {
+    shallow: 0x5a7f72,
+    deep: 0x1f4a4a,
+    deepM: 0.8,
+    reflCalm: 0xa8c0d0,
+    reflFire: 0xff8a4a,
+    foam: 0xdfe8e4,
+    flow: [0.6, 0.25] as readonly [number, number],
+    mud: 0x2a2018,
+    /** Wet band height above the waterline (m) and its darkening at the waterline. */
+    mudM: 0.4,
+    mudDark: 0.2,
+    /** Bank slope extension (m): the water plane reaches this far past the span so it meets the sloped bank. */
+    bankM: 0.7,
+    /** W1: render-only easing of the bank toward the water (0 = sim cliff, 1 = flat), so banks slope. */
+    bankEase: 0.7,
+    /** W1 fix: the ease fades out over this many m outward from the bank top. */
+    bankEaseM: 2.5, // gate 3 P1: 1.5 → 2.5 with a smoothstep fall-off, so the ash slopes into the bank (no ledge)
+    /** W1 fix: no easing on the run lane (|z| ≤ [0]), full beyond [1], so actors never float over the drawn bank. */
+    bankLaneZ: [3, 5.5] as readonly [number, number],
+    /** W1 fix (gate): Fresnel cap, fire-light additive cap, failed refuge = desaturate + darken (never grey). */
+    fresMax: 0.35,
+    fireMax: 0.35,
+    failDesat: 0.3,
+    failDim: 0.1,
+    /** W fix2/3: in fire the sky reflection keeps this much saturation; the unlit body follows the smoke dimming by `lightFollow`. */
+    fireSkySat: 0.25,
+    lightFollow: 0.5,
+    /** W fix3 fire glints: gain, fbm threshold lo/hi, noise scale [x, z] (1/m), final additive factor. */
+    glint: { k: 1.1, lo: 0.5, hi: 0.8, scale: [1.6, 0.3] as readonly [number, number], fireK: 0.45 },
+    /** Gate 3 P1: off the run lane the bank top tints toward dry bank dirt over `bankEaseM` m (max blend), so ash never ends in a pale ledge. */
+    bankTint: 0.7,
+  },
+  /** W8 ash: neutral grey (sat ≤ 0.12), mottling at two scales (m), charcoal stubble and white flecks. */
+  ASH: { base: 0x9c9893, floor: 0x86837e, dark: 0x6a6764, fleck: 0xe8e6e0, char: 0x1d1b1a, mottle: [0.15, 0.6] as readonly [number, number], stubblePer: 3 },
+  /** W6 grass blade clusters: base → tip (calm), blade count and height range (m). */
+  GRASS: { base: 0x2a3a22, tip: 0x8aa04a, blades: [5, 9] as readonly [number, number], h: [0.15, 0.45] as readonly [number, number], rmSway: 0.3 },
+  /** W13 calm haze: blue-grey aerial target; beige fog returns only once smoke > `smokeKeep`. */
+  HAZE: { calm: 0x8a9aac, /* M4.5 T-fix3 P0-1 (= IMPOSTOR.aerialCalm) */ k: 0.7, smokeKeep: 0.2 },
+  /** #8 god-ray mask: no shafts below the horizon − `below` (fraction of view height); ground cap (HDR). */
+  RAYS: { below: 0.05, groundCap: 0 }, // M4.5 T-fix3 P1-2: no ground rays
+  /** M4.5 W fix (gate): in fire, the ground under the actor lane is darkened (−k L) within |z| ≤ half m, feathered over `feather` m. */
+  // W fix2: k 0.15 → 0.08, so with A1's 15% contact ellipse the darkest point is ≈ −22% L, not −28%.
+  LANE: { k: 0.08, half: 0.75, feather: 0.5 },
+  /** W fix2 ember bed under burning ground: dim base glow, sparse hot spots (noise threshold lo/hi), char diffuse. */
+  // Shader shape: hot-patch noise scale [x, z] (1/m) and drift (m/s), patch diffuse lift, near-camera glow fade (k over z m).
+  EMBER_BED: {
+    base: 0.14,
+    hotLo: 0.68,
+    hotHi: 0.88,
+    hotK: 1.25,
+    char: 0.38,
+    warm: 0.22,
+    scale: [1.1, 1.9] as readonly [number, number],
+    drift: [0.2, -0.12] as readonly [number, number],
+    lift: 0.25,
+    nearK: 0.45,
+    nearZ: [2, 12] as readonly [number, number],
+  },
+  /** M4.5 W fix3 (P0-2): burnt/live boundary — depth jitter ±m, feather width m, ember glow factor on the edge. */
+  // Shader breakup of the transition band: char blotch darkening and fbm threshold; edge glow floor + noise range.
+  EDGE: { jitter: 1.2, feather: 1.5, emberK: 0.5, charK: 0.32, charLo: 0.4, charHi: 0.72, glowFloor: 0.25, glowRange: 0.9 },
+  /** M4.5 W fix3 (P1-4): rocks near fire — heat cap and albedo blend toward a dark warm stone (fire lights then read as lit stone). */
+  ROCK_FIRE: { k: 0.3, mix: 0.75, tint: 0x3a1a12 },
+  // ── M4.5 track T: trees, sky and fire (fidelity audit W3, W4, W5, W9, W11, F1, F2) ──
+  /** W3 aspen: survivor clump (burnt), sun backlight gain, leaf-edge erosion; W9 scorch saturation cap. */
+  ASPEN: { burnt: 0x2a1c14, backlit: 0xd8e070, backK: 1.6, edge: 0.35, scorchSat: 0.55 },
+  /** W4 charred trunks: char albedo, up-facing ash patina, crack coverage hot → cooled (fraction). */
+  CHAR: { albedo: 0x1b1716, ash: 0x6a6560, crackHot: 0.15, crackCool: 0.05 },
+  /** W5 far-forest impostors: aerial-perspective targets [calm, fire], value steps per row, ridge fbm ±. */
+  IMPOSTOR: { aerialCalm: 0x8a9aac, aerialFire: 0x5a3a40, aerialK: 0.55, valueStep: 0.08, tipBand: 0.012 },
+  /** W11 sky cloud layer: fbm coverage, drift scale, fire structure (smoke-lit undersides). */
+  SKY_CLOUD: { cover: 0.52, scale: 2.2, lit: 0xf4ece0, shade: 0x8e98aa, fireLit: 0xd86a3a, fireShade: 0x3a2228 },
+  /** F1/F2 flames: core → mid → tip ramp, rise speed (m/s), crown-tongue wind lean. */
+  FLAME2: { core: 0xffe7a8, mid: 0xff7a2a, tip: 0xb0301a, rise: 1.2, lean: 0.25 },
+  /** M4.5 T-fix W11 fire sky: 3 stops (zenith → mid → horizon), hue ≤ 345° (no magenta); cloud α in fire. */
+  SKY_FIRE: { top: 0x2a0d18, mid: 0x6b1e1a, horizon: 0xc0461e, cloudA: 0.35, mix: 0.85 },
+  /** M4.5 T-fix W5: calm far-forest impostor value (−25% L). */
+  IMPOSTOR_CALM_L: 0.75,
+  /**
+   * M4.5 T-cr F2 crown flame body (fractions of tree height H unless noted): main/side tongue width,
+   * height and base; side offset; height cap; presence → size/α gains; shader lick freq (rad/m-ish),
+   * lick notch depth and side taper exponent.
+   */
+  CROWN_TONGUE: {
+    mainW: 0.52, sideW: 0.4, mainH: 0.78, sideH: 0.6, mainBase: 0.3, sideBase: 0.44, sideOffset: 0.09, cap: 0.85,
+    presenceK: 1.6, alphaK: 2.2, lickFreq: 7.5, notch: 0.3, taper: 0.95,
+  },
+  /** M4.5 T-cr sparks: streak length clamp (× size), lightning-arc segments, widths (m) and chord overlap. */
+  SPARK_STREAK: { lenMin: 3, lenMax: 5, arcSegJump: 14, arcSegHop: 4, arcWJump: 0.34, arcWHop: 0.16, arcOverlap: 1.35 },
+  /** M4.5 T-cr god-ray air mask: warm-ground rejection (sat/L smoothstep edges), horizon feather, source drop, fallback horizon (uv y). */
+  RAY_AIR: { satLo: 0.25, satHi: 0.45, lLo: 0.22, lHi: 0.4, feather: 0.06, srcDrop: 0.04, horizonFallback: 0.55 },
 } as const;
 
 /** Per-tier budgets for the 3D renderer (design spec §9). */
@@ -700,7 +847,8 @@ export const AUDIO = {
   BED_TAU: 0.15,
   /** Bus trims (dB). */
   UI_TRIM: -6,
-  AMB_TRIM: -4,
+  /** M4.5 S3: −4 → +4. Beds measured ~40 dB under the banked chime (design: calm ≈ 10 dB under banked). */
+  AMB_TRIM: 4,
   LIMIT_THRESHOLD: -3,
   LIMIT_RATIO: 20,
   /** Footsteps are gait-phase driven; minimum speed for a step. */
@@ -719,8 +867,9 @@ export const AUDIO = {
 /** M3.5 music bed (design spec I, PM §3.9). Times in seconds, levels in dB, slider 0..100. */
 export const MUSIC = {
   VOL_DEFAULT: 40,
-  /** Bus trim after the slider: places the bed ≈ 6 dB under the calm ambience at defaults (offline RMS, m3-qa). */
-  TRIM: -16.5,
+  /** Bus trim after the slider: places the bed ≈ 6 dB under the calm ambience at defaults (offline RMS, m3-qa).
+   *  M4.5 S3: −16.5 → −8.5, moved with AUDIO.AMB_TRIM. */
+  TRIM: -8.5,
   MAX_VOICES: 8,
   /** Pad chords alive at once (the old one releasing under the new one). */
   PAD_VOICES: 2,

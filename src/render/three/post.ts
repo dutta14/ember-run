@@ -4,7 +4,9 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ART } from '../../config';
 import type { TierCaps } from './frame';
+import { LUMA_GLSL, luminance, smoothstep } from './colorMath';
 import { GradePass } from './grade';
 
 /**
@@ -12,12 +14,37 @@ import { GradePass } from './grade';
  * resolution, from a luminance mask of the scene (only the sky glow, sun and flames cross it;
  * trees, ridges and smoke stay dark and cut the shafts). One draw; composited in the grade pass.
  */
+/** M4.5 T-fix: assumed horizon (uv y) when none is known, and the mask's feather above horizon + below. */
+const RA = ART.RAY_AIR;
+const RAY_HORIZON_FALLBACK = RA.horizonFallback;
+const RAY_FEATHER = RA.feather;
+const RAY_SRC_DROP = RA.srcDrop;
 const RAYS_FRAG = /* glsl */ `
+${LUMA_GLSL}
 uniform sampler2D tDiffuse;
 uniform vec2 uSrc;
 uniform float uWeight;
+// M4.5 T-fix (gate N3/W10): rays live only in the air. uHorizon = screen horizon (uv y; −1 = unknown →
+// RAY_HORIZON_FALLBACK). Nothing below horizon + uBelow emits or receives (no ground cap at all), and a
+// receiving pixel must also look like air: warm, saturated, dark pixels (soil, char, ash bed) are cut.
+uniform float uHorizon;
+uniform float uBelow;
 varying vec2 vUv;
 const int N = 24;
+// The floor is also held just under the source: shafts fan up and out through the air, never down
+// onto slopes that rise above the projected horizon (the gate's diagonal stripes across the ash).
+float erRayVert(float v) {
+  float h = uHorizon < 0.0 ? ${RAY_HORIZON_FALLBACK.toFixed(2)} : uHorizon;
+  float f = max(h + uBelow, uSrc.y - ${RAY_SRC_DROP.toFixed(2)});
+  return smoothstep(f, f + ${RAY_FEATHER.toFixed(2)}, v);
+}
+float erRayAir(vec3 c) {
+  float mx = max(c.r, max(c.g, c.b));
+  float sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 1e-3);
+  float l = luma(c);
+  float warm = step(c.b, c.g) * step(c.g, c.r);
+  return 1.0 - warm * smoothstep(${RA.satLo.toFixed(2)}, ${RA.satHi.toFixed(2)}, sat) * (1.0 - smoothstep(${RA.lLo.toFixed(2)}, ${RA.lHi.toFixed(2)}, l));
+}
 void main() {
   vec2 d = (vUv - uSrc) * (0.8 / float(N));
   // Owner bug (point flashes): with 24 taps a small bright point (white tail tip, spark, glint)
@@ -31,22 +58,51 @@ void main() {
   for (int i = 0; i < N; i++) {
     p -= d;
     vec3 c = texture2D(tDiffuse, p).rgb;
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float l = luma(c);
     float nearSrc = 1.0 - smoothstep(0.2, 0.5, distance(p, uSrc));
-    acc += smoothstep(0.7, 1.1, l) * nearSrc * decay;
+    acc += smoothstep(0.7, 1.1, l) * nearSrc * erRayVert(p.y) * decay;
     decay *= 0.94;
   }
   // Normalised by Σ decay (≈ 15.3) so a fully lit shaft peaks at ≈ 0.25 HDR (weight 0.35): subtle, never a wash.
-  gl_FragColor = vec4(vec3(acc / 15.3 * uWeight * 0.7), 1.0);
+  float ray = acc / 15.3 * uWeight * 0.7;
+  ray *= erRayVert(vUv.y) * erRayAir(texture2D(tDiffuse, vUv).rgb);
+  gl_FragColor = vec4(vec3(ray), 1.0);
 }
 `;
+
+/**
+ * M4.5 T-fix: the CPU mirror of RAYS_FRAG's height mask (`erRayVert`): 0 at or below horizon + `below`,
+ * feathered to 1 over RAY_FEATHER above it (or above `srcY` − RAY_SRC_DROP if higher). An unknown
+ * horizon (< 0) uses RAY_HORIZON_FALLBACK.
+ */
+export function rayVertMask(v: number, horizon: number, below: number = ART.RAYS.below, srcY = 0): number {
+  const h = horizon < 0 ? RAY_HORIZON_FALLBACK : horizon;
+  const f = Math.max(h + below, srcY - RAY_SRC_DROP);
+  return smoothstep(f, f + RAY_FEATHER, v);
+}
+
+/** Mirror of `erRayAir`: 1 for air (sky, smoke, haze), → 0 for warm, saturated, dark ground (soil, char, embers). */
+export function rayAirMask(r: number, g: number, b: number): number {
+  const mx = Math.max(r, g, b);
+  const sat = (mx - Math.min(r, g, b)) / Math.max(mx, 1e-3);
+  const l = luminance([r, g, b]);
+  const warm = b <= g && g <= r ? 1 : 0;
+  return 1 - warm * smoothstep(RA.satLo, RA.satHi, sat) * (1 - smoothstep(RA.lLo, RA.lHi, l));
+}
+
+/** #8 ray mask: a shaft of strength `ray` at screen height `v` (uv, 0 bottom … 1 top). Zero on the ground. */
+export function rayGroundMask(ray: number, v: number, horizon: number, below: number = ART.RAYS.below): number {
+  return ray * rayVertMask(v, horizon, below);
+}
 
 class RaysPass extends Pass {
   readonly rt = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   readonly src = new Vector2(0.78, 0.7);
   weight = 0;
+  /** #8: screen horizon (uv y); −1 = none known (RAY_HORIZON_FALLBACK). */
+  horizon = -1;
   private readonly mat = new ShaderMaterial({
-    uniforms: { tDiffuse: { value: null }, uSrc: { value: this.src }, uWeight: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uSrc: { value: this.src }, uWeight: { value: 0 }, uHorizon: { value: -1 }, uBelow: { value: ART.RAYS.below } },
     vertexShader: /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
@@ -71,6 +127,7 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
     const u = this.mat.uniforms;
     (u.tDiffuse as { value: unknown }).value = readBuffer.texture;
     (u.uWeight as { value: number }).value = this.weight;
+    (u.uHorizon as { value: number }).value = this.horizon;
     renderer.setRenderTarget(this.rt);
     this.quad.render(renderer);
   }
@@ -210,6 +267,11 @@ export class Post {
     u.uRaysOn.value = live ? 1 : 0;
     u.tRays.value = this.rays.rt.texture;
     u.uRayTint.value.setRGB(r, g, b);
+  }
+
+  /** #8: the horizon's screen height (uv y, 0 bottom); rays are masked off the ground below it. */
+  setRayHorizon(v: number): void {
+    this.rays.horizon = v;
   }
 
   render(scene: Scene, camera: Camera): void {

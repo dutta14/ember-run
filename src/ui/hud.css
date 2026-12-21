@@ -195,8 +195,21 @@
 
 .hud-score {
   position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
   font-size: var(--fs-14);
   font-weight: 600;
+  line-height: 1.3;
+  color: var(--c-ink);
+}
+
+/* U1: the number under the distance is named, quietly. */
+.hud-score-label {
+  font-size: var(--fs-12);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--c-ink-2);
 }
 
@@ -362,29 +375,9 @@
 }
 .hud-caller .icon { color: var(--c-ink); }
 
-/* hint */
-.hud-hint-slot {
-  position: absolute;
-  top: 28%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: min(440px, calc(100vw - 32px));
-}
-
+/* hint: the top row of the toast stack (U2) */
 .hud-hint {
-  padding: 10px 18px;
   border: 1px solid var(--c-line-strong);
-  border-radius: var(--r-lg);
-  font-size: var(--fs-16);
-  font-weight: 600;
-  text-align: center;
-  animation: hud-hint-in var(--dur-med) var(--ease-out) both;
-}
-
-@keyframes hud-hint-in {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
 }
 
 .hud-kbd {
@@ -412,7 +405,8 @@
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: min(560px, calc(100vw - 32px));
+  /* U2: rows hug their text up to 420 px */
+  max-width: min(420px, calc(100vw - 32px));
 }
 
 .app[data-touch="true"] .hud-toasts {
@@ -432,6 +426,9 @@
   line-height: 1.3;
   animation: hud-toast-in var(--dur-short) var(--ease-out) both;
 }
+.hud-toast[data-leaving] {
+  animation: hud-toast-out 160ms var(--ease-in) forwards;
+}
 .hud-toast .icon { flex: none; }
 .hud-toast span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .hud-toast[data-tone="positive"] .icon { color: var(--c-cool); }
@@ -447,12 +444,16 @@
 .hud-toast[data-tone="objective"] .icon { color: var(--c-accent); }
 
 @keyframes hud-toast-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 
-.app[data-reduced-motion="true"] .hud-toast,
-.app[data-reduced-motion="true"] .hud-hint,
+@keyframes hud-toast-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.app[data-reduced-motion="true"] .hud-toast:not([data-leaving]),
 .app[data-reduced-motion="true"] .hud-meter--ember {
   animation-name: hud-in;
   animation-duration: 100ms;
@@ -482,15 +483,24 @@
   .hud-meter-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; min-width: 0; }
   .hud-meter { grid-template-columns: 18px 1fr auto; }
   .hud-score { display: none; }
+  /* M4.5 U7: centred, the distance plate ran over the meters plate at 390 px (visible through the glass);
+     dock it left of the pause button instead. */
+  .hud-tc { left: auto; right: calc(max(var(--hud-inset), var(--safe-r)) + 48px); transform: none; }
+  .app[data-touch="true"] .hud-tc { right: calc(max(var(--hud-inset), var(--safe-r)) + var(--touch-pause) + 8px); }
   .hud-wind, .hud-stream { display: none; }
   .hud-glyphs { display: none; }
+  /* M4.5 fix N4: as a wrapping row the stats ran under the meters plate and covered "100%". A narrow
+     right-aligned column (≈ 100 px) stays clear of the meters plate (≤ 195 px wide at 390). */
+  .hud-stats { flex-direction: column; align-items: flex-end; max-width: none; row-gap: 4px; }
+  /* M4.5 fix N5: the fire chip (and the caller chip below it) leave the play area for the top band. */
+  .hud-fire { top: calc(max(var(--hud-inset), var(--safe-t)) + 120px); transform: none; }
+  .hud-caller { top: calc(max(var(--hud-inset), var(--safe-t)) + 164px); transform: none; }
 }
 
 @media (max-height: 420px) {
   :root { --hud-inset: 8px; }
   .hud-meter-track { height: 6px; }
   .hud-distance { font-size: var(--fs-20); }
-  .hud-hint-slot { top: 24%; }
   .app[data-touch="true"] .hud-toasts { bottom: max(96px, calc(var(--safe-b) + 80px)); }
 }
 
@@ -513,3 +523,10 @@
 .app[data-reduced-motion="true"] .hud-wind,
 .app[data-reduced-flash="true"] .hud-wind { animation: none; }
 @media (max-width: 480px) { .hud-wind[data-trend] { display: inline-flex; } }
+
+/* M4.5 U7: the toast stack sits where the pause dialog's foot lands; a paused game shows no prompts. */
+.app[data-screen="paused"] .hud-toasts,
+.app[data-screen="paused"] .er3d-overlay,
+.app[data-screen="runOver"] .er3d-overlay {
+  visibility: hidden;
+}

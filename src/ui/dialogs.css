@@ -444,6 +444,12 @@
 }
 
 .runover-again { flex: 1; }
+/* M4.5 U fix: one button height so the pair shares a baseline. */
+.runover-actions .btn { height: 56px; }
+
+/* M4.5 U fix: a two-line label ("Saved by your backburn") keeps its value on the row's baseline. */
+.runover-stat { display: flex; flex-direction: column; }
+.runover-stat dd { margin-top: auto; }
 
 @media (max-width: 767px) {
   .pause-panel,

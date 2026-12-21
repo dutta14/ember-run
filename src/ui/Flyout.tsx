@@ -18,6 +18,10 @@ export interface FlyoutProps {
 const EDGE = 16;
 /** Gap between the trigger row and the popover. */
 const GAP = 12;
+/** U6: at this width and up, a panel that can't sit below its trigger docks in the right third. */
+const SIDE_MIN_W = 992;
+/** Gap between a docked panel and the viewport's right edge (matches title.css `--title-side`). */
+const SIDE_EDGE = 48;
 
 /**
  * Non-modal popover anchored under its trigger (the trigger owns aria-expanded/controls and the
@@ -39,6 +43,19 @@ export function Flyout(props: FlyoutProps): JSX.Element {
       // Collision-aware placement: below the trigger, else above it, else centred in the viewport.
       const vh = window.innerHeight;
       const h = r.height;
+      if (anchor.bottom + GAP + h > vh - EDGE && window.innerWidth >= SIDE_MIN_W) {
+        // U6: on wide screens a panel that can't drop below moves to the right third, so it never covers the
+        // wordmark; the title column makes room for it (title.css `[data-place="side"]`).
+        el.dataset.place = 'side';
+        const a = (el.offsetParent ?? el.parentElement)?.getBoundingClientRect() ?? anchor;
+        const s = el.getBoundingClientRect();
+        const top = Math.max(EDGE, (vh - s.height) / 2);
+        if (s.height > vh - 2 * EDGE) el.style.maxHeight = `${Math.floor(vh - 2 * EDGE)}px`;
+        el.style.top = `${Math.round(top - a.top)}px`;
+        const vw = document.documentElement.clientWidth;
+        el.style.setProperty('--flyout-shift', `${Math.round(vw - SIDE_EDGE - s.right)}px`);
+        return;
+      }
       if (anchor.bottom + GAP + h > vh - EDGE) {
         let top: number;
         if (anchor.top - GAP - h >= EDGE) {

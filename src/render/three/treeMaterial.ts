@@ -1,5 +1,6 @@
 import { Color, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking, Vector3, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
 import { ART } from '../../config';
+import { LUMA_GLSL } from './colorMath';
 import { applyDepthFog, NOISE_GLSL, type FogUniforms } from './materials';
 import type { Species } from './treeKit';
 
@@ -71,6 +72,7 @@ varying vec4 vT0;
 varying vec4 vEm;
 varying float vYm;
 varying vec2 vBark;
+varying vec3 vLp;
 `;
 
 const VERT_BODY = /* glsl */ `
@@ -94,14 +96,20 @@ const VERT_BODY = /* glsl */ `
     ix = instanceMatrix[3].x;
   #endif
   vBark = vec2(atan(position.z, position.x) * 0.025 * Hs, position.y * Hs);
+  vLp = position;
   if (part > 0.5 && part < 1.5) {
     float k = collapse;
     if (abs(aPart.w - aT1.w) < 0.5) k = 1.0;
+    // M4.5 W3: aspen survivor lobes shrivel to small charred clumps on the skeleton instead of vanishing.
+    float surv = 0.0;
+    #ifdef ER_ASPEN
+      surv = step(9.5, aPart.w);
+    #endif
     vec3 rel = transformed - aAnchor;
-    rel.xz *= (1.0 - 0.45 * aT0.y) * (1.0 - k);
-    rel.y *= 1.0 - k;
+    rel.xz *= (1.0 - 0.45 * aT0.y) * mix(1.0 - k, mix(1.0, 0.38, k), surv);
+    rel.y *= mix(1.0 - k, mix(1.0, 0.3, k), surv);
     transformed = aAnchor + rel;
-    transformed.y -= 0.02 * aT0.y * rimK;
+    transformed.y -= 0.02 * aT0.y * rimK + 0.03 * k * surv;
   } else if (part > 1.5) {
     transformed = aAnchor + (transformed - aAnchor) * collapse;
   } else if (collapse > 0.0) {
@@ -153,7 +161,16 @@ varying vec4 vT0;
 varying vec4 vEm;
 varying float vYm;
 varying vec2 vBark;
+varying vec3 vLp;
+uniform vec3 uAspBurnt;
+uniform vec3 uAspBack;
+uniform vec3 uCharA;
+uniform vec3 uAsh;
+uniform vec3 uImpC;
+uniform vec3 uImpF;
 ${NOISE_GLSL}
+${LUMA_GLSL}
+vec3 erSatCap(vec3 c, float s) { return mix(vec3(luma(c)), c, s); }
 float erTrans(vec4 L, vec3 V, vec3 N) {
   if (L.w <= 0.0) return 0.0;
   vec3 lp = (viewMatrix * vec4(L.xyz, 1.0)).xyz;
@@ -179,7 +196,8 @@ const FRAG_BODY = /* glsl */ `
   float ndl = clamp(dot(normal, sunV), 0.0, 1.0);
   vec3 alb;
   float crackMask = 1.0;
-  float below = 1.0 - smoothstep(vEm.w - 0.06, vEm.w, hh);
+  // M4.5 T-fix: a soft, noise-broken ignition front (a hard 0.06 edge read as a flat orange slab).
+  float below = (1.0 - smoothstep(vEm.w - 0.2, vEm.w + 0.02, hh + 0.12 * (erNoise(vec2(vBark.x * 9.0, hh * 5.0)) - 0.5))) * step(0.001, vEm.w);
   if (part > 0.5 && part < 1.5) {
     vec3 base = mix(uBase, uNearBase, uNear);
     vec3 tip = mix(uTip, uNearTip, uNear);
@@ -188,16 +206,40 @@ const FRAG_BODY = /* glsl */ `
     alb = mix(alb, tip, smoothstep(0.55, 1.0, hh) * 0.6 + rimK * 0.25);
     float sunK = ndl * (0.5 + 0.5 * rimK);
     alb = mix(alb, mix(uSunlit, tip, uNear), sunK * 0.55 * uSunK);
-    // Scorch: a bottom-up wipe to the species' brown → rust; the rest desaturates.
-    float top = scorch * 1.2;
-    float sw = (1.0 - smoothstep(top - 0.06, top, hh)) * step(0.001, scorch);
-    vec3 sc = mix(uSc0, uSc1, smoothstep(0.0, 1.0, hh / max(0.05, top)));
-    float g = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+    // M4.5 W9 scorch: one wide, soft bottom-up wipe (rims lead slightly) to a muted brown; inner faces
+    // stay darker so whorls read as volume, never as orange/black stripes.
+    // M4.5 T-fix W9: the front is pure world height (y / treeH, no rim lead) with a 0.35 smoothstep,
+    // and the scorch colour has no per-rim multiply, so whorls can never band.
+    float front = scorch * 1.3;
+    float sw = (1.0 - smoothstep(front - 0.35, front, hh)) * step(0.001, scorch);
+    vec3 sc = mix(uSc0, uSc1, smoothstep(0.0, 1.0, hh / max(0.05, front)) * 0.7);
+    sc = erSatCap(sc * 0.85, ${ART.ASPEN.scorchSat.toFixed(2)});
+    float g = luma(alb);
     alb = mix(alb, vec3(g), 0.4 * scorch * (1.0 - sw));
-    alb = mix(alb, sc, sw * clamp(scorch * 1.6, 0.0, 1.0));
+    alb = mix(alb, sc, sw * clamp(scorch * 1.4, 0.0, 1.0));
     // Burning: the ignition wipe climbs to the charring colour; outer tips char first (dark edges).
-    alb = mix(alb, mix(uBurn, uChar, max(burn, rimK * 0.75)), below);
+    #ifdef ER_ASPEN
+      alb = mix(alb, mix(uBurn, uAspBurnt, max(burn, rimK * 0.75)), below);
+    #else
+      alb = mix(alb, mix(uBurn, uChar, max(burn, rimK * 0.75)), below);
+    #endif
     alb *= 1.0 - 0.45 * below;
+    #ifdef ER_ASPEN
+    {
+      // M4.5 W3: leafy lobes: per-lobe value, leaf flecks, and silhouette erosion that eats the lobes
+      // as they burn (survivors keep their shape and turn to shrivelled charred clumps).
+      float surv = step(9.5, vPart.w);
+      alb *= 0.88 + 0.24 * erHash(vec2(vPart.w, 3.1));
+      float lf = erNoise(vLp.xy * 90.0 + vLp.z * 53.0);
+      alb *= 0.84 + 0.32 * lf;
+      vec3 V = normalize(vViewPosition);
+      float ed = 1.0 - abs(dot(normal, V));
+      float burnE = max(burn * below, collapse) * (1.0 - surv);
+      float ln = erNoise(vLp.xy * 60.0 + vLp.z * 37.0);
+      if (ed * ed * (0.55 + ln) > mix(1.0 - ${ART.ASPEN.edge.toFixed(2)}, 0.08, burnE)) discard;
+      alb = mix(alb, uAspBurnt * (0.8 + 0.4 * lf), collapse * surv);
+    }
+    #endif
   } else {
     float pl;
     #if defined(ER_ASPEN)
@@ -219,9 +261,19 @@ const FRAG_BODY = /* glsl */ `
       alb = mix(alb, vec3(0.102, 0.042, 0.021), step(2.35, mod(vYm, 2.5)) * pl * 0.6 * step(0.5, uBark));
     #endif
     float ch = part > 1.5 ? 1.0 : max(burn * below, step(0.001, collapse));
-    vec3 charC = mix(uChar, vec3(0.027, 0.021, 0.019), step(0.35, ndl) * (1.0 - crack));
+    // M4.5 W4: charcoal with alligator texture and a grey ash patina (up-facing and in cooled streaks);
+    // only a thin, broken vertical crack network glows (≤ ~15% hot, ≤ ~5% nearly cooled).
+    vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    float upF = clamp(dot(normal, upV), 0.0, 1.0);
+    float gator = erNoise(vBark * vec2(46.0, 5.0));
+    vec3 charC = uCharA * (0.75 + 0.5 * gator) * mix(1.0, 1.35, step(0.35, ndl));
+    float ashK = smoothstep(0.25, 0.8, upF) * 0.7 + smoothstep(0.6, 0.85, erFbm(vBark * vec2(9.0, 1.4))) * 0.45 * (1.0 - clamp(crack, 0.0, 1.0));
+    charC = mix(charC, uAsh, clamp(ashK, 0.0, 0.8));
     alb = mix(alb, charC, ch);
-    crackMask = 0.12 + (1.0 - pl);
+    float crN = erNoise(vec2(vBark.x * 60.0, vBark.y * 1.5));
+    float ridge = 1.0 - abs(2.0 * crN - 1.0);
+    float thr = mix(0.95, 0.84, clamp(crack / 1.6, 0.0, 1.0));
+    crackMask = smoothstep(thr, thr + 0.03, ridge) * smoothstep(0.35, 0.55, erNoise(vBark * vec2(7.0, 0.7))) * 2.2;
   }
   // Understorey: darkest at the base (protects the fox band, §B.6).
   alb *= mix(0.55, 1.0, smoothstep(0.0, 2.6, vYm));
@@ -229,6 +281,14 @@ const FRAG_BODY = /* glsl */ `
   #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
     alb *= vColor.rgb;
   #endif
+  {
+    // M4.5 W5: far backdrop rows step toward a dark aerial silhouette (B2 one step, B3 two) so the
+    // far forest reads as layered blue-grey/plum silhouettes rather than pale fogged cut-outs.
+    float dV = length(vViewPosition);
+    float far = 0.45 * smoothstep(30.0, 42.0, dV) + 0.55 * smoothstep(50.0, 62.0, dV); // M4.5 T-fix3 P0-1: mid rows (30–48 m) too
+    alb *= mix(1.0, ${ART.IMPOSTOR_CALM_L.toFixed(2)}, far); // M4.5 T-fix W5: far rows −25% L
+    alb = mix(alb, mix(uImpC, uImpF, uNear) * 0.42, far * ${ART.IMPOSTOR.aerialK.toFixed(2)});
+  }
   diffuseColor.rgb = alb;
   if (part > 0.5 && part < 1.5) {
     // Glow from inside the crown: strongest toward the trunk, fading to charred outer tips; capped so
@@ -236,9 +296,17 @@ const FRAG_BODY = /* glsl */ `
     float inside = mix(1.0, 0.0, smoothstep(0.0, 0.55, rimK));
     float flick = 0.7 + 0.6 * erNoise(vec2(hh * 9.0 + vPart.w, uTime * 3.0));
     // Patchy: glowing pockets between charred needle masses, never a uniformly lit plate.
-    float glowPk = smoothstep(0.45, 0.75, erNoise(vec2(vBark.x * 40.0 + vPart.w * 3.1, hh * 26.0 - uTime * 0.6)));
-    totalEmissiveRadiance += min(vEm.rgb, vec3(0.7, 0.2, 0.04)) * below * inside * flick * (0.1 + 0.9 * glowPk);
-    totalEmissiveRadiance += vec3(1.0, 0.144, 0.014) * 0.08 * scorch * step(0.7, rimK) * (1.0 - below);
+    // M4.5 T-fix F2: pockets on a coarse noise in height (not per whorl) and a lower cap, so the inner
+    // whorl skirts glow as embers instead of reading as stacked teardrop candles.
+    float glowPk = smoothstep(0.5, 0.8, erNoise(vec2(vBark.x * 12.0, hh * 7.0 - uTime * 0.4)));
+    totalEmissiveRadiance += min(vEm.rgb, vec3(0.42, 0.11, 0.025)) * below * inside * flick * (0.15 + 0.85 * glowPk);
+    // M4.5 T-fix W9: a thin (0.08 high) ember rim rides the scorch front while it climbs.
+    // T-fix2: the front height is noise-broken and the rim glows only in sparse pockets, so it never
+    // reads as a lit horizontal disc at one whorl.
+    float scF = scorch * 1.3 - 0.12 + 0.1 * (erNoise(vec2(vBark.x * 6.0, hh * 3.0)) - 0.5);
+    float scRim = smoothstep(scF - 0.08, scF - 0.02, hh) * (1.0 - smoothstep(scF - 0.02, scF + 0.02, hh));
+    scRim *= smoothstep(0.55, 0.8, erNoise(vec2(vBark.x * 14.0, hh * 10.0 - uTime * 0.3)));
+    totalEmissiveRadiance += vec3(1.0, 0.25, 0.05) * 0.35 * scRim * clamp(4.0 * scorch * (1.0 - scorch), 0.0, 1.0) * (1.0 - below);
     // Sun rim / backlight (owner refs): warm yellow-green on silhouette edges facing the sun's side,
     // strongest at the branch tips; the rim is what sells the needles as light-catching volume.
     {
@@ -246,7 +314,12 @@ const FRAG_BODY = /* glsl */ `
       float edge = pow(1.0 - clamp(abs(dot(normal, V)), 0.0, 1.0), 2.0);
       float sunSide = clamp(dot(normal, sunV) * 0.6 + 0.5, 0.0, 1.0);
       float back = clamp(-sunV.z * 0.5 + 0.5, 0.0, 1.0);
+      #ifdef ER_ASPEN
+        // M4.5 W3: aspen leaves are thin; the backlit rim is stronger and warmer.
+        totalEmissiveRadiance += uAspBack * uSunK * (1.0 - uNear) * edge * sunSide * (0.35 + 0.65 * back) * (0.3 + rimK) * 0.42 * ${ART.ASPEN.backK.toFixed(2)} * (1.0 - below) * (1.0 - scorch) * (1.0 - collapse);
+      #else
       totalEmissiveRadiance += uSunlit * uSunK * (1.0 - uNear) * edge * sunSide * (0.35 + 0.65 * back) * rimK * 0.42 * (1.0 - below) * (1.0 - scorch);
+      #endif
     }
     if (uTrans > 0.0) {
       vec3 V = normalize(vViewPosition);
@@ -254,7 +327,12 @@ const FRAG_BODY = /* glsl */ `
       totalEmissiveRadiance += uFireCol * tr * 0.22 * rimK * uTrans * (1.0 - collapse) * (1.0 - below) * (1.0 - 0.6 * scorch);
     }
   } else {
-    totalEmissiveRadiance += vEm.rgb * crackMask * crack;
+    totalEmissiveRadiance += min(vEm.rgb, vec3(1.6)) * crackMask * min(crack, 1.0);
+    // Faint fire-side rim on charred trunks so they read against the glow.
+    if (uTrans > 0.0) {
+      vec3 V = normalize(vViewPosition);
+      totalEmissiveRadiance += uFireCol * erTrans(uFireL0, V, normal) * 0.12 * step(0.001, burn);
+    }
   }
 }
 `;
@@ -276,6 +354,9 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, s: TreeShared):
 }
 
 const lin = (hex: number): Color => new Color(hex);
+
+/** Share of depth fog removed from tree rows beyond ~62 m (value stays below the ridges). */
+const TREE_FAR_FOG_CUT = 0.6;
 
 export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared): MeshLambertMaterial {
   const sp = ART.TREE[species];
@@ -299,9 +380,21 @@ export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared):
     uPlateNear: { value: lin(plateNear).multiplyScalar(species === 'aspen' ? 1 : 0.8) },
     uChar: { value: lin(ART.TREE.char) },
     uBurn: { value: lin(0x3a2418) },
+    uAspBurnt: { value: lin(ART.ASPEN.burnt) },
+    uAspBack: { value: lin(ART.ASPEN.backlit) },
+    uCharA: { value: lin(ART.CHAR.albedo) },
+    uAsh: { value: lin(ART.CHAR.ash) },
+    uImpC: { value: lin(ART.IMPOSTOR.aerialCalm) },
+    uImpF: { value: lin(ART.IMPOSTOR.aerialFire) },
   };
   m.onBeforeCompile = (shader) => {
     applyDepthFog(shader, fog);
+    // M4.5 T-fix3 P0-1: mid/far rows take less depth fog (−TREE_FAR_FOG_CUT by 62 m) so they stay
+    // darker than the unfogged ridge silhouettes behind them (no pale paper cut-outs at 30–48 m).
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'float erF = min(',
+      `float erF = (1.0 - ${TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`,
+    );
     patchVertex(shader, s);
     Object.assign(shader.uniforms, u);
     shader.uniforms.uNear = s.uNear;

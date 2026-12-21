@@ -13,6 +13,8 @@ import { applyWeather, createWeatherVisual } from '../shared/weather';
 import { createFoxPose, foxPose, nearness3d } from '../shared/view3d';
 import type { GameRenderer, QualitySetting, QualityTier, RenderFlags, RendererCallbacks, RendererDebugInfo, RenderMode } from '../types';
 import { ActorsView, type ActorInput } from './actors';
+import { ContrastSensor, setLookViewport, type SenseBox } from './look'; // ── M4.5 A1 ──
+import { probeActors } from './look/probe';
 import { Backdrop } from './backdrop';
 import { FireView } from './fire';
 import { Forest } from './forest';
@@ -28,7 +30,7 @@ import { Ridges, type RidgeLight } from './ridges';
 import { CameraRig } from './rig';
 import { SkyQuads } from './sky';
 import { SmokeView } from './smoke';
-import { GRID_COLS, TerrainView } from './terrain';
+import { floorY, GRID_COLS, TerrainView } from './terrain';
 import { TreesView } from './trees';
 // ── M3.7 A: light and grade ──
 import { InstancedMesh, Mesh, MeshLambertMaterial, PCFShadowMap } from 'three';
@@ -233,7 +235,9 @@ export class ThreeRenderer implements GameRenderer {
     this.smoke.front = this.fire.front;
     // ── M3.7 B: world detail ──
     this.props = new PropsView(this.fog);
-    this.actors = new ActorsView(this.fog, this.time);
+    // ── M4.5 A1: the legacy halo is off by default (art review §3); `?halo=1` brings it back for comparison ──
+    const haloOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('halo') === '1';
+    this.actors = new ActorsView(this.fog, this.time, haloOn);
     this.refuge = new RefugeLayer(this.fog, this.time);
     this.juice = new JuiceView(this.fog, this.time);
     this.trees.onCrownFlare = (x) => {
@@ -285,6 +289,8 @@ export class ThreeRenderer implements GameRenderer {
     gl.toneMapping = NeutralToneMapping;
     gl.toneMappingExposure = 1;
     gl.info.autoReset = false;
+    // ── M4.5 A2 (A8): actor materials carry a waterline clip plane (actors.ts `waterClip`). ──
+    gl.localClippingEnabled = true;
     // ── M3.7 A: one sun shadow map (High). r187 folded PCFSoft into PCF (Vogel-disk soft taps, radius-driven). ──
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = PCFShadowMap;
@@ -381,6 +387,7 @@ export class ThreeRenderer implements GameRenderer {
     this.gl.setSize(w, h, false);
     this.post.setSize(w, h, this.dpr);
     this.rig.resize(w, h);
+    setLookViewport(w, h); // ── M4.5 A1: contour px → clip ──
     this.sky.view.set(w, h);
     if (this.rig.small) this.sky.sun.set(0.8, 0.22, 0.045, this.sky.sun.w);
     else this.sky.sun.set(0.78, 0.3, 0.045, this.sky.sun.w);
@@ -768,6 +775,20 @@ export class ThreeRenderer implements GameRenderer {
       this.insetView.composite(gl, rect.x, rect.y, rect.w, rect.h, this.h, this.insetA, 10 * Math.min(1, rig.uiScale));
       this.applyAtmosphere(n, true);
     } else this.insetN = 0;
+    // ── M4.5 A1: debug perimeter probe, measured on this exact frame ──
+    if (this.probeReq) {
+      const done = this.probeReq;
+      this.probeReq = null;
+      const t = this.actors.probeTargets();
+      done(probeActors(gl, this.scene, rig.camera, { ...t, boxes: this.rabbitBoxes(), names: this.actors.rabbitKinds }));
+    }
+    // ── M4.5 A1 fix: async contrast sensor on the finished frame (real ground L behind each actor) ──
+    if (!this.sensor) {
+      const ctx = gl.getContext();
+      this.sensor = new ContrastSensor(typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext ? ctx : null);
+      this.actors.sensedBgL = this.sensor.bgL;
+    }
+    if (!title) this.sensor.tick(() => this.senseBoxes(), this.w, this.h, gl.domElement.width / Math.max(1, this.w));
     this.overlay.setInset(insetRef !== null, rect.x, rect.y, rect.w, rect.h, this.insetA, insetRef, insetRef ? this.refuge.dangerOf(insetRef.def.id) : 0, rm);
 
     // Markers (DOM) above each visible refuge.
@@ -894,6 +915,9 @@ export class ThreeRenderer implements GameRenderer {
       const w = 0.35 * (0.2 + 0.8 * this.raySmoke) * (rf ? 0.5 : 1);
       this.rayCol.setHex(lerp3(0xfff1d0, 0xffc58e, 0xff9a5a, n));
       this.post.setRays(raysOn, sx, sy, w, this.rayCol.r, this.rayCol.g, this.rayCol.b);
+      // ── M4.5 W #8: the far floor edge (z −70) is the screen horizon; rays are masked off the ground below it. ──
+      this.project(f.camX, floorY(world.terrain, f.camX, -70), -70);
+      this.post.setRayHorizon(this.v.z < 1 ? 1 - this.v.y / this.h : -1);
     } else this.post.setRays(false, 0, 0, 0);
     return this.post.enabled ? 0 : vA;
   }
@@ -928,7 +952,14 @@ export class ThreeRenderer implements GameRenderer {
     const s = main ? this.frame.weather.smoke : 0;
     fog.uSmoke.value = s;
     fog.uFogK.value += 0.012 * s;
-    if (s > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(ART.SMOKE.top[1]), 0.55 * s);
+    // ── M4.5 W13: calm haze goes blue-grey (the mid forest washed to beige); beige returns with smoke. ──
+    {
+      const H = ART.HAZE;
+      const keep = Math.min(1, Math.max(0, (s - H.smokeKeep) / 0.15));
+      const k = H.k * Math.max(0, 1 - 2 * n) * (1 - keep);
+      if (k > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(H.calm), k);
+    }
+    if (s > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(ART.SMOKE.top[1]), 0.35 * s); // M4.5 T-fix3 P0-1 (was 0.55)
     this.sky.top.setHex(lerp3(S.top[0], S.top[1], S.top[2], n));
     this.sky.mid.setHex(lerp3(S.mid[0], S.mid[1], S.mid[2], n));
     this.sky.horizon.setHex(lerp3(S.horizon[0], S.horizon[1], S.horizon[2], n));
@@ -1006,6 +1037,35 @@ export class ThreeRenderer implements GameRenderer {
     this.fire.streaks = art.streaks;
   }
 
+  // ── M4.5 A1: debug perimeter probe (scripts/m45-actor-shots.mjs via window.__ember.renderer) ──
+  private probeReq: ((r: ReturnType<typeof probeActors>) => void) | null = null;
+  // ── M4.5 A1 fix: contrast sensor ──
+  private sensor: ContrastSensor | null = null;
+  private senseBoxes(): SenseBox[] {
+    const out: SenseBox[] = [];
+    // ── M4.5 A2: box widths come from each family's look row (`senseW`), no species literals ──
+    const SENSE_W = 0.6;
+    const A = this.actors;
+    if (A.foxRoot.visible) {
+      const [cx, top, feet] = this.foxBox();
+      out.push({ key: A.foxLook.key, cx, top, feet, wk: A.foxLook.spec.senseW ?? SENSE_W });
+    }
+    const b = this.rabbitBoxes();
+    const kinds = A.rabbitKinds;
+    for (let i = 0; i + 2 < b.length; i += 3) {
+      const key = kinds[i / 3];
+      if (key === undefined) continue;
+      out.push({ key, cx: b[i] ?? 0, top: b[i + 1] ?? 0, feet: b[i + 2] ?? 0, wk: A.looks[key].spec.senseW ?? SENSE_W });
+    }
+    return out;
+  }
+  /** Measure every drawn actor's perimeter contrast on the next drawn frame (spec §2.5). Debug only. */
+  actorProbe(): ReturnType<typeof probeActors> {
+    return new Promise((res) => {
+      this.probeReq = (r) => void r.then(res);
+    });
+  }
+
   get debugInfo(): RendererDebugInfo {
     const mem = this.gl.info.memory;
     return {
@@ -1050,6 +1110,7 @@ export class ThreeRenderer implements GameRenderer {
     canvas.removeEventListener('webglcontextlost', this.onLost);
     canvas.removeEventListener('webglcontextrestored', this.onRestored);
     this.backdrop.dispose();
+    this.sensor?.dispose(); // ── M4.5 A1 ──
     this.ridges.dispose();
     this.forest.dispose();
     this.terrain.dispose();

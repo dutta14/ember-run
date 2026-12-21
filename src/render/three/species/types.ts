@@ -1,5 +1,6 @@
 import type { Euler } from 'three';
 import type { Shape } from './kit';
+import type { LookSpec } from '../look/types';
 
 /** Per-frame facts the shared follower motion (actors.ts) hands to a species' limbs. */
 export interface LimbPose {
@@ -70,4 +71,6 @@ export interface ActorBuilder {
   top: number;
   /** Body lowered by this much (animal units) when lying down in a refuge. */
   foldDrop: number;
+  /** M4.5 A1: contour class, mid-coat and body length for the shared actor look (look/types.ts). */
+  look?: LookSpec;
 }

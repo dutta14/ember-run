@@ -9,7 +9,8 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import { FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
+import { ART } from '../../config';
+import { FLAME2_RAMP_GLSL, FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
 import { NOISE_GLSL, type FogUniforms } from './materials';
 
 /**
@@ -29,6 +30,19 @@ import { NOISE_GLSL, type FogUniforms } from './materials';
  */
 export type Facing = 'cyl' | 'sph' | 'flat';
 export type Shape = 'flame' | 'soft' | 'smoke' | 'ring';
+
+/**
+ * M4.5 T: flame-card mode packed into the last item float (`vMisc.w`) as
+ * `seed + CARD_MODE_STRIDE × mode`; seeds must stay in [0, CARD_SEED_RANGE).
+ * Shared by fire.ts (encode) and the flame/smoke shaders (decode).
+ */
+export const FLAME_CARD_MODE = { tongue: 0, aloft: 1, sheet: 2, crown: 3 } as const;
+export type FlameCardMode = (typeof FLAME_CARD_MODE)[keyof typeof FLAME_CARD_MODE];
+export const CARD_MODE_STRIDE = 100;
+export const CARD_SEED_RANGE = 50;
+export const encodeCardSeed = (seed: number, mode: FlameCardMode): number => seed + CARD_MODE_STRIDE * mode;
+const glf = (v: number): string => v.toFixed(1);
+const CT = ART.CROWN_TONGUE;
 
 const VERT = /* glsl */ `
 attribute vec3 iPos;
@@ -97,6 +111,7 @@ vec3 fireRamp(float h) {
   return mix(c3, c4, (h - 0.75) / 0.25);
 }
 ${FLAME_RAMP_GLSL}
+${FLAME2_RAMP_GLSL}
 ${FLAME_BLUE_GLSL}
 float fogF() { return min(uFogMax, 1.0 - exp(-uFogK * vDepth)); }
 `;
@@ -111,8 +126,12 @@ float flameNoise(vec2 p) {
 void main() {
   // §D.2: domain-warped, scrolling noise tongues in metres; T drives the §D.1 ramp.
   // Canopy cards float mid-crown: seed is offset by +100 so their base tapers and fades (no flat cap).
-  float aloft = step(50.0, vMisc.w);
-  float seed = mod(vMisc.w, 50.0);
+  // M4.5: seed + CARD_MODE_STRIDE × mode (FLAME_CARD_MODE in batch.ts).
+  float mode = floor(vMisc.w / ${glf(CARD_MODE_STRIDE)} + 0.001);
+  float sheet = step(${glf(FLAME_CARD_MODE.sheet - 0.5)}, mode) * step(mode, ${glf(FLAME_CARD_MODE.sheet + 0.5)});
+  float crownT = step(${glf(FLAME_CARD_MODE.crown - 0.5)}, mode);
+  float aloft = step(${glf(FLAME_CARD_MODE.aloft - 0.5)}, mode) * (1.0 - sheet);
+  float seed = mod(vMisc.w, ${glf(CARD_SEED_RANGE)});
   float back = step(0.5, vMisc.x);
   float I = vMisc.y;
   float Hm = max(0.2, vSize.y);
@@ -129,9 +148,24 @@ void main() {
   float prof = pow(max(0.0, 1.0 - uv.y), 0.7) * (1.0 + 0.25 * sin(3.14159 * min(uv.y * 2.0, 1.0)));
   float dir = uWind >= 0.0 ? 1.0 : -1.0;
   float lean = back > 0.5 ? uv.y * 0.35 * dir : uv.y * uv.y * uWind * 0.06;
-  prof *= mix(1.0, 0.35 + 0.65 * smoothstep(0.0, 0.45, uv.y), aloft);
+  prof *= mix(1.0, 0.35 + 0.65 * smoothstep(0.0, 0.45, uv.y), aloft * (1.0 - crownT));
   float edge = prof - abs(uv.x + lean);
   float tongue = smoothstep(0.0, 0.25, edge + (f - 0.5) * 0.55 - uv.y * 0.35);
+  if (sheet + crownT > 0.5) {
+    // F1/F2: a noise-eroded body whose top breaks into several merged tongues; two fbm octaves
+    // scroll up at the FLAME2 rise speed so the fire licks upward instead of pulsing in place.
+    float rise = ${ART.FLAME2.rise.toFixed(2)};
+    float wl = crownT * pow(uv.y, 1.5) * ${ART.FLAME2.lean.toFixed(2)} * clamp(uWind * 0.25, -1.0, 1.0);
+    float xs = uv.x - wl;
+    float f2 = 0.65 * flameNoise(q2 * vec2(1.6, 0.9) + vec2(seed * 1.7, -t * rise)) + 0.35 * erNoise(q2 * vec2(3.4, 2.0) + vec2(seed, -t * rise * 1.6));
+    float tops = mix(0.22, 0.45, crownT) + mix(0.78, 0.55, crownT) * smoothstep(0.15, 0.9, erNoise(vec2(q.x * mix(2.4, 1.3, crownT) + seed * 3.0, t * 0.35)));
+    float sideW = mix(0.82, 0.6, crownT) * pow(max(0.0, 1.0 - uv.y), mix(0.5, ${CT.taper.toFixed(2)}, crownT));
+    // T-fix2: crown bodies bulge low, then split into 2–3 licking tongues (no flat-topped pillar).
+    float lick = crownT * (0.5 + 0.5 * sin(xs * ${CT.lickFreq.toFixed(2)} + seed * 4.0 + erNoise(vec2(seed, t * 0.5)) * 3.0));
+    float body = min(tops * (1.0 + 0.1 * I) - uv.y - crownT * ${CT.notch.toFixed(2)} * (1.0 - lick) * smoothstep(0.3, 0.75, uv.y), sideW - abs(xs));
+    tongue = smoothstep(0.0, 0.16, body + (f2 - 0.5) * mix(0.7, 0.9, crownT));
+    tongue *= mix(1.0, smoothstep(0.0, 0.22, uv.y), crownT);
+  }
   float tear = uTear * (1.0 - back) * step(0.62, uv.y) * smoothstep(0.55, 0.75, f) * 0.6;
   float shape = clamp(tongue - tear, 0.0, 1.0);
   shape *= mix(smoothstep(0.0, 0.06, uv.y + 0.02), smoothstep(0.0, 0.3, uv.y), aloft);
@@ -139,6 +173,12 @@ void main() {
   float T = clamp(shape * (1.05 - uv.y) * (1.0 - 0.45 * abs(uv.x)) * (0.7 + 0.35 * I), 0.0, 1.0);
   vec4 ramp = back > 0.5 ? backRamp(T) : wildRamp(T);
   vec3 c = ramp.rgb;
+  if (back < 0.5 && sheet + crownT > 0.5) {
+    float Tr = clamp(shape * (1.1 - uv.y) * (1.0 - 0.3 * abs(uv.x)) * (0.75 + 0.3 * I), 0.0, 1.0);
+    c = flame2Ramp(Tr).rgb;
+    ramp.a = max(ramp.a, 0.55 + 0.45 * Tr);
+    T = Tr;
+  }
   if (back > 0.5 && uv.y < 0.1 && T > 0.5) c = mix(c, FLAME_BLUE, 0.55 * (1.0 - uv.y / 0.1));
   float hdr = back > 0.5 ? 1.0 + 0.2 * T : 1.0 + 0.6 * T * T * uCoreK;
   float fl = uFlick > 0.5
@@ -169,8 +209,8 @@ void main() {
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   // Canopy cards float mid-crown: seed is offset by +100 so their base tapers and fades (no flat cap).
-  float aloft = step(50.0, vMisc.w);
-  float seed = mod(vMisc.w, 50.0);
+  float aloft = step(${glf(CARD_SEED_RANGE)}, vMisc.w);
+  float seed = mod(vMisc.w, ${glf(CARD_SEED_RANGE)});
   float t = uFrozen > 0.5 ? 0.0 : uTime;
   float n = erFbm(p * 1.6 + vec2(seed * 11.0, seed * 5.0 - t * 0.08));
   // M3.7 B: vMisc.z = volume 0..1. Volume puffs roll (their noise domain turns slowly), get

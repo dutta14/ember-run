@@ -8,7 +8,7 @@ export function Rotate(props: { inRun: boolean }): JSX.Element {
   onMount(() => queueMicrotask(() => heading?.focus()));
   return (
     <div class="rotate" role="dialog" aria-modal="true" aria-labelledby="rotate-heading">
-      <Icon name="phone" size={64} class="rotate-icon" strokeWidth={1.5} />
+      <Icon name="phone" size={64} class="rotate-icon" strokeWidth={1.25} />
       <h2 id="rotate-heading" class="rotate-heading" tabindex="-1" ref={heading}>
         {t('rotate.heading')}
       </h2>

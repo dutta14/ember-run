@@ -1,6 +1,7 @@
 import { Color, Data3DTexture, LinearFilter, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ART } from '../../config';
+import { clamp01, LUMA_GLSL, luminance, smoothstep, type Rgb } from './colorMath';
 
 /** One grade's parameters (design spec §E.3; ART.GRADE.calm / .fire). */
 export interface GradeParams {
@@ -15,14 +16,7 @@ export interface GradeParams {
   sat: number;
 }
 
-export type Rgb = [number, number, number];
-
-const luma = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
-export function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp01((x - e0) / (e1 - e0));
-  return t * t * (3 - 2 * t);
-}
+const lumaRgb = (r: number, g: number, b: number): number => luminance([r, g, b]);
 
 /** Grade blend factor: the calm look holds longer (§E.3, g = smoothstep(0.1, 0.9, n)). */
 export function gradeBlend(n: number): number {
@@ -63,7 +57,7 @@ function tintRgb(hex: number): Rgb {
 /** Bake one colour through a grade (display-referred sRGB in and out, clamped to 0..1). */
 export function gradeColor(c: Rgb, p: GradeParams, protect: number, keepNeutral: boolean, out: Rgb = [0, 0, 0]): Rgb {
   const [r0, g0, b0] = c;
-  const l = luma(r0, g0, b0);
+  const l = lumaRgb(r0, g0, b0);
   const sh = smoothstep(0.45, 0, l);
   const hi = smoothstep(0.55, 1, l);
   const md = 1 - sh - hi;
@@ -71,9 +65,9 @@ export function gradeColor(c: Rgb, p: GradeParams, protect: number, keepNeutral:
   const st = tintRgb(p.shadow);
   const mt = tintRgb(p.mid);
   const ht = tintRgb(p.hi);
-  const sl = luma(st[0], st[1], st[2]);
-  const ml = luma(mt[0], mt[1], mt[2]);
-  const hl = luma(ht[0], ht[1], ht[2]);
+  const sl = lumaRgb(st[0], st[1], st[2]);
+  const ml = lumaRgb(mt[0], mt[1], mt[2]);
+  const hl = lumaRgb(ht[0], ht[1], ht[2]);
   let r = r0;
   let g = g0;
   let b = b0;
@@ -89,7 +83,7 @@ export function gradeColor(c: Rgb, p: GradeParams, protect: number, keepNeutral:
   r = ch[0] ?? 0;
   g = ch[1] ?? 0;
   b = ch[2] ?? 0;
-  const lg = luma(r, g, b);
+  const lg = lumaRgb(r, g, b);
   r = lg + (r - lg) * p.sat;
   g = lg + (g - lg) * p.sat;
   b = lg + (b - lg) * p.sat;
@@ -106,7 +100,7 @@ export function gradeColor(c: Rgb, p: GradeParams, protect: number, keepNeutral:
     const [, s0] = hueSat(r0, g0, b0);
     const w = (1 - smoothstep(0.1, 0.22, s0)) * smoothstep(0.4, 0.5, l);
     if (w > 0) {
-      const lo = luma(r, g, b);
+      const lo = lumaRgb(r, g, b);
       const k = 0.85 * w;
       r += (lo - r) * k;
       g += (lo - g) * k;
@@ -164,6 +158,18 @@ export function createGradeLuts(): { calm: Data3DTexture; fire: Data3DTexture } 
   };
 }
 
+// M4.5 T-fix: ash-neutral mask (see GRADE_FRAG). Below ASH_SAT_LO saturation the fire grade's
+// chroma is undone by ASH_NEUTRAL_K·g; above ASH_SAT_HI it applies in full.
+const ASH_NEUTRAL_K = 0.8;
+const ASH_SAT_LO = 0.1;
+const ASH_SAT_HI = 0.28;
+
+/** CPU mirror of the shader's ash-neutral weight for an input saturation and fire blend g. */
+export function ashNeutralK(sat: number, g: number): number {
+  const t = Math.min(1, Math.max(0, (sat - ASH_SAT_LO) / (ASH_SAT_HI - ASH_SAT_LO)));
+  return ASH_NEUTRAL_K * Math.min(1, Math.max(0, g)) * (1 - t * t * (3 - 2 * t));
+}
+
 const GRADE_VERT = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
@@ -175,6 +181,10 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
  * and the vignette (§E.4). One full-screen draw.
  */
 const GRADE_FRAG = /* glsl */ `
+${LUMA_GLSL}
+#define ASH_NEUTRAL_K ${ASH_NEUTRAL_K.toFixed(3)}
+#define ASH_SAT_LO ${ASH_SAT_LO.toFixed(3)}
+#define ASH_SAT_HI ${ASH_SAT_HI.toFixed(3)}
 uniform sampler2D tDiffuse;
 uniform highp sampler3D uLutA;
 uniform highp sampler3D uLutB;
@@ -196,10 +206,19 @@ void main() {
   #endif
   c = linearToOutputTexel(c);
   if (uLutOn > 0.0) {
-    vec3 q = clamp(c.rgb, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
+    vec3 pre = clamp(c.rgb, 0.0, 1.0);
+    vec3 q = pre * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
     vec3 a = texture(uLutA, q).rgb;
     vec3 b = texture(uLutB, q).rgb;
     c.rgb = mix(a, b, uG);
+    // M4.5 T-fix: ash stays neutral grey under fire. Low-saturation inputs keep the graded
+    // luminance but take back their own chroma, so the fire LUT can't tint them pink.
+    float mx = max(pre.r, max(pre.g, pre.b));
+    float sat = mx > 0.0 ? (mx - min(pre.r, min(pre.g, pre.b))) / mx : 0.0;
+    float nk = ASH_NEUTRAL_K * uG * (1.0 - smoothstep(ASH_SAT_LO, ASH_SAT_HI, sat));
+    float lg = luma(c.rgb);
+    float li = luma(pre);
+    c.rgb = mix(c.rgb, pre * (lg / max(li, 1e-3)), nk);
   }
   // Ellipse (aspect 1.3) centred at (60%, 50%), inner 0.45 → outer 1.05 of the half-diagonal.
   vec2 d = (vUv - vec2(0.6, 0.5)) * uAspect;

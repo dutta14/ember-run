@@ -1,5 +1,5 @@
-import { For, Show, type JSX } from 'solid-js';
-import { ICONS, type IconName } from '../iconPaths';
+import { For, type JSX } from 'solid-js';
+import { ICON_GRID, ICONS, type IconName } from '../iconPaths';
 
 export type { IconName };
 
@@ -10,7 +10,9 @@ interface IconProps {
   strokeWidth?: number;
 }
 
-/** Decorative inline SVG icon. Always hidden from assistive tech: meaning lives in adjacent text or labels. */
+const VIEWBOX = `0 0 ${ICON_GRID.size} ${ICON_GRID.size}`;
+
+/** Decorative inline SVG icon on the U4 grid. Always hidden from assistive tech: meaning lives in adjacent text or labels. */
 export function Icon(props: IconProps): JSX.Element {
   const def = () => ICONS[props.name];
   return (
@@ -18,17 +20,15 @@ export function Icon(props: IconProps): JSX.Element {
       class={props.class ? `icon ${props.class}` : 'icon'}
       width={props.size ?? 18}
       height={props.size ?? 18}
-      viewBox="0 0 24 24"
+      viewBox={VIEWBOX}
       fill="none"
       stroke="currentColor"
-      stroke-width={props.strokeWidth ?? 2}
+      stroke-width={props.strokeWidth ?? ICON_GRID.stroke}
       stroke-linecap="round"
       stroke-linejoin="round"
       aria-hidden="true"
     >
-      <Show when={'fills' in def()}>
-        <For each={(def() as { fills?: readonly string[] }).fills ?? []}>{(d) => <path d={d} fill="currentColor" stroke="none" />}</For>
-      </Show>
+      <For each={'fills' in def() ? (def() as { fills: readonly string[] }).fills : []}>{(d) => <path d={d} fill="currentColor" stroke="none" />}</For>
       <For each={def().paths}>{(d) => <path d={d} />}</For>
     </svg>
   );

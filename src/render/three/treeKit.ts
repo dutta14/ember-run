@@ -20,7 +20,8 @@ export type Lod = 0 | 1 | 2;
 export const TRI_BUDGET: Record<Species, readonly [number, number, number]> = {
   pine: [620, 220, 60],
   fir: [620, 220, 60],
-  aspen: [420, 170, 60],
+  // M4.5 W3: ico(1) leaf lobes (80 tris each) at LOD0.
+  aspen: [820, 220, 60],
 };
 
 /** Trunk diameter as a fraction of tree height (sim trunkW ≈ 0.22 + 0.025·H → ≈ 0.047 at 10 m). */
@@ -452,6 +453,12 @@ function fir(b: Builder, lod: Lod, rng: Rng): void {
   b.vn = null;
 }
 
+/**
+ * M4.5 W3 aspen: a white trunk forking into 4–6 thin branch cylinders (part 0, so they stay as the
+ * burnt skeleton), carrying lobed leaf masses: per crown 5–8 jittered ico(1) lobes (±25% size), each
+ * a soft volume with normals bent out from the crown centre. Two lobes are "survivors" (id ≥
+ * ASPEN_SURVIVOR): on collapse they shrivel to small charred clumps instead of vanishing (§W3).
+ */
 function aspen(b: Builder, lod: Lod, rng: Rng): void {
   const tw = TRUNK_W * 0.8;
   const bend = (h: number): number => 0.015 * Math.sin(Math.PI * h * 1.5);
@@ -463,67 +470,154 @@ function aspen(b: Builder, lod: Lod, rng: Rng): void {
       [-0.08, 0.68, -0.03],
       [0.02, 0.86, 0],
     ];
-    cs.forEach((c, k) => blob(b, c, 0.11, 0.8, rng, 900 + k, k, false, [c[0], c[1] - 0.08, c[2]]));
+    cs.forEach((c, k) => blob(b, c, 0.11, 0.8, rng, 900 + k, k === 1 ? ASPEN_SURVIVOR : k, false, [c[0], c[1] - 0.08, c[2]]));
     return;
   }
   const lod0 = lod === 0;
-  trunk(b, lod0 ? 6 : 4, lod0 ? 4 : 2, 0.78, tw / 2, tw / 4, 1.15, bend);
-  // Forks (they stay when charred: aspen "keeps its forks"): 3–4 thin branches up and out, each
-  // carrying a cluster of overlapping, connected leaf clumps; bare branch shows between clusters.
-  const forks: [number, number, number][] = lod0
+  trunk(b, lod0 ? 6 : 4, lod0 ? 4 : 2, 0.8, tw / 2, tw / 4.5, 1.15, bend);
+  // Forks: [height, yaw, length, up-angle°]. The two thin top twigs complete the 6-branch skeleton.
+  const forks: [number, number, number, number][] = lod0
     ? [
-        [0.5, 0.3, 0.2],
-        [0.58, 0.3 + Math.PI * 0.95, 0.2],
-        [0.66, 1.9, 0.16],
-        [0.72, 4.4, 0.13],
+        [0.48, 0.3, 0.2, 40],
+        [0.55, 0.3 + Math.PI * 0.95, 0.19, 44],
+        [0.63, 1.9, 0.16, 36],
+        [0.7, 4.4, 0.14, 34],
+        [0.76, 2.9, 0.1, 22],
+        [0.78, 5.6, 0.09, 26],
       ]
     : [
-        [0.52, 0.3, 0.2],
-        [0.64, 0.3 + Math.PI, 0.18],
+        [0.52, 0.3, 0.2, 42],
+        [0.62, 0.3 + Math.PI, 0.18, 40],
+        [0.72, 1.9, 0.13, 32],
       ];
-  const C: V3 = [0, 0.76, 0];
-  let k = 0;
-  forks.forEach(([h, a, L], fi) => {
-    const up = ((38 + 10 * rng(60 + fi)) * Math.PI) / 180;
+  const C: V3 = [0, 0.74, 0];
+  const tips: V3[] = [];
+  forks.forEach(([h, a, L, upDeg], fi) => {
+    const up = ((upDeg + 8 * rng(60 + fi)) * Math.PI) / 180;
     const p: V3 = [bend(h), h, 0];
     const d: V3 = [Math.cos(a) * Math.sin(up), Math.cos(up), Math.sin(a) * Math.sin(up)];
-    const e: V3 = [p[0] + d[0] * L, p[1] + d[1] * L, p[2] + d[2] * L];
+    // A slight upward curl: two segments, the outer one steeper.
+    const m: V3 = [p[0] + d[0] * L * 0.55, p[1] + d[1] * L * 0.55, p[2] + d[2] * L * 0.55];
+    const e: V3 = [m[0] + d[0] * L * 0.4, m[1] + d[1] * L * 0.45 + 0.02, m[2] + d[2] * L * 0.4];
+    const r0 = tw * (fi < 4 ? 0.3 : 0.18);
     tube(
       b,
       [
-        { p, r: tw * 0.28 },
-        { p: e, r: tw * 0.1 },
+        { p, r: r0 },
+        { p: m, r: r0 * 0.6 },
+        { p: e, r: r0 * 0.3 },
       ],
       lod0 ? 4 : 3,
       0,
       () => p,
     );
-    // Clumps: one at the branch tip, one or two overlapping it toward the crown centre.
-    const per = lod0 ? 3 : 2;
-    for (let j = 0; j < per; j++) {
-      const f = j === 0 ? 1.05 : 0.7 - 0.25 * j;
-      const c: V3 = [p[0] + d[0] * L * f + (rng(100 + k) - 0.5) * 0.04, p[1] + d[1] * L * f + 0.04 + 0.04 * rng(110 + k), p[2] + d[2] * L * f + (rng(120 + k) - 0.5) * 0.04];
-      const r = (lod0 ? 0.062 : 0.085) + 0.022 * rng(130 + k);
-      aspenClump(b, rng, c, C, r, k, lod0);
-      k++;
-    }
+    tips.push(e);
+  });
+  // Leaf lobes: one at each main fork tip, fillers between, a crown-top lobe on the leader.
+  const lobes: { c: V3; r: number }[] = [];
+  const main = lod0 ? 4 : 3;
+  for (let i = 0; i < main; i++) {
+    const t = tips[i] as V3;
+    lobes.push({ c: [t[0] * 0.92, t[1] + 0.025, t[2] * 0.92], r: 0.085 });
+  }
+  if (lod0) {
+    const t4 = tips[4] as V3;
+    const t5 = tips[5] as V3;
+    lobes.push({ c: [(t4[0] + (tips[0] as V3)[0]) * 0.45, 0.72, (t4[2] + (tips[0] as V3)[2]) * 0.45], r: 0.075 });
+    lobes.push({ c: [t5[0] * 0.8, t5[1] + 0.02, t5[2] * 0.8], r: 0.07 });
+    lobes.push({ c: [((tips[1] as V3)[0] + (tips[3] as V3)[0]) * 0.4, 0.66, ((tips[1] as V3)[2] + (tips[3] as V3)[2]) * 0.4], r: 0.07 });
+  }
+  lobes.push({ c: [bend(0.85) * 0.5, 0.86, 0], r: lod0 ? 0.075 : 0.085 });
+  lobes.forEach((l, k) => {
+    const r = l.r * (0.75 + 0.5 * rng(130 + k));
+    // Two survivors (the first and the top lobe) shrivel into charred clumps when the crown collapses.
+    const id = k === 0 || k === lobes.length - 1 ? ASPEN_SURVIVOR + k : k % 7;
+    aspenClump(b, rng, l.c, C, r, k, lod0, id);
   });
   // Charred twig stubs (shown only when burnt).
   if (lod0) for (let j = 0; j < 3; j++) stub(b, [bend(0.6 + 0.08 * j), 0.6 + 0.08 * j, 0], rng(70 + j) * Math.PI * 2, 0.08, -0.5, tw * 0.12, 3);
-  // Crown top clump on the leader.
-  aspenClump(b, rng, [bend(0.8) * 0.5, 0.84, 0], C, lod0 ? 0.075 : 0.095, k, true);
 }
 
-function aspenClump(b: Builder, rng: Rng, c: V3, C: V3, r: number, k: number, ico: boolean): void {
+/** Crown-piece ids at or above this are aspen "survivor" clumps (they shrivel rather than vanish on collapse). */
+export const ASPEN_SURVIVOR = 10;
+
+/** Unit ico(1) sphere (80 triangles) as vertex triples, built once. */
+let ICO1: V3[][] | null = null;
+function ico1(): V3[][] {
+  if (ICO1) return ICO1;
+  const t = (1 + Math.sqrt(5)) / 2;
+  const V: V3[] = [
+    [-1, t, 0],
+    [1, t, 0],
+    [-1, -t, 0],
+    [1, -t, 0],
+    [0, -1, t],
+    [0, 1, t],
+    [0, -1, -t],
+    [0, 1, -t],
+    [t, 0, -1],
+    [t, 0, 1],
+    [-t, 0, -1],
+    [-t, 0, 1],
+  ];
+  const F = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+  ] as const;
+  const nrm = (v: V3): V3 => {
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  const mid = (a: V3, c: V3): V3 => nrm([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2]);
+  const out: V3[][] = [];
+  for (const f of F) {
+    const a = nrm(V[f[0]] as V3);
+    const bb = nrm(V[f[1]] as V3);
+    const c = nrm(V[f[2]] as V3);
+    const ab = mid(a, bb);
+    const bc = mid(bb, c);
+    const ca = mid(c, a);
+    out.push([a, ab, ca], [ab, bb, bc], [ca, bc, c], [ab, bc, ca]);
+  }
+  ICO1 = out;
+  return out;
+}
+
+/** One leaf lobe: ico(1) at LOD0 (80 tris, smooth jitter so it reads as a soft leaf mass), ico(0) at LOD1. */
+function aspenClump(b: Builder, rng: Rng, c: V3, C: V3, r: number, k: number, lod0: boolean, id: number): void {
   b.vn = (p: V3): V3 => {
-    const x = (p[0] - c[0]) * 0.6 + (p[0] - C[0]);
-    const y = (p[1] - c[1]) * 0.6 + (p[1] - C[1]) + 0.05;
-    const z = (p[2] - c[2]) * 0.6 + (p[2] - C[2]);
+    const x = (p[0] - c[0]) * 0.7 + (p[0] - C[0]) * 0.6;
+    const y = (p[1] - c[1]) * 0.7 + (p[1] - C[1]) * 0.6 + 0.04;
+    const z = (p[2] - c[2]) * 0.7 + (p[2] - C[2]) * 0.6;
     const l = Math.hypot(x, y, z) || 1;
     return [x / l, y / l, z / l];
   };
-  blob(b, [c[0], Math.max(0.5 + r, c[1]), c[2]], r, 0.82, rng, 140 + k, k % 7, ico, [c[0], c[1] - r * 0.6, c[2]]);
+  const cy = Math.max(0.5 + r, c[1]);
+  const anchor: V3 = [c[0], cy - r * 0.6, c[2]];
+  if (!lod0) {
+    blob(b, [c[0], cy, c[2]], r, 0.82, rng, 140 + k, id, true, anchor);
+    b.vn = null;
+    return;
+  }
+  // Low-frequency lumpiness, deterministic per direction, so neighbouring triangles share a jittered vertex.
+  const sy = 0.8;
+  const j = (v: V3): number => 1 + 0.22 * Math.sin(v[0] * 3.1 + k * 1.7) * Math.cos(v[2] * 2.7 - k) + 0.12 * Math.sin(v[1] * 4.3 + k * 2.3);
+  const P = (v: V3): V3 => {
+    const s = r * j(v);
+    // Flatter, slightly heavier underside (leaf masses sag).
+    const yy = v[1] < 0 ? v[1] * 0.75 : v[1];
+    return [c[0] + v[0] * s, cy + yy * s * sy, c[2] + v[2] * s];
+  };
+  const rk = (p: V3): number => Math.min(1, 0.3 + 0.7 * Math.max(0, (p[1] - cy) / (r * sy) + 0.45));
+  for (const f of ico1()) {
+    const pa = P(f[0] as V3);
+    const pb = P(f[1] as V3);
+    const pc = P(f[2] as V3);
+    const out: V3 = [(pa[0] + pb[0] + pc[0]) / 3 - c[0], (pa[1] + pb[1] + pc[1]) / 3 - cy, (pa[2] + pb[2] + pc[2]) / 3 - c[2]];
+    b.tri(pa, pb, pc, at(1, rk(pa), id, anchor), at(1, rk(pb), id, anchor), at(1, rk(pc), id, anchor), out);
+  }
   b.vn = null;
+  void rng;
 }
 
 const CACHE = new Map<string, TreeGeometryData>();

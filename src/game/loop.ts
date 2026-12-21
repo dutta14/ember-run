@@ -1,6 +1,6 @@
 import { batch } from 'solid-js';
 import { AudioEngine, renderSoundOffline, type AudioCounters, type AudioVolumes, type OfflineId, type OfflineLevel } from '../audio/AudioEngine';
-import { createScene, Footsteps, foxPan, stepDb, stingersFor, updateScene, windSwell, worldPan, type SceneInput, type Stinger } from '../audio/scene';
+import { createScene, FollowerSteps, Footsteps, foxPan, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from '../audio/scene';
 import type { SoundParams } from '../audio/soundBank';
 import { SIM, UI } from '../config';
 import { COPY, t } from '../copy';
@@ -123,6 +123,9 @@ export class GameController implements GameActions {
   private readonly audio: AudioEngine | null;
   private readonly haptics: Haptics | null;
   private readonly footsteps = new Footsteps();
+  private readonly followerSteps = new FollowerSteps();
+  private readonly followerStepIn: FollowerStepIn[] = [];
+  private readonly followerStepOut: FollowerStepOut[] = [];
   private readonly scene = createScene();
   private readonly sceneIn: SceneInput = {
     foxX: 0,
@@ -623,6 +626,7 @@ export class GameController implements GameActions {
     this.feel.reset(this.world.fox);
     this.fireWatch.reset();
     this.footsteps.reset();
+    this.followerSteps.reset();
     this.frameEvents.length = 0;
     this.cueCounts = {};
     this.audio?.setPaused(false);
@@ -921,10 +925,27 @@ export class GameController implements GameActions {
       const step = this.footsteps.update(w.fox.vx, w.fox.grounded, simDt);
       const surface = surfaceAt(w, foxX);
       if (step !== 0) a.play('step', { surface, front: step === 2, db: stepDb(w.fox.vx) }, foxPan());
+      this.playFollowerSteps(simDt);
       this.fillScene(surface, frame.speed, frame.heatHigh);
       updateScene(this.sceneIn, this.scene);
     }
     a.update(live || screen === 'paused' ? this.scene : null, simDt > 0 ? simDt : frameDt);
+  }
+
+  /** S2: per-species follower footfalls and the deer brush rustle, panned to each animal. */
+  private playFollowerSteps(dt: number): void {
+    const a = this.audio;
+    if (!a) return;
+    const w = this.world;
+    const ins = this.followerStepIn;
+    ins.length = 0;
+    for (const r of w.followers.rabbits) {
+      if (r.state !== 'following' && r.state !== 'committed') continue;
+      const col = Math.floor(r.x);
+      ins.push({ id: r.id, kind: r.kind, x: r.x, vx: r.vx, moving: Math.abs(r.x - r.prevX) > 1e-4, trampled: SPECIES[r.kind].trample !== null && w.fire.isTrampled(col) });
+    }
+    this.followerSteps.update(ins, w.fox.x, dt, this.followerStepOut);
+    for (const o of this.followerStepOut) a.play(o.id, { surface: surfaceAt(w, o.x), db: o.db }, worldPan(o.x, w.fox.x));
   }
 
   private fanOut(c: FeelCue, foxX: number, nowMs: number): void {

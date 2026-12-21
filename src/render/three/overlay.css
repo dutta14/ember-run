@@ -4,6 +4,7 @@
   pointer-events: none;
   overflow: hidden;
   contain: strict;
+  font-variant-numeric: tabular-nums;
 }
 
 .er3d-marker {
@@ -45,6 +46,58 @@
   width: 16px;
   height: 16px;
   overflow: visible;
+}
+
+/* M4.5 U5: shelter countdown as a thin arc on the dark backing ring, drawn clockwise from 12 o'clock.
+   (.er3d-plate prefix: must out-rank the 16 px `.er3d-plate svg` glyph rule.) */
+.er3d-plate .er3d-arc {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.er3d-arc circle {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.er3d-arc-track {
+  stroke: rgba(245, 239, 228, 0.16);
+}
+
+.er3d-arc-fill {
+  stroke: var(--er-ring, var(--c-cool-ring));
+  stroke-dasharray: 0 1;
+}
+
+.er3d-marker:not([data-state='sheltering']) .er3d-arc {
+  display: none;
+}
+
+/* The animal count rides on the plate's lower right (not a separate bubble). */
+.er3d-count {
+  position: absolute;
+  right: -7px;
+  bottom: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: var(--r-pill);
+  background: var(--c-plate-solid);
+  box-shadow: 0 0 0 1.5px var(--er-ring, var(--c-cool-ring));
+  font: 800 10px / 15px var(--font-ui);
+  color: var(--c-ink);
+  text-align: center;
+}
+
+.er3d-count:empty {
+  display: none;
 }
 
 .er3d-flame {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ART } from '../../config';
-import { buildLut, gradeBlend, gradeColor, vignetteAlpha, type Rgb } from './grade';
+import { type Rgb } from './colorMath';
+import { ashNeutralK, buildLut, gradeBlend, gradeColor, vignetteAlpha } from './grade';
 
 const G = ART.GRADE;
 const luma = (c: Rgb | Uint8Array, i = 0): number => 0.2126 * (c[i] ?? 0) + 0.7152 * (c[i + 1] ?? 0) + 0.0722 * (c[i + 2] ?? 0);
@@ -78,5 +79,17 @@ describe('grade blend and vignette', () => {
   it('runs the vignette from 0.10 calm to 0.40 under smoke', () => {
     expect(vignetteAlpha(0)).toBeCloseTo(0.1, 5);
     expect(vignetteAlpha(1)).toBeCloseTo(0.4, 5);
+  });
+});
+
+describe('ash-neutral grade mask (M4.5 T-fix)', () => {
+  it('undoes most of the fire tint on grey ash under full fire', () => {
+    expect(ashNeutralK(0.03, 1)).toBeCloseTo(0.8, 5);
+  });
+  it('leaves saturated colours (flames, foliage) fully graded', () => {
+    expect(ashNeutralK(0.5, 1)).toBe(0);
+  });
+  it('does nothing in calm', () => {
+    expect(ashNeutralK(0.03, 0)).toBe(0);
   });
 });

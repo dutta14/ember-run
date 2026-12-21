@@ -1,4 +1,5 @@
 import { ART } from '../../config';
+import { hexLin, type Rgb } from './colorMath';
 
 /**
  * §D.1 flame colour ramps (wildfire / backburn) by temperature T ∈ [0, 1] (1 = hottest).
@@ -14,15 +15,9 @@ export interface RampSample {
   a: number;
 }
 
-const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-
-function hexLin(hex: number): [number, number, number] {
-  return [srgbToLinear(((hex >> 16) & 255) / 255), srgbToLinear(((hex >> 8) & 255) / 255), srgbToLinear((hex & 255) / 255)];
-}
-
 interface Stop {
   t: number;
-  rgb: [number, number, number];
+  rgb: Rgb;
   a: number;
 }
 
@@ -80,3 +75,11 @@ export const FLAME_RAMP_GLSL = glslRamp('wildRamp', WILD) + glslRamp('backRamp',
 
 const blue = hexLin(ART.FLAME.blueRoot);
 export const FLAME_BLUE_GLSL = `const vec3 FLAME_BLUE = vec3(${f(blue[0])}, ${f(blue[1])}, ${f(blue[2])});\n`;
+
+// M4.5 F1/F2: core → mid → tip ramp (T = 1 → 0) for ground sheets and crown tongues; alpha comes from wildRamp.
+const F2 = ART.FLAME2;
+export const FLAME2_RAMP_GLSL = glslRamp('flame2Ramp', [
+  { t: 0, rgb: hexLin(F2.tip), a: 1 },
+  { t: 0.5, rgb: hexLin(F2.mid), a: 1 },
+  { t: 1, rgb: hexLin(F2.core), a: 1 },
+]);

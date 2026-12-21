@@ -30,17 +30,15 @@ export interface RefugeAges {
 }
 
 /**
- * Kind-specific dressing of a refuge (design-spec §4–5). The light column, danger ring, fail sweep
- * and banked flare stay kind-agnostic in `RefugeLayer`; a kind only adds what tells it apart.
+ * Kind-specific dressing of a refuge (design-spec §4–5). The danger ring, fail sweep
+ * and banked motes stay kind-agnostic in `RefugeLayer`; a kind only adds what tells it apart.
  * `def` is `r.def` typed as this kind's def (no narrowing in the view).
  */
 export interface RefugeView<K extends RefugeKind = RefugeKind> {
   draw(fx: RefugeFx, r: Refuge, def: RefugeDefOf<K>, ages: RefugeAges): void;
-  /** The kind-agnostic light column over the span (off where solid ground already marks it). */
-  readonly column: boolean;
   /**
    * The kind-agnostic danger ring and fail sweep on the ground. Off where it would read as a UI shape on
-   * the asset (audit W2/W12: the rock's state shows in its column and huddle, the meadow's in its ash edge).
+   * the asset (audit W2/W12: the rock's state shows in its shimmer and huddle, the meadow's in its ash edge).
    */
   readonly ring: boolean;
   /** Sheltered animal `k` of `total` (scale `size`): where it rests on this kind's surface, clear of the fox at `foxX`. */

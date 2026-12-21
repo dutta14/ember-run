@@ -7,7 +7,6 @@ const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
 
 /** Stream: water sparkles while it's live, and the water bloom when it banks. */
 export const streamView: RefugeView<'stream'> = {
-  column: true,
   ring: true,
   // Huddled in fours mid-stream, half-sunk at the waterline.
   perch(d, k, total, size) {

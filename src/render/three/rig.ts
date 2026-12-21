@@ -6,6 +6,8 @@ import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring
 import { basePpmFor, dollyDistance, groundTrend, visibleWidth2d, zoomRange3d, type ZoomRange } from '../shared/view3d';
 
 const DEG = Math.PI / 180;
+/** M4.5 M2: a handheld drift in calm framing only (fidelity audit M2). */
+const DRIFT = { DEG: 0.04, HZ: 0.15, FADE_S: 1.2 } as const;
 
 /** Inputs for one framing update (play mode). */
 export interface RigTargets {
@@ -58,6 +60,8 @@ export class CameraRig {
   private time = 0;
   private overT = -1;
   private yaw = 0;
+  /** M2 calm drift amplitude 0..1 (eases in and out so the camera never pops). */
+  drift = 0;
 
   resize(w: number, h: number): void {
     this.w = Math.max(1, w);
@@ -67,6 +71,10 @@ export class CameraRig {
     this.basePpm = basePpmFor(this.h);
     this.small = this.h < RENDER.SMALL_VIEW_H;
     zoomRange3d(this.w, this.h, this.small ? FRAMING.ZOOM_CALM_SMALL : FRAMING.ZOOM_CALM, FRAMING.ZOOM_MIN, this.zr);
+    if (this.aspect < 1) {
+      this.zr.calm *= FRAMING.ZOOM_PORTRAIT;
+      this.zr.min *= FRAMING.ZOOM_PORTRAIT;
+    }
     this.calmAnchor = this.small || this.aspect < RENDER.NARROW_ASPECT ? RENDER.FOX_ANCHOR_NARROW : RENDER.FOX_ANCHOR;
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
@@ -188,6 +196,10 @@ export class CameraRig {
       this.overT = -1;
       this.pitch = RENDER3D.PITCH;
     }
+    // Calm = playing, the fire framing not pulled wide and no shake. Fades over FADE_S either way.
+    const calm = mode === 'play' && !reducedMotion && this.trauma < 0.05 ? Math.max(0, 1 - 4 * this.wideS.value) : 0;
+    this.drift += (calm - this.drift) * Math.min(1, dt / DRIFT.FADE_S);
+    if (reducedMotion) this.drift = 0;
     this.apply(shakeOn && mode === 'play' && !reducedMotion);
   }
 
@@ -203,6 +215,12 @@ export class CameraRig {
     const ty = this.ty - this.kickY;
     c.position.set(this.tx + Math.sin(this.yaw) * this.dist * Math.cos(p), ty - Math.sin(p) * this.dist, this.dist * Math.cos(p) * Math.cos(this.yaw));
     c.lookAt(this.tx, ty, 0);
+    if (this.drift > 0.001) {
+      const a = DRIFT.DEG * DEG * this.drift;
+      const s = this.time * DRIFT.HZ;
+      c.rotateX(a * valueNoise1D(s, 71));
+      c.rotateY(a * valueNoise1D(s, 83));
+    }
     if (shake && this.trauma > 0) {
       const a = this.trauma * this.trauma;
       c.rotateX(0.18 * DEG * a * valueNoise1D(this.time * 22, 11));

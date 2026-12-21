@@ -2,9 +2,10 @@
 
 .title {
   /* Wordmark ember → ash gradient (owner typography reference, M3.6 decision 8) */
-  --ember-hot: #f08a50;
-  --ember-mid: #c49a86;
-  --ember-ash: #949fac;
+  /* M4.5 U6 fix (art review): warm-only, the cool ash stop read muddy */
+  --ember-hot: #ffb46b;
+  --ember-mid: #f4844a;
+  --ember-ash: #e8552a;
   --title-wordmark: 72px;
   /* local scrim behind the prompt text: soft radial, no edge (owner feedback: subtle prompt, decision 12) */
   --title-prompt-scrim: rgba(13, 22, 28, 0.55); /* --c-plate-solid at 55% */
@@ -114,12 +115,13 @@
 
 .title-name {
   font-size: var(--title-wordmark);
-  font-weight: 300;
+  /* M4.5 U6 fix (art review): 700 / 0.02em, was 300 / 0.24em */
+  font-weight: 700;
   line-height: 1;
   text-transform: uppercase;
-  letter-spacing: var(--ls-display);
+  letter-spacing: 0.02em;
   /* tracking adds trailing space after the last letter: pad the start to keep the glyphs centred */
-  padding-left: var(--ls-display);
+  padding-left: 0.02em;
   white-space: nowrap;
   color: var(--c-ink);
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
@@ -675,3 +677,51 @@
 }
 
 .app[data-reduced-motion="true"] .title-flyout { animation: hud-in var(--dur-short) linear both; }
+
+/* ---------- M4.5 U6: ember drift around the logo (reduced motion: none) ---------- */
+/* Fix round: 24 motes (TitleScreen MOTES), 2–4 px, α 0.6–0.9, 96 px rise over 8 s = 12 px/s. */
+
+.title-motes {
+  position: absolute;
+  top: -64px;
+  left: 50%;
+  width: 200px;
+  height: 140px;
+  margin-left: -100px;
+  pointer-events: none;
+}
+
+.title-motes i {
+  position: absolute;
+  left: calc(50% + var(--x, 0px));
+  bottom: 24px;
+  width: var(--s, 3px);
+  height: var(--s, 3px);
+  border-radius: 50%;
+  background: #ffc27a;
+  box-shadow: 0 0 6px 1px rgba(255, 140, 60, 0.7);
+  opacity: 0;
+  animation: title-mote 8s linear infinite;
+}
+
+@keyframes title-mote {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  10% { opacity: var(--a, 0.8); }
+  65% { opacity: var(--a, 0.8); }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -96px) scale(0.5); }
+}
+
+.app[data-reduced-motion="true"] .title-motes { display: none; }
+
+/* With How to play open, its footer carries the prompt: hide the duplicate under the wordmark. */
+.title[data-flyout="howto"] .title-col > .title-prompt { visibility: hidden; }
+
+/* ---------- M4.5 U6: a tall flyout docks in the right third at ≥ 992 px (Flyout.tsx SIDE_*) ---------- */
+
+@media (min-width: 992px) {
+  .title { --title-side: 468px; /* the How-to-play panel (420) + its 48 px right gap */ }
+  .title:has(.title-flyout[data-place="side"]) .title-col {
+    width: min(640px, calc(100% - var(--title-side)));
+    margin-right: var(--title-side);
+  }
+}

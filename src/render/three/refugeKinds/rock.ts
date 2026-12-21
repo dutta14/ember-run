@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { FIXED } from '../../shared/palette';
+import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { rockPerch } from '../../shared/perch';
 import { rockOutcropGeometry } from './rockOutcrop';
@@ -10,17 +11,11 @@ const C_HOT = new Color(FIXED.hotRing);
 const C_DUST = new Color(0x9a968c);
 const c = new Color();
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 /**
- * Rocks: the granite outcrop with the cool light column over it (no ground ring: audit W2), heat shimmer over
+ * Rocks: the granite outcrop (no ground ring: audit W2), heat shimmer over
  * it that warms with exposure, and a grey dust ring on landing.
  */
 export const rockView: RefugeView<'rock'> = {
-  column: true,
   ring: false,
   ground: rockOutcropGeometry,
   // Crouched on the boulder tops (the sim surface), kept off the 1 m ramps between blocks.
@@ -34,8 +29,8 @@ export const rockView: RefugeView<'rock'> = {
     const fl = fx.flags;
     if (r.state === 'sheltering' && !fl.reducedMotion) {
       // design-spec §4: tint toward the hot ring by 0.22·smoothstep(0.04, 0.22, exposure).
-      c.copy(C_COOL).lerp(C_HOT, 0.22 + 0.78 * smooth(0.04, 0.22, r.exposure));
-      const a = 0.15 + 0.35 * smooth(0.04, 0.22, r.exposure);
+      c.copy(C_COOL).lerp(C_HOT, 0.22 + 0.78 * smoothstep(0.04, 0.22, r.exposure));
+      const a = 0.15 + 0.35 * smoothstep(0.04, 0.22, r.exposure);
       for (let k = 0; k < 6; k++) {
         const tt = (fx.time * 0.5 + h01(k, d.id) ) % 1;
         const x = d.x0 + 0.5 + h01(k, d.id + 9) * (d.x1 - d.x0 - 1);

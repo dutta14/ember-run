@@ -132,8 +132,17 @@ export function propAllowed(p: PropSpec, t: PropTerrain): boolean {
 
 const KIND_ATTR = 'aKind';
 
-/** Per-vertex colours for one prop shape (calm palette; the instance colour carries the fire mood). */
-function colorize(g: BufferGeometry, kind: PropKind): BufferGeometry {
+/** M4.5 W7: render-only boulder shape variants (the spec kind stays PROP_BOULDER; `iKind` picks the mesh). */
+export const PROP_BOULDER_B = 3;
+export const PROP_BOULDER_C = 4;
+/** Boulder variant mesh kind for a spec hash (deterministic). */
+export function boulderVariant(h: number): number {
+  const k = Math.floor(h * 997) % 3;
+  return k === 0 ? PROP_BOULDER : k === 1 ? PROP_BOULDER_B : PROP_BOULDER_C;
+}
+
+/** Per-vertex colour for one prop shape (calm palette; the instance colour carries the fire mood). */
+function colorize(g: BufferGeometry, kind: number): BufferGeometry {
   const ng = g.index ? g.toNonIndexed() : g;
   if (ng !== g) g.dispose();
   const pos = ng.getAttribute('position');
@@ -142,14 +151,18 @@ function colorize(g: BufferGeometry, kind: PropKind): BufferGeometry {
   const kinds = new Float32Array(n).fill(kind);
   const c = new Color();
   const tmp = new Color();
+  const e1 = new Vector3();
+  const e2 = new Vector3();
+  const a = new Vector3();
+  const nrm = new Vector3();
   let y0 = Infinity;
   let y1 = -Infinity;
   for (let i = 0; i < n; i++) {
     y0 = Math.min(y0, pos.getY(i));
     y1 = Math.max(y1, pos.getY(i));
   }
+  const rock = kind === PROP_BOULDER || kind === PROP_BOULDER_B || kind === PROP_BOULDER_C;
   for (let i = 0; i < n; i += 3) {
-    // Flat colour per face from its centroid.
     let cy = 0;
     let cx = 0;
     let cz = 0;
@@ -158,23 +171,36 @@ function colorize(g: BufferGeometry, kind: PropKind): BufferGeometry {
       cy += pos.getY(i + k) / 3;
       cz += pos.getZ(i + k) / 3;
     }
+    a.fromBufferAttribute(pos, i);
+    e1.fromBufferAttribute(pos, i + 1).sub(a);
+    e2.fromBufferAttribute(pos, i + 2).sub(a);
+    nrm.crossVectors(e1, e2).normalize();
     const u = (cy - y0) / Math.max(1e-6, y1 - y0);
-    if (kind === PROP_BOULDER) {
-      c.setHex(P.colors.side).lerp(tmp.setHex(P.colors.base), Math.max(0, 0.45 - u) / 0.45);
-      if (u > 0.62) c.setHex(P.colors.top);
-      if (u > 0.85 && h01(Math.round(cx * 97), Math.round(cz * 89)) > 0.6) c.lerp(tmp.setHex(P.colors.moss), 0.6);
-    } else if (kind === PROP_LOG) {
-      // Geometry is along x: |x| ≈ 0.5 faces are the end caps (growth rings).
-      if (Math.abs(cx) > 0.45) c.setHex(P.colors.ring);
-      else c.setHex(P.colors.bark).lerp(tmp.setHex(P.colors.moss), cy > 0.6 ? 0.45 : 0);
-    } else {
-      c.setHex(cy > 0.98 ? P.colors.stumpTop : P.colors.bark);
-    }
-    const v = 0.92 + 0.16 * h01(i, kind * 13 + 5);
+    const fv = 0.9 + 0.2 * h01(i, kind * 13 + 5);
     for (let k = 0; k < 3; k++) {
-      col[(i + k) * 3] = c.r * v;
-      col[(i + k) * 3 + 1] = c.g * v;
-      col[(i + k) * 3 + 2] = c.b * v;
+      const vy = pos.getY(i + k);
+      const vu = (vy - y0) / Math.max(1e-6, y1 - y0);
+      if (rock) {
+        // W7: lichen-grey sides, light weathered tops, moss on up-facing faces, AO toward the sunk base.
+        c.setHex(P.colors.side).lerp(tmp.setHex(P.colors.base), Math.max(0, 0.4 - u) / 0.4);
+        if (nrm.y > 0.5) c.lerp(tmp.setHex(P.colors.top), Math.min(1, (nrm.y - 0.5) * 2.5));
+        if (nrm.y > 0.6 && h01(Math.round(cx * 97) + kind * 7, Math.round(cz * 89)) > 0.35) c.lerp(tmp.setHex(P.colors.moss), 0.45 + 0.3 * (nrm.y - 0.6));
+        c.multiplyScalar(0.62 + 0.38 * Math.min(1, vu / 0.35));
+      } else if (kind === PROP_LOG) {
+        // Geometry is along x: |x| ≈ 0.5 caps show growth rings (light heartwood → bark rim), underside in AO.
+        const r = Math.hypot(pos.getY(i + k), pos.getZ(i + k));
+        if (Math.abs(cx) > 0.42 && Math.abs(nrm.x) > 0.6) c.setHex(P.colors.ring).lerp(tmp.setHex(P.colors.bark), Math.min(1, r * r * 1.1));
+        else c.setHex(P.colors.bark).lerp(tmp.setHex(P.colors.moss), nrm.y > 0.55 ? 0.4 : 0);
+        c.multiplyScalar(0.7 + 0.3 * Math.min(1, (vy + 1) / 1.2));
+      } else {
+        const r = Math.hypot(pos.getX(i + k), pos.getZ(i + k));
+        if (nrm.y > 0.7) c.setHex(P.colors.stumpTop).lerp(tmp.setHex(P.colors.bark), Math.min(1, r * r * 1.2));
+        else c.setHex(P.colors.bark);
+        c.multiplyScalar(0.62 + 0.38 * Math.min(1, vu / 0.4));
+      }
+      col[(i + k) * 3] = c.r * fv;
+      col[(i + k) * 3 + 1] = c.g * fv;
+      col[(i + k) * 3 + 2] = c.b * fv;
     }
   }
   ng.setAttribute('color', new BufferAttribute(col, 3));
@@ -183,23 +209,43 @@ function colorize(g: BufferGeometry, kind: PropKind): BufferGeometry {
   return ng;
 }
 
-/** The merged prop geometry: unit boulder (diameter 1, base at y 0), log (length 1 along x, radius 1), stump (height 1, radius 1). */
-export function buildPropGeometry(): BufferGeometry {
-  const b = new IcosahedronGeometry(0.5, 0);
+/** A unit boulder (diameter ≈ 1, flat base at y 0): ico(1) with low-frequency lumps and a cut base. */
+function boulderShape(seed: number, squash: number): BufferGeometry {
+  const b = new IcosahedronGeometry(0.5, 1);
   const bp = b.getAttribute('position');
   for (let i = 0; i < bp.count; i++) {
-    // ±18% jitter keyed on the vertex position, so shared corners stay welded.
+    // Jitter keyed on the vertex position, so shared corners stay welded.
     const x = bp.getX(i);
     const y = bp.getY(i);
     const z = bp.getZ(i);
-    const k = 0.82 + 0.36 * h01(Math.round(x * 1000) * 7 + Math.round(z * 1000), Math.round(y * 1000) + 3);
-    bp.setXYZ(i, x * k, (y * k + 0.5) * 0.6, z * k);
+    const lump = 0.85 + 0.2 * Math.sin(x * 5.1 + seed) * Math.cos(z * 4.3 - seed * 0.7);
+    const k = lump * (0.9 + 0.18 * h01(Math.round(x * 1000) * 7 + Math.round(z * 1000) + seed * 31, Math.round(y * 1000) + 3));
+    // Flattened base, faceted top.
+    bp.setXYZ(i, x * k, Math.max(-0.12, y * k) * squash + 0.12 * squash, z * k * (0.85 + 0.1 * seed));
   }
-  const log = new CylinderGeometry(1, 1, 1, 6, 2);
+  const ymax = 0.62 * squash;
+  b.scale(1, 0.6 / ymax, 1);
+  return b;
+}
+
+/** The merged prop geometry: unit boulders (3 variants), log (length 1 along x, radius 1), stump (height 1, radius 1). */
+export function buildPropGeometry(): BufferGeometry {
+  const log = new CylinderGeometry(1, 1, 1, 8, 2);
   log.rotateZ(Math.PI / 2);
-  const st = new CylinderGeometry(0.82, 1, 1, 6, 1);
+  // W7: a broken, jagged end on +x (the cap centre and rim splinter out).
+  const lp = log.getAttribute('position');
+  for (let i = 0; i < lp.count; i++) {
+    if (lp.getX(i) > 0.49) lp.setX(i, 0.5 + 0.12 * h01(Math.round(lp.getY(i) * 100) + 7, Math.round(lp.getZ(i) * 100) + 11));
+  }
+  const st = new CylinderGeometry(0.82, 1, 1, 8, 1);
   st.translate(0, 0.5, 0);
-  const parts = [colorize(b, PROP_BOULDER), colorize(log, PROP_LOG), colorize(st, PROP_STUMP)];
+  const parts = [
+    colorize(boulderShape(1, 1), PROP_BOULDER),
+    colorize(log, PROP_LOG),
+    colorize(st, PROP_STUMP),
+    colorize(boulderShape(2.3, 0.8), PROP_BOULDER_B),
+    colorize(boulderShape(4.1, 1.15), PROP_BOULDER_C),
+  ];
   const g = mergeGeometries(parts);
   for (const p of parts) p.dispose();
   if (!g) throw new Error('props: merge failed');
@@ -218,6 +264,7 @@ const CAP = P.cap;
 const C_CHAR = new Color(P.colors.char);
 const C_FIRE_TINT = new Color(P.colors.fireTint);
 const C_EMBER = new Color(0xff5a1e);
+const C_ROCK_FIRE = new Color(ART.ROCK_FIRE.tint);
 const WHITE = new Color(1, 1, 1);
 
 /** Instanced props view: one draw call for every visible boulder, log and stump. */
@@ -317,8 +364,10 @@ export class PropsView {
         const y = floorY(t, p.x, p.z);
         this.q.setFromAxisAngle(this.up, p.yaw);
         if (p.kind === PROP_BOULDER) {
-          // Partly sunk (25%).
-          this.v.set(p.x, y - 0.25 * p.size * 0.6 * p.r * 1.6, p.z);
+          // W7: seated on the lowest floor point under its footprint and sunk 15% (no floating edge on slopes).
+          const rr = p.size * 0.45;
+          const ym = Math.min(y, floorY(t, p.x - rr, p.z), floorY(t, p.x + rr, p.z), floorY(t, p.x, p.z - rr), floorY(t, p.x, p.z + rr));
+          this.v.set(p.x, ym - 0.05 - 0.15 * p.size * 0.6 * p.r * 1.6, p.z);
           this.s.set(p.size, p.size * p.r * 1.6, p.size * (0.85 + 0.3 * p.h));
         } else if (p.kind === PROP_LOG) {
           // Bedded 40% into the litter.
@@ -333,9 +382,17 @@ export class PropsView {
         // Fire mood darkens and warms the calm palette (§C.7 calm → n = 1); charred logs go to charcoal.
         this.c.copy(WHITE).lerp(C_FIRE_TINT, n1);
         if (char > 0) this.c.copy(C_CHAR);
+        // ── M4.5 W fix3 (P1-4): stone beside the fire reads as lit stone, not a salmon glow: the fire lights hit a
+        // darker, warm-brown albedo (blend capped at ART.ROCK_FIRE.k), soot-dark once the ground has burnt. ──
+        if (fire && p.kind !== PROP_LOG) {
+          let heat = 0;
+          for (let dc = -3; dc <= 3; dc++) heat = Math.max(heat, fire.layerIntensity(col + dc, LAYER.GROUND) * (1 - Math.abs(dc) / 4));
+          if (fire.cellState(col, LAYER.GROUND) === CELL_BURNT) heat = Math.max(heat, 0.6);
+          if (heat > 0) this.c.lerp(C_ROCK_FIRE, Math.min(ART.ROCK_FIRE.k, heat) / ART.ROCK_FIRE.k * ART.ROCK_FIRE.mix);
+        }
         this.c.multiplyScalar(0.9 + 0.2 * p.h);
         this.mesh.setColorAt(n, this.c);
-        this.kindArr[n] = p.kind;
+        this.kindArr[n] = p.kind === PROP_BOULDER ? boulderVariant(p.h) : p.kind;
         const e = crack * crack;
         this.em[n * 4] = C_EMBER.r * 1.4 * e;
         this.em[n * 4 + 1] = C_EMBER.g * 1.4 * e;

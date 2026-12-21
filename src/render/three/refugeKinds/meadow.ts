@@ -17,7 +17,6 @@ const DASH_M = 1;
 
 /** Burnt ground: a dashed outline (the player's own safe ground) and fading smoulder wisps. */
 export const meadowView: RefugeView<'meadow'> = {
-  column: true,
   ring: false,
   // Crouched on the ash, spread over the span.
   perch(d, k, total, _size, t, foxX) {

@@ -42,6 +42,8 @@ export const COPY = {
   // HUD
   'hud.distance': '{n} m',
   'hud.score': '{n}',
+  /** M4.5 U1: names the number under the distance (it read as a bug unlabelled). */
+  'hud.score.label': 'Score',
   'hud.following': 'Following {n}',
   'hud.saved': 'Saved {n}',
   'hud.heat': 'Heat',

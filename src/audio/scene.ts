@@ -163,6 +163,105 @@ export class Footsteps {
   }
 }
 
+/** S2: per-species follower footfall voice (null = silent, e.g. owlets fly). `hz` scales the gait rate. */
+export const FOLLOWER_STEP = {
+  rabbit: { id: 'stepThump', hz: 1.6, db: -2 },
+  deer: { id: 'stepHoof', hz: 0.8, db: 0 },
+  owlet: null,
+} as const satisfies Record<Species, { id: SoundId; hz: number; db: number } | null>;
+
+export interface FollowerStepIn {
+  id: number;
+  kind: Species;
+  x: number;
+  vx: number;
+  moving: boolean;
+  /** True when the animal's current column has been trampled flat (deer brush). */
+  trampled: boolean;
+}
+
+export interface FollowerStepOut {
+  id: SoundId;
+  x: number;
+  db: number;
+}
+
+/** S2: only the followers nearest the fox are voiced, and one voice id never restarts within `gapS`. */
+export const FOLLOWER_FOLEY = { voiced: 3, gapS: 0.09, rustleGapS: 0.35 } as const;
+
+interface FollowerGait {
+  feet: Footsteps;
+  col: number;
+  rustleT: number;
+}
+
+/** S2: gait-phase footsteps for the line of followers, plus a brush rustle when a trampler enters a trampled column. */
+export class FollowerSteps {
+  private readonly gait = new Map<number, FollowerGait>();
+  private readonly seen = new Set<number>();
+  private readonly lastAt = new Map<SoundId, number>();
+  private clock = 0;
+
+  reset(): void {
+    this.gait.clear();
+    this.lastAt.clear();
+    this.clock = 0;
+  }
+
+  /** True when `a` is among the `FOLLOWER_FOLEY.voiced` voiced animals nearest the fox (ties by input order). */
+  private voiced(animals: readonly FollowerStepIn[], a: FollowerStepIn, foxX: number): boolean {
+    const d = Math.abs(a.x - foxX);
+    let closer = 0;
+    for (const o of animals) {
+      if (o === a || FOLLOWER_STEP[o.kind] === null) continue;
+      const od = Math.abs(o.x - foxX);
+      if (od < d || (od === d && o.id < a.id)) closer++;
+      if (closer >= FOLLOWER_FOLEY.voiced) return false;
+    }
+    return true;
+  }
+
+  private emit(out: FollowerStepOut[], id: SoundId, x: number, db: number): void {
+    const last = this.lastAt.get(id);
+    if (last !== undefined && this.clock - last < FOLLOWER_FOLEY.gapS) return;
+    this.lastAt.set(id, this.clock);
+    out.push({ id, x, db });
+  }
+
+  update(animals: readonly FollowerStepIn[], foxX: number, dt: number, out: FollowerStepOut[]): void {
+    out.length = 0;
+    this.clock += dt;
+    const seen = this.seen;
+    seen.clear();
+    for (const a of animals) {
+      const voice = FOLLOWER_STEP[a.kind];
+      if (voice === null) continue;
+      seen.add(a.id);
+      let g = this.gait.get(a.id);
+      if (g === undefined) {
+        g = { feet: new Footsteps(), col: Math.floor(a.x), rustleT: 0 };
+        g.feet.phase = (a.id * 0.37) % 1;
+        this.gait.set(a.id, g);
+      }
+      g.rustleT = Math.max(0, g.rustleT - dt);
+      if (!a.moving) continue;
+      // The gait always advances (so phases stay continuous); only the nearest few make a sound.
+      const step = g.feet.update(a.vx * voice.hz, true, dt);
+      const col = Math.floor(a.x);
+      const entered = col !== g.col;
+      g.col = col;
+      const rustle = entered && a.trampled && g.rustleT <= 0;
+      if ((step === 0 && !rustle) || !this.voiced(animals, a, foxX)) continue;
+      if (step !== 0) this.emit(out, voice.id, a.x, voice.db + stepDb(a.vx) + (step === 2 ? -2 : 0));
+      if (rustle) {
+        this.emit(out, 'trample', a.x, 0);
+        g.rustleT = FOLLOWER_FOLEY.rustleGapS;
+      }
+    }
+    for (const k of this.gait.keys()) if (!seen.has(k)) this.gait.delete(k);
+  }
+}
+
 /** Footstep level offset (dB) by speed: −6 at a walk, 0 at run speed, +2 when fast. */
 export function stepDb(v: number): number {
   const a = Math.abs(v);

@@ -1,44 +1,28 @@
-import {
-  BufferGeometry,
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
-  BoxGeometry,
-  Euler,
-  Group,
-  IcosahedronGeometry,
-  Matrix4,
-  Mesh,
-  Object3D,
-  Quaternion,
-  Vector3,
-  Vector4,
-  type MeshBasicMaterial,
-  type MeshLambertMaterial,
-} from 'three';
+import { type Bone, type BufferGeometry, Color, Euler, Group, Matrix4, Object3D, Quaternion, Vector3, Vector4, type Material, type MeshLambertMaterial } from 'three';
 import type { Drift } from '../../sim/embers';
 import type { Rabbit } from '../../sim/followers';
 import { SPECIES, SPECIES_ORDER, mapSpecies, type Species } from '../../sim/species';
-import { valueNoise1D } from '../../sim/noise';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import { refugeDanger } from '../../sim/refuges';
 import { FIXED } from '../shared/palette';
-import { smokeHaloAlpha } from '../shared/weather';
-import { gaitHz, haloAlpha, legAmplitude, nearness3d, outlineK, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
+import { gaitHz, nearness3d, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
 import { Batch } from './batch';
 import { h01, type Frame } from './frame';
-import { actorLambert, haloMaterial, outlineMaterial, type ActorUniforms, type FogUniforms } from './materials';
+import { ActorFx, MAX_FX } from './actorsFx';
+import { LegacyHalo } from './actorsHalo';
+import { ActorWater } from './actorsWater';
+import { smooth01 } from './colorMath';
+import type { ActorUniforms, FogUniforms } from './materials';
+// ── M4.5 A1: actor look ──
+import { airborneShadow, applyMood, createActorLook, DEFAULT_LOOK_SPEC, type ActorLook } from './look';
 import { viewOf } from './refugeKinds';
 import { floorOffset, floorY, meander } from './terrain';
-import { ART, FOLLOWER, OWLET } from '../../config';
-import { DEG, ico, lin, part, shape, type Shape } from './species/kit';
+import { ART, FOLLOWER, OWLET, TERRAIN } from '../../config';
+import { DEG, lin, plantedLeg, type LegSwing } from './species/kit';
+import { buildFoxRig, fox, FOX_BONE, FOX_FOOTFALL, FOX_HOCK, FOX_REACH, FOX_TAIL_N, type FoxRig } from './species/fox';
 import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, lookYaw, restPose, RIDE_SEATS, RIDE_STEADY, SpeciesInstances, swoopPose, type CallPose, type LimbPose } from './species';
 
-const TAIL_N = 6;
-const TAIL_SEG = 0.095;
-const TAIL_R = [0.06, 0.085, 0.09, 0.085, 0.065, 0.035] as const;
 const MAX_RABBITS = 48;
-const MAX_FX = 48;
 /** Smoothing of the rabbits' fire nearness (s), like RENDER.NEARNESS_TAU, so the halo never pops. */
 const RABBIT_NEAR_TAU = 0.5;
 const HOP_IN_S = 0.45;
@@ -50,78 +34,14 @@ const ARC_S = 0.9;
 const FOX_Z = 0.15;
 
 const C = {
-  fox: lin(FIXED.fox),
-  cream: lin(FIXED.foxCream),
-  dark: lin(FIXED.foxDark),
-  tip: lin(FIXED.foxTailTip),
-  ink: lin(0x1a120d),
-  foxLine: lin(ART.OUTLINE.foxColor),
-  foxLineSoft: lin(ART.OUTLINE.foxSoft),
-  rabbitLine: lin(ART.OUTLINE.rabbitColor),
-  rabbitLineSoft: lin(ART.OUTLINE.rabbitSoft),
-  emberCore: lin(FIXED.emberCore),
-  emberGlow: lin(FIXED.emberGlow),
-  emberFade: lin(FIXED.emberFade),
-  driftCore: lin(FIXED.driftCore),
-  driftGlow: lin(FIXED.driftGlow),
   splash: lin(0xdff6f8),
-  drop: lin(0xbfe9ef),
-  ring: lin(FIXED.rabbitTail),
   streak: lin(0xfff3d6),
-  shadow: lin(0x0b0806),
+  shadow: lin(ART.LOOK.shadow.col),
+  backdrop: lin(ART.LOOK.backdrop.col),
   sweep: lin(FIXED.sweep),
 };
-
-function foxTorso(): Shape {
-  return shape([
-    part(ico(), 0.31, 0.15, 0.13, -0.02, 0.42, 0, (_x, _y, _z, _nx, ny) => (ny < -0.4 ? C.cream : C.fox)),
-    part(ico(), 0.11, 0.1, 0.1, 0.18, 0.38, 0, C.cream),
-    part(new CylinderGeometry(0.07, 0.07, 0.14, 6), 1, 1, 1, 0.24, 0.48, 0, C.fox, 0, 0, -40 * DEG),
-  ]);
-}
-
-/** Head in the head pivot's frame (pivot at (0.26, 0.5) on the body). */
-function foxHead(): Shape {
-  const ox = -0.26;
-  const oy = -0.5;
-  const snout = new ConeGeometry(0.07, 0.18, 4);
-  return shape([
-    part(ico(), 0.15, 0.13, 0.12, 0.33 + ox, 0.56 + oy, 0, (_x, y) => (y < -0.3 ? C.cream : C.fox)),
-    part(snout, 1, 1, 1, 0.51 + ox, 0.53 + oy, 0, (_x, y, _z, _nx, ny) => (y > 0.03 || ny < -0.3 ? C.cream : C.fox), 0, 0, -90 * DEG),
-    part(new IcosahedronGeometry(0.025, 0), 1, 1, 1, 0.6 + ox, 0.53 + oy, 0, C.ink),
-    part(new ConeGeometry(0.055, 0.14, 3), 1, 1, 1, 0.29 + ox, 0.7 + oy, 0.06, (_x, y, z) => (y > 0.014 ? C.dark : z > 0.02 ? C.cream : C.fox), 10 * DEG, 0, 8 * DEG),
-    part(new ConeGeometry(0.055, 0.14, 3), 1, 1, 1, 0.29 + ox, 0.7 + oy, -0.06, (_x, y, z) => (y > 0.014 ? C.dark : z > 0.02 ? C.cream : C.fox), -10 * DEG, 0, 8 * DEG),
-    part(new IcosahedronGeometry(0.022, 0), 1, 1, 0.6, 0.42 + ox, 0.59 + oy, 0.075, C.ink),
-    part(new IcosahedronGeometry(0.022, 0), 1, 1, 0.6, 0.42 + ox, 0.59 + oy, -0.075, C.ink),
-  ]);
-}
-
-/** Leg hanging from its hip pivot (origin), with a dark sock and paw. */
-function foxLeg(): Shape {
-  return shape([
-    part(new BoxGeometry(0.05, 0.26, 0.05), 1, 1, 1, 0, -0.13, 0, (_x, y) => (y < 0 ? C.dark : C.fox)),
-    part(new BoxGeometry(0.07, 0.03, 0.05), 1, 1, 1, 0.012, -0.26, 0, C.dark),
-  ]);
-}
-
-function tailSeg(i: number): Shape {
-  const r0 = TAIL_R[i] ?? 0.05;
-  const r1 = TAIL_R[i + 1] ?? 0.012;
-  // Cylinder axis +y rotated to −x; local y < 0 is the tip end after rotation.
-  return shape([part(new CylinderGeometry(r1, r0, TAIL_SEG * 1.12, 6, 1), 1, 1, 1, -TAIL_SEG / 2, 0, 0, (_x, y) => (i === 5 || (i === 4 && y > 0) ? C.tip : C.fox), 0, 0, 90 * DEG)]);
-}
-
-interface Fx {
-  active: boolean;
-  kind: 'ring' | 'drop' | 'splash' | 'droplet' | 'sparkle';
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  t: number;
-  life: number;
-}
+/** M4.5 A1/A2: the fox's look row lives on its builder (species/fox.ts). */
+const FOX_LOOK = fox.look ?? DEFAULT_LOOK_SPEC;
 
 /** Per-rabbit render memory (hop phase, last drawn position, hop-in start). */
 interface RabbitMem {
@@ -163,29 +83,40 @@ export class ActorsView {
   readonly foxTop = new Vector3();
   /** Drawn rabbits this frame as [x, feetY, z, topY] quads (debug contrast probe). */
   readonly rabbitPts: number[] = [];
+  /** Species of each `rabbitPts` quad (R5b backdrop and the perimeter probe). */
+  readonly rabbitKinds: Species[] = [];
 
-  private readonly outlineW: { value: number } = { value: ART.OUTLINE.fox[0] };
-  private readonly rabbitOutlineW: { value: number } = { value: ART.OUTLINE.rabbit[0] };
-  private readonly haloW: { value: number } = { value: ART.OUTLINE.fox[0] };
-  private readonly rabbitHaloW: { value: number } = { value: ART.OUTLINE.rabbit[0] };
-  private readonly haloMat: MeshBasicMaterial;
-  private readonly rabbitHaloMat: MeshBasicMaterial;
-  private readonly foxMat: MeshLambertMaterial;
-  private readonly rabbitMat: MeshLambertMaterial;
-  private readonly outlineMat: MeshBasicMaterial;
-  private readonly rabbitOutlineMat: MeshBasicMaterial;
+  /** LegacyHalo: only built while `?halo=1` (null otherwise); see actorsHalo.ts. */
+  private readonly halo: LegacyHalo | null;
+  // ── M4.5 A1: one ActorLook per family (look/), replacing the per-actor line materials ──
+  /** M4.5 A1: sensed background luminance per actor key (ContrastSensor), set by the renderer; null → fallback curve. */
+  sensedBgL: ReadonlyMap<string, number> | null = null;
+  readonly foxLook: ActorLook;
+  readonly looks: Readonly<Record<Species, ActorLook>>;
+  private readonly parentLook: ActorLook;
+  /** R5b local backdrops: one soft dark camera-facing sprite per exposed actor (+1 draw, 0 in calm). */
+  readonly backdrops: Batch;
   private readonly geos: BufferGeometry[] = [];
+  // ── M4.5 A2: the fox is one skinned mesh per layer over the species/fox.ts skeleton ──
   private readonly bodyG = new Group();
-  private readonly headG = new Group();
-  private readonly legs: Group[] = [];
-  private readonly tail: Group[] = [];
+  private readonly foxRig: FoxRig;
   private readonly tailSprings: SpringState[] = [];
+  private readonly earSprings: SpringState[] = [{ value: 0, vel: 0 }, { value: 0, vel: 0 }];
+  private readonly leg: LegSwing = { a: 0, lift: 0 };
   private readonly snout = new Object3D();
+  private foxStillT = 0;
+  private lastVx = 0;
+  /** M4.5 A2 (A8 swim / soak): waterline clip, wake V and per-species soak (actorsWater.ts). */
+  private readonly water: ActorWater;
+  private foxSoak = 0;
+  /** Ember, drift and one-shot glow/ring effects (actorsFx.ts). */
+  private readonly fxs: ActorFx;
   /** M4 T1: one instanced set per species, from the ACTOR_BUILDERS table. */
   private readonly species: Record<Species, SpeciesInstances>;
   /** The decorative parent owl has no line or halo; it fades in and out (dithered), never shrinks. */
   private readonly parents: Readonly<Record<Species, SpeciesInstances | null>>;
   private readonly parentMat: MeshLambertMaterial;
+  private readonly foxMat: MeshLambertMaterial;
   private parentFade = 0;
   private readonly extras: readonly SpeciesInstances[];
   private readonly limbPose: LimbPose = restPose();
@@ -193,7 +124,6 @@ export class ActorsView {
   private readonly seat = new Vector3();
   private readonly laneIdx: Record<Species, number> = mapSpecies(() => 0);
   private readonly mem = new Map<number, RabbitMem>();
-  private readonly fx: Fx[] = [];
   private readonly bankedAt = new Map<number, number>();
   private readonly slotTotal = new Map<number, number>();
   private readonly slotCount = new Map<number, number>();
@@ -216,66 +146,39 @@ export class ActorsView {
   private readonly e = new Euler();
   private readonly v = new Vector3();
   private readonly s = new Vector3();
+  private readonly air = { scale: 1, alpha: 1 };
 
-  constructor(fog: FogUniforms, time: { value: number }) {
-    this.foxMat = actorLambert(fog, this.uniforms, 'fox');
-    this.rabbitMat = actorLambert(fog, this.rabbitUniforms, 'rabbit');
-    this.outlineMat = outlineMaterial(this.outlineW, 'fox', ART.OUTLINE.foxColor);
-    this.rabbitOutlineMat = outlineMaterial(this.rabbitOutlineW, 'rabbit', ART.OUTLINE.rabbitColor);
-    this.haloMat = haloMaterial(this.haloW, 'fox', ART.HALO.color);
-    this.rabbitHaloMat = haloMaterial(this.rabbitHaloW, 'rabbit', ART.HALO.color);
+  constructor(fog: FogUniforms, time: { value: number }, haloOn = false) {
+    // ── LegacyHalo (delete with actorsHalo.ts) ──
+    this.halo = haloOn ? new LegacyHalo() : null;
+    const halo = this.halo;
+    this.foxLook = createActorLook(fog, FOX_LOOK, this.uniforms, 'fox');
+    this.foxMat = this.foxLook.lit;
+    // One program for every follower family ('animal' key); each family keeps its own uniforms.
+    // Each builder's look row carries its own body lift (art review §3.3).
+    this.looks = mapSpecies((k) => createActorLook(fog, ACTOR_BUILDERS[k].look ?? DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'animal'));
+    const parentSpec = SPECIES_ORDER.map((k) => ACTOR_BUILDERS[k].parent?.look).find((l) => l !== undefined) ?? DEFAULT_LOOK_SPEC;
+    this.parentLook = createActorLook(fog, parentSpec, this.rabbitUniforms, 'parent', false);
 
-    // Every fox part, legs included, gets the same dark line and halo (M3.6: consistent coverage).
-    const add = (sh: Shape, parent: Object3D, own = true): void => {
-      if (own) this.geos.push(sh.geo, sh.hull);
-      for (const [g, mat] of [
-        [sh.geo, this.foxMat],
-        [sh.hull, this.outlineMat],
-        [sh.hull, this.haloMat],
-      ] as const) {
-        const m = new Mesh(g, mat);
-        m.frustumCulled = false;
-        parent.add(m);
-      }
-    };
+    // M4.5 A2: one skinned mesh per layer (lit, contour, legacy halo) sharing the fox skeleton (spec §3.5).
+    const hullMats: Material[] = [];
+    if (this.foxLook.contour) hullMats.push(this.foxLook.contour);
+    if (halo) hullMats.push(halo.fox);
     this.foxRoot.add(this.bodyG);
-    add(foxTorso(), this.bodyG);
-    this.headG.position.set(0.26, 0.5, 0);
-    this.bodyG.add(this.headG);
-    add(foxHead(), this.headG);
-    this.snout.position.set(0.34, 0.03, 0);
-    this.headG.add(this.snout);
-    const legShape = foxLeg();
-    this.geos.push(legShape.geo, legShape.hull);
-    for (const [x, z] of [
-      [0.16, 0.06],
-      [0.16, -0.06],
-      [-0.2, 0.06],
-      [-0.2, -0.06],
-    ] as const) {
-      const g = new Group();
-      g.position.set(x, 0.32, z);
-      add(legShape, g, false);
-      this.bodyG.add(g);
-      this.legs.push(g);
-    }
-    let parent: Object3D = this.bodyG;
-    for (let i = 0; i < TAIL_N; i++) {
-      const g = new Group();
-      if (i === 0) g.position.set(-0.3, 0.46, 0);
-      else g.position.set(-TAIL_SEG, 0, 0);
-      parent.add(g);
-      add(tailSeg(i), g);
-      this.tail.push(g);
-      this.tailSprings.push({ value: 0, vel: 0 });
-      parent = g;
-    }
+    this.foxRig = buildFoxRig(this.bodyG, this.foxMat, hullMats);
+    this.geos.push(...this.foxRig.geos);
+    this.snout.position.set(0.205, -0.012, 0);
+    this.bone(FOX_BONE.head).add(this.snout);
+    for (let i = 0; i < FOX_TAIL_N; i++) this.tailSprings.push({ value: 0, vel: 0 });
     this.group.add(this.foxRoot);
 
     // Carried animals ride in their species' own instanced set (no extra draws), with its line and halo.
-    const animalMats = { lit: this.rabbitMat, outline: this.rabbitOutlineMat, halo: this.rabbitHaloMat };
-    this.species = mapSpecies((k) => new SpeciesInstances(ACTOR_BUILDERS[k], animalMats, MAX_RABBITS + (SPECIES[k].carried ? RIDE_SEATS.length : 0)));
-    this.parentMat = actorLambert(fog, this.rabbitUniforms, 'parent');
+    this.species = mapSpecies((k) => {
+      const look = this.looks[k];
+      const mats = { lit: look.lit, outline: look.contour, halo: halo?.animal ?? null };
+      return new SpeciesInstances(ACTOR_BUILDERS[k], mats, MAX_RABBITS + (SPECIES[k].carried ? RIDE_SEATS.length : 0));
+    });
+    this.parentMat = this.parentLook.lit;
     this.parentMat.alphaHash = true;
     this.parents = mapSpecies((k) => {
       const parent = ACTOR_BUILDERS[k].parent;
@@ -285,45 +188,39 @@ export class ActorsView {
     for (const set of [...SPECIES_ORDER.map((k) => this.species[k]), ...this.extras]) for (const m of set.meshes) this.group.add(m);
 
     this.glows = new Batch({ cap: 160, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 30 });
-    this.shadows = new Batch({ cap: MAX_RABBITS + 4, facing: 'flat', shape: 'soft', additive: false, fog, time, renderOrder: 1 });
+    this.shadows = new Batch({ cap: 2 * (MAX_RABBITS + 4), facing: 'flat', shape: 'soft', additive: false, fog, time, renderOrder: 1 });
     this.rings = new Batch({ cap: MAX_FX, facing: 'flat', shape: 'ring', additive: true, fog, time, renderOrder: 29 });
-    this.group.add(this.glows.mesh, this.shadows.mesh, this.rings.mesh);
-    for (let i = 0; i < MAX_FX; i++) this.fx.push({ active: false, kind: 'ring', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, life: 1 });
+    this.backdrops = new Batch({ cap: MAX_RABBITS + 4, facing: 'sph', shape: 'soft', additive: false, fog, time, renderOrder: 2 });
+    this.group.add(this.glows.mesh, this.shadows.mesh, this.rings.mesh, this.backdrops.mesh);
+    this.fxs = new ActorFx(this.glows, this.rings);
+    this.water = new ActorWater(MAX_RABBITS + 1, this.fxs);
+    this.water.clipMaterials([this.foxMat, this.foxLook.contour, halo?.fox ?? null, halo?.animal ?? null, ...SPECIES_ORDER.flatMap((k) => [this.looks[k].lit, this.looks[k].contour])]);
+    this.group.add(this.water.mesh);
   }
 
   reset(): void {
     this.mem.clear();
     this.bankedAt.clear();
-    for (const f of this.fx) f.active = false;
-    for (const s of this.tailSprings) {
+    this.fxs.clear();
+    for (const s of [...this.tailSprings, ...this.earSprings]) {
       s.value = 0;
       s.vel = 0;
     }
     this.yawK = 0;
   }
 
-  private addFx(kind: Fx['kind'], x: number, y: number, z: number, life: number, vx = 0, vy = 0): void {
-    for (const f of this.fx) {
-      if (f.active) continue;
-      f.active = true;
-      f.kind = kind;
-      f.x = x;
-      f.y = y;
-      f.z = z;
-      f.vx = vx;
-      f.vy = vy;
-      f.t = 0;
-      f.life = life;
-      return;
-    }
+  private bone(i: number): Bone {
+    const b = this.foxRig.bones[i];
+    if (!b) throw new Error(`fox bone ${i}`);
+    return b;
   }
 
   recruitRing(x: number, y: number): void {
-    this.addFx('ring', x, y + 0.05, 0.3, 0.35);
+    this.fxs.add('ring', x, y + 0.05, 0.3, 0.35);
   }
 
   dropRing(x: number, y: number): void {
-    this.addFx('drop', x, y + 0.05, FOX_Z, 0.3);
+    this.fxs.add('drop', x, y + 0.05, FOX_Z, 0.3);
   }
 
   refugeBanked(id: number): void {
@@ -333,45 +230,59 @@ export class ActorsView {
   update(f: Frame, input: ActorInput, rabbits: readonly Rabbit[], refuges: RefugeLookup, drifts: readonly Drift[]): void {
     this.time = f.time;
     const dt = f.dt;
-    this.uniforms.uRim.value = 0.25 + 0.75 * f.n;
-    this.rabbitUniforms.uRim.value = 0.15 + 0.85 * f.n;
-    // Readability lift: the smoke darkens the world, never the animals.
-    // M3.5 §G.3: the calm lift keeps the fox ≥ 3:1 against the darker, richer meadow (probe-verified).
-    this.uniforms.uLift.value = 0.8 + 0.6 * f.n;
-    // M3.6 owner bug: a thin, soft line and no halo in calm; both ramp in with fire nearness (§G, WCAG 1.4.11).
-    const k = outlineK(f.n);
-    const O = ART.OUTLINE;
-    this.outlineW.value = O.fox[0] + (O.fox[1] - O.fox[0]) * k;
-    this.outlineMat.color.lerpColors(C.foxLineSoft, C.foxLine, k);
-    // M4 A11: the halo is on in thick smoke even when the fire is far (design spec §6).
-    const smokeHalo = smokeHaloAlpha(f.weather.smoke);
-    const ha = Math.max(haloAlpha(f.n), smokeHalo);
-    this.haloW.value = this.outlineW.value + ART.HALO.fox * ha;
-    this.haloMat.opacity = ha;
-    this.haloMat.visible = ha > 0.002;
+    this.halo?.setFox(f.n, f.weather.smoke);
     this.glows.begin();
     this.shadows.begin();
     this.rings.begin();
+    this.backdrops.begin();
+    this.water.begin(f.world.terrain, f.world.fox.x);
     this.updateFox(f, input, dt);
     this.updateRabbits(f, rabbits, refuges, input.scale, dt);
+    this.water.end(dt);
     // Rabbits can be in the fire while the fox is far ahead (a failing refuge): their line and halo follow the
     // nearest drawn rabbit's own fire gap (smoothed like f.n), never less than the fox's.
     this.rabbitN += (Math.max(f.n, this.rabbitNRaw) - this.rabbitN) * (1 - Math.exp(-dt / RABBIT_NEAR_TAU));
     if (f.title) this.rabbitN = 0;
-    // M3.6: a touch more fire lift now the rabbit halo ring is thinner (small portrait rabbits stay ≥ 3:1).
-    this.rabbitUniforms.uLift.value = 0.2 + 0.45 * this.rabbitN;
-    const rk = outlineK(this.rabbitN);
-    const rha = Math.max(haloAlpha(this.rabbitN), smokeHalo);
-    this.rabbitOutlineW.value = O.rabbit[0] + (O.rabbit[1] - O.rabbit[0]) * rk;
-    this.rabbitOutlineMat.color.lerpColors(C.rabbitLineSoft, C.rabbitLine, rk);
-    this.rabbitHaloW.value = this.rabbitOutlineW.value + ART.HALO.rabbit * rha;
-    this.rabbitHaloMat.opacity = rha;
-    this.rabbitHaloMat.visible = rha > 0.002;
-    this.updateDrifts(f, drifts, input.scale);
-    this.updateFx(f, dt);
+    this.halo?.setAnimals(this.rabbitN, f.weather.smoke);
+    // M4.5 A1: the look follows the same smoothed nearness and smoke as the world grade (spec §2.2).
+    const s = f.title ? 0 : f.weather.smoke;
+    const bg = f.title ? null : this.sensedBgL;
+    applyMood(this.foxLook, { n: f.n, s, soak: this.uniforms.uSoak.value, bgL: bg?.get(this.foxLook.key) ?? null, dt });
+    this.foxLook.uniforms.uErFeet.value.set(this.foxFeet.y, this.foxRoot.scale.x);
+    for (const k of SPECIES_ORDER) applyMood(this.looks[k], { n: this.rabbitN, s, soak: this.water.soakBy[k], bgL: bg?.get(k) ?? null, dt });
+    applyMood(this.parentLook, { n: this.rabbitN, s, soak: 0, bgL: null, dt });
+    this.pushBackdrops();
+    this.fxs.drifts(f, drifts, input.scale, this.time);
+    this.fxs.update(dt);
     this.glows.end();
     this.shadows.end();
     this.rings.end();
+    this.backdrops.end();
+  }
+
+  /** Debug perimeter probe: the fox root and every follower family's instanced meshes (not the parent owls). */
+  probeTargets(): { fox: Object3D; followers: Object3D[] } {
+    return { fox: this.foxRoot, followers: SPECIES_ORDER.flatMap((k) => this.species[k].meshes) };
+  }
+
+  /** R5b: a soft dark sprite 0.6 m behind each exposed actor, only while its family's backdrop is fading in. */
+  private pushBackdrops(): void {
+    const B = ART.LOOK.backdrop;
+    const fa = this.foxLook.backdropA;
+    if (fa > 0 && this.foxRoot.visible) {
+      const d = B.size * Math.hypot(this.foxTop.y - this.foxFeet.y, FOX_LOOK.length * this.foxRoot.scale.x);
+      this.backdrops.pushC(this.foxFeet.x, (this.foxFeet.y + this.foxTop.y) / 2, this.foxFeet.z - B.push, d, d, C.backdrop, fa, 0, 1, 0, 0);
+    }
+    const p = this.rabbitPts;
+    for (let i = 0; i + 3 < p.length; i += 4) {
+      const kind = this.rabbitKinds[i / 4];
+      const look = kind ? this.looks[kind] : undefined;
+      if (!look || look.backdropA <= 0) continue;
+      const y0 = p[i + 1] ?? 0;
+      const y1 = p[i + 3] ?? 0;
+      const d = B.size * 1.5 * (y1 - y0);
+      this.backdrops.pushC(p[i] ?? 0, (y0 + y1) / 2, (p[i + 2] ?? 0) - B.push, d, d, C.backdrop, look.backdropA, 0, 1, 0, 0);
+    }
   }
 
   // ───────────────────────────── fox ─────────────────────────────
@@ -422,48 +333,89 @@ export class ActorsView {
     let pitch: number;
     if (p.grounded) pitch = Math.atan(p.slope * facingSign) * 0.8;
     else pitch = Math.max(-20 * DEG, Math.min(20 * DEG, Math.atan2(p.vy, Math.max(0.5, speed)) * 0.4));
+    // ── M4.5 A2 (spec §3.4, §5.1): rotary gallop with spine flex, planted paws, head stabilisation, spring ears/tail ──
+    const hz = gaitHz(p.vx) / (1 + 0.08 * load);
+    const u = ph / (2 * Math.PI);
+    const run = this.foxRun;
     let bob = 0;
+    let gaitPitch = 0;
+    let flex = 0;
     if (p.grounded && moving) {
-      bob = 0.03 * (1 + 0.2 * load) * Math.abs(Math.sin(ph)) * calm;
-      pitch += 4 * DEG * Math.sin(ph) * calm;
-      sx *= 1 + 0.04 * Math.sin(2 * ph) * calm;
+      // Low point at the hind push (u ≈ 0.05); gathered (spine arched) in the suspension at 0.70–0.95.
+      bob = 0.0125 * (1 + 0.2 * load) * (1 - Math.cos(2 * Math.PI * (u - 0.05))) * calm;
+      gaitPitch = 3 * DEG * Math.sin(2 * Math.PI * (u - 0.2)) * calm;
+      flex = 6 * DEG * run * Math.cos(2 * Math.PI * (u - 0.82)) * calm;
+      this.foxStillT = 0;
     } else if (p.grounded) {
-      sy *= 1 + 0.015 * Math.sin(this.time * 2 * Math.PI * 0.4) * calm;
-    }
+      // Breathing: a 0.6% chest scale at 0.3 Hz.
+      sy *= 1 + 0.006 * Math.sin(this.time * 2 * Math.PI * 0.3) * calm;
+      this.foxStillT += dt;
+    } else this.foxStillT = 0;
+    pitch += gaitPitch;
     B.position.set(0, bob, 0);
     B.rotation.set(0, 0, pitch);
     B.scale.set(sx, sy, 1 / Math.sqrt(Math.max(0.5, sx * sy)));
-    this.headG.rotation.set(0, 0, -pitch * 0.6 - 3 * DEG * load);
+    const hind = this.bone(FOX_BONE.hind);
+    hind.rotation.set(0, 0, flex);
+    // Head stabilisation: counter 70% of the gait pitch and spine flex and most of the bob, so the eyes travel level.
+    // Idle look-back toward the fire every ~6 s once still for 1.5 s (yaw 35° over 400 ms, hold 600, back 500).
+    const head = this.bone(FOX_BONE.head);
+    const lookT = this.foxStillT > 1.5 && !f.flags.reducedMotion ? (this.foxStillT - 1.5) % 6 : 9;
+    const look = lookT < 0.4 ? smooth01(lookT / 0.4) : lookT < 1 ? 1 : lookT < 1.5 ? 1 - smooth01((lookT - 1) / 0.5) : 0;
+    head.rotation.set(0, -35 * DEG * look, -(pitch - gaitPitch) * 0.6 - gaitPitch * 0.7 - flex * 0.3 - 3 * DEG * load);
+    head.position.y = 0.13 - bob * 0.6;
 
-    // Legs: front vs back antiphase, left/right offset 0.12 cycle.
-    const amp = legAmplitude(p.vx) * calm;
+    // Legs: planted paws in stance (no slide), swing with a carpal / hock flex; airborne reach and tuck.
+    const duty = 0.62 - 0.36 * run;
+    const travel = moving ? (speed / S) * (duty / hz) : 0;
+    const L = this.leg;
     for (let i = 0; i < 4; i++) {
-      const leg = this.legs[i] as Group;
-      const front = i < 2;
-      let a: number;
-      if (!p.grounded) a = front ? 40 * DEG : -30 * DEG;
-      else if (moving) {
-        const lp = ph + (front ? 0 : Math.PI) + (i & 1 ? 0.12 * 2 * Math.PI : 0);
-        a = amp * Math.sin(lp);
-        leg.scale.y = Math.cos(lp) > 0 ? 0.88 : 1;
-      } else a = 0;
-      leg.rotation.z = a;
-      if (!moving || !p.grounded) leg.scale.y = 1;
+      const up = this.bone(FOX_BONE.leg + i);
+      const lo = this.bone(FOX_BONE.shin + i);
+      const fore = i < 2;
+      const rest = fore ? 0 : FOX_HOCK.up;
+      const restLo = fore ? 0 : FOX_HOCK.lo;
+      if (!p.grounded) {
+        up.rotation.z = fore ? 40 * DEG : rest - 30 * DEG;
+        lo.rotation.z = fore ? -35 * DEG : restLo + 20 * DEG;
+      } else if (moving) {
+        plantedLeg(u - (FOX_FOOTFALL[i] ?? 0), duty, travel, fore ? FOX_REACH.fore : FOX_REACH.hind, L);
+        // The frame rotates with the body pitch (and the haunch with the flex); undo it so the paw holds still.
+        up.rotation.z = rest + L.a - pitch - (fore ? 0 : flex) + (fore ? 0 : 0.25) * L.lift * calm;
+        lo.rotation.z = restLo + (fore ? -1.1 : 0.7) * L.lift * calm;
+      } else {
+        up.rotation.z = rest - pitch;
+        lo.rotation.z = restLo;
+      }
     }
 
-    // Tail: damped springs per segment toward droop + running wave (+ lag on vertical motion).
+    // Tail: a 10-bone critically damped chain (spring tip lags the root); level and streaming at a run, tip
+    // curled up 8°; braking flicks it forward; take-off lifts it 20°.
     const droop = tailDroop(p.vx) - 5 * DEG * load;
     const reduced = f.flags.reducedMotion;
-    for (let i = 0; i < TAIL_N; i++) {
-      const k = 180 - (90 * i) / (TAIL_N - 1);
-      let target = droop + (i === 0 ? 14 * DEG : 0);
-      if (moving && p.grounded) target += 6 * DEG * Math.sin(ph - 0.9 * i) * calm;
-      else if (!moving) target += 10 * DEG * Math.sin(this.time * 2 * Math.PI * 0.3 - i * 0.5) * (i === 0 ? 1 : 0.3) * calm;
-      target -= Math.max(-0.25, Math.min(0.25, p.vy * 0.02));
+    const ax = dt > 0 ? (p.vx - this.lastVx) / dt : 0;
+    this.lastVx = p.vx;
+    const brake = Math.max(0, Math.min(1, (-ax * facingSign) / 25));
+    for (let i = 0; i < FOX_TAIL_N; i++) {
+      const k = 260 - 16 * i;
+      let target = droop * (i < 3 ? 1 : 0.4) + (i === 0 ? 10 * DEG : 0) + (i >= FOX_TAIL_N - 3 ? 2.7 * DEG * run : 0);
+      if (moving && p.grounded) target += 4 * DEG * Math.sin(ph - 0.55 * i) * calm;
+      else if (!moving) target += 8 * DEG * Math.sin(this.time * 2 * Math.PI * 0.3 - i * 0.45) * (i === 0 ? 1 : 0.35) * calm;
+      if (i < 3) target += 5 * DEG * brake - Math.max(-0.12, Math.min(0.12, p.vy * 0.03));
       const s = this.tailSprings[i] as SpringState;
-      const val = reduced ? (s.value = target) : springStep(s, target, k, 0.55, dt);
-      const g = this.tail[i] as Group;
-      g.rotation.set(0, 0.3 * val, -val);
+      const val = reduced ? (s.value = target) : springStep(s, target, k, 0.85, dt);
+      this.bone(FOX_BONE.tail + i).rotation.set(0, 0.12 * val, -val);
+    }
+
+    // Ears: springs on the head's bob, flat back 25° near the fire (n > 0.6), an idle flick every 3–7 s.
+    for (let j = 0; j < 2; j++) {
+      const back = f.n > 0.6 ? -25 * DEG * Math.min(1, (f.n - 0.6) / 0.2) : 0;
+      const period = 3 + 4 * h01(j, Math.floor(this.time / 7) + 11);
+      const flick = !moving && (this.time + j * 1.7) % period < 0.14 ? -0.35 : 0;
+      const target = back + flick - 6 * DEG * Math.max(-1, Math.min(1, bob * 60)) * calm;
+      const s = this.earSprings[j] as SpringState;
+      const val = reduced ? (s.value = target) : springStep(s, target, 300, 0.6, dt);
+      this.bone(j === 0 ? FOX_BONE.earN : FOX_BONE.earF).rotation.set((j === 0 ? 1 : -1) * 0.12, 0, val);
     }
 
     // Feet / ear tip for the on-screen size check.
@@ -471,20 +423,27 @@ export class ActorsView {
     this.foxTop.set(p.x, p.y + 0.77 * S, FOX_Z);
 
     // Soak: albedo dims and a cool fresnel, easing back over the last second.
-    this.uniforms.uSoak.value = p.soakT > 0 ? Math.min(1, p.soakT) : 0;
+    // A8: the full soak (albedo ×0.72, cool sheen) only while in the water, a light damp after leaving it.
+    this.foxSoak += ((p.inWater ? 1 : Math.min(0.3, p.soakT)) - this.foxSoak) * Math.min(1, dt * 6);
+    this.uniforms.uSoak.value = this.foxSoak;
+    if (p.inWater && this.water.span.on) this.water.pushWake(f, this.time, p.x + facingSign * 0.55 * S, FOX_Z, facingSign, 0.6 * S, speed, dt);
     if (p.soakT > 0 && !f.flags.reducedMotion) {
       this.dripClock += dt;
       if (this.dripClock > 1 / 3) {
         this.dripClock = 0;
-        this.addFx('droplet', p.x + (h01(Math.floor(this.time * 10), 3) - 0.5) * 0.6 * S, p.y + 0.45 * S, FOX_Z + 0.1, 0.5, 0, 0);
+        this.fxs.add('droplet', p.x + (h01(Math.floor(this.time * 10), 3) - 0.5) * 0.6 * S, p.y + 0.45 * S, FOX_Z + 0.1, 0.5, 0, 0);
       }
     }
 
-    // Blob shadow (fades with height above ground).
+    // R4 contact shadow: shrinks and fades with height above the ground (spec §2.3).
     const gy = f.world.terrain.heightAt(p.x);
-    const hAbove = Math.max(0, p.y - gy);
-    const sk = Math.max(0, 1 - hAbove / 3);
-    if (sk > 0) this.shadows.pushC(p.x, gy + 0.04, FOX_Z, 1.0 * S, 0.5 * S, C.shadow, 0.45 * sk, 0, 1, 0, 0);
+    const air = airborneShadow(Math.max(0, p.y - gy) / S, this.air);
+    const SH = ART.LOOK.shadow;
+    const len = FOX_LOOK.length * S * air.scale;
+    this.shadows.pushC(p.x, gy + 0.04, FOX_Z, SH.w * len, SH.h * len, C.shadow, this.foxLook.shadowA * air.alpha, 0, 1, 0, 0);
+    // M4.5 A1 fix: contact-zone stage, a wide feathered ellipse darkening the ground ≈ 15% under the actor (art review §3.1).
+    const ST = ART.LOOK.stage;
+    this.shadows.pushC(p.x, gy + 0.035, FOX_Z, ST.w * S, ST.h * S, C.shadow, ST.a, 0, 1, 0, 0);
 
     // Dash streaks.
     if (p.dashing && !f.flags.reducedMotion) {
@@ -498,15 +457,7 @@ export class ActorsView {
     if (input.carried >= 0) {
       this.foxRoot.updateMatrixWorld(true);
       this.snout.getWorldPosition(this.v);
-      const fading = input.carried <= 3;
-      let flick = 1;
-      if (!f.flags.reducedFlash) flick = fading ? 1 + 0.35 * Math.sin(this.time * 12 * Math.PI) : 0.85 + 0.15 * valueNoise1D(this.time * 6, 5);
-      const r = (fading ? 0.2 : 0.35) * S;
-      const glowA = Math.max(0, Math.min(1, (f.flags.reducedFlash && fading ? 0.5 : 0.85) * flick));
-      this.glows.pushC(this.v.x, this.v.y, this.v.z + 0.05, r * 2, r * 2, fading ? C.emberFade : C.emberGlow, glowA, 0, 1.4, 0, 1);
-      this.glows.pushC(this.v.x, this.v.y, this.v.z + 0.06, 0.1 * S, 0.1 * S, C.emberCore, Math.min(1, flick), 0, 6, 0, 2);
-      this.uniforms.uEmber.value.set(this.v.x, this.v.y, this.v.z, glowA * (fading ? 0.5 : 1));
-      this.uniforms.uEmberCol.value.copy(fading ? C.emberFade : C.emberGlow);
+      this.fxs.carriedEmber(f, this.v, input.carried, S, this.time, this.uniforms.uEmber.value, this.uniforms.uEmberCol.value);
     }
   }
 
@@ -536,6 +487,7 @@ export class ActorsView {
     for (const set of this.extras) set.begin();
     this.parentFade = 0;
     this.rabbitPts.length = 0;
+    this.rabbitKinds.length = 0;
     const lane = this.laneIdx;
     for (const k of SPECIES_ORDER) lane[k] = 0;
     let rider = 0;
@@ -618,14 +570,19 @@ export class ActorsView {
         } else {
           if (!m.splashed && perch.wet) {
             m.splashed = true;
-            this.addFx('splash', sx, d.waterY + 0.02, sz, 0.4);
-            if (!f.flags.reducedMotion) for (let i = 0; i < 8; i++) this.addFx('droplet', sx, d.waterY + 0.05, sz, 0.5, (h01(r.id, i) - 0.5) * 2.4, 2.5);
+            this.fxs.add('splash', sx, d.waterY + 0.02, sz, 0.4);
+            if (!f.flags.reducedMotion) for (let i = 0; i < 8; i++) this.fxs.add('droplet', sx, d.waterY + 0.05, sz, 0.5, (h01(r.id, i) - 0.5) * 2.4, 2.5);
           }
           // Shuffle (not snap) when the perches re-spread: an arrival, or the fox stepping off.
           x = ht < 1.3 ? sx : m.lastX + (sx - m.lastX) * (1 - Math.exp(-dt / 0.2));
           y = sy;
           z = sz;
           sink = perch.wet ? 1 : 0;
+          // A8: sheltering in a stream sits half under the waterline (the clip plane cuts the rest).
+          if (perch.wet) {
+            y -= 0.4 * b.top * Sa * Math.min(1, Math.max(0, ht));
+            this.water.markWet(r.kind);
+          }
           fold = Math.min(1, Math.max(0, ht - 1) / 1.5);
           yaw = -2.61;
           hop = 0.025 * Sr * Math.sin(2 * Math.PI * 0.6 * f.time + r.id) * calm;
@@ -670,14 +627,28 @@ export class ActorsView {
         if (movingR || Math.abs(Math.sin(m.phase)) > 0.08) m.phase += dt * 2 * Math.PI * (2 + Math.abs(r.vx) / 3) * 0.5;
         const s = Math.abs(Math.sin(m.phase));
         hop = b.hop * Sa * s * calm;
-        sq = f.flags.reducedMotion ? 1 : s < 0.15 ? 0.8 : 1 + 0.15 * s;
-        ear = 15 * DEG * s;
         stride = movingR ? Math.min(1, Math.abs(r.vx) / 2.5) * calm : 0;
+        // M4.5 A7 half-bound (spec §5.2): a 6% squash at the plant, nose-up on the push and nose-down into the
+        // landing (sin 2φ is + while rising), ears trailing on the arc.
+        sq = f.flags.reducedMotion ? 1 : s < 0.15 ? 0.94 : 1 + 0.06 * s;
+        if (b.squash) lean = 12 * DEG * Math.sin(2 * m.phase) * stride * calm;
+        ear = -10 * DEG * s * stride;
         if (r.vx < -0.3) yaw = Math.PI;
         const lanes = b.lanes;
         z = lanes[lane[r.kind]++ % lanes.length] ?? 0;
         // Ease into the lane from wherever it was.
         z = m.lastZ + (z - m.lastZ) * Math.min(1, dt * 4);
+        // A8: animals shorter than ~1.6× the water depth swim (body half under, a slow paddle bob, a wake V);
+        // taller ones wade on the bed. Table-driven by the builder's height, no species switch.
+        if (this.water.inStream(x) && b.top * Sa < 1.6 * TERRAIN.WATER_DEPTH) {
+          y = Math.max(y, this.water.span.y - 0.5 * b.top * Sa);
+          hop = 0.02 * Sa * Math.sin(m.phase * 2) * calm;
+          lean = 0;
+          sq = 1;
+          sink = 1;
+          this.water.markWet(r.kind);
+          this.water.pushWake(f, this.time, x + (r.vx < -0.3 ? -1 : 1) * 0.3 * b.top * Sa, z, r.vx < -0.3 ? -1 : 1, 0.9 * b.top * Sa, Math.abs(r.vx), 0);
+        } else if (this.water.inStream(x)) this.water.markWet(r.kind);
       } else {
         const period = 2 + 2 * h01(r.id, 17);
         ear = (f.time + h01(r.id, 19) * period) % period < 0.15 ? 8 * DEG : 0;
@@ -721,12 +692,19 @@ export class ActorsView {
       lp.flap = 0;
       if (!this.species[r.kind].push(this.m4, lp)) continue;
       this.rabbitPts.push(x, y, z, y + hop + b.top * scale);
+      this.rabbitKinds.push(r.kind);
       if (f.frontX !== null) this.rabbitNRaw = Math.max(this.rabbitNRaw, nearness3d(x - f.frontX));
       // Shadow on the ground (not in the water).
       if (!sink) {
         const gy = floorY(t, x, z);
-        const sk = Math.max(0, 1 - (y + hop - gy) / 2);
-        if (sk > 0) this.shadows.pushC(x, gy + 0.04, z, 0.45 * Sa * shrink, 0.25 * Sa * shrink, C.shadow, 0.4 * sk, 0, 1, 0, 0);
+        const air = airborneShadow(Math.max(0, y + hop - gy) / scale, this.air);
+        const SH = ART.LOOK.shadow;
+        const look = this.looks[r.kind];
+        const len = look.spec.length * scale * air.scale;
+        this.shadows.pushC(x, gy + 0.04, z, SH.w * len, SH.h * len, C.shadow, look.shadowA * air.alpha, 0, 1, 0, 0);
+        const ST = ART.LOOK.stage;
+        const sw = Math.max(1.2, look.spec.length * 2.5) * scale;
+        this.shadows.pushC(x, gy + 0.035, z, ST.w * sw * 0.5, ST.h * sw * 0.5, C.shadow, ST.a, 0, 1, 0, 0);
       }
     }
     for (const k of SPECIES_ORDER) this.species[k].end();
@@ -764,7 +742,8 @@ export class ActorsView {
     lp.call = 0;
     lp.flap = 0;
     lp.headPitch = -(pitch + bodyPitch) * RIDE_STEADY.head;
-    lp.headYaw = f.flags.reducedMotion ? 0 : lookYaw(f.time, r.id, 0) * cam;
+    // M4.5 N7: the face rests 40° toward the camera so the disc, eyes and tufts read (edge-on it was a beige ball).
+    lp.headYaw = (-0.7 + (f.flags.reducedMotion ? 0 : 0.5 * lookYaw(f.time, r.id, 0))) * cam;
     riders.push(this.m4, lp);
   }
 
@@ -840,64 +819,14 @@ export class ActorsView {
     return callPose(age, out);
   }
 
-  // ───────────────────────────── drifts & fx ─────────────────────────────
-
-  private updateDrifts(f: Frame, drifts: readonly Drift[], S: number): void {
-    for (const d of drifts) {
-      if (d.x < f.c0 - 2 || d.x > f.c1 + 2) continue;
-      let a = 1;
-      let x = d.x;
-      if (!d.landed && !f.flags.reducedMotion) x += 0.3 * Math.sin((f.world.time - d.bornT) * 1.5);
-      if (d.landed) {
-        const left = d.smolderT;
-        if (left < 3) a = 0.3 + 0.7 * (left / 3);
-        if (left < 0.2) a *= left / 0.2;
-      }
-      const pulse = d.landed && !f.flags.reducedMotion ? 1 + (f.flags.reducedFlash ? 0.05 : 0.1) * Math.sin(this.time * 1.2 * 2 * Math.PI) : 1;
-      const y = d.y + 0.12 * S;
-      // Small spark, not an orb: tight halo with gain under the bloom threshold, bright core only.
-      this.glows.pushC(x, y, 0.4, 0.5 * pulse, 0.5 * pulse, C.driftGlow, 0.45 * a, 0, 0.8, 0, 3);
-      this.glows.pushC(x, y, 0.42, 0.1 * S, 0.13 * S, C.driftCore, a, Math.PI / 4, 1.4, 0, 4);
-    }
-  }
-
-  private updateFx(_f: Frame, dt: number): void {
-    for (const e of this.fx) {
-      if (!e.active) continue;
-      e.t += dt;
-      if (e.t >= e.life) {
-        e.active = false;
-        continue;
-      }
-      const k = e.t / e.life;
-      if (e.kind === 'ring') {
-        const r = 0.2 + 0.4 * k;
-        this.rings.pushC(e.x, e.y, e.z, r * 2, r * 2 * 0.55, C.ring, 0.6 * (1 - k), 0, 0.18, 1, 0);
-      } else if (e.kind === 'drop') {
-        const r = 0.3 + 0.9 * k;
-        this.rings.pushC(e.x, e.y, e.z, r * 2, r * 2 * 0.55, C.emberGlow, 0.7 * (1 - k), 0, 0.15, 1, 0);
-      } else if (e.kind === 'splash') {
-        const ek = 1 - (1 - k) * (1 - k) * (1 - k);
-        const r = 0.1 + 0.8 * ek;
-        this.rings.pushC(e.x, e.y, e.z, r * 2, r * 2, C.splash, 0.8 * (1 - k), 0, 0.2, 1, 0);
-      } else if (e.kind === 'droplet') {
-        e.vy -= 9.8 * dt;
-        e.x += e.vx * dt;
-        e.y += e.vy * dt;
-        this.glows.pushC(e.x, e.y, e.z, 0.08, 0.08, C.drop, 0.9 * (1 - k), 0, 1.4, 0, 5);
-      }
-    }
-  }
-
   dispose(): void {
     for (const g of this.geos) g.dispose();
-    this.foxMat.dispose();
-    this.rabbitMat.dispose();
-    this.outlineMat.dispose();
-    this.rabbitOutlineMat.dispose();
-    this.haloMat.dispose();
-    this.rabbitHaloMat.dispose();
-    this.parentMat.dispose();
+    this.foxLook.dispose();
+    for (const k of SPECIES_ORDER) this.looks[k].dispose();
+    this.parentLook.dispose();
+    this.halo?.dispose();
+    this.water.dispose();
+    this.backdrops.dispose();
     for (const k of SPECIES_ORDER) this.species[k].dispose();
     for (const set of this.extras) set.dispose();
     this.glows.dispose();

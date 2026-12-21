@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, ShaderMaterial, Vector3 } from 'three';
 import { ART } from '../../config';
 import { halfWidthAt, h01, type Frame } from './frame';
+import { LUMA_GLSL } from './colorMath';
 import { NOISE_GLSL } from './materials';
 
 export type RidgeDef = (typeof ART.RIDGES)[number];
@@ -77,7 +78,10 @@ export function ridgeHeight(def: RidgeDef, x: number, seed: number): number {
 const VERT = /* glsl */ `
 attribute vec2 aInfo; // crestK, ao
 attribute float aKind; // 0 ground, 1 canopy impostor
+attribute vec4 aImp; // M4.5 W5: impostor (u, v, seed, -) / ridge (-, -, -, crest y)
 varying vec3 vW;
+varying vec4 vImp;
+varying float vLy;
 varying vec2 vInfo;
 varying float vKind;
 void main() {
@@ -85,6 +89,8 @@ void main() {
   vW = w.xyz;
   vInfo = aInfo;
   vKind = aKind;
+  vImp = aImp;
+  vLy = position.y;
   gl_Position = projectionMatrix * viewMatrix * w;
 }
 `;
@@ -109,11 +115,44 @@ uniform float uFrontX;
 uniform float uGlow;
 uniform float uMist;
 uniform float uBaseY;
+uniform float uBand;
+uniform vec3 uImpAerial;
 varying vec3 vW;
 varying vec2 vInfo;
 varying float vKind;
+varying vec4 vImp;
+varying float vLy;
 ${NOISE_GLSL}
+${LUMA_GLSL}
+// M4.5 W5: spruce silhouette in a triangle's (u, v): whorl-edged, 4 variants (spire, fir, broken, snag).
+bool erImpKeep(vec3 q) {
+  float u = q.x - 0.5;
+  float v = q.y;
+  float sd = q.z;
+  float var = floor(sd * 4.0);
+  float whorls = mix(7.0, 10.0, fract(sd * 7.3));
+  float wf = fract(v * whorls + sd * 3.0);
+  float taper = pow(max(1.0 - v, 0.0), var == 1.0 ? 0.8 : 1.0);
+  float hw = 0.46 * taper * (0.62 + 0.38 * wf);
+  if (var == 0.0) hw *= 0.8;
+  if (var == 2.0 && v > 0.78) hw = (v < 0.86 && abs(u) < 0.03) ? 0.03 : 0.0;
+  if (var == 3.0) hw = taper * (0.14 + 0.08 * step(0.6, wf) * step(0.3, v));
+  hw += (erNoise(vec2(v * 40.0, sd * 91.0)) - 0.5) * 0.06 * taper;
+  return abs(u) < max(hw, 0.012 * step(v, 0.97));
+}
 void main() {
+  if (vKind > 0.5 && !erImpKeep(vImp.xyz)) discard;
+  // Tree-tip top band: the crest row is lifted by uBand; above the true crest keep only spruce tips.
+  float tipT = (vLy - vImp.w) / max(uBand, 0.01);
+  if (vKind < 0.5 && uBand > 0.0 && tipT > 0.0) {
+    float sp = max(1.6, uBand * 0.9);
+    float cx = vW.x / sp;
+    float cell = floor(cx);
+    float fx = fract(cx) - 0.5;
+    float th = (0.2 + 0.8 * pow(erHash(vec2(cell, 7.1)), 0.7)) * (0.15 + 0.85 * smoothstep(0.25, 0.65, erNoise(vec2(vW.x * 0.045, 1.3))));
+    float tw = th * (1.0 - tipT / th) * (0.7 + 0.3 * fract(tipT * 5.0 + erHash(vec2(cell, 3.3))));
+    if (abs(fx) > 0.5 * tw) discard;
+  }
   vec3 N = normalize(cross(dFdx(vW), dFdy(vW)));
   if (N.z < 0.0) N = -N;
   float slope = 1.0 - N.y;
@@ -124,13 +163,20 @@ void main() {
   alb = mix(alb, crestC, smoothstep(0.85, 1.0, vInfo.x) * (1.0 - rock));
   // Forest texture on the slopes: darker tree clumps in a fine noise.
   alb *= mix(1.0, 0.82 + 0.18 * erNoise(vW.xy * vec2(0.35, 0.6)), (1.0 - rock) * (1.0 - vKind));
-  if (vKind > 0.5) alb = flatC * 0.82;
+  // M4.5 W5: ±8% fbm value on the slopes; impostors are dark silhouettes in aerial-perspective value steps.
+  alb *= 1.0 + 2.0 * ${ART.IMPOSTOR.valueStep.toFixed(2)} * (erFbm(vW.xy * vec2(0.018, 0.035)) - 0.5) * (1.0 - vKind);
+  if (vKind > 0.5) {
+    float row = floor(fract(vImp.z * 13.7) * 3.0);
+    alb = flatC * (0.6 + 0.12 * fract(vImp.z * 5.1)) * mix(0.75, 1.0, vImp.y);
+    alb = mix(alb, uImpAerial * 0.6, row * 0.5 * ${ART.IMPOSTOR.aerialK.toFixed(2)});
+    alb *= ${ART.IMPOSTOR_CALM_L.toFixed(2)}; // M4.5 T-fix W5: far forest −25% L
+  }
   alb *= vInfo.y;
   float ndl = dot(N, uSunDir);
   vec3 hemi = mix(uHemiGround, uHemiSky, 0.5 * N.y + 0.5);
   vec3 lit = alb * (hemi + uSunCol * max(ndl, 0.0));
   if (ndl < 0.0) lit *= uShade;
-  float grey = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+  float grey = luma(lit);
   lit = mix(lit, vec3(grey), uDesat);
   // Aerial perspective: calm layers recede toward a soft blue-grey (owner ref #1), fire moods toward smoke.
   vec3 haze = mix(uAerial, uFogCol + uInscat, uN);
@@ -169,6 +215,8 @@ export class Ridges {
   private seed = 1;
   private readonly nearCol = new Color(ART.RIDGE_NEAR);
   private readonly aerial = new Color(ART.RIDGE_AERIAL);
+  private readonly impCalm = new Color(ART.IMPOSTOR.aerialCalm);
+  private readonly impFire = new Color(ART.IMPOSTOR.aerialFire);
 
   constructor() {
     ART.RIDGES.forEach((def, i) => {
@@ -180,6 +228,7 @@ export class Ridges {
       const kind = new Float32Array(nv);
       kind.fill(1, (COLS + 1) * ROWS);
       g.setAttribute('aKind', new BufferAttribute(kind, 1));
+      g.setAttribute('aImp', new BufferAttribute(new Float32Array(nv * 4), 4).setUsage(DynamicDrawUsage));
       const idx = new Uint16Array(COLS * (ROWS - 1) * 6 + saw * 3);
       let p = 0;
       for (let c = 0; c < COLS; c++) {
@@ -212,6 +261,8 @@ export class Ridges {
         uGlow: { value: 0 },
         uMist: { value: 0 },
         uBaseY: { value: 0 },
+        uBand: { value: ART.IMPOSTOR.tipBand * Math.abs(def.z) },
+        uImpAerial: { value: new Color(ART.IMPOSTOR.aerialCalm) },
       };
       const mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: DoubleSide });
       const mesh = new Mesh(g, mat);
@@ -264,6 +315,7 @@ export class Ridges {
       u.uGlow!.value = glow;
       u.uMist!.value = f.art.mist && i >= 2 ? 0.1 * (1 - n) : 0;
       u.uBaseY!.value = baseY - 4;
+      (u.uImpAerial!.value as Color).copy(this.impCalm).lerp(this.impFire, n);
     }
   }
 
@@ -271,6 +323,8 @@ export class Ridges {
     const g = l.mesh.geometry;
     const P = (g.getAttribute('position') as BufferAttribute).array as Float32Array;
     const I = (g.getAttribute('aInfo') as BufferAttribute).array as Float32Array;
+    const Q = (g.getAttribute('aImp') as BufferAttribute).array as Float32Array;
+    const band = ART.IMPOSTOR.tipBand * Math.abs(l.def.z);
     const d = l.def;
     const D = 0.12 * Math.abs(d.z);
     const hs = l.hs;
@@ -284,7 +338,7 @@ export class Ridges {
       const ao = 1 - 0.28 * Math.min(1, Math.max(0, (curv / Math.max(1, l.step)) * 4));
       // The front slope is shaped by a lower-frequency noise so spurs come forward.
       const spur = 0.35 + 0.25 * vnoise(x / (d.lambda * 0.3), this.seed + 11);
-      const ys = [-160, h * spur, h, h * 0.97, h * 0.55, -40];
+      const ys = [-160, h * spur, h + band, h * 0.97 + band, h * 0.55, -40];
       const ck = [0, 0.4, 1, 1, 0.5, 0];
       for (let r = 0; r < ROWS; r++) {
         const v = c * ROWS + r;
@@ -293,6 +347,7 @@ export class Ridges {
         P[v * 3 + 2] = zr[r] ?? d.z;
         I[v * 2] = ck[r] ?? 0;
         I[v * 2 + 1] = r === 1 ? ao * 0.92 : ao;
+        Q[v * 4 + 3] = r === 3 ? h * 0.97 : h;
       }
     }
     if (saw) {
@@ -316,7 +371,12 @@ export class Ridges {
         const hx = crest(x + w * 0.5) - 3;
         const v = (base + k * 3) * 3;
         const lean = (h01(j, this.seed + 31) - 0.5) * w * 0.3;
-        P.set([x, hx, zc, x + w, hx, zc, x + w * 0.5 + lean, hx + 3 + th, zc], v);
+        // The triangle is an envelope: the fragment cuts a whorl-edged spruce silhouette inside it.
+        const ww = w * 1.6;
+        const x0 = x + w * 0.5 - ww * 0.5;
+        P.set([x0, hx, zc, x0 + ww, hx, zc, x + w * 0.5 + lean, hx + 3 + th * 1.15, zc], v);
+        const sd = h01(j, this.seed + 53);
+        Q.set([0, 0, sd, 1e6, 1, 0, sd, 1e6, 0.5, 1, sd, 1e6], (base + k * 3) * 4);
         I.set([1, 0.8, 1, 0.8, 1, 0.95 + 0.1 * h01(j, this.seed + 37)], (base + k * 3) * 2);
         x += w * (0.35 + 0.5 * h01(j, this.seed + 43)) * (1.3 - 0.6 * dense);
         k++;
@@ -329,6 +389,7 @@ export class Ridges {
     }
     (g.getAttribute('position') as BufferAttribute).needsUpdate = true;
     (g.getAttribute('aInfo') as BufferAttribute).needsUpdate = true;
+    (g.getAttribute('aImp') as BufferAttribute).needsUpdate = true;
   }
 
   dispose(): void {

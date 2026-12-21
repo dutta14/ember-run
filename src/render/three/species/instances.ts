@@ -1,4 +1,4 @@
-import { Euler, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { ActorBuilder, Limb, LimbPose } from './types';
 
 export interface ActorMaterials {
@@ -15,6 +15,8 @@ class PartSet {
   readonly lit: InstancedMesh;
   readonly outline: InstancedMesh | null;
   readonly halo: InstancedMesh | null;
+  // A1 look: per-instance [feet y, scale] of the owning animal, for the lower-leg rim (look/materials.ts).
+  private readonly feet: InstancedBufferAttribute;
 
   constructor(
     geo: BufferGeometry,
@@ -28,20 +30,31 @@ class PartSet {
     this.outline = hull && mats.outline ? add(new InstancedMesh(hull, mats.outline, cap * per)) : null;
     this.halo = this.outline && mats.halo && hull ? add(new InstancedMesh(hull, mats.halo, cap * per)) : null;
     if (this.halo && this.outline) this.halo.instanceMatrix = this.outline.instanceMatrix;
+    this.feet = new InstancedBufferAttribute(new Float32Array(cap * per * 2).fill(1), 2);
+    geo.setAttribute('aErFeet', this.feet);
   }
 
-  set(i: number, m: Matrix4): void {
+  set(i: number, m: Matrix4, feetY: number, scale: number): void {
     this.lit.setMatrixAt(i, m);
     this.outline?.setMatrixAt(i, m);
+    this.feet.setXY(i, feetY, scale);
   }
 
   end(n: number): void {
     for (const mesh of [this.lit, this.outline, this.halo]) {
       if (!mesh) continue;
       mesh.count = n * this.per;
-      mesh.instanceMatrix.needsUpdate = true;
       mesh.visible = n > 0;
+      // Upload only the drawn instances, and nothing when no animal of this species is drawn.
+      if (n <= 0) continue;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, n * this.per * 16);
+      mesh.instanceMatrix.needsUpdate = true;
     }
+    if (n <= 0) return;
+    this.feet.clearUpdateRanges();
+    this.feet.addUpdateRange(0, n * this.per * 2);
+    this.feet.needsUpdate = true;
   }
 }
 
@@ -110,7 +123,10 @@ export class SpeciesInstances {
   push(world: Matrix4, pose: LimbPose): boolean {
     if (this.n >= this.cap) return false;
     const i = this.n++;
-    this.body.set(i, world);
+    const e = world.elements;
+    const fy = e[13] ?? 0;
+    const sc = Math.hypot(e[0] ?? 1, e[1] ?? 0, e[2] ?? 0);
+    this.body.set(i, world, fy, sc);
     const limbs = this.limbDefs;
     for (let r = 0; r < limbs.length; r++) {
       const limb = limbs[r];
@@ -122,7 +138,7 @@ export class SpeciesInstances {
         if (!a) continue;
         limb.pose(j, pose, this.e);
         this.local(a, this.m).premultiply(world);
-        rig.upper.set(i * per + j, this.m);
+        rig.upper.set(i * per + j, this.m, fy, sc);
         const lower = limb.lower;
         if (!lower || !rig.lower) continue;
         const lp = lower.anchors.length;
@@ -131,7 +147,7 @@ export class SpeciesInstances {
           if (!b) continue;
           lower.pose(j, k, pose, this.e);
           this.local(b, this.ml).premultiply(this.m);
-          rig.lower.set((i * per + j) * lp + k, this.ml);
+          rig.lower.set((i * per + j) * lp + k, this.ml, fy, sc);
         }
       }
     }

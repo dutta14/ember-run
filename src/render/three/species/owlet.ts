@@ -1,4 +1,5 @@
 import { CircleGeometry, Color, ConeGeometry, OctahedronGeometry, SphereGeometry, type BufferGeometry } from 'three';
+import { ART } from '../../../config';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';
@@ -11,12 +12,13 @@ import type { ActorBuilder, Limb } from './types';
  * stubs and grey taloned feet. The head is its own limb so it can hold level and look around.
  */
 const C = {
-  belly: lin(0xd8ccb8),
-  buff: lin(0xb8a990),
-  crown: lin(0x8a7a66),
-  bar: lin(0x6f604f),
-  disc: lin(0xf4ecdf),
-  rim: lin(0x6a5242),
+  // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
+  belly: lin(0x9a8a76),
+  buff: lin(0x7a6a58),
+  crown: lin(0x5e5042),
+  bar: lin(0x4a3c30),
+  disc: lin(0xc9b9a2),
+  rim: lin(0x2e221a),
   pupil: lin(0x120c08),
   glint: lin(0xfff8ec),
   beak: lin(0x4a423c),
@@ -62,10 +64,10 @@ function head(s: number, salt: number): Shape {
     const ex = 0.076 * s;
     const ez = 0.035 * side * s;
     // Big dark eyes (owlet chicks read by their black eyes and the catchlight, not an iris ring).
-    parts.push(part(new CircleGeometry(0.032 * s, 9), 1, 1, 1, ex + 0.004 * s, 0.05 * s, ez + 0.001 * side * s, C.pupil, 0, ry, 0));
-    parts.push(part(new CircleGeometry(0.01 * s, 5), 1, 1, 1, ex + 0.008 * s, 0.061 * s, ez + 0.006 * s, C.glint, 0, ry, 0));
-    // Soft ear tufts, 25° outward and a touch back.
-    parts.push(part(new ConeGeometry(0.02 * s, 0.03 * s, 3), 1, 1, 0.6, -0.01 * s, 0.098 * s, 0.05 * side * s, C.crown, 35 * side * DEG, 0, 20 * DEG));
+    parts.push(part(new CircleGeometry(0.036 * s, 9), 1, 1, 1, ex + 0.006 * s, 0.05 * s, ez + 0.002 * side * s, C.pupil, 0, ry, 0));
+    parts.push(part(new CircleGeometry(0.012 * s, 5), 1, 1, 1, ex + 0.01 * s, 0.063 * s, ez + 0.008 * side * s, C.glint, 0, ry, 0));
+    // Ear tufts (N7: two dark cones, 0.04 u), upright and 20° outward so they break the round head silhouette.
+    parts.push(part(new ConeGeometry(0.02 * s, 0.045 * s, 3), 1, 1, 0.6, 0.01 * s, 0.105 * s, 0.045 * side * s, C.bar, 20 * side * DEG, 0, 8 * DEG));
   }
   return shape(parts);
 }
@@ -118,6 +120,8 @@ const owletBase: ActorBuilder = {
   lanes: [0.3],
   top: 0.32,
   foldDrop: 0,
+  // M4.5 A2 fix: own look row (small contour on the grey-brown down) instead of the default.
+  look: { contour: 'small', coat: 0x7a6a58, length: 0.22, lift: ART.LOOK.liftBy.owlet, senseW: 0.5 },
 };
 
 // ───────────────────────────── parent owl (P1–P3) ─────────────────────────────
@@ -191,6 +195,8 @@ export const parentOwl: ActorBuilder = {
   body: parentBody,
   limbs: () => [wings()],
   scale: owletBase.scale * 2.2,
+  // Its own look (no rim lift: the swoop is airborne, the lower-leg rim has no ground to lift from).
+  look: { contour: 'large', coat: ART.LOOK.parentCoat, length: 1 },
 };
 
 export const owlet: ActorBuilder = { ...owletBase, parent: parentOwl };

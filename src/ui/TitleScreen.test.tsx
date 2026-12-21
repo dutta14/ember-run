@@ -46,7 +46,7 @@ describe('TitleScreen', () => {
     renderTitle({ firstLaunch: false, bestScore: 4151 });
     const col = document.querySelector('.title-col')!;
     const order = Array.from(col.children).map((el) => el.className.split(' ').find((c) => c.startsWith('title-')));
-    expect(order).toEqual(['title-logo', 'title-name', 'title-rule', 'title-tagline', 'title-prompt', 'title-links', 'title-best']);
+    expect(order).toEqual(['title-motes', 'title-logo', 'title-name', 'title-rule', 'title-tagline', 'title-prompt', 'title-links', 'title-best']);
     expect(screen.queryByText(t('title.controls.kbd.sr'))).not.toBeVisible();
     expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
   });
@@ -57,6 +57,7 @@ describe('TitleScreen', () => {
     expect(logo).toHaveAttribute('aria-hidden', 'true');
     expect(logo.querySelector('svg')).toHaveAttribute('focusable', 'false');
     expect(document.querySelector('.title-rule')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('.title-motes')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('gives each ember logo its own gradient ids', () => {
@@ -80,7 +81,7 @@ describe('TitleScreen', () => {
   });
 
   it('moves focus to the play prompt when the title opens', async () => {
-    renderTitle();
+    renderTitle({ firstLaunch: false });
     await Promise.resolve();
     expect(prompt()).toHaveFocus();
   });
@@ -137,10 +138,18 @@ describe('TitleScreen', () => {
     expect(actions.play).not.toHaveBeenCalled();
   });
 
-  it('ignores Enter from the page body while a flyout is open', () => {
-    const { actions } = renderTitle({ firstLaunch: true });
+  it('ignores Enter from the page body while the Goals flyout is open', () => {
+    const { actions } = renderTitle({ firstLaunch: false });
+    fireEvent.click(goalsLink());
     pressOnBody(enter);
     expect(actions.play).not.toHaveBeenCalled();
+  });
+
+  it('starts a run once and closes How to play when Enter is pressed from the page body with it open', () => {
+    const { actions } = renderTitle({ firstLaunch: true });
+    pressOnBody(enter);
+    expect(actions.play).toHaveBeenCalledTimes(1);
+    expect(howToPanel()).not.toBeVisible();
   });
 
   it('ignores Enter and Space while the settings dialog is open', () => {
@@ -210,11 +219,20 @@ describe('TitleScreen', () => {
     expect(howToPanel()).not.toHaveTextContent(t('title.controls.kbd.sr'));
   });
 
-  it('opens How to play on first launch with focus left on the prompt', async () => {
+  it('opens How to play on first launch with focus on its own play button (the title prompt is hidden behind it)', async () => {
     renderTitle({ firstLaunch: true });
     await Promise.resolve();
     expect(howToPanel()).toBeVisible();
-    expect(prompt()).toHaveFocus();
+    expect(screen.getByRole('button', { name: t('title.prompt.kbd') + t('title.howTo.play.sr') })).toHaveFocus();
+  });
+
+  it('closes the first-launch How to play with Escape, returns focus to its trigger and does not start a run', async () => {
+    const { actions } = renderTitle({ firstLaunch: true });
+    await Promise.resolve();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape', code: 'Escape' });
+    expect(howToPanel()).not.toBeVisible();
+    expect(howToLink()).toHaveFocus();
+    expect(actions.play).not.toHaveBeenCalled();
   });
 
   it('starts a run from the play prompt inside the first-launch How to play panel and closes the panel', () => {

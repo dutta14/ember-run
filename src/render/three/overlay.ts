@@ -3,23 +3,38 @@ import { t, type TextKey } from '../../copy';
 import type { Refuge } from '../../sim/refuges';
 import { cssHex, FIXED, lerp3 } from '../shared/palette';
 import { insetLabel } from '../shared/refugeLabel';
+import { ICON_GRID, ICONS, type IconName } from '../../iconPaths';
+import { rulesOf } from '../../sim/refugeKinds';
+import type { RefugeKind } from '../../sim/types';
 
 const NS = 'http://www.w3.org/2000/svg';
 const POOL = 6;
 
-const ICONS: Record<'idle' | 'sheltering' | 'banked' | 'failed', string> = {
-  idle: 'M0 -8 C7.2 -0.8 5.6 6.4 0 6.4 C-5.6 6.4 -7.2 -0.8 0 -8 Z',
-  sheltering: 'M-4.8 -8 L4.8 -8 L-4.8 8 L4.8 8 Z',
-  banked: 'M-6 0 L-1.6 4.8 L6.4 -4.8',
-  failed: 'M-4.8 4.8 L4.8 -4.8 M-0.8 -4.8 L4.8 -4.8 L4.8 0.8',
-};
+/** U5: the marker glyph tells the refuge kind (same icon grid as the HUD pill); resolved states swap it. */
+const KIND_GLYPH: Readonly<Record<RefugeKind, IconName>> = { stream: 'droplet', rock: 'rock', meadow: 'meadow' };
+const STATE_GLYPH: Readonly<Partial<Record<Refuge['state'], IconName>>> = { banked: 'check', failed: 'arrowAway' };
+const glyphPath = (name: IconName): string => ICONS[name].paths.join(' ');
+
+/** U5 countdown ring radius in the 40-unit marker frame (sits on the plate's dark backing ring). */
+const ARC_R = 17.5;
+
+/** Shelter countdown 1 → 0: time left until the kind's safety valve resolves it (render-facing read only). */
+export function shelterLeft(r: Refuge): number {
+  const valve = rulesOf(r.def).valveS;
+  return valve > 0 ? Math.max(0, Math.min(1, 1 - r.shelterT / valve)) : 0;
+}
 
 interface Marker {
   root: HTMLDivElement;
   path: SVGPathElement;
+  arc: SVGCircleElement;
+  badge: HTMLSpanElement;
   pill: HTMLSpanElement;
+  glyph: string;
   state: string;
   label: string;
+  count: string;
+  left: number;
   hot: boolean;
 }
 
@@ -60,23 +75,38 @@ export class Overlay {
       const plate = document.createElement('div');
       plate.className = 'er3d-plate';
       const svg = document.createElementNS(NS, 'svg');
-      svg.setAttribute('viewBox', '-10 -10 20 20');
+      svg.setAttribute('viewBox', `0 0 ${ICON_GRID.size} ${ICON_GRID.size}`);
       const path = document.createElementNS(NS, 'path');
       path.setAttribute('fill', 'none');
       path.setAttribute('stroke', cssHex(FIXED.plateInk));
-      path.setAttribute('stroke-width', '2');
+      path.setAttribute('stroke-width', String(ICON_GRID.stroke));
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(path);
       const flame = document.createElement('span');
       flame.className = 'er3d-flame';
       flame.innerHTML = `<svg viewBox="-6 -6 12 12" width="9" height="9"><path d="M0 -5 Q5 0 2.5 4 L-2.5 4 Q-5 0 0 -5 Z" fill="${cssHex(FIXED.dangerRing)}"/></svg>`;
-      plate.append(svg, flame);
+      // U5: the countdown is a thin arc around the plate (no separate bubble); the count rides on the plate.
+      const ring = document.createElementNS(NS, 'svg');
+      ring.setAttribute('class', 'er3d-arc');
+      ring.setAttribute('viewBox', '-20 -20 40 40');
+      const track = document.createElementNS(NS, 'circle');
+      track.setAttribute('class', 'er3d-arc-track');
+      const arc = document.createElementNS(NS, 'circle');
+      arc.setAttribute('class', 'er3d-arc-fill');
+      for (const c of [track, arc]) {
+        c.setAttribute('r', String(ARC_R));
+        c.setAttribute('pathLength', '1');
+      }
+      ring.append(track, arc);
+      const badge = document.createElement('span');
+      badge.className = 'er3d-count';
+      plate.append(ring, svg, flame, badge);
       const pill = document.createElement('span');
       pill.className = 'er3d-pill';
       root.append(plate, pill);
       this.root.appendChild(root);
-      this.markers.push({ root, path, pill, state: '', label: '', hot: false });
+      this.markers.push({ root, path, arc, badge, pill, glyph: '', state: '', label: '', count: '', left: -1, hot: false });
     }
     this.inset.className = 'er3d-inset';
     this.inset.style.display = 'none';
@@ -96,14 +126,29 @@ export class Overlay {
     if (mk.state !== state) {
       mk.state = state;
       mk.root.dataset.state = state;
-      mk.path.setAttribute('d', ICONS[state]);
+    }
+    const glyph = STATE_GLYPH[state] ?? KIND_GLYPH[r.def.kind];
+    if (glyph !== mk.glyph) {
+      mk.glyph = glyph;
+      mk.root.dataset.kind = r.def.kind;
+      mk.path.setAttribute('d', glyphPath(glyph));
+    }
+    const left = state === 'sheltering' ? Math.round(shelterLeft(r) * 200) / 200 : -1;
+    if (left !== mk.left) {
+      mk.left = left;
+      mk.arc.style.strokeDasharray = left < 0 ? '' : `${left} 1`;
+    }
+    const count = state === 'sheltering' ? String(r.count) : '';
+    if (count !== mk.count) {
+      mk.count = count;
+      mk.badge.textContent = count;
     }
     const hot = state === 'sheltering' && m.danger >= 0.7;
     if (hot !== mk.hot) {
       mk.hot = hot;
       mk.root.dataset.hot = hot ? '1' : '0';
     }
-    const label = state === 'sheltering' ? String(r.count) : state === 'banked' ? `${t('world.refuge.safe')} ${r.count}` : '';
+    const label = state === 'banked' ? `${t('world.refuge.safe')} ${r.count}` : '';
     if (label !== mk.label) {
       mk.label = label;
       mk.pill.textContent = label;

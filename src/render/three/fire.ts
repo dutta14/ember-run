@@ -2,7 +2,7 @@ import { Color, type PointLight } from 'three';
 import { ART, LAYER, RENDER3D } from '../../config';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
-import { Batch, createFlameFx, type FlameFx } from './batch';
+import { Batch, createFlameFx, encodeCardSeed, FLAME_CARD_MODE, type FlameCardMode, type FlameFx } from './batch';
 import { FlameFront, frontSpan, preheatK, smoothNoise1, tailK, type EntrySide } from './flameFront';
 import { BACK_GAIN } from './flame';
 import { h01, type Frame } from './frame';
@@ -27,9 +27,14 @@ const K_WILD = 0;
 const K_BACK = 1;
 /** §D.3 ember streak: length = |v|·0.035 s, aspect ≤ 4:1. */
 const STREAK_S = 0.035;
+const CT = ART.CROWN_TONGUE;
+const SS = ART.SPARK_STREAK;
 const C_FIZZLE = new Color(0xb8a898);
 /** D7b: a spark that jumped a gap gets a brighter, longer arc. */
 const C_JUMP = new Color(0xffe2a0);
+// M4.5 T-fix F1 ember bed: a desaturated (sat ≤ 0.6) ember base and sparse hot spots.
+const C_BED = new Color(0xc8703e);
+const C_HOT = new Color(0xffa04a);
 
 interface Arc {
   active: boolean;
@@ -112,6 +117,7 @@ export class FireView {
       const s1 = h01(col, 820 + k);
       const g = smoothNoise1(time / (0.5 + 0.3 * s1) + s1 * 19, col * 8 + 5 + k);
       const h = (0.2 + 0.55 * pk) * (0.5 + 0.5 * g) * WILD_HK;
+      if (h < 0.2) continue;
       this.flames.push(x + (s1 - 0.5) * 0.3, gy - 0.1, k === 0 ? 0.4 : -0.8, 0.45, h, 1, 1, 1, 0.75 * pk, K_WILD, 0.45 + 0.3 * pk, 1, s1 * 10);
     }
   }
@@ -229,15 +235,22 @@ export class FireView {
             const grow = back ? Math.sin(Math.PI * Math.min(1, ph * 1.15)) : smoothNoise1(time / life + s1 * 37, (col * 3 + l) * 8 + k);
             const u = 0.5 + (s2 - 0.5) * (back ? 0.6 : 0.95);
             // Backburn cards creep in the spread direction over their life (a readable crawl).
-            const x = back ? col + a0 + u * sw + dir * (ph - 0.3) * 0.9 * sw : col + a0 + u * sw + wind * 0.03 * grow;
+            let x = back ? col + a0 + u * sw + dir * (ph - 0.3) * 0.9 * sw : col + a0 + u * sw + wind * 0.03 * grow;
             let y = gy;
             let z = 0;
             let w = 1.0;
             let h = 1.7 + 0.9 * s1;
-            let aloft = 0;
+            let mode: FlameCardMode = FLAME_CARD_MODE.tongue;
+            let capH = Infinity;
             if (l === LAYER.GROUND) {
               z = k % 2 === 0 ? -1.2 : 0.6;
               y = gy - 0.1;
+              // M4.5 F1: wildfire ground cards are wide noise-eroded sheets (backburn keeps its crawling tongues).
+              if (!back) {
+                mode = FLAME_CARD_MODE.sheet;
+                w = 1.7 + 0.5 * s2;
+                h = 1.4 + 0.8 * s1;
+              }
             } else if (l === LAYER.SHRUB) {
               z = -0.6;
               w = 1.5;
@@ -247,29 +260,60 @@ export class FireView {
               const tree = t.treeAtCol(col);
               const H = tree ? tree.height : 8;
               z = treeZ(H) + 0.4;
-              w = 2.2;
-              h = 4 + 2.4 * s1;
-              aloft = 100;
-              y = gy + H * (0.25 + 0.5 * h01(col, k + 90));
-              if (k === nCards - 1) {
-                // Crown plume rising off the top of the tree.
-                w = 3.6;
-                h = 1.2 * H * (0.8 + 0.4 * I);
-                y = gy + 0.55 * H;
-              }
+              // M4.5 T-fix2 F2: every burning crown (wildfire and backburn) is ONE licking flame body
+              // made of 2–3 large overlapping tongues that cover the crown silhouette (not per-whorl cards).
+              // Dying crowns drop tongues and fade; they never shrink into small teardrops.
+              const nT = Math.min(3, Math.max(2, nCards - 1));
+              if (k >= nT) continue;
+              const pk = Math.min(1, presence * CT.presenceK);
+              if (k > 0 && pk * nT < k + 0.6) continue;
+              mode = FLAME_CARD_MODE.crown;
+              const main = k === 0;
+              w = H * (main ? CT.mainW : CT.sideW);
+              h = H * (main ? CT.mainH : CT.sideH) * (0.92 + 0.16 * s1);
+              y = gy + H * (main ? CT.mainBase : CT.sideBase);
+              capH = H * CT.cap;
+              x = col + 0.5 + (main ? 0 : (k === 1 ? -1 : 1) * CT.sideOffset * H);
             }
-            const ch = h * hk * (0.55 + 0.6 * grow) * (0.6 + 0.6 * I) * presence;
-            let cw = w * (0.75 + 0.35 * grow) * (back ? 1.2 : 1) * (0.55 + 0.45 * Math.max(sw, presence));
-            // Cards floating in a crown stay upright tongues (≤ 0.45 h wide), never a flat wide cap.
-            if (aloft) cw = Math.min(cw, 0.45 * ch);
-            const al = back ? 0.9 * Math.min(1, grow * 1.6) : 0.9;
-            fl.push(x, y, z, cw, ch, 1, 1, 1, al * vis, kind, heat, gain, s1 * 10 + aloft);
+            const crown = mode === FLAME_CARD_MODE.crown;
+            const ch =
+              crown
+                ? Math.min(capH, h * (0.88 + 0.16 * grow) * (0.85 + 0.15 * I) * (0.7 + 0.3 * Math.min(1, presence * CT.presenceK)))
+                : h * hk * (0.55 + 0.6 * grow) * (0.6 + 0.6 * I) * presence;
+            // M4.5 T-fix F1: no slivers under 0.2 m (they read as flat triangle shards on the ground).
+            if (ch < 0.2) continue;
+            let cw =
+              crown
+                ? w * (0.9 + 0.15 * grow)
+                : w * (0.75 + 0.35 * grow) * (back ? 1.2 : 1) * (0.55 + 0.45 * Math.max(sw, presence));
+            // Crown bodies stay upright (≤ 0.75 h wide), never a flat wide cap.
+            if (crown) cw = Math.min(cw, 0.75 * ch);
+            // M4.5 T-fix F1: young/spot cells never draw flat slabs (a card is never > 1.4× as wide as tall).
+            else cw = Math.min(cw, 1.4 * ch);
+            const al =
+              crown
+                ? 0.9 * Math.min(1, presence * CT.alphaK)
+                : back
+                  ? 0.9 * Math.min(1, grow * 1.6)
+                  : 0.9;
+            const seed = crown ? h01(col, 377) * 10 + 0.37 * k : s1 * 10;
+            fl.push(x, y, z, cw, ch, 1, 1, 1, al * vis, kind, heat, gain, encodeCardSeed(seed, mode));
           }
-          // Foreground licks in front of the strip for ground fire.
-          if (l === LAYER.GROUND && col % 3 === 0 && fl.count < flameCap) {
+          // M4.5 T-fix F1: wildfire ground reads as an ember bed: a 2 m radial glow per burning cell
+          // (alternate columns, sat/α capped, 0.08 Hz ±15% breathing) plus sparse hot spots.
+          if (!back && l === LAYER.GROUND && col % 2 === 0 && gl.count < gl.cap - 8) {
+            const br = fr.flags.reducedFlash ? 1 : 1 + 0.15 * Math.sin(2 * Math.PI * 0.08 * time + col * 0.9);
+            gl.pushC(col + 0.5, gy + 0.05, -0.4, 4, 1.1, C_BED, Math.min(0.5, 0.32 * (0.6 + 0.4 * I) * br) * vis * presence, 0, 0.9, 0, 0);
+            if (h01(col, 611) > 0.6) {
+              const hx = col + h01(col, 612) * 1.6;
+              gl.pushC(hx, gy + 0.04, 0.3, 0.7, 0.22, C_HOT, 0.45 * br * vis * presence, 0, 1.3, 0, 0);
+            }
+          }
+          // Foreground licks in front of the strip for backburn only (wildfire licks read as shards).
+          if (back && l === LAYER.GROUND && col % 3 === 0 && fl.count < flameCap) {
             const s1 = h01(col, 777);
             const grow = smoothNoise1(time / 0.7 + s1 * 23, col * 8 + 7);
-            fl.push(col + a0 + 0.5 * sw, gy - 0.27, 1.2, 0.9 * (back ? 1.2 : 1), (1.2 + 0.8 * I) * (0.3 + 0.7 * grow) * hk * presence, 1, 1, 1, 0.85 * vis, kind, heat * 0.9, gain, s1 * 10);
+            fl.push(col + a0 + 0.5 * sw, gy - 0.27, 1.2, back ? 1.08 : 1.6, (1.2 + 0.8 * I) * (0.3 + 0.7 * grow) * hk * presence, 1, 1, 1, 0.85 * vis, kind, heat * 0.9, gain, encodeCardSeed(s1 * 10, back ? FLAME_CARD_MODE.tongue : FLAME_CARD_MODE.sheet));
           }
           // Backburn leading edge: a low creeping glow line + embers crawling downwind.
           if (back && l === LAYER.GROUND && !fire.isBurning(col + dir) && fire.cellState(col + dir, LAYER.GROUND) !== CELL_BURNT) {
@@ -312,7 +356,8 @@ export class FireView {
             if (this.streaks) {
               const vx = wind * 0.5 * (0.6 + 0.8 * age) + 2 * 0.4 * Math.cos(age * 5 + s1 * 9) * rm;
               const vy = rise * decay * (1 - age / 2.5) * (1 - 0.7 * fz);
-              len = Math.min(sz * 4, Math.max(sz, Math.hypot(vx, vy) * STREAK_S + sz));
+              // M4.5 T-fix: always a streak (3–5× its width), stretched by speed.
+              len = Math.min(sz * SS.lenMax, sz * SS.lenMin + Math.hypot(vx, vy) * STREAK_S);
               rot = Math.atan2(vy, vx) - Math.PI / 2;
             }
             sp.push(px, py, (tree ? treeZ(tree.height) : -0.5) + 0.8, sz, len, this.c.r, this.c.g, this.c.b, a, rot, u < 0.25 ? 4 + 2 * (1 - u * 4) : 4, 0, 0);
@@ -386,19 +431,27 @@ export class FireView {
       const u = Math.min(1, a.t / T);
       // Head + trail along a parabola from the crown to the landing point. A gap jump draws
       // the whole arc as a glowing ribbon that lingers, so the crossing reads after the fact.
-      const N = a.jump ? 56 : 12;
-      const step = a.jump ? 1 / 56 : 0.025;
+      // M4.5 T-fix: the trail is a few overlapping velocity-aligned streaks (no evenly spaced pearls);
+      // each segment spans its arc chord ×1.35 so neighbours blend into one continuous ribbon.
+      const N = a.jump ? SS.arcSegJump : SS.arcSegHop;
+      const step = a.jump ? 1 / SS.arcSegJump : 0.06;
+      const arcX = (v: number): number => a.fx + (a.tx - a.fx) * v;
+      const arcY = (v: number): number => a.fy + (a.ty - a.fy) * v + 4 * (a.apex - Math.max(a.fy, a.ty)) * v * (1 - v);
       for (let k = 0; k < N; k++) {
-        const uu = u - k * step;
-        if (uu < 0) break;
-        const x = a.fx + (a.tx - a.fx) * uu;
-        const lin = a.fy + (a.ty - a.fy) * uu;
-        const y = lin + 4 * (a.apex - Math.max(a.fy, a.ty)) * uu * (1 - uu);
-        const tail = a.jump ? 0.55 + 0.45 * (1 - k / N) : 1 - k / 12;
+        const u1 = u - k * step;
+        if (u1 <= 0) break;
+        const u0 = Math.max(0, u1 - step);
+        const x0 = arcX(u0);
+        const y0 = arcY(u0);
+        const dx = arcX(u1) - x0;
+        const dy = arcY(u1) - y0;
+        const tail = a.jump ? 0.55 + 0.45 * (1 - k / N) : 1 - k / (N + 1);
         const fade = tail * (u >= 1 ? Math.max(0, 1 - (a.t - T) / (a.jump ? hold : 0.4)) : 1);
-        const sz = a.jump ? 0.62 * (1 - k / (N * 1.6)) : 0.35 * (1 - k / 14);
-        sp.pushC(x, y, 0.3, sz, sz, k === 0 ? C_RING : a.jump ? C_JUMP : C_SPARK0, fade, 0, k === 0 ? 8 : a.jump ? 5 : 4, 0, 0);
-        if (a.jump && k % 4 === 0) gl.pushC(x, y, 0.2, 2.2, 2.2, C_GLOW, 0.45 * fade, 0, 1.5, 0, 0);
+        const wd = (a.jump ? SS.arcWJump : SS.arcWHop) * (1 - k / (N * 1.8));
+        const len = Math.max(3 * wd, Math.hypot(dx, dy) * SS.arcOverlap);
+        const rot = Math.atan2(dy, dx) - Math.PI / 2;
+        sp.pushC(x0 + dx * 0.5, y0 + dy * 0.5, 0.3, wd, len, k === 0 ? C_RING : a.jump ? C_JUMP : C_SPARK0, fade, rot, k === 0 ? 6 : a.jump ? 4 : 3.5, 0, 0);
+        if (a.jump && k % 3 === 0) gl.pushC(x0, y0, 0.2, 2.2, 2.2, C_GLOW, 0.4 * fade, 0, 1.5, 0, 0);
       }
       if (u >= 1) {
         const lt = Math.min(1, (a.t - T) / 0.8);
@@ -451,8 +504,7 @@ export class FireView {
       L.color.copy(s.color);
       L.distance = ART.FIRELIGHT.distance;
       if (s.i > 0) active++;
-      // Base glow under each light cluster.
-      if (s.i > 0.5) this.glows.pushC(s.x, t.heightAt(s.x) + 1.2, -1.5, 20, 5, C_GLOW, Math.min(0.3, s.i / 200), 0, 1, 0, 0);
+      // M4.5 T-fix F1: the 20×5 m base glow per light cluster read as a lava plane; the ember bed replaces it.
     }
     this.activeLights = active;
   }

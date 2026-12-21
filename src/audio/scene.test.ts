@@ -1,6 +1,6 @@
 import { AUDIO } from '../config';
 import type { FeelCue } from '../game/feel';
-import { createScene, fireNearness, Footsteps, SCENE, stepDb, stingersFor, updateScene, windSwell, worldPan, type SceneInput, type Stinger } from './scene';
+import { createScene, fireNearness, FOLLOWER_FOLEY, FollowerSteps, Footsteps, SCENE, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from './scene';
 
 const base: SceneInput = {
   foxX: 100,
@@ -167,5 +167,54 @@ describe('M4 follower sounds', () => {
 
   it('plays soft wingbeats where a parent fetches an owlet', () => {
     expect(play({ type: 'parentSwoop', x: 12 }).map((s) => [s.id, s.x])).toEqual([['swoop', 12]]);
+  });
+});
+
+describe('S2 follower foley', () => {
+  function run(kind: FollowerStepIn['kind'], trampled = false): FollowerStepOut[] {
+    const steps = new FollowerSteps();
+    const out: FollowerStepOut[] = [];
+    const all: FollowerStepOut[] = [];
+    let x = 10;
+    for (let i = 0; i < 120; i++) {
+      x += 6 / 60;
+      steps.update([{ id: 1, kind, x, vx: 6, moving: true, trampled }], x, 1 / 60, out);
+      all.push(...out);
+    }
+    return all;
+  }
+
+  it('gives rabbits a soft thump and deer a hoof click', () => {
+    expect(new Set(run('rabbit').map((o) => o.id))).toEqual(new Set(['stepThump']));
+    expect(new Set(run('deer').map((o) => o.id))).toEqual(new Set(['stepHoof']));
+  });
+
+  it('keeps owlets silent', () => {
+    expect(run('owlet')).toHaveLength(0);
+  });
+
+  it('rustles when a deer pushes through trampled brush, throttled', () => {
+    const n = run('deer', true).filter((o) => o.id === 'trample').length;
+    expect(n).toBeGreaterThan(2);
+    expect(n).toBeLessThanOrEqual(Math.ceil(2 / 0.35) + 1);
+  });
+
+  it('voices only the nearest followers and never restarts one voice inside the minimum gap', () => {
+    const steps = new FollowerSteps();
+    const out: FollowerStepOut[] = [];
+    const herd: FollowerStepIn[] = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, kind: 'rabbit', x: 10 - i, vx: 6, moving: true, trampled: false }));
+    const at: number[] = [];
+    const xs = new Set<number>();
+    for (let f = 0; f < 600; f++) {
+      for (const a of herd) a.x += 6 / 60;
+      steps.update(herd, herd[0]?.x ?? 0, 1 / 60, out);
+      for (const o of out) {
+        at.push(f / 60);
+        xs.add(Math.round((herd[0]?.x ?? 0) - o.x));
+      }
+    }
+    expect(at.length).toBeGreaterThan(10);
+    for (let i = 1; i < at.length; i++) expect((at[i] ?? 0) - (at[i - 1] ?? 0)).toBeGreaterThanOrEqual(FOLLOWER_FOLEY.gapS - 1e-9);
+    expect(Math.max(...xs)).toBeLessThan(FOLLOWER_FOLEY.voiced);
   });
 });

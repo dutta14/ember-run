@@ -137,3 +137,9 @@
 7. W6, W7 and W9–W11.
 8. Motion and audio.
 9. Delete the halo (spec §2.6) and run the full art-direction gate.
+
+---
+
+## Status after M4.5 (2026-12-21)
+
+The M4.5 items were worked through three art-direction gates. The final verdict is **SHIP WITH NOTED P1s**. The per-ID pass/fail is in `milestones/m4.5/art-review-2.md` (gates 2 and 3), and the carried-forward P1 list is in `milestones/m4.5/README.md`. The IDs not listed there as P1 are closed.

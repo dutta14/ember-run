@@ -4,7 +4,7 @@ import { formatInt, plural, t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Icon } from './icons';
 import { Meter } from './Meter';
-import { KbdText } from './KbdText';
+import { ToastStack } from './ToastStack';
 import { speciesGroups, speciesList } from './speciesList';
 import { SPECIES } from '../sim/species';
 import { REFUGE_PILLS } from './refugePill';
@@ -129,6 +129,7 @@ export function Hud(props: HudProps): JSX.Element {
           <span class="sr-only">{t('hud.distance.sr', { n: formatInt(hud().distance) })}</span>
         </p>
         <p class="hud-score">
+          <span class="hud-score-label" aria-hidden="true">{t('hud.score.label')}</span>
           <span aria-hidden="true">{t('hud.score', { n: formatInt(hud().score) })}</span>
           <span class="sr-only">{t('hud.score.sr', { n: formatInt(hud().score) })}</span>
           <Show when={hud().scorePop} keyed>
@@ -239,26 +240,7 @@ export function Hud(props: HudProps): JSX.Element {
         )}
       </Show>
 
-      <div class="hud-hint-slot">
-        <Show when={props.state.hint} keyed>
-          {(h) => (
-            <p class="hud-hint" data-hint={h.id}>
-              <KbdText text={h.text} />
-            </p>
-          )}
-        </Show>
-      </div>
-
-      <div class="hud-toasts" aria-hidden="true">
-        <For each={props.state.toasts}>
-          {(toast) => (
-            <p class="hud-toast" data-kind={toast.type} data-tone={toast.kind}>
-              <Icon name={toast.icon} size={16} />
-              <span>{toast.text}</span>
-            </p>
-          )}
-        </For>
-      </div>
+      <ToastStack hint={props.state.hint} toasts={props.state.toasts} />
     </section>
   );
 }

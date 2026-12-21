@@ -2,6 +2,8 @@ import { Euler, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { OWLET } from '../../../config';
 import { SPECIES_ORDER } from '../../../sim/species';
+import { fox } from './fox';
+import { lin, loft, plantedLeg } from './kit';
 import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, parentOwl, restPose, RIDE_SEATS, swoopPose } from '.';
 
 const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -18,6 +20,35 @@ describe('species render table', () => {
       expect(tris(sh.geo), k).toBeLessThanOrEqual(budget[k]);
     }
     expect(tris(parentOwl.body().geo)).toBeLessThanOrEqual(380);
+  });
+
+  it('keeps the M4.5 fox within 1200 triangles and the whole rabbit (body and ears) within 380', () => {
+    expect(tris(fox.body().geo)).toBeLessThanOrEqual(1200);
+    const r = ACTOR_BUILDERS.rabbit;
+    let n = tris(r.body().geo);
+    for (const l of r.limbs()) n += l.anchors.length * tris(l.geo);
+    expect(n).toBeLessThanOrEqual(380);
+  });
+
+  it('winds lofted surfaces outward so their faces are lit from outside', () => {
+    const g = loft([[0, 0, 0, 0.1, 0.1], [0.2, 0, 0, 0.12, 0.1], [0.4, 0, 0, 0.05, 0.05]], 6, lin(0x808080));
+    const pos = g.getAttribute('position');
+    const nor = g.getAttribute('normal');
+    let outward = 0;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) * nor.getY(i) + pos.getZ(i) * nor.getZ(i) + (pos.getX(i) - 0.2) * nor.getX(i) > 0) outward++;
+    expect(outward).toBe(pos.count);
+  });
+
+  it('holds a planted paw still through the stance so the foot does not slide', () => {
+    const reach = 0.3;
+    const travel = 0.12;
+    const duty = 0.5;
+    const out = { a: 0, lift: 0 };
+    // Paw x relative to the hip plus the body's travel since footfall must stay constant during stance.
+    const ground = (u: number): number => reach * Math.sin(plantedLeg(u, duty, travel, reach, out).a) + (travel * u) / duty;
+    const x0 = ground(0);
+    for (const u of [0.1, 0.25, 0.4, 0.49]) expect(ground(u)).toBeCloseTo(x0, 6);
+    expect(plantedLeg(0.75, duty, travel, reach, out).lift).toBeCloseTo(1, 6);
   });
 
   it('keeps the whole owlet rig (body, head, beak) within 240 triangles and the parent with wings within 640', () => {

@@ -39,10 +39,20 @@ const isStartKey = (e: KeyboardEvent): boolean => e.key === 'Enter' || e.key ===
  * Minimal centred title over the live idle scene (M3.6): ember logo, wordmark, a "Press Enter to
  * play" prompt, and a quiet row of How to play · Settings · Goals (flyouts), plus the best score.
  */
+/** M4.5 U6 fix: 24 ember motes, 2–4 px, α 0.6–0.9, rising 96 px at 12 px/s (8 s), seeded so frames are stable. */
+const MOTES = Array.from({ length: 24 }, (_, i) => {
+  const r = (k: number): number => {
+    const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  return { x: Math.round((r(1) - 0.5) * 150), dx: Math.round((r(2) - 0.5) * 40), s: 2 + Math.round(r(3) * 4) / 2, a: 0.6 + Math.round(r(4) * 30) / 100, d: 8, t: (i * 8) / 24 + r(5) * 0.3 };
+});
+
 export function TitleScreen(props: TitleScreenProps): JSX.Element {
   let root: HTMLElement | undefined;
   let col: HTMLDivElement | undefined;
   let prompt: HTMLButtonElement | undefined;
+  let panelPlay: HTMLButtonElement | undefined;
   let settingsBtn: HTMLButtonElement | undefined;
   const triggers: Partial<Record<FlyoutId, HTMLButtonElement>> = {};
   const panels: Partial<Record<FlyoutId, HTMLElement>> = {};
@@ -111,7 +121,8 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
   createEffect(on(pending, (p) => p && setOpen(null), { defer: true }));
 
   onMount(() => {
-    queueMicrotask(() => prompt?.focus({ preventScroll: true }));
+    // The title prompt is hidden while How to play is open (U6), so a first visit focuses the panel's own play button.
+    queueMicrotask(() => (open() === 'howto' ? panelPlay : prompt)?.focus({ preventScroll: true }));
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || modalOpen()) return;
@@ -134,6 +145,13 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
       // On the prompt the native button press starts the run (decision 4); elsewhere Enter belongs to the focused control.
       if (onPrompt) return;
       const neutral = !active || active === document.body || active === document.documentElement || active === root || active === col;
+      // How to play open: Enter from the page, the hidden prompt or the panel's heading plays, like its footer button.
+      const inHowtoText = open() === 'howto' && (active === prompt || (active instanceof HTMLHeadingElement && !!panels.howto?.contains(active)));
+      if ((neutral || inHowtoText) && open() === 'howto' && !pending()) {
+        e.preventDefault();
+        startFromPanel();
+        return;
+      }
       if (!neutral || open() || pending()) return;
       e.preventDefault();
       start();
@@ -180,6 +198,11 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
     <main ref={root} class="title" aria-labelledby="title-name" data-flyout={open() ?? undefined}>
       <div class="title-scrim" aria-hidden="true" />
       <div ref={col} class="title-col" inert={props.state.titleSettingsOpen}>
+        <span class="title-motes" aria-hidden="true">
+          <For each={MOTES}>
+            {(m) => <i style={{ '--x': `${m.x}px`, '--dx': `${m.dx}px`, '--s': `${m.s}px`, '--a': m.a, 'animation-duration': `${m.d}s`, 'animation-delay': `${-m.t}s` }} />}
+          </For>
+        </span>
         <EmberLogo class="title-logo" />
         <h1 id="title-name" class="title-name">
           {t('title.name')}
@@ -230,7 +253,7 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
               </ul>
               <p class="sr-only">{touch() ? t('title.controls.touch.sr') : t('title.controls.kbd.sr')}</p>
               <div class="title-flyout-footer">
-                <button type="button" class="title-prompt title-flyout-play" aria-busy={pending() ? 'true' : undefined} onClick={startFromPanel}>
+                <button ref={panelPlay} type="button" class="title-prompt title-flyout-play" aria-busy={pending() ? 'true' : undefined} onClick={startFromPanel}>
                   <span class="title-prompt-label">{touch() ? t('title.prompt.touch') : t('title.prompt.kbd')}</span>
                   <span class="sr-only">{t('title.howTo.play.sr')}</span>
                 </button>
