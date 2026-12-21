@@ -38,6 +38,20 @@ A milestone isn't done until:
 - **Still write E2E specs** for [E2E] criteria (the test definition of done below). They're run in the next owner-requested or pre-push pass, and the milestone README marks them "pending E2E run".
 - **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
 
+## Code architecture is a deliverable (owner rule, 2026-12-20)
+
+> *"Remember that the architecture of the code is equally important."*
+
+Code structure is held to the same bar as the game and the docs:
+- **Every milestone's `architecture.md`** has a "Code architecture" section: modules, seams, data shapes, dependency direction, and the refactor-first steps.
+- **Engineers** report how their structure follows it, with line counts of the hub files before and after.
+- **Code review** checks it as a gate, alongside bugs:
+  - **Extensibility:** kind- or species-specific logic lives in rules tables, not scattered branches.
+  - **Hub files stay thin:** `world.ts` orchestrates and owns no rules.
+  - **Purity:** `src/sim` stays pure and deterministic.
+  - **Types carry the model:** no type escapes.
+- **Structural debt found in review is fixed in the milestone,** not deferred, unless the owner agrees otherwise.
+
 ## Definition of done (tests), from M3.5
 
 Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per milestone?" Until then they didn't, and the per-milestone Playwright scripts only took screenshots.
