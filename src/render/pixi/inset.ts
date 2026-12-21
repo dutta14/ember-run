@@ -1,6 +1,5 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { FIRE_FX, INSET, RENDER } from '../../config';
-import { t, type TextKey } from '../../copy';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
 import { ActorsView } from './actorsView';
@@ -8,6 +7,7 @@ import { Camera } from './camera';
 import { FireView } from './fireView';
 import { insetCandidates, insetRect, pickInsetRefuge, type InsetCandidate, type InsetRect } from '../shared/framing';
 import { FIXED, type Atmosphere } from '../shared/palette';
+import { insetLabel } from '../shared/refugeLabel';
 import type { Textures } from './textures';
 import { TerrainView, type ViewFlags } from './terrainView';
 
@@ -74,7 +74,7 @@ export class RefugeInset {
 
   onResolved(id: number, world: World, banked: boolean): void {
     this.resolvedAt.set(id, world.time);
-    const def = world.refuges[id]?.def;
+    const def = world.refuges.get(id)?.def;
     if (banked) this.actors.refugeBanked(id, def);
     else this.actors.refugeFailed(id);
   }
@@ -84,11 +84,11 @@ export class RefugeInset {
     return this.view.visible ? this.shownId : -1;
   }
 
-  update(world: World, main: Camera, atm: Atmosphere, touch: boolean, alpha: number, dt: number, flags: ViewFlags, active: boolean): void {
+  update(world: World, main: Camera, atm: Atmosphere, touch: boolean, alpha: number, dt: number, flags: ViewFlags, active: boolean, windVis: number): void {
     // Keep actor state (last positions, hop-ins) in step even while hidden.
     this.actors.beginFrame(dt);
     const cands = this.candidates;
-    if (active) insetCandidates(world.refuges, this.resolvedAt, world.time, cands);
+    if (active) insetCandidates(world.refuges.all(), this.resolvedAt, world.time, cands);
     else cands.length = 0;
     const want = active ? pickInsetRefuge(cands, main.left, main.right) : null;
     const rect = insetRect(main.w, main.h, main.uiScale, touch, main.anchorPx, this.rect);
@@ -96,7 +96,7 @@ export class RefugeInset {
     if (target === 1 && want !== null) this.shownId = want;
     const fade = flags.reducedMotion ? 0.12 : INSET.FADE_S;
     this.alpha = target ? Math.min(1, this.alpha + dt / fade) : Math.max(0, this.alpha - dt / fade);
-    const ref = this.shownId >= 0 ? world.refuges[this.shownId] : undefined;
+    const ref = this.shownId >= 0 ? world.refuges.get(this.shownId) : undefined;
     if (this.alpha <= 0 || !ref || !rect.visible) {
       this.view.visible = false;
       return;
@@ -106,7 +106,7 @@ export class RefugeInset {
     this.view.x = rect.x;
     this.view.y = rect.y;
     this.layout(rect, main);
-    this.drawContent(world, ref, atm, alpha, dt, flags);
+    this.drawContent(world, ref, atm, alpha, dt, flags, windVis);
     this.drawLabel(ref, main.uiScale);
   }
 
@@ -124,7 +124,7 @@ export class RefugeInset {
       .stroke({ width: 1.5, color: FIXED.plateInk, alpha: 0.85 });
   }
 
-  private drawContent(world: World, ref: Refuge, atm: Atmosphere, alpha: number, dt: number, flags: ViewFlags): void {
+  private drawContent(world: World, ref: Refuge, atm: Atmosphere, alpha: number, dt: number, flags: ViewFlags, windVis: number): void {
     const d = ref.def;
     const rect = this.rect;
     const x0 = d.x0 - INSET.VIEW_BEHIND;
@@ -141,19 +141,17 @@ export class RefugeInset {
     this.sky.width = rect.w;
     this.sky.height = rect.h;
     this.haze.clear().rect(0, 0, rect.w, rect.h).fill({ color: atm.haze, alpha: atm.hazeBackAlpha });
-    const wind = world.director.wind;
-    this.terrain.draw(cam, terrain, world.fire, atm, world.time, wind, flags);
-    this.fire.update(cam, world.fire, terrain, wind, 1, dt, flags);
-    this.actors.drawRefuges(cam, world.refuges, terrain, atm.water, flags, false);
-    this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, 0, dt, flags);
+    // M4 A10: the effective wind for the fire, the shared anticipation-led wind for sway (as the main view).
+    this.terrain.draw(cam, terrain, world.refuges, world.fire, atm, world.time, windVis, flags);
+    this.fire.update(cam, world.fire, terrain, world.wind, 1, dt, flags);
+    this.actors.drawRefuges(cam, world.refuges.all(), terrain, atm.water, flags, false);
+    this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, 0, dt, flags, world.fox.x);
     this.actors.drawFx(cam, dt, flags);
   }
 
   private drawLabel(ref: Refuge, uiScale: number): void {
     const danger = refugeDanger(ref);
-    const key: TextKey =
-      ref.state === 'banked' ? 'inset.banked' : ref.state === 'failed' ? 'inset.failed' : danger >= 0.6 ? 'inset.danger' : 'inset.sheltering';
-    const text = t(key, { n: ref.def.id + 1, count: ref.count });
+    const text = insetLabel(ref, danger);
     const u = Math.min(1, Math.max(0.75, uiScale));
     if (text !== this.labelKey) {
       this.labelKey = text;

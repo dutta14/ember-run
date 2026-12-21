@@ -2,12 +2,16 @@ import { FOLLOWER, SIM } from '../config';
 import type { FireGrid } from './fire';
 import type { FoxState } from './fox';
 import type { Terrain } from './terrain';
+import { canJoin, perSpecies, scoreWeight, SPECIES, SPECIES_ORDER, type Species, type SpeciesRules } from './species';
+import type { FollowerSummary, RabbitState } from './model';
 import type { GameEvent } from './types';
 
-export type RabbitState = 'idle' | 'following' | 'committed' | 'sheltered' | 'banked' | 'escaping' | 'scattered' | 'fled';
+export type { FollowerSummary, RabbitState };
 
+/** One follower of any species (the name predates M4 and is kept to avoid churn). */
 export interface Rabbit {
   id: number;
+  kind: Species;
   x: number;
   y: number;
   prevX: number;
@@ -27,7 +31,11 @@ export interface FollowerState {
   rabbits: Rabbit[];
   /** Ids of rabbits in the line, front first. */
   line: number[];
-  spawned: number;
+  /** Ids of animals riding on the fox (A3), in pickup order. */
+  carried: number[];
+  /** Terrain spawn-list entries consumed, per species. */
+  spawned: Record<Species, number>;
+  nextId: number;
   crumbX: Float32Array;
   crumbY: Float32Array;
   crumbHead: number;
@@ -41,7 +49,9 @@ export function createFollowers(): FollowerState {
   return {
     rabbits: [],
     line: [],
-    spawned: 0,
+    carried: [],
+    spawned: perSpecies(0),
+    nextId: 1,
     crumbX: new Float32Array(CRUMB_CAP),
     crumbY: new Float32Array(CRUMB_CAP),
     crumbHead: 0,
@@ -74,47 +84,80 @@ export function followingCount(f: FollowerState): number {
   return f.line.length;
 }
 
-/** Spawn idle rabbits for terrain spawn points within reach ahead of the fox. */
+/** Add an idle animal (spawn lists and the owlet scheduler). */
+export function addAnimal(f: FollowerState, kind: Species, x: number, y: number, time: number): Rabbit {
+  const a: Rabbit = {
+    id: f.nextId++,
+    kind,
+    x,
+    y,
+    prevX: x,
+    prevY: y,
+    vx: 0,
+    state: 'idle',
+    delaySteps: 0,
+    refugeId: -1,
+    scareT: 0,
+    lineFullNotified: false,
+    stateT: time,
+  };
+  f.rabbits.push(a);
+  return a;
+}
+
+/** Spawn idle animals for terrain spawn points within reach ahead of the fox. */
 export function spawnRabbits(f: FollowerState, terrain: Terrain, foxX: number, time: number): void {
-  while (f.spawned < terrain.rabbitSpawns.length) {
-    const x = terrain.rabbitSpawns[f.spawned];
-    if (x === undefined || x > foxX + SPAWN_AHEAD) break;
-    const y = terrain.heightAt(x);
-    f.rabbits.push({
-      id: f.spawned + 1,
-      x,
-      y,
-      prevX: x,
-      prevY: y,
-      vx: 0,
-      state: 'idle',
-      delaySteps: 0,
-      refugeId: -1,
-      scareT: 0,
-      lineFullNotified: false,
-      stateT: time,
-    });
-    f.spawned++;
+  for (const kind of SPECIES_ORDER) {
+    const rules: SpeciesRules = SPECIES[kind];
+    const list = rules.spawns ? rules.spawns(terrain) : null;
+    if (!list) continue;
+    while (f.spawned[kind] < list.length) {
+      const x = list[f.spawned[kind]];
+      if (x === undefined || x > foxX + SPAWN_AHEAD) break;
+      addAnimal(f, kind, x, terrain.heightAt(x), time);
+      f.spawned[kind]++;
+    }
   }
 }
 
+/** Anything to shelter: the line or the fox's back (AC 11). */
+export function hasAnimals(f: FollowerState): boolean {
+  return f.line.length > 0 || f.carried.length > 0;
+}
+
+/** A3: carried animals dismount into the refuge the line commits to (no capacity needed). */
+export function dismountCarried(f: FollowerState, refugeId: number, time: number): number {
+  const n = f.carried.length;
+  for (const id of f.carried) {
+    const r = rabbitById(f, id);
+    if (!r) continue;
+    r.state = 'committed';
+    r.refugeId = refugeId;
+    r.delaySteps = 0;
+    r.stateT = time;
+  }
+  f.carried.length = 0;
+  return n;
+}
+
 /** Commit every rabbit in the line to a refuge. Returns how many were committed. */
-export function commitLine(f: FollowerState, refugeId: number, time: number): number {
-  const n = f.line.length;
-  for (const id of f.line) {
+export function commitLine(f: FollowerState, refugeId: number, time: number, max = Infinity): number {
+  // M4 A5: a refuge with a capacity takes the front `max`; the rest keep following.
+  const n = Math.min(f.line.length, max);
+  for (const id of f.line.slice(0, n)) {
     const r = rabbitById(f, id);
     if (!r) continue;
     r.state = 'committed';
     r.refugeId = refugeId;
     r.stateT = time;
   }
-  f.line.length = 0;
+  f.line.splice(0, n);
   return n;
 }
 
 function inDanger(r: Rabbit, fire: FireGrid, wind: number): boolean {
   return (
-    fire.intensityAt(r.x) > FOLLOWER.SCARE_INTENSITY ||
+    fire.intensityAt(r.x) > SPECIES[r.kind].scareIntensity ||
     fire.exposureAt(r.x, FOLLOWER.SCARE_RADIUS, wind) > FOLLOWER.SCARE_EXPOSURE
   );
 }
@@ -146,25 +189,21 @@ export function stepFollowers(
   for (const r of f.rabbits) {
     r.prevX = r.x;
     r.prevY = r.y;
+    const rules: SpeciesRules = SPECIES[r.kind];
     if (r.state === 'idle') {
-      if (inDanger(r, fire, wind)) {
+      if (rules.idleThreat === 'flee' && inDanger(r, fire, wind)) {
         r.state = 'fled';
         r.stateT = time;
         events.push({ type: 'idleFled', id: r.id });
         continue;
       }
-      if (Math.abs(r.x - fox.x) <= FOLLOWER.RECRUIT_RADIUS && Math.abs(r.y - fox.y) <= 2) {
-        if (f.line.length < FOLLOWER.MAX_LINE) {
-          r.state = 'following';
-          r.stateT = time;
-          r.delaySteps = delayStepsForSlot(f.line.length);
-          f.line.push(r.id);
-          events.push({ type: 'followerJoined', id: r.id });
-        } else if (!r.lineFullNotified) {
-          r.lineFullNotified = true;
-          events.push({ type: 'lineFull', id: r.id });
-        }
-      }
+      if (Math.abs(r.x - fox.x) <= FOLLOWER.RECRUIT_RADIUS && Math.abs(r.y - fox.y) <= 2) recruit(f, r, rules, time, events);
+      continue;
+    }
+    if (r.state === 'carried') {
+      r.x = fox.x;
+      r.y = fox.y;
+      r.vx = fox.vx;
       continue;
     }
     if (r.state !== 'following' && r.state !== 'committed') continue;
@@ -194,13 +233,59 @@ export function stepFollowers(
 
     if (inDanger(r, fire, wind)) r.scareT += dt;
     else r.scareT = Math.max(0, r.scareT - dt);
-    if (r.scareT > FOLLOWER.SCARE_TIME) {
+    if (r.scareT > rules.scareTime) {
       if (r.state === 'following') f.line.splice(f.line.indexOf(r.id), 1);
       r.state = 'scattered';
       r.stateT = time;
-      events.push({ type: 'followerScattered', id: r.id });
+      events.push({ type: 'followerScattered', id: r.id, species: r.kind });
     }
   }
+}
+
+function recruit(f: FollowerState, r: Rabbit, rules: SpeciesRules, time: number, events: GameEvent[]): void {
+  const verdict = canJoin(f, r.kind);
+  if (verdict !== 'ok') {
+    if (!r.lineFullNotified) {
+      r.lineFullNotified = true;
+      events.push({ type: 'lineFull', id: r.id, species: r.kind, cap: verdict === 'lineFull' ? 'line' : 'species' });
+    }
+    return;
+  }
+  r.stateT = time;
+  if (rules.carried) {
+    r.state = 'carried';
+    f.carried.push(r.id);
+    events.push({ type: 'followerCarried', id: r.id, species: r.kind });
+    return;
+  }
+  r.state = 'following';
+  r.delaySteps = delayStepsForSlot(f.line.length);
+  f.line.push(r.id);
+  events.push({ type: 'followerJoined', id: r.id, species: r.kind });
+}
+
+/** A4: rabbit-equivalent score weight of everything sheltering in a refuge (call before resolving). */
+export function shelteredWeight(f: FollowerState, refugeId: number): number {
+  const kinds: Species[] = [];
+  for (const r of f.rabbits) if (r.state === 'sheltered' && r.refugeId === refugeId) kinds.push(r.kind);
+  return scoreWeight(kinds);
+}
+
+/** Read-only counts for the snapshot/HUD/hints. */
+export function summarize(f: FollowerState, foxX: number): FollowerSummary {
+  const line = perSpecies(0);
+  const carried = perSpecies(0);
+  const nearestIdle = perSpecies<number | null>(null);
+  for (const r of f.rabbits) {
+    if (r.state === 'following') line[r.kind]++;
+    else if (r.state === 'carried') carried[r.kind]++;
+    else if (r.state === 'idle') {
+      const d = r.x - foxX;
+      const cur = nearestIdle[r.kind];
+      if (cur === null || Math.abs(d) < Math.abs(cur)) nearestIdle[r.kind] = d;
+    }
+  }
+  return { line, carried, nearestIdle };
 }
 
 /** Resolve every rabbit sheltering in a refuge to `banked` or `scattered`. */

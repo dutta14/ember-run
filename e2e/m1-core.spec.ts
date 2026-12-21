@@ -160,7 +160,7 @@ test.describe('M1 core loop', () => {
 
     await walkIntoFire(page);
     const done = page.locator('.runover .obj-item[data-done="true"]');
-    await expect(done.filter({ hasText: 'Save 3 rabbits in one run' })).toBeVisible();
+    await expect(done.filter({ hasText: 'Save 3 animals in one run' })).toBeVisible();
     await expect(done.filter({ hasText: 'Save rabbits using a backburn' })).toBeVisible();
     await expect(page.locator('.runover .obj-item[data-new="true"]')).toHaveCount(2);
   });

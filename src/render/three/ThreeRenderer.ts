@@ -1,3 +1,4 @@
+import type { RefugeLookup } from '../../sim/refugeRegistry';
 import { Color, DirectionalLight, type Object3D, HemisphereLight, NeutralToneMapping, PointLight, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
 import { ART, FEEL, FIRE_FX, FRAMING, INSET, QUALITY, RENDER, RENDER3D } from '../../config';
 import type { FeelCue } from '../../game/feel';
@@ -8,6 +9,7 @@ import type { RendererOptions } from '../createRenderer';
 import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, type ContentWindow, type InsetCandidate, type InsetRect } from '../shared/framing';
 import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
 import { TierManager } from '../shared/tierManager';
+import { applyWeather, createWeatherVisual } from '../shared/weather';
 import { createFoxPose, foxPose, nearness3d } from '../shared/view3d';
 import type { GameRenderer, QualitySetting, QualityTier, RenderFlags, RendererCallbacks, RendererDebugInfo, RenderMode } from '../types';
 import { ActorsView, type ActorInput } from './actors';
@@ -21,7 +23,7 @@ import { JuiceView } from './juice';
 import { createFogUniforms, type FogUniforms } from './materials';
 import { Overlay } from './overlay';
 import { Post } from './post';
-import { RefugeView } from './refuge';
+import { RefugeLayer } from './refuge';
 import { Ridges, type RidgeLight } from './ridges';
 import { CameraRig } from './rig';
 import { SkyQuads } from './sky';
@@ -49,6 +51,8 @@ const SUN_DIR = new Vector3(0.55, 0.42, 0.72).normalize();
  */
 const HEMI_CAL = Math.PI * 0.62;
 const SUN_CAL = 0.42;
+const NO_REFUGES: RefugeLookup = { get: () => undefined };
+const SMOKE_FOG = new Color();
 
 const l3 = (a: number, b: number, c: number, n: number): number => (n <= 0.5 ? a + (b - a) * (n / 0.5) : b + (c - b) * ((n - 0.5) / 0.5));
 
@@ -81,7 +85,7 @@ export class ThreeRenderer implements GameRenderer {
   private raySmoke = 0;
   private readonly rayCol = new Color();
   private readonly actors: ActorsView;
-  private readonly refuge: RefugeView;
+  private readonly refuge: RefugeLayer;
   private readonly overlay: Overlay;
   private readonly juice: JuiceView;
   private readonly post: Post;
@@ -97,7 +101,7 @@ export class ThreeRenderer implements GameRenderer {
   private readonly pose = createFoxPose();
   private readonly input: ActorInput;
   private readonly titleRabbit: Rabbit[] = [
-    { id: 9999, x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
+    { id: 9999, kind: 'rabbit', x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
   ];
   private readonly resolvedAt = new Map<number, number>();
   private readonly cands: InsetCandidate[] = [];
@@ -136,6 +140,9 @@ export class ThreeRenderer implements GameRenderer {
   /** §4.1b: Firebreak label (once per run). */
   private fbX = 0;
   private fbT0 = -1;
+  /** M4: the meadow whose one-time "Burnt ground" label is showing (-1 none). */
+  private meadowId = -1;
+  private meadowT0 = -1;
   private fbShown = false;
   private world: World | null = null;
   private clock = 0;
@@ -198,6 +205,7 @@ export class ThreeRenderer implements GameRenderer {
       viewL: 0,
       viewR: 1,
       wind: 1,
+      weather: createWeatherVisual(),
       frontX: null,
       camY: 0,
       camX: 0,
@@ -226,7 +234,7 @@ export class ThreeRenderer implements GameRenderer {
     // ── M3.7 B: world detail ──
     this.props = new PropsView(this.fog);
     this.actors = new ActorsView(this.fog, this.time);
-    this.refuge = new RefugeView(this.fog, this.time);
+    this.refuge = new RefugeLayer(this.fog, this.time);
     this.juice = new JuiceView(this.fog, this.time);
     this.trees.onCrownFlare = (x) => {
       if (this.lastMode === 'play' && Math.abs(x - this.pose.x) < 20) this.rig.addTrauma(0.5);
@@ -388,6 +396,8 @@ export class ThreeRenderer implements GameRenderer {
     this.speed = 0;
     this.nearT0 = -99;
     this.fbT0 = -1;
+    this.meadowId = -1;
+    this.meadowT0 = -1;
     this.fbShown = false;
     this.actors.reset();
     this.refuge.reset();
@@ -428,12 +438,19 @@ export class ThreeRenderer implements GameRenderer {
         this.refuge.banked(e.refugeId);
         this.resolvedAt.set(e.refugeId, world.time);
         break;
+      case 'refugeEntered':
+        this.refuge.entered(e.refugeId);
+        break;
+      case 'meadowQualified':
+        this.meadowId = e.refugeId;
+        this.meadowT0 = this.clock;
+        break;
       case 'refugeFailed':
         this.refuge.failed(e.refugeId);
         this.resolvedAt.set(e.refugeId, world.time);
         break;
       case 'sheltered': {
-        const d = world.refuges[e.refugeId]?.def;
+        const d = world.refuges.get(e.refugeId)?.def;
         if (d && e.n === 1) {
           this.focusX = (d.x0 + d.x1 + 1) / 2;
           this.focusUntil = this.clock + FRAMING.SHELTER_HOLD_S;
@@ -487,7 +504,7 @@ export class ThreeRenderer implements GameRenderer {
         this.juice.followerPop(c.x, t.heightAt(c.x));
         break;
       case 'refugeBanked': {
-        const d = world.refuges[c.refugeId]?.def;
+        const d = world.refuges.get(c.refugeId)?.def;
         if (d) this.juice.bankedBurst((d.x0 + d.x1 + 1) / 2, d.waterY, d.x1 - d.x0 + 1);
         break;
       }
@@ -515,7 +532,7 @@ export class ThreeRenderer implements GameRenderer {
         this.spotUntil = this.clock + FRAMING.SPOT_HOLD_S * 1.5;
         break;
       case 'rabbitsEscaping': {
-        const d = world.refuges[c.refugeId]?.def;
+        const d = world.refuges.get(c.refugeId)?.def;
         if (d) {
           this.focusX = (d.x0 + d.x1 + 1) / 2;
           this.focusUntil = this.clock + 3.5;
@@ -632,7 +649,10 @@ export class ThreeRenderer implements GameRenderer {
     f.dt = animDt;
     f.alpha = alpha;
     f.n = n;
-    f.wind = title ? 1 : world.director.wind;
+    f.wind = title ? 1 : world.wind;
+    if (title) Object.assign(f.weather, createWeatherVisual());
+    else applyWeather(f.weather, world.weather, world.director.wind, world.smoke.veil, animDt, this.flags.reducedFlash);
+    this.fog.uFoxX.value = pose.x;
     f.frontX = frontX;
     f.camX = rig.camX;
     f.camY = rig.camY;
@@ -644,7 +664,7 @@ export class ThreeRenderer implements GameRenderer {
 
     // ── inset pick (needs the main view range) ──
     const active = !title && !world.over;
-    if (active) insetCandidates(world.refuges, this.resolvedAt, world.time, this.cands);
+    if (active) insetCandidates(world.refuges.all(), this.resolvedAt, world.time, this.cands);
     else this.cands.length = 0;
     // Main content window first: the inset only picks refuges that fit in the column budget beside it.
     const half = halfWidthAt(f, -70);
@@ -657,7 +677,7 @@ export class ThreeRenderer implements GameRenderer {
     if (target === 1 && want !== null) this.insetId = want;
     const fade = rm ? 0.12 : INSET.FADE_S;
     this.insetA = target ? Math.min(1, this.insetA + dt / fade) : Math.max(0, this.insetA - dt / fade);
-    let insetRef = this.insetId >= 0 && this.insetA > 0 && rect.visible ? (world.refuges[this.insetId] ?? null) : null;
+    let insetRef = this.insetId >= 0 && this.insetA > 0 && rect.visible ? (world.refuges.get(this.insetId) ?? null) : null;
 
     // ── content window ──
     const win = contentWindow(this.room.c0, this.room.c1, insetRef ? insetRef.def : null, GRID_COLS, this.win);
@@ -695,11 +715,11 @@ export class ThreeRenderer implements GameRenderer {
     if (title) {
       const r = this.titleRabbit[0];
       if (r) r.y = r.prevY = terrain.heightAt(TITLE_RABBIT_X);
-      this.actors.update(f, this.input, this.titleRabbit, [], []);
+      this.actors.update(f, this.input, this.titleRabbit, NO_REFUGES, []);
       this.refuge.update(f, [], rig.left, rig.right);
     } else {
       this.actors.update(f, this.input, world.followers.rabbits, world.refuges, world.embers.drifts);
-      this.refuge.update(f, world.refuges, rig.left, rig.right);
+      this.refuge.update(f, world.refuges.all(), rig.left, rig.right);
     }
 
     // Screen-space overlay: low smoke, vignette, off-screen front glow.
@@ -776,6 +796,7 @@ export class ThreeRenderer implements GameRenderer {
       }
     }
     this.overlay.firebreak(this.v.x, this.v.y, fbA, rig.uiScale);
+    this.overlay.meadowLabel(this.v.x, this.v.y, this.meadowLabelAlpha(world, title, rm), rig.uiScale);
 
     this.drawCalls = gl.info.render.calls;
     this.triangles = gl.info.render.triangles;
@@ -903,6 +924,11 @@ export class ThreeRenderer implements GameRenderer {
     fog.uFogMax.value = l3(F.max[0], F.max[1], F.max[2], n);
     fog.uFogH0.value = l3(F.h0[0], F.h0[1], F.h0[2], n);
     fog.uFogColor.value.setHex(lerp3(F.color[0], F.color[1], F.color[2], n));
+    // M4 A11 smoke veil (design spec §6): denser, smoke-tinted fog ahead of the fox. Main view only.
+    const s = main ? this.frame.weather.smoke : 0;
+    fog.uSmoke.value = s;
+    fog.uFogK.value += 0.012 * s;
+    if (s > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(ART.SMOKE.top[1]), 0.55 * s);
     this.sky.top.setHex(lerp3(S.top[0], S.top[1], S.top[2], n));
     this.sky.mid.setHex(lerp3(S.mid[0], S.mid[1], S.mid[2], n));
     this.sky.horizon.setHex(lerp3(S.horizon[0], S.horizon[1], S.horizon[2], n));
@@ -915,7 +941,7 @@ export class ThreeRenderer implements GameRenderer {
     su.uHaloA.value = l3(S.haloA[0], S.haloA[1], S.haloA[2], n);
     su.uCloudA.value = l3(S.cloudA[0], S.cloudA[1], S.cloudA[2], n);
     su.uClouds.value = this.frame.art.clouds;
-    const drift = this.flags.reducedMotion ? 0 : this.clock * 0.004 * Math.sign(this.frame.wind || 1);
+    const drift = this.flags.reducedMotion ? 0 : this.clock * 0.004 * Math.sign(this.frame.weather.windVis || 1);
     su.uCloudX.value = ((this.frame.camX * 0.0005 + drift) % 64 + 64) % 64;
     this.sky.haze.setHex(a.haze);
     this.sky.edge.setHex(FIXED.frontGlow);
@@ -945,7 +971,7 @@ export class ThreeRenderer implements GameRenderer {
     const art = this.frame.art;
     const rm = this.flags.reducedMotion;
     u.uTime.value = this.clock;
-    u.uWind.value = this.frame.wind;
+    u.uWind.value = this.frame.weather.windVis;
     u.uNear.value = this.frame.n;
     u.uBark.value = art.bark;
     u.uTrans.value = art.translucency > 0 ? 1 : 0;
@@ -1002,6 +1028,19 @@ export class ThreeRenderer implements GameRenderer {
       fireLeadX: this.fire.front.leadX,
       frameMs: this.lastFrameMs,
     };
+  }
+
+  /** Fade the meadow label like the firebreak one (in 0.4 s, hold, out 1 s), projecting it into `this.v`. */
+  private meadowLabelAlpha(world: World, title: boolean, rm: boolean): number {
+    const ref = this.meadowId >= 0 ? world.refuges.get(this.meadowId) : undefined;
+    if (title || !ref || this.meadowT0 < 0) return 0;
+    const age = this.clock - this.meadowT0;
+    const a = age < 0.4 ? age / 0.4 : age < 7 ? 1 : Math.max(0, 1 - (age - 7) / 1);
+    if (a <= 0) return 0;
+    const d = ref.def;
+    const lift = rm ? 0 : 0.15 * Math.min(1, age / 0.4);
+    this.project((d.x0 + d.x1) / 2, d.waterY + 2.4 + lift, 0);
+    return this.v.z > 1 || this.v.x < -40 || this.v.x > this.w + 40 ? 0 : a;
   }
 
   destroy(): void {

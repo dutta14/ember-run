@@ -5,6 +5,8 @@ import { FIXED, lerp3 } from '../shared/palette';
 import { Batch } from './batch';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
+import { RefugeGround } from './refugeGround';
+import { viewOf, type RefugeFx } from './refugeKinds';
 
 const POOL = 6;
 const COL_H = 9;
@@ -15,6 +17,7 @@ const C_COOL = new Color(FIXED.coolRing);
 const C_FAILED = new Color(FIXED.failedRing);
 const C_SWEEP = new Color(FIXED.sweep);
 const C_SPARK = new Color(0xdff6f8);
+const NEVER = -99;
 const C_GLINT = new Color(0xffc27a);
 
 const COL_VERT = /* glsl */ `
@@ -54,19 +57,23 @@ interface Column {
 }
 
 /**
- * Refuges in 3D: a cool volumetric light column on every stream ahead, a danger ring
+ * Refuges in 3D: a cool volumetric light column on every refuge ahead, a danger ring
  * that warms with exposure (plus the fail-sweep arc), the banked payoff (column flare,
- * water bloom, rising motes, protected glints) and the failed grey-out.
+ * rising motes, protected glints) and the failed grey-out. These are kind-agnostic; each
+ * kind's own dressing (sparkles, heat shimmer, dashed outline) comes from `REFUGE_VIEWS` (`viewOf`).
  */
-export class RefugeView {
+export class RefugeLayer {
   readonly group = new Group();
   readonly rings: Batch;
   readonly glows: Batch;
+  private readonly ground: RefugeGround;
   private readonly geo = new CylinderGeometry(1, 1, 1, 16, 1, true);
   private readonly cols: Column[] = [];
   private readonly bankedAt = new Map<number, number>();
   private readonly failedAt = new Map<number, number>();
   private readonly danger = new Map<number, number>();
+  private readonly enteredAt = new Map<number, number>();
+  private readonly seenAt = new Map<number, number>();
   private readonly c = new Color();
   private time = 0;
 
@@ -92,13 +99,17 @@ export class RefugeView {
     }
     this.rings = new Batch({ cap: 40, facing: 'flat', shape: 'ring', additive: true, fog, time, renderOrder: 26 });
     this.glows = new Batch({ cap: 120, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 27 });
-    this.group.add(this.rings.mesh, this.glows.mesh);
+    this.ground = new RefugeGround(fog);
+    this.group.add(this.rings.mesh, this.glows.mesh, this.ground.group);
   }
 
   reset(): void {
     this.bankedAt.clear();
     this.failedAt.clear();
     this.danger.clear();
+    this.enteredAt.clear();
+    this.seenAt.clear();
+    this.ground.reset();
   }
 
   banked(id: number): void {
@@ -109,13 +120,18 @@ export class RefugeView {
     this.failedAt.set(id, this.time);
   }
 
+  /** The fox landed on refuge `id` (`refugeEntered`): rock dust and the like. */
+  entered(id: number): void {
+    this.enteredAt.set(id, this.time);
+  }
+
   /** Seconds since refuge `id` banked / failed (large when it hasn't). */
   bankAge(id: number): number {
-    return this.time - (this.bankedAt.get(id) ?? -99);
+    return this.time - (this.bankedAt.get(id) ?? NEVER);
   }
 
   failAge(id: number): number {
-    return this.time - (this.failedAt.get(id) ?? -99);
+    return this.time - (this.failedAt.get(id) ?? NEVER);
   }
 
   /** Eased refuge danger (τ 0.3 s) shared with the markers and the inset frame. */
@@ -126,10 +142,16 @@ export class RefugeView {
   update(f: Frame, refuges: readonly Refuge[], left: number, right: number): void {
     this.time = f.time;
     const fl = f.flags;
+    const fx: RefugeFx = { glows: this.glows, rings: this.rings, time: f.time, simTime: f.world.time, flags: fl };
     this.rings.begin();
     this.glows.begin();
     let ci = 0;
     const kd = 1 - Math.exp(-f.dt / 0.3);
+    this.ground.update(
+      refuges.map((r) => r.def),
+      left,
+      right,
+    );
     for (const r of refuges) {
       const d = r.def;
       const id = d.id;
@@ -140,8 +162,13 @@ export class RefugeView {
       const midX = (d.x0 + d.x1) / 2;
       const half = (d.x1 - d.x0) / 2;
       const wy = d.waterY;
-      const bankAge = this.time - (this.bankedAt.get(id) ?? -99);
-      const failAge = this.time - (this.failedAt.get(id) ?? -99);
+      const bankAge = this.time - (this.bankedAt.get(id) ?? NEVER);
+      const failAge = this.time - (this.failedAt.get(id) ?? NEVER);
+      let seen = this.seenAt.get(id);
+      if (seen === undefined) {
+        seen = this.time;
+        this.seenAt.set(id, seen);
+      }
 
       // Light column.
       let a = 0.22 + (fl.reducedFlash ? 0 : 0.03 * Math.sin(this.time * 2));
@@ -162,7 +189,8 @@ export class RefugeView {
         const k = Math.min(1, failAge / 0.6);
         a = 0.22 * (1 - k) * (1 - k);
       }
-      const col = this.cols[ci];
+      const view = viewOf(d);
+      const col = view.column ? this.cols[ci] : undefined;
       if (col && a > 0.005) {
         ci++;
         const m = col.mesh;
@@ -173,21 +201,19 @@ export class RefugeView {
         (m.material.uniforms.uScroll as { value: number }).value = fl.reducedMotion ? 0 : this.time * 0.3 * (6 / COL_H);
       }
 
-      // Water sparkles (idle/sheltering/banked).
-      if (!fl.reducedMotion && r.state !== 'failed') {
-        for (let k = 0; k < 3; k++) {
-          const tt = this.time + k * 0.4;
-          const cyc = Math.floor(tt / 1.2);
-          const ph = (tt % 1.2) / 1.2;
-          const sx = d.x0 + h01(cyc * 3 + k, id + 41) * (d.x1 - d.x0);
-          const sz = (h01(cyc * 5 + k, id + 7) - 0.5) * 2;
-          this.glows.pushC(sx, wy + 0.04, sz, 0.12, 0.12, C_SPARK, Math.sin(ph * Math.PI), 0, 2.5, 0, k);
-        }
-      }
+      view.draw(fx, r, d, {
+        danger: dz,
+        bankAge,
+        failAge,
+        enterAge: this.time - (this.enteredAt.get(id) ?? NEVER),
+        seenAge: this.time - seen,
+      });
 
       // Danger ring + fail sweep.
       const rx = half + 0.4;
-      if (r.state === 'sheltering') {
+      if (!view.ring) {
+        // The kind shows its own state (audit W2/W12).
+      } else if (r.state === 'sheltering') {
         const pulse = dz >= 0.7 && !fl.reducedFlash ? 0.03 * Math.sin(this.time * 1.5 * 2 * Math.PI) : 0;
         const w = 0.12 + 0.1 * dz + pulse;
         this.c.setHex(lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, dz));
@@ -205,14 +231,8 @@ export class RefugeView {
         this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_FAILED, 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
       }
 
-      // Banked payoff: water bloom ring, rising motes, protected glints.
+      // Banked payoff: rising motes, protected glints.
       if (r.state === 'banked') {
-        if (bankAge < 0.6) {
-          const k = bankAge / 0.6;
-          const ek = 1 - (1 - k) * (1 - k) * (1 - k);
-          const br = rx + (3 - rx) * ek;
-          this.rings.pushC(midX, wy + 0.04, 0, br * 2, br * 2 * 0.55, C_SPARK, (fl.reducedFlash ? 0.5 : 0.8) * (1 - k), 0, fl.reducedFlash ? 0.05 : 0.3, 1, 0);
-        }
         if (bankAge > 0.1 && bankAge < 1.5 && !fl.reducedMotion) {
           for (let k = 0; k < 24; k++) {
             const tt = (bankAge - 0.1 - h01(k, id) * 0.4) / 1.0;
@@ -240,6 +260,7 @@ export class RefugeView {
 
   dispose(): void {
     this.geo.dispose();
+    this.ground.dispose();
     for (const c of this.cols) c.mesh.material.dispose();
     this.rings.dispose();
     this.glows.dispose();

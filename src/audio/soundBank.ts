@@ -21,11 +21,16 @@ export type SoundId =
   | 'spotFire'
   | 'join'
   | 'lineFull'
+  | 'owletChirp'
+  | 'owletFull'
+  | 'swoop'
   | 'plop'
   | 'shelterChord'
   | 'banked'
   | 'failed'
   | 'scatter'
+  | 'stoneScrape'
+  | 'smoulderHiss'
   | 'heartbeat'
   | 'closeCall'
   | 'runOver'
@@ -305,6 +310,40 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       tone(v, 'triangle', D.A5, at + 0.2, 0.01, 0.5, -35, 0, 2500);
     },
   },
+  // M4 T1: an owlet's call (two falling peeps), the soft "full" peep, and a parent's wingbeats.
+  owletChirp: {
+    prio: 3,
+    max: 2,
+    bus: 'sfx',
+    build: (v, p, at) => {
+      const db = -30 + (p.db ?? 0);
+      // Audit S1: one ±40-cent pitch per call (both peeps move together), so repeats never sound looped.
+      const jitter = v.cents(40);
+      for (let k = 0; k < 2; k++) {
+        const t = at + k * 0.16;
+        const f = D.D6 * 1.5;
+        const o = tone(v, 'sine', f, t, 0.006, 0.08, db - k * 3, jitter + v.cents(5));
+        v.sweep(o.frequency, f, f * 0.78, t, 0.08);
+      }
+    },
+  },
+  owletFull: {
+    prio: 2,
+    max: 1,
+    bus: 'sfx',
+    build: (v, _p, at) => {
+      const o = tone(v, 'sine', D.D6, at, 0.006, 0.1, -36, v.cents(10));
+      v.sweep(o.frequency, D.D6, D.A5, at, 0.1);
+    },
+  },
+  swoop: {
+    prio: 3,
+    max: 1,
+    bus: 'sfx',
+    build: (v, _p, at) => {
+      for (let k = 0; k < 3; k++) rustle(v, at + k * 0.22, 500, 260, 0.18, -34 - k * 2);
+    },
+  },
   plop: {
     prio: 4,
     max: 4,
@@ -363,6 +402,31 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       rustle(v, at, 2400, 900, 0.35, -32 + (v.rng.next() * 4 - 2));
       footstep(v, 'grass', at + 0.1, -40);
       footstep(v, 'grass', at + 0.19, -40);
+    },
+  },
+  stoneScrape: {
+    prio: 3,
+    max: 2,
+    bus: 'sfx',
+    build: (v, p, at) => {
+      // M4 A6: paws on a rock slab: a dry, gritty scrape over a dull knock.
+      const db = p.db ?? 0;
+      const f = hit(v, 'brown', at, 'bandpass', v.vary(1800, 0.15), 2.5, 0.01, 0.22, -30 + db, 5000);
+      v.sweep(f.frequency, 1800, 900, at, 0.2);
+      tone(v, 'sine', 120, at, 0.002, 0.05, -34 + db);
+      for (let k = 0; k < 4; k++) hit(v, 'crackleSparse', at + 0.03 + 0.04 * k, 'highpass', 2500, 0.6, 0.002, 0.03, -38 + db);
+    },
+  },
+  smoulderHiss: {
+    prio: 2,
+    max: 1,
+    bus: 'sfx',
+    build: (v, p, at) => {
+      // M4 A8: a low, breathy hiss of warm ash with a few late ticks.
+      const db = p.db ?? 0;
+      const f = hit(v, 'pink', at, 'highpass', 3200, 0.7, 0.25, 1.1, -38 + db, 9000);
+      v.sweep(f.frequency, 3200, 2200, at, 1.1);
+      for (let k = 0; k < 5; k++) hit(v, 'crackleSparse', at + 0.2 + 0.18 * k, 'highpass', 900, 0.5, 0.002, 0.05, -40 + db);
     },
   },
   heartbeat: {

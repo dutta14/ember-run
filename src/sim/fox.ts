@@ -1,5 +1,7 @@
-import { FOX, LANDING, MOVE, SCORE, type MoveTuning } from '../config';
+import { FOX, LANDING, MOVE, SCORE, TERRAIN, type MoveTuning } from '../config';
 import type { FireGrid } from './fire';
+import { isSmoky } from './smoke';
+import type { FoxLoad } from './species';
 import type { Terrain } from './terrain';
 import type { GameEvent, Input } from './types';
 
@@ -79,9 +81,8 @@ export function slopeTargetSpeed(slope: number, tune: MoveTuning = MOVE): number
 /** Is the fox standing/wading in water (not leaping over it)? */
 export function foxInWater(fox: FoxState, terrain: Terrain): boolean {
   const col = Math.floor(fox.x);
-  if (!terrain.isWater(col)) return false;
-  const r = terrain.refugeAtCol(col);
-  return r !== null && fox.y <= r.waterY + FOX.WADE_TOLERANCE;
+  // A stream's bed is flat across its span, so its water surface is the bed plus WATER_DEPTH.
+  return terrain.isWater(col) && fox.y <= terrain.heightAt(col) + TERRAIN.WATER_DEPTH + FOX.WADE_TOLERANCE;
 }
 
 /** Movement, jump, dash, stamina. Pure physics, no fire. */
@@ -90,7 +91,18 @@ export function landingImpact(vx: number, vy: number, s: number): number {
   return Math.max(0, -(vy - s * vx)) / Math.sqrt(1 + s * s);
 }
 
-export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: number, events: GameEvent[], tune: MoveTuning = MOVE): void {
+/** Nothing carried (A3). */
+export const UNLADEN: Readonly<FoxLoad> = Object.freeze({ speed: 1, jump: 1 });
+
+export function moveFox(
+  fox: FoxState,
+  input: Input,
+  terrain: Terrain,
+  dt: number,
+  events: GameEvent[],
+  tune: MoveTuning = MOVE,
+  load: Readonly<FoxLoad> = UNLADEN,
+): void {
   fox.prevX = fox.x;
   fox.prevY = fox.y;
 
@@ -115,12 +127,12 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
     target = FOX.WALK_BACK;
     rate = fox.vx > 0 ? FOX.BRAKE : FOX.ACCEL;
   } else {
-    target = slopeTargetSpeed(slope, tune) + (push ? FOX.PUSH : 0);
+    target = (slopeTargetSpeed(slope, tune) + (push ? FOX.PUSH : 0)) * load.speed;
     rate = FOX.ACCEL;
   }
   if (fox.dashT > 0) {
     fox.dashT = Math.max(0, fox.dashT - dt);
-    if (!brake) target += tune.DASH_BOOST;
+    if (!brake) target += tune.DASH_BOOST * load.speed;
   }
   if (!fox.grounded) rate *= FOX.AIR_CONTROL;
   else if (!brake && fox.vx > target) rate = tune.COAST_DECEL;
@@ -132,7 +144,7 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
   fox.coyoteT = fox.grounded ? FOX.COYOTE : Math.max(0, fox.coyoteT - dt);
   fox.bufferT = input.jumpPressed ? FOX.JUMP_BUFFER : Math.max(0, fox.bufferT - dt);
   if (fox.bufferT > 0 && (fox.grounded || fox.coyoteT > 0)) {
-    fox.vy = FOX.JUMP_VY;
+    fox.vy = FOX.JUMP_VY * load.jump;
     fox.grounded = false;
     fox.coyoteT = 0;
     fox.bufferT = 0;
@@ -188,7 +200,8 @@ export function moveFox(fox: FoxState, input: Input, terrain: Terrain, dt: numbe
       fox.jumpHolding = false;
     }
   }
-  if (fox.vx > tune.MAX_SPEED) fox.vx = tune.MAX_SPEED;
+  const maxSpeed = tune.MAX_SPEED * load.speed;
+  if (fox.vx > maxSpeed) fox.vx = maxSpeed;
   else if (fox.vx < -tune.MAX_SPEED) fox.vx = -tune.MAX_SPEED;
 
   if (fox.vx < -0.5) fox.facing = -1;
@@ -217,7 +230,8 @@ function land(fox: FoxState, terrain: Terrain, tune: MoveTuning): void {
 }
 
 /** Heat, soak and stamina regen from the fire and water around the fox. */
-export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind: number, dt: number, events: GameEvent[]): void {
+/** `smoke` is the smoothed visibility smoke at the fox (sim/smoke.ts); it drives `smoky`. */
+export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind: number, dt: number, events: GameEvent[], smoke: number): void {
   const inWater = foxInWater(fox, terrain);
   if (inWater) {
     if (!fox.inWater) events.push({ type: 'soaked' });
@@ -235,7 +249,7 @@ export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind:
   if (exposure < FOX.COOL_EXPOSURE) fox.heat -= FOX.HEAT_COOL * dt;
   fox.heat = Math.min(1, Math.max(0, fox.heat));
 
-  fox.smoky = fire.exposureAt(fox.x, FOX.SMOKE_RADIUS, wind) > FOX.SMOKE_EXPOSURE;
+  fox.smoky = isSmoky(smoke);
   fox.stamina = Math.min(1, fox.stamina + FOX.STAMINA_REGEN * (fox.smoky ? FOX.SMOKE_REGEN_MULT : 1) * dt);
 
   if (fox.heat >= FOX.HEAT_WARN && fox.heatWarnArmed) {

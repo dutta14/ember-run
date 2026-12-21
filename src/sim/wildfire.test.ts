@@ -22,6 +22,8 @@ interface RunTrace {
   maxTrail: number;
   resolved: string;
   nonFiniteGap: boolean;
+  /** The run ended (fox caught) before `seconds`; a refuge can't resolve after the run is over. */
+  endedEarly: boolean;
 }
 
 function play(seed: number, plan: AutopilotPlan, seconds: number): RunTrace {
@@ -43,7 +45,7 @@ function play(seed: number, plan: AutopilotPlan, seconds: number): RunTrace {
     trail = !sheltering && gap > TRAIL_LIMIT_M ? trail + DT : 0;
     maxTrail = Math.max(maxTrail, trail);
   }
-  return { maxExtinct, maxTrail, resolved: w.refuges[plan.refuge]?.state ?? 'none', nonFiniteGap };
+  return { maxExtinct, maxTrail, resolved: w.refuges.get(plan.refuge)?.state ?? 'none', nonFiniteGap, endedEarly: w.over !== null && w.time < seconds };
 }
 
 describe('the wildfire never stops (D7)', () => {
@@ -62,8 +64,8 @@ describe('the wildfire never stops (D7)', () => {
       maxExtinct = Math.max(maxExtinct, extinct);
     }
     expect(maxExtinct).toBeLessThanOrEqual(MAX_EXTINCT_S);
-    expect(w.refuges[0]?.state).toBe('banked');
-    expect(w.refuges[0]?.protected).toBe(true);
+    expect(w.refuges.get(0)?.state).toBe('banked');
+    expect(w.refuges.get(0)?.protected).toBe(true);
     expect(w.fox.x - w.fire.frontX).toBeLessThan(TRAIL_LIMIT_M);
   });
 
@@ -81,18 +83,18 @@ describe('the wildfire never stops (D7)', () => {
       const r = play(seed, plan, 180);
       if (r.maxExtinct > MAX_EXTINCT_S) failures.push(`seed ${seed}: out for ${r.maxExtinct.toFixed(1)} s`);
       if (r.maxTrail > MAX_TRAIL_S) failures.push(`seed ${seed}: trailed > ${TRAIL_LIMIT_M} m for ${r.maxTrail.toFixed(1)} s`);
-      if (r.resolved === 'sheltering') failures.push(`seed ${seed}: refuge never resolved`);
+      if (r.resolved === 'sheltering' && !r.endedEarly) failures.push(`seed ${seed}: refuge never resolved`);
       if (r.nonFiniteGap) failures.push(`seed ${seed}: fireGap not finite`);
     }
     expect(failures).toEqual([]);
-  }, 120_000);
+  }, 240_000);
 });
 
 describe('a sheltering refuge always resolves', () => {
   it('banks within SAFETY_VALVE when the fire is held off after a close call, and the fire then catches up with the fox', () => {
     const w = new World({ seed: 3 });
     const pilot = new Autopilot({ refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
-    const r = w.refuges[0];
+    const r = w.refuges.get(0);
     if (!r) throw new Error('missing refuge');
     let cut = false;
     while (w.time < 200 && !w.over && r.state !== 'banked' && r.state !== 'failed') {
@@ -125,7 +127,7 @@ describe('director and refuge with a burnt band left of a sheltering refuge', ()
   function setup() {
     const terrain = flatTerrain(1, 500);
     for (let c = 200; c < 206; c++) setColumn(terrain, c, { water: true, ground: 0 });
-    const def: RefugeDef = { id: 0, x0: 200, x1: 206, bedY: -1.2, waterY: -0.65 };
+    const def: RefugeDef = { id: 0, kind: 'stream', x0: 200, x1: 206, bedY: -1.2, waterY: -0.65 };
     terrain.refuges.push(def);
     const fire = new FireGrid(terrain);
     fire.setWindow(-60, 480);

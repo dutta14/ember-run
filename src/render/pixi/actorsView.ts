@@ -1,19 +1,26 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { FOLLOWER, REFUGE, RENDER } from '../../config';
+import { FOLLOWER, OWLET, REFUGE, RENDER } from '../../config';
 import { t } from '../../copy';
 import type { Drift } from '../../sim/embers';
 import type { Rabbit } from '../../sim/followers';
 import type { FoxState } from '../../sim/fox';
 import { valueNoise1D } from '../../sim/noise';
+import { REFUGE_RULES } from '../../sim/refugeKinds';
+import { drawOf } from './refugeKinds';
+import type { RefugeLookup } from '../../sim/refugeRegistry';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import { hash01 } from '../../sim/rng';
 import type { Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
 import { FIXED, lerp3, mix, smoothstep } from '../shared/palette';
 import type { Textures } from './textures';
+import { SPECIES } from '../../sim/species';
+import { parentOwl, SPECIES_PAINTERS, type DrawPose } from './speciesDraw';
 import type { ViewFlags } from './terrainView';
 
 const TAIL_N = 8;
+/** Pre-call lean before the beak opens (s), as the 3D owlet's CALL_OPEN_S. */
+const CALL_OPEN_S = 0.15;
 const TAIL_LEN = 0.55;
 const TRAIL_N = 14;
 const MAX_BADGES = 6;
@@ -505,8 +512,47 @@ export class ActorsView {
   }
 
   private readonly slotPos = { x: 0, y: 0, row: 0 };
+  private readonly pose: DrawPose = { x: 0, y: 0, S: 1, f: 1, ear: 0, a: 1, outlineA: 0, sq: 1, phase: 0, fold: 0, call: 0 };
 
-  drawRabbits(cam: Camera, list: readonly Rabbit[], refuges: readonly Refuge[], terrain: Terrain, simTime: number, alpha: number, n: number, dt: number, flags: ViewFlags): void {
+  private setPose(x: number, y: number, S: number, f: number, ear: number, a: number, outlineA: number, sq: number, phase: number, fold: number): void {
+    const p = this.pose;
+    p.x = x;
+    p.y = y;
+    p.S = S;
+    p.f = f;
+    p.ear = ear;
+    p.a = a;
+    p.outlineA = outlineA;
+    p.sq = sq;
+    p.phase = phase;
+    p.fold = fold;
+    p.call = 0;
+  }
+
+  /**
+   * A calling animal (spec O6): two half-arcs rising every 1.2 s (static in reduced motion). Returns the
+   * beak opening 0..1. Sim-timed so the beak opens on the audio call (feel.ts, every OWLET.CALL_EVERY_S).
+   */
+  private callArcs(g: Graphics, cam: Camera, x: number, y: number, simTime: number, flags: ViewFlags): number {
+    const cx = cam.sx(x);
+    const cy = cam.sy(y);
+    if (flags.reducedMotion) {
+      g.arc(cx, cy, 0.5 * cam.ppm, Math.PI * 1.15, Math.PI * 1.85).stroke({ width: 2, color: FIXED.sweep, alpha: 0.55 });
+      return 0;
+    }
+    const age = (simTime + CALL_OPEN_S) % 1.2;
+    for (let i = 0; i < 2; i++) {
+      const k = (age - CALL_OPEN_S - 0.15 * i) / 0.9;
+      if (k < 0 || k >= 1) continue;
+      const e = 1 - (1 - k) * (1 - k) * (1 - k);
+      const r = (0.25 + 0.85 * e) * cam.ppm;
+      g.arc(cx, cy, r, Math.PI * 1.15, Math.PI * 1.85).stroke({ width: 2, color: FIXED.sweep, alpha: 0.7 * (1 - k) });
+    }
+    const o = (age - CALL_OPEN_S) / 0.3;
+    return o > 0 && o < 1 ? Math.sin(o * Math.PI) : 0;
+  }
+
+  drawRabbits(cam: Camera, list: readonly Rabbit[], refuges: RefugeLookup, terrain: Terrain, simTime: number, alpha: number, n: number, dt: number, flags: ViewFlags, foxX: number | null = null): void {
     const g = this.rabbits;
     g.clear();
     const wo = this.waterOver;
@@ -522,6 +568,7 @@ export class ActorsView {
     for (const r of list) {
       if (r.state === 'sheltered' || r.state === 'banked' || r.state === 'escaping') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
     }
+    let carriedIdx = -1;
     for (const r of list) {
       let x = r.prevX + (r.x - r.prevX) * alpha;
       let y = r.prevY + (r.y - r.prevY) * alpha;
@@ -531,7 +578,39 @@ export class ActorsView {
       let earTilt = 0;
       let sq = 1;
       let inWater = false;
+      let settled = false;
+      let fold: number;
+      let beak = 0;
       const st = r.state;
+      if (st === 'carried') {
+        // A3: riding in the fox's saddle (the sim keeps a carried owlet at the fox's position).
+        carriedIdx++;
+        if (x < left || x > right) continue;
+        // Upright on the fox's shoulders, clear above its back line (spec O2).
+        this.setPose(x + (0.1 - 0.16 * carriedIdx) * S, y + 0.5 * S, S * (1.15 - 0.1 * carriedIdx), 1, 0, 1, outlineA, 1, 0, 0);
+        SPECIES_PAINTERS[r.kind](g, cam, this.pose);
+        this.lastX.set(r.id, x);
+        this.lastY.set(r.id, y);
+        continue;
+      }
+      if (st === 'fetched') {
+        // A2: the parent owl drops in, and both rise away and fade (neutral).
+        const t = simTime - r.stateT;
+        if (t > OWLET.SWOOP_S) continue;
+        const ox = this.lastX.get(r.id) ?? x;
+        const oy = this.lastY.get(r.id) ?? y;
+        const k = t / OWLET.SWOOP_S;
+        const rise = flags.reducedMotion ? 0 : Math.max(0, k - 0.4) * 6;
+        const fade = k < 0.7 ? 1 : (1 - k) / 0.3;
+        // Reduced motion: the parent fades in beside the chick (never shrinks or flies), spec P3.
+        const pa = flags.reducedMotion ? Math.min(1, t / 0.3) * fade : fade;
+        const descend = flags.reducedMotion ? 0.05 : Math.max(0, 1 - k / 0.4) * 4 + 0.35;
+        const flap = flags.reducedMotion ? 0.6 : 0.7 * Math.sin(t * Math.PI * 2 * 3.5);
+        parentOwl(g, cam, ox + rise * 0.6 + (flags.reducedMotion ? 0.35 * S : 0), oy + descend + rise, S, pa, flap);
+        this.setPose(ox + rise * 0.6, oy + rise, S, 1, 0, fade, outlineA, 1, 0, 0);
+        SPECIES_PAINTERS[r.kind](g, cam, this.pose);
+        continue;
+      }
       if (st === 'scattered' || st === 'fled') {
         // Run off downstream (away from the fire), hopping hard, then fade.
         const t = simTime - r.stateT;
@@ -548,11 +627,18 @@ export class ActorsView {
         earTilt = 0.6;
         a = t > SCATTER_S - 0.5 ? (SCATTER_S - t) / 0.5 : 1;
       } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
-        const ref = refuges[r.refugeId];
+        const ref = refuges.get(r.refugeId);
         if (!ref) continue;
+        const soaks = REFUGE_RULES[ref.def.kind].soaks;
         const k = this.slotCount.get(r.refugeId) ?? 0;
         this.slotCount.set(r.refugeId, k + 1);
-        this.slot(ref.def, k, this.slotTotal.get(r.refugeId) ?? 1, S, this.slotPos);
+        const total = this.slotTotal.get(r.refugeId) ?? 1;
+        // M4: rock and meadow spread animals over their surface, clear of the fox; the stream huddles in the water.
+        const perch = drawOf(ref.def).perch?.(ref.def, k, total, terrain, foxX);
+        if (perch) {
+          this.slotPos.x = perch.x;
+          this.slotPos.y = perch.y;
+        } else this.slot(ref.def, k, total, S, this.slotPos);
         const sx = this.slotPos.x;
         const sy = this.slotPos.y;
         if (!this.hopFromX.has(r.id)) {
@@ -569,15 +655,17 @@ export class ActorsView {
           y = fy + (sy - fy) * e + 4 * 0.8 * e * (1 - e);
           sq = e < 0.15 ? 0.8 : e > 0.85 ? 0.85 : 1.15;
           earTilt = 0.4;
-          inWater = e > 0.75;
+          inWater = soaks && e > 0.75;
+          settled = e > 0.75;
         } else {
           if (!this.splashed.has(r.id)) {
             this.splashed.add(r.id);
-            this.addFx('splash', sx, ref.def.waterY, 0.5);
+            if (soaks) this.addFx('splash', sx, ref.def.waterY, 0.5);
           }
           x = sx;
           y = sy;
-          inWater = true;
+          inWater = soaks;
+          settled = true;
           facing = (r.id & 1) === 0 ? 1 : -1;
           const ph = this.time * 2.2 + r.id * 1.7;
           hopY = 0.035 * Math.sin(ph) * calm;
@@ -595,7 +683,7 @@ export class ActorsView {
               hopY = 0.55 * c * calm;
               sq = 1 + 0.2 * c;
               earTilt = -0.15;
-              inWater = hopY < 0.15;
+              inWater = soaks && hopY < 0.15;
             }
           }
           if (st === 'escaping') {
@@ -625,13 +713,18 @@ export class ActorsView {
         const period = 2 + 2 * hash01(r.id, 17);
         const ph = (this.time + hash01(r.id, 19) * period) % period;
         earTilt = ph < 0.15 ? 0.14 : 0;
+        if (SPECIES[r.kind].calls && x >= left && x <= right) beak = this.callArcs(g, cam, x, y + 0.3 * S, simTime, flags);
       }
       if (st !== 'scattered' && st !== 'fled') {
         this.lastX.set(r.id, x);
         this.lastY.set(r.id, y);
       }
       if (x < left || x > right || a <= 0) continue;
-      this.rabbit(g, cam, x, y + hopY, S, facing, earTilt, a, outlineA, sq);
+      // Heavy animals lie down once settled in the refuge (design spec §1).
+      fold = st === 'sheltered' && settled ? 1 : 0;
+      this.setPose(x, y + hopY, S, facing, earTilt, a, outlineA, sq * (1 + 0.06 * beak), this.hop.get(r.id) ?? 0, fold);
+      this.pose.call = beak;
+      SPECIES_PAINTERS[r.kind](g, cam, this.pose);
       if (inWater) {
         // Lap water over the lower body.
         const top = cam.sy(y + 0.03 * S + 0.05 * Math.sin(this.time * 2 + r.id));
@@ -641,52 +734,6 @@ export class ActorsView {
         wo.rect(bx - half, top - 1, half * 2, 2).fill({ color: FIXED.waterSparkle, alpha: 0.55 });
       }
     }
-  }
-
-  private rabbit(g: Graphics, cam: Camera, x: number, y: number, S: number, f: number, ear: number, a: number, outlineA: number, sq = 1): void {
-    const P = cam.ppm * S;
-    const kx = 1 / Math.sqrt(sq);
-    const ky = sq;
-    const X = (mx: number): number => cam.sx(x + mx * S * f * kx);
-    const Y = (my: number): number => cam.sy(y + my * S * ky);
-    const ears = (fill: boolean): void => {
-      for (const [bx, tilt] of [
-        [0.09, 0.42],
-        [0.14, 0.2],
-      ] as const) {
-        const t = (tilt + ear) * f;
-        const h = 0.2;
-        const tipX = bx * f * kx - Math.sin(t) * h;
-        const tipY = 0.27 * ky + Math.cos(t) * h * ky;
-        const cx = (bx * f * kx + tipX) / 2;
-        const cy = (0.27 * ky + tipY) / 2;
-        const ex = cam.sx(x + cx * S);
-        const ey = cam.sy(y + cy * S);
-        g.ellipse(ex, ey, 0.032 * P, 0.11 * P * ky);
-        if (fill) {
-          g.fill({ color: FIXED.rabbit, alpha: a });
-          g.ellipse(ex, ey, 0.014 * P, 0.075 * P * ky).fill({ color: FIXED.rabbitEar, alpha: a });
-        }
-      }
-    };
-    // Outline pass first (drawn slightly larger) so the rabbit pops against any ground.
-    if (outlineA > 0.01) {
-      const o = Math.max(1.2, 0.012 * P);
-      g.ellipse(X(0), Y(0.13), 0.17 * P * kx + o, 0.1 * P * ky + o);
-      g.circle(X(0.14), Y(0.22), 0.09 * P + o);
-      g.circle(X(-0.17), Y(0.16), 0.055 * P + o);
-      g.fill({ color: FIXED.ink, alpha: outlineA * a });
-      ears(false);
-      g.stroke({ width: o * 2, color: FIXED.ink, alpha: outlineA * a });
-    }
-    ears(true);
-    g.ellipse(X(0), Y(0.13), 0.17 * P * kx, 0.1 * P * ky);
-    g.circle(X(0.14), Y(0.22), 0.09 * P);
-    g.fill({ color: FIXED.rabbit, alpha: a });
-    g.ellipse(X(0.05), Y(0.08), 0.09 * P * kx, 0.045 * P * ky).fill({ color: FIXED.rabbitBelly, alpha: a });
-    g.circle(X(-0.17), Y(0.16), 0.055 * P).fill({ color: FIXED.rabbitTail, alpha: a });
-    g.circle(X(0.18), Y(0.24), Math.max(1.2, 0.018 * P)).fill({ color: FIXED.ink, alpha: a });
-    g.circle(X(0.225), Y(0.2), Math.max(1, 0.012 * P)).fill({ color: FIXED.rabbitEar, alpha: a });
   }
 
   // ───────────────────────────── embers & refuges ─────────────────────────────
@@ -787,7 +834,7 @@ export class ActorsView {
         bloom.height = 7 * cam.ppm * (0.7 + 0.5 * k);
         bloom.alpha = (flags.reducedFlash ? 0.4 : 0.75) * (1 - k);
       } else bloom.visible = false;
-      if (!flags.reducedMotion) {
+      if (!flags.reducedMotion && REFUGE_RULES[d.kind].soaks) {
         for (let k = 0; k < 3; k++) {
           const cyc = Math.floor((this.time + k * 0.4) / 1.2);
           const ph = ((this.time + k * 0.4) % 1.2) / 1.2;

@@ -1,6 +1,9 @@
 import { REFUGE } from '../config';
+import { wildFrontX } from './burnKind';
 import type { Backburn } from './embers';
 import type { FireGrid } from './fire';
+import { REFUGE_RULES, rulesOf } from './refugeKinds';
+import { bankPoints } from './scoring';
 import type { RefugeDef } from './terrain';
 import type { RefugeStatus } from './types';
 
@@ -14,6 +17,10 @@ export interface Refuge {
   shelterT: number;
   clearT: number;
   protected: boolean;
+  /** Seconds the kind's commit stance has held in a row. */
+  commitT: number;
+  /** `refugeFull` already fired. */
+  fullNotified: boolean;
 }
 
 export function createRefuge(def: RefugeDef): Refuge {
@@ -27,6 +34,8 @@ export function createRefuge(def: RefugeDef): Refuge {
     shelterT: 0,
     clearT: 0,
     protected: false,
+    commitT: 0,
+    fullNotified: false,
   };
 }
 
@@ -70,34 +79,52 @@ export function fireHeld(def: RefugeDef, fire: FireGrid): boolean {
 
 export type RefugeOutcome = 'banked' | 'failed' | null;
 
+/** Points for `weight` animal-points banking here: the kind's score multiplier is applied here only. */
+export function refugeBankPoints(r: Refuge, weight: number, isProtected: boolean): number {
+  return bankPoints(weight * REFUGE_RULES[r.def.kind].scoreMult, r.def.x0, isProtected);
+}
+
+/** "Close call" points a refuge earned when it banked (0 if its kind has none or it never got that hot). */
+export function closeCallPoints(r: Refuge): number {
+  const cc = REFUGE_RULES[r.def.kind].closeCall;
+  return cc && r.state === 'banked' && r.peakExposure > cc.peak ? cc.points : 0;
+}
+
 /**
- * Advance one sheltering refuge. Returns the outcome if it resolved this step.
+ * Advance one sheltering refuge. Returns the outcome if it resolved this step. Kind-agnostic:
+ * the kind's exposure, extra fail/bank rules and valve come from `REFUGE_RULES`.
  * Banking (PM OQ1): nothing burning near it for CLEAR_TIME and either the approach is fully
- * burnt or the fire can no longer reach it (`fireHeld`); or the 90-s safety valve, whatever the
- * fire or fox are doing, unless it is too hot at that moment.
+ * burnt or the fire can no longer reach it (`fireHeld`); or the kind's extra bank rule; or the
+ * safety valve, whatever the fire or fox are doing, unless it is too hot at that moment.
  */
-export function stepRefuge(r: Refuge, fire: FireGrid, backburns: readonly Backburn[], wind: number, dt: number): RefugeOutcome {
+export function stepRefuge(
+  r: Refuge,
+  fire: FireGrid,
+  backburns: readonly Backburn[],
+  wind: number,
+  dt: number,
+  wildFront: number = wildFrontX(fire),
+): RefugeOutcome {
   if (r.state !== 'sheltering') return null;
   const def = r.def;
+  const rules = rulesOf(def);
   r.shelterT += dt;
-  r.exposure = fire.exposureAt(def.x0 + REFUGE.EXPOSURE_INSET, REFUGE.SAFE_RADIUS, wind);
+  r.exposure = rules.exposure(def, fire, wind);
   if (r.exposure > r.peakExposure) r.peakExposure = r.exposure;
-  if (r.exposure > REFUGE.FAIL_EXPOSURE) {
-    r.failAccum += dt;
-    if (r.failAccum >= REFUGE.FAIL_TIME) {
-      r.state = 'failed';
-      return 'failed';
-    }
+  if (r.exposure > REFUGE.FAIL_EXPOSURE) r.failAccum += dt;
+  if (r.failAccum >= REFUGE.FAIL_TIME || rules.extraFail(def, fire, wildFront)) {
+    r.state = 'failed';
+    return 'failed';
   }
   const nearBurning = fire.burningInRange(def.x0 - REFUGE.SAFE_RADIUS, def.x1 - 1 + REFUGE.SAFE_RADIUS);
   r.clearT = nearBurning ? 0 : r.clearT + dt;
-  const settled = r.clearT >= REFUGE.CLEAR_TIME && (approachBurnt(def, fire) || fireHeld(def, fire));
+  const settled = (r.clearT >= REFUGE.CLEAR_TIME && (approachBurnt(def, fire) || fireHeld(def, fire))) || rules.extraBank(def, fire, wildFront);
   // Safety valve: always resolve by SAFETY_VALVE. It used to require that the refuge had *never*
   // got too hot, so one brief close call left rabbits sheltering forever once the fire stopped
   // coming. Now only a refuge that is too hot right now waits (it fails within FAIL_TIME or banks as it cools).
-  const valve = r.shelterT >= REFUGE.SAFETY_VALVE && r.exposure <= REFUGE.FAIL_EXPOSURE;
+  const valve = r.shelterT >= rules.valveS && r.exposure <= REFUGE.FAIL_EXPOSURE;
   if (settled || valve) {
-    r.protected = isProtectedBy(def, backburns);
+    r.protected = rules.countsAsProtected || isProtectedBy(def, backburns);
     r.state = 'banked';
     return 'banked';
   }

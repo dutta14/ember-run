@@ -1,14 +1,32 @@
 import { FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, REFUGE, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
+import { wildFrontX } from './burnKind';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
 import { createEmbers, emberSource, stepEmbers, type EmberState } from './embers';
 import { FireGrid } from './fire';
-import { createFollowers, commitLine, resolveSheltered, stepEscapes, stepFollowers, type FollowerState } from './followers';
+import {
+  createFollowers,
+  resolveSheltered,
+  shelteredWeight,
+  stepEscapes,
+  stepFollowers,
+  summarize,
+  type FollowerState,
+} from './followers';
 import { createFox, exposeFox, moveFox, type FoxState } from './fox';
-import { acceptsCommits, createRefuge, refugeCenter, refugeDanger, stepRefuge, type Refuge } from './refuges';
-import { createRng, RUNTIME_SEED_SALT, type Rng } from './rng';
-import { bankPoints, createScore, distanceFrom, newlyCompleted, totalScore, type ScoreState } from './scoring';
+import { createMeadowState, stepMeadows, type MeadowState } from './meadow';
+import { stepCommit } from './refugeCommit';
+import { REFUGE_RULES } from './refugeKinds';
+import { RefugeRegistry } from './refugeRegistry';
+import { closeCallPoints, refugeBankPoints, refugeCenter, refugeDanger, stepRefuge } from './refuges';
+import { createOwletState, stepOwlets, type OwletState } from './owlets';
+import { deriveRng, type Rng } from './rng';
+import { createScore, distanceFrom, newlyCompleted, totalScore, type ScoreState } from './scoring';
+import { createSmoke, stepSmoke, type SmokeState } from './smoke';
+import { foxLoad } from './species';
 import { Terrain } from './terrain';
+import { stepTrample } from './trample';
 import type { GameEvent, Input, RefugeSnapshot, RunStats, Snapshot } from './types';
+import { createWeather, effectiveWind, stepWeather, windTrend, type WeatherState } from './weather';
 
 export interface WorldOptions {
   seed: number;
@@ -26,10 +44,15 @@ export class World {
   readonly fox: FoxState;
   readonly embers: EmberState;
   readonly followers: FollowerState;
-  readonly refuges: Refuge[] = [];
+  /** Every refuge by id (A9); iterate in x0 order, never index. */
+  readonly refuges = new RefugeRegistry();
+  readonly meadows: MeadowState = createMeadowState();
   readonly director: DirectorState;
   readonly score: ScoreState;
   readonly rng: Rng;
+  readonly weather: WeatherState;
+  readonly smoke: SmokeState = createSmoke();
+  readonly owlets: OwletState;
   time = 0;
   steps = 0;
   over: RunStats | null = null;
@@ -42,7 +65,9 @@ export class World {
 
   constructor(opts: WorldOptions) {
     this.seed = opts.seed >>> 0;
-    this.rng = createRng(this.seed ^ RUNTIME_SEED_SALT);
+    this.rng = deriveRng(this.seed, 'runtime');
+    this.weather = createWeather(this.seed);
+    this.owlets = createOwletState(this.seed);
     this.terrain = new Terrain(this.seed);
     this.fire = new FireGrid(this.terrain);
     this.fox = createFox(this.terrain, WORLD.FOX_START_X);
@@ -51,7 +76,7 @@ export class World {
     this.score = createScore();
     this.completed = new Set(opts.completedObjectives ?? []);
     this.move = opts.feel === false ? MOVE_M2 : MOVE;
-    this.syncRefuges();
+    this.refuges.sync(this.terrain);
     for (let c = WORLD.START_FIRE_FROM; c <= WORLD.START_FIRE_TO; c++) {
       this.fire.ignite(c, 0);
       this.fire.ignite(c, 1);
@@ -61,14 +86,6 @@ export class World {
     this.fire.setWindow(WORLD.MIN_X, this.fox.x + WORLD.ACTIVE_AHEAD);
   }
 
-  private syncRefuges(): void {
-    while (this.refuges.length < this.terrain.refuges.length) {
-      const def = this.terrain.refuges[this.refuges.length];
-      if (!def) break;
-      this.refuges.push(createRefuge(def));
-    }
-  }
-
   /** Leftmost refuge still waiting on the fire (sheltering), or null. */
   leftmostShelterX0(): number | null {
     for (const r of this.refuges) if (r.state === 'sheltering') return r.def.x0;
@@ -76,25 +93,27 @@ export class World {
   }
 
   private refugeSpan = (id: number): { x0: number; x1: number; waterY: number } | null => {
-    const r = this.refuges[id];
+    const r = this.refuges.get(id);
     return r ? r.def : null;
   };
 
   private onEscape = (refugeId: number, n: number): void => {
-    this.events.push({ type: 'rabbitsEscaping', refugeId, n, protected: this.refuges[refugeId]?.protected ?? false });
+    const r = this.refuges.get(refugeId);
+    this.events.push({ type: 'rabbitsEscaping', refugeId, kind: r?.def.kind ?? 'stream', n, protected: r?.protected ?? false });
   };
 
   private onArrive = (refugeId: number): void => {
-    const r = this.refuges[refugeId];
+    const r = this.refuges.get(refugeId);
     if (!r) return;
     if (r.state === 'idle') r.state = 'sheltering';
     if (r.state === 'banked') {
       // A straggler reaching an already-banked refuge is saved too (no second protection bonus).
+      const weight = shelteredWeight(this.followers, refugeId);
       const n = resolveSheltered(this.followers, refugeId, 'banked', this.time);
-      const points = bankPoints(n, r.def.x0, false);
+      const points = refugeBankPoints(r, weight, false);
       this.score.saved += n;
       this.score.bankPoints += points;
-      this.events.push({ type: 'refugeBanked', refugeId, n, protected: r.protected, points });
+      this.events.push({ type: 'refugeBanked', refugeId, n, protected: r.protected, points, kind: r.def.kind });
       return;
     }
     if (r.state === 'failed') {
@@ -102,13 +121,13 @@ export class World {
         if (rabbit.state === 'sheltered' && rabbit.refugeId === refugeId) {
           rabbit.state = 'scattered';
           rabbit.stateT = this.time;
-          this.events.push({ type: 'followerScattered', id: rabbit.id });
+          this.events.push({ type: 'followerScattered', id: rabbit.id, species: rabbit.kind });
         }
       }
       return;
     }
     r.count++;
-    this.events.push({ type: 'sheltered', refugeId, n: r.count });
+    this.events.push({ type: 'sheltered', refugeId, n: r.count, kind: r.def.kind });
   };
 
   step(input: Input): void {
@@ -120,47 +139,52 @@ export class World {
 
     this.terrain.ensure(fox.x + WORLD.GENERATE_AHEAD);
     this.fire.sync();
-    this.syncRefuges();
+    this.refuges.sync(this.terrain);
 
-    moveFox(fox, input, this.terrain, dt, this.events, this.move);
+    moveFox(fox, input, this.terrain, dt, this.events, this.move, foxLoad(this.followers));
     this.score.distance = distanceFrom(fox.maxX, WORLD.FOX_START_X);
     updatePressure(this.director, this.score.distance);
-    const wind = this.director.wind;
+    stepWeather(this.weather, this.score.distance, dt, this.events);
+    const wind = this.wind;
 
     const shelterX0 = this.leftmostShelterX0();
-    const front = this.fire.burningCount > 0 ? this.fire.frontX : this.director.lastFrontX;
+    const front = this.frontX;
     let lo = Math.min(front - WORLD.ACTIVE_FRONT_MARGIN, fox.x - WORLD.ACTIVE_BEHIND);
     lo = Math.max(lo, fox.x - WORLD.ACTIVE_BEHIND - 60);
     if (shelterX0 !== null) lo = Math.min(lo, shelterX0 - WORLD.ACTIVE_REFUGE_MARGIN);
     this.fire.setWindow(lo, fox.x + WORLD.ACTIVE_AHEAD);
     this.fire.spotCeil = Math.floor(fox.x - FIRE.SPOT_BEHIND_FOX);
-    this.fire.step(dt, wind, this.director.dryness, this.rng, this.director.spotScale);
+    this.fire.step(dt, wind, this.director.dryness + this.weather.effect.fuelDry, this.rng, this.director.spotScale);
     for (const s of this.fire.spots) this.events.push({ type: 'spotFire', fromX: s.fromX, toX: s.toX });
 
-    exposeFox(fox, this.terrain, this.fire, wind, dt, this.events);
+    const smoke = stepSmoke(this.smoke, this.fire, fox.x, wind, this.weather.effect, dt);
+    exposeFox(fox, this.terrain, this.fire, wind, dt, this.events, smoke);
     stepEmbers(this.embers, fox, input.emberPressed, this.terrain, this.fire, this.time, dt, this.events);
 
-    // Commit the line when the fox stands (not leaps) in a refuge's water (PM OQ2).
-    if (fox.grounded && fox.inWater && this.followers.line.length > 0) {
-      const def = this.terrain.refugeAtCol(Math.floor(fox.x));
-      const r = def ? this.refuges[def.id] : undefined;
-      if (r && acceptsCommits(r)) commitLine(this.followers, r.def.id, this.time);
-    }
+    // One wildfire front per step (backburns excluded) for every rule that asks where the wildfire is.
+    const wildFront = wildFrontX(this.fire);
+    stepMeadows(this.meadows, this.refuges, this.fire, this.terrain, fox.x, this.followers, dt, this.events, wildFront);
+    stepCommit(this.refuges, fox, this.followers, this.time, dt, this.events);
     stepFollowers(this.followers, fox, this.terrain, this.fire, wind, this.time, dt, this.events, this.refugeSpan, this.onArrive);
+    stepTrample(this.fire, this.followers.rabbits);
+    stepOwlets(this.owlets, { followers: this.followers, terrain: this.terrain, fire: this.fire, distance: this.score.distance, foxX: fox.x, wildFrontX: wildFront, time: this.time, events: this.events });
 
     for (const r of this.refuges) {
-      const outcome = stepRefuge(r, this.fire, this.embers.backburns, wind, dt);
+      const outcome = stepRefuge(r, this.fire, this.embers.backburns, wind, dt, wildFront);
       if (outcome === 'failed') {
         const n = resolveSheltered(this.followers, r.def.id, 'scattered', this.time);
         this.score.ranOff += n;
-        this.events.push({ type: 'refugeFailed', refugeId: r.def.id, n });
+        this.events.push({ type: 'refugeFailed', refugeId: r.def.id, n, kind: r.def.kind });
       } else if (outcome === 'banked') {
+        const weight = shelteredWeight(this.followers, r.def.id);
         const n = resolveSheltered(this.followers, r.def.id, 'banked', this.time);
-        const points = bankPoints(n, r.def.x0, r.protected);
+        const points = refugeBankPoints(r, weight, r.protected);
         this.score.saved += n;
         this.score.bankPoints += points;
         if (r.protected) this.score.refugesProtected++;
-        this.events.push({ type: 'refugeBanked', refugeId: r.def.id, n, protected: r.protected, points });
+        this.events.push({ type: 'refugeBanked', refugeId: r.def.id, n, protected: r.protected, points, kind: r.def.kind });
+        const cc = closeCallPoints(r);
+        if (cc > 0) this.events.push({ type: 'refugeCloseCall', refugeId: r.def.id, kind: r.def.kind, points: cc });
       }
     }
 
@@ -180,7 +204,7 @@ export class World {
     for (let i = 0; i < this.events.length; i++) {
       const e = this.events[i];
       if (e?.type === 'followerScattered') this.score.ranOff++;
-      else if (e?.type === 'closeCall') this.score.closeCallPoints += e.points;
+      else if (e?.type === 'closeCall' || e?.type === 'refugeCloseCall') this.score.closeCallPoints += e.points;
     }
 
     for (const id of newlyCompleted(LEVEL_1_OBJECTIVES, this.score, this.completed)) {
@@ -227,16 +251,19 @@ export class World {
     const fox = this.fox;
     const carried = this.embers.carried;
     // Right edge of the rightmost burning column (or of the last one, once the fire is out).
-    const front = (this.fire.burningCount > 0 ? this.fire.frontX : this.director.lastFrontX) + 1;
-    let nearest: number | null = null;
+    const front = this.frontX + 1;
+    let nearest: Snapshot['nearestRefugeAhead'] = null;
     const refuges: RefugeSnapshot[] = [];
     for (const r of this.refuges) {
       if (r.def.x0 < this.terrain.generatedTo) {
-        if (nearest === null && r.def.x0 > fox.x) nearest = Math.max(0, Math.round(r.def.x0 - fox.x));
+        if (nearest === null && r.def.x0 > fox.x && REFUGE_RULES[r.def.kind].showsDistance) {
+          nearest = { dist: Math.max(0, Math.round(r.def.x0 - fox.x)), kind: r.def.kind };
+        }
         refuges.push({
           id: r.def.id,
           x0: r.def.x0,
           x1: r.def.x1,
+          kind: r.def.kind,
           state: r.state,
           count: r.count,
           danger: refugeDanger(r),
@@ -262,20 +289,33 @@ export class World {
       emberInReach: emberSource(this.embers, fox, this.terrain, this.fire) !== null,
       soaked: fox.soakT > 0,
       soakT: fox.soakT,
-      wind: this.director.wind,
+      wind: this.wind,
       fireGap: fox.x - front,
       nearestRefugeAhead: nearest,
+      animals: summarize(this.followers, fox.x),
       refuges,
       objectives,
       foxX: fox.x,
       frontX: front,
       over: this.over,
+      smoke: this.smoke.value,
+      windTrend: windTrend(this.weather),
     };
+  }
+
+  /** Rightmost burning column of any kind, or where the fire last was once it is out. */
+  get frontX(): number {
+    return this.fire.burningCount > 0 ? this.fire.frontX : this.director.lastFrontX;
+  }
+
+  /** The director's base wind with the current shift applied (what every wind reader uses). */
+  get wind(): number {
+    return effectiveWind(this.director.wind, this.weather);
   }
 
   /** Centre of a refuge (render helper). */
   refugeCenter(id: number): number {
-    const r = this.refuges[id];
+    const r = this.refuges.get(id);
     return r ? refugeCenter(r) : 0;
   }
 }

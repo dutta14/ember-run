@@ -75,9 +75,9 @@ export function runRefugeScenario(seed: number, offset: number | null, maxTime =
       events.push(e);
       if (e.type === 'sheltered') sheltered = e.n;
     }
-    const r = w.refuges[0];
+    const r = w.refuges.get(0);
     if (r && (r.state === 'banked' || r.state === 'failed')) break;
   }
-  const r = w.refuges[0];
+  const r = w.refuges.get(0);
   return { state: r?.state ?? 'idle', protected: r?.protected ?? false, sheltered, events, world: w };
 }

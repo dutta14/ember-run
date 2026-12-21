@@ -127,8 +127,6 @@ export const FOX = {
   DASH_COST: 0.3,
   STAMINA_REGEN: 0.15,
   SMOKE_REGEN_MULT: 0.3,
-  SMOKE_RADIUS: 14,
-  SMOKE_EXPOSURE: 0.18,
   HEAT_RADIUS: 6,
   HEAT_GAIN: 0.32,
   /** Extra heat per second per unit of column intensity when standing in flames. */
@@ -246,6 +244,52 @@ export const REFUGE = {
   CLEAR_TIME: 1.0,
   SAFETY_VALVE: 90,
   PROTECT_RANGE: 30,
+} as const;
+
+/** M4 per-kind refuge tuning (GAME_DESIGN §3.5.1, architecture A5–A9). Rules live in `sim/refugeKinds.ts`. */
+export const REFUGE_KINDS = {
+  /** Streams take any number of animals (M3 behaviour). */
+  stream: { CAPACITY: Infinity, SCORE_MULT: 1 },
+  rock: {
+    CAPACITY: 4,
+    SCORE_MULT: 1,
+    /** Rocks replace about 1 in 3 streams from this x on, never twice in a row. */
+    FROM_X: 600,
+    CHANCE: 1 / 3,
+    W_MIN: 6,
+    W_MAX: 9,
+    /** Each boulder's top rises this far above the highest ground under it (hashed per boulder). */
+    RAISE_MIN: 0.6,
+    RAISE_MAX: 1.1,
+    /** Largest step between neighbouring boulders (the fox stays grounded below 0.6). */
+    MAX_STEP: 0.35,
+    /** Spans this wide or wider get 3 boulders, narrower ones 2. */
+    THREE_FROM_W: 8,
+    /** No trees within this many metres of either edge. */
+    CLEAR_M: 6,
+    EXPOSURE_RADIUS: 15,
+    EXPOSURE_MULT: 1.5,
+    CLOSE_CALL_PEAK: 0.18,
+    CLOSE_CALL_POINTS: 50,
+  },
+  meadow: {
+    CAPACITY: 6,
+    SCORE_MULT: 1.2,
+    MIN_W: 14,
+    BACKBURN_SHARE: 0.6,
+    /** Span must lie within this many metres of the fox to qualify. */
+    FOX_RANGE: 40,
+    DETECT_EVERY: 0.25,
+    /** A7: grounded and braking (vx below this; the fox auto-runs) for COMMIT_HOLD seconds. */
+    STILL_VX: 0.5,
+    COMMIT_HOLD: 0.3,
+    /** A8 smoulder floor: SMOULDER · (1 − age / SMOULDER_S). */
+    SMOULDER: 0.05,
+    SMOULDER_S: 20,
+    VALVE: 45,
+    /** PM AC33: an idle meadow retires when the fox is this far right of x1. */
+    RETIRE_BEHIND_FOX: 60,
+  },
 } as const;
 
 export const DIRECTOR = {
@@ -739,3 +783,78 @@ export const MUSIC = {
 // ── M3.7 Engineer A: light and grade ──
 /** Decision #27: High's pixel ratio on a desktop screen with DPR ≥ 2 (2× p95 missed the 25 ms target at 1.5). */
 export const HIGH_RETINA_DPR = 1.25;
+
+// ── M4 T3: wind shifts and smoke (A10, A11) ──
+/** Wind-shift schedule (A10). Per-kind multipliers live in `sim/weather.ts` `SHIFT_RULES`. */
+export const WEATHER = {
+  /** No shift before this distance (m). */
+  FROM_M: 350,
+  /** Delay before the first warning once FROM_M is reached (s): a run must see one before it ends. */
+  FIRST_MIN_S: 8,
+  FIRST_MAX_S: 30,
+  /** Gap between one shift settling and the next warning (s). */
+  EVERY_MIN_S: 50,
+  EVERY_MAX_S: 90,
+  /** Lead time of the warning before the wind changes (s). */
+  WARN_S: 4,
+} as const;
+
+/** Visibility smoke (A11): presentation only, plus the existing `smoky` stamina effect. */
+export const SMOKE = {
+  /** Columns sampled on each side of the fox (m). */
+  RADIUS: 40,
+  /** Distance falloff length (m): weight 1 / (1 + (d / FALLOFF)²). */
+  FALLOFF: 10,
+  /** Wind speed that carries upwind smoke at full weight (m/s); capped at ×2. */
+  WIND_REF: 2.5,
+  /** Weight of burning columns downwind of the fox (smoke mostly blows away from it). */
+  DOWNWIND_W: 0.2,
+  /** Raw sample that maps to smoke ≈ 0.63 (1 − e⁻¹). Tuned so `smoky` (> 0.35) tracks the M1 rule (exposure within 14 m > 0.18). */
+  SCALE: 8,
+  /** Smoothing time constant (s). */
+  TAU_S: 1.5,
+  /** `fox.smoky` threshold. */
+  SMOKY: 0.35,
+} as const;
+
+/** M4 (T1): per-species tuning. Rules live in `sim/species.ts`; this is only numbers. */
+export const SPECIES = {
+  rabbit: { SCORE_WEIGHT: 1, SCARE_TIME: FOLLOWER.SCARE_TIME, SCARE_INTENSITY: FOLLOWER.SCARE_INTENSITY, MAX: FOLLOWER.MAX_LINE },
+  /** A1: sturdy (scare time ×2.5, intensity 0.8), tramples brush, max 2 in the line. */
+  deer: { SCORE_WEIGHT: 2, SCARE_TIME: FOLLOWER.SCARE_TIME * 2.5, SCARE_INTENSITY: 0.8, MAX: 2, TRAMPLE_SHRUB: 0.35 },
+  /** A3: carried (max 2), each ~12% slower run and ~6% weaker jump. */
+  owlet: { SCORE_WEIGHT: 2.5, SCARE_TIME: FOLLOWER.SCARE_TIME, SCARE_INTENSITY: FOLLOWER.SCARE_INTENSITY, MAX: 2, LOAD_SPEED: 0.12, LOAD_JUMP: 0.06 },
+} as const;
+
+/** M4 (T1): deer spawn list (terrain, separate RNG stream so existing seeds keep their layout). */
+export const DEER = {
+  /** First possible spawn x (400 m from the start). */
+  FIRST_X: WORLD.FOX_START_X + 400,
+  GAP_MIN: 280,
+  GAP_MAX: 420,
+  /** Rendered lane behind the gameplay plane (design §1). */
+  LANES: [-0.55, -0.75],
+} as const;
+
+/** M4 (T1): owlet scheduler and parent swoop (A2). */
+export const OWLET = {
+  FROM_M: 250,
+  EVERY_MIN_S: 45,
+  EVERY_MAX_S: 75,
+  /** Candidate trees lie this far ahead of the fire front… */
+  AHEAD_OF_FRONT_MIN: 8,
+  AHEAD_OF_FRONT_MAX: 30,
+  /** …and at least this far behind the fox. */
+  BEHIND_FOX_MIN: 6,
+  /** An idle owlet this far behind the fox is fetched by its parent (the fire may never reach it). */
+  FORGET_BEHIND: 150,
+  /** Parent swoop length (s); render timing only, the sim resolves instantly. */
+  SWOOP_S: 1.2,
+  /** Carried owlets sit this high on the fox (m). */
+  RIDE_Y: 0.6,
+  /** A new call is announced only when the owlet is this close behind the fox (PM §7). */
+  ANNOUNCE_WITHIN: 40,
+  /** The calling chirp repeats this often (s) while an owlet waits within CALL_HEAR_M of the fox. */
+  CALL_EVERY_S: 2.4,
+  CALL_HEAR_M: 60,
+} as const;

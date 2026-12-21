@@ -285,6 +285,26 @@
   color: var(--c-ink);
 }
 .hud-glyph--empty { opacity: 0.4; }
+/* M4 T1: grouped species glyphs and the carried-owlet badge (design §7). */
+.hud-following .hud-glyphs { gap: 8px; }
+.hud-group { display: inline-flex; align-items: center; gap: 2px; }
+.hud-group-n, .hud-carried-n { font-size: var(--fs-13); font-weight: 600; color: var(--c-ink-2); }
+.hud-carried-n { font-size: var(--fs-12); }
+.hud-carried { display: inline-flex; align-items: center; gap: 2px; }
+.hud-carried .icon {
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--c-plate-solid);
+  box-shadow: 0 0 0 1.5px var(--c-ember);
+  color: var(--c-ink);
+  animation: hud-badge-in var(--dur-short) var(--ease-pop) both;
+}
+@keyframes hud-badge-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.app[data-reduced-motion="true"] .hud-carried .icon { animation: none; }
 .hud-following[data-count="6"] .hud-glyphs { box-shadow: 0 2px 0 -1px var(--c-ink); }
 
 .hud-saved .icon { color: var(--c-cool); }
@@ -323,6 +343,24 @@
 .hud-fire[data-near="true"] { color: var(--c-heat-warn); }
 .hud-fire-chevrons { display: inline-flex; margin-right: -4px; }
 .hud-fire-chevrons .icon { color: var(--c-heat-warn); }
+
+/* M4 A2: a calling animal behind the fox, 56 px above the fire chip (design spec §2). */
+.hud-caller {
+  position: absolute;
+  left: 0;
+  top: calc(50% - 56px);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 max(10px, var(--safe-l));
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  animation: hud-ember-in var(--dur-short) var(--ease-out);
+}
+.hud-caller .icon { color: var(--c-ink); }
 
 /* hint */
 .hud-hint-slot {
@@ -455,3 +493,23 @@
   .hud-hint-slot { top: 24%; }
   .app[data-touch="true"] .hud-toasts { bottom: max(96px, calc(var(--safe-b) + 80px)); }
 }
+
+/* ── M4 T3: wind row warning and active states (design spec §5) ── */
+.hud-wind { border-radius: var(--r-pill); padding: 2px 6px; margin: -2px -6px;
+  transition: color var(--dur-long) var(--ease-out), box-shadow var(--dur-long) var(--ease-out); }
+.hud-wind[data-trend="gust"] { color: var(--c-heat-warn); }
+.hud-wind[data-trend="lull"] { color: var(--c-cool); }
+.hud-wind[data-trend] .hud-chevrons { color: currentColor; }
+.hud-wind[data-phase="warning"] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  animation: hud-wind-warn 1000ms var(--ease-in-out) 4;
+}
+.hud-wind[data-trend="gust"][data-phase="warning"] .hud-chevrons { animation-duration: 625ms; }
+.hud-wind[data-trend="lull"] .hud-chevrons { animation-play-state: paused; }
+@keyframes hud-wind-warn {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px currentColor; }
+  50%      { box-shadow: inset 0 0 0 1.5px transparent; }
+}
+.app[data-reduced-motion="true"] .hud-wind,
+.app[data-reduced-flash="true"] .hud-wind { animation: none; }
+@media (max-width: 480px) { .hud-wind[data-trend] { display: inline-flex; } }

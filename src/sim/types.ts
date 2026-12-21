@@ -1,4 +1,5 @@
 import type { ObjectiveId } from '../config';
+import type { FollowerSummary, Species, WindShiftKind, WindTrend } from './model';
 
 export interface Input {
   right: boolean;
@@ -21,18 +22,22 @@ export const NO_INPUT: Readonly<Input> = Object.freeze({
 
 export type RefugeStatus = 'idle' | 'sheltering' | 'banked' | 'failed';
 
+/** M4 A5–A9: every refuge kind. Rules per kind live in `sim/refugeKinds.ts` (one table row each). */
+export type RefugeKind = 'stream' | 'rock' | 'meadow';
+
 export type EmberOutReason = 'expired' | 'water';
 
 export type GameEvent =
-  | { type: 'followerJoined'; id: number }
-  | { type: 'lineFull'; id: number }
-  | { type: 'followerScattered'; id: number }
+  | { type: 'followerJoined'; id: number; species: Species }
+  /** `cap`: the whole line is full, or this species is at its own max (deer 2, owlets 2 carried). */
+  | { type: 'lineFull'; id: number; species: Species; cap: 'line' | 'species' }
+  | { type: 'followerScattered'; id: number; species: Species }
   | { type: 'idleFled'; id: number }
-  | { type: 'sheltered'; refugeId: number; n: number }
-  | { type: 'refugeBanked'; refugeId: number; n: number; protected: boolean; points: number }
-  | { type: 'refugeFailed'; refugeId: number; n: number }
+  | { type: 'sheltered'; refugeId: number; n: number; kind: RefugeKind }
+  | { type: 'refugeBanked'; refugeId: number; n: number; protected: boolean; points: number; kind: RefugeKind }
+  | { type: 'refugeFailed'; refugeId: number; n: number; kind: RefugeKind }
   /** D6: rabbits of a banked refuge start their escape downstream ("Rabbits saved" moment). */
-  | { type: 'rabbitsEscaping'; refugeId: number; n: number; protected: boolean }
+  | { type: 'rabbitsEscaping'; refugeId: number; kind: RefugeKind; n: number; protected: boolean }
   | { type: 'emberPicked'; source: 'fire' | 'drift' }
   | { type: 'emberDropped'; x: number }
   | { type: 'emberFading' }
@@ -45,7 +50,27 @@ export type GameEvent =
   | { type: 'lowStamina' }
   | { type: 'spotFire'; fromX: number; toX: number }
   | { type: 'objectiveComplete'; id: ObjectiveId }
-  | { type: 'runOver'; reason: 'heat' };
+  | { type: 'runOver'; reason: 'heat' }
+  // M4 T3: wind shifts (A10)
+  | { type: 'windWarning'; kind: WindShiftKind }
+  | { type: 'windShift'; kind: WindShiftKind }
+  | { type: 'windSettled' }
+  // M4 T1: followers (A2, A3)
+  /** An animal climbed onto the fox's back (owlets). */
+  | { type: 'followerCarried'; id: number; species: Species }
+  /** The scheduler placed a calling owlet at the foot of a tree. */
+  | { type: 'owletCalling'; id: number; x: number; behind: number; species: Species }
+  /** The fire reached an uncollected owlet first: its parent carried it off (neutral). */
+  | { type: 'owletRescuedByParent'; id: number; x: number; species: Species }
+  // M4 T2: refuge kinds (A5–A8)
+  /** A refuge with a capacity took the front `n` of the line; `left` keep following. */
+  | { type: 'refugeFull'; refugeId: number; kind: RefugeKind; n: number; left: number }
+  /** A banked refuge whose exposure peaked above its kind's close-call line. */
+  | { type: 'refugeCloseCall'; refugeId: number; kind: RefugeKind; points: number }
+  /** A burnt meadow qualified as a refuge (A6). */
+  | { type: 'meadowQualified'; refugeId: number; x0: number; x1: number }
+  /** The fox set foot on a refuge so its kind's commit rule holds (landing cues: stone scrape). */
+  | { type: 'refugeEntered'; refugeId: number; kind: RefugeKind };
 
 export type GameEventType = GameEvent['type'];
 
@@ -53,6 +78,7 @@ export interface RefugeSnapshot {
   id: number;
   x0: number;
   x1: number;
+  kind: RefugeKind;
   state: RefugeStatus;
   count: number;
   /** 0..1 render/UI hint of how close the refuge is to failing. */
@@ -90,11 +116,17 @@ export interface Snapshot {
   wind: number;
   /** fox.x − frontX; negative when fire is ahead. */
   fireGap: number;
-  /** Metres to the next refuge whose x0 is ahead of the fox, or null. */
-  nearestRefugeAhead: number | null;
+  /** The next refuge whose x0 is ahead of the fox (metres and kind), or null. */
+  nearestRefugeAhead: { readonly dist: number; readonly kind: RefugeKind } | null;
   refuges: RefugeSnapshot[];
   objectives: Record<ObjectiveId, boolean>;
   foxX: number;
   frontX: number;
   over: RunStats | null;
+  /** M4 T1: species in the line, carried count, nearest idle animal per species. */
+  readonly animals: Readonly<FollowerSummary>;
+  /** M4 A11: visibility smoke at the fox, 0..1 (smoothed). */
+  readonly smoke: number;
+  /** M4 A10: the coming or current wind shift, or null when the wind is at its base. */
+  readonly windTrend: WindTrend | null;
 }

@@ -186,12 +186,12 @@ describe('insetCandidates', () => {
     const w = new World({ seed: 1 });
     const out: InsetCandidate[] = [];
     const resolved = new Map([[1, 4]]);
-    insetCandidates(w.refuges, resolved, 6.5, out);
-    expect(out).toHaveLength(w.refuges.length);
-    expect(out[0]).toMatchObject({ id: 0, x0: w.refuges[0]?.def.x0, state: 'idle', resolvedAgo: null });
+    insetCandidates(w.refuges.all(), resolved, 6.5, out);
+    expect(out).toHaveLength(w.refuges.size);
+    expect(out[0]).toMatchObject({ id: 0, x0: w.refuges.get(0)?.def.x0, state: 'idle', resolvedAgo: null });
     expect(out[1]?.resolvedAgo).toBeCloseTo(2.5);
     const first = out[0];
-    insetCandidates(w.refuges.slice(0, 1), resolved, 7, out);
+    insetCandidates(w.refuges.all().slice(0, 1), resolved, 7, out);
     expect(out).toHaveLength(1);
     expect(out[0]).toBe(first);
   });

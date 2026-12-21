@@ -1,6 +1,6 @@
 import { AUDIO } from '../config';
 import type { FeelCue } from '../game/feel';
-import { createScene, fireNearness, Footsteps, SCENE, stepDb, stingersFor, updateScene, worldPan, type SceneInput, type Stinger } from './scene';
+import { createScene, fireNearness, Footsteps, SCENE, stepDb, stingersFor, updateScene, windSwell, worldPan, type SceneInput, type Stinger } from './scene';
 
 const base: SceneInput = {
   foxX: 100,
@@ -11,6 +11,7 @@ const base: SceneInput = {
   fireGap: 30,
   exposure: 0,
   wind: 2.5,
+  windSwell: 0,
   waterX: null,
   carrying: false,
   emberLife: 0,
@@ -107,6 +108,16 @@ describe('audio scene', () => {
     expect(s[3]?.delay).toBeGreaterThan(s[2]?.delay ?? 0);
   });
 
+  it('scrapes stone when animals step onto a rock clearing, hisses on a burnt meadow and stays silent on a stream', () => {
+    expect(sounds({ type: 'refugeEntered', refugeId: 1, kind: 'rock', x: 110 }).map((x) => x.id)).toEqual(['stoneScrape']);
+    expect(sounds({ type: 'refugeEntered', refugeId: 2, kind: 'meadow', x: 110 }).map((x) => x.id)).toEqual(['smoulderHiss']);
+    expect(sounds({ type: 'refugeEntered', refugeId: 0, kind: 'stream', x: 110 })).toHaveLength(0);
+  });
+
+  it('hisses at the meadow centre when a backburned span qualifies', () => {
+    expect(sounds({ type: 'meadowQualified', refugeId: 100000, x: 130 })[0]).toMatchObject({ id: 'smoulderHiss', x: 130 });
+  });
+
   it('skips spot-fire sizzles more than 40 m away', () => {
     expect(sounds({ type: 'spotFire', toX: 160 })).toHaveLength(0);
     expect(sounds({ type: 'spotFire', toX: 120 })[0]?.id).toBe('spotFire');
@@ -119,5 +130,42 @@ describe('audio scene', () => {
       params: { protected: true },
     });
     expect(sounds({ type: 'fireStopped', x0: 80, x1: 90, firebreak: false, first: false, saved: false })).toHaveLength(0);
+  });
+});
+
+describe('M4 wind swell', () => {
+  it('swells the wind bed through a gust warning and quietens it for a lull', () => {
+    const calm = scene({}).wind;
+    const early = windSwell({ kind: 'gust', phase: 'warning', t: 0.5 });
+    const late = windSwell({ kind: 'gust', phase: 'warning', t: 3.5 });
+    expect(late).toBeGreaterThan(early);
+    expect(scene({ windSwell: windSwell({ kind: 'gust', phase: 'active', t: 1 }) }).wind).toBeGreaterThan(calm * 2);
+    expect(scene({ windSwell: windSwell({ kind: 'lull', phase: 'active', t: 1 }) }).wind).toBeLessThan(calm / 2);
+    expect(windSwell(null)).toBe(0);
+  });
+});
+
+describe('M4 follower sounds', () => {
+  const play = (c: FeelCue, foxX = 0): Stinger[] => {
+    const out: Stinger[] = [];
+    stingersFor(c, foxX, out);
+    return out;
+  };
+
+  it('plays a positional owlet chirp that softens with distance', () => {
+    const near = play({ type: 'animalCall', id: 1, x: 5, species: 'owlet' });
+    const far = play({ type: 'animalCall', id: 1, x: 50, species: 'owlet' });
+    expect(near.map((s) => [s.id, s.x])).toEqual([['owletChirp', 5]]);
+    expect(far[0]?.params.db ?? 0).toBeLessThan(near[0]?.params.db ?? 0);
+  });
+
+  it('peeps softly for a third owlet but keeps the line-full chime for a full line', () => {
+    expect(play({ type: 'lineFull', species: 'owlet', cap: 'species' }).map((s) => s.id)).toEqual(['owletFull']);
+    expect(play({ type: 'lineFull', species: 'owlet', cap: 'line' }).map((s) => s.id)).toEqual(['lineFull']);
+    expect(play({ type: 'lineFull', species: 'deer', cap: 'species' }).map((s) => s.id)).toEqual(['lineFull']);
+  });
+
+  it('plays soft wingbeats where a parent fetches an owlet', () => {
+    expect(play({ type: 'parentSwoop', x: 12 }).map((s) => [s.id, s.x])).toEqual([['swoop', 12]]);
   });
 });

@@ -1,10 +1,17 @@
 import { Container, Graphics } from 'pixi.js';
-import { FIRE_FX, LAYER } from '../../config';
+import { ART, FIRE_FX, LAYER } from '../../config';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import { hash01 } from '../../sim/rng';
-import type { Terrain } from '../../sim/terrain';
+import type { RefugeDef, Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
+import { drawOf, ROCK_TOP, type RefugeDrawCtx } from './refugeKinds';
 import { FIXED, mix, type Atmosphere } from '../shared/palette';
+
+const TRAMPLE_FLAT = 0.35;
+const TRAMPLE_TINT = 0.35;
+const TUFT_LEANS = [-0.27, 0, 0.21] as const;
+/** Trampled tufts lie over ~55° toward +x (design spec §1). */
+const TRAMPLE_LEANS = [0.85, 0.96, 1.05] as const;
 
 export interface ViewFlags {
   reducedMotion: boolean;
@@ -15,6 +22,7 @@ const enum Ground {
   Fuel = 0,
   Ash = 1,
   Bed = 2,
+  Rock = 3,
 }
 
 /**
@@ -37,16 +45,18 @@ export class TerrainView {
 
   private groundKind(terrain: Terrain, fire: FireGrid | null, c: number): Ground {
     if (terrain.isWater(c)) return Ground.Bed;
+    if (terrain.refugeSurface(c) === 'slab') return Ground.Rock;
     if (fire && fire.cellState(c, LAYER.GROUND) === CELL_BURNT) return Ground.Ash;
     return Ground.Fuel;
   }
 
-  draw(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, time: number, wind: number, flags: ViewFlags): void {
+  draw(cam: Camera, terrain: Terrain, refuges: Iterable<{ readonly def: RefugeDef }>, fire: FireGrid | null, atm: Atmosphere, time: number, wind: number, flags: ViewFlags): void {
     const c0 = Math.floor(cam.left) - 2;
     const c1 = Math.min(Math.ceil(cam.right) + 2, terrain.generatedTo - 1);
     const bottom = cam.h + 40;
     const sway = flags.reducedMotion ? 0 : 1;
-    this.drawWater(cam, terrain, atm, time, flags, c0, c1);
+    this.water.clear();
+    this.drawRefuges(this.water, 'under', cam, refuges, atm, time, flags, c0, c1);
     this.drawTrees(cam, terrain, fire, atm, time, wind * sway, c0, c1);
 
     // Ground body: one continuous polygon with darker strata below, so state changes
@@ -84,7 +94,8 @@ export class TerrainView {
       const band: number[] = [];
       for (let c = a; c <= b + 1; c++) band.push(cam.sx(c), cam.sy(terrain.heightAt(c)));
       for (let c = b + 1; c >= a; c--) band.push(cam.sx(c), cam.sy(terrain.heightAt(c) - 0.3));
-      const top = kind === Ground.Ash ? FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : atm.groundTop;
+      const top =
+        kind === Ground.Ash ? FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : kind === Ground.Rock ? ROCK_TOP : atm.groundTop;
       g.poly(band).fill(top);
     };
     for (let c = c0 + 1; c <= c1; c++) {
@@ -98,31 +109,15 @@ export class TerrainView {
     flush(runStart, c1, runKind);
 
     this.drawDetail(cam, terrain, fire, atm, time, flags, c0, c1);
+    this.drawRefuges(this.detail, 'over', cam, refuges, atm, time, flags, c0, c1);
   }
 
-  private drawWater(cam: Camera, terrain: Terrain, atm: Atmosphere, time: number, flags: ViewFlags, c0: number, c1: number): void {
-    const g = this.water;
-    g.clear();
-    for (const r of terrain.refuges) {
-      if (r.x1 < c0 || r.x0 > c1) continue;
-      const xa = cam.sx(r.x0 - 0.6);
-      const xb = cam.sx(r.x1 + 0.6);
-      const top = cam.sy(r.waterY);
-      const bot = cam.sy(r.bedY - 0.4);
-      g.rect(xa, top, xb - xa, bot - top).fill(atm.water);
-      g.rect(xa, top - 1, xb - xa, 2).fill(atm.waterLine);
-      // Drifting highlight dashes (flat + horizontal = safe).
-      const drift = flags.reducedMotion ? 0 : time * 0.15;
-      const span = r.x1 - r.x0 + 1.2;
-      for (let i = 0; i < 3; i++) {
-        const len = 0.4 + 0.5 * hash01(r.id * 7 + i, 91);
-        const off = (hash01(r.id * 13 + i, 37) * span + drift * (1 + i * 0.3)) % span;
-        const x = r.x0 - 0.6 + off;
-        const xe = Math.min(r.x1 + 0.6, x + len);
-        if (xe <= x) continue;
-        const y = r.waterY - 0.12 - i * 0.1;
-        g.rect(cam.sx(x), cam.sy(y), (xe - x) * cam.ppm, 1.5).fill({ color: atm.waterDash, alpha: atm.waterDashAlpha });
-      }
+  /** Each refuge's kind-specific ground via `REFUGE_DRAW` (streams under the body; the rock outcrop and meadow dashes over it). */
+  private drawRefuges(g: Graphics, layer: 'under' | 'over', cam: Camera, refuges: Iterable<{ readonly def: RefugeDef }>, atm: Atmosphere, time: number, flags: ViewFlags, c0: number, c1: number): void {
+    const ctx: RefugeDrawCtx = { g, cam, atm, time, reducedMotion: flags.reducedMotion };
+    for (const { def } of refuges) {
+      if (def.x1 < c0 || def.x0 > c1) continue;
+      drawOf(def)[layer]?.(ctx, def);
     }
   }
 
@@ -249,12 +244,13 @@ export class TerrainView {
       if (gs !== 0) continue;
       const fuel = terrain.groundFuel[terrain.idx(c)] ?? 0;
       if (fuel <= 0) continue;
-      const h = 0.18 + 0.17 * fuel;
+      const trampled = fire?.isTrampled(c) === true;
+      const h = (0.18 + 0.17 * fuel) * (trampled ? TRAMPLE_FLAT : 1);
       for (let k = 0; k < 2; k++) {
         const x = c + 0.25 + k * 0.5 + (hash01(c, k + 3) - 0.5) * 0.24;
         const gy = terrain.heightAt(x) - 0.04;
         const tip = swayAmt * Math.sin(time * 2 + x);
-        for (const lean of [-0.27, 0, 0.21]) {
+        for (const lean of trampled ? TRAMPLE_LEANS : TUFT_LEANS) {
           const bx = cam.sx(x);
           const by = cam.sy(gy);
           const tx = cam.sx(x + Math.sin(lean) * h + tip);
@@ -290,13 +286,25 @@ export class TerrainView {
         const burnFrac = 1 - fire.cellFuel(c, LAYER.SHRUB) / sf;
         color = mix(color, FIXED.burnTint, 0.25 + 0.35 * burnFrac);
       }
-      g.circle(cam.sx(x - 0.6 * r), cam.sy(gy + 0.55 * r), r * 0.8 * cam.ppm)
-        .circle(cam.sx(x), cam.sy(gy + 0.8 * r), r * cam.ppm)
-        .circle(cam.sx(x + 0.6 * r), cam.sy(gy + 0.5 * r), r * 0.78 * cam.ppm)
+      // M4 A1: deer-trampled brush lies flat (design spec §1: ×0.35 height, tinted toward litter brown).
+      const flat = fire?.isTrampled(c) ? TRAMPLE_FLAT : 1;
+      if (flat < 1) color = mix(color, ART.GROUND.litter[0], TRAMPLE_TINT);
+      const ky = flat * cam.ppm;
+      g.ellipse(cam.sx(x - 0.6 * r), cam.sy(gy + 0.55 * r * flat), r * 0.8 * cam.ppm, r * 0.8 * ky)
+        .ellipse(cam.sx(x), cam.sy(gy + 0.8 * r * flat), r * cam.ppm, r * ky)
+        .ellipse(cam.sx(x + 0.6 * r), cam.sy(gy + 0.5 * r * flat), r * 0.78 * cam.ppm, r * 0.78 * ky)
         .fill(color);
     }
 
     if (!fire) return;
+    // M4 A1: the trampled path, a darker flattened-brown band along the ground surface (never ash-light).
+    let path = false;
+    for (let c = c0; c <= c1; c++) {
+      if (!fire.isTrampled(c) || fire.cellState(c, LAYER.GROUND) === CELL_BURNT || terrain.isWater(c)) continue;
+      g.moveTo(cam.sx(c), cam.sy(terrain.heightAt(c) - 0.1)).lineTo(cam.sx(c + 1), cam.sy(terrain.heightAt(c + 1) - 0.1));
+      path = true;
+    }
+    if (path) g.stroke({ width: Math.max(3, 0.2 * cam.ppm), color: mix(atm.grass, ART.GROUND.litter[0], 0.75), alpha: 0.9 });
     // Ash speckles (flat + speckled = "already burnt, safe") and fresh smoulder dots.
     let specks = false;
     for (let c = c0; c <= c1; c++) {

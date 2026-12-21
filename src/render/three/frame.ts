@@ -2,6 +2,7 @@ import type { Color } from 'three';
 import type { ART, QUALITY } from '../../config';
 import type { World } from '../../sim/world';
 import type { Atmosphere } from '../shared/palette';
+import type { WeatherVisual } from '../shared/weather';
 import type { RenderFlags } from '../types';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
@@ -29,7 +30,10 @@ export interface Frame {
   /** Main-view visible range (m) at the strip. */
   viewL: number;
   viewR: number;
+  /** Effective sim wind (base × shift): fire and embers. */
   wind: number;
+  /** M4 A10/A11 weather visuals: sway/shear winds led by the warning, tuft lean, eased smoke (shared/weather). */
+  weather: WeatherVisual;
   /** Rightmost burning x + 1, or null. */
   frontX: number | null;
   /** Ridge rows follow the camera height (parallax like the 2D backdrop). */

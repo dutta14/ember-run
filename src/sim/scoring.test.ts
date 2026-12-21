@@ -11,6 +11,8 @@ describe('scoring', () => {
   it('adds the protected bonus once per banked refuge', () => {
     expect(bankPoints(2, 0, false)).toBe(200);
     expect(bankPoints(2, 0, true)).toBe(200 + SCORE.PROTECTED_BONUS);
+    expect(bankPoints(2.5, 0, false)).toBe(Math.floor(2.5 * rabbitPoints(0)));
+    expect(bankPoints(3.5, 37, false)).toBe(Math.floor(3.5 * rabbitPoints(37)));
   });
 
   it('measures whole metres from the start and never goes negative', () => {

@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
+import { REFUGE_RULES } from '../../sim/refugeKinds';
 import { ART, LAYER } from '../../config';
 import { FIXED } from '../shared/palette';
 import { h01, type Frame } from './frame';
@@ -68,6 +69,13 @@ const C_EMBER = new Color(0xff5a1e);
 const C_MEADOW = new Color(ART.GROUND.meadow);
 const C_PATCH = new Color(ART.GROUND.patch);
 const C_SOIL = new Color(ART.GROUND.soil[0]);
+// M4 A1 trample (design spec §1): darker, flattened brown, never ash-light.
+const C_TRAMPLE = new Color(ART.GROUND.litter[0]);
+const TRAMPLE_TINT = 0.35;
+const TRAMPLE_FLAT = 0.35;
+const TRAMPLE_TILT = 55 * (Math.PI / 180);
+/** Trampled path weight by depth: the gameplay strip the deer run along, fading off to either side. */
+const trampleK = (z: number): number => Math.min(1, Math.max(0, (2.4 - Math.abs(z + 0.6)) / 1.2));
 
 // ── M3.7 B: near-ground detail ──
 /** Ground surface kind per vertex, written one-hot into `aSurf` (grass, ash, burning); bank = none. */
@@ -435,7 +443,9 @@ export class TerrainView {
         const z = ROWS_Z[r] ?? 0;
         const v = i * NR + r;
         const m = meander(z);
-        const y = t.heightAt(x - m) + floorOffset(x, z);
+        // Under a slab the floor stays at the base ground: the outcrop mesh (RefugeGround) is the rock.
+        const slab = t.refugeSurface(Math.floor(x - m)) === 'slab' || t.refugeSurface(Math.ceil(x - m)) === 'slab';
+        const y = (slab ? t.baseHeight(x - m) : t.heightAt(x - m)) + floorOffset(x, z);
         P[v * 3] = x;
         P[v * 3 + 1] = y;
         P[v * 3 + 2] = z;
@@ -503,6 +513,7 @@ export class TerrainView {
             else if (z > 3) c.lerp(body, 0.25);
             const hv = h01(col, r) - 0.5;
             c.offsetHSL(hv * 0.015, 0, hv * 0.06);
+            if (fire?.isTrampled(col)) c.lerp(C_TRAMPLE, TRAMPLE_TINT * trampleK(z));
             // Fire light pooling on the grass near the flames (gameplay strip and just behind).
             const wk = (W[Math.min(i, ncols)] ?? 0) * (z > -14 && z < 7 ? (1 - Math.max(0, -z - 3) / 11) * (1 - Math.max(0, z - 3) / 4) : 0) * 0.35;
             if (wk > 0) {
@@ -550,7 +561,7 @@ export class TerrainView {
     let s = 0;
     for (const ref of f.world.refuges) {
       const d = ref.def;
-      if (d.x1 < f.c0 - 8 || d.x0 > f.c1 + 8) continue;
+      if (!REFUGE_RULES[d.kind].soaks || d.x1 < f.c0 - 8 || d.x0 > f.c1 + 8) continue;
       if (s >= WATER_CAP) break;
       const fail = ref.state === 'failed' ? 1 : 0;
       const xc = (d.x0 + d.x1) / 2;
@@ -623,6 +634,10 @@ export class TerrainView {
       } else {
         col.copy(f.colors.shrub);
         col.offsetHSL(0, 0, (hs - 0.5) * 0.04);
+        if (fire?.isTrampled(c)) {
+          ky = TRAMPLE_FLAT;
+          col.lerp(C_TRAMPLE, TRAMPLE_TINT);
+        }
       }
       this.v.set(x, t.heightAt(x) - 0.05, z);
       this.q.setFromAxisAngle(this.e.set(0, 1, 0), hs * 6.28);
@@ -650,10 +665,14 @@ export class TerrainView {
     const rows = Math.min(TerrainView.TUFT_Z.length, f.caps.tufts);
     const cap = this.tufts.instanceMatrix.count;
     const sway = f.flags.reducedMotion ? 0 : 1;
+    // M4 A10: tufts lean downwind ahead of and through a gust (shared/weather).
+    const lean0 = sway * Math.sign(f.wind || 1) * f.weather.grassLean;
     let n = 0;
     const col = this.c;
     for (let c = Math.max(f.c0, Math.floor(f.viewL) - 4); c <= Math.min(f.c1, Math.ceil(f.viewR) + 4); c++) {
       if (t.isWater(c) || t.isWater(c - 1) || t.isWater(c + 1)) continue;
+      // No tufts through the rock outcrop (it carries its own in the cracks).
+      if (t.refugeSurface(c) === 'slab' || t.refugeSurface(c + 1) === 'slab') continue;
       const gs = fire ? fire.cellState(c, LAYER.GROUND) : 0;
       if (gs === CELL_BURNING) continue;
       // §4.1b: burnt grass leaves short black stubble tufts on the ash.
@@ -670,11 +689,12 @@ export class TerrainView {
         const y = t.heightAt(x);
         const sc = (0.55 + 1.15 * hs * hs) * (burnt ? 0.55 : 1) * (j ? 0.75 : 1);
         this.v.set(x, y - 0.03, z);
-        const lean = burnt ? 0.08 * (hs - 0.5) : sway * 0.12 * Math.sin(f.time * 1.6 + x * 0.6 + r) + 0.01 * f.wind;
+        const flat = !burnt && fire !== null && fire.isTrampled(c) ? trampleK(z) : 0;
+        const lean = (burnt ? 0.08 * (hs - 0.5) : sway * 0.12 * Math.sin(f.time * 1.6 + x * 0.6 + r) + 0.01 * f.weather.windVis + lean0) * (1 - flat) + TRAMPLE_TILT * flat;
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (burnt ? 0.35 : 0.75 + 0.7 * h01(c, 500 + r + j)), sc);
+        this.s.set(sc, sc * (burnt ? 0.35 : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
         if (burnt) col.copy(C_STUBBLE);
@@ -684,6 +704,7 @@ export class TerrainView {
           const dk = h01(c, 700 + r + j);
           if (dk > 0.7) col.lerp(C_MEADOW, (dk - 0.7) * 2.2 * (1 - f.n));
           else if (dk < 0.18) col.lerp(C_PATCH, 0.5 * (1 - f.n));
+          if (flat > 0) col.lerp(C_TRAMPLE, TRAMPLE_TINT * flat);
         }
         this.tufts.setColorAt(n, col);
         n++;

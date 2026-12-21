@@ -5,6 +5,7 @@ import { World } from '../../sim/world';
 import { atmosphere } from '../shared/palette';
 import type { Frame } from './frame';
 import { createFogUniforms } from './materials';
+import { createWeatherVisual } from '../shared/weather';
 import { SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, TerrainView, writeSurf, type SurfKind } from './terrain';
 
 function frame(world: World, c0: number, c1: number): Frame {
@@ -25,6 +26,7 @@ function frame(world: World, c0: number, c1: number): Frame {
     viewL: c0,
     viewR: c1,
     wind: 0,
+    weather: createWeatherVisual(),
     frontX: null,
     camY: 0,
     camX: (c0 + c1) / 2,

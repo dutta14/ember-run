@@ -1,6 +1,9 @@
-import { AUDIO, DIRECTOR, EMBER } from '../config';
+import { AUDIO, DIRECTOR, EMBER, OWLET, WEATHER } from '../config';
 import type { FeelCue, Surface } from '../game/feel';
+import type { WindShiftKind, WindTrend } from '../sim/weather';
 import type { SoundId, SoundParams } from './soundBank';
+import type { Species } from '../sim/species';
+import type { RefugeKind } from '../sim/types';
 import { clamp01, dbToGain, smoothstep } from './synth';
 
 /**
@@ -19,6 +22,8 @@ export interface SceneInput {
   /** Fox heat exposure 0..1 (fire right next to the fox). */
   exposure: number;
   wind: number;
+  /** M4 A10: −1 (lull calm) … 0 (base) … +1 (gust swell); from `windSwell`. */
+  windSwell: number;
   /** Nearest refuge stream centre (m), or null. */
   waterX: number | null;
   carrying: boolean;
@@ -56,6 +61,20 @@ export function createScene(): AudioScene {
   return { n: 0, roar: 0, roarCutoff: 180, firePan: -0.75, crackleSparse: 0, crackleDense: 0, crackleCutoff: 2200, wind: 0, windCenter: 320, whistle: 0, water: 0, waterPan: 0, waterCutoff: 3500, carried: 0, carriedCutoff: 2400, heartbeat: 0, tunnel: 18000 };
 }
 
+/**
+ * Wind bed swell for a shift (design spec §5): a gust swells through its 4 s warning and holds; a lull
+ * quietens the same way. The bed's own smoothing (BED_TAU) eases it back when the shift settles.
+ */
+export function windSwell(trend: WindTrend | null): number {
+  if (!trend) return 0;
+  const dir = WIND_SWELL_DIR[trend.kind];
+  if (trend.phase === 'active') return dir;
+  const w = clamp01(trend.t / WEATHER.WARN_S);
+  return dir * 0.6 * (0.5 - 0.5 * Math.cos(Math.PI * w));
+}
+
+const WIND_SWELL_DIR = { gust: 1, lull: -1 } as const satisfies Record<WindShiftKind, number>;
+
 /** Fire nearness: 1 at the fox, 0 at ≥ AUDIO.FIRE_SILENT_M (also lifted by direct exposure). */
 export function fireNearness(gap: number, exposure: number): number {
   const d = clamp01(Math.max(0, gap) / AUDIO.FIRE_SILENT_M);
@@ -91,8 +110,9 @@ export function updateScene(i: SceneInput, s: AudioScene): AudioScene {
   s.crackleCutoff = 2200 + 3800 * n;
 
   const v = Math.abs(i.foxVx);
-  s.wind = dbToGain(-40 + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10));
-  s.windCenter = 320 + 55 * v;
+  const sw = Math.max(-1, Math.min(1, i.windSwell));
+  s.wind = dbToGain(-40 + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10) + (sw > 0 ? 10 : 12) * sw);
+  s.windCenter = 320 + 55 * v + 140 * sw;
   s.whistle = i.speed > 0 ? dbToGain(-48 + 14 * i.speed) : 0;
 
   if (i.waterX === null) {
@@ -160,6 +180,14 @@ export interface Stinger {
   delay: number;
 }
 
+/** M4: a species at its own cap (a third deer / owlet). Owlets get a soft "full" peep, no toast (PM edge cases). */
+const SPECIES_FULL_SOUND = { rabbit: 'lineFull', deer: 'lineFull', owlet: 'owletFull' } as const satisfies Record<Species, SoundId>;
+/** M4: the call of a waiting animal (only species whose rules say `calls`). */
+const SPECIES_CALL_SOUND = { rabbit: null, deer: null, owlet: 'owletChirp' } as const satisfies Record<Species, SoundId | null>;
+
+/** M4 A6–A8: the sound of the first animal settling into a refuge (streams already splash via the landing). */
+const REFUGE_ENTER_SOUND = { stream: null, rock: 'stoneScrape', meadow: 'smoulderHiss' } as const satisfies Record<RefugeKind, SoundId | null>;
+
 /** Which sound(s) a feel cue plays. Returns how many entries were written into `out`. */
 export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
   const start = out.length;
@@ -203,7 +231,15 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       add('join', { index: c.index }, c.x);
       break;
     case 'lineFull':
-      add('lineFull');
+      add(c.cap === 'line' ? 'lineFull' : SPECIES_FULL_SOUND[c.species]);
+      break;
+    case 'animalCall': {
+      const id = SPECIES_CALL_SOUND[c.species];
+      if (id !== null) add(id, { db: -12 * Math.min(1, Math.abs(c.x - foxX) / OWLET.CALL_HEAR_M) }, c.x);
+      break;
+    }
+    case 'parentSwoop':
+      add('swoop', {}, c.x);
       break;
     case 'followerScattered':
       add('scatter', {}, c.x);
@@ -217,6 +253,14 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       break;
     case 'refugeFailed':
       add('failed', {}, c.x);
+      break;
+    case 'refugeEntered': {
+      const id = REFUGE_ENTER_SOUND[c.kind];
+      if (id !== null) add(id, {}, c.x);
+      break;
+    }
+    case 'meadowQualified':
+      add('smoulderHiss', { db: 3 }, c.x);
       break;
     case 'closeCall':
       add('closeCall');

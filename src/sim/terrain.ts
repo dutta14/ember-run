@@ -1,16 +1,47 @@
-import { TERRAIN, WORLD } from '../config';
+import { DEER, TERRAIN, WORLD } from '../config';
 import { fbm1D, valueNoise1D } from './noise';
-import { createRng, type Rng } from './rng';
+import { REFUGE_TERRAIN, TERRAIN_REFUGE_KINDS, pickTerrainKind, terrainRowOf, type RefugeSurface, type TerrainRefugeDef } from './refugeTerrain';
+import { deriveRng, type Rng } from './rng';
+import type { RefugeKind } from './types';
 
-export interface RefugeDef {
+
+interface RefugeDefBase {
+  /** Unique id (A9). Terrain refuges count up from 0; runtime ones from `RUNTIME_ID_BASE` (refugeRegistry.ts). */
   id: number;
-  /** First water column (inclusive). */
+  /** First refuge column (inclusive). */
   x0: number;
-  /** One past the last water column (exclusive). */
+  /** One past the last refuge column (exclusive). */
   x1: number;
   bedY: number;
+  /** The surface sheltered animals rest on: water for a stream, the slab top for rocks, the ash for a meadow. */
   waterY: number;
 }
+
+/** One granite block of a rock clearing: columns [x0, x1) stand at `top`. Renderers draw the same block. */
+export interface RockBoulder {
+  readonly x0: number;
+  readonly x1: number;
+  readonly top: number;
+  /** Lowest ground under it (render: where its sides end). */
+  readonly foot: number;
+}
+
+/** What each kind's def carries beyond the base (A9: one typed row per kind). */
+interface RefugeDefExtras {
+  stream: Record<never, never>;
+  /** `boulders`: the outcrop's flat-topped blocks, left to right, tiling the span (the column heights). */
+  rock: { boulders: readonly RockBoulder[] };
+  /** `burntAt`: fire time the span's last column finished burning (smoulder age, A8). */
+  meadow: { burntAt: number };
+}
+
+/** The def of a refuge of kind `K`. */
+export type RefugeDefOf<K extends RefugeKind> = RefugeDefBase & { kind: K } & RefugeDefExtras[K];
+
+export type RefugeDef = { [K in RefugeKind]: RefugeDefOf<K> }[RefugeKind];
+
+/** Refuge kinds the terrain generator places. */
+export type TerrainRefugeKind = Exclude<RefugeKind, 'meadow'>;
 
 export interface Tree {
   x: number;
@@ -38,12 +69,16 @@ function growU8(a: Uint8Array, size: number): Uint8Array {
 export class Terrain {
   readonly seed: number;
   readonly minCol = WORLD.MIN_X;
-  readonly refuges: RefugeDef[] = [];
+  readonly refuges: TerrainRefugeDef[] = [];
   readonly trees: Tree[] = [];
   readonly rabbitSpawns: number[] = [];
+  /** M4: deer spawn x positions (own RNG stream, so adding them left every seed's layout unchanged). */
+  readonly deerSpawns: number[] = [];
 
   height: Float32Array = new Float32Array(0);
   water: Uint8Array = new Uint8Array(0);
+  /** M4 A5: terrain refuge kind per column, `TERRAIN_REFUGE_KINDS` index + 1 (0 = none). */
+  refugeKindAt: Uint8Array = new Uint8Array(0);
   groundFuel: Float32Array = new Float32Array(0);
   shrubFuel: Float32Array = new Float32Array(0);
   canopyFuel: Float32Array = new Float32Array(0);
@@ -55,13 +90,21 @@ export class Terrain {
   generatedTo: number;
   private capacity = 0;
   private readonly rng: Rng;
+  private readonly kindRng: Rng;
   private nextTreeX: number;
   private nextRabbitX: number = TERRAIN.FIRST_RABBIT_X;
-  private nextStream: RefugeDef;
+  private readonly deerRng: Rng;
+  private nextDeerX: number;
+  private nextStream: TerrainRefugeDef;
+  private lastTerrainKind: TerrainRefugeKind | null = null;
 
   constructor(seed: number) {
     this.seed = seed >>> 0;
-    this.rng = createRng(this.seed);
+    this.rng = deriveRng(this.seed, 'terrain');
+    // Separate streams (rng.ts RNG_STREAMS) keep the main terrain stream, and every seed's layout, unchanged.
+    this.kindRng = deriveRng(this.seed, 'terrainRefuge');
+    this.deerRng = deriveRng(this.seed, 'deer');
+    this.nextDeerX = DEER.FIRST_X + this.deerRng.int(0, DEER.GAP_MIN / 4);
     this.generatedTo = this.minCol;
     this.nextTreeX = this.minCol + 1;
     this.nextStream = this.planStream(TERRAIN.FIRST_STREAM_X + this.rng.int(-4, 4));
@@ -89,12 +132,12 @@ export class Terrain {
     return (raw - anchor) * s;
   }
 
-  private planStream(x0: number): RefugeDef {
-    const width = this.rng.int(TERRAIN.STREAM_W_MIN, TERRAIN.STREAM_W_MAX);
-    const x1 = x0 + width;
-    const bank = Math.min(this.baseHeight(x0 - 1), this.baseHeight(x1));
-    const bedY = bank - TERRAIN.STREAM_DIP;
-    const def: RefugeDef = { id: this.refuges.length, x0, x1, bedY, waterY: bedY + TERRAIN.WATER_DEPTH };
+  private planStream(x0: number): TerrainRefugeDef {
+    // The main-stream width draw always happens, so the main RNG sequence doesn't depend on the kind.
+    const streamW = this.rng.int(TERRAIN.STREAM_W_MIN, TERRAIN.STREAM_W_MAX);
+    const kind = pickTerrainKind(x0, this.lastTerrainKind, this.kindRng);
+    const def = REFUGE_TERRAIN[kind].plan({ id: this.refuges.length, x0, streamW, kindRng: this.kindRng, baseHeight: (x) => this.baseHeight(x) });
+    this.lastTerrainKind = kind;
     this.refuges.push(def);
     return def;
   }
@@ -105,6 +148,7 @@ export class Terrain {
     while (cap < cols) cap *= 2;
     this.height = growF32(this.height, cap);
     this.water = growU8(this.water, cap);
+    this.refugeKindAt = growU8(this.refugeKindAt, cap);
     this.groundFuel = growF32(this.groundFuel, cap);
     this.shrubFuel = growF32(this.shrubFuel, cap);
     this.canopyFuel = growF32(this.canopyFuel, cap);
@@ -126,16 +170,22 @@ export class Terrain {
     this.generatedTo = end;
   }
 
-  private distanceToWater(c: number): number {
-    let best = Infinity;
+  /**
+   * Around the last few terrain refuges: distance to the nearest wet one (0 inside it) and
+   * whether a tree may stand here (beyond every kind's `treeClearM`).
+   */
+  private nearRefuges(c: number): { dWet: number; treeOk: boolean } {
+    let dWet = Infinity;
+    let treeOk = true;
     for (let i = this.refuges.length - 1; i >= 0 && i >= this.refuges.length - 3; i--) {
       const r = this.refuges[i];
       if (!r) continue;
-      if (c < r.x0) best = Math.min(best, r.x0 - c);
-      else if (c >= r.x1) best = Math.min(best, c - r.x1 + 1);
-      else return 0;
+      const row = REFUGE_TERRAIN[r.kind];
+      const d = c < r.x0 ? r.x0 - c : c >= r.x1 ? c - r.x1 + 1 : 0;
+      if (row.surface === 'water') dWet = Math.min(dWet, d);
+      if (d <= row.treeClearM) treeOk = false;
     }
-    return best;
+    return { dWet, treeOk };
   }
 
   private generateColumn(c: number): void {
@@ -144,22 +194,26 @@ export class Terrain {
     const s = this.nextStream;
     if (c >= s.x1) this.nextStream = this.planStream(s.x1 + rng.int(TERRAIN.STREAM_GAP_MIN, TERRAIN.STREAM_GAP_MAX));
 
-    const inWater = c >= s.x0 && c < s.x1;
-    if (inWater) {
-      this.height[i] = s.bedY;
-      this.water[i] = 1;
-      this.moisture[i] = 1;
+    if (c >= s.x0 && c < s.x1) {
+      const row = terrainRowOf(s);
+      const wet = row.surface === 'water' ? 1 : 0;
+      this.height[i] = row.height(s, this.baseHeight(c), c);
+      this.water[i] = wet;
+      this.refugeKindAt[i] = TERRAIN_REFUGE_KINDS.indexOf(s.kind) + 1;
+      this.moisture[i] = wet;
       this.groundFuel[i] = 0;
       this.shrubFuel[i] = 0;
       this.canopyFuel[i] = 0;
+      this.treeAt[i] = 0;
       if (this.nextTreeX <= c) this.nextTreeX = s.x1 + 1;
       if (this.nextRabbitX <= c) this.nextRabbitX = s.x1 + 3;
+      if (this.nextDeerX <= c) this.nextDeerX = s.x1 + 3;
       return;
     }
 
     this.height[i] = this.baseHeight(c);
     this.water[i] = 0;
-    const dWater = this.distanceToWater(c);
+    const { dWet: dWater, treeOk } = this.nearRefuges(c);
     const riparian = dWater <= TERRAIN.RIPARIAN_ZONE;
     this.moisture[i] = riparian ? TERRAIN.RIPARIAN_MOISTURE : rng.range(TERRAIN.MOISTURE_MIN, TERRAIN.MOISTURE_MAX);
     this.groundFuel[i] = rng.range(TERRAIN.GRASS_MIN, TERRAIN.GRASS_MAX);
@@ -168,7 +222,7 @@ export class Terrain {
     this.canopyFuel[i] = 0;
     this.treeAt[i] = 0;
 
-    if (c >= this.nextTreeX && dWater > 1) {
+    if (c >= this.nextTreeX && treeOk) {
       const height = rng.range(TERRAIN.TREE_H_MIN, TERRAIN.TREE_H_MAX);
       const tree: Tree = { x: c + 0.5, col: c, height, trunkW: 0.22 + height * 0.025 };
       this.trees.push(tree);
@@ -189,6 +243,10 @@ export class Terrain {
     if (c >= this.nextRabbitX) {
       this.rabbitSpawns.push(c + 0.5);
       this.nextRabbitX = c + rng.int(TERRAIN.RABBIT_GAP_MIN, TERRAIN.RABBIT_GAP_MAX);
+    }
+    if (c >= this.nextDeerX) {
+      this.deerSpawns.push(c + 0.5);
+      this.nextDeerX = c + this.deerRng.int(DEER.GAP_MIN, DEER.GAP_MAX);
     }
   }
 
@@ -217,12 +275,11 @@ export class Terrain {
     return this.inRange(col) && this.water[this.idx(col)] === 1;
   }
 
-  refugeAtCol(col: number): RefugeDef | null {
-    for (const r of this.refuges) {
-      if (col >= r.x0 && col < r.x1) return r;
-      if (r.x0 > col) break;
-    }
-    return null;
+  /** The surface of the terrain refuge at `col` (render ground), or null. */
+  refugeSurface(col: number): RefugeSurface | null {
+    if (!this.inRange(col)) return null;
+    const kind = TERRAIN_REFUGE_KINDS[(this.refugeKindAt[this.idx(col)] ?? 0) - 1];
+    return kind ? REFUGE_TERRAIN[kind].surface : null;
   }
 
   treeAtCol(col: number): Tree | null {

@@ -85,7 +85,7 @@ export class Backdrop {
     const front = f.frontX;
     const rm = f.flags.reducedMotion;
     const fo = this.forest;
-    const aw = Math.abs(f.wind);
+    const aw = Math.abs(f.weather.windVis);
     const dens = f.art.density;
     for (let ri = 0; ri < ROWS.length; ri++) {
       const row = ROWS[ri];

@@ -22,8 +22,8 @@ function setup() {
 describe('Feedback', () => {
   it('merges rapid follower joins into one counted toast', () => {
     const { fb, sink } = setup();
-    fb.handle({ type: 'followerJoined', id: 1 }, 0);
-    fb.handle({ type: 'followerJoined', id: 2 }, 500);
+    fb.handle({ type: 'followerJoined', id: 1, species: 'rabbit' }, 0);
+    fb.handle({ type: 'followerJoined', id: 2, species: 'rabbit' }, 500);
     expect(sink.list).toHaveLength(1);
     expect(sink.list[0]?.text).toBe(fmt(COPY['toast.followersJoined'], { n: 2 }));
   });
@@ -66,8 +66,8 @@ describe('Feedback', () => {
 
   it('announces several quick follower joins as one counted message', () => {
     const { fb, sink } = setup();
-    fb.handle({ type: 'followerJoined', id: 1 }, 0);
-    fb.handle({ type: 'followerJoined', id: 2 }, 100);
+    fb.handle({ type: 'followerJoined', id: 1, species: 'rabbit' }, 0);
+    fb.handle({ type: 'followerJoined', id: 2, species: 'rabbit' }, 100);
     fb.update(200);
     expect(sink.said).toEqual([fmt(COPY['toast.followersJoined'], { n: 2 })]);
   });
@@ -86,15 +86,15 @@ describe('Feedback', () => {
 describe('Feedback (M3)', () => {
   it('holds the saved message back until the rabbits start their escape downstream', () => {
     const { fb, sink } = setup();
-    fb.handle({ type: 'refugeBanked', refugeId: 0, n: 2, protected: false, points: 10 }, 0);
+    fb.handle({ type: 'refugeBanked', kind: 'stream', refugeId: 0, n: 2, protected: false, points: 10 }, 0);
     expect(sink.list).toHaveLength(0);
-    fb.handle({ type: 'rabbitsEscaping', refugeId: 0, n: 2, protected: false }, 800);
+    fb.handle({ type: 'rabbitsEscaping', kind: 'stream', refugeId: 0, n: 2, protected: false }, 800);
     expect(sink.list[0]?.text).toBe(fmt(COPY['toast.banked'][0], { n: 2 }));
   });
 
   it('says the backburn held when the escaping rabbits were protected', () => {
     const { fb, sink } = setup();
-    fb.handle({ type: 'rabbitsEscaping', refugeId: 0, n: 3, protected: true }, 0);
+    fb.handle({ type: 'rabbitsEscaping', kind: 'stream', refugeId: 0, n: 3, protected: true }, 0);
     fb.update(10_000);
     expect(sink.said).toEqual([fmt(COPY['toast.bankedProtected'], { n: 3 })]);
   });
@@ -122,5 +122,67 @@ describe('Feedback (M3)', () => {
     fb.update(101);
     expect(sink.list.map((x) => x.text)).toEqual([t('toast.soundOn')]);
     expect(sink.said).toEqual([t('toast.soundOn.sr')]);
+  });
+});
+
+describe('Feedback: species (M4)', () => {
+  it('toasts a deer join with deer copy and does not merge it into the rabbit count', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'followerJoined', id: 1, species: 'rabbit' }, 0);
+    fb.handle({ type: 'followerJoined', id: 2, species: 'deer' }, 300);
+    expect(sink.list.map((x) => [x.type, x.icon])).toEqual([
+      ['followerJoined', 'rabbit'],
+      ['deerJoined', 'deer'],
+    ]);
+    expect(COPY['toast.deerJoined']).toContain(sink.list[1]?.text);
+  });
+
+  it('confirms an owlet pickup with a toast and the slower-run sr text', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'followerCarried', id: 4, species: 'owlet' }, 0);
+    fb.update(0);
+    expect(COPY['toast.owletCarried']).toContain(sink.list[0]?.text);
+    expect(sink.said).toEqual([t('toast.owletCarried.sr')]);
+  });
+
+  it('says "Two deer is the most" for a third deer, but only the line-full toast for a seventh animal', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'lineFull', id: 3, species: 'deer', cap: 'species' }, 0);
+    expect(sink.list[0]?.text).toBe(t('toast.deerFull'));
+    fb.handle({ type: 'lineFull', id: 9, species: 'deer', cap: 'line' }, 5000);
+    expect(sink.list[1]?.text).toBe(t('toast.lineFull'));
+  });
+
+  it('shows no toast for a third owlet, only the polite "back is full" line', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'lineFull', id: 5, species: 'owlet', cap: 'species' }, 0);
+    fb.update(0);
+    expect(sink.list).toHaveLength(0);
+    expect(sink.said).toEqual([t('toast.carryFull.sr')]);
+  });
+
+  it('announces an owlet call only when it is within 40 m behind the fox', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'owletCalling', id: 1, x: 100, behind: 60, species: 'owlet' }, 0);
+    fb.update(0);
+    expect(sink.said).toEqual([]);
+    fb.handle({ type: 'owletCalling', id: 2, x: 170, behind: 12, species: 'owlet' }, 10);
+    fb.update(10);
+    expect(sink.said).toEqual([t('announce.owletCalling')]);
+  });
+
+  it('reassures, never grieves, when a parent fetches an owlet', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'owletRescuedByParent', id: 1, x: 100, species: 'owlet' }, 0);
+    fb.update(0);
+    expect(COPY['toast.owletSwoop']).toContain(sink.list[0]?.text);
+    expect(sink.list[0]?.kind).toBe('info');
+    expect(sink.said).toEqual([t('toast.owletSwoop.sr')]);
+  });
+
+  it('uses deer copy when a deer runs off', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'followerScattered', id: 1, species: 'deer' }, 0);
+    expect(COPY['toast.deerScattered']).toContain(sink.list[0]?.text);
   });
 });

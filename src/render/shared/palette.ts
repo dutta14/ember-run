@@ -102,6 +102,9 @@ export const FIXED = {
   frontCore: 0xffd27a,
   vignette: 0x1a0806,
   waterSparkle: 0xdff6f8,
+  // M4 T1 (design spec §1, §2): the deer coat and the parent owl's back are the only new actor colours.
+  deerCoat: 0xbc9a72,
+  owlBack: 0x6a4a36,
 } as const;
 
 export interface Atmosphere {

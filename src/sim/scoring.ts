@@ -18,8 +18,9 @@ export function rabbitPoints(refugeX0: number): number {
   return Math.floor(SCORE.RABBIT_BASE * (1 + Math.max(0, refugeX0) * SCORE.RABBIT_PER_M));
 }
 
-export function bankPoints(n: number, refugeX0: number, isProtected: boolean): number {
-  return n * rabbitPoints(refugeX0) + (isProtected ? SCORE.PROTECTED_BONUS : 0);
+/** `weight` is rabbit-equivalents (A4: rabbit 1, deer 2, owlet 2.5; see `species.scoreWeight`). */
+export function bankPoints(weight: number, refugeX0: number, isProtected: boolean): number {
+  return Math.floor(weight * rabbitPoints(refugeX0)) + (isProtected ? SCORE.PROTECTED_BONUS : 0);
 }
 
 /** Distance in whole metres from the start; never decreases. */

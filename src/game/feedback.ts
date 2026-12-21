@@ -1,7 +1,8 @@
-import { UI, type ObjectiveId } from '../config';
-import { COPY, fmt, formatInt, pickVariantIndex, plural, t, type VariantKey } from '../copy';
-import type { GameEvent, RunStats } from '../sim/types';
+import { OWLET, UI, type ObjectiveId } from '../config';
+import { COPY, fmt, formatInt, pickVariantIndex, plural, t, type TextKey, type VariantKey } from '../copy';
+import type { GameEvent, RefugeKind, RunStats } from '../sim/types';
 import type { IconName } from '../iconPaths';
+import { SPECIES, type Species } from '../sim/species';
 import type { ToastItem, ToastKind } from '../ui/store';
 
 /** Announcer priority (higher jumps the queue, never cuts the message in progress). */
@@ -22,6 +23,17 @@ const PRIORITY = {
   emberPicked: 2,
   emberDropped: 2,
   followerJoined: 1,
+  // M4 T1: owlet calls are a decision (go back?); the swoop is reassurance.
+  owletCalling: 5,
+  owletRescued: 3,
+  carryFull: 1,
+  // M4 T3: a wind warning is time-critical; the shift itself is confirmation.
+  windWarning: 6,
+  windShift: 2,
+  // M4 T2: a newly safe meadow is a decision; a full refuge and a close call are information.
+  meadow: 5,
+  refugeFull: 4,
+  refugeCloseCall: 3,
   hint: 0,
 } as const;
 type AnnounceType = keyof typeof PRIORITY;
@@ -45,6 +57,85 @@ export interface FeedbackSink {
 }
 
 const objName = (id: ObjectiveId): string => t(`obj.${id}`);
+
+interface SpeciesFeedback {
+  /** Toast type for joins/pickups; same-type toasts merge, so each species gets its own. */
+  joinType: string;
+  joined: VariantKey;
+  /** Spoken join text; null = the first variant. */
+  joinedSr: TextKey | null;
+  /** Rabbits merge into "{n} rabbits joined you"; other species don't merge. */
+  joinedMany: TextKey | null;
+  scattered: VariantKey;
+  /** Toast when this species is at its own cap; null = no toast (owlets: a soft chirp only, PM edge cases). */
+  full: TextKey | null;
+  fullSr: TextKey | null;
+}
+
+/** M4 A1: per-species feedback copy. */
+const SPECIES_FEEDBACK = {
+  rabbit: { joinType: 'followerJoined', joined: 'toast.followerJoined', joinedSr: null, joinedMany: 'toast.followersJoined', scattered: 'toast.scattered', full: null, fullSr: null },
+  deer: { joinType: 'deerJoined', joined: 'toast.deerJoined', joinedSr: 'toast.deerJoined.sr', joinedMany: null, scattered: 'toast.deerScattered', full: 'toast.deerFull', fullSr: 'toast.deerFull' },
+  owlet: { joinType: 'followerCarried', joined: 'toast.owletCarried', joinedSr: 'toast.owletCarried.sr', joinedMany: null, scattered: 'toast.scattered', full: null, fullSr: 'toast.carryFull.sr' },
+} as const satisfies Record<Species, SpeciesFeedback>;
+
+interface RefugeFeedback {
+  icon: IconName;
+  /** Plural toast while animals settle in. */
+  sheltered: TextKey;
+  /** Toast and spoken text once the sheltered animals escape safe. */
+  banked(fb: Feedback, n: number, isProtected: boolean): { text: string; sr: string };
+  failed(fb: Feedback): { text: string; sr: string };
+  /** Toast when the refuge's capacity splits the line; null = the kind has no cap that matters. */
+  full: { text: TextKey; sr: TextKey } | null;
+  /** Toast (variants) and spoken text for a close-call bonus; null = the kind has none. */
+  closeCall: { text: VariantKey; sr: TextKey } | null;
+}
+
+/** M4 A5–A8: per-kind refuge feedback copy (copy.md §4–5). */
+const REFUGE_FEEDBACK: Readonly<Record<RefugeKind, RefugeFeedback>> = {
+  stream: {
+    icon: 'droplet',
+    sheltered: 'toast.sheltered',
+    banked(fb, n, isProtected) {
+      if (isProtected) {
+        const text = plural('toast.bankedProtected', n);
+        return { text, sr: text };
+      }
+      const text = n === 1 ? fb.variant('toast.banked_one') : fb.variant('toast.banked', { n });
+      return { text, sr: n === 1 ? COPY['toast.banked_one'][0] : fmt(COPY['toast.banked'][0], { n }) };
+    },
+    failed: (fb) => ({ text: fb.variant('toast.failed'), sr: COPY['toast.failed'][0] }),
+    full: null,
+    closeCall: null,
+  },
+  rock: {
+    icon: 'rock',
+    sheltered: 'toast.shelteredRock',
+    banked(fb, n, isProtected) {
+      if (isProtected) {
+        const text = plural('toast.bankedProtected', n);
+        return { text, sr: text };
+      }
+      const text = n === 1 ? t('toast.bankedRock_one') : fb.variant('toast.bankedRock', { n });
+      return { text, sr: n === 1 ? text : fmt(COPY['toast.bankedRock'][0], { n }) };
+    },
+    failed: () => ({ text: t('toast.failedRock'), sr: t('toast.failedRock') }),
+    full: { text: 'toast.rockFull', sr: 'toast.rockFull.sr' },
+    closeCall: { text: 'toast.closeCallRock', sr: 'toast.closeCallRock.sr' },
+  },
+  meadow: {
+    icon: 'meadow',
+    sheltered: 'toast.shelteredMeadow',
+    banked(_fb, n) {
+      const text = plural('toast.bankedMeadow', n);
+      return { text, sr: text };
+    },
+    failed: () => ({ text: t('toast.failedMeadow'), sr: t('toast.failedMeadow.sr') }),
+    full: null,
+    closeCall: null,
+  },
+};
 
 /**
  * Turns sim events into visual toasts (max 2, merged within 1.5 s) and a
@@ -73,7 +164,7 @@ export class Feedback {
     this.sink.toasts([]);
   }
 
-  private variant(key: VariantKey, vars?: Record<string, string | number>): string {
+  variant(key: VariantKey, vars?: Record<string, string | number>): string {
     const list = COPY[key];
     const i = pickVariantIndex(list.length, this.lastVariant.get(key) ?? -1, this.rand);
     this.lastVariant.set(key, i);
@@ -117,28 +208,45 @@ export class Feedback {
 
   handle(e: GameEvent, nowMs: number): void {
     switch (e.type) {
-      case 'followerJoined': {
-        const many = (n: number) => fmt(COPY['toast.followersJoined'], { n });
-        this.toast(e.type, 'positive', 'rabbit', this.variant('toast.followerJoined'), nowMs, many);
-        this.announce('followerJoined', COPY['toast.followerJoined'][0], many);
+      case 'followerJoined':
+      case 'followerCarried': {
+        const sp = SPECIES_FEEDBACK[e.species];
+        const manyKey = sp.joinedMany;
+        const many = manyKey === null ? undefined : (n: number) => t(manyKey, { n });
+        this.toast(sp.joinType, 'positive', SPECIES[e.species].icon, this.variant(sp.joined), nowMs, many);
+        this.announce('followerJoined', sp.joinedSr === null ? COPY[sp.joined][0] : t(sp.joinedSr), many);
         break;
       }
-      case 'lineFull':
-        this.toast(e.type, 'info', 'rabbit', t('toast.lineFull'), nowMs);
+      case 'lineFull': {
+        const sp = SPECIES_FEEDBACK[e.species];
+        if (e.cap === 'line') this.toast(e.type, 'info', SPECIES[e.species].icon, t('toast.lineFull'), nowMs);
+        else {
+          if (sp.full !== null) this.toast(e.type, 'info', SPECIES[e.species].icon, t(sp.full), nowMs);
+          if (sp.fullSr !== null) this.announce('carryFull', t(sp.fullSr));
+        }
         break;
+      }
       case 'followerScattered': {
         const many = (n: number) => fmt(COPY['toast.scatteredMany'], { n });
-        this.toast(e.type, 'caution', 'arrowAway', this.variant('toast.scattered'), nowMs, many);
-        this.announce('followerScattered', COPY['toast.scattered'][0], many);
+        this.toast(e.type, 'caution', 'arrowAway', this.variant(SPECIES_FEEDBACK[e.species].scattered), nowMs, many);
+        this.announce('followerScattered', COPY[SPECIES_FEEDBACK[e.species].scattered][0], many);
         break;
       }
+      case 'owletCalling':
+        if (e.behind <= OWLET.ANNOUNCE_WITHIN) this.announce('owletCalling', t('announce.owletCalling'));
+        break;
+      case 'owletRescuedByParent':
+        this.toast(e.type, 'info', SPECIES[e.species].icon, this.variant('toast.owletSwoop'), nowMs);
+        this.announce('owletRescued', t('toast.owletSwoop.sr'));
+        break;
       case 'idleFled':
       case 'spotFire':
       case 'runOver':
         break;
       case 'sheltered': {
-        const text = plural('toast.sheltered', e.n);
-        this.toast(e.type, 'positive', 'droplet', text, nowMs, () => text);
+        const rf = REFUGE_FEEDBACK[e.kind];
+        const text = plural(rf.sheltered, e.n);
+        this.toast(e.type, 'positive', rf.icon, text, nowMs, () => text);
         const latest = this.queue.find((p) => p.type === 'sheltered');
         if (latest) latest.text = text;
         else this.announce('sheltered', text);
@@ -148,18 +256,37 @@ export class Feedback {
         // D6: the "saved" message waits for the escape downstream (rabbitsEscaping), the visible payoff.
         break;
       case 'rabbitsEscaping': {
-        let text: string;
-        if (e.protected) text = plural('toast.bankedProtected', e.n);
-        else if (e.n === 1) text = this.variant('toast.banked_one');
-        else text = this.variant('toast.banked', { n: e.n });
-        const sr = e.protected ? text : e.n === 1 ? COPY['toast.banked_one'][0] : fmt(COPY['toast.banked'][0], { n: e.n });
+        const { text, sr } = REFUGE_FEEDBACK[e.kind].banked(this, e.n, e.protected);
         this.toast('refugeBanked', 'positive', 'checkCircle', text, nowMs);
         this.announce('refugeBanked', sr);
         break;
       }
-      case 'refugeFailed':
-        this.toast(e.type, 'caution', 'arrowAway', this.variant('toast.failed'), nowMs);
-        this.announce('refugeFailed', COPY['toast.failed'][0]);
+      case 'refugeFailed': {
+        const { text, sr } = REFUGE_FEEDBACK[e.kind].failed(this);
+        this.toast(e.type, 'caution', 'arrowAway', text, nowMs);
+        this.announce('refugeFailed', sr);
+        break;
+      }
+      case 'refugeFull': {
+        const full = REFUGE_FEEDBACK[e.kind].full;
+        if (full) {
+          this.toast(e.type, 'info', REFUGE_FEEDBACK[e.kind].icon, t(full.text), nowMs);
+          this.announce('refugeFull', t(full.sr));
+        }
+        break;
+      }
+      case 'refugeCloseCall': {
+        const cc = REFUGE_FEEDBACK[e.kind].closeCall;
+        if (cc) {
+          this.toast(e.type, 'positive', 'star', this.variant(cc.text), nowMs);
+          this.announce('refugeCloseCall', t(cc.sr));
+        }
+        break;
+      }
+      case 'meadowQualified':
+        this.announce('meadow', t('announce.meadow'));
+        break;
+      case 'refugeEntered':
         break;
       case 'emberPicked':
         this.toast(e.type, 'info', 'ember', this.variant('toast.emberPicked'), nowMs);
@@ -199,6 +326,13 @@ export class Feedback {
           this.lowStaminaAnnounced = true;
           this.announce('lowStamina', t('toast.lowStamina'));
         }
+        break;
+      // M4 A10: no wind toasts (A12); `windSettled` is not announced (PM §4: noise).
+      case 'windWarning':
+        this.announce('windWarning', t(`announce.windWarn.${e.kind}`));
+        break;
+      case 'windShift':
+        this.announce('windShift', t(`announce.windShift.${e.kind}`));
         break;
       case 'objectiveComplete': {
         const text = t('toast.objective', { name: objName(e.id) });

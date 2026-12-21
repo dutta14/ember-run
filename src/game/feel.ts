@@ -1,7 +1,8 @@
-import { FEEL, FRAMING, REFUGE } from '../config';
+import { FEEL, FRAMING, OWLET, REFUGE } from '../config';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD } from '../sim/fire';
 import type { FoxState } from '../sim/fox';
-import type { GameEvent } from '../sim/types';
+import type { GameEvent, RefugeKind } from '../sim/types';
+import { SPECIES, type Species } from '../sim/species';
 
 /**
  * Feel cues (M3): pure derivation of "something felt happened" from the fox's action
@@ -21,12 +22,20 @@ export type FeelCue =
   | { type: 'emberDropped'; x: number }
   | { type: 'emberOut'; reason: string }
   | { type: 'emberDenied'; reason: 'noEmber' | 'nothingToBurn' }
-  | { type: 'followerJoined'; id: number; index: number; x: number }
+  | { type: 'followerJoined'; id: number; index: number; x: number; species: Species }
   | { type: 'followerScattered'; id: number; x: number }
-  | { type: 'lineFull' }
+  | { type: 'lineFull'; species: Species; cap: 'line' | 'species' }
+  /** M4: an idle animal that `calls` (owlets): on placement, then every OWLET.CALL_EVERY_S while in earshot. */
+  | { type: 'animalCall'; id: number; x: number; species: Species }
+  /** M4: a parent owl fetched an owlet the fire reached first. */
+  | { type: 'parentSwoop'; x: number }
   | { type: 'sheltered'; refugeId: number; n: number; x: number }
   | { type: 'refugeBanked'; refugeId: number; protected: boolean; x: number }
   | { type: 'refugeFailed'; refugeId: number; x: number }
+  /** M4 A6: the first animal of a line reached a refuge's commit stance (rock: stone scrape). */
+  | { type: 'refugeEntered'; refugeId: number; kind: RefugeKind; x: number }
+  /** M4 A8: a backburned span qualified as a burnt meadow (smoulder hiss). */
+  | { type: 'meadowQualified'; refugeId: number; x: number }
   | { type: 'nearMiss'; strength: number }
   | { type: 'closeCall' }
   | { type: 'spotFire'; toX: number }
@@ -48,8 +57,13 @@ export interface FeelWorld {
   readonly fox: FoxState;
   readonly terrain: { isWater(col: number): boolean; heightAt(x: number): number };
   readonly fire: { intensityAt(x: number): number; isBurning(col: number): boolean; isSpent(col: number): boolean };
-  readonly followers: { readonly rabbits: readonly { id: number; x: number; state: string }[]; readonly line: readonly number[] };
-  readonly refuges: readonly { readonly def: { x0: number; x1: number } }[];
+  readonly followers: {
+    readonly rabbits: readonly { id: number; x: number; state: string; kind: Species }[];
+    readonly line: readonly number[];
+    readonly carried: readonly number[];
+  };
+  /** Refuges by id (A9: never by array position). */
+  readonly refuges: { get(id: number): { readonly def: { x0: number; x1: number } } | undefined };
 }
 
 /** One frame of feel: the discrete cues plus continuous levels. Reused (no per-frame allocation). */
@@ -89,6 +103,7 @@ export class Feel {
   private dashes = 0;
   private lands = 0;
   private nearMissCd = 0;
+  private callT = 0;
 
   /** Sync the counters to a fresh world so nothing replays. */
   reset(fox: FoxState): void {
@@ -96,6 +111,7 @@ export class Feel {
     this.dashes = fox.dashes;
     this.lands = fox.lands;
     this.nearMissCd = 0;
+    this.callT = 0;
     this.frame.cues.length = 0;
     this.frame.speed = 0;
     this.frame.heatHigh = false;
@@ -134,6 +150,7 @@ export class Feel {
     }
 
     for (const e of events) this.fromEvent(world, e, cues);
+    this.calls(world, dt, cues);
 
     // Near miss: airborne over burning ground with little clearance.
     if (this.nearMissCd <= 0 && !fox.grounded) {
@@ -169,10 +186,19 @@ export class Feel {
         cues.push({ type: 'emberDenied', reason: e.type });
         return;
       case 'followerJoined':
-        cues.push({ type: 'followerJoined', id: e.id, index: Math.max(0, world.followers.line.indexOf(e.id)), x: rabbitX(world, e.id) });
+        cues.push({ type: 'followerJoined', id: e.id, index: Math.max(0, world.followers.line.indexOf(e.id)), x: rabbitX(world, e.id), species: e.species });
+        return;
+      case 'followerCarried':
+        cues.push({ type: 'followerJoined', id: e.id, index: Math.max(0, world.followers.carried.indexOf(e.id)), x: world.fox.x, species: e.species });
         return;
       case 'lineFull':
-        cues.push({ type: 'lineFull' });
+        cues.push({ type: 'lineFull', species: e.species, cap: e.cap });
+        return;
+      case 'owletCalling':
+        cues.push({ type: 'animalCall', id: e.id, x: e.x, species: e.species });
+        return;
+      case 'owletRescuedByParent':
+        cues.push({ type: 'parentSwoop', x: e.x });
         return;
       case 'followerScattered':
         cues.push({ type: 'followerScattered', id: e.id, x: rabbitX(world, e.id) });
@@ -185,6 +211,12 @@ export class Feel {
         return;
       case 'refugeFailed':
         cues.push({ type: 'refugeFailed', refugeId: e.refugeId, x: refugeX(world, e.refugeId) });
+        return;
+      case 'refugeEntered':
+        cues.push({ type: 'refugeEntered', refugeId: e.refugeId, kind: e.kind, x: refugeX(world, e.refugeId) });
+        return;
+      case 'meadowQualified':
+        cues.push({ type: 'meadowQualified', refugeId: e.refugeId, x: (e.x0 + e.x1) / 2 });
         return;
       case 'heatWarning':
         cues.push({ type: 'nearMiss', strength: 1 });
@@ -210,6 +242,17 @@ export class Feel {
         return;
     }
   }
+
+  /** AC 5: the calling loop, as repeated positional cues (stays pure: no audio state here). */
+  private calls(world: FeelWorld, dt: number, cues: FeelCue[]): void {
+    this.callT += dt;
+    if (this.callT < OWLET.CALL_EVERY_S) return;
+    this.callT -= OWLET.CALL_EVERY_S;
+    for (const r of world.followers.rabbits) {
+      if (r.state !== 'idle' || !SPECIES[r.kind].calls || Math.abs(r.x - world.fox.x) > OWLET.CALL_HEAR_M) continue;
+      cues.push({ type: 'animalCall', id: r.id, x: r.x, species: r.kind });
+    }
+  }
 }
 
 function rabbitX(world: FeelWorld, id: number): number {
@@ -218,7 +261,7 @@ function rabbitX(world: FeelWorld, id: number): number {
 }
 
 function refugeX(world: FeelWorld, id: number): number {
-  const r = world.refuges[id];
+  const r = world.refuges.get(id);
   return r ? (r.def.x0 + r.def.x1) / 2 : world.fox.x;
 }
 
@@ -347,7 +390,7 @@ export interface WatchWorld {
   readonly fire: GapFire & { readonly spots: readonly { fromX: number; toX: number }[] };
   readonly terrain: GapTerrain;
   readonly embers: { readonly backburns: readonly { x: number }[] };
-  readonly refuges: readonly { readonly state: string; readonly def: { x0: number; x1: number } }[];
+  readonly refuges: Iterable<{ readonly state: string; readonly def: { x0: number; x1: number } }>;
   readonly fox: { readonly x: number };
 }
 

@@ -13,6 +13,8 @@ import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring
 import { RefugeInset } from './inset';
 import { atmosphere, nearnessFromGap, type Atmosphere } from '../shared/palette';
 import { Parallax } from './parallax';
+import { SmokeVeil } from './smokeVeil';
+import { applyWeather, createWeatherVisual } from '../shared/weather';
 import { createTextures, type Textures } from './textures';
 import { TerrainView, type ViewFlags } from './terrainView';
 import type { GameRenderer, RenderMode, RendererDebugInfo } from '../types';
@@ -35,6 +37,9 @@ export class Renderer implements GameRenderer {
   private readonly fire: FireView;
   private readonly actors: ActorsView;
   private readonly playfield = new Container();
+  /** M4 A10/A11: led sway wind and eased smoke (shared with 3D), and the forward smoke veil. */
+  private readonly weatherVis = createWeatherVisual();
+  private readonly smokeVeil = new SmokeVeil();
   private readonly inset: RefugeInset;
   private readonly shimmerSprite: Sprite;
   private readonly shimmer: DisplacementFilter;
@@ -61,7 +66,7 @@ export class Renderer implements GameRenderer {
   private readonly flags: ViewFlags = { reducedMotion: false, reducedFlash: false };
   private readonly pose: FoxPose = { x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0 };
   private readonly titleRabbit: Rabbit[] = [
-    { id: 9999, x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
+    { id: 9999, kind: 'rabbit', x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
   ];
   private n = 0;
   private lastN = -1;
@@ -91,7 +96,7 @@ export class Renderer implements GameRenderer {
     this.shimmerSprite = new Sprite(this.tex.shimmer);
     this.shimmerSprite.renderable = false;
     this.shimmer = new DisplacementFilter({ sprite: this.shimmerSprite, scale: 0 });
-    this.playfield.addChild(this.terrain.view, this.fire.glowLayer, this.actors.view, this.fire.flameLayer);
+    this.playfield.addChild(this.terrain.view, this.smokeVeil.view, this.fire.glowLayer, this.actors.view, this.fire.flameLayer);
     this.hazeLow = new Sprite(this.tex.vRamp);
     this.vignette = new Sprite(this.tex.vignette);
     this.hazeFront.addChild(this.hazeLow, this.vignette);
@@ -182,7 +187,7 @@ export class Renderer implements GameRenderer {
         this.actors.dropRing(e.x, world.terrain.heightAt(e.x));
         break;
       case 'refugeBanked':
-        this.actors.refugeBanked(e.refugeId, world.refuges[e.refugeId]?.def);
+        this.actors.refugeBanked(e.refugeId, world.refuges.get(e.refugeId)?.def);
         this.inset.onResolved(e.refugeId, world, true);
         break;
       case 'refugeFailed':
@@ -190,7 +195,7 @@ export class Renderer implements GameRenderer {
         this.inset.onResolved(e.refugeId, world, false);
         break;
       case 'sheltered': {
-        const d = world.refuges[e.refugeId]?.def;
+        const d = world.refuges.get(e.refugeId)?.def;
         if (d && e.n === 1) {
           this.focusX = (d.x0 + d.x1 + 1) / 2;
           this.focusUntil = this.time + FRAMING.SHELTER_HOLD_S;
@@ -236,7 +241,7 @@ export class Renderer implements GameRenderer {
         this.spotUntil = this.time + FRAMING.SPOT_HOLD_S * 1.5;
         break;
       case 'rabbitsEscaping': {
-        const d = world.refuges[c.refugeId]?.def;
+        const d = world.refuges.get(c.refugeId)?.def;
         if (d) {
           this.focusX = (d.x0 + d.x1 + 1) / 2;
           this.focusUntil = this.time + 3.5;
@@ -338,13 +343,17 @@ export class Renderer implements GameRenderer {
 
     // ── playfield ──
     const fire = title ? null : world.fire;
-    this.terrain.draw(cam, terrain, fire, atm, this.time, title ? 1 : world.director.wind, this.flags);
-    this.fire.update(cam, fire, terrain, title ? 0 : world.director.wind, n, animDt, this.flags);
+    const wv = this.weatherVis;
+    if (title) Object.assign(wv, createWeatherVisual());
+    else applyWeather(wv, world.weather, world.director.wind, world.smoke.veil, animDt, this.flags.reducedFlash);
+    this.terrain.draw(cam, terrain, world.refuges, fire, atm, this.time, wv.windVis, this.flags);
+    this.fire.update(cam, fire, terrain, title ? 0 : world.wind, n, animDt, this.flags);
+    this.smokeVeil.draw(cam, pose.x, wv.smoke);
 
     this.updateShimmer(fire, terrain, animDt);
 
     this.actors.beginFrame(animDt);
-    this.actors.drawRefuges(cam, world.refuges, terrain, atm.water, this.flags, !title);
+    this.actors.drawRefuges(cam, world.refuges.all(), terrain, atm.water, this.flags, !title);
     if (title) {
       const r = this.titleRabbit[0];
       if (r) {
@@ -354,7 +363,7 @@ export class Renderer implements GameRenderer {
       this.actors.drawDrifts(cam, [], 0, this.flags);
       this.actors.drawFox(cam, pose, 0, animDt, this.flags, null);
     } else {
-      this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, n, animDt, this.flags);
+      this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, n, animDt, this.flags, world.fox.x);
       this.actors.drawDrifts(cam, world.embers.drifts, world.time, this.flags);
       this.actors.drawFox(cam, pose, n, animDt, this.flags, world.embers.carried);
     }
@@ -378,7 +387,7 @@ export class Renderer implements GameRenderer {
     const near = na < 0 || na > 0.7 ? 0 : peak * this.nearPeak * (na < 0.08 ? na / 0.08 : 1 - (na - 0.08) / 0.62);
     this.vignette.alpha = Math.min(1, atm.vignetteAlpha + near);
 
-    this.inset.update(world, cam, atm, this.touch, alpha, animDt, this.flags, !title && !world.over);
+    this.inset.update(world, cam, atm, this.touch, alpha, animDt, this.flags, !title && !world.over, this.weatherVis.windVis);
 
     this.app.render();
   }

@@ -15,6 +15,9 @@ export const ICONS = {
     paths: ['M10 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.4 1.2-3.8 2.4-5 .3 1.6 1 2.6 2.1 3.1C9 8.8 9.2 5.6 10 3z', 'M20 5v7', 'M20 16v.5'],
   },
   droplet: { paths: ['M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'] },
+  // M4 refuge kinds (design-spec §7 pill glyphs)
+  rock: { paths: ['M3 19l3.5-8 4-3 4.5 1.5 3 3.5L21 19z', 'M10.5 8l1 5 3.5-3.5'] },
+  meadow: { paths: ['M3 19h18', 'M7 19c0-3 1-5 2-6', 'M12 19c0-4 0-7 1-9', 'M17 19c0-3-1-5-2-6'] },
   rabbit: {
     paths: ['M5 18h9a5 5 0 0 0 4-8l-1-1V4.5a1.5 1.5 0 0 0-3 0V8', 'M14 8.5V5a1.5 1.5 0 0 0-3 0v4', 'M11 10.5c-3 0-6 2-6 5.5', 'M4 15.5h.01'],
   },
@@ -38,6 +41,12 @@ export const ICONS = {
   soundOff: { paths: ['M4 9.5h3.5L12 5.5v13l-4.5-4H4z', 'M16 9.5l5 5', 'M21 9.5l-5 5'] },
   close: { paths: ['M6 6l12 12', 'M18 6 6 18'] },
   alert: { paths: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z', 'M12 7.5v6', 'M12 16.5v.5'] },
+  // M4 T1 followers (design §7)
+  deer: { paths: ['M5 20v-7a2.5 2.5 0 0 1 2.5-2.5H14', 'M14 10.5 16 6', 'M16 6h3.5l-1.5 2.5', 'M15.5 5.5 14.5 3', 'M17.5 5.5 18.5 3', 'M9 13v7', 'M13 13v7', 'M5 13l-1.5-1'] },
+  owlet: {
+    paths: ['M12 5a6 6 0 0 1 6 6v3a6 6 0 0 1-12 0v-3a6 6 0 0 1 6-6z', 'M7.5 7 6 3.5', 'M16.5 7 18 3.5', 'M10 21v-1', 'M14 21v-1'],
+    fills: ['M9.5 10.3a1.3 1.3 0 1 1 0 .01z', 'M14.5 10.3a1.3 1.3 0 1 1 0 .01z'],
+  },
 } as const satisfies Record<string, IconDef>;
 
 export type IconName = keyof typeof ICONS;

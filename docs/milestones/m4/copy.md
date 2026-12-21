@@ -36,8 +36,10 @@ New and changed strings for owlets, deer, rock clearings, burnt meadows and wind
 "toast.owletSwoop": ["Its parent swooped in", "A parent owl took it home", "Safe with its parent now"], // ≤ 32 · fire reaches an uncarried owlet
 "toast.owletSwoop.sr": "A parent owl flew the owlet to safety", // ≤ 40
 "hint.owletSwoop": "A parent owl fetches any owlet you can't reach. It's safe.", // ≤ 60 · after the first swoop
-"hud.carried.sr": "Carrying {n} owlets",              // ≤ 40 · aria-label on the carried badge
-"hud.carried.sr_one": "Carrying 1 owlet",             // ≤ 40
+"hud.carried.sr": "Carrying {list}",                  // ≤ 40 · aria-label on the carried badge; {list} = species list ("1 owlet") (T1 fix pass)
+"hud.caller.behind": "{name} {n} m back",            // ≤ 20 · left-edge marker (design spec §2 `hud.owlet.behind`); {name} = name.{species} (T1 fix pass)
+"hud.caller.behind.sr": "{name} calling {n} metres behind you", // ≤ 45 · its aria-label
+"name.owlet": "Owlet", "name.deer": "Deer", "name.rabbit": "Rabbit", // capitalised singular species names
 ```
 
 - The badge itself is the 🦉 glyph plus `{n}`, `aria-hidden`; the label above names it.
@@ -79,8 +81,9 @@ New and changed strings for owlets, deer, rock clearings, burnt meadows and wind
 
 ```ts
 "world.meadow": "Burnt ground",                        // ≤ 14 · one-time world label on the dashed outline
-"announce.meadow": "Safe burnt ground. Stand still on it.", // ≤ 40 · when it qualifies
-"hint.meadowShelter": "Your backburn made safe ground. Stand still to shelter.", // ≤ 60 · first qualify
+"announce.meadow": "Safe burnt ground. Brake to shelter.", // ≤ 40 · when it qualifies (the fox auto-runs: "still" is braking)
+"hint.meadowShelter.kbd": "Your backburn made safe ground. Hold ← on it to shelter.", // ≤ 60 · first qualify
+"hint.meadowShelter.touch": "Your backburn made safe ground. Hold Brake on it to shelter.", // ≤ 60
 "toast.shelteredMeadow": "{n} sheltering on burnt ground", // ≤ 32
 "toast.shelteredMeadow_one": "1 sheltering on burnt ground", // ≤ 32
 "toast.bankedMeadow": "{n} safe. Saved by your backburn", // ≤ 32

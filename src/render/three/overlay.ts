@@ -2,6 +2,7 @@ import './overlay.css';
 import { t, type TextKey } from '../../copy';
 import type { Refuge } from '../../sim/refuges';
 import { cssHex, FIXED, lerp3 } from '../shared/palette';
+import { insetLabel } from '../shared/refugeLabel';
 
 const NS = 'http://www.w3.org/2000/svg';
 const POOL = 6;
@@ -45,8 +46,9 @@ export class Overlay {
   private insetText = '';
   private insetState = '';
   /** §4.1b: world-space "Firebreak" label over the first wide-enough backburned gap. */
-  private readonly fb = document.createElement('div');
-  private fbOn = false;
+  private readonly fb = new FloatLabel('world.firebreak');
+  /** M4 copy.md §5: one-time "Burnt ground" label over a meadow when it qualifies. */
+  private readonly meadow = new FloatLabel('world.meadow');
 
   constructor(host: HTMLElement) {
     this.root.className = 'er3d-overlay';
@@ -81,10 +83,7 @@ export class Overlay {
     this.insetLabel.className = 'er3d-inset-label';
     this.inset.appendChild(this.insetLabel);
     this.root.appendChild(this.inset);
-    this.fb.className = 'er3d-firebreak';
-    this.fb.style.display = 'none';
-    this.fb.textContent = t('world.firebreak');
-    this.root.appendChild(this.fb);
+    this.root.append(this.fb.el, this.meadow.el);
     host.appendChild(this.root);
   }
 
@@ -157,8 +156,7 @@ export class Overlay {
     }
     const ring = state === 'sheltering' ? lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger) : state === 'failed' ? FIXED.failedRing : FIXED.coolRing;
     el.style.setProperty('--er-ring', cssHex(ring));
-    const key: TextKey = state === 'banked' ? 'inset.banked' : state === 'failed' ? 'inset.failed' : danger >= 0.6 ? 'inset.danger' : 'inset.sheltering';
-    const text = t(key, { n: ref.def.id + 1, count: ref.count });
+    const text = insetLabel(ref, danger);
     if (text !== this.insetText) {
       this.insetText = text;
       this.insetLabel.textContent = text;
@@ -167,23 +165,45 @@ export class Overlay {
 
   /** Place the Firebreak label (CSS px, centred above the gap); `a` 0 hides it. */
   firebreak(x: number, y: number, a: number, uiScale: number): void {
-    const el = this.fb;
-    if (a <= 0.001) {
-      if (this.fbOn) {
-        this.fbOn = false;
-        el.style.display = 'none';
-      }
-      return;
-    }
-    if (!this.fbOn) {
-      this.fbOn = true;
-      el.style.display = '';
-    }
-    el.style.opacity = a.toFixed(3);
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.85, uiScale).toFixed(3)})`;
+    this.fb.place(x, y, a, uiScale);
+  }
+
+  /** Place the "Burnt ground" label (CSS px, centred above the meadow); `a` 0 hides it. */
+  meadowLabel(x: number, y: number, a: number, uiScale: number): void {
+    this.meadow.place(x, y, a, uiScale);
   }
 
   dispose(): void {
     this.root.remove();
+  }
+}
+
+/** A calm world-space plate label (firebreak, burnt ground) that fades in and out. */
+class FloatLabel {
+  readonly el = document.createElement('div');
+  private on = false;
+
+  constructor(key: TextKey) {
+    this.el.className = 'er3d-firebreak';
+    this.el.dataset.key = key;
+    this.el.style.display = 'none';
+    this.el.textContent = t(key);
+  }
+
+  place(x: number, y: number, a: number, uiScale: number): void {
+    const el = this.el;
+    if (a <= 0.001) {
+      if (this.on) {
+        this.on = false;
+        el.style.display = 'none';
+      }
+      return;
+    }
+    if (!this.on) {
+      this.on = true;
+      el.style.display = '';
+    }
+    el.style.opacity = a.toFixed(3);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.85, uiScale).toFixed(3)})`;
   }
 }

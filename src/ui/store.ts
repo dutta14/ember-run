@@ -1,6 +1,8 @@
 import { createStore, reconcile, type SetStoreFunction } from 'solid-js/store';
 import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
-import type { RunStats } from '../sim/types';
+import type { RefugeKind, RunStats } from '../sim/types';
+import type { WindTrend } from '../sim/weather';
+import { perSpecies, type Species } from '../sim/species';
 import type { InputMode } from '../game/input';
 import type { QualitySetting, QualityTier, RendererKind } from '../render/types';
 import type { IconName } from './icons';
@@ -29,6 +31,12 @@ export interface HudState {
   stamina: number;
   smoky: boolean;
   following: number;
+  /** M4: the line per species (sums to `following`) and owlets on the fox's back. */
+  followingBy: Readonly<Record<Species, number>>;
+  /** On the fox's back per species (A3 carried badge). */
+  carriedBy: Readonly<Record<Species, number>>;
+  /** M4 A2: the nearest idle calling animal behind the fox, for the left-edge marker. */
+  callerBehind: { species: Species; dist: number } | null;
   saved: number;
   carrying: boolean;
   emberLife: number;
@@ -36,10 +44,14 @@ export interface HudState {
   soaked: boolean;
   soakT: number;
   wind: number;
+  /** M4 A10: drives the wind row's warning/active state. */
+  windTrend: WindTrend | null;
   fireGap: number;
   /** The wild front is held at a gap (fire stopped): the distance shows without closing-in styling. */
   fireHeld: boolean;
   nextRefuge: number | null;
+  /** M4: the kind of `nextRefuge` (drives the pill's glyph and label). */
+  nextRefugeKind: RefugeKind | null;
   /** Increments every time a dash is refused for low stamina (drives the meter pulse). */
   staminaPulse: number;
   scorePop: { id: number; points: number } | null;
@@ -113,6 +125,9 @@ export function emptyHud(): HudState {
     stamina: 1,
     smoky: false,
     following: 0,
+    followingBy: perSpecies(0),
+    carriedBy: perSpecies(0),
+    callerBehind: null,
     saved: 0,
     carrying: false,
     emberLife: 0,
@@ -120,9 +135,11 @@ export function emptyHud(): HudState {
     soaked: false,
     soakT: 0,
     wind: 2.5,
+    windTrend: null,
     fireGap: 25,
     fireHeld: false,
     nextRefuge: null,
+    nextRefugeKind: null,
     staminaPulse: 0,
     scorePop: null,
   };

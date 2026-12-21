@@ -27,8 +27,8 @@ function fakeWorld(opts: { burning?: boolean; water?: boolean } = {}): FeelWorld
     fox,
     terrain: { isWater: () => opts.water ?? false, heightAt: (x: number) => terrain.heightAt(x) },
     fire: { intensityAt: () => (opts.burning ? 1 : 0), isBurning: () => opts.burning ?? false, isSpent: () => false },
-    followers: { rabbits: [{ id: 7, x: 31, state: 'following' }], line: [3, 7] },
-    refuges: [{ def: { x0: 100, x1: 110 } }],
+    followers: { rabbits: [{ id: 7, x: 31, state: 'following', kind: 'rabbit' }], line: [3, 7], carried: [] },
+    refuges: new Map([[0, { def: { x0: 100, x1: 110 } }]]),
   };
 }
 
@@ -90,13 +90,13 @@ describe('feel cues', () => {
     const w = fakeWorld();
     const feel = ready(w);
     const events: GameEvent[] = [
-      { type: 'followerJoined', id: 7 },
-      { type: 'refugeBanked', refugeId: 0, n: 3, protected: true, points: 10 },
+      { type: 'followerJoined', id: 7, species: 'rabbit' },
+      { type: 'refugeBanked', kind: 'stream', refugeId: 0, n: 3, protected: true, points: 10 },
       { type: 'noEmber' },
       { type: 'spotFire', fromX: 1, toX: 50 },
     ];
     expect(feel.update(w, events, DT).cues).toEqual([
-      { type: 'followerJoined', id: 7, index: 1, x: 31 },
+      { type: 'followerJoined', id: 7, index: 1, x: 31, species: 'rabbit' },
       { type: 'refugeBanked', refugeId: 0, protected: true, x: 105 },
       { type: 'emberDenied', reason: 'noEmber' },
       { type: 'spotFire', toX: 50 },
@@ -386,5 +386,25 @@ describe('firebreak watch', () => {
       s.watch.update(s.world, DT, s.cues);
       expect(ofType(s.cues, 'sparksJumped').map((c) => c.first)).toEqual([false, true]);
     });
+  });
+});
+
+describe('feel: M4 animals', () => {
+  it('repeats an idle owlet call every few seconds while it is in earshot', () => {
+    const w = fakeWorld();
+    const feel = ready(w);
+    const owlet = { id: 20, x: 10, state: 'idle', kind: 'owlet' as const };
+    const world = { ...w, followers: { ...w.followers, rabbits: [...w.followers.rabbits, owlet] } };
+    let calls = 0;
+    for (let i = 0; i < 300; i++) calls += feel.update(world, [], 1 / 60).cues.filter((c) => c.type === 'animalCall').length;
+    expect(calls).toBe(2);
+  });
+
+  it('maps a pickup to a join cue and a parent fetch to a swoop', () => {
+    const w = fakeWorld();
+    const feel = ready(w);
+    const cues = feel.update(w, [{ type: 'followerCarried', id: 9, species: 'owlet' }, { type: 'owletRescuedByParent', id: 3, x: 44, species: 'owlet' }], DT).cues;
+    expect(cues).toContainEqual({ type: 'followerJoined', id: 9, index: 0, x: w.fox.x, species: 'owlet' });
+    expect(cues).toContainEqual({ type: 'parentSwoop', x: 44 });
   });
 });

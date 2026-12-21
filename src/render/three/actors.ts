@@ -1,5 +1,4 @@
 import {
-  BufferAttribute,
   BufferGeometry,
   Color,
   ConeGeometry,
@@ -8,7 +7,6 @@ import {
   Euler,
   Group,
   IcosahedronGeometry,
-  InstancedMesh,
   Matrix4,
   Mesh,
   Object3D,
@@ -20,18 +18,22 @@ import {
 } from 'three';
 import type { Drift } from '../../sim/embers';
 import type { Rabbit } from '../../sim/followers';
+import { SPECIES, SPECIES_ORDER, mapSpecies, type Species } from '../../sim/species';
 import { valueNoise1D } from '../../sim/noise';
-import { refugeDanger, type Refuge } from '../../sim/refuges';
+import type { RefugeLookup } from '../../sim/refugeRegistry';
+import { refugeDanger } from '../../sim/refuges';
 import { FIXED } from '../shared/palette';
+import { smokeHaloAlpha } from '../shared/weather';
 import { gaitHz, haloAlpha, legAmplitude, nearness3d, outlineK, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
 import { Batch } from './batch';
 import { h01, type Frame } from './frame';
-import { mergeOwned, withOutlineNormals } from './geometry';
 import { actorLambert, haloMaterial, outlineMaterial, type ActorUniforms, type FogUniforms } from './materials';
+import { viewOf } from './refugeKinds';
 import { floorOffset, floorY, meander } from './terrain';
-import { ART, FOLLOWER } from '../../config';
+import { ART, FOLLOWER, OWLET } from '../../config';
+import { DEG, ico, lin, part, shape, type Shape } from './species/kit';
+import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, lookYaw, restPose, RIDE_SEATS, RIDE_STEADY, SpeciesInstances, swoopPose, type CallPose, type LimbPose } from './species';
 
-const DEG = Math.PI / 180;
 const TAIL_N = 6;
 const TAIL_SEG = 0.095;
 const TAIL_R = [0.06, 0.085, 0.09, 0.085, 0.065, 0.035] as const;
@@ -42,11 +44,11 @@ const RABBIT_NEAR_TAU = 0.5;
 const HOP_IN_S = 0.45;
 const CHEER_S = 2.4;
 const SCATTER_S = 1.1;
-const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
-const FOLLOW_Z = [0.3, -0.3, 0.5, -0.1, 0.2, -0.4] as const;
+/** Owlet call arcs (design spec §2): every 1.2 s, two arcs 150 ms apart, 0.9 s each. */
+const CALL_EVERY_S = 1.2;
+const ARC_S = 0.9;
 const FOX_Z = 0.15;
 
-const lin = (hex: number): Color => new Color(hex);
 const C = {
   fox: lin(FIXED.fox),
   cream: lin(FIXED.foxCream),
@@ -57,12 +59,6 @@ const C = {
   foxLineSoft: lin(ART.OUTLINE.foxSoft),
   rabbitLine: lin(ART.OUTLINE.rabbitColor),
   rabbitLineSoft: lin(ART.OUTLINE.rabbitSoft),
-  rabbit: lin(FIXED.rabbit),
-  belly: lin(FIXED.rabbitBelly),
-  haunch: lin(0xcdbda4),
-  ear: lin(FIXED.rabbitEar),
-  puff: lin(FIXED.rabbitTail),
-  nose: lin(0xc98a80),
   emberCore: lin(FIXED.emberCore),
   emberGlow: lin(FIXED.emberGlow),
   emberFade: lin(FIXED.emberFade),
@@ -73,47 +69,8 @@ const C = {
   ring: lin(FIXED.rabbitTail),
   streak: lin(0xfff3d6),
   shadow: lin(0x0b0806),
+  sweep: lin(FIXED.sweep),
 };
-
-type Painter = (px: number, py: number, pz: number, nx: number, ny: number, nz: number) => Color;
-
-/** Bake transform + per-vertex colour (chosen by position/normal) into a part. */
-function part(g: BufferGeometry, sx: number, sy: number, sz: number, x: number, y: number, z: number, paint: Color | Painter, rx = 0, ry = 0, rz = 0): BufferGeometry {
-  const ng = g.index ? g.toNonIndexed() : g;
-  if (ng !== g) g.dispose();
-  const m = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(sx, sy, sz));
-  // Colour from the unscaled local shape so "lower 35%" etc. are independent of size.
-  const pos = ng.getAttribute('position');
-  const nor = ng.getAttribute('normal');
-  const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const c = typeof paint === 'function' ? paint(pos.getX(i), pos.getY(i), pos.getZ(i), nor.getX(i), nor.getY(i), nor.getZ(i)) : paint;
-    col[i * 3] = c.r;
-    col[i * 3 + 1] = c.g;
-    col[i * 3 + 2] = c.b;
-  }
-  ng.setAttribute('color', new BufferAttribute(col, 3));
-  ng.applyMatrix4(m);
-  return ng;
-}
-
-const ico = (d = 1): BufferGeometry => new IcosahedronGeometry(1, d);
-
-/** A body part and its outline hull. */
-interface Shape {
-  geo: BufferGeometry;
-  /** Silhouette parts only (eyes and nose get no hull of their own), with smoothed extrusion normals. */
-  hull: BufferGeometry;
-}
-
-function shape(parts: BufferGeometry[]): Shape {
-  const big = parts.filter((p) => {
-    p.computeBoundingSphere();
-    return (p.boundingSphere?.radius ?? 0) >= ART.OUTLINE.minPart;
-  });
-  const hull = withOutlineNormals(mergeOwned(big.map((p) => p.clone())));
-  return { geo: mergeOwned(parts), hull };
-}
 
 function foxTorso(): Shape {
   return shape([
@@ -152,26 +109,6 @@ function tailSeg(i: number): Shape {
   const r1 = TAIL_R[i + 1] ?? 0.012;
   // Cylinder axis +y rotated to −x; local y < 0 is the tip end after rotation.
   return shape([part(new CylinderGeometry(r1, r0, TAIL_SEG * 1.12, 6, 1), 1, 1, 1, -TAIL_SEG / 2, 0, 0, (_x, y) => (i === 5 || (i === 4 && y > 0) ? C.tip : C.fox), 0, 0, 90 * DEG)]);
-}
-
-function rabbitBody(): Shape {
-  return shape([
-    part(ico(), 0.15, 0.1, 0.09, 0, 0.12, 0, (_x, _y, _z, _nx, ny) => (ny < -0.4 ? C.belly : C.rabbit)),
-    part(ico(0), 0.07, 0.06, 0.04, -0.07, 0.08, 0.06, C.haunch),
-    part(ico(0), 0.07, 0.06, 0.04, -0.07, 0.08, -0.06, C.haunch),
-    part(ico(), 0.085, 0.08, 0.075, 0.12, 0.21, 0, (_x, y) => (y < -0.5 ? C.belly : C.rabbit)),
-    part(new IcosahedronGeometry(0.015, 0), 1, 1, 1, 0.17, 0.22, 0.05, C.ink),
-    part(new IcosahedronGeometry(0.015, 0), 1, 1, 1, 0.17, 0.22, -0.05, C.ink),
-    part(new IcosahedronGeometry(0.012, 0), 1, 1, 1, 0.2, 0.2, 0, C.nose),
-    part(ico(0), 0.05, 0.05, 0.05, -0.15, 0.15, 0, C.puff),
-    part(new BoxGeometry(0.03, 0.06, 0.03), 1, 1, 1, 0.08, 0.03, 0.03, C.haunch),
-    part(new BoxGeometry(0.03, 0.06, 0.03), 1, 1, 1, 0.08, 0.03, -0.03, C.haunch),
-  ]);
-}
-
-/** One ear, base at the origin, pointing +y; inner (+x) face pink. */
-function rabbitEar(): BufferGeometry {
-  return mergeOwned([part(new ConeGeometry(0.025, 0.14, 4), 1, 1, 0.45, 0, 0.07, 0, (x) => (x > 0.008 ? C.ear : C.rabbit))]);
 }
 
 interface Fx {
@@ -233,7 +170,6 @@ export class ActorsView {
   private readonly rabbitHaloW: { value: number } = { value: ART.OUTLINE.rabbit[0] };
   private readonly haloMat: MeshBasicMaterial;
   private readonly rabbitHaloMat: MeshBasicMaterial;
-  private readonly rBodyHalo: InstancedMesh;
   private readonly foxMat: MeshLambertMaterial;
   private readonly rabbitMat: MeshLambertMaterial;
   private readonly outlineMat: MeshBasicMaterial;
@@ -245,9 +181,17 @@ export class ActorsView {
   private readonly tail: Group[] = [];
   private readonly tailSprings: SpringState[] = [];
   private readonly snout = new Object3D();
-  private readonly rBody: InstancedMesh;
-  private readonly rBodyOutline: InstancedMesh;
-  private readonly rEars: InstancedMesh;
+  /** M4 T1: one instanced set per species, from the ACTOR_BUILDERS table. */
+  private readonly species: Record<Species, SpeciesInstances>;
+  /** The decorative parent owl has no line or halo; it fades in and out (dithered), never shrinks. */
+  private readonly parents: Readonly<Record<Species, SpeciesInstances | null>>;
+  private readonly parentMat: MeshLambertMaterial;
+  private parentFade = 0;
+  private readonly extras: readonly SpeciesInstances[];
+  private readonly limbPose: LimbPose = restPose();
+  private readonly call: CallPose = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
+  private readonly seat = new Vector3();
+  private readonly laneIdx: Record<Species, number> = mapSpecies(() => 0);
   private readonly mem = new Map<number, RabbitMem>();
   private readonly fx: Fx[] = [];
   private readonly bankedAt = new Map<number, number>();
@@ -259,6 +203,7 @@ export class ActorsView {
   private rabbitN = 0;
   private rabbitNRaw = 0;
   private gait = 0;
+  private foxRun = 0;
   private yawK = 0;
   private wasGrounded = true;
   private squashT = 9;
@@ -267,12 +212,10 @@ export class ActorsView {
 
   // Scratch (no per-frame allocations).
   private readonly m4 = new Matrix4();
-  private readonly m4b = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
   private readonly v = new Vector3();
   private readonly s = new Vector3();
-  private readonly earBase = new Vector3();
 
   constructor(fog: FogUniforms, time: { value: number }) {
     this.foxMat = actorLambert(fog, this.uniforms, 'fox');
@@ -329,19 +272,17 @@ export class ActorsView {
     }
     this.group.add(this.foxRoot);
 
-    const rb = rabbitBody();
-    const re = rabbitEar();
-    this.geos.push(rb.geo, rb.hull, re);
-    this.rBody = new InstancedMesh(rb.geo, this.rabbitMat, MAX_RABBITS);
-    this.rBodyOutline = new InstancedMesh(rb.hull, this.rabbitOutlineMat, MAX_RABBITS);
-    this.rEars = new InstancedMesh(re, this.rabbitMat, MAX_RABBITS * 2);
-    this.rBodyHalo = new InstancedMesh(rb.hull, this.rabbitHaloMat, MAX_RABBITS);
-    this.rBodyHalo.instanceMatrix = this.rBodyOutline.instanceMatrix;
-    for (const m of [this.rBody, this.rBodyOutline, this.rBodyHalo, this.rEars]) {
-      m.frustumCulled = false;
-      m.count = 0;
-      this.group.add(m);
-    }
+    // Carried animals ride in their species' own instanced set (no extra draws), with its line and halo.
+    const animalMats = { lit: this.rabbitMat, outline: this.rabbitOutlineMat, halo: this.rabbitHaloMat };
+    this.species = mapSpecies((k) => new SpeciesInstances(ACTOR_BUILDERS[k], animalMats, MAX_RABBITS + (SPECIES[k].carried ? RIDE_SEATS.length : 0)));
+    this.parentMat = actorLambert(fog, this.rabbitUniforms, 'parent');
+    this.parentMat.alphaHash = true;
+    this.parents = mapSpecies((k) => {
+      const parent = ACTOR_BUILDERS[k].parent;
+      return parent ? new SpeciesInstances(parent, { lit: this.parentMat, outline: null, halo: null }, 4) : null;
+    });
+    this.extras = SPECIES_ORDER.map((k) => this.parents[k]).filter((s): s is SpeciesInstances => s !== null);
+    for (const set of [...SPECIES_ORDER.map((k) => this.species[k]), ...this.extras]) for (const m of set.meshes) this.group.add(m);
 
     this.glows = new Batch({ cap: 160, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 30 });
     this.shadows = new Batch({ cap: MAX_RABBITS + 4, facing: 'flat', shape: 'soft', additive: false, fog, time, renderOrder: 1 });
@@ -389,7 +330,7 @@ export class ActorsView {
     this.bankedAt.set(id, this.time);
   }
 
-  update(f: Frame, input: ActorInput, rabbits: readonly Rabbit[], refuges: readonly Refuge[], drifts: readonly Drift[]): void {
+  update(f: Frame, input: ActorInput, rabbits: readonly Rabbit[], refuges: RefugeLookup, drifts: readonly Drift[]): void {
     this.time = f.time;
     const dt = f.dt;
     this.uniforms.uRim.value = 0.25 + 0.75 * f.n;
@@ -402,7 +343,9 @@ export class ActorsView {
     const O = ART.OUTLINE;
     this.outlineW.value = O.fox[0] + (O.fox[1] - O.fox[0]) * k;
     this.outlineMat.color.lerpColors(C.foxLineSoft, C.foxLine, k);
-    const ha = haloAlpha(f.n);
+    // M4 A11: the halo is on in thick smoke even when the fire is far (design spec §6).
+    const smokeHalo = smokeHaloAlpha(f.weather.smoke);
+    const ha = Math.max(haloAlpha(f.n), smokeHalo);
     this.haloW.value = this.outlineW.value + ART.HALO.fox * ha;
     this.haloMat.opacity = ha;
     this.haloMat.visible = ha > 0.002;
@@ -418,7 +361,7 @@ export class ActorsView {
     // M3.6: a touch more fire lift now the rabbit halo ring is thinner (small portrait rabbits stay ≥ 3:1).
     this.rabbitUniforms.uLift.value = 0.2 + 0.45 * this.rabbitN;
     const rk = outlineK(this.rabbitN);
-    const rha = haloAlpha(this.rabbitN);
+    const rha = Math.max(haloAlpha(this.rabbitN), smokeHalo);
     this.rabbitOutlineW.value = O.rabbit[0] + (O.rabbit[1] - O.rabbit[0]) * rk;
     this.rabbitOutlineMat.color.lerpColors(C.rabbitLineSoft, C.rabbitLine, rk);
     this.rabbitHaloW.value = this.rabbitOutlineW.value + ART.HALO.rabbit * rha;
@@ -443,7 +386,10 @@ export class ActorsView {
     const calm = f.flags.reducedMotion ? 0.5 : 1;
     const speed = Math.abs(p.vx);
     const moving = speed > 0.2;
-    this.gait += dt * 2 * Math.PI * gaitHz(p.vx);
+    this.foxRun = Math.min(1, speed / 4);
+    // M4 design spec §2: a heavier gait per carried animal (k ≤ 2), mirroring the sim's speed and jump loss.
+    const load = Math.min(RIDE_SEATS.length, f.world.followers.carried.length);
+    this.gait += (dt * 2 * Math.PI * gaitHz(p.vx)) / (1 + 0.08 * load);
     const ph = this.gait;
 
     // Facing: a real 3D turn through the camera side (160 ms).
@@ -462,8 +408,9 @@ export class ActorsView {
     this.squashT += dt;
     this.stretchT += dt;
     let sy = 1;
-    if (this.squashT < 0.09) sy = 0.85;
-    else if (this.squashT < 0.23) sy = 0.85 + 0.15 * ((this.squashT - 0.09) / 0.14);
+    const squash = 0.15 * (1 + 0.12 * load);
+    if (this.squashT < 0.09) sy = 1 - squash;
+    else if (this.squashT < 0.23) sy = 1 - squash + squash * ((this.squashT - 0.09) / 0.14);
     if (this.stretchT < 0.12) sy = 1 + 0.12 * (1 - this.stretchT / 0.12);
     let sx = 1 / Math.sqrt(sy);
     if (p.dashing) {
@@ -477,7 +424,7 @@ export class ActorsView {
     else pitch = Math.max(-20 * DEG, Math.min(20 * DEG, Math.atan2(p.vy, Math.max(0.5, speed)) * 0.4));
     let bob = 0;
     if (p.grounded && moving) {
-      bob = 0.03 * Math.abs(Math.sin(ph)) * calm;
+      bob = 0.03 * (1 + 0.2 * load) * Math.abs(Math.sin(ph)) * calm;
       pitch += 4 * DEG * Math.sin(ph) * calm;
       sx *= 1 + 0.04 * Math.sin(2 * ph) * calm;
     } else if (p.grounded) {
@@ -486,7 +433,7 @@ export class ActorsView {
     B.position.set(0, bob, 0);
     B.rotation.set(0, 0, pitch);
     B.scale.set(sx, sy, 1 / Math.sqrt(Math.max(0.5, sx * sy)));
-    this.headG.rotation.set(0, 0, -pitch * 0.6);
+    this.headG.rotation.set(0, 0, -pitch * 0.6 - 3 * DEG * load);
 
     // Legs: front vs back antiphase, left/right offset 0.12 cycle.
     const amp = legAmplitude(p.vx) * calm;
@@ -505,7 +452,7 @@ export class ActorsView {
     }
 
     // Tail: damped springs per segment toward droop + running wave (+ lag on vertical motion).
-    const droop = tailDroop(p.vx);
+    const droop = tailDroop(p.vx) - 5 * DEG * load;
     const reduced = f.flags.reducedMotion;
     for (let i = 0; i < TAIL_N; i++) {
       const k = 180 - (90 * i) / (TAIL_N - 1);
@@ -574,7 +521,7 @@ export class ActorsView {
     return m;
   }
 
-  private updateRabbits(f: Frame, list: readonly Rabbit[], refuges: readonly Refuge[], foxScale: number, dt: number): void {
+  private updateRabbits(f: Frame, list: readonly Rabbit[], refuges: RefugeLookup, foxScale: number, dt: number): void {
     this.rabbitNRaw = 0;
     const Sr = foxScale * 1.5;
     const t = f.world.terrain;
@@ -585,11 +532,16 @@ export class ActorsView {
     for (const r of list) {
       if (r.state === 'sheltered' || r.state === 'banked' || r.state === 'escaping') this.slotTotal.set(r.refugeId, (this.slotTotal.get(r.refugeId) ?? 0) + 1);
     }
-    let n = 0;
+    for (const k of SPECIES_ORDER) this.species[k].begin();
+    for (const set of this.extras) set.begin();
+    this.parentFade = 0;
     this.rabbitPts.length = 0;
-    let followIdx = 0;
+    const lane = this.laneIdx;
+    for (const k of SPECIES_ORDER) lane[k] = 0;
+    let rider = 0;
     for (const r of list) {
-      if (n >= MAX_RABBITS) break;
+      const b = ACTOR_BUILDERS[r.kind];
+      const Sa = Sr * b.scale;
       let x = r.prevX + (r.x - r.prevX) * f.alpha;
       let y = r.prevY + (r.y - r.prevY) * f.alpha;
       let z = 0;
@@ -600,7 +552,24 @@ export class ActorsView {
       let ear = 0;
       let shrink = 1;
       let sink = 0;
+      let stride = 0;
+      let fold = 0;
+      let lean = 0;
+      let headPitch = 0;
+      let headYaw = 0;
+      let beak = 0;
       const st = r.state;
+      if (st === 'carried') {
+        this.drawRider(f, r, rider++);
+        m.lastX = x;
+        m.lastY = y;
+        m.lastZ = FOX_Z;
+        continue;
+      }
+      if (st === 'fetched') {
+        this.drawSwoop(f, r, m, Sa);
+        continue;
+      }
       if (st === 'scattered' || st === 'fled') {
         // Hop off away from the fire and the camera into the near forest; fog swallows them.
         const tt = simTime - r.stateT;
@@ -611,22 +580,24 @@ export class ActorsView {
         const lift = tt < 0.3 ? (1 - tt / 0.3) * (m.lastY - ground) : 0;
         y = ground + lift;
         const hp = tt * 16 + r.id;
-        hop = 0.3 * Math.abs(Math.sin(hp)) * calm;
+        hop = 2.5 * b.hop * Sa * Math.abs(Math.sin(hp)) * calm;
         yaw = 0.927 * Math.min(1, tt / 0.15);
         ear = 15 * DEG;
+        stride = 1;
+        m.phase = hp;
         shrink = tt > 0.6 ? Math.max(0, 1 - (tt - 0.6) / 0.5) : 1;
       } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
-        const ref = refuges[r.refugeId];
+        const ref = refuges.get(r.refugeId);
         if (!ref) continue;
         const d = ref.def;
         const k = this.slotCount.get(r.refugeId) ?? 0;
         this.slotCount.set(r.refugeId, k + 1);
         const total = this.slotTotal.get(r.refugeId) ?? 1;
-        const groups = Math.ceil(total / 4);
-        const cx = (d.x0 + d.x1) / 2;
-        const sx = cx + ((k >> 2) - (groups - 1) / 2) * 0.62 * Sr * 0.6 + ((k & 3) - 1.5) * 0.12;
-        const sz = HUDDLE_Z[k & 3] ?? 0;
-        const sy = d.waterY - 0.4 * 0.22 * Sr;
+        // M4: each refuge kind places its sheltered animals on its own surface (water, rock tops, ash).
+        const perch = viewOf(d).perch(d, k, total, Sr, t, f.world.fox.x);
+        const sx = perch.x;
+        const sz = perch.z;
+        const sy = perch.y;
         if (!m.hasFrom) {
           m.hasFrom = true;
           m.fromX = m.lastX;
@@ -645,15 +616,17 @@ export class ActorsView {
           ear = 15 * DEG;
           yaw = 0;
         } else {
-          if (!m.splashed) {
+          if (!m.splashed && perch.wet) {
             m.splashed = true;
             this.addFx('splash', sx, d.waterY + 0.02, sz, 0.4);
             if (!f.flags.reducedMotion) for (let i = 0; i < 8; i++) this.addFx('droplet', sx, d.waterY + 0.05, sz, 0.5, (h01(r.id, i) - 0.5) * 2.4, 2.5);
           }
-          x = sx;
+          // Shuffle (not snap) when the perches re-spread: an arrival, or the fox stepping off.
+          x = ht < 1.3 ? sx : m.lastX + (sx - m.lastX) * (1 - Math.exp(-dt / 0.2));
           y = sy;
           z = sz;
-          sink = 1;
+          sink = perch.wet ? 1 : 0;
+          fold = Math.min(1, Math.max(0, ht - 1) / 1.5);
           yaw = -2.61;
           hop = 0.025 * Sr * Math.sin(2 * Math.PI * 0.6 * f.time + r.id) * calm;
           const period = 2 + 2 * h01(r.id, 17);
@@ -663,6 +636,7 @@ export class ActorsView {
             if (danger > 0.5 && !f.flags.reducedMotion) x += 0.01 * Sr * danger * Math.sin(f.time * 14 * 2 * Math.PI + r.id * 3);
             ear += 30 * DEG * danger;
           } else {
+            fold = 0;
             const age = this.time - (this.bankedAt.get(r.refugeId) ?? -99) - 0.2 - k * 0.08;
             if (age > 0 && age < 0.64) {
               const c = Math.abs(Math.sin((age / 0.32) * Math.PI));
@@ -686,6 +660,7 @@ export class ActorsView {
             yaw = -Math.PI / 2 + 0.15 * Math.sin(tt * 3 + r.id);
             ear = 10 * DEG;
             sink = 1;
+            fold = 0;
             const left = FOLLOWER.ESCAPE_S - (simTime - r.stateT);
             shrink = Math.max(0, Math.min(1, left / 1.1));
           }
@@ -694,12 +669,13 @@ export class ActorsView {
         const movingR = Math.abs(r.vx) > 0.2;
         if (movingR || Math.abs(Math.sin(m.phase)) > 0.08) m.phase += dt * 2 * Math.PI * (2 + Math.abs(r.vx) / 3) * 0.5;
         const s = Math.abs(Math.sin(m.phase));
-        hop = 0.12 * Sr * s * calm;
+        hop = b.hop * Sa * s * calm;
         sq = f.flags.reducedMotion ? 1 : s < 0.15 ? 0.8 : 1 + 0.15 * s;
         ear = 15 * DEG * s;
+        stride = movingR ? Math.min(1, Math.abs(r.vx) / 2.5) * calm : 0;
         if (r.vx < -0.3) yaw = Math.PI;
-        z = FOLLOW_Z[followIdx % FOLLOW_Z.length] ?? 0;
-        followIdx++;
+        const lanes = b.lanes;
+        z = lanes[lane[r.kind]++ % lanes.length] ?? 0;
         // Ease into the lane from wherever it was.
         z = m.lastZ + (z - m.lastZ) * Math.min(1, dt * 4);
       } else {
@@ -707,6 +683,17 @@ export class ActorsView {
         ear = (f.time + h01(r.id, 19) * period) % period < 0.15 ? 8 * DEG : 0;
         yaw = -0.5;
         z = 0.2;
+        if (SPECIES[r.kind].calls) {
+          const c = this.callPose(f, x, y + b.top * Sa, z);
+          sq = c.stretch;
+          lean = c.lean;
+          headPitch = c.headPitch;
+          beak = c.call;
+          // O6: between calls the chick looks about (toward the camera and back).
+          // The head rests half-turned to the camera (owls turn heads, not bodies).
+          const look = !f.flags.reducedMotion && c.call === 0 && c.stretch === 1 ? 0.6 * lookYaw(f.time, r.id, 0) : 0;
+          headYaw = Math.sign(Math.cos(yaw) || 1) * (look - 0.5);
+        }
       }
       if (st !== 'scattered' && st !== 'fled') {
         m.lastX = x;
@@ -714,45 +701,143 @@ export class ActorsView {
         m.lastZ = z;
       }
       if (x < f.c0 - 2 || x > f.c1 + 2 || shrink <= 0.01) continue;
+      if (!b.squash) sq = 1;
       const kx = 1 / Math.sqrt(sq);
-      const scale = Sr * shrink;
-      this.e.set(0, yaw, 0);
+      const scale = Sa * shrink;
+      this.e.set(0, yaw, lean);
       this.q.setFromEuler(this.e);
-      this.v.set(x, y + hop, z);
+      this.v.set(x, y + hop - b.foldDrop * fold * scale, z);
       this.s.set(scale * kx, scale * sq, scale * kx);
       this.m4.compose(this.v, this.q, this.s);
-      this.rBody.setMatrixAt(n, this.m4);
-      this.rBodyOutline.setMatrixAt(n, this.m4);
-      this.rabbitPts.push(x, y, z, y + hop + 0.3 * scale);
+      const lp = this.limbPose;
+      lp.ear = ear;
+      lp.phase = m.phase;
+      lp.stride = stride;
+      lp.fold = fold;
+      lp.t = f.time + r.id * 1.37;
+      lp.headPitch = headPitch;
+      lp.headYaw = headYaw;
+      lp.call = beak;
+      lp.flap = 0;
+      if (!this.species[r.kind].push(this.m4, lp)) continue;
+      this.rabbitPts.push(x, y, z, y + hop + b.top * scale);
       if (f.frontX !== null) this.rabbitNRaw = Math.max(this.rabbitNRaw, nearness3d(x - f.frontX));
-      for (let side = 0; side < 2; side++) {
-        const zz = side === 0 ? 0.03 : -0.03;
-        const tilt = (side === 0 ? 20 : 10) * DEG + ear;
-        this.earBase.set(0.1, 0.27, zz);
-        this.e.set(side === 0 ? 0.12 : -0.12, 0, tilt);
-        this.q.setFromEuler(this.e);
-        this.s.set(1, 1, 1);
-        this.m4b.compose(this.earBase, this.q, this.s);
-        this.m4b.premultiply(this.m4);
-        this.rEars.setMatrixAt(n * 2 + side, this.m4b);
-      }
       // Shadow on the ground (not in the water).
       if (!sink) {
         const gy = floorY(t, x, z);
         const sk = Math.max(0, 1 - (y + hop - gy) / 2);
-        if (sk > 0) this.shadows.pushC(x, gy + 0.04, z, 0.45 * Sr * shrink, 0.25 * Sr * shrink, C.shadow, 0.4 * sk, 0, 1, 0, 0);
+        if (sk > 0) this.shadows.pushC(x, gy + 0.04, z, 0.45 * Sa * shrink, 0.25 * Sa * shrink, C.shadow, 0.4 * sk, 0, 1, 0, 0);
       }
-      n++;
     }
-    this.rBody.count = n;
-    this.rBodyOutline.count = n;
-    this.rBodyHalo.count = n;
-    this.rEars.count = n * 2;
-    this.rBody.instanceMatrix.needsUpdate = true;
-    this.rBodyOutline.instanceMatrix.needsUpdate = true;
-    this.rEars.instanceMatrix.needsUpdate = true;
-    this.rBodyOutline.visible = n > 0;
-    this.rBodyHalo.visible = n > 0;
+    for (const k of SPECIES_ORDER) this.species[k].end();
+    for (const set of this.extras) set.end();
+    this.parentMat.opacity = this.parentFade;
+    this.parentMat.visible = this.parentFade > 0.01;
+  }
+
+  /**
+   * Spec O2/O5: carried animal `i` stands upright on the fox's shoulders, facing forward. Its legs soak up
+   * most of the fox's bob and pitch, and its head cancels 90% of what is left, so the eyes ride level while
+   * the fox gallops underneath; every few seconds it looks round toward the camera.
+   */
+  private drawRider(f: Frame, r: Rabbit, i: number): void {
+    const seat = RIDE_SEATS[i];
+    const riders = this.species[r.kind];
+    if (!seat || !this.foxRoot.visible) return;
+    const B = this.bodyG;
+    B.updateWorldMatrix(true, false);
+    // Fox-local "toward the camera" flips while the fox faces left.
+    const cam = Math.cos(this.foxRoot.rotation.y);
+    const pitch = B.rotation.z;
+    const run = this.foxRun;
+    const bodyPitch = -pitch * RIDE_STEADY.body - RIDE_STEADY.lean * run;
+    this.seat.set(seat.x, seat.y - B.position.y * RIDE_STEADY.bob, seat.z * cam);
+    this.e.set(0, seat.yaw * cam, bodyPitch);
+    this.q.setFromEuler(this.e);
+    // Undo the fox's squash so the chick keeps its own shape.
+    this.s.set(seat.scale / B.scale.x, seat.scale / B.scale.y, seat.scale / B.scale.z);
+    this.m4.compose(this.seat, this.q, this.s).premultiply(B.matrixWorld);
+    const lp = this.limbPose;
+    lp.ear = 0;
+    lp.stride = 0;
+    lp.fold = 0;
+    lp.call = 0;
+    lp.flap = 0;
+    lp.headPitch = -(pitch + bodyPitch) * RIDE_STEADY.head;
+    lp.headYaw = f.flags.reducedMotion ? 0 : lookYaw(f.time, r.id, 0) * cam;
+    riders.push(this.m4, lp);
+  }
+
+  /** A2: the parent owl glides in, picks the owlet and climbs away (neutral, never alarming). */
+  private drawSwoop(f: Frame, r: Rabbit, m: RabbitMem, Sa: number): void {
+    const tt = f.world.time - r.stateT;
+    const sp = swoopPose(tt, OWLET.SWOOP_S, f.flags.reducedMotion);
+    if (tt > OWLET.SWOOP_S || (sp.parent <= 0.01 && sp.owlet <= 0.01)) return;
+    const ox = m.lastX;
+    const oy = m.lastY;
+    const oz = m.lastZ;
+    const px = ox + sp.px;
+    const py = oy + sp.py;
+    const pz = oz + sp.pz;
+    const lp = this.limbPose;
+    lp.ear = 0;
+    lp.stride = 0;
+    lp.fold = 0;
+    lp.call = 0;
+    lp.headPitch = 0;
+    lp.headYaw = 0;
+    const builder = ACTOR_BUILDERS[r.kind];
+    const parents = this.parents[r.kind];
+    const ps = (builder.parent?.scale ?? 0) * (Sa / builder.scale);
+    if (parents && sp.parent > 0.01) {
+      // P3: banked toward the camera in flight so the wing tops and fingered primaries read; standing when reduced.
+      const reduced = f.flags.reducedMotion;
+      this.e.set(reduced ? 0 : 0.45, reduced ? -0.5 : sp.px < 0 ? 0 : -0.4, 0);
+      this.q.setFromEuler(this.e);
+      this.v.set(px, py, pz);
+      this.s.setScalar(ps);
+      this.m4.compose(this.v, this.q, this.s);
+      lp.flap = sp.flap;
+      parents.push(this.m4, lp);
+      this.parentFade = Math.max(this.parentFade, sp.parent);
+      lp.flap = 0;
+    }
+    const os = Sa * sp.owlet;
+    if (os > 0.01) {
+      const k = sp.pick;
+      this.v.set(ox + (px - ox) * k, oy + (py - 0.05 * ps - oy) * k, oz + (pz - oz) * k);
+      this.q.identity();
+      this.s.setScalar(os);
+      this.m4.compose(this.v, this.q, this.s);
+      this.species[r.kind].push(this.m4, lp);
+    }
+  }
+
+  /**
+   * A calling animal (spec O6): two half-arcs rise above it every 1.2 s (static in reduced motion) while it
+   * leans in, puffs, then lifts its head and opens its beak. The clock is sim time, so the beak opens on
+   * the same beat as the audio's call (feel.ts fires `animalCall` every OWLET.CALL_EVERY_S of sim time).
+   */
+  private callPose(f: Frame, x: number, topY: number, z: number): CallPose {
+    const out = this.call;
+    out.stretch = 1;
+    out.lean = 0;
+    out.headPitch = 0;
+    out.call = 0;
+    if (x < f.c0 - 2 || x > f.c1 + 2) return out;
+    if (f.flags.reducedMotion) {
+      this.rings.pushC(x, topY + 0.3, z, 1.2, 1.2, C.sweep, 0.45, 0, 0.12, 1, 0);
+      return out;
+    }
+    const age = (f.world.time + CALL_OPEN_S) % CALL_EVERY_S;
+    for (let a = 0; a < 2; a++) {
+      const k = (age - CALL_OPEN_S - 0.15 * a) / ARC_S;
+      if (k < 0 || k >= 1) continue;
+      const e = 1 - (1 - k) * (1 - k) * (1 - k);
+      const rad = 0.25 + 0.85 * e;
+      this.rings.pushC(x, topY + 0.15 + 0.4 * e, z, rad * 2, rad, C.sweep, 0.7 * (1 - k), 0, 0.05 / rad, 1, 0);
+    }
+    return callPose(age, out);
   }
 
   // ───────────────────────────── drifts & fx ─────────────────────────────
@@ -812,10 +897,9 @@ export class ActorsView {
     this.rabbitOutlineMat.dispose();
     this.haloMat.dispose();
     this.rabbitHaloMat.dispose();
-    this.rBody.dispose();
-    this.rBodyOutline.dispose();
-    this.rBodyHalo.dispose();
-    this.rEars.dispose();
+    this.parentMat.dispose();
+    for (const k of SPECIES_ORDER) this.species[k].dispose();
+    for (const set of this.extras) set.dispose();
     this.glows.dispose();
     this.shadows.dispose();
     this.rings.dispose();

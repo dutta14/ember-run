@@ -1,0 +1,116 @@
+import { REFUGE, REFUGE_KINDS } from '../config';
+import { wildBurning } from './burnKind';
+import type { FireGrid } from './fire';
+import type { FoxState } from './fox';
+import type { RefugeDef, RefugeDefOf } from './terrain';
+import type { RefugeKind } from './types';
+
+/**
+ * Per-kind refuge rules (A5–A8). The only place a refuge kind changes behaviour: adding a kind
+ * (M5 pond) is one row here plus its pure functions. `stepRefuge` and the commit step are
+ * kind-agnostic and read this table.
+ * Def-taking rules get their kind's own def type (`RefugeDefOf<K>`), so a row reads its kind's
+ * fields (the meadow's `burntAt`) without narrowing; callers go through `rulesOf(def)`.
+ */
+export interface RefugeRules<K extends RefugeKind = RefugeKind> {
+  /** Animals the refuge takes from the line; the rest keep following (`refugeFull`). */
+  capacity: number;
+  /** The fox's stance that commits the line, checked while the fox is over the span. */
+  canCommit(fox: Readonly<FoxState>, def: RefugeDefOf<K>): boolean;
+  /** Seconds `canCommit` must hold in a row before the line commits (0 = at once). */
+  commitHoldS: number;
+  /** Exposure of the sheltering animals now (fails above `REFUGE.FAIL_EXPOSURE` for `FAIL_TIME`). */
+  exposure(def: RefugeDefOf<K>, fire: FireGrid, wind: number): number;
+  /** Banks at once, on top of the base rules. `wildFront` is the step's wildfire front (`wildFrontX`). */
+  extraBank(def: RefugeDefOf<K>, fire: FireGrid, wildFront: number): boolean;
+  /** Fails at once, on top of the base exposure rule. */
+  extraFail(def: RefugeDefOf<K>, fire: FireGrid, wildFront: number): boolean;
+  /** Safety valve: banks after this long sheltering unless too hot right now. */
+  valveS: number;
+  /** Multiplies the animals' points when it banks. */
+  scoreMult: number;
+  /** "Close call" bonus if exposure peaked above `peak` and it still banked. */
+  closeCall: { readonly peak: number; readonly points: number } | null;
+  /** A bank always counts as "Saved by your backburn". */
+  countsAsProtected: boolean;
+  /** Sheltering animals stand in water (soak, splash and water-lap visuals). */
+  soaks: boolean;
+  /** Takes the HUD distance pill (copy.md §8: the player-made meadow doesn't; it's labelled in the world). */
+  showsDistance: boolean;
+}
+
+const never = (): boolean => false;
+
+/** Base exposure: where the animals huddle, just inside the near edge. */
+function baseExposure(def: RefugeDef, fire: FireGrid, wind: number): number {
+  return fire.exposureAt(def.x0 + REFUGE.EXPOSURE_INSET, REFUGE.SAFE_RADIUS, wind);
+}
+
+/** A8: cooling ground adds a small floor that fades to 0 over SMOULDER_S (never fails alone). */
+export function smoulderFloor(burntAt: number, now: number): number {
+  const M = REFUGE_KINDS.meadow;
+  const age = Math.max(0, now - burntAt);
+  return M.SMOULDER * Math.max(0, 1 - age / M.SMOULDER_S);
+}
+
+/** Any column of the span is burning as wildfire: an unburnt pocket caught (A8). */
+function wildInSpan(def: RefugeDef, fire: FireGrid): boolean {
+  for (let c = def.x0; c < def.x1; c++) if (wildBurning(fire, c)) return true;
+  return false;
+}
+
+const R = REFUGE_KINDS.rock;
+const M = REFUGE_KINDS.meadow;
+
+export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
+  stream: {
+    capacity: REFUGE_KINDS.stream.CAPACITY,
+    canCommit: (fox) => fox.grounded && fox.inWater,
+    commitHoldS: 0,
+    exposure: baseExposure,
+    extraBank: never,
+    extraFail: never,
+    valveS: REFUGE.SAFETY_VALVE,
+    scoreMult: REFUGE_KINDS.stream.SCORE_MULT,
+    closeCall: null,
+    countsAsProtected: false,
+    soaks: true,
+    showsDistance: true,
+  },
+  rock: {
+    capacity: R.CAPACITY,
+    canCommit: (fox) => fox.grounded,
+    commitHoldS: 0,
+    // A5: radiant heat only, from further out and hotter (no water to cool them).
+    exposure: (def, fire, wind) => fire.exposureAt((def.x0 + def.x1) / 2, R.EXPOSURE_RADIUS, wind) * R.EXPOSURE_MULT,
+    extraBank: (def, _fire, wildFront) => wildFront >= def.x1,
+    extraFail: never,
+    valveS: REFUGE.SAFETY_VALVE,
+    scoreMult: R.SCORE_MULT,
+    closeCall: { peak: R.CLOSE_CALL_PEAK, points: R.CLOSE_CALL_POINTS },
+    countsAsProtected: false,
+    soaks: false,
+    showsDistance: true,
+  },
+  meadow: {
+    capacity: M.CAPACITY,
+    // The fox auto-runs, so "standing still" on dry land is braking: not moving forward (signed vx).
+    canCommit: (fox) => fox.grounded && fox.vx < M.STILL_VX,
+    commitHoldS: M.COMMIT_HOLD,
+    exposure: (def, fire, wind) =>
+      Math.max(baseExposure(def, fire, wind), smoulderFloor(def.burntAt, fire.time)),
+    extraBank: never,
+    extraFail: wildInSpan,
+    valveS: M.VALVE,
+    scoreMult: M.SCORE_MULT,
+    closeCall: null,
+    countsAsProtected: true,
+    soaks: false,
+    showsDistance: false,
+  },
+};
+
+/** The rules row for `def`, typed so its def-taking rules accept that def. */
+export function rulesOf<K extends RefugeKind>(def: RefugeDefOf<K>): RefugeRules<K> {
+  return REFUGE_RULES[def.kind];
+}

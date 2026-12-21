@@ -1,6 +1,6 @@
 import { FOLLOWER, LAYER } from '../config';
 import { FireGrid } from './fire';
-import { commitLine, createFollowers, stepFollowers, type FollowerState } from './followers';
+import { addAnimal, commitLine, createFollowers, dismountCarried, hasAnimals, shelteredWeight, stepFollowers, summarize, type FollowerState } from './followers';
 import { createFox, moveFox, type FoxState } from './fox';
 import { createRng } from './rng';
 import { flatTerrain, press, setColumn } from './testHelpers';
@@ -50,7 +50,7 @@ describe('followers', () => {
   it('recruits an idle rabbit when the fox runs past it', () => {
     const r = rig([30]);
     for (let i = 0; i < 120; i++) r.step();
-    expect(r.events).toContainEqual({ type: 'followerJoined', id: 1 });
+    expect(r.events).toContainEqual({ type: 'followerJoined', id: 1, species: 'rabbit' });
     expect(r.f.line).toEqual([1]);
   });
 
@@ -82,7 +82,7 @@ describe('followers', () => {
       r.fire.ignite(c, LAYER.CANOPY);
     }
     for (let i = 0; i < 60; i++) r.step(false);
-    expect(r.events).toContainEqual({ type: 'followerScattered', id: 1 });
+    expect(r.events).toContainEqual({ type: 'followerScattered', id: 1, species: 'rabbit' });
     expect(r.f.line).toHaveLength(0);
   });
 
@@ -115,7 +115,7 @@ describe('followers', () => {
       r.fire.step(DT, 2.5, 1, createRng(1), 0);
       stepFollowers(r.f, r.fox, r.t, r.fire, 2.5, r.time, DT, r.events, () => null, () => {});
     }
-    expect(r.events).toContainEqual({ type: 'followerScattered', id: 1 });
+    expect(r.events).toContainEqual({ type: 'followerScattered', id: 1, species: 'rabbit' });
     expect(r.f.rabbits[0]?.state).toBe('scattered');
   });
 
@@ -151,5 +151,108 @@ describe('followers', () => {
     expect(r.arrivals).toEqual([0]);
     expect(r.f.rabbits[0]?.state).toBe('sheltered');
     expect(r.f.line).toHaveLength(0);
+  });
+});
+
+describe('followers: species (M4)', () => {
+  function heatAround(r: Rig, x: number): void {
+    for (let c = Math.floor(x) - 1; c <= Math.floor(x) + 1; c++) {
+      setColumn(r.t, c, { shrub: 0.25 });
+    }
+    const fire = new FireGrid(r.t);
+    fire.setWindow(-60, 380);
+    for (let c = Math.floor(x) - 1; c <= Math.floor(x) + 1; c++) {
+      fire.ignite(c, LAYER.GROUND);
+      fire.ignite(c, LAYER.SHRUB);
+    }
+    r.fire = fire;
+  }
+
+  it('in the same heat that scatters a rabbit, a deer in the same slot stays', () => {
+    const run = (kind: 'rabbit' | 'deer'): string => {
+      const r = rig([]);
+      addAnimal(r.f, kind, 22, 0, 0);
+      r.fox.x = 22;
+      r.step(false);
+      heatAround(r, 22);
+      for (let i = 0; i < 60; i++) r.step(false);
+      return r.f.rabbits[0]?.state ?? 'missing';
+    };
+    expect(run('rabbit')).toBe('scattered');
+    expect(run('deer')).toBe('following');
+  });
+
+  it('spawns deer from the terrain deer list and lets them join like rabbits', () => {
+    const r = rig([]);
+    r.t.deerSpawns.length = 0;
+    r.t.deerSpawns.push(30);
+    for (let i = 0; i < 120; i++) r.step();
+    expect(r.f.rabbits[0]?.kind).toBe('deer');
+    expect(r.events).toContainEqual({ type: 'followerJoined', id: 1, species: 'deer' });
+  });
+
+  it('refuses a third deer with a species-cap lineFull, once', () => {
+    const r = rig([]);
+    r.t.deerSpawns.length = 0;
+    r.t.deerSpawns.push(25, 27, 29);
+    for (let i = 0; i < 120; i++) r.step();
+    expect(r.f.line).toHaveLength(2);
+    const full = r.events.filter((e) => e.type === 'lineFull');
+    expect(full).toEqual([{ type: 'lineFull', id: 3, species: 'deer', cap: 'species' }]);
+  });
+
+  it('carries an owlet on the fox: off the line, never scattering', () => {
+    const r = rig([]);
+    addAnimal(r.f, 'owlet', 22, 0, 0);
+    r.fox.x = 22;
+    r.step(false);
+    const o = r.f.rabbits[0];
+    expect(o?.state).toBe('carried');
+    expect(r.f.carried).toEqual([o?.id]);
+    expect(r.f.line).toHaveLength(0);
+    expect(r.events).toContainEqual({ type: 'followerCarried', id: o?.id, species: 'owlet' });
+    heatAround(r, 22);
+    for (let i = 0; i < 120; i++) r.step(false);
+    expect(o?.state).toBe('carried');
+    expect(o?.x).toBe(r.fox.x);
+  });
+
+  it('takes no third owlet; it keeps calling', () => {
+    const r = rig([]);
+    for (const x of [21, 22, 23]) addAnimal(r.f, 'owlet', x, 0, 0);
+    r.fox.x = 22;
+    r.step(false);
+    expect(r.f.carried).toHaveLength(2);
+    expect(r.f.rabbits[2]?.state).toBe('idle');
+    expect(r.events.filter((e) => e.type === 'lineFull')).toHaveLength(1);
+  });
+
+  it('dismounts carried owlets into the refuge the line commits to, without a line', () => {
+    const r = rig([]);
+    while (r.fox.x < 152) r.step();
+    addAnimal(r.f, 'owlet', r.fox.x, 0, r.time);
+    r.fox.vx = 0;
+    r.step(false);
+    expect(hasAnimals(r.f)).toBe(true);
+    expect(dismountCarried(r.f, 0, r.time)).toBe(1);
+    expect(r.f.carried).toHaveLength(0);
+    r.step(false);
+    expect(r.arrivals).toEqual([0]);
+    expect(r.f.rabbits[0]?.state).toBe('sheltered');
+    expect(shelteredWeight(r.f, 0)).toBe(2.5);
+  });
+
+  it('summarizes the line per species, the carried count and the nearest idle animal', () => {
+    const r = rig([]);
+    addAnimal(r.f, 'deer', 21, 0, 0);
+    addAnimal(r.f, 'owlet', 22, 0, 0);
+    addAnimal(r.f, 'rabbit', 60, 0, 0);
+    r.fox.x = 22;
+    r.step(false);
+    const s = summarize(r.f, r.fox.x);
+    expect(s.line).toEqual({ rabbit: 0, deer: 1, owlet: 0 });
+    expect(s.carried).toEqual({ rabbit: 0, deer: 0, owlet: 1 });
+    expect(s.nearestIdle.rabbit).toBeCloseTo(60 - r.fox.x);
+    expect(s.nearestIdle.owlet).toBeNull();
   });
 });

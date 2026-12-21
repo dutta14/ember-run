@@ -34,7 +34,7 @@ export class Autopilot {
     Object.assign(o, NO_INPUT);
     o.right = true;
     const fox = w.fox;
-    const target = w.refuges[this.plan.refuge];
+    const target = w.refuges.get(this.plan.refuge);
     const def = target?.def;
 
     if (def && this.phase === 'approach') {
@@ -49,7 +49,7 @@ export class Autopilot {
           this.dropped = true;
         }
       }
-      if (fox.inWater && fox.grounded && fox.x >= def.x0 + 0.5) {
+      if (fox.grounded && fox.x >= def.x0 + 0.5 && fox.x < def.x1) {
         this.phase = 'sheltering';
         this.enteredAt = w.time;
       }

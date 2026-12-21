@@ -11,6 +11,9 @@ export interface FogUniforms {
   uFogMax: { value: number };
   /** Height-fog scale (m): density grows with world height so treetops melt into mist while trunks stay clear. */
   uFogH0: { value: number };
+  /** M4 A11 smoke veil (design spec §6): the fox's world x and the eased visibility smoke 0..1. */
+  uFoxX: { value: number };
+  uSmoke: { value: number };
 }
 
 export function createFogUniforms(): FogUniforms {
@@ -19,12 +22,15 @@ export function createFogUniforms(): FogUniforms {
     uFogK: { value: 0.012 },
     uFogMax: { value: 0.86 },
     uFogH0: { value: 40 },
+    uFoxX: { value: 0 },
+    uSmoke: { value: 0 },
   };
 }
 
 const VERT_DECL = /* glsl */ `
 varying float vErDepth;
 varying float vErH;
+varying float vErX;
 `;
 const VERT_BODY = /* glsl */ `
 #include <project_vertex>
@@ -36,6 +42,7 @@ const VERT_BODY = /* glsl */ `
   erW = modelMatrix * erW;
   vErDepth = max(0.0, -erW.z - 2.0);
   vErH = erW.y;
+  vErX = erW.x;
 }
 `;
 const FRAG_DECL = /* glsl */ `
@@ -43,27 +50,34 @@ uniform vec3 uFogColor;
 uniform float uFogK;
 uniform float uFogMax;
 uniform float uFogH0;
+uniform float uFoxX;
+uniform float uSmoke;
 varying float vErDepth;
 varying float vErH;
+varying float vErX;
 `;
 const FRAG_BODY = /* glsl */ `
 {
   // Exponential height fog: thin near the ground, thick at crown height and above (owner ref #2).
   float erHt = 0.45 + 1.1 * (1.0 - exp(-max(vErH, 0.0) / uFogH0));
   float erF = min(uFogMax, 1.0 - exp(-uFogK * vErDepth * erHt));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, erF);
+  // M4 smoke veil: horizontal, ahead of the fox; clear inside 14 m and full at 35 m when uSmoke = 1.
+  float erVeil = 0.85 * smoothstep(0.15, 1.0, uSmoke) * smoothstep(mix(70.0, 14.0, uSmoke), mix(140.0, 35.0, uSmoke), vErX - uFoxX);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, max(erF, ER_VEIL_K * erVeil));
 }
 `;
 
-/** Patch a built-in material's shader with the depth fog. */
-export function applyDepthFog(shader: WebGLProgramParametersWithUniforms, fog: FogUniforms, scale = 1): void {
+/** Patch a built-in material's shader with the depth fog (`scale`) and the smoke veil (`veil`, its share). */
+export function applyDepthFog(shader: WebGLProgramParametersWithUniforms, fog: FogUniforms, scale = 1, veil = 1): void {
   shader.uniforms.uFogColor = fog.uFogColor;
   shader.uniforms.uFogK = fog.uFogK;
   shader.uniforms.uFogMax = fog.uFogMax;
   shader.uniforms.uFogH0 = fog.uFogH0;
+  shader.uniforms.uFoxX = fog.uFoxX;
+  shader.uniforms.uSmoke = fog.uSmoke;
   shader.vertexShader = VERT_DECL + shader.vertexShader.replace('#include <project_vertex>', VERT_BODY);
   const body = scale === 1 ? FRAG_BODY : FRAG_BODY.replace('float erF = min(', `float erF = ${scale.toFixed(2)} * min(`);
-  shader.fragmentShader = FRAG_DECL + shader.fragmentShader.replace('#include <fog_fragment>', body);
+  shader.fragmentShader = FRAG_DECL + shader.fragmentShader.replace('#include <fog_fragment>', body.replace('ER_VEIL_K', veil.toFixed(2)));
 }
 
 /** Flat-shaded Lambert with depth fog: the low-poly look for terrain, trees and actors. */
@@ -199,8 +213,8 @@ const ACTOR_FRAG_BODY = /* glsl */ `
 export function actorLambert(fog: FogUniforms, u: ActorUniforms, key: string): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
   m.onBeforeCompile = (shader) => {
-    // Actors take a third of the depth/smoke fog so their silhouettes keep ≥ 3:1 (decision 6).
-    applyDepthFog(shader, fog, 0.35);
+    // Actors take a third of the depth/smoke fog so their silhouettes keep ≥ 3:1 (decision 6), and a quarter of the M4 veil.
+    applyDepthFog(shader, fog, 0.35, 0.25);
     shader.uniforms.uRim = u.uRim;
     shader.uniforms.uLift = u.uLift;
     shader.uniforms.uSoak = u.uSoak;

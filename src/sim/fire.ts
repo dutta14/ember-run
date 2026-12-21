@@ -34,6 +34,8 @@ export class FireGrid {
   /** Per column: sim time the canopy ignited (−1 never) and the column finished burning (−1 never). */
   canopyIgnitedAt: Float32Array = new Float32Array(0);
   burntAt: Float32Array = new Float32Array(0);
+  /** Per column: 1 once trampled (M4 deer). */
+  trampled: Uint8Array = new Uint8Array(0);
 
   activeMin: number;
   activeMax: number;
@@ -85,6 +87,7 @@ export class FireGrid {
       this.colIntensity = growF(this.colIntensity, n);
       this.canopyIgnitedAt = growF(this.canopyIgnitedAt, n, -1);
       this.burntAt = growF(this.burntAt, n, -1);
+      this.trampled = growU(this.trampled, n);
     }
     for (let i = this.cols; i < needed; i++) {
       const base = i * LAYERS;
@@ -127,6 +130,26 @@ export class FireGrid {
   cellKind(col: number, layer: number): FireKind {
     if (!this.inGrid(col)) return KIND_WILD;
     return (this.kind[this.cell(col, layer)] ?? KIND_WILD) as FireKind;
+  }
+
+  /**
+   * M4 trampling: scale one layer's unburnt fuel (current and original, so intensity and spread
+   * both drop) once per column. Skips columns that are burning, burnt on the ground, or water.
+   */
+  trampleLayer(col: number, layer: number, mult: number): boolean {
+    if (!this.inGrid(col) || this.terrain.isWater(col)) return false;
+    const ci = col - this.minCol;
+    if (this.trampled[ci] === 1 || this.isBurning(col) || this.cellState(col, 0) !== CELL_UNBURNED) return false;
+    this.trampled[ci] = 1;
+    const k = this.cell(col, layer);
+    if (this.state[k] !== CELL_UNBURNED) return true;
+    this.fuel[k] = (this.fuel[k] ?? 0) * mult;
+    this.fuel0[k] = (this.fuel0[k] ?? 0) * mult;
+    return true;
+  }
+
+  isTrampled(col: number): boolean {
+    return this.inGrid(col) && this.trampled[col - this.minCol] === 1;
   }
 
   /** Set the simulated window. Burning cells that fall behind the window are retired as burnt. */

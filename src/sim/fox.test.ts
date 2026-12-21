@@ -133,12 +133,12 @@ describe('fox exposure', () => {
     for (let c = 18; c < 22; c++) fire.ignite(c, LAYER.GROUND);
     fire.step(DT, 2.5, 1, createRng(1), 0);
     const fox = createFox(t, 23);
-    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, []);
+    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, [], 0);
     const hot = fox.heat;
     expect(hot).toBeGreaterThan(0.05);
     const far = createFox(t, 200);
     far.heat = 0.5;
-    for (let i = 0; i < 60; i++) exposeFox(far, t, fire, 2.5, DT, []);
+    for (let i = 0; i < 60; i++) exposeFox(far, t, fire, 2.5, DT, [], 0);
     expect(far.heat).toBeLessThan(0.5);
   });
 
@@ -156,10 +156,10 @@ describe('fox exposure', () => {
     const fox = createFox(t, r.x0 + 1);
     fox.y = r.waterY;
     const events: GameEvent[] = [];
-    exposeFox(fox, t, fire, 2.5, DT, events);
+    exposeFox(fox, t, fire, 2.5, DT, events, 0);
     expect(events).toContainEqual({ type: 'soaked' });
     expect(fox.inWater).toBe(true);
-    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, events);
+    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, events, 0);
     expect(fox.heat).toBe(0);
     expect(fox.soakT).toBe(FOX.SOAK_TIME);
   });
@@ -173,7 +173,7 @@ describe('fox exposure', () => {
     const fox = createFox(t, 21);
     fox.heat = FOX.HEAT_WARN - 0.01;
     const events: GameEvent[] = [];
-    for (let i = 0; i < 30; i++) exposeFox(fox, t, fire, 2.5, DT, events);
+    for (let i = 0; i < 30; i++) exposeFox(fox, t, fire, 2.5, DT, events, 0);
     expect(events.filter((e) => e.type === 'heatWarning')).toHaveLength(1);
   });
 
@@ -184,9 +184,9 @@ describe('fox exposure', () => {
     const fox = createFox(t, 200);
     fox.heat = 0.9;
     const events: GameEvent[] = [];
-    exposeFox(fox, t, fire, 2.5, DT, events);
+    exposeFox(fox, t, fire, 2.5, DT, events, 0);
     fox.heat = 0.45;
-    exposeFox(fox, t, fire, 2.5, DT, events);
+    exposeFox(fox, t, fire, 2.5, DT, events, 0);
     expect(events.find((e) => e.type === 'closeCall')).toBeDefined();
   });
 });
@@ -317,3 +317,33 @@ describe('fox movement feel (M3)', () => {
   });
 });
 
+
+describe('fox load (M4 owlets)', () => {
+  const LOADED = { speed: 0.76, jump: 0.88 };
+
+  it('runs ~24% slower carrying two owlets', () => {
+    const t = flatTerrain();
+    const free = createFox(t, 20);
+    const laden = createFox(t, 20);
+    for (let i = 0; i < 240; i++) {
+      moveFox(free, NO_INPUT, t, DT, [], MOVE);
+      moveFox(laden, NO_INPUT, t, DT, [], MOVE, LOADED);
+    }
+    expect(laden.vx).toBeCloseTo(free.vx * 0.76, 1);
+  });
+
+  it('jumps lower carrying owlets', () => {
+    const peak = (load: { speed: number; jump: number } | undefined): number => {
+      const t = flatTerrain();
+      const fox = createFox(t, 20);
+      moveFox(fox, press({ jumpPressed: true, jumpHeld: true }), t, DT, [], MOVE, load);
+      let top = 0;
+      for (let i = 0; i < 120; i++) {
+        moveFox(fox, press({ jumpHeld: true }), t, DT, [], MOVE, load);
+        top = Math.max(top, fox.y);
+      }
+      return top;
+    };
+    expect(peak(LOADED)).toBeLessThan(peak(undefined) * 0.9);
+  });
+});

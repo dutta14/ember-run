@@ -101,7 +101,7 @@ describe('World', () => {
     w.step(NO_INPUT);
     const s = w.snapshot();
     const x0 = w.terrain.refuges[0]?.x0 ?? 0;
-    expect(s.nearestRefugeAhead).toBe(Math.round(x0 - w.fox.x));
+    expect(s.nearestRefugeAhead).toEqual({ dist: Math.round(x0 - w.fox.x), kind: 'stream' });
     expect(s.fireGap).toBeGreaterThan(0);
     expect(s.carryingEmber).toBe(false);
   });
@@ -111,7 +111,7 @@ describe('World', () => {
 function addRabbit(w: World, x: number, state: Rabbit['state'] = 'following', refugeId = -1): Rabbit {
   const id = w.followers.rabbits.length + 1000;
   const y = w.terrain.heightAt(x);
-  const r: Rabbit = { id, x, y, prevX: x, prevY: y, vx: 0, state, delaySteps: 0, refugeId, scareT: 0, lineFullNotified: false, stateT: 0 };
+  const r: Rabbit = { id, kind: 'rabbit', x, y, prevX: x, prevY: y, vx: 0, state, delaySteps: 0, refugeId, scareT: 0, lineFullNotified: false, stateT: 0 };
   w.followers.rabbits.push(r);
   if (state === 'following') w.followers.line.push(id);
   return r;
@@ -155,14 +155,14 @@ describe('World refuge flow', () => {
     addRabbit(w, def.x0 - 2);
     w.step(NO_INPUT);
     expect(w.followers.line).toHaveLength(1);
-    expect(w.refuges[0]?.state).toBe('idle');
+    expect(w.refuges.get(0)?.state).toBe('idle');
   });
 
   it.each(['banked', 'failed'] as const)('keeps the line when the fox reaches a %s refuge', (state) => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
     const def = standInRefuge(w);
-    const refuge = w.refuges[def.id];
+    const refuge = w.refuges.get(def.id);
     if (!refuge) throw new Error('missing refuge');
     refuge.state = state;
     addRabbit(w, def.x0 - 2);
@@ -175,14 +175,14 @@ describe('World refuge flow', () => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
     const def = standInRefuge(w);
-    const refuge = w.refuges[def.id];
+    const refuge = w.refuges.get(def.id);
     if (!refuge) throw new Error('missing refuge');
     refuge.state = 'sheltering';
     refuge.count = 2;
     addRabbit(w, def.x0 + 1);
     const events = drain(w, 5);
     expect(refuge.count).toBe(3);
-    expect(events).toContainEqual({ type: 'sheltered', refugeId: def.id, n: 3 });
+    expect(events).toContainEqual({ type: 'sheltered', kind: 'stream', refugeId: def.id, n: 3 });
   });
 
   it('resolves several sheltering refuges independently, in ascending x order', () => {
@@ -205,7 +205,7 @@ describe('World refuge flow', () => {
   it('does not bank or score rabbits still sheltering when the run ends', () => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
-    const refuge = w.refuges[0];
+    const refuge = w.refuges.get(0);
     if (!refuge) throw new Error('missing refuge');
     refuge.state = 'sheltering';
     refuge.count = 3;
@@ -221,7 +221,7 @@ describe('World refuge flow', () => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
     const def = standInRefuge(w);
-    const refuge = w.refuges[def.id];
+    const refuge = w.refuges.get(def.id);
     if (!refuge) throw new Error('missing refuge');
     refuge.state = 'banked';
     const late = addRabbit(w, def.x0 - 1, 'committed', def.id);
@@ -234,7 +234,7 @@ describe('World refuge flow', () => {
   it('keeps simulating the fire around a sheltering refuge after the fox runs far ahead', () => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
-    const refuge = w.refuges[0];
+    const refuge = w.refuges.get(0);
     if (!refuge) throw new Error('missing refuge');
     refuge.state = 'sheltering';
     w.fox.x = refuge.def.x1 + 400;
@@ -284,7 +284,7 @@ describe('World late arrivals', () => {
     const w = new World({ seed: 1 });
     w.step(NO_INPUT);
     const def = standInRefuge(w);
-    const refuge = w.refuges[def.id];
+    const refuge = w.refuges.get(def.id);
     if (!refuge) throw new Error('missing refuge');
     refuge.state = 'failed';
     const late = addRabbit(w, def.x0 - 1, 'committed', def.id);
@@ -298,7 +298,7 @@ describe('World late arrivals', () => {
       const w = new World({ seed: 1 });
       w.step(NO_INPUT);
       const def = standInRefuge(w);
-      const refuge = w.refuges[def.id];
+      const refuge = w.refuges.get(def.id);
       if (!refuge) throw new Error('missing refuge');
       refuge.state = 'banked';
       const rabbits = [addRabbit(w, def.x0 - 1, 'committed', def.id), addRabbit(w, def.x0 - 1, 'committed', def.id)];
@@ -316,7 +316,7 @@ describe('World late arrivals', () => {
       const { w, def, rabbits } = bankedWorld();
       const events = drain(w, steps(FOLLOWER.ESCAPE_DELAY + 0.4));
       expect(rabbits.map((r) => r.state)).toEqual(['escaping', 'escaping']);
-      expect(events.filter((e) => e.type === 'rabbitsEscaping')).toEqual([{ type: 'rabbitsEscaping', refugeId: def.id, n: 2, protected: false }]);
+      expect(events.filter((e) => e.type === 'rabbitsEscaping')).toEqual([{ type: 'rabbitsEscaping', refugeId: def.id, kind: 'stream', n: 2, protected: false }]);
     });
 
     it('removes escaped rabbits after the escape time without changing the score', () => {
@@ -353,5 +353,48 @@ describe('World late arrivals', () => {
       expect(ea).toEqual(eb);
       expect(a.w.followers.rabbits).toEqual(b.w.followers.rabbits);
     });
+  });
+});
+
+describe('M4 weather and smoke in the world', () => {
+  // Captured on the M3.7 build (before M4): the weather's own RNG stream must leave these untouched.
+  const GOLDEN = [
+    { seed: 1, steps: 2185, rng: 2507085896, front: 279 },
+    { seed: 7, steps: 2175, rng: 3515907160, front: 282 },
+    { seed: 42, steps: 2156, rng: 505510649, front: 342 },
+  ];
+
+  it.each(GOLDEN)('keeps seed $seed identical before 350 m', ({ seed, steps, rng, front }) => {
+    const w = new World({ seed });
+    while (w.score.distance < 340 && !w.over && w.time < 400) w.step(RIGHT);
+    expect(w.steps).toBe(steps);
+    expect(w.rng.state()).toBe(rng);
+    expect(w.fire.frontX).toBe(front);
+    expect(w.snapshot().windTrend).toBeNull();
+  });
+
+  it('feeds the effective wind to the snapshot and announces the shift ahead', () => {
+    const w = new World({ seed: 7 });
+    const seen: string[] = [];
+    while (w.time < 260 && !w.over && !seen.includes('windShift')) {
+      w.fox.heat = 0;
+      w.step(RIGHT);
+      const s = w.snapshot();
+      expect(s.wind).toBe(w.wind);
+      for (const e of w.drainEvents()) if (e.type === 'windWarning' || e.type === 'windShift') seen.push(e.type);
+      if (seen.length === 1) expect(s.windTrend?.phase).toBe('warning');
+    }
+    expect(seen).toEqual(['windWarning', 'windShift']);
+  });
+
+  it('exposes smoke in 0..1 and derives smoky from it', () => {
+    const w = new World({ seed: 1 });
+    for (let i = 0; i < 600; i++) {
+      w.step(NO_INPUT);
+      const s = w.snapshot();
+      expect(s.smoke).toBeGreaterThanOrEqual(0);
+      expect(s.smoke).toBeLessThanOrEqual(1);
+      expect(s.smoky).toBe(s.smoke > 0.35);
+    }
   });
 });

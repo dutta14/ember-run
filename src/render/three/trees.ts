@@ -72,7 +72,7 @@ export class TreesView {
     const rm = f.flags.reducedMotion;
     const rf = f.flags.reducedFlash;
     const lod = f.art.lod[0];
-    const aw = Math.abs(f.wind);
+    const aw = Math.abs(f.weather.windVis);
     const kE = 1 - Math.exp(-f.dt / ART.TREE.scorchTau);
     const fo = this.forest;
     for (const tree of t.trees) {

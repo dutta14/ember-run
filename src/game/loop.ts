@@ -1,18 +1,21 @@
 import { batch } from 'solid-js';
 import { AudioEngine, renderSoundOffline, type AudioCounters, type AudioVolumes, type OfflineId, type OfflineLevel } from '../audio/AudioEngine';
-import { createScene, Footsteps, foxPan, stepDb, stingersFor, updateScene, worldPan, type SceneInput, type Stinger } from '../audio/scene';
+import { createScene, Footsteps, foxPan, stepDb, stingersFor, updateScene, windSwell, worldPan, type SceneInput, type Stinger } from '../audio/scene';
 import type { SoundParams } from '../audio/soundBank';
 import { SIM, UI } from '../config';
 import { COPY, t } from '../copy';
 import type { LoadedRenderer, RendererChoice, RendererOptions } from '../render/createRenderer';
 import type { GameRenderer, QualitySetting, RendererCallbacks, RendererDebugInfo, RendererKind, RenderMode } from '../render/types';
-import type { GameEvent, Snapshot } from '../sim/types';
+import type { GameEvent, RefugeKind, Snapshot } from '../sim/types';
 import { World } from '../sim/world';
+import { windTrend } from '../sim/weather';
 import { setToasts, type AppStore, type GameActions, type HudState, type VolumeKind } from '../ui/store';
 import { Feedback } from './feedback';
 import { Feel, FireWatch, surfaceAt, type FeelCue, type FeelCueType } from './feel';
 import { browserHapticsEnv, Haptics } from './haptics';
-import { Hints, type HintContext } from './hints';
+import { Hints, nearestCaller, speciesHintFacts, type HintContext } from './hints';
+import { summarize } from '../sim/followers';
+import { SPECIES } from '../sim/species';
 import { Autopilot, type AutopilotPlan } from './autopilot';
 import { InputController, isGameKey, isPauseKey, type InputMode } from './input';
 import { completedObjectives, completeObjective, loadProgress, markHintSeen, recordRunOver, type Progress } from './progress';
@@ -130,6 +133,7 @@ export class GameController implements GameActions {
     fireGap: 99,
     exposure: 0,
     wind: 0,
+    windSwell: 0,
     waterX: null,
     carrying: false,
     emberLife: 0,
@@ -171,6 +175,9 @@ export class GameController implements GameActions {
   private fps = 0;
   private jumped = false;
   private dashed = false;
+  /** M4 T1 hints: sim time the first deer joined this run, and whether a parent owl has swooped. */
+  private firstTramplerJoinT: number | null = null;
+  private parentFetched = false;
   private scorePopId = 0;
   private hud: HudState;
   private destroyed = false;
@@ -608,6 +615,8 @@ export class GameController implements GameActions {
     this.overHandled = false;
     this.jumped = false;
     this.dashed = false;
+    this.firstTramplerJoinT = null;
+    this.parentFetched = false;
     this.input.clear();
     this.feedback.reset();
     this.hints.clear();
@@ -937,7 +946,7 @@ export class GameController implements GameActions {
     const w = this.world;
     const f = w.fox;
     const i = this.sceneIn;
-    const front = w.fire.burningCount > 0 ? w.fire.frontX : w.director.lastFrontX;
+    const front = w.frontX;
     let waterX: number | null = null;
     let best = Infinity;
     for (const r of w.refuges) {
@@ -956,7 +965,8 @@ export class GameController implements GameActions {
     i.surface = surface;
     i.fireGap = f.x - front;
     i.exposure = f.exposure;
-    i.wind = w.director.wind;
+    i.wind = w.wind;
+    i.windSwell = windSwell(windTrend(w.weather));
     i.waterX = waterX;
     i.carrying = carried !== null;
     i.emberLife = carried ? carried.life : 0;
@@ -984,6 +994,12 @@ export class GameController implements GameActions {
           break;
         case 'closeCall':
           this.store[1]('hud', 'scorePop', { id: ++this.scorePopId, points: e.points });
+          break;
+        case 'followerJoined':
+          if (SPECIES[e.species].trample !== null && this.firstTramplerJoinT === null) this.firstTramplerJoinT = this.world.time;
+          break;
+        case 'owletRescuedByParent':
+          this.parentFetched = true;
           break;
         default:
           break;
@@ -1050,18 +1066,24 @@ export class GameController implements GameActions {
       score: s.score,
       smoky: s.smoky,
       following: s.following,
+      followingBy: s.animals.line,
+      carriedBy: s.animals.carried,
+      callerBehind: nearestCaller(s.animals),
       saved: s.saved,
       emberInReach: s.emberInReach,
       wind: s.wind,
+      windTrend: s.windTrend,
       // While the wild front is held at a gap, measure to it: the backburn flames beyond are the fox's own fire.
       fireGap: this.fireWatch.held ? this.world.fox.x - this.fireWatch.heldX : s.fireGap,
       fireHeld: this.fireWatch.held,
-      nextRefuge: s.nearestRefugeAhead,
+      nextRefuge: s.nearestRefugeAhead?.dist ?? null,
+      nextRefugeKind: s.nearestRefugeAhead?.kind ?? null,
     });
     return s;
   }
 
-  private hintContext(refugeAhead: number | null, emberInReach: boolean, carrying: boolean, following: number): HintContext {
+  private hintContext(ahead: Snapshot['nearestRefugeAhead'], emberInReach: boolean, carrying: boolean, following: number): HintContext {
+    const refugeAhead = ahead?.dist ?? null;
     const w = this.world;
     const fx = w.fox.x;
     let idleAhead: number | null = null;
@@ -1078,11 +1100,16 @@ export class GameController implements GameActions {
       if (dist > -2 && (driftAhead === null || dist < driftAhead)) driftAhead = Math.max(0, dist);
     }
     let sheltering = false;
+    let shelteringKind: RefugeKind | null = null;
     let banked = false;
     for (const r of w.refuges) {
-      if (r.state === 'sheltering' && r.count > 0) sheltering = true;
-      else if (r.state === 'banked') banked = true;
+      if (r.state === 'sheltering' && r.count > 0) {
+        sheltering = true;
+        shelteringKind = r.def.kind;
+      } else if (r.state === 'banked') banked = true;
     }
+    const meadowId = w.meadows.activeId;
+    const meadow = meadowId === null ? undefined : w.refuges.get(meadowId);
     return {
       runTime: w.time,
       mode: this.input.mode,
@@ -1094,9 +1121,23 @@ export class GameController implements GameActions {
       emberInReach,
       carrying,
       refugeAhead,
+      refugeAheadKind: ahead?.kind ?? null,
       sheltering,
+      shelteringKind,
+      readyKind: meadow?.state === 'idle' ? meadow.def.kind : null,
       bankedThisRun: banked,
+      windPhase: windTrend(w.weather)?.phase ?? null,
       followerInDanger: inDanger,
+      ...this.speciesHintContext(),
+    };
+  }
+
+  /** M4 T1: follower facts for hints (PM §5), from the species table flags. */
+  private speciesHintContext(): Pick<HintContext, 'callerBehind' | 'carried' | 'carryRoom' | 'tramplerNear' | 'tramplerFollowingS' | 'parentFetched'> {
+    return {
+      ...speciesHintFacts(summarize(this.world.followers, this.world.fox.x)),
+      tramplerFollowingS: this.firstTramplerJoinT === null ? null : this.world.time - this.firstTramplerJoinT,
+      parentFetched: this.parentFetched,
     };
   }
 
@@ -1104,13 +1145,14 @@ export class GameController implements GameActions {
     const w = this.world;
     const s = w.snapshot();
     const refuges = w.refuges
+      .all()
       .filter((r) => r.def.x1 > w.fox.x - 60 && r.def.x0 < w.fox.x + 120)
       .map((r) => `#${r.def.id}@${r.def.x0}:${r.state}(${r.count}) exp ${r.exposure.toFixed(2)} fail ${r.failAccum.toFixed(2)}`)
       .join('\n  ');
     return [
       `fps ${this.fps}  seed ${w.seed}`,
       `fox x ${w.fox.x.toFixed(1)} heat ${w.fox.heat.toFixed(2)} stam ${w.fox.stamina.toFixed(2)}`,
-      `front ${Number.isFinite(s.frontX) ? s.frontX.toFixed(0) : '—'} gap ${Number.isFinite(s.fireGap) ? s.fireGap.toFixed(1) : '—'} wind ${w.director.wind.toFixed(2)} burning ${w.fire.burningCount}`,
+      `front ${Number.isFinite(s.frontX) ? s.frontX.toFixed(0) : '—'} gap ${Number.isFinite(s.fireGap) ? s.fireGap.toFixed(1) : '—'} wind ${w.wind.toFixed(2)} smoke ${s.smoke.toFixed(2)} burning ${w.fire.burningCount}`,
       `refuges\n  ${refuges || '—'}`,
       this.renderer ? `zoom ${this.renderer.debugInfo.zoom.toFixed(2)} inset ${this.renderer.debugInfo.inset} particles ${this.renderer.debugInfo.particles}` : '',
     ].join('\n');

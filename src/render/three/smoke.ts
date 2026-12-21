@@ -86,7 +86,7 @@ export class SmokeView {
     const S = this.strength;
     if (S > 0.02) {
       const baseY = t.heightAt(this.cx);
-      const lean = 0.5 + 0.12 * Math.max(0, f.wind);
+      const lean = 0.5 + 0.12 * Math.max(0, f.weather.smokeWind);
       const rmK = f.flags.reducedMotion ? 0.3 : 1;
       // Towering column, set back in depth so it stays in frame (and reads from far away):
       // stacked soft puffs rising 60+ m, curling and leaning downwind, lit from below.
@@ -99,7 +99,7 @@ export class SmokeView {
         // §D.4: buoyant rise that decelerates aloft, puffs growing (1 + 2.2·age^0.6) and shearing downwind.
         const rise = (H * (1 - Math.exp(-2.4 * ph))) / (1 - Math.exp(-2.4));
         const curl = Math.sin(ph * 7 + i * 1.7 + time * 0.25 * rmK) * (3 + 8 * ph);
-        const x = this.cx + (lean + 0.35) * rise * (0.3 + 0.9 * ph) + Math.max(0, f.wind) * (0.4 + rise / ART.SMOKE2.shear) * 3 + curl;
+        const x = this.cx + (lean + 0.35) * rise * (0.3 + 0.9 * ph) + Math.max(0, f.weather.smokeWind) * (0.4 + rise / ART.SMOKE2.shear) * 3 + curl;
         const z = COLUMN_Z - 8 * h01(i, 5101);
         const size = 14 * (1 + ART.SMOKE2.growth * Math.pow(ph, 0.6)) * (0.75 + 0.25 * S) * (0.85 + 0.3 * h01(i, 5102));
         const a = 0.95 * (0.6 + 0.4 * S) * Math.min(1, ph * 10) * (1 - Math.pow(ph, 4));
@@ -135,7 +135,7 @@ export class SmokeView {
           const hs = h01(col, 6000 + k);
           const ph = (time / 3 + hs) % 1;
           const y = gy + Ht * 0.9 + ph * 14;
-          const x = col + 0.5 + f.wind * 0.8 * ph * 3;
+          const x = col + 0.5 + f.weather.smokeWind * 0.8 * ph * 3;
           const s = 2 * (1 + ART.SMOKE2.growth * Math.pow(ph, 0.6));
           this.c.copy(C_DARK).lerp(C_WARM, 0.5);
           b.pushC(x, y, treeZ(Ht) - 0.5, s, s, this.c, 0.55 * fv * Math.min(1, ph * 5) * (1 - ph), 0, 0.8 * (1 - ph), 0.8, hs * 49);
@@ -151,7 +151,7 @@ export class SmokeView {
       const ph = (time / 2.2 + hs) % 1;
       const s = 0.8 + 1.6 * ph;
       this.c.copy(C_TOP).lerp(C_WARM, 0.3);
-      b.pushC(x0 + f.wind * 0.5 * ph, y0 + 0.3 + ph * 2.5, 0.2, s, s, this.c, 0.3 * pk * Math.min(1, ph * 6) * (1 - ph), 0, 0.4 * (1 - ph), 0, hs);
+      b.pushC(x0 + f.weather.smokeWind * 0.5 * ph, y0 + 0.3 + ph * 2.5, 0.2, s, s, this.c, 0.3 * pk * Math.min(1, ph * 6) * (1 - ph), 0, 0.4 * (1 - ph), 0, hs);
     }
     // Smoulder wisps over fresh ash (every 2nd column).
     if (fire) {
@@ -167,7 +167,7 @@ export class SmokeView {
         const ph = (time / 2.6 + hs) % 1;
         const y = t.heightAt(col) + 0.2 + ph * 5;
         const s = 0.6 + 1.6 * ph;
-        b.pushC(col + 0.5 + Math.sin(ph * 4 + hs * 6) * 0.4 + f.wind * 0.3 * ph, y, -0.8 + hs, s, s * 1.4, C_WISP, 0.28 * (1 - age / 20) * Math.min(1, ph * 4) * (1 - ph), 0, 0, 0, hs);
+        b.pushC(col + 0.5 + Math.sin(ph * 4 + hs * 6) * 0.4 + f.weather.smokeWind * 0.3 * ph, y, -0.8 + hs, s, s * 1.4, C_WISP, 0.28 * (1 - age / 20) * Math.min(1, ph * 4) * (1 - ph), 0, 0, 0, hs);
       }
     }
     b.end();

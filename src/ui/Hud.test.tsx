@@ -103,3 +103,72 @@ describe('Hud', () => {
     expect(screen.getByText('Shift').tagName).toBe('KBD');
   });
 });
+
+describe('Hud wind row (M4)', () => {
+  it('shows the gust warning state with its own label and spoken consequence', () => {
+    renderHud({ wind: 3, windTrend: { kind: 'gust', phase: 'warning', t: 1 } });
+    const row = screen.getByText(t('hud.windWarn.gust')).closest('.hud-wind');
+    expect(row).toHaveAttribute('data-trend', 'gust');
+    expect(row).toHaveAttribute('data-phase', 'warning');
+    expect(screen.getByText(t('announce.windWarn.gust'))).toBeInTheDocument();
+  });
+
+  it('shows an active lull as "Calm {n}" and returns to the plain wind row when settled', () => {
+    const { setState } = renderHud({ wind: 0.9, windTrend: { kind: 'lull', phase: 'active', t: 2 } });
+    expect(screen.getByText(t('hud.wind.lull', { n: 0.9 }))).toBeInTheDocument();
+    setState('hud', 'windTrend', null);
+    const row = screen.getByText(t('hud.wind', { n: 0.9 })).closest('.hud-wind');
+    expect(row).not.toHaveAttribute('data-trend');
+  });
+});
+
+describe('Hud following row (M4 species)', () => {
+  it('still reads "0 rabbits following" with an empty line', () => {
+    renderHud();
+    expect(screen.getByText('0 rabbits following')).toBeInTheDocument();
+  });
+
+  it('groups glyphs by species in table order and drops ×1', () => {
+    renderHud({ following: 4, followingBy: { rabbit: 3, deer: 1, owlet: 0 } });
+    const groups = document.querySelectorAll('.hud-following .hud-group');
+    expect(Array.from(groups).map((g) => [g.getAttribute('data-species'), g.textContent])).toEqual([
+      ['rabbit', '×3'],
+      ['deer', ''],
+    ]);
+    expect(screen.getByText('3 rabbits and 1 deer following')).toBeInTheDocument();
+    expect(screen.getByText(t('hud.following', { n: 4 }))).toBeInTheDocument();
+  });
+
+  it('shows no carried badge without owlets', () => {
+    renderHud({ following: 1, followingBy: { rabbit: 1, deer: 0, owlet: 0 } });
+    expect(screen.queryByRole('img', { name: /Carrying/ })).toBeNull();
+  });
+
+  it('labels the carried badge for one and two owlets', () => {
+    const { setState } = renderHud({ carriedBy: { rabbit: 0, deer: 0, owlet: 1 } });
+    expect(screen.getByRole('img', { name: 'Carrying 1 owlet' })).toBeInTheDocument();
+    setState('hud', 'carriedBy', { rabbit: 0, deer: 0, owlet: 2 });
+    const badge = screen.getByRole('img', { name: 'Carrying 2 owlets' });
+    expect(badge).toHaveTextContent('×2');
+  });
+
+  it('marks a calling owlet off screen behind the fox at the left edge, with its distance', () => {
+    const { setState } = renderHud({ callerBehind: { species: 'owlet', dist: 12.4 } });
+    const mark = screen.getByRole('img', { name: 'Owlet calling 12 metres behind you' });
+    expect(mark).toHaveTextContent('Owlet 12 m back');
+    setState('hud', 'callerBehind', { species: 'owlet', dist: 18 });
+    expect(screen.getByRole('img', { name: 'Owlet calling 18 metres behind you' })).toBe(mark);
+  });
+
+  it('hides the caller marker while the caller is near enough to see, unless smoke hides it', () => {
+    const { setState } = renderHud({ callerBehind: { species: 'owlet', dist: 6 } });
+    expect(screen.queryByRole('img', { name: /calling/ })).toBeNull();
+    setState('hud', 'smoky', true);
+    expect(screen.getByRole('img', { name: 'Owlet calling 6 metres behind you' })).toBeInTheDocument();
+  });
+
+  it('drops the caller marker beyond the announce range', () => {
+    renderHud({ callerBehind: { species: 'owlet', dist: 60 } });
+    expect(screen.queryByRole('img', { name: /calling/ })).toBeNull();
+  });
+});
