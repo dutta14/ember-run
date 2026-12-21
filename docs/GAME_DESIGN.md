@@ -20,6 +20,13 @@ What this means in practice; it overrides everything else in this doc:
 - **The world is the reward.** People come back to see more of it: new biomes, times of day, weather, wildlife going about its life, the forest regrowing (Zen mode). Progression should unlock *places and moments*, not just numbers.
 - **Nature is a character.** Ambient life everywhere (birds lifting from the canopy as the fire approaches, deer bounding in the distance, insects in calm meadows, fish in streams), all reacting believably to the fire. The forest has to feel alive *before* it's threatened, so the threat matters.
 - **Quality over quantity.** A milestone ships fewer things done beautifully rather than many things done roughly (see D9: polished before public). Every feature needs its look, sound, motion and readability finished, not just its logic.
+- **High fidelity is the product (owner, 2026-12-20):**
+
+  > *"The whole design of this app needs to be high fidelity. That is the sole USP of this app, since the game itself is simple."*
+
+  - **Scope:** every visible thing is held to the same bar: animals, world, fire, UI, motion and sound.
+  - **No placeholders:** nothing ships looking like a placeholder, a sticker or a children's drawing.
+  - **Reference first:** a new asset is judged against the reference photos and the best piece already in the game. A feature that can't reach the bar in its milestone is cut or held back; it doesn't ship rough.
 - **The test for every spec:** *does this make the world deeper or the experience better, without making the game harder to understand?* If a feature only adds rules, simplify it or cut it.
 
 ### Pillars

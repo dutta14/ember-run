@@ -38,6 +38,15 @@ A milestone isn't done until:
 - **Still write E2E specs** for [E2E] criteria (the test definition of done below). They're run in the next owner-requested or pre-push pass, and the milestone README marks them "pending E2E run".
 - **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
 
+## Fidelity gate (owner rule, 2026-12-20)
+
+> *"The whole design of this app needs to be high fidelity. That is the sole USP of this app, since the game itself is simple."*
+
+Every milestone with visible output passes an **art-direction review before it ships**:
+- **Compare the screens:** an art director (designer agent) compares close-ups of every new or changed asset at 1× and 2×, in calm and fire-lit scenes, against the reference photos and against the best existing asset.
+- **The verdict:** **pass**, or **fail with specific fixes**. Failures are fixed in the milestone. "Still weak" lists may not contain anything the owner would call placeholder-looking.
+- **Engineers view their own close-ups first.** A model is not done until its zoomed screenshot reads as the real animal or object at the same fidelity as its neighbours.
+
 ## Code architecture is a deliverable (owner rule, 2026-12-20)
 
 > *"Remember that the architecture of the code is equally important."*
