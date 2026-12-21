@@ -69,6 +69,82 @@ const C_MEADOW = new Color(ART.GROUND.meadow);
 const C_PATCH = new Color(ART.GROUND.patch);
 const C_SOIL = new Color(ART.GROUND.soil[0]);
 
+// ── M3.7 B: near-ground detail ──
+/** Ground surface kind per vertex, written one-hot into `aSurf` (grass, ash, burning); bank = none. */
+export const SURF_GRASS = 0;
+export const SURF_ASH = 1;
+export const SURF_BURN = 2;
+export const SURF_BANK = 3;
+export type SurfKind = typeof SURF_GRASS | typeof SURF_ASH | typeof SURF_BURN | typeof SURF_BANK;
+/**
+ * One-hot surface weights. Vertices are shared between columns, so the GPU interpolates these
+ * linearly: a fragment between two kinds gets only those two kinds' weights, never a third
+ * (a scalar kind id would pass through "ash" between grass and burning).
+ */
+export function writeSurf(arr: Float32Array, v: number, kind: SurfKind): void {
+  arr[v * 3] = kind === SURF_GRASS ? 1 : 0;
+  arr[v * 3 + 1] = kind === SURF_ASH ? 1 : 0;
+  arr[v * 3 + 2] = kind === SURF_BURN ? 1 : 0;
+}
+const GROUND_DETAIL_VERT = /* glsl */ `
+attribute vec3 aSurf;
+varying vec3 vSurf;
+`;
+const GROUND_DETAIL_DECL = /* glsl */ `
+varying vec3 vSurf;
+uniform float uGdDetail;
+uniform float uGdTime;
+uniform vec3 uGdLitter;
+uniform vec3 uGdSoil;
+`;
+/**
+ * Per-fragment litter, needles, soil and ash detail (world xz; the ground mesh sits at the
+ * origin). Fades with depth so the back floor does not shimmer. Multiplicative over the CPU
+ * vertex colour, so the ash strip, its charred rim and the meadow drifts all survive.
+ */
+const GROUND_DETAIL_COLOR = /* glsl */ `
+#include <color_fragment>
+float gdPatch = 0.0;
+{
+  vec2 gp = vLocalP.xz;
+  float near = smoothstep(-34.0, -6.0, gp.y) * (1.0 - smoothstep(6.0, 16.0, gp.y));
+  float kGrass = vSurf.x * near;
+  float kAsh = vSurf.y * near;
+  // Burning ground: sparse smouldering patches over darker char (shared with the emissive below).
+  if (vSurf.z > 0.01) {
+    float pn = erFbm(gp * vec2(0.7, 1.4) + vec2(uGdTime * 0.25, -uGdTime * 0.15));
+    gdPatch = smoothstep(0.52, 0.82, pn);
+    diffuseColor.rgb *= mix(1.0, 0.55 + 0.45 * gdPatch, vSurf.z);
+  }
+  if (uGdDetail > 0.5 && kGrass > 0.01) {
+    // Grass: brown litter drifts, bare soil pockets, needle flecks and blade-scale value noise.
+    float lit = erFbm(gp * vec2(0.9, 1.7));
+    vec3 g = diffuseColor.rgb * (0.93 + 0.14 * erNoise(gp * 6.5));
+    g = mix(g, uGdLitter, smoothstep(0.6, 0.8, lit) * 0.45);
+    g = mix(g, uGdSoil, smoothstep(0.66, 0.84, lit + 0.25 * erNoise(gp * 0.45 + 7.0)) * smoothstep(0.55, 0.75, erNoise(gp * 3.1)) * 0.55);
+    if (uGdDetail > 1.5) {
+      float nd = erNoise(vec2(gp.x * 15.0 + gp.y * 6.0, gp.y * 4.0 - gp.x * 7.0));
+      g = mix(g, uGdLitter * 1.25, smoothstep(0.78, 0.9, nd) * 0.5);
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, g, kGrass);
+  } else if (uGdDetail > 0.5 && kAsh > 0.01) {
+    // Ash: grey mottling, charcoal stubble specks and a few pale flecks.
+    vec3 a = diffuseColor.rgb * (1.0 - 0.16 * erNoise(gp * 3.0 + 3.1));
+    a *= 1.0 - 0.5 * smoothstep(0.86, 0.93, erNoise(gp * 14.0));
+    a *= 1.0 + 0.12 * smoothstep(0.9, 0.97, erNoise(gp * 9.0 + 41.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, a, kAsh);
+  }
+}
+`;
+/** Burning ground glows in irregular, flickering patches, not a solid band. */
+const GROUND_DETAIL_EMISSIVE = /* glsl */ `
+// Low-contrast smoulder: a dim base glow with a gentle lift in the sparse patches (peak 1.05×),
+// fading toward the camera so the near ground never reads as molten.
+float gdNear = 1.0 - 0.45 * smoothstep(2.0, 12.0, vLocalP.z);
+float gdK = mix(1.0, (0.45 + 0.6 * gdPatch) * gdNear, vSurf.z);
+totalEmissiveRadiance += vEm.rgb * gdK;
+`;
+
 /** Smooth 1D value noise over columns (meadow patches). */
 function patchNoise(x: number, seed: number): number {
   const i = Math.floor(x);
@@ -161,8 +237,11 @@ export class TerrainView {
   private readonly gPos: Float32Array;
   private readonly gCol: Float32Array;
   private readonly gEm: Float32Array;
+  private readonly gSurf: Float32Array;
   /** Per-column fire warmth (0..1) on the ground near burning columns. */
   private readonly warm = new Float32Array(GRID_COLS + 1);
+  // ── M3.7 B: near-ground detail uniforms ──
+  private readonly gdU = { uGdDetail: { value: 2 }, uGdTime: { value: 0 }, uGdLitter: { value: new Color(ART.GROUND.litter[0]) }, uGdSoil: { value: new Color(ART.GROUND.soil[0]) } };
   private readonly wPos: Float32Array;
   private readonly wUv: Float32Array;
   private readonly wFail: Float32Array;
@@ -198,6 +277,7 @@ export class TerrainView {
     this.gPos = new Float32Array(nv * 3);
     this.gCol = new Float32Array(nv * 3);
     this.gEm = new Float32Array(nv * 4);
+    this.gSurf = new Float32Array(nv * 3);
     const idx = new Uint32Array(GRID_COLS * (NR - 1) * 6);
     let k = 0;
     for (let i = 0; i < GRID_COLS; i++) {
@@ -219,8 +299,9 @@ export class TerrainView {
     g.setAttribute('position', pa);
     g.setAttribute('color', ca);
     g.setAttribute('aEm', ea);
+    g.setAttribute('aSurf', new BufferAttribute(this.gSurf, 3).setUsage(DynamicDrawUsage));
     g.setIndex(new BufferAttribute(idx, 1));
-    this.ground = new Mesh(g, emissiveLambert(fog, { vertexColors: true }, 'plain'));
+    this.ground = new Mesh(g, this.groundDetail(emissiveLambert(fog, { vertexColors: true }, 'plain')));
     this.ground.frustumCulled = false;
 
     // ── water ──
@@ -291,10 +372,27 @@ export class TerrainView {
     }
     const tg = mergeGeometries(blades) ?? new ConeGeometry(0.06, 0.5, 3);
     for (const b of blades) b.dispose();
-    this.tufts = new InstancedMesh(tg, lambert(fog, {}, 'er-fog-tuft'), GRID_COLS * 4);
+    this.tufts = new InstancedMesh(tg, lambert(fog, {}, 'er-fog-tuft'), GRID_COLS * 8);
     this.tufts.instanceMatrix.setUsage(DynamicDrawUsage);
     this.tufts.frustumCulled = false;
     this.tufts.count = 0;
+  }
+
+  /** M3.7 B: chain the near-ground detail patch after the shared emissive/fog patch. */
+  private groundDetail(m: MeshLambertMaterial): MeshLambertMaterial {
+    const base = m.onBeforeCompile.bind(m);
+    const key = m.customProgramCacheKey.bind(m);
+    m.onBeforeCompile = (shader, r) => {
+      base(shader, r);
+      Object.assign(shader.uniforms, this.gdU);
+      shader.vertexShader = GROUND_DETAIL_VERT + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf;');
+      shader.fragmentShader =
+        GROUND_DETAIL_DECL +
+        (shader.fragmentShader.includes('float erFbm') ? '' : NOISE_GLSL) +
+        shader.fragmentShader.replace('#include <color_fragment>', GROUND_DETAIL_COLOR).replace('totalEmissiveRadiance += vEm.rgb;', GROUND_DETAIL_EMISSIVE);
+    };
+    m.customProgramCacheKey = () => `${key()}-gd`;
+    return m;
   }
 
   update(f: Frame): void {
@@ -348,11 +446,13 @@ export class TerrainView {
         let eg = 0;
         let eb = 0;
         const c = this.c;
+        let surf: SurfKind = SURF_BANK;
         if (t.isWater(col) || t.isWater(col - 1)) {
           c.copy(C_BANK);
         } else {
           const gs = fire ? fire.cellState(col, LAYER.GROUND) : 0;
           if (gs === CELL_BURNT) {
+            surf = SURF_ASH;
             c.copy(back ? C_ASH_FLOOR : C_ASH_TOP);
             const hs = h01(col, r * 31 + 7);
             if (hs > 0.82) c.lerp(C_SPECK, 0.5);
@@ -376,12 +476,15 @@ export class TerrainView {
             }
           } else if (gs === CELL_BURNING && fire) {
             const I = fire.layerIntensity(col, LAYER.GROUND);
+            surf = SURF_BURN;
             c.copy(C_SCORCH);
-            const k = 0.6 + 1.4 * I;
+            // M3.7 B: the back floor glows less (it read as a hard diagonal band); the shader breaks it up.
+            const k = (0.35 + 0.8 * I) * (1 - 0.75 * Math.min(1, (-z - 3) / 12) * (back ? 1 : 0));
             er = C_EMBER.r * k;
             eg = C_EMBER.g * k;
             eb = C_EMBER.b * k;
           } else {
+            surf = SURF_GRASS;
             c.copy(grass);
             // Owner ref #1 meadow: golden dry-grass drifts, greener patches and bare soil/needle
             // litter, fading with the fire mood (n) so the M3 fire-near ground is unchanged.
@@ -415,12 +518,19 @@ export class TerrainView {
         E[v * 4] = er;
         E[v * 4 + 1] = eg;
         E[v * 4 + 2] = eb;
+        writeSurf(this.gSurf, v, surf);
       }
     }
+    const gu = this.gdU;
+    gu.uGdDetail.value = f.art.litter;
+    gu.uGdTime.value = f.flags.reducedMotion ? 0 : time;
+    gu.uGdLitter.value.setHex(ART.GROUND.litter[0]).lerp(this.c.setHex(ART.GROUND.litter[1]), f.n);
+    gu.uGdSoil.value.setHex(ART.GROUND.soil[0]).lerp(this.c.setHex(ART.GROUND.soil[1]), f.n);
     const g = this.ground.geometry;
     (g.getAttribute('position') as BufferAttribute).needsUpdate = true;
     (g.getAttribute('color') as BufferAttribute).needsUpdate = true;
     (g.getAttribute('aEm') as BufferAttribute).needsUpdate = true;
+    (g.getAttribute('aSurf') as BufferAttribute).needsUpdate = true;
     g.setDrawRange(0, Math.max(0, ncols) * (NR - 1) * 6);
   }
 
@@ -548,23 +658,33 @@ export class TerrainView {
       if (gs === CELL_BURNING) continue;
       // §4.1b: burnt grass leaves short black stubble tufts on the ash.
       const burnt = gs === CELL_BURNT;
-      for (let r = 0; r < rows && n < cap; r++) {
-        const hs = h01(c, 200 + r);
-        if (hs < 0.35) continue;
-        const x = c + h01(c, 300 + r);
-        const z = (TerrainView.TUFT_Z[r] ?? 0) + (h01(c, 400 + r) - 0.5) * 0.4;
+      // M3.7 B: denser, more varied grass (a second tuft per row on tiers with litter detail).
+      const per = burnt ? 1 : f.art.litter >= 1 ? 2 : 1;
+      for (let q = 0; q < rows * per && n < cap; q++) {
+        const r = q % rows;
+        const j = q >= rows ? 1000 : 0;
+        const hs = h01(c, 200 + r + j);
+        if (hs < (j ? 0.45 : 0.2)) continue;
+        const x = c + h01(c, 300 + r + j);
+        const z = (TerrainView.TUFT_Z[r] ?? 0) + (h01(c, 400 + r + j) - 0.5) * (j ? 0.9 : 0.4);
         const y = t.heightAt(x);
-        const sc = (0.8 + 0.9 * hs) * (burnt ? 0.55 : 1);
+        const sc = (0.55 + 1.15 * hs * hs) * (burnt ? 0.55 : 1) * (j ? 0.75 : 1);
         this.v.set(x, y - 0.03, z);
         const lean = burnt ? 0.08 * (hs - 0.5) : sway * 0.12 * Math.sin(f.time * 1.6 + x * 0.6 + r) + 0.01 * f.wind;
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (burnt ? 0.35 : 0.9 + 0.4 * h01(c, 500 + r)), sc);
+        this.s.set(sc, sc * (burnt ? 0.35 : 0.75 + 0.7 * h01(c, 500 + r + j)), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
         if (burnt) col.copy(C_STUBBLE);
-        else col.copy(f.colors.grass).offsetHSL((hs - 0.5) * 0.03, 0, (h01(c, 600 + r) - 0.5) * 0.08);
+        else {
+          col.copy(f.colors.grass).offsetHSL((hs - 0.5) * 0.03, 0, (h01(c, 600 + r + j) - 0.5) * 0.1);
+          // Calm meadow: some tufts are dry gold, some fresh green (fades with the fire mood).
+          const dk = h01(c, 700 + r + j);
+          if (dk > 0.7) col.lerp(C_MEADOW, (dk - 0.7) * 2.2 * (1 - f.n));
+          else if (dk < 0.18) col.lerp(C_PATCH, 0.5 * (1 - f.n));
+        }
         this.tufts.setColorAt(n, col);
         n++;
       }

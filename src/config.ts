@@ -544,6 +544,24 @@ export const ART = {
     medium: { lod: [0, 1, 2], density: 0.85, swayZ: false, gusts: true, flutter: true, bark: 1, translucency: 1, ridges: 4, mist: true, clouds: 2, litter: 1, props: 0.7, flameOct: 2, tear: false, streaks: true, twinkle: false, shadows: 'blob', godRays: false, lut: true },
     low: { lod: [1, 2, 2], density: 0.6, swayZ: false, gusts: false, flutter: false, bark: 0, translucency: 0, ridges: 3, mist: false, clouds: 1, litter: 0, props: 0.4, flameOct: 1, tear: false, streaks: false, twinkle: false, shadows: 'actors', godRays: false, lut: false },
   },
+  // ── M3.7 Engineer B: world detail (props, smoke volumes, spot-fire ramp, ground glow) ──
+  /** §C.7 props (props.ts): deterministic per `chunkM` chunk, never inside `runBand` (z, m). */
+  PROPS: {
+    chunkM: 64,
+    cap: 160,
+    runBand: [-1.5, 3.0] as readonly [number, number],
+    refugeM: 6,
+    logWaterM: 10,
+    floorZFar: -20,
+    boulder: { stripZ: [-2.6, -1.6], floorZ: [-20, -3], stripStep: [9, 16], floorStep: [6, 10], clusterStep: [30, 50], stripSize: [0.3, 0.9], floorSize: [0.6, 1.8] },
+    log: { stripZ: [-3.0, -2.4], stripStep: [35, 60], floorStep: [20, 35], len: [2.2, 4.5], r: [0.18, 0.3], yawMax: (25 * Math.PI) / 180 },
+    stump: { step: [25, 40], h: [0.3, 0.6], r: [0.15, 0.25] },
+    colors: { top: 0x9a968c, side: 0x6a6862, base: 0x3a3834, moss: 0x4a5a3a, bark: 0x4a3326, ring: 0x6a4a36, stumpTop: 0x8a6a48, char: 0x2a1c14, fireTint: 0x9a8a80 },
+  },
+  /** §D.4 smoke volumes: column life/growth/rise/shear and per-puff roll (rad/s); fire underlight colour [calm, n = 1]. */
+  SMOKE2: { fire: [0xff8a3d, 0xff7a2a], roll: 0.1, growth: 2.2, riseK: 45, shear: 25, wisp: 0x8a837c },
+  /** Spot fires grow in (visual only): a small flare to `flare` over `flareS`, then a `rampS` smoothstep ramp to full. */
+  SPOT: { flare: 0.42, flareS: 0.18, dipS: 0.22, dip: 0.28, rampS: 1.4 },
 } as const;
 
 /** Per-tier budgets for the 3D renderer (design spec §9). */
@@ -717,3 +735,7 @@ export const MUSIC = {
   DUCK_HOLD_S: 1.5,
   DUCK_RELEASE_S: 2,
 } as const;
+
+// ── M3.7 Engineer A: light and grade ──
+/** Decision #27: High's pixel ratio on a desktop screen with DPR ≥ 2 (2× p95 missed the 25 ms target at 1.5). */
+export const HIGH_RETINA_DPR = 1.25;

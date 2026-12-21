@@ -37,6 +37,23 @@ export function rampProgress(now: number, start: number, ramp: number): number {
   return ramp <= 0 ? 1 : clamp01((now - start) / ramp);
 }
 
+// ── M3.7 B: spot fires grow in ──
+const SP = ART.SPOT;
+/**
+ * Presence of a spot fire `age` s after it landed (visual only): a small flare to `flare`, a dip,
+ * then a smoothstep ramp to 1 over `rampS`, so it catches instead of popping in. Under reduced
+ * flash there is no flare: a plain ramp from the dip level.
+ */
+export function spotRamp(age: number, reducedFlash: boolean): number {
+  if (age <= 0) return 0;
+  const tail = SP.flareS + SP.dipS;
+  if (!reducedFlash) {
+    if (age < SP.flareS) return SP.flare * smoothstep01(age / SP.flareS);
+    if (age < tail) return SP.flare + (SP.dip - SP.flare) * smoothstep01((age - SP.flareS) / SP.dipS);
+  } else if (age < tail) return SP.dip * (age / tail);
+  return SP.dip + (1 - SP.dip) * smoothstep01((age - tail) / SP.rampS);
+}
+
 /**
  * Burning span [a, b] (cell-local 0..1) at creep progress `p`: it grows from the side touching
  * the burning neighbour toward the far side; spot ignitions grow from the centre; fire entering
@@ -109,6 +126,10 @@ export class FlameFront {
   creep = new Float32Array(0);
   grow = new Float32Array(0);
   side = new Int8Array(0);
+  /** M3.7 B: 1 for spot ignitions (no burning neighbour on any side or below): they grow in via `spotRamp`. */
+  spot = new Uint8Array(0);
+  /** Set by the owner from `flags.reducedFlash`: spot fires ramp without the flare. */
+  reducedFlash = false;
   /** Presence 0..1 (1 while burning, released over `fadeOut` after). */
   vis = new Float32Array(0);
   /** Last intensity while burning (held through the release). */
@@ -145,6 +166,7 @@ export class FlameFront {
     this.creep = grown(this.creep, new Float32Array(cap));
     this.grow = grown(this.grow, new Float32Array(cap));
     this.side = grown(this.side, new Int8Array(cap));
+    this.spot = grown(this.spot, new Uint8Array(cap));
     this.vis = grown(this.vis, new Float32Array(cap));
     this.lastI = grown(this.lastI, new Float32Array(cap));
     this.was = grown(this.was, new Uint8Array(cap));
@@ -206,6 +228,7 @@ export class FlameFront {
     this.creep[k] = creep;
     this.grow[k] = growRampS(creep);
     this.side[k] = side;
+    this.spot[k] = side === 0 && (l === 0 || this.was[this.idx(fire, col, l - 1)] !== 1) ? 1 : 0;
     this.vis[k] = 1;
   }
 
@@ -217,6 +240,7 @@ export class FlameFront {
   /** Height growth of cell index `k`: 0 before its creep starts, then 0.06 → 1 (smoothstep). */
   growth(k: number): number {
     if (this.now < (this.start[k] ?? 0)) return 0;
+    if (this.spot[k] === 1) return Math.max(0.06, spotRamp(this.now - (this.start[k] ?? 0), this.reducedFlash));
     return 0.06 + 0.94 * smoothstep01(rampProgress(this.now, this.start[k] ?? 0, this.grow[k] ?? 0));
   }
 

@@ -71,6 +71,8 @@ uniform vec3 uFogColor;
 uniform float uFogK;
 uniform float uFogMax;
 uniform vec3 uLit;
+uniform vec3 uSky;
+uniform float uRoll;
 uniform float uWind;
 uniform float uOct;
 uniform float uTear;
@@ -169,14 +171,25 @@ void main() {
   // Canopy cards float mid-crown: seed is offset by +100 so their base tapers and fades (no flat cap).
   float aloft = step(50.0, vMisc.w);
   float seed = mod(vMisc.w, 50.0);
-  float n = erFbm(p * 1.6 + vec2(seed * 11.0, seed * 5.0 - uTime * 0.08));
-  float r = length(p) + (n - 0.5) * 0.55;
-  float a = (1.0 - smoothstep(0.35, 1.0, r)) * vCol.a;
+  float t = uFrozen > 0.5 ? 0.0 : uTime;
+  float n = erFbm(p * 1.6 + vec2(seed * 11.0, seed * 5.0 - t * 0.08));
+  // M3.7 B: vMisc.z = volume 0..1. Volume puffs roll (their noise domain turns slowly), get
+  // cauliflower lobes, and are lit two-tone: sky-lit tops, fire-lit undersides, shaded cores.
+  float v = vMisc.z;
+  float ang = t * uRoll * (seed < 25.0 ? -1.0 : 1.0) + seed;
+  vec2 q = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p;
+  float lobe = erFbm(q * 2.3 + seed * 3.7);
+  float r = length(p) + (n - 0.5) * mix(0.55, 0.4, v) + (lobe - 0.5) * 0.45 * v;
+  float a = (1.0 - smoothstep(mix(0.35, 0.55, v), 1.0, r)) * vCol.a;
   if (a <= 0.003) discard;
   float under = smoothstep(0.1, 0.9, -p.y + (n - 0.5) * 0.4);
   vec3 c = vCol.rgb * (0.75 + 0.5 * n);
-  c += uLit * vMisc.y * under * 0.9;
-  c = mix(c, uFogColor, fogF() * 0.6);
+  float up = clamp(0.5 + 0.6 * p.y + 0.7 * (lobe - 0.5) + 0.3 * (1.0 - r), 0.0, 1.0);
+  vec3 vol = mix(vCol.rgb * 0.62, mix(vCol.rgb, uSky, 0.6), smoothstep(0.35, 0.95, up));
+  vol *= 0.85 + 0.3 * lobe;
+  c = mix(c, vol, v);
+  c += uLit * vMisc.y * under * mix(0.9, 1.25, v) * (1.0 - 0.5 * v * up);
+  c = mix(c, uFogColor, fogF() * mix(0.6, 0.45, v));
   gl_FragColor = vec4(c * a, a);
 }
 `,
@@ -207,6 +220,9 @@ export interface BatchOptions {
   time: { value: number };
   /** Lit-underside colour for smoke. */
   lit?: { value: Color };
+  /** M3.7 B smoke volumes: sky-lit top colour and per-puff roll rate (rad/s). */
+  sky?: { value: Color };
+  roll?: { value: number };
   /** Flame switches shared across flame batches (§D.2, §F.1, §H). */
   fx?: FlameFx;
   renderOrder: number;
@@ -275,6 +291,8 @@ export class Batch {
         uFogK: o.fog.uFogK,
         uFogMax: o.fog.uFogMax,
         uLit: o.lit ?? { value: new Color(0xff8a3d) },
+        uSky: o.sky ?? { value: new Color(0xb8b4ae) },
+        uRoll: o.roll ?? { value: 0 },
         ...(o.fx ?? createFlameFx()),
       },
       transparent: true,

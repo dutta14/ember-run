@@ -183,6 +183,7 @@ export class FireView {
     const dir = wind >= 0 ? 1 : -1;
     this.fx.uWind.value = wind;
     const front = this.front;
+    front.reducedFlash = fr.flags.reducedFlash; // M3.7 B: spot-fire ramp without the flare
     if (fire) front.update(fire, time, fr.alpha, fr.dt);
     else front.reset();
     this.preheat.length = 0;
@@ -272,7 +273,14 @@ export class FireView {
           }
           // Backburn leading edge: a low creeping glow line + embers crawling downwind.
           if (back && l === LAYER.GROUND && !fire.isBurning(col + dir) && fire.cellState(col + dir, LAYER.GROUND) !== CELL_BURNT) {
-            gl.push(col + (dir > 0 ? span[1] : span[0]), gy + 0.15, 0.4, 1.6, 0.5, 1, 0.62, 0.3, 0.5 * vis * presence, 0, 1.4, 0, 0);
+            // M3.7 B: an irregular, flickering low edge (two jittered blobs per column), not a hard bar.
+            const ex = col + (dir > 0 ? span[1] : span[0]);
+            for (let k = 0; k < 2; k++) {
+              const nz = smoothNoise1(time * (fr.flags.reducedFlash ? 0 : 1.3) + col * 0.71 + k * 5.3, col * 13 + k);
+              const fk = fr.flags.reducedFlash ? 0.8 : 0.55 + 0.45 * nz;
+              const jx = (h01(col, 880 + k) - 0.5) * 0.8 + (nz - 0.5) * 0.3;
+              gl.push(ex + jx - dir * 0.3 * k, gy + 0.06 + 0.08 * h01(col, 890 + k), 0.4 - 0.25 * k, 0.8 + 0.9 * h01(col, 900 + k), 0.22 + 0.22 * fk, 1, 0.58 + 0.08 * nz, 0.26, 0.4 * fk * vis * presence, 0, 1.4, 0, 0);
+            }
             for (let k = 0; k < 3 && sp.count < sparkCap; k++) {
               const u = (time * 0.9 + k / 3) % 1;
               sp.push(col + (dir > 0 ? span[1] : span[0]) + dir * (1.2 * u - 0.3), gy + 0.08, 0.9 - k * 0.6, 0.12, 0.12, 1, 0.7, 0.35, 0.9 * (1 - u) * vis * presence, 0, 3, 0, 0);

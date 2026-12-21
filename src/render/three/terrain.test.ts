@@ -5,7 +5,7 @@ import { World } from '../../sim/world';
 import { atmosphere } from '../shared/palette';
 import type { Frame } from './frame';
 import { createFogUniforms } from './materials';
-import { TerrainView } from './terrain';
+import { SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, TerrainView, writeSurf, type SurfKind } from './terrain';
 
 function frame(world: World, c0: number, c1: number): Frame {
   const c = (): Color => new Color(0x445544);
@@ -70,5 +70,24 @@ describe('TerrainView shrubs', () => {
     expect(even.size).toBeGreaterThan(5);
     for (const col of even) if (col > 102 && col < 218) expect(shifted.has(col)).toBe(true);
     view.dispose();
+  });
+});
+
+describe('ground surface weights (M3.7)', () => {
+  it('never gives a fragment between two surface kinds any weight of a third kind', () => {
+    const kinds: SurfKind[] = [SURF_GRASS, SURF_ASH, SURF_BURN, SURF_BANK];
+    const a = new Float32Array(6);
+    for (const k0 of kinds) {
+      for (const k1 of kinds) {
+        writeSurf(a, 0, k0);
+        writeSurf(a, 1, k1);
+        for (const t of [0.25, 0.5, 0.75]) {
+          for (let j = 0; j < 3; j++) {
+            const w = (a[j] ?? 0) * (1 - t) + (a[3 + j] ?? 0) * t;
+            if (j !== k0 && j !== k1) expect(w).toBe(0);
+          }
+        }
+      }
+    }
   });
 });

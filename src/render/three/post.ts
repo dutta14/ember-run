@@ -1,10 +1,80 @@
-import { HalfFloatType, Vector2, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from 'three';
+import { HalfFloatType, ShaderMaterial, Vector2, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { TierCaps } from './frame';
+import { GradePass } from './grade';
+
+/**
+ * God rays (§D.7, High only): a GPU Gems 3 ch. 13 radial blur toward the source, at half
+ * resolution, from a luminance mask of the scene (only the sky glow, sun and flames cross it;
+ * trees, ridges and smoke stay dark and cut the shafts). One draw; composited in the grade pass.
+ */
+const RAYS_FRAG = /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform vec2 uSrc;
+uniform float uWeight;
+varying vec2 vUv;
+const int N = 24;
+void main() {
+  vec2 d = (vUv - uSrc) * (0.8 / float(N));
+  vec2 p = vUv;
+  float decay = 1.0;
+  float acc = 0.0;
+  for (int i = 0; i < N; i++) {
+    p -= d;
+    vec3 c = texture2D(tDiffuse, p).rgb;
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    acc += smoothstep(0.7, 1.1, l) * decay;
+    decay *= 0.94;
+  }
+  // Normalised by Σ decay (≈ 15.3) so a fully lit shaft peaks at ≈ 0.25 HDR (weight 0.35): subtle, never a wash.
+  gl_FragColor = vec4(vec3(acc / 15.3 * uWeight * 0.7), 1.0);
+}
+`;
+
+class RaysPass extends Pass {
+  readonly rt = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  readonly src = new Vector2(0.78, 0.7);
+  weight = 0;
+  private readonly mat = new ShaderMaterial({
+    uniforms: { tDiffuse: { value: null }, uSrc: { value: this.src }, uWeight: { value: 0 } },
+    vertexShader: /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`,
+    fragmentShader: RAYS_FRAG,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  private readonly quad = new FullScreenQuad(this.mat);
+
+  constructor() {
+    super();
+    this.needsSwap = false;
+  }
+
+  override setSize(w: number, h: number): void {
+    this.rt.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+  }
+
+  override render(renderer: WebGLRenderer, _write: WebGLRenderTarget, readBuffer: WebGLRenderTarget): void {
+    const u = this.mat.uniforms;
+    (u.tDiffuse as { value: unknown }).value = readBuffer.texture;
+    (u.uWeight as { value: number }).value = this.weight;
+    renderer.setRenderTarget(this.rt);
+    this.quad.render(renderer);
+  }
+
+  override dispose(): void {
+    this.mat.dispose();
+    this.quad.dispose();
+    this.rt.dispose();
+  }
+}
 
 /** Heat shimmer: a gentle screen-space wobble in a band above the fire front (High only). */
 const ShimmerShader = {
@@ -46,7 +116,8 @@ export function setSamples(rt: WebGLRenderTarget, samples: number): boolean {
 
 /**
  * Post chain (three/examples, not pmndrs `postprocessing`): render into a HalfFloat MSAA
- * target → Unreal bloom → optional shimmer → OutputPass (tone mapping + sRGB). On Low the
+ * target → Unreal bloom → optional shimmer → god rays (High) → GradePass (tone mapping + sRGB +
+ * LUT grade + vignette). On Low the
  * composer is bypassed and the scene renders straight to the canvas.
  */
 export class Post {
@@ -54,7 +125,10 @@ export class Post {
   private readonly renderPass: RenderPass;
   private readonly bloom: UnrealBloomPass;
   private readonly shimmer: ShaderPass;
-  private readonly output: OutputPass;
+  /** M3.7: tone mapping + LUT grade + vignette (replaces OutputPass) and High-only god rays. */
+  readonly grade: GradePass;
+  private readonly rays: RaysPass;
+  private raysTier = false;
   private readonly rt: WebGLRenderTarget;
   enabled = true;
 
@@ -69,15 +143,21 @@ export class Post {
     this.renderPass = new RenderPass(scene, camera);
     this.bloom = new UnrealBloomPass(new Vector2(size.x, size.y), 1, 0.7, 0.82);
     this.shimmer = new ShaderPass(ShimmerShader);
-    this.output = new OutputPass();
+    this.rays = new RaysPass();
+    this.rays.enabled = false;
+    this.grade = new GradePass();
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.shimmer);
-    this.composer.addPass(this.output);
+    this.composer.addPass(this.rays);
+    this.composer.addPass(this.grade);
   }
 
-  setTier(caps: TierCaps): void {
+  setTier(caps: TierCaps, art: { lut: boolean; godRays: boolean } = { lut: true, godRays: false }): void {
     this.enabled = caps.bloom > 0 || caps.shimmer;
+    this.grade.uniforms.uLutOn.value = art.lut ? 1 : 0;
+    this.raysTier = art.godRays;
+    if (!art.godRays) this.setRays(false, 0, 0, 0);
     this.bloom.enabled = caps.bloom > 0;
     this.bloom.strength = caps.bloom;
     this.bloom.radius = caps.bloomRadius;
@@ -106,6 +186,26 @@ export class Post {
     (u.uStrength as { value: number }).value = strength;
   }
 
+  /** Grade blend g (0 calm … 1 fire) and vignette (sRGB hex colour, α). */
+  setGrade(g: number, vigHex: number, vigA: number): void {
+    const u = this.grade.uniforms;
+    u.uG.value = g;
+    u.uVigColor.value.setHex(vigHex).convertLinearToSRGB();
+    u.uVigA.value = vigA;
+  }
+
+  /** God rays: source in UV (0..1, y up), weight (0 = off) and tint (linear RGB). */
+  setRays(on: boolean, x: number, y: number, weight: number, r = 1, g = 1, b = 1): void {
+    const live = on && this.raysTier && weight > 0;
+    this.rays.enabled = live;
+    this.rays.src.set(x, y);
+    this.rays.weight = weight;
+    const u = this.grade.uniforms;
+    u.uRaysOn.value = live ? 1 : 0;
+    u.tRays.value = this.rays.rt.texture;
+    u.uRayTint.value.setRGB(r, g, b);
+  }
+
   render(scene: Scene, camera: Camera): void {
     if (!this.enabled) {
       this.renderer.setRenderTarget(null);
@@ -120,7 +220,8 @@ export class Post {
   dispose(): void {
     this.bloom.dispose();
     this.shimmer.dispose();
-    this.output.dispose();
+    this.rays.dispose();
+    this.grade.dispose();
     this.composer.dispose();
     this.rt.dispose();
   }

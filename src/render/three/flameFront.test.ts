@@ -3,7 +3,7 @@ import { ART, LAYER } from '../../config';
 import { FireGrid } from '../../sim/fire';
 import { createRng } from '../../sim/rng';
 import { flatTerrain } from '../../sim/testHelpers';
-import { FlameFront, creepRampS, fadeStep, frontSpan, growRampS, preheatK, rampProgress, smoothNoise1, tailK } from './flameFront';
+import { FlameFront, creepRampS, fadeStep, frontSpan, growRampS, preheatK, rampProgress, smoothNoise1, spotRamp, tailK } from './flameFront';
 
 const F = ART.FLAME.front;
 
@@ -69,6 +69,42 @@ describe('flame front ramps (M3.5 owner item 5: continuous front)', () => {
       prev = v;
     }
     expect(maxStep).toBeLessThan(0.02);
+  });
+});
+
+describe('spot fires grow in (M3.7)', () => {
+  const S = ART.SPOT;
+  it('starts small, flares briefly, then ramps up to full instead of popping in', () => {
+    expect(spotRamp(0, false)).toBe(0);
+    expect(spotRamp(S.flareS, false)).toBeCloseTo(S.flare, 5);
+    expect(spotRamp(S.flareS + S.dipS, false)).toBeCloseTo(S.dip, 5);
+    expect(spotRamp(S.flareS + S.dipS + S.rampS / 2, false)).toBeLessThan(0.9);
+    expect(spotRamp(S.flareS + S.dipS + S.rampS, false)).toBeCloseTo(1, 5);
+  });
+
+  it('never flares under reduced flash: presence only rises', () => {
+    let prev = 0;
+    for (let t = 0; t <= 3; t += 1 / 60) {
+      const v = spotRamp(t, true);
+      expect(v).toBeGreaterThanOrEqual(prev - 1e-9);
+      prev = v;
+    }
+    expect(prev).toBeCloseTo(1, 5);
+  });
+
+  it('applies the ramp to a cell that ignites with no burning neighbour, and not to creeping cells', () => {
+    const fire = new FireGrid(flatTerrain(1, 400, 0.45));
+    fire.setWindow(-60, 380);
+    const front = new FlameFront();
+    front.update(fire, 0, 0, 1 / 60);
+    fire.ignite(100, LAYER.GROUND);
+    front.update(fire, 0.1, 0, 1 / 60);
+    const k = front.idx(fire, 100, LAYER.GROUND);
+    expect(front.spot[k]).toBe(1);
+    expect(front.growth(k)).toBeLessThan(S.flare + 0.01);
+    fire.ignite(101, LAYER.GROUND);
+    front.update(fire, 0.2, 0, 1 / 60);
+    expect(front.spot[front.idx(fire, 101, LAYER.GROUND)]).toBe(0);
   });
 });
 

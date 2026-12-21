@@ -28,6 +28,15 @@ import { SkyQuads } from './sky';
 import { SmokeView } from './smoke';
 import { GRID_COLS, TerrainView } from './terrain';
 import { TreesView } from './trees';
+// ── M3.7 A: light and grade ──
+import { InstancedMesh, Mesh, MeshLambertMaterial, PCFShadowMap } from 'three';
+import { HIGH_RETINA_DPR, LAYER } from '../../config';
+import { CELL_BURNT } from '../../sim/fire';
+import { gradeBlend, vignetteAlpha } from './grade';
+import { SunShadow, TreeBlobs } from './shadows';
+import { treeZ } from './trees';
+// ── M3.7 B: world detail ──
+import { PropsView } from './props';
 
 const TITLE_FOX_X = 14;
 const TITLE_RABBIT_X = 19;
@@ -63,6 +72,14 @@ export class ThreeRenderer implements GameRenderer {
   private readonly trees: TreesView;
   private readonly fire: FireView;
   private readonly smoke: SmokeView;
+  // ── M3.7 B: world detail (props) ──
+  private readonly props: PropsView;
+  // ── M3.7 A: light and grade (shadow map fit, Medium tree blobs, grade slew, god-ray state) ──
+  private readonly sunShadow: SunShadow;
+  private readonly treeBlobs = new TreeBlobs(SUN_DIR);
+  private gradeG = 0;
+  private raySmoke = 0;
+  private readonly rayCol = new Color();
   private readonly actors: ActorsView;
   private readonly refuge: RefugeView;
   private readonly overlay: Overlay;
@@ -206,6 +223,8 @@ export class ThreeRenderer implements GameRenderer {
     this.smoke = new SmokeView(this.fog, this.time);
     this.smoke.preheat = this.fire.preheat;
     this.smoke.front = this.fire.front;
+    // ── M3.7 B: world detail ──
+    this.props = new PropsView(this.fog);
     this.actors = new ActorsView(this.fog, this.time);
     this.refuge = new RefugeView(this.fog, this.time);
     this.juice = new JuiceView(this.fog, this.time);
@@ -220,11 +239,28 @@ export class ThreeRenderer implements GameRenderer {
     s.add(this.terrain.ground, this.terrain.water, this.terrain.shrubs, this.terrain.tufts);
     s.add(this.fire.flames.mesh, this.fire.glows.mesh, this.fire.sparks.mesh);
     s.add(this.smoke.batch.mesh);
+    // ── M3.7 B: world detail ──
+    s.add(this.props.mesh);
     s.add(this.juice.puffs.mesh, this.juice.glows.mesh, this.juice.rings.mesh);
     s.add(this.actors.group);
     s.add(this.refuge.group);
     this.overlay = new Overlay(host);
     this.post = new Post(gl, s, this.rig.camera);
+    // ── M3.7 A: light and grade ──
+    this.sunShadow = new SunShadow(this.sun, SUN_DIR);
+    s.add(this.treeBlobs.mesh);
+    this.terrain.ground.receiveShadow = true;
+    for (const m of this.forest.meshes) m.receiveShadow = m.name.endsWith('-0');
+    // Casters (draw budget): the fox torso and the rabbit bodies, one shadow draw each (the first lit mesh of
+    // each kind; not outlines, halos or sprite batches). Trees via Forest.setShadows; props: B sets castShadow.
+    let foxCast = false;
+    let rabbitCast = false;
+    this.actors.group.traverse((o) => {
+      if (!(o instanceof Mesh) || !(o.material instanceof MeshLambertMaterial)) return;
+      const inst = o instanceof InstancedMesh;
+      if (inst && !rabbitCast) rabbitCast = o.castShadow = true;
+      else if (!inst && !foxCast) foxCast = o.castShadow = true;
+    });
     const canvas = gl.domElement;
     canvas.addEventListener('webglcontextlost', this.onLost);
     canvas.addEventListener('webglcontextrestored', this.onRestored);
@@ -241,6 +277,10 @@ export class ThreeRenderer implements GameRenderer {
     gl.toneMapping = NeutralToneMapping;
     gl.toneMappingExposure = 1;
     gl.info.autoReset = false;
+    // ── M3.7 A: one sun shadow map (High). r187 folded PCFSoft into PCF (Vogel-disk soft taps, radius-driven). ──
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = PCFShadowMap;
+    gl.shadowMap.autoUpdate = false;
     gl.setClearColor(0x1d3b4a, 1);
     const canvas = gl.domElement;
     canvas.setAttribute('aria-hidden', 'true');
@@ -312,9 +352,15 @@ export class ThreeRenderer implements GameRenderer {
     this.frame.art = ART.TIER[this.tier];
     const dev = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.dpr = Math.min(dev, this.coarse ? caps.dprPhone : caps.dprDesktop);
+    // ── M3.7 A: decision #27, High on a desktop Retina screen renders at 1.25 (2× p95 missed 25 ms) ──
+    if (this.tier === 'high' && !this.coarse && dev >= 2) this.dpr = Math.min(this.dpr, HIGH_RETINA_DPR);
     this.gl.setPixelRatio(this.dpr);
     this.gl.setSize(this.w, this.h, false);
-    this.post.setTier(caps);
+    // ── M3.7 A: grade / god rays / shadow method per tier ──
+    this.post.setTier(caps, this.frame.art);
+    const map = this.frame.art.shadows === 'map';
+    this.sun.castShadow = map;
+    this.forest.setShadows(map);
     this.post.setSize(this.w, this.h, this.dpr);
   }
 
@@ -346,6 +392,8 @@ export class ThreeRenderer implements GameRenderer {
     this.actors.reset();
     this.refuge.reset();
     this.smoke.reset();
+    // ── M3.7 B: world detail ──
+    this.props.reset();
     this.trees.reset();
     this.resolvedAt.clear();
     this.spotUntil = this.focusUntil = -1;
@@ -629,6 +677,8 @@ export class ThreeRenderer implements GameRenderer {
     this.forest.begin();
     this.backdrop.update(f, rig.camera);
     this.terrain.update(f);
+    // ── M3.7 B: world detail ──
+    this.props.update(f);
     this.trees.update(f);
     this.forest.end();
     this.ridges.update(f, this.ridgeLight);
@@ -662,7 +712,9 @@ export class ThreeRenderer implements GameRenderer {
     const na = this.clock - this.nearT0;
     const peak = this.flags.reducedFlash ? FEEL.VIGNETTE_PEAK_RF : FEEL.VIGNETTE_PEAK;
     const near = na < 0 || na > 0.7 ? 0 : peak * this.nearPeak * (na < 0.08 ? na / 0.08 : 1 - (na - 0.08) / 0.62);
-    this.sky.setOverlay(Math.min(1, this.atm.vignetteAlpha + near), n > 0.5 ? this.atm.hazeFrontAlpha * 0.6 : 0, edge * 0.6);
+    // ── M3.7 A: light and grade (vignette moves into the grade pass when post runs) ──
+    const vig = this.lightAndGrade(n, frontX, animDt, title);
+    this.sky.setOverlay(Math.min(1, vig + near), n > 0.5 ? this.atm.hazeFrontAlpha * 0.6 : 0, edge * 0.6);
 
     // Heat shimmer band (High, not reduced motion).
     if (this.frame.caps.shimmer && !rm && frontX !== null) {
@@ -759,6 +811,70 @@ export class ThreeRenderer implements GameRenderer {
     const v = this.v.set(x, y, z).project(this.rig.camera);
     v.x = (v.x * 0.5 + 0.5) * this.w;
     v.y = (0.5 - v.y * 0.5) * this.h;
+  }
+
+  // ── M3.7 A: light and grade ──
+  /**
+   * Per frame: shadow-map fit (High) or Medium tree blobs, the LUT blend and vignette (§E.3–E.4),
+   * and god rays (§D.7, High). Returns the vignette α the overlay still has to draw (Low only).
+   */
+  private lightAndGrade(n: number, frontX: number | null, dt: number, title: boolean): number {
+    const f = this.frame;
+    const rig = this.rig;
+    const rf = this.flags.reducedFlash;
+    const rm = this.flags.reducedMotion;
+    const world = f.world;
+    // Shadows.
+    if (f.art.shadows === 'map') {
+      this.sunShadow.fit(rig.camX, rig.camY, n);
+      this.gl.shadowMap.needsUpdate = true;
+    }
+    const blobs = this.treeBlobs;
+    blobs.begin(this.tier, n);
+    if (blobs.cap > 0) {
+      const t = world.terrain;
+      const fire = title ? null : world.fire;
+      const x0 = rig.left - 4;
+      const x1 = rig.right + 4;
+      for (const tree of t.trees) {
+        if (tree.x < x0 || tree.x > x1) continue;
+        if (fire && fire.cellState(tree.col, LAYER.CANOPY) === CELL_BURNT) continue;
+        blobs.push(tree.x, t.heightAt(tree.x), treeZ(tree.height), tree.height, 0);
+      }
+    }
+    blobs.end();
+    // Grade blend; reduced flash slew-limits g to 0.5/s (no fast whole-screen swings).
+    const gT = gradeBlend(n);
+    this.gradeG = rf ? this.gradeG + Math.max(-0.5 * dt, Math.min(0.5 * dt, gT - this.gradeG)) : gT;
+    if (title) this.gradeG = gT;
+    const V = ART.VIGNETTE;
+    const vigHex = lerp3(V.calm, V.calm, V.fire, Math.min(1, n));
+    const vA = vignetteAlpha(n);
+    this.post.setGrade(this.gradeG, vigHex, vA);
+    this.sky.vignette.setHex(vigHex);
+    // God rays: sun disc, then (n 0.6 → 0.85) the fire front; never when reduced motion.
+    let raysOn = f.art.godRays && this.post.enabled;
+    if (raysOn) {
+      const sun = this.sky.sun;
+      let sx = sun.x;
+      let sy = 1 - sun.y;
+      const k = rm || frontX === null ? 0 : Math.min(1, Math.max(0, (n - 0.6) / 0.25));
+      if (k > 0 && frontX !== null) {
+        this.project(frontX - 1.5, world.terrain.heightAt(frontX - 1.5) + 3, 0);
+        const fx = Math.min(0.9, Math.max(0.1, this.v.x / this.w));
+        const fy = Math.min(0.9, Math.max(0.1, 1 - this.v.y / this.h));
+        sx += (fx - sx) * k;
+        sy += (fy - sy) * k;
+      }
+      if (sx < -0.2 || sx > 1.2) raysOn = false;
+      // Smoke density proxy: smoke pool fill (EMA τ 0.5 s; 1.5 s under reduced flash).
+      const fill = Math.min(1, this.smoke.batch.count / Math.max(1, this.smoke.batch.cap * 0.5));
+      this.raySmoke += (fill - this.raySmoke) * (1 - Math.exp(-dt / (rf ? 1.5 : 0.5)));
+      const w = 0.35 * (0.2 + 0.8 * this.raySmoke) * (rf ? 0.5 : 1);
+      this.rayCol.setHex(lerp3(0xfff1d0, 0xffc58e, 0xff9a5a, n));
+      this.post.setRays(raysOn, sx, sy, w, this.rayCol.r, this.rayCol.g, this.rayCol.b);
+    } else this.post.setRays(false, 0, 0, 0);
+    return this.post.enabled ? 0 : vA;
   }
 
   /** M1 palette for this frame into linear-space Colors (setHex converts from sRGB). */
@@ -903,12 +1019,16 @@ export class ThreeRenderer implements GameRenderer {
     this.fire.glows.dispose();
     this.fire.sparks.dispose();
     this.smoke.dispose();
+    // ── M3.7 B: world detail ──
+    this.props.dispose();
     this.juice.dispose();
     this.actors.dispose();
     this.refuge.dispose();
     this.sky.dispose();
     this.insetView.dispose();
     this.post.dispose();
+    // ── M3.7 A ──
+    this.treeBlobs.dispose();
     this.overlay.dispose();
     for (const l of this.lights) l.dispose();
     this.hemi.dispose();

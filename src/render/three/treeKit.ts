@@ -354,7 +354,10 @@ function spruce(b: Builder, lod: Lod, rng: Rng, f: SpruceForm): void {
   // Dark inner core: interior darkness, hides the trunk between branch masses.
   const coreAt = at(1, 0, 3, [0, 0.5, 0]);
   cone(b, ring(lod0 ? 6 : 4, spruceR(f, f.y0 + 0.08) * 0.42, f.y0 + 0.06, 0.4), [0, f.yLeader + 0.02, 0], [0, f.y0 + 0.06, 0], coreAt, coreAt, false);
-  const W = lod0 ? f.w0 : f.w1;
+  // M3.7 B: the mid LOD gets more, broken whorls (per-branch height jitter, looser angles, more
+  // gaps, varied lengths) so mid-distance spruces stop reading as stacked tiers.
+  const W = lod0 ? f.w0 : f.w1 + 2;
+  const wGap = (f.yLeader - 0.04 - f.y0) / Math.max(1, W - 1);
   const lean = rng(5) * Math.PI * 2;
   let yaw0 = rng(6) * Math.PI * 2;
   for (let w = 0; w < W; w++) {
@@ -367,12 +370,13 @@ function spruce(b: Builder, lod: Lod, rng: Rng, f: SpruceForm): void {
     const R = spruceR(f, y);
     const id = Math.min(6, Math.floor(y * 7));
     for (let k = 0; k < m; k++) {
-      if (w > 0 && rng(1000 + w * 10 + k) < 0.08) continue;
-      const a = yaw0 + (k / m) * Math.PI * 2 + (rng(1200 + w * 10 + k) - 0.5) * 0.7;
+      if (w > 0 && rng(1000 + w * 10 + k) < (lod0 ? 0.08 : 0.16)) continue;
+      const a = yaw0 + (k / m) * Math.PI * 2 + (rng(1200 + w * 10 + k) - 0.5) * (lod0 ? 0.7 : 1.3);
       const side = 1 + 0.18 * Math.cos(a - lean);
-      const len = Math.max(0.03, R * (0.85 + 0.35 * rng(1300 + w * 10 + k)) * side);
+      const len = Math.max(0.03, R * (lod0 ? 0.85 + 0.35 * rng(1300 + w * 10 + k) : 0.7 + 0.6 * rng(1300 + w * 10 + k)) * side);
       const droop = (f.droopLo + (f.droopHi - f.droopLo) * t) * (0.75 + 0.5 * rng(1400 + w * 10 + k));
-      lobe(b, rng, y, a, len, droop, id, lod0, tw, 1500 + w * 10 + k);
+      const yk = lod0 || w === 0 ? y : Math.min(f.yLeader - 0.05, y + (rng(1450 + w * 10 + k) - 0.5) * 0.7 * wGap);
+      lobe(b, rng, yk, a, len, droop, id, lod0, tw, 1500 + w * 10 + k);
     }
   }
   // Thin green leader to the very top (above the trunk top).
