@@ -13,7 +13,7 @@
 | [copy.md](copy.md) | Sound settings, M key, callouts |
 | [decisions.md](decisions.md) | Every decision and deviation (#1–33), with measurements |
 | [qa-report.md](qa-report.md) | QA pass: bugs found and fixed, test totals, coverage gaps |
-| [screens/](screens) | 8 key frames: backburn flames, ash strip + Firebreak marker, fire stopped, banked, escape downstream, sparks jumped, landing dust, 2D fire stopped |
+| `screens/` (local only, not in git) | 8 key frames: backburn flames, ash strip + Firebreak marker, fire stopped, banked, escape downstream, sparks jumped, landing dust, 2D fire stopped |
 
 ## Results
 

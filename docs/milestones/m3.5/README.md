@@ -18,7 +18,7 @@
 | [copy.md](copy.md) | Music slider, quality and reduced-motion descriptions |
 | [decisions.md](decisions.md) | Decisions #1–30 (includes owner references, bugs and deferrals) |
 | [qa-report.md](qa-report.md) | E2E suite, coverage matrix, bugs |
-| [screens/](screens) | Before/after pairs; portrait and ultra-wide; tree close-up; probe logs |
+| `screens/` (local only, not in git) | Before/after pairs; portrait and ultra-wide; tree close-up; probe logs |
 
 ## Results
 

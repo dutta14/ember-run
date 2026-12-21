@@ -6,3 +6,6 @@ playwright-report
 .DS_Store
 *.log
 smoke-screens
+
+# Milestone screenshots are local review artifacts only — never committed
+docs/milestones/*/screens/

@@ -1,6 +1,6 @@
 # M3.5 QA report: E2E suite (M1 → M3.5)
 
-This report covers the end-to-end suite that implements the README's "Definition of done (tests)" policy (commit 7f1b957). The suite is a real, asserting Playwright Test suite in `e2e/`. It replaces the ad-hoc checks in `scripts/m2-qa.mjs` and `scripts/m3-qa.mjs` that were worth keeping. Those scripts stay as exploratory tools.
+This report covers the end-to-end suite that implements the README's "Definition of done (tests)" policy (commit 98f52fb). The suite is a real, asserting Playwright Test suite in `e2e/`. It replaces the ad-hoc checks in `scripts/m2-qa.mjs` and `scripts/m3-qa.mjs` that were worth keeping. Those scripts stay as exploratory tools.
 
 ## Suite overview
 

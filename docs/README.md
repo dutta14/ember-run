@@ -16,7 +16,7 @@ Each milestone gets a folder, `milestones/<id>/`, containing:
 | `decisions.md` | Orchestrator | Every product, design and architecture decision made during the milestone: what was decided, the options considered, why, and who raised it (a spec, a review, a playtest, the owner) |
 | `qa-report.md` | QA | Which test covers each acceptance criterion, bugs found and fixed |
 | `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
-| `screens/` | | Key screenshots from the visual checks |
+| `screens/` | | Key screenshots from the visual checks. **Local only:** gitignored and never committed, so they never reach GitHub. Docs may name screenshot files as evidence, but must not embed or link them |
 
 Small milestones can skip files. Their README says which ones and why.
 

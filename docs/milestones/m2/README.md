@@ -74,9 +74,4 @@ The fix pass also stopped the sim from stepping during any renderer swap. See de
 
 ## Screens
 
-| | |
-| --- | --- |
-| ![Calm](screens/3d-01-calm.png) | ![Fire close](screens/3d-02-fire-close.png) |
-| ![Huddle](screens/3d-03-huddle.png) | ![Inset: fire at the gap](screens/3d-04-inset-fire-at-gap.png) |
-| ![Banked](screens/3d-05-banked.png) | ![Phone hop-in](screens/3d-06-phone-hop-in.png) |
-| ![Title](screens/3d-00-title.png) | ![2D fallback](screens/2d-03-huddle-fallback.png) |
+*Screenshots from the visual checks are kept locally only (`screens/` is gitignored), so they are not in the repo.*

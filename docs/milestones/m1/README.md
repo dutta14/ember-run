@@ -21,6 +21,4 @@
   - Actors are drawn at 1.6× scale.
 - **Outcome:** everything works, but the playtest failed on visuals (see [GAME_DESIGN §4.1](../../GAME_DESIGN.md)). That led to [M1.5](../m1.5/README.md).
 
-| | |
-| --- | --- |
-| ![Mid-run](screens/02-mid-run.png) | ![Near the fire](screens/03-near-fire.png) |
+*Screenshots from the visual checks are kept locally only (`screens/` is gitignored), so they are not in the repo.*

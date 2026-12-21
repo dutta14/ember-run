@@ -16,7 +16,7 @@
 | [design-spec.md](design-spec.md) | Layout, type, logo, flyouts and bottom sheet, motion, accessibility |
 | [copy.md](copy.md) | Prompt, links, flyout and screen-reader strings |
 | [decisions.md](decisions.md) | Decisions #1–14: owner typography (#8), deviations (#9), collision-aware flyouts (#10), outline bug (#11), subtle prompt (#12) |
-| [screens/](screens) | Before/after title at 1280×720, 430×860 and 844×390, with each flyout open; outline close-ups before/after; M3.5 contrast probe (`probe/`, log in `probe/m36-probe-log.txt`) |
+| `screens/` (local only, not in git) | Before/after title at 1280×720, 430×860 and 844×390, with each flyout open; outline close-ups before/after; M3.5 contrast probe (`probe/`, log in `probe/m36-probe-log.txt`) |
 
 ## Results
 

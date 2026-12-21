@@ -30,10 +30,7 @@ Decisions: [decisions.md](decisions.md). No separate PM, design or copy specs we
 
 ## Screens
 
-| | |
-| --- | --- |
-| ![Rabbits huddling](screens/03b-rabbits-huddle.png) | ![Inset: fire at the gap](screens/04b-inset-fire-at-gap.png) |
-| ![Refuge banked](screens/05c-onscreen-banked.png) | |
+*Screenshots from the visual checks are kept locally only (`screens/` is gitignored), so they are not in the repo.*
 
 ## E2E coverage
 

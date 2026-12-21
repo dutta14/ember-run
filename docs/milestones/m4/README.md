@@ -30,7 +30,7 @@
 - **Art direction:** produced [actor-fidelity-spec.md](actor-fidelity-spec.md) and [../../fidelity-audit.md](../../fidelity-audit.md). M4 built only its own assets to the minimum bar.
 - **Network outage:** two engineer sessions were cut off; a re-review verified their work.
 
-Docs: [architecture](architecture.md) · [PM](pm-spec.md) · [design](design-spec.md) · [copy](copy.md) · [decisions](decisions.md) · [actor fidelity spec](actor-fidelity-spec.md) · screens in `screens/` (`fid-*` are the final close-ups).
+Docs: [architecture](architecture.md) · [PM](pm-spec.md) · [design](design-spec.md) · [copy](copy.md) · [decisions](decisions.md) · [actor fidelity spec](actor-fidelity-spec.md) · screens in `screens/`, local only and not in git (`fid-*` are the final close-ups).
 
 ## Still weak → M4.5
 - The white sticker halo still flattens every animal (audit P0 #1).
