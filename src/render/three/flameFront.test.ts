@@ -126,14 +126,15 @@ describe('FlameFront over a real spreading fire', () => {
       t += dt;
       front.update(fire, t, 0, dt);
       const lead = front.leadX;
-      if (i === 60 * 2) lead0 = lead;
-      if (i > 60 * 2 && prev !== null && lead !== null) {
+      // Measure from 3 s: the M4.9 wind-1 fire (3.35 m/s) needs about 3 s to settle into its ignition cadence.
+      if (i === 60 * 3) lead0 = lead;
+      if (i > 60 * 3 && prev !== null && lead !== null) {
         maxDx = Math.max(maxDx, lead - prev);
         lag = Math.max(lag, fire.frontX + 1 - lead);
       }
       prev = lead;
     }
-    const speed = ((prev ?? 0) - (lead0 ?? 0)) / 10;
+    const speed = ((prev ?? 0) - (lead0 ?? 0)) / 9;
     expect(speed).toBeGreaterThan(0.5);
     expect(speed).toBeLessThanOrEqual(6);
     expect(maxDx).toBeLessThanOrEqual(0.1);

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ART, FRAMING, RENDER, RENDER3D } from '../../config';
-import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, legAmplitude, nearness3d, outlineK, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
-
-const DEG = Math.PI / 180;
+import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, nearness3d, outlineK, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
 
 describe('dollyDistance', () => {
   it.each([
@@ -65,17 +63,6 @@ describe('clusterFireLights', () => {
     const first = out[0];
     clusterFireLights(0, 19, () => 2, 10, 2, out);
     expect(out[0]).toBe(first);
-  });
-});
-
-describe('legAmplitude', () => {
-  it('swings the legs 18 degrees at a walk and 38 degrees at a full run', () => {
-    expect(legAmplitude(1) / DEG).toBeCloseTo(18);
-    expect(legAmplitude(8) / DEG).toBeCloseTo(38);
-  });
-
-  it('uses the same swing running left as running right', () => {
-    expect(legAmplitude(-4)).toBeCloseTo(legAmplitude(4));
   });
 });
 

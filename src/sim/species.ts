@@ -25,6 +25,8 @@ export interface SpeciesRules {
   max: number;
   /** Per-animal loss of run speed / jump strength while carried. */
   load: FoxLoad;
+  /** Speed multiplier while wading a stream (M4.9; 1 = no drag). */
+  water: number;
   /** Shrub fuel multiplier for columns it walks through, or null (A1). */
   trample: number | null;
   /** What an idle animal does when the fire reaches it: run off, or wait for its parent (A2). */
@@ -48,6 +50,7 @@ export const SPECIES = {
     carried: false,
     max: TUNE.rabbit.MAX,
     load: NO_LOAD,
+    water: TUNE.rabbit.WATER_SPEED,
     trample: null,
     idleThreat: 'flee',
     calls: false,
@@ -61,6 +64,7 @@ export const SPECIES = {
     carried: false,
     max: TUNE.deer.MAX,
     load: NO_LOAD,
+    water: TUNE.deer.WATER_SPEED,
     trample: TUNE.deer.TRAMPLE_SHRUB,
     idleThreat: 'flee',
     calls: false,
@@ -74,6 +78,7 @@ export const SPECIES = {
     carried: true,
     max: TUNE.owlet.MAX,
     load: { speed: TUNE.owlet.LOAD_SPEED, jump: TUNE.owlet.LOAD_JUMP },
+    water: TUNE.owlet.WATER_SPEED,
     trample: null,
     idleThreat: 'parent',
     calls: true,
@@ -128,6 +133,11 @@ export function foxLoad(herd: Herd): FoxLoad {
     jump -= load.jump;
   }
   return { speed: Math.max(0.1, speed), jump: Math.max(0.1, jump) };
+}
+
+/** Speed multiplier for an animal of `species`, wading or not (M4.9 water drag). */
+export function waterSpeedMult(species: Species, wading: boolean): number {
+  return wading ? SPECIES[species].water : 1;
 }
 
 /** Sum of score weights (rabbit-equivalents) for a list of saved animals. */

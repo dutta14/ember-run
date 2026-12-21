@@ -3,6 +3,7 @@ import { ART, FIRE, FIRE_FX, LAYER, LAYERS } from '../../config';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import type { Terrain } from '../../sim/terrain';
 import type { Forest } from './forest';
+import { smooth01 } from './colorMath';
 import type { Frame } from './frame';
 import { GAP_WHORL, pickSpecies, treeHash, type Species } from './treeKit';
 
@@ -138,9 +139,10 @@ export class TreesView {
         it.eg = this.c.g;
         it.eb = this.c.b;
         it.crack = 1.6 * Math.pow(cool, 1.6);
-        if (k < 1) {
-          // The collapsing crown still glows, fading with it.
-          const g = 0.8 * (1 - k);
+        // M4.9 (audit §3.5): the collapsed crown's char and the fresh cracks smoulder on for ART.AFTERGLOW.crownS,
+        // easing out, rather than going dark with the 0.9 s collapse.
+        const g = ART.AFTERGLOW.crownK * (1 - smooth01(age / ART.AFTERGLOW.crownS));
+        if (g > 0) {
           it.er += C_EM_BURN.r * g;
           it.eg += C_EM_BURN.g * g;
           it.eb += C_EM_BURN.b * g;

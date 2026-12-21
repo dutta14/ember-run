@@ -1,4 +1,5 @@
 import { FIRE, LAYERS } from '../config';
+import { backburnSpreadMult, backingRos, capArrival, spreadMult, upwindFactor, windFactor } from './fireBehaviour';
 import type { Rng } from './rng';
 import type { Terrain } from './terrain';
 
@@ -36,6 +37,10 @@ export class FireGrid {
   burntAt: Float32Array = new Float32Array(0);
   /** Per column: 1 once trampled (M4 deer). */
   trampled: Uint8Array = new Uint8Array(0);
+  /** Per column: backing-creep progress (m) of the ground fire into its upwind neighbour; −1 when not creeping. */
+  creep: Float32Array = new Float32Array(0);
+  /** Per cell: the (virtual) time the fire reached it, −1 unlit. Drives the ROS ceiling (`capArrival`). */
+  arrivedAt: Float64Array = new Float64Array(0);
 
   activeMin: number;
   activeMax: number;
@@ -88,6 +93,10 @@ export class FireGrid {
       this.canopyIgnitedAt = growF(this.canopyIgnitedAt, n, -1);
       this.burntAt = growF(this.burntAt, n, -1);
       this.trampled = growU(this.trampled, n);
+      this.creep = growF(this.creep, n, -1);
+      const arrived = new Float64Array(n * LAYERS).fill(-1);
+      arrived.set(this.arrivedAt);
+      this.arrivedAt = arrived;
     }
     for (let i = this.cols; i < needed; i++) {
       const base = i * LAYERS;
@@ -96,6 +105,7 @@ export class FireGrid {
       this.fuel[base + 2] = this.fuel0[base + 2] = t.canopyFuel[i] ?? 0;
       this.canopyIgnitedAt[i] = -1;
       this.burntAt[i] = -1;
+      this.creep[i] = -1;
     }
     this.cols = needed;
   }
@@ -176,6 +186,8 @@ export class FireGrid {
     if (this.state[k] !== CELL_UNBURNED || (this.fuel[k] ?? 0) <= 0) return false;
     this.state[k] = CELL_BURNING;
     this.kind[k] = kind;
+    this.arrivedAt[k] = this.time;
+    if (layer === 0) this.creep[col - this.minCol] = 0;
     if (layer === 2) this.canopyIgnitedAt[col - this.minCol] = this.time;
     return true;
   }
@@ -217,6 +229,15 @@ export class FireGrid {
     const f = this.fuel[k] ?? 0;
     const kindMult = this.kind[k] === KIND_BACKBURN ? FIRE.BACKBURN_INTENSITY : 1;
     return f0 * kindMult * (0.55 + 0.45 * (f / f0));
+  }
+
+  /** Any layer of the column at `x` burning as `kind`. */
+  burningKindAt(x: number, kind: FireKind): boolean {
+    const col = Math.floor(x);
+    if (!this.inGrid(col)) return false;
+    const base = this.cell(col, 0);
+    for (let l = 0; l < LAYERS; l++) if (this.state[base + l] === CELL_BURNING && this.kind[base + l] === kind) return true;
+    return false;
   }
 
   /** Summed exposure intensity of a column (all burning layers). */
@@ -271,10 +292,11 @@ export class FireGrid {
     const lo = this.activeMin;
     const hi = this.activeMax;
     const windAbs = Math.abs(wind);
-    const down = 1 + FIRE.WIND_BIAS * windAbs;
-    const up = Math.max(FIRE.UPWIND_MIN, 1 - FIRE.WIND_BIAS * windAbs);
-    const rightMult = wind >= 0 ? down : up;
-    const leftMult = wind >= 0 ? up : down;
+    const downwind = windFactor(wind);
+    const upwind = upwindFactor(wind);
+    const rightMult = wind >= 0 ? downwind : upwind;
+    const leftMult = wind >= 0 ? upwind : downwind;
+    const backMult = backburnSpreadMult();
     const spotChanceBase = FIRE.SPOT_RATE * (windAbs / 2.5) * spotScale * dt;
     const falloff = FIRE.FALLOFF;
 
@@ -296,7 +318,7 @@ export class FireGrid {
         const isBack = this.kind[k] === KIND_BACKBURN;
         const heatArr = isBack ? this.heatBack : this.heatWild;
         const e =
-          FIRE.EMIT * (FIRE.SPREAD_WEIGHT[l] ?? 1) * (this.fuel0[k] ?? 0) * (isBack ? FIRE.BACKBURN_SPREAD : 1) * dt;
+          FIRE.EMIT * (FIRE.SPREAD_WEIGHT[l] ?? 1) * (this.fuel0[k] ?? 0) * (isBack ? backMult : 1) * dt;
 
         for (let d = 1; d <= 3; d++) {
           const w = e * (falloff[d - 1] ?? 0);
@@ -305,7 +327,7 @@ export class FireGrid {
             const ri = r - this.minCol;
             if (t.water[ri] !== 1) {
               const s = ((t.height[ri] ?? 0) - hc) / d;
-              heatArr[ri * LAYERS + l] = (heatArr[ri * LAYERS + l] ?? 0) + w * rightMult * Math.max(FIRE.SLOPE_MIN, 1 + FIRE.SLOPE_FACTOR * s);
+              heatArr[ri * LAYERS + l] = (heatArr[ri * LAYERS + l] ?? 0) + w * spreadMult(rightMult, s);
             }
           }
           const lc = c - d;
@@ -313,7 +335,7 @@ export class FireGrid {
             const li = lc - this.minCol;
             if (t.water[li] !== 1) {
               const s = ((t.height[li] ?? 0) - hc) / d;
-              heatArr[li * LAYERS + l] = (heatArr[li * LAYERS + l] ?? 0) + w * leftMult * Math.max(FIRE.SLOPE_MIN, 1 + FIRE.SLOPE_FACTOR * s);
+              heatArr[li * LAYERS + l] = (heatArr[li * LAYERS + l] ?? 0) + w * spreadMult(leftMult, s);
             }
           }
         }
@@ -326,6 +348,8 @@ export class FireGrid {
         }
       }
     }
+
+    this.creepUpwind(dt, wind, dryness);
 
     // 2) Ignite, decay heat, tally intensity and the front.
     const decay = Math.exp(-FIRE.HEAT_DECAY * dt);
@@ -341,9 +365,13 @@ export class FireGrid {
         if (this.state[k] === CELL_UNBURNED && (this.fuel[k] ?? 0) > 0) {
           const hw = this.heatWild[k] ?? 0;
           const hb = this.heatBack[k] ?? 0;
-          if (hw + hb >= thresholdBase) {
+          const due = hw + hb >= thresholdBase ? this.earliestArrival(c, lo, hi) : Infinity;
+          if (this.time >= due) {
+            // Carry the fraction of a tick so a capped front averages exactly ROS_CAP instead of a whole-tick cadence.
+            this.arrivedAt[k] = Math.max(due, this.time - dt);
             this.state[k] = CELL_BURNING;
             this.kind[k] = hb > hw ? KIND_BACKBURN : KIND_WILD;
+            if (l === 0) this.creep[ci] = 0;
             if (l === 2) this.canopyIgnitedAt[ci] = this.time;
           }
         }
@@ -360,6 +388,56 @@ export class FireGrid {
     }
     this.burningCount = count;
     this.frontX = front;
+  }
+
+  /**
+   * 1b) Backing creep (audit §3.2): every ignited ground cell lights its upwind neighbour after 1 m ÷ backing ROS,
+   * whether or not it is still burning, so fire always backs into the wind. Walks upwind so a freshly lit cell
+   * isn't advanced twice in one step; the overshoot carries over. Stops at water, bare ground and burnt cells.
+   */
+  /** Earliest time column `c` may ignite: the soonest `capArrival` from any lit cell within the heat reach. */
+  private earliestArrival(c: number, lo: number, hi: number): number {
+    let due = -Infinity;
+    let found = false;
+    const reach = FIRE.FALLOFF.length;
+    for (let d = -reach; d <= reach; d++) {
+      const n = c + d;
+      if (d === 0 || n < lo || n > hi) continue;
+      const base = (n - this.minCol) * LAYERS;
+      for (let l = 0; l < LAYERS; l++) {
+        const a = this.arrivedAt[base + l] ?? -1;
+        if (a < 0) continue;
+        const at = capArrival(a, d);
+        due = found ? Math.min(due, at) : at;
+        found = true;
+      }
+    }
+    return due;
+  }
+
+  private creepUpwind(dt: number, wind: number, dryness: number): void {
+    const dir = wind >= 0 ? -1 : 1;
+    const t = this.terrain;
+    const first = dir < 0 ? this.activeMin : this.activeMax;
+    const last = dir < 0 ? this.activeMax : this.activeMin;
+    for (let c = first; dir < 0 ? c <= last : c >= last; c -= dir) {
+      const ci = c - this.minCol;
+      const p = this.creep[ci] ?? -1;
+      if (p < 0) continue;
+      const to = c + dir;
+      const ti = to - this.minCol;
+      if (to < this.activeMin || to > this.activeMax || !this.groundUnburned(to) || t.water[ti] === 1) {
+        this.creep[ci] = -1;
+        continue;
+      }
+      const next = p + backingRos(wind, t.moisture[ti] ?? 0, dryness) * dt;
+      if (next < 1) {
+        this.creep[ci] = next;
+        continue;
+      }
+      this.creep[ci] = -1;
+      if (this.ignite(to, 0, (this.kind[ci * LAYERS] ?? KIND_WILD) as FireKind)) this.creep[ti] = next - 1;
+    }
   }
 
   private throwSpot(fromCol: number, wind: number, rng: Rng): void {

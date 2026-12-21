@@ -120,6 +120,8 @@ export const rabbit: ActorBuilder = {
   body: rabbitBody,
   limbs: () => [ears()],
   scale: 1,
+  cadence: ART.MOTION.cadence.rabbit,
+  air: ART.MOTION.air.rabbit,
   hop: 0.12,
   squash: true,
   lanes: [0.3, -0.3, 0.5, -0.1, 0.2, -0.4],

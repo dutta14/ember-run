@@ -104,16 +104,26 @@ describe('effectiveWind', () => {
     expect(effectiveWind(3, w)).toBe(3);
   });
 
-  it('ramps a gust to ×1.7 over 1.5 s and holds it', () => {
+  it('ramps a gust to ×1.5 over 1.2 s and holds it', () => {
     const w = inShift('gust', 10);
-    run(w, WEATHER.WARN_S + 0.75);
+    run(w, WEATHER.WARN_S + 0.6);
     const mid = effectiveWind(3, w);
     expect(mid).toBeGreaterThan(3);
-    expect(mid).toBeLessThan(3 * 1.7);
-    run(w, 0.75);
+    expect(mid).toBeLessThan(3 * 1.5);
+    run(w, 0.6);
     expect(effectiveWind(3, w)).toBeCloseTo(3 * SHIFT_RULES.gust.peak.wind, 5);
     run(w, 9.9);
-    expect(effectiveWind(3, w)).toBeCloseTo(3 * 1.7, 5);
+    expect(effectiveWind(3, w)).toBeCloseTo(3 * 1.5, 5);
+  });
+
+  it('lets a gust die more slowly than it rises (1.2 s in, 3 s out)', () => {
+    const w = inShift('gust', 10);
+    const outStart = WEATHER.WARN_S + SHIFT_RULES.gust.rampS + 10;
+    run(w, outStart + 1.2);
+    expect(effectiveWind(1, w)).toBeGreaterThan(1.3);
+    const log = run(w, 1.8);
+    expect(effectiveWind(1, w)).toBeLessThan(1.01);
+    expect(log.some((l) => l.e.type === 'windSettled')).toBe(true);
   });
 
   it('drops a lull to ×0.3 and returns to base when settled', () => {
@@ -129,13 +139,13 @@ describe('effectiveWind', () => {
   it('blends only the channels a row sets; the rest stay neutral', () => {
     const w = inShift('gust');
     run(w, WEATHER.WARN_S + 3);
-    expect(w.effect).toEqual({ ...NEUTRAL_EFFECT, wind: expect.closeTo(1.7, 5) });
+    expect(w.effect).toEqual({ ...NEUTRAL_EFFECT, wind: expect.closeTo(1.5, 5) });
   });
 
   it('keeps the sign of a negative wind', () => {
     const w = inShift('gust');
     run(w, WEATHER.WARN_S + 3);
-    expect(effectiveWind(-2, w)).toBeCloseTo(-3.4, 5);
+    expect(effectiveWind(-2, w)).toBeCloseTo(-3, 5);
   });
 });
 

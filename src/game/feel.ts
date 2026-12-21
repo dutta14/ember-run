@@ -294,35 +294,51 @@ export interface Gap {
 }
 
 /**
- * A column ground fire can't cross: water, or ground and shrub layers spent and nothing
- * burning. Ground the wildfire itself burnt is not a gap (that's just the fire's wake).
+ * How a still-burning backburn column counts. `'burnt'` (the default, for the firebreak marker and the sparks cue):
+ * only spent ground is a firebreak, so those cues wait until the strip has burnt out. `'alight'` (the stalled-front
+ * check): a burning backburn column already stops the wildfire, which can't take it. M4.9 backing creep keeps a
+ * backburn's upwind edge alight as it walks toward the wildfire, so the front often stalls against flames.
  */
-export function isGapCol(fire: GapFire, terrain: GapTerrain, col: number): boolean {
+export type BackburnMode = 'burnt' | 'alight';
+
+/** Backburn ground or shrub in `col` that counts as a break under `mode`. */
+function isBackburnCell(fire: GapFire, col: number, l: number, mode: BackburnMode): boolean {
+  if (fire.cellKind(col, l) !== KIND_BACKBURN) return false;
+  const st = fire.cellState(col, l);
+  return st === CELL_BURNT || (mode === 'alight' && st === CELL_BURNING);
+}
+
+/**
+ * A column ground fire can't cross: water, or ground and shrub layers spent and nothing burning (under `'alight'`,
+ * burning backburn is allowed). Ground the wildfire itself burnt is not a gap (that's just the fire's wake).
+ */
+export function isGapCol(fire: GapFire, terrain: GapTerrain, col: number, mode: BackburnMode = 'burnt'): boolean {
   if (!fire.inGrid(col)) return false;
   if (terrain.isWater(col)) return true;
-  if (fire.isBurning(col)) return false;
+  if (mode === 'alight' ? isWildBurning(fire, col) : fire.isBurning(col)) return false;
   for (let l = 0; l < 2; l++) {
+    if (isBackburnCell(fire, col, l, mode)) continue;
     if (fire.cellState(col, l) !== CELL_BURNT && fire.cellFuel(col, l) > 0) return false;
   }
   return !(fire.cellState(col, 0) === CELL_BURNT && fire.cellKind(col, 0) === KIND_WILD);
 }
 
-function isBackburnt(fire: GapFire, col: number): boolean {
-  return fire.cellState(col, 0) === CELL_BURNT && fire.cellKind(col, 0) === KIND_BACKBURN;
+function isBackburnt(fire: GapFire, col: number, mode: BackburnMode = 'burnt'): boolean {
+  return isBackburnCell(fire, col, 0, mode);
 }
 
 /** The gap run containing `col` (expanding both ways, at most `reach` columns each way), or null. */
-export function gapAround(fire: GapFire, terrain: GapTerrain, col: number, reach = 60): Gap | null {
-  if (!isGapCol(fire, terrain, col)) return null;
+export function gapAround(fire: GapFire, terrain: GapTerrain, col: number, reach = 60, mode: BackburnMode = 'burnt'): Gap | null {
+  if (!isGapCol(fire, terrain, col, mode)) return null;
   let x0 = col;
-  while (x0 > col - reach && isGapCol(fire, terrain, x0 - 1)) x0--;
+  while (x0 > col - reach && isGapCol(fire, terrain, x0 - 1, mode)) x0--;
   let x1 = col + 1;
-  while (x1 < col + reach && isGapCol(fire, terrain, x1)) x1++;
+  while (x1 < col + reach && isGapCol(fire, terrain, x1, mode)) x1++;
   let firebreak = false;
   let water = false;
   for (let c = x0; c < x1; c++) {
     if (terrain.isWater(c)) water = true;
-    else if (isBackburnt(fire, c)) firebreak = true;
+    else if (isBackburnt(fire, c, mode)) firebreak = true;
   }
   return { x0, x1, firebreak, water };
 }
@@ -346,7 +362,7 @@ function rightmostWild(fire: GapFire): number {
 export function frontStalledAtGap(fire: GapFire, terrain: GapTerrain): Gap | null {
   for (let c = fire.activeMax; c >= fire.activeMin; c--) {
     if (!isWildBurning(fire, c)) continue;
-    const g = gapAround(fire, terrain, c + 1);
+    const g = gapAround(fire, terrain, c + 1, undefined, 'alight');
     return g && g.x1 - g.x0 >= FEEL.GAP_MIN && (g.firebreak || g.water) ? g : null;
   }
   return null;

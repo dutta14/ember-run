@@ -1,5 +1,5 @@
 import { FOX, LANDING, MOVE, SCORE, TERRAIN, type MoveTuning } from '../config';
-import type { FireGrid } from './fire';
+import { KIND_BACKBURN, KIND_WILD, type FireGrid, type FireKind } from './fire';
 import { isSmoky } from './smoke';
 import type { FoxLoad } from './species';
 import type { Terrain } from './terrain';
@@ -78,12 +78,34 @@ export function slopeTargetSpeed(slope: number, tune: MoveTuning = MOVE): number
   return FOX.RUN_SPEED * (1 + tune.DOWNHILL_FAST * Math.min(1, -slope / FOX.MAX_SLOPE));
 }
 
+/** Is a body at (x, y) standing/wading in water (not leaping over it)? Shared by the fox and followers. */
+export function wadingAt(terrain: Terrain, x: number, y: number): boolean {
+  const col = Math.floor(x);
+  // A stream's bed is flat across its span, so its water surface is the bed plus WATER_DEPTH.
+  return terrain.isWater(col) && y <= terrain.heightAt(col) + TERRAIN.WATER_DEPTH + FOX.WADE_TOLERANCE;
+}
+
 /** Is the fox standing/wading in water (not leaping over it)? */
 export function foxInWater(fox: FoxState, terrain: Terrain): boolean {
-  const col = Math.floor(fox.x);
-  // A stream's bed is flat across its span, so its water surface is the bed plus WATER_DEPTH.
-  return terrain.isWater(col) && fox.y <= terrain.heightAt(col) + TERRAIN.WATER_DEPTH + FOX.WADE_TOLERANCE;
+  return wadingAt(terrain, fox.x, fox.y);
 }
+
+/** How the ground under the fox shapes its movement (M4.9). Adding a medium is adding a row. */
+interface Medium {
+  /** Multiplier on every target speed (run, push, dash, walk back). */
+  speed: number;
+  /** Multiplier on the acceleration toward a target. */
+  accel: number;
+  /** Multiplier on the jump launch. */
+  jump: number;
+  /** Minimum deceleration (m/s²) when faster than the target or braking (0 = none). */
+  drag: number;
+}
+
+const MEDIA = {
+  land: { speed: 1, accel: 1, jump: 1, drag: 0 },
+  water: { speed: FOX.WATER_SPEED_MULT, accel: FOX.WATER_ACCEL_MULT, jump: FOX.WATER_JUMP_MULT, drag: FOX.WATER_DRAG },
+} as const satisfies Record<string, Medium>;
 
 /** Movement, jump, dash, stamina. Pure physics, no fire. */
 /** Impact speed along the ground normal for a touchdown on slope `s`. */
@@ -105,6 +127,7 @@ export function moveFox(
 ): void {
   fox.prevX = fox.x;
   fox.prevY = fox.y;
+  const medium: Medium = foxInWater(fox, terrain) ? MEDIA.water : MEDIA.land;
 
   // Dash (ground or air).
   if (input.dashPressed) {
@@ -124,18 +147,18 @@ export function moveFox(
   let target: number;
   let rate: number;
   if (brake) {
-    target = FOX.WALK_BACK;
-    rate = fox.vx > 0 ? FOX.BRAKE : FOX.ACCEL;
+    target = FOX.WALK_BACK * medium.speed;
+    rate = fox.vx > 0 ? Math.max(FOX.BRAKE, medium.drag) : FOX.ACCEL * medium.accel;
   } else {
-    target = (slopeTargetSpeed(slope, tune) + (push ? FOX.PUSH : 0)) * load.speed;
-    rate = FOX.ACCEL;
+    target = (slopeTargetSpeed(slope, tune) + (push ? FOX.PUSH : 0)) * load.speed * medium.speed;
+    rate = FOX.ACCEL * medium.accel;
   }
   if (fox.dashT > 0) {
     fox.dashT = Math.max(0, fox.dashT - dt);
-    if (!brake) target += tune.DASH_BOOST * load.speed;
+    if (!brake) target += tune.DASH_BOOST * load.speed * medium.speed;
   }
   if (!fox.grounded) rate *= FOX.AIR_CONTROL;
-  else if (!brake && fox.vx > target) rate = tune.COAST_DECEL;
+  else if (!brake && fox.vx > target) rate = Math.max(tune.COAST_DECEL, medium.drag);
   const dv = target - fox.vx;
   const maxDv = rate * dt;
   fox.vx += dv > maxDv ? maxDv : dv < -maxDv ? -maxDv : dv;
@@ -144,7 +167,7 @@ export function moveFox(
   fox.coyoteT = fox.grounded ? FOX.COYOTE : Math.max(0, fox.coyoteT - dt);
   fox.bufferT = input.jumpPressed ? FOX.JUMP_BUFFER : Math.max(0, fox.bufferT - dt);
   if (fox.bufferT > 0 && (fox.grounded || fox.coyoteT > 0)) {
-    fox.vy = FOX.JUMP_VY * load.jump;
+    fox.vy = FOX.JUMP_VY * load.jump * medium.jump;
     fox.grounded = false;
     fox.coyoteT = 0;
     fox.bufferT = 0;
@@ -229,6 +252,12 @@ function land(fox: FoxState, terrain: Terrain, tune: MoveTuning): void {
   fox.landClean = clean;
 }
 
+/** Fire kinds and their `FOX.IN_FIRE_BASE` rows. */
+const IN_FIRE_KINDS: readonly (readonly [FireKind, keyof typeof FOX.IN_FIRE_BASE])[] = [
+  [KIND_WILD, 'WILD'],
+  [KIND_BACKBURN, 'BACKBURN'],
+];
+
 /** Heat, soak and stamina regen from the fire and water around the fox. */
 /** `smoke` is the smoothed visibility smoke at the fox (sim/smoke.ts); it drives `smoky`. */
 export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind: number, dt: number, events: GameEvent[], smoke: number): void {
@@ -245,7 +274,11 @@ export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind:
   fox.exposure = exposure;
   const nearGround = fox.y - terrain.heightAt(fox.x) < 1.2;
   const inFlames = nearGround ? fire.intensityAt(fox.x) : 0;
-  if (fox.soakT <= 0) fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT) * dt;
+  let inFire = 0;
+  if (fox.grounded && inFlames > 0) {
+    for (const [kind, key] of IN_FIRE_KINDS) if (fire.burningKindAt(fox.x, kind)) inFire = Math.max(inFire, FOX.IN_FIRE_BASE[key]);
+  }
+  if (fox.soakT <= 0) fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT + inFire) * dt;
   if (exposure < FOX.COOL_EXPOSURE) fox.heat -= FOX.HEAT_COOL * dt;
   fox.heat = Math.min(1, Math.max(0, fox.heat));
 

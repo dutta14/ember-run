@@ -344,7 +344,10 @@ export class FireView {
             const rise = 2 + 2 * s1;
             const fz = gk > 0 && l !== LAYER.CANOPY ? gk : 0;
             const curl = 0.4 * Math.sin(age * 5 + s1 * 9) * rm;
-            const px = col + a0 + s2 * sw + wind * (0.6 + 0.4 * age) * 0.5 * age + curl;
+            // M4.9: carried by the wind (drag toward it), so a spark drifts at the wind speed, never faster.
+            const ED = ART.EMBER_DRIFT;
+            const lag = 1 - Math.exp(-ED.rate * age);
+            const px = col + a0 + s2 * sw + wind * ED.k * (age - lag / ED.rate) + curl;
             // Fizzling at a gap: sparks barely lift, grey out and die fast.
             const decay = Math.exp(-age / 2.5);
             const py = by + rise * age * decay * (1 - 0.7 * fz);
@@ -354,7 +357,7 @@ export class FireView {
             let len = sz;
             let rot = 0;
             if (this.streaks) {
-              const vx = wind * 0.5 * (0.6 + 0.8 * age) + 2 * 0.4 * Math.cos(age * 5 + s1 * 9) * rm;
+              const vx = wind * ED.k * lag + 2 * 0.4 * Math.cos(age * 5 + s1 * 9) * rm;
               const vy = rise * decay * (1 - age / 2.5) * (1 - 0.7 * fz);
               // M4.5 T-fix: always a streak (3–5× its width), stretched by speed.
               len = Math.min(sz * SS.lenMax, sz * SS.lenMin + Math.hypot(vx, vy) * STREAK_S);

@@ -87,41 +87,74 @@ export const FIRE = {
   INTENSITY_WEIGHT: [0.5, 0.8, 1.2] as readonly number[],
   /** Lateral falloff for neighbours 1, 2 and 3 columns away (gap of 3 stops spread). */
   FALLOFF: [1.0, 0.42, 0.16] as readonly number[],
-  WIND_BIAS: 0.34,
-  UPWIND_MIN: 0.15,
-  SLOPE_FACTOR: 1.6,
-  SLOPE_MIN: 0.35,
   UP_ONE: 1.6,
-  UP_TWO: 1.1,
+  /** Grass → canopy directly. Low (M4.9 crown ladder): a tree needs shrub ladder fuel to torch from grass. */
+  UP_TWO: 0.35,
   DOWN: 0.2,
   IGNITION_HEAT: 1.0,
   /** Heat decays by this rate per second (exponential). */
   HEAT_DECAY: 1.6,
-  /** Crown spotting: chance per second per burning canopy cell = SPOT_RATE × intensity × wind/2.5. */
-  SPOT_RATE: 0.05,
+  /** Crown spotting: chance per second per burning canopy cell = SPOT_RATE × intensity × wind/2.5. 0.05 → 0.09 in M4.9 so spot count holds with fewer crown fires. */
+  SPOT_RATE: 0.09,
   SPOT_MIN: 15,
   SPOT_MAX: 45,
   /** Spot fires land at least this far behind the fox: pressure from behind, never an unpassable wall ahead. */
   SPOT_BEHIND_FOX: 12,
-  /** Backburns (ember-lit fire and anything they ignite) are lower intensity and never spot. */
-  BACKBURN_SPREAD: 0.85,
+  /** Backburns (ember-lit fire and anything they ignite) are lower intensity and never spot. Spread: FIRE_BEHAVIOUR. */
   BACKBURN_INTENSITY: 0.2,
   /** Flames lean downwind: sources upwind of a point radiate more onto it. */
   EXPOSURE_LEAN: 0.35,
 } as const;
 
+/**
+ * Fire-behaviour rules table (M4.9 Track F), read only by the pure `sim/fireBehaviour.ts`. Spread-rate shape:
+ * wind, slope, backing and backburn multipliers on top of the FIRE heat model.
+ */
+export const FIRE_BEHAVIOUR = {
+  WIND: {
+    /**
+     * Head emission multiplier vs |wind|, piecewise linear and flat past the end. Calibrated on the flat-grass probe
+     * (`fireBehaviour.test.ts`, 5 m ignition line) to head ROS ≈ 1.05 (calm), 2.5 (lull 0.75), 3.35 (1), 8.55 (2.5: cruise
+     * 8.5 after the M4.9 owner speed-up), 10 (4), 13.3 (6), 13.85 m/s (≥ 9 = max wind × gust). Sublinear, capped below the fox.
+     */
+    HEAD: [[0, 0.62], [0.75, 0.85], [1, 1.0], [2.5, 2.12], [4, 2.6], [6, 3.25], [9, 3.35]] as readonly (readonly [number, number])[],
+    /** Upwind emission: equal to the head in calm air, sub-threshold once there is wind (backing is the creep). */
+    UPWIND: [[0, 0.62], [0.5, 0.45]] as readonly (readonly [number, number])[],
+  },
+  /** Ceiling on wind × slope emission (≈ 13.85 m/s head ROS). */
+  SPREAD_CAP: 3.35,
+  /**
+   * Hard ceiling on spread rate (m/s), any fuel, wind or slope: a cell can't ignite sooner than 1 m ÷ ROS_CAP after the
+   * fire reached a neighbour (`capArrival`). Must stay < MOVE.MAX_SPEED − 1.5 (asserted across the fuel range).
+   */
+  ROS_CAP: 14,
+  /** slope s = rise/run: exp(K_UP·s) uphill (≈ 2× ROS at 10°), exp(K_DN·s) downhill, clamped to [MIN, MAX]. */
+  SLOPE: { K_UP: 3.0, K_DN: 2.5, MIN: 0.3, MAX: 3 },
+  /**
+   * Backing creep (ground layer): each ignited cell lights its upwind neighbour after 1 m ÷ ROS, ROS =
+   * clamp(ROS_MAX − PER_WIND·|w|, ROS_MIN, ROS_MAX) × moisture damping (1 at MOISTURE_REF, 0 at MOISTURE_EXT).
+   */
+  BACKING: { ROS_MAX: 0.6, PER_WIND: 0.08, ROS_MIN: 0.15, MOISTURE_REF: 0.19, MOISTURE_EXT: 0.45, DAMP_MAX: 1.3 },
+  /** Backburn emission multiplier: ≈ 0.5 × wildfire head ROS at base wind (`ROS_RATIO`, the calibration target). */
+  BACKBURN: { EMIT: 0.57, ROS_RATIO: 0.5 },
+} as const;
+
 export const FOX = {
-  RUN_SPEED: 7.5,
+  /** M4.9 owner change ("it's a fox after all"): cruise 7.5 → 8.5; push stays +2 (held 10.5); dash peak 13.5. */
+  RUN_SPEED: 8.5,
   PUSH: 2,
   WALK_BACK: -3,
-  ACCEL: 10,
-  BRAKE: 16,
+  /** M4.9: 10 → 11.3 with the faster cruise, so 95% of cruise still takes about 0.71 s. */
+  ACCEL: 11.3,
+  /** M4.9: 16 → 12 (about 1.2 g; a stop from the 8.5 cruise in about 0.71 s and 3.0 m, a slight skid of weight). */
+  BRAKE: 12,
   AIR_CONTROL: 0.35,
   UPHILL_SLOW: 0.35,
   MAX_SLOPE: 0.5,
   JUMP_VY: 9,
   GRAVITY: 30,
-  JUMP_HOLD_MAX: 0.25,
+  /** M4.9: 0.25 → 0.15, so a full hold peaks at about 2.0 m (2.47 before; 0.2 measured 2.29). */
+  JUMP_HOLD_MAX: 0.15,
   JUMP_HOLD_GRAVITY: 0.4,
   COYOTE: 0.1,
   JUMP_BUFFER: 0.1,
@@ -133,6 +166,14 @@ export const FOX = {
   HEAT_GAIN: 0.32,
   /** Extra heat per second per unit of column intensity when standing in flames. */
   IN_FIRE_HEAT: 0.45,
+  /**
+   * M4.9 Track F: heat per second for standing (grounded) in a burning column, by the hottest burning kind there, on top
+   * of the intensity terms. Inside even a thin wildfire grass front this is lethal in about 1–1.5 s (stop-and-wait:
+   * 40/40 seeds), so waiting out the front is never a strategy. Running head-on through a full grass front at cruise
+   * costs about 0.96. A fox in the air (any jump, even a tap) takes none; your own low backburn adds none (its
+   * intensity terms still apply, about 0.05/s).
+   */
+  IN_FIRE_BASE: { WILD: 0.4, BACKBURN: 0 },
   HEAT_COOL: 0.12,
   COOL_EXPOSURE: 0.12,
   SOAK_TIME: 3,
@@ -141,6 +182,12 @@ export const FOX = {
   HEAT_WARN: 0.75,
   /** Water surface tolerance for "in the water". */
   WADE_TOLERANCE: 0.15,
+  /** M4.9 wading (physics audit §2.4): target speed, acceleration and jump launch multipliers in a stream. */
+  WATER_SPEED_MULT: 0.45,
+  WATER_ACCEL_MULT: 0.6,
+  WATER_JUMP_MULT: 0.7,
+  /** Deceleration (m/s²) while wading faster than the wading target: the splash that checks a running entry. */
+  WATER_DRAG: 20,
 } as const;
 
 /** Movement tuning that changed in M3 (design spec A.3). `?feel=0` swaps in `MOVE_M2`. */
@@ -177,6 +224,7 @@ export const MOVE: MoveTuning = {
   LAND_HARD: 12,
   LAND_DIP_MAX: 1.5,
   LAND_SLOPE_BOOST: 1,
+  /** Kept at 16 in M4.9 (owner; audit asked 14): guard rail 2 needs max-gust fire ROS < MAX_SPEED − 1.5, and the ROS cap is 14. */
   MAX_SPEED: 16,
 };
 
@@ -230,7 +278,8 @@ export const FOLLOWER = {
   RECRUIT_RADIUS: 3,
   CRUMB_SECONDS: 6,
   DELAY_PER_SLOT: 0.32,
-  MAX_SPEED: 14,
+  /** M4.9: 14 → 16 (= MOVE.MAX_SPEED), scaled with the faster fox so a line can always keep pace with it. */
+  MAX_SPEED: 16,
   SCARE_INTENSITY: 0.55,
   SCARE_EXPOSURE: 0.9,
   SCARE_RADIUS: 4,
@@ -434,8 +483,8 @@ export const FIRE_FX = {
   PLUME_PUFFS: 18,
   PLUME_HEIGHT: 70,
   PLUME_RISE: 5,
-  /** Burnt trees' glowing cracks cool over this many seconds. */
-  CRACK_COOL_S: 14,
+  /** Burnt trees' glowing cracks cool over this many seconds (M4.9 Track P: 14 → 30, audit §3.5: trunks smoulder 15–40 s). */
+  CRACK_COOL_S: 30,
   /** Heat shimmer strength (px at 720 p) and reach ahead of the front (m). */
   SHIMMER_PX: 9,
   SHIMMER_AHEAD: 8,
@@ -758,7 +807,86 @@ export const ART = {
   SPARK_STREAK: { lenMin: 3, lenMax: 5, arcSegJump: 14, arcSegHop: 4, arcWJump: 0.34, arcWHop: 0.16, arcOverlap: 1.35 },
   /** M4.5 T-cr god-ray air mask: warm-ground rejection (sat/L smoothstep edges), horizon feather, source drop, fallback horizon (uv y). */
   RAY_AIR: { satLo: 0.25, satHi: 0.45, lLo: 0.22, lHi: 0.4, feather: 0.06, srcDrop: 0.04, horizonFallback: 0.55 },
+  /** M4.9 Track P (physics audit §8): gait and landing, driven by the actual ground speed (m/s), never by MOVE constants. */
+  MOTION: {
+    /**
+     * Fox gallop. Cadence (Hz) = hz0 + perV·v, soft-capped at hzMax (knee width hzKnee): above the trot→gallop
+     * transition, stride length carries the speed (Heglund 1974, ≈ 3.5 Hz for a 6 kg fox). Duty factor falls
+     * walk → trot → fast gallop over dutyV. `suspension` is the gallop's centre-of-mass lift (fox-local units),
+     * blended in over gallopV; `swingLift` the swing paw's lift (× leg reach); `crouchMax` caps the run crouch
+     * that keeps every stance paw on the ground.
+     */
+    fox: {
+      hz0: 1.1, perV: 0.3, hzMax: 3.8, hzKnee: 0.5,
+      duty: [0.62, 0.32, 0.2] as readonly [number, number, number], dutyV: [0, 4, 12] as readonly [number, number, number],
+      suspension: 0.022, suspensionU: 0.875, trotBob: 0.0125, gallopV: [6, 10] as readonly [number, number], swingLift: 0.3, crouchMax: 0.075,
+      /** Body-bob shape: trot low point (cycle phase) and the gallop's 2nd/1st harmonic weights. */
+      trotLowU: 0.05, galH2: 0.6, galH1: 0.4,
+      /** Body pitch nod and haunch (spine) flex amplitudes (rad) and their cycle phases; trot bob gain per carried animal. */
+      nod: (3 * Math.PI) / 180, nodU: 0.2, flex: (6 * Math.PI) / 180, flexU: 0.82, trotLoadK: 0.2,
+      /** Swing fraction over which a fore leg's elbow flips to fold the carpus back. */
+      kneeFlip: 0.25,
+    },
+    /** Landing squash = base + perImpact·clamp((impact − i0) / range) (audit §8.3), held then eased back (s). */
+    land: { base: 0.06, perImpact: 0.12, i0: 6, range: 10, holdS: 0.09, recoverS: 0.14, loadK: 0.12 },
+    /**
+     * Follower leg-cycle cadence (Hz, one 2π gait phase; hoppers bounce twice per cycle) = hz0 + perV·v ≤ max.
+     * Rabbits hop at 2× this (≈ 4.1 Hz at 7.5 m/s); deer stride ≈ 2.7 Hz. `strideMax` caps the leg swing
+     * scale a jointed follower may take to keep its hooves planted; hoppers ramp to full swing by `hopRampV` m/s.
+     */
+    cadence: {
+      rabbit: { hz0: 1.5, perV: 0.075, max: 2.6 },
+      deer: { hz0: 1.6, perV: 0.15, max: 3.4 },
+      owlet: { hz0: 1, perV: 0.17, max: 3 },
+    },
+    strideMax: 2.4,
+    hopRampV: 2.5,
+    /**
+     * Gate P1-2 (stream bank exit): within `margin` m of the water the fox's slope/air body pitch is clamped to
+     * ±pitchMax rad (23°), eased in and out over easeS s, so climbing a bank reads as stepping out, not sitting up.
+     */
+    wade: { pitchMax: 0.4, margin: 1, easeS: 0.15 },
+    /**
+     * Owner bug (M4.9): an airborne pose instead of the gait clock. `jump` phase 0 take-off … 0.5 apex … 1 landing is
+     * read from the vertical speed (0.5 − 0.5·vy / vRef); the gait phase holds in the air and the pose blends in/out
+     * over blendS. Animals count as airborne `airH` m above the ground. Keys are [take-off, apex, landing] angles
+     * (rad, bone-local, + swings forward / nose up); `legs` only where the rig has jointed legs. Landing: the body
+     * dips landDip × its height (and squashes, if it squashes) by the impact speed, over MOTION.land's hold/recover.
+     */
+    air: {
+      blendS: 0.1, airH: 0.12, vRef: 6, jumpTau: 0.04, earBack: -0.35, landDip: 0.06,
+      fox: {
+        pitch: [0, 0, 0] as Key3,
+        legs: { foreUp: [0.75, 0.6, 0.62] as Key3, foreLo: [-1.5, -1.7, -0.15] as Key3, hindUp: [-1, -0.85, -0.12] as Key3, hindLo: [0.2, 0.32, 0.95] as Key3 },
+      },
+      deer: {
+        pitch: [0.18, 0, -0.14] as Key3,
+        legs: { foreUp: [0.9, 0.75, 0.75] as Key3, foreLo: [-1.9, -2.3, 0.05] as Key3, hindUp: [-0.8, -1, 0.4] as Key3, hindLo: [0.15, 0.08, 0.7] as Key3 },
+      },
+      rabbit: { pitch: [0.3, 0.05, -0.25] as Key3 },
+      owlet: { pitch: [0.15, 0, -0.1] as Key3 },
+    },
+  },
+  /**
+   * M4.9 Track P (audit §7): the smoke column as advected parcels. Each puff integrates a wind history (histStep s ×
+   * histN slots, longer than the longest puff life), low-passed with `tau` s, at a drift speed of
+   * (calm + k·wMax·tanh(w / wMax))·max(floor, (h / hRef)^shearExp): buoyant and upright near the source, bending with
+   * height, lagging gusts aloft. `steps` integration samples per puff. Short-lived puffs (crowns, wisps) bend as
+   * age^bendExp instead.
+   */
+  PLUME: {
+    histStep: 0.25, histN: 96, tau: 1.5, calm: 0.6, k: 1.7, wMax: 5, hRef: 30, shearExp: 0.3, floor: 0.25, steps: 10, bendExp: 1.6,
+    /** Column puff life (s) ± variance, its decelerating rise rate, the trunk's rise speed (m/s) and the wisp lean per unit wind. */
+    life: 16, lifeVar: 6, riseK: 2.4, trunkRise: 20, wispLean: 2.4,
+  },
+  /** M4.9 Track P: sparks and embers relax toward the wind (×k) at `rate` (1/s), the way light embers are carried; ground dust toward the slower near-ground wind (×dustK). */
+  EMBER_DRIFT: { k: 0.9, rate: 1.6, dustK: 0.35, dustRate: 3 },
+  /** M4.9 Track P (audit §3.5): afterglow. Burnt crowns smoulder for `crownS` s (glow `crownK`, eased out); trunk cracks cool over FIRE_FX.CRACK_COOL_S. */
+  AFTERGLOW: { crownS: 10, crownK: 0.8 },
 } as const;
+
+/** Airborne-pose keyframes [take-off, apex, landing]. */
+type Key3 = readonly [number, number, number];
 
 /** Per-tier budgets for the 3D renderer (design spec §9). */
 export const QUALITY = {
@@ -973,11 +1101,12 @@ export const SMOKE = {
 
 /** M4 (T1): per-species tuning. Rules live in `sim/species.ts`; this is only numbers. */
 export const SPECIES = {
-  rabbit: { SCORE_WEIGHT: 1, SCARE_TIME: FOLLOWER.SCARE_TIME, SCARE_INTENSITY: FOLLOWER.SCARE_INTENSITY, MAX: FOLLOWER.MAX_LINE },
-  /** A1: sturdy (scare time ×2.5, intensity 0.8), tramples brush, max 2 in the line. */
-  deer: { SCORE_WEIGHT: 2, SCARE_TIME: FOLLOWER.SCARE_TIME * 2.5, SCARE_INTENSITY: 0.8, MAX: 2, TRAMPLE_SHRUB: 0.35 },
-  /** A3: carried (max 2), each ~12% slower run and ~6% weaker jump. */
-  owlet: { SCORE_WEIGHT: 2.5, SCARE_TIME: FOLLOWER.SCARE_TIME, SCARE_INTENSITY: FOLLOWER.SCARE_INTENSITY, MAX: 2, LOAD_SPEED: 0.12, LOAD_JUMP: 0.06 },
+  /** WATER_SPEED (M4.9): follower speed multiplier while wading; rabbits avoid swimming. */
+  rabbit: { SCORE_WEIGHT: 1, SCARE_TIME: FOLLOWER.SCARE_TIME, SCARE_INTENSITY: FOLLOWER.SCARE_INTENSITY, MAX: FOLLOWER.MAX_LINE, WATER_SPEED: 0.4 },
+  /** A1: sturdy (scare time ×2.5, intensity 0.8), tramples brush, max 2 in the line. Long legs: wades best. */
+  deer: { SCORE_WEIGHT: 2, SCARE_TIME: FOLLOWER.SCARE_TIME * 2.5, SCARE_INTENSITY: 0.8, MAX: 2, TRAMPLE_SHRUB: 0.35, WATER_SPEED: 0.55 },
+  /** A3: carried (max 2), each ~7% slower run (M4.9: was 12%) and ~6% weaker jump. Walks like a rabbit once set down. */
+  owlet: { SCORE_WEIGHT: 2.5, SCARE_TIME: FOLLOWER.SCARE_TIME, SCARE_INTENSITY: FOLLOWER.SCARE_INTENSITY, MAX: 2, LOAD_SPEED: 0.07, LOAD_JUMP: 0.06, WATER_SPEED: 0.4 },
 } as const;
 
 /** M4 (T1): deer spawn list (terrain, separate RNG stream so existing seeds keep their layout). */

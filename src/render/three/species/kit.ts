@@ -198,29 +198,3 @@ export function eye(x: number, y: number, z: number, side: 1 | -1, len: number, 
   disc(Math.max(0.006, Math.min(0.008, len * 0.15)), 1, 1, 0.003, new Color(GLINT), 6, r * 0.3, h * 0.22);
   return out;
 }
-
-/** Result of `plantedLeg`: hip angle (rad, + swings the paw forward) and swing lift 0..1. */
-export interface LegSwing {
-  a: number;
-  lift: number;
-}
-
-/**
- * Spec §3.4 "no foot slide": the hip angle of a straight leg of length `reach` at cycle phase `u` (0..1, footfall
- * at 0). In stance (u < duty) the paw's offset from the hip falls linearly by `travel` (the distance the body
- * moves during stance, local units), so the paw holds still on the ground; in the swing it eases forward again.
- */
-export function plantedLeg(u: number, duty: number, travel: number, reach: number, out: LegSwing): LegSwing {
-  const k = u - Math.floor(u);
-  let x: number;
-  if (k < duty) {
-    x = travel * (0.5 - k / duty);
-    out.lift = 0;
-  } else {
-    const s = (k - duty) / (1 - duty);
-    x = travel * (smooth(0, 1, s) - 0.5);
-    out.lift = Math.sin(Math.PI * s);
-  }
-  out.a = Math.asin(Math.max(-0.9, Math.min(0.9, x / reach)));
-  return out;
-}

@@ -1,5 +1,5 @@
 import { FOLLOWER, SPECIES as TUNE } from '../config';
-import { canJoin, foxLoad, scoreWeight, SPECIES, type Herd, type Species } from './species';
+import { canJoin, foxLoad, scoreWeight, SPECIES, waterSpeedMult, type Herd, type Species } from './species';
 
 function herd(line: Species[], carried: Species[] = []): Herd {
   const rabbits = [...line, ...carried].map((kind, i) => ({ id: i + 1, kind }));
@@ -38,13 +38,20 @@ describe('species rules', () => {
     expect(canJoin(herd([], ['owlet', 'owlet']), 'owlet')).toBe('speciesFull');
   });
 
-  it('slows the fox ~12% and weakens the jump ~6% per carried owlet (A3)', () => {
+  it('slows the fox ~7% and weakens the jump ~6% per carried owlet (A3, M4.9)', () => {
     expect(foxLoad(herd(['rabbit', 'deer']))).toEqual({ speed: 1, jump: 1 });
     const one = foxLoad(herd([], ['owlet']));
     expect(one.speed).toBeCloseTo(1 - TUNE.owlet.LOAD_SPEED);
     expect(one.jump).toBeCloseTo(1 - TUNE.owlet.LOAD_JUMP);
     const two = foxLoad(herd([], ['owlet', 'owlet']));
-    expect(two.speed).toBeCloseTo(0.76);
+    expect(two.speed).toBeCloseTo(0.86);
     expect(two.jump).toBeCloseTo(0.88);
+  });
+
+  it('slows wading animals by species: deer wade best, rabbits least; dry ground is unaffected (M4.9)', () => {
+    expect(waterSpeedMult('deer', true)).toBe(0.55);
+    expect(waterSpeedMult('rabbit', true)).toBe(0.4);
+    expect(waterSpeedMult('deer', true)).toBeGreaterThan(waterSpeedMult('rabbit', true));
+    for (const kind of ['rabbit', 'deer', 'owlet'] as const) expect(waterSpeedMult(kind, false)).toBe(1);
   });
 });

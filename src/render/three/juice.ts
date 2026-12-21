@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import type { Surface } from '../../game/feel';
+import { ART } from '../../config';
 import { FIXED } from '../shared/palette';
 import { Batch } from './batch';
 import type { Frame } from './frame';
@@ -50,6 +51,8 @@ export class JuiceView {
   private readonly a0 = new Float32Array(CAP);
   private readonly grav = new Float32Array(CAP);
   private readonly gain = new Float32Array(CAP);
+  /** M4.9: 1 = carried by the wind (ember sparks, dust), 0 = ballistic (streaks, droplets, motes). */
+  private readonly drift = new Uint8Array(CAP);
   private live = 0;
   private next = 0;
   private seed = 1;
@@ -90,7 +93,7 @@ export class JuiceView {
     return (this.seed & 0xffff) / 0xffff;
   }
 
-  private emit(k: number, x: number, y: number, z: number, vx: number, vy: number, life: number, s0: number, s1: number, c: Color, a: number, grav = 0, stretch = 1, gain = 1): void {
+  private emit(k: number, x: number, y: number, z: number, vx: number, vy: number, life: number, s0: number, s1: number, c: Color, a: number, grav = 0, stretch = 1, gain = 1): number {
     let i = -1;
     for (let n = 0; n < CAP; n++) {
       const j = (this.next + n) % CAP;
@@ -118,6 +121,8 @@ export class JuiceView {
     this.grav[i] = grav;
     this.stretch[i] = stretch;
     this.gain[i] = gain;
+    this.drift[i] = k === PUFF ? 1 : 0;
+    return i;
   }
 
   /** Landing dust (grass), ash puffs (burnt ground) or droplets (water); i = intensity 0..1. */
@@ -166,7 +171,7 @@ export class JuiceView {
     const n = this.reducedMotion ? 3 : 7;
     for (let k = 0; k < n; k++) {
       const ang = (k / n) * Math.PI * 2 + this.rand();
-      this.emit(GLOW, x, y, 0.62, Math.cos(ang) * 3, Math.sin(ang) * 3 + 1.5, 0.5, 0.1, 0.04, C_EMBER, 0.9, -4, 1, 2.4);
+      this.drift[this.emit(GLOW, x, y, 0.62, Math.cos(ang) * 3, Math.sin(ang) * 3 + 1.5, 0.5, 0.1, 0.04, C_EMBER, 0.9, -4, 1, 2.4)] = 1;
     }
   }
 
@@ -216,6 +221,7 @@ export class JuiceView {
         this.emit(PUFF, x, this.gutterY + 0.8 + this.rand(), -1 + 1.6 * this.rand(), 0.4 * f.wind, 1.2 + 0.8 * this.rand(), 3.2, 1.2, 4.2, C_PALE, 0.42 * left + 0.12, 0.15);
       }
     }
+    const ED = ART.EMBER_DRIFT;
     const gl = this.glows;
     const pf = this.puffs;
     const rg = this.rings;
@@ -236,9 +242,13 @@ export class JuiceView {
       live++;
       const u = a / L;
       this.vy[i] = (this.vy[i] ?? 0) + (this.grav[i] ?? 0) * dt;
-      // Dust drags to a stop; streaks and motes glide.
+      // M4.9: dust and ember sparks drag toward the wind (dust harder); streaks, droplets and motes glide.
       const k = this.kind[i] ?? 0;
-      if (k === PUFF) this.vx[i] = (this.vx[i] ?? 0) * Math.exp(-dt * 3);
+      if (this.drift[i] === 1) {
+        const vx0 = this.vx[i] ?? 0;
+        const dust = k === PUFF;
+        this.vx[i] = vx0 + (f.wind * (dust ? ED.dustK : ED.k) - vx0) * (1 - Math.exp(-dt * (dust ? ED.dustRate : ED.rate)));
+      }
       const x = (this.px[i] ?? 0) + (this.vx[i] ?? 0) * dt;
       const y = (this.py[i] ?? 0) + (this.vy[i] ?? 0) * dt;
       this.px[i] = x;

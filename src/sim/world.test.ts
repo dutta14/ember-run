@@ -69,6 +69,24 @@ describe('World', () => {
     expect(caught).toBeGreaterThanOrEqual(4);
   });
 
+  it('kills a fox that stops in the open and waits for the wildfire to pass, in at least 39 of 40 seeds', () => {
+    const open = (w: World, x: number): boolean => {
+      for (let c = Math.floor(x) - 2; c <= Math.floor(x) + 8; c++) if (w.terrain.refugeSurface(c) || w.terrain.isWater(c)) return false;
+      return true;
+    };
+    let died = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = new World({ seed });
+      let stopAt = -1;
+      while (!w.over && (stopAt < 0 ? w.time < 60 : w.time - stopAt < 40)) {
+        if (stopAt < 0 && w.fox.x >= 100 && open(w, w.fox.x)) stopAt = w.time;
+        w.step(stopAt >= 0 ? press({ left: w.fox.vx > 0 }) : NO_INPUT);
+      }
+      if (w.over) died++;
+    }
+    expect(died).toBeGreaterThanOrEqual(39);
+  }, 60_000);
+
   it('lets a hands-off fox reach the first stream, but heat ends the run before 1500 m', () => {
     let reached = 0;
     let ended = 0;

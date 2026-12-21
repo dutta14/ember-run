@@ -5,7 +5,7 @@ import { SPECIES, SPECIES_ORDER, mapSpecies, type Species } from '../../sim/spec
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import { refugeDanger } from '../../sim/refuges';
 import { FIXED } from '../shared/palette';
-import { gaitHz, nearness3d, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
+import { nearness3d, springStep, tailDroop, type FoxPose, type SpringState } from '../shared/view3d';
 import { Batch } from './batch';
 import { h01, type Frame } from './frame';
 import { ActorFx, MAX_FX } from './actorsFx';
@@ -17,12 +17,16 @@ import type { ActorUniforms, FogUniforms } from './materials';
 import { airborneShadow, applyMood, createActorLook, DEFAULT_LOOK_SPEC, type ActorLook } from './look';
 import { viewOf } from './refugeKinds';
 import { floorOffset, floorY, meander } from './terrain';
-import { ART, FOLLOWER, OWLET, TERRAIN } from '../../config';
-import { DEG, lin, plantedLeg, type LegSwing } from './species/kit';
-import { buildFoxRig, fox, FOX_BONE, FOX_FOOTFALL, FOX_HOCK, FOX_REACH, FOX_TAIL_N, type FoxRig } from './species/fox';
+import { ART, FOLLOWER, OWLET, SIM, TERRAIN } from '../../config';
+import { DEG, lin } from './species/kit';
+import { airKey, followerHz, followerStride, foxGait, foxGaitHz, foxLegTarget, landDrop, landEnvelope, landSquash, ramp01, stepAir, wadePitch, type AirState, type GaitFrame, type LegAngles, type PawPath } from './species/gait';
+import { buildFoxRig, fox, FOX_BONE, FOX_LEGS, FOX_TAIL_N, type FoxRig } from './species/fox';
 import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, lookYaw, restPose, RIDE_SEATS, RIDE_STEADY, SpeciesInstances, swoopPose, type CallPose, type LimbPose } from './species';
 
 const MAX_RABBITS = 48;
+/** M4.9 airborne pose tuning, and the hardest landing's squash (normalises the follower touchdown dip). */
+const AIR = ART.MOTION.air;
+const LAND_MAX = ART.MOTION.land.base + ART.MOTION.land.perImpact;
 /** Smoothing of the rabbits' fire nearness (s), like RENDER.NEARNESS_TAU, so the halo never pops. */
 const RABBIT_NEAR_TAU = 0.5;
 const HOP_IN_S = 0.45;
@@ -44,7 +48,7 @@ const C = {
 const FOX_LOOK = fox.look ?? DEFAULT_LOOK_SPEC;
 
 /** Per-rabbit render memory (hop phase, last drawn position, hop-in start). */
-interface RabbitMem {
+interface RabbitMem extends AirState {
   phase: number;
   lastX: number;
   lastY: number;
@@ -102,7 +106,8 @@ export class ActorsView {
   private readonly foxRig: FoxRig;
   private readonly tailSprings: SpringState[] = [];
   private readonly earSprings: SpringState[] = [{ value: 0, vel: 0 }, { value: 0, vel: 0 }];
-  private readonly leg: LegSwing = { a: 0, lift: 0 };
+  private readonly paw: PawPath = { x: 0, lift: 0, swing: 0, stance: true };
+  private readonly legA: LegAngles = { a: 0, k: 0 };
   private readonly snout = new Object3D();
   private foxStillT = 0;
   private lastVx = 0;
@@ -134,6 +139,10 @@ export class ActorsView {
   private rabbitNRaw = 0;
   private gait = 0;
   private foxRun = 0;
+  /** M4.9 airborne blend 0..1 (linear ramp; eased on use) and smoothed jump phase. */
+  private wadeK = 0;
+  private readonly foxAir: AirState = { air: 0, jump: 0.5, airVy: 0, landT: 9 };
+  private readonly gaitFrame: GaitFrame = { moving: false, u: 0, duty: 0, travel: 0, bob: 0, crouch: 0, hipH: 0, gaitPitch: 0, pitch: 0, flex: 0, calm: 1, air: 0, jump: 0.5 };
   private yawK = 0;
   private wasGrounded = true;
   private squashT = 9;
@@ -300,13 +309,15 @@ export class ActorsView {
     this.foxRun = Math.min(1, speed / 4);
     // M4 design spec §2: a heavier gait per carried animal (k ≤ 2), mirroring the sim's speed and jump loss.
     const load = Math.min(RIDE_SEATS.length, f.world.followers.carried.length);
-    this.gait += (dt * 2 * Math.PI * gaitHz(p.vx)) / (1 + 0.08 * load);
+    // M4.9: cadence from the actual ground speed, capped so the stride lengthens at a gallop (no foot slide).
+    const hz = foxGaitHz(p.vx) / (1 + 0.08 * load);
+    // Owner bug (M4.9): the gait clock holds in the air, so the stride resumes cleanly on landing.
+    if (p.grounded) this.gait += dt * 2 * Math.PI * hz;
+    const foxAirK = stepAir(this.foxAir, !p.grounded, p.vy, dt);
     const ph = this.gait;
 
     // Facing: a real 3D turn through the camera side (160 ms).
-    const want = p.facing < 0 ? 1 : 0;
-    const step = dt / 0.16;
-    this.yawK = want > this.yawK ? Math.min(want, this.yawK + step) : Math.max(want, this.yawK - step);
+    this.yawK = ramp01(this.yawK, p.facing < 0, dt / 0.16);
     const yk = 0.5 - 0.5 * Math.cos(this.yawK * Math.PI);
     root.rotation.set(0, -Math.PI * yk, 0);
     root.position.set(p.x, p.y, FOX_Z);
@@ -318,10 +329,8 @@ export class ActorsView {
     this.wasGrounded = p.grounded;
     this.squashT += dt;
     this.stretchT += dt;
-    let sy = 1;
-    const squash = 0.15 * (1 + 0.12 * load);
-    if (this.squashT < 0.09) sy = 1 - squash;
-    else if (this.squashT < 0.23) sy = 1 - squash + squash * ((this.squashT - 0.09) / 0.14);
+    // M4.9 (audit §8.3): the landing squash scales with the touchdown's impact speed (held, then eased back).
+    let sy = 1 - landSquash(p.landImpact, load) * calm * landEnvelope(this.squashT);
     if (this.stretchT < 0.12) sy = 1 + 0.12 * (1 - this.stretchT / 0.12);
     let sx = 1 / Math.sqrt(sy);
     if (p.dashing) {
@@ -333,60 +342,43 @@ export class ActorsView {
     let pitch: number;
     if (p.grounded) pitch = Math.atan(p.slope * facingSign) * 0.8;
     else pitch = Math.max(-20 * DEG, Math.min(20 * DEG, Math.atan2(p.vy, Math.max(0.5, speed)) * 0.4));
+    // Gate P1-2: at a stream bank the slope-follow pitch is clamped (eased), so the exit reads as a step, not a sit-up.
+    this.wadeK = ramp01(this.wadeK, this.water.nearStream(p.x, ART.MOTION.wade.margin), dt / ART.MOTION.wade.easeS);
+    pitch = wadePitch(pitch, this.wadeK);
     // ── M4.5 A2 (spec §3.4, §5.1): rotary gallop with spine flex, planted paws, head stabilisation, spring ears/tail ──
-    const hz = gaitHz(p.vx) / (1 + 0.08 * load);
-    const u = ph / (2 * Math.PI);
-    const run = this.foxRun;
-    let bob = 0;
-    let gaitPitch = 0;
-    let flex = 0;
-    if (p.grounded && moving) {
-      // Low point at the hind push (u ≈ 0.05); gathered (spine arched) in the suspension at 0.70–0.95.
-      bob = 0.0125 * (1 + 0.2 * load) * (1 - Math.cos(2 * Math.PI * (u - 0.05))) * calm;
-      gaitPitch = 3 * DEG * Math.sin(2 * Math.PI * (u - 0.2)) * calm;
-      flex = 6 * DEG * run * Math.cos(2 * Math.PI * (u - 0.82)) * calm;
-      this.foxStillT = 0;
-    } else if (p.grounded) {
+    const G = this.gaitFrame;
+    G.moving = moving;
+    G.calm = calm;
+    foxGait(G, FOX_LEGS, speed, S, hz, ph / (2 * Math.PI), load, p.grounded, this.foxRun);
+    if (p.grounded && !moving) {
       // Breathing: a 0.6% chest scale at 0.3 Hz.
       sy *= 1 + 0.006 * Math.sin(this.time * 2 * Math.PI * 0.3) * calm;
       this.foxStillT += dt;
     } else this.foxStillT = 0;
-    pitch += gaitPitch;
-    B.position.set(0, bob, 0);
+    pitch += G.gaitPitch;
+    B.position.set(0, G.hipH, 0);
     B.rotation.set(0, 0, pitch);
     B.scale.set(sx, sy, 1 / Math.sqrt(Math.max(0.5, sx * sy)));
     const hind = this.bone(FOX_BONE.hind);
-    hind.rotation.set(0, 0, flex);
+    hind.rotation.set(0, 0, G.flex);
     // Head stabilisation: counter 70% of the gait pitch and spine flex and most of the bob, so the eyes travel level.
     // Idle look-back toward the fire every ~6 s once still for 1.5 s (yaw 35° over 400 ms, hold 600, back 500).
     const head = this.bone(FOX_BONE.head);
     const lookT = this.foxStillT > 1.5 && !f.flags.reducedMotion ? (this.foxStillT - 1.5) % 6 : 9;
     const look = lookT < 0.4 ? smooth01(lookT / 0.4) : lookT < 1 ? 1 : lookT < 1.5 ? 1 - smooth01((lookT - 1) / 0.5) : 0;
-    head.rotation.set(0, -35 * DEG * look, -(pitch - gaitPitch) * 0.6 - gaitPitch * 0.7 - flex * 0.3 - 3 * DEG * load);
-    head.position.y = 0.13 - bob * 0.6;
+    head.rotation.set(0, -35 * DEG * look, -(pitch - G.gaitPitch) * 0.6 - G.gaitPitch * 0.7 - G.flex * 0.3 - 3 * DEG * load);
+    head.position.y = 0.13 - G.bob * 0.6;
 
-    // Legs: planted paws in stance (no slide), swing with a carpal / hock flex; airborne reach and tuck.
-    const duty = 0.62 - 0.36 * run;
-    const travel = moving ? (speed / S) * (duty / hz) : 0;
-    const L = this.leg;
+    // Legs: two-bone IK onto planted paws in stance (no slide, no float), a lifted swing; airborne reach and tuck.
+    G.pitch = pitch;
+    G.air = foxAirK;
+    G.jump = this.foxAir.jump;
     for (let i = 0; i < 4; i++) {
-      const up = this.bone(FOX_BONE.leg + i);
-      const lo = this.bone(FOX_BONE.shin + i);
-      const fore = i < 2;
-      const rest = fore ? 0 : FOX_HOCK.up;
-      const restLo = fore ? 0 : FOX_HOCK.lo;
-      if (!p.grounded) {
-        up.rotation.z = fore ? 40 * DEG : rest - 30 * DEG;
-        lo.rotation.z = fore ? -35 * DEG : restLo + 20 * DEG;
-      } else if (moving) {
-        plantedLeg(u - (FOX_FOOTFALL[i] ?? 0), duty, travel, fore ? FOX_REACH.fore : FOX_REACH.hind, L);
-        // The frame rotates with the body pitch (and the haunch with the flex); undo it so the paw holds still.
-        up.rotation.z = rest + L.a - pitch - (fore ? 0 : flex) + (fore ? 0 : 0.25) * L.lift * calm;
-        lo.rotation.z = restLo + (fore ? -1.1 : 0.7) * L.lift * calm;
-      } else {
-        up.rotation.z = rest - pitch;
-        lo.rotation.z = restLo;
-      }
+      const leg = FOX_LEGS[i];
+      if (!leg) continue;
+      foxLegTarget(leg, G, this.paw, this.legA);
+      this.bone(FOX_BONE.leg + i).rotation.z = this.legA.a;
+      this.bone(FOX_BONE.shin + i).rotation.z = this.legA.k;
     }
 
     // Tail: a 10-bone critically damped chain (spring tip lags the root); level and streaming at a run, tip
@@ -398,7 +390,7 @@ export class ActorsView {
     const brake = Math.max(0, Math.min(1, (-ax * facingSign) / 25));
     for (let i = 0; i < FOX_TAIL_N; i++) {
       const k = 260 - 16 * i;
-      let target = droop * (i < 3 ? 1 : 0.4) + (i === 0 ? 10 * DEG : 0) + (i >= FOX_TAIL_N - 3 ? 2.7 * DEG * run : 0);
+      let target = droop * (i < 3 ? 1 : 0.4) + (i === 0 ? 10 * DEG : 0) + (i >= FOX_TAIL_N - 3 ? 2.7 * DEG * this.foxRun : 0);
       if (moving && p.grounded) target += 4 * DEG * Math.sin(ph - 0.55 * i) * calm;
       else if (!moving) target += 8 * DEG * Math.sin(this.time * 2 * Math.PI * 0.3 - i * 0.45) * (i === 0 ? 1 : 0.35) * calm;
       if (i < 3) target += 5 * DEG * brake - Math.max(-0.12, Math.min(0.12, p.vy * 0.03));
@@ -412,7 +404,7 @@ export class ActorsView {
       const back = f.n > 0.6 ? -25 * DEG * Math.min(1, (f.n - 0.6) / 0.2) : 0;
       const period = 3 + 4 * h01(j, Math.floor(this.time / 7) + 11);
       const flick = !moving && (this.time + j * 1.7) % period < 0.14 ? -0.35 : 0;
-      const target = back + flick - 6 * DEG * Math.max(-1, Math.min(1, bob * 60)) * calm;
+      const target = back + flick - 6 * DEG * Math.max(-1, Math.min(1, G.bob * 60)) * calm;
       const s = this.earSprings[j] as SpringState;
       const val = reduced ? (s.value = target) : springStep(s, target, 300, 0.6, dt);
       this.bone(j === 0 ? FOX_BONE.earN : FOX_BONE.earF).rotation.set((j === 0 ? 1 : -1) * 0.12, 0, val);
@@ -466,7 +458,7 @@ export class ActorsView {
   private memFor(id: number, x: number, y: number): RabbitMem {
     let m = this.mem.get(id);
     if (!m) {
-      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true };
+      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9 };
       this.mem.set(id, m);
     }
     return m;
@@ -510,6 +502,8 @@ export class ActorsView {
       let headPitch = 0;
       let headYaw = 0;
       let beak = 0;
+      let airK = 0;
+      let jumpK = 0.5;
       const st = r.state;
       if (st === 'carried') {
         this.drawRider(f, r, rider++);
@@ -624,15 +618,30 @@ export class ActorsView {
         }
       } else if (st === 'following' || st === 'committed') {
         const movingR = Math.abs(r.vx) > 0.2;
-        if (movingR || Math.abs(Math.sin(m.phase)) > 0.08) m.phase += dt * 2 * Math.PI * (2 + Math.abs(r.vx) / 3) * 0.5;
+        // M4.9 owner bug: off the ground (a breadcrumb jump) the gait clock holds and an airborne pose takes over.
+        const vy = (r.y - r.prevY) / SIM.DT;
+        const airborne = y - t.heightAt(x) > AIR.airH;
+        const air = stepAir(m, airborne, vy, dt);
+        // M4.9: cadence and stride from the actual ground speed (a wading 0.45× follower slows its legs, not slides).
+        const hz = followerHz(b.cadence, r.vx);
+        if (!airborne && (movingR || Math.abs(Math.sin(m.phase)) > 0.08)) m.phase += dt * 2 * Math.PI * hz;
         const s = Math.abs(Math.sin(m.phase));
-        hop = b.hop * Sa * s * calm;
-        stride = movingR ? Math.min(1, Math.abs(r.vx) / 2.5) * calm : 0;
+        hop = b.hop * Sa * s * calm * (1 - air);
+        stride = movingR ? followerStride(r.vx, hz, b.strideM, Sa) * calm : 0;
         // M4.5 A7 half-bound (spec §5.2): a 6% squash at the plant, nose-up on the push and nose-down into the
         // landing (sin 2φ is + while rising), ears trailing on the arc.
         sq = f.flags.reducedMotion ? 1 : s < 0.15 ? 0.94 : 1 + 0.06 * s;
         if (b.squash) lean = 12 * DEG * Math.sin(2 * m.phase) * stride * calm;
         ear = -10 * DEG * s * stride;
+        lean += (airKey(b.air.pitch, m.jump) * calm - lean) * air;
+        ear += (AIR.earBack - ear) * air;
+        sq += (1 - sq) * air;
+        // Touchdown: dip (and squash, if the body squashes) by the impact speed.
+        const drop = landDrop(m, calm);
+        sq *= 1 - drop;
+        y -= AIR.landDip * b.top * Sa * (drop / LAND_MAX);
+        airK = air;
+        jumpK = m.jump;
         if (r.vx < -0.3) yaw = Math.PI;
         const lanes = b.lanes;
         z = lanes[lane[r.kind]++ % lanes.length] ?? 0;
@@ -684,6 +693,8 @@ export class ActorsView {
       lp.ear = ear;
       lp.phase = m.phase;
       lp.stride = stride;
+      lp.air = airK;
+      lp.jump = jumpK;
       lp.fold = fold;
       lp.t = f.time + r.id * 1.37;
       lp.headPitch = headPitch;

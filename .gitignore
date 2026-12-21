@@ -9,3 +9,6 @@ smoke-screens
 
 # Milestone screenshots are local review artifacts only — never committed
 docs/milestones/*/screens/
+
+# Seed-check shard output (local only)
+scripts/out/

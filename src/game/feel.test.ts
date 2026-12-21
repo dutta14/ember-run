@@ -173,6 +173,13 @@ describe('feel cues', () => {
 });
 
 describe('firebreak watch', () => {
+  /**
+   * M4.9 backing creep: a backburn widens upwind (about 0.4 m/s at wind 2.5) until the wildfire meets it, so the
+   * held edge (x0) sits upwind of the ignition column: 80 → 77 after the 4 s lead, 300 → 296 for the late second break.
+   */
+  const HELD_80 = 77;
+  const HELD_300 = 296;
+
   interface Scene {
     t: Terrain;
     f: FireGrid;
@@ -221,12 +228,22 @@ describe('firebreak watch', () => {
     expect(ofType(s.cues, 'firebreak')).toHaveLength(0);
   });
 
+  it('waits for the backburned strip to burn out before marking the firebreak, though it is already wide and alight', () => {
+    const s = scene({ backburnAt: 80 });
+    play(s, 1, 99);
+    let alight = 0;
+    for (let c = 70; c < 100; c++) if (s.f.isBurning(c)) alight++;
+    expect(alight).toBeGreaterThanOrEqual(FEEL.GAP_MIN);
+    expect(ofType(s.cues, 'firebreak')).toHaveLength(0);
+    expect(firebreakAt(s.f, s.t, 80.5)).toBeNull();
+  });
+
   it('reports the wildfire stopped at the firebreak once, after it has held still', () => {
     const s = scene({ backburnAt: 80 });
     play(s, 30);
     const stops = ofType(s.cues, 'fireStopped');
     expect(stops).toHaveLength(1);
-    expect(stops[0]).toMatchObject({ x0: 80, firebreak: true, first: true, saved: false });
+    expect(stops[0]).toMatchObject({ x0: HELD_80, firebreak: true, first: true, saved: false });
   });
 
   it('says rabbits were saved when the refuge behind the firebreak has banked', () => {
@@ -279,8 +296,8 @@ describe('firebreak watch', () => {
     secondFirebreak(s);
     const stops = ofType(s.cues, 'fireStopped').filter((c) => c.firebreak);
     expect(stops.map((c) => [c.x0, c.first])).toEqual([
-      [80, true],
-      [300, false],
+      [HELD_80, true],
+      [HELD_300, false],
     ]);
   });
 
@@ -294,11 +311,11 @@ describe('firebreak watch', () => {
       return s.watch.held;
     });
     expect(s.watch.held).toBe(true);
-    expect(s.watch.heldX).toBe(80);
+    expect(s.watch.heldX).toBe(HELD_80);
     expect(firstStopAt).toBeGreaterThan(0);
     more(s, 10);
     expect(frontStalledAtGap(s.f, s.t)).toBeNull();
-    expect(s.watch.heldX).toBe(80);
+    expect(s.watch.heldX).toBe(HELD_80);
     more(s, 0.1, 200);
     expect(frontStalledAtGap(s.f, s.t)).toBeNull();
     expect(s.watch.held).toBe(false);
@@ -322,7 +339,7 @@ describe('firebreak watch', () => {
     s.watch.spots(s.world);
     secondFirebreak(s);
     expect(ofType(s.cues, 'sparksJumped')[0]?.first).toBe(true);
-    expect(ofType(s.cues, 'fireStopped').find((c) => c.firebreak)).toMatchObject({ x0: 300, first: true });
+    expect(ofType(s.cues, 'fireStopped').find((c) => c.firebreak)).toMatchObject({ x0: HELD_300, first: true });
   });
 
   it('starts the once-per-run flags over after reset', () => {

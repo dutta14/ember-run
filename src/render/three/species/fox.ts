@@ -1,5 +1,6 @@
 import { Bone, BufferAttribute, Color, ConeGeometry, Euler, IcosahedronGeometry, Matrix4, OctahedronGeometry, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { ART } from '../../../config';
+import { legRestX, type GaitLeg } from './gait';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned, withOutlineNormals } from '../geometry';
 import { DEG, eye, lin, loft, part, smooth, type LoftPainter, type Ring } from './kit';
@@ -355,6 +356,31 @@ export const FOX_REACH = {
   })(),
 } as const;
 
+/**
+ * M4.9 two-bone leg chains for the IK gait (species/gait.ts legIK): upper and lower bone (paw sole included, local
+ * units) and the paw's rest offset ahead of the hip.
+ */
+export const FOX_LIMB = {
+  fore: { l1: FOX_LEG.foreUp, l2: FOX_LEG.foreLo + 0.02, x0: 0 },
+  hind: { l1: FOX_LEG.hindUp, l2: FOX_LEG.hindLo + 0.02, x0: legRestX(FOX_LEG.hindUp, FOX_LEG.hindLo + 0.02, FOX_HOCK.up, FOX_HOCK.lo) },
+} as const;
+
+/** M4.9: the fox's four IK legs (LF, RF, LH, RH) for gait.ts `foxLegTarget`/`gaitCrouch`. */
+export const FOX_LEGS: readonly GaitLeg[] = [0, 1, 2, 3].map((i) => {
+  const fore = i < 2;
+  const air = ART.MOTION.air.fox.legs;
+  return {
+    fore,
+    ...(fore ? FOX_LIMB.fore : FOX_LIMB.hind),
+    reach: fore ? FOX_REACH.fore : FOX_REACH.hind,
+    restUp: fore ? 0 : FOX_HOCK.up,
+    restLo: fore ? 0 : FOX_HOCK.lo,
+    footfall: FOX_FOOTFALL[i] ?? 0,
+    airUp: fore ? air.foreUp : air.hindUp,
+    airLo: fore ? air.foreLo : air.hindLo,
+  };
+});
+
 /** The fox's ActorBuilder (table metadata and the bind-pose mesh for budgets); the rig itself is skinned. */
 export const fox: ActorBuilder = {
   body: () => {
@@ -363,6 +389,8 @@ export const fox: ActorBuilder = {
   },
   limbs: () => [],
   scale: 1,
+  // Unused for the fox (actors.ts drives its gallop with foxGaitHz); the same ART.MOTION.fox curve for the table.
+  air: ART.MOTION.air.fox,
   hop: 0,
   squash: true,
   lanes: [0],

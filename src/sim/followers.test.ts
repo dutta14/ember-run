@@ -3,6 +3,7 @@ import { FireGrid } from './fire';
 import { addAnimal, commitLine, createFollowers, dismountCarried, hasAnimals, shelteredWeight, stepFollowers, summarize, type FollowerState } from './followers';
 import { createFox, moveFox, type FoxState } from './fox';
 import { createRng } from './rng';
+import { SPECIES, type Species } from './species';
 import { flatTerrain, press, setColumn } from './testHelpers';
 import type { Terrain } from './terrain';
 import { NO_INPUT, type GameEvent } from './types';
@@ -254,5 +255,24 @@ describe('followers: species (M4)', () => {
     expect(s.carried).toEqual({ rabbit: 0, deer: 0, owlet: 1 });
     expect(s.nearestIdle.rabbit).toBeCloseTo(60 - r.fox.x);
     expect(s.nearestIdle.owlet).toBeNull();
+  });
+});
+
+describe('followers: wading (M4.9)', () => {
+  /** One step of a committed animal chasing the fox from 40 m behind, in water or on dry ground. */
+  function stride(kind: Species, wet: boolean): number {
+    const r = rig([], 90);
+    if (wet) for (let c = 40; c < 60; c++) setColumn(r.t, c, { water: true });
+    const a = addAnimal(r.f, kind, 50, 0, 0);
+    a.state = 'committed';
+    r.step(false);
+    return a.x - 50;
+  }
+
+  it('slows a catching-up animal in water by its species multiplier', () => {
+    const dry = FOLLOWER.MAX_SPEED * DT;
+    expect(stride('rabbit', false)).toBeCloseTo(dry, 5);
+    expect(stride('rabbit', true)).toBeCloseTo(dry * SPECIES.rabbit.water, 5);
+    expect(stride('deer', true)).toBeCloseTo(dry * SPECIES.deer.water, 5);
   });
 });

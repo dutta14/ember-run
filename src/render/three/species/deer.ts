@@ -1,5 +1,6 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, OctahedronGeometry } from 'three';
 import { ART } from '../../../config';
+import { airKey } from './gait';
 import { FIXED } from '../../shared/palette';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
 import type { ActorBuilder, Limb, LimbPose } from './types';
@@ -44,6 +45,11 @@ const coatPaint: Painter = (_x, _y, _z, _nx, ny) =>
 const UPPER = 0.24;
 const CANNON = 0.27;
 const FORE_Y = 0.56;
+/** Peak hip swing (rad) at stride 1. */
+const SWING = 0.42;
+/** M4.9: ground a hoof covers per leg cycle at stride 1 (it sweeps 2·FORE_Y·sin SWING back in each half-cycle stance). */
+const DEER_STRIDE = 4 * FORE_Y * Math.sin(SWING);
+const AIR = ART.MOTION.air.deer.legs;
 const HIND_Y = 0.535;
 /** Resting gaskin slope (backward) and the cannon's matching forward angle: the hock points back. */
 const HOCK = 25 * DEG;
@@ -164,11 +170,13 @@ const legs = (): Limb => {
     hull: up.hull,
     anchors: HIPS,
     pose: (i, p, out) => {
-      const swing = Math.sin(legPhase(i, p)) * 0.42 * p.stride;
+      const swing = Math.sin(legPhase(i, p)) * SWING * p.stride;
       const rest = isFore(i) ? 0 : -HOCK;
+      // M4.9 owner bug: off the ground the trot gives way to the bound (take-off → tucked/trailing → reach).
+      const gait = rest + swing + (airKey(isFore(i) ? AIR.foreUp : AIR.hindUp, p.jump) - rest - swing) * p.air;
       // Lying down: forearms fold back under the chest, gaskins swing forward under the belly.
       const fold = isFore(i) ? -0.25 : 1.25;
-      out.set(0, 0, (rest + swing) * (1 - p.fold) + fold * p.fold);
+      out.set(0, 0, gait * (1 - p.fold) + fold * p.fold);
     },
     lower: {
       geo: lo.geo,
@@ -176,8 +184,9 @@ const legs = (): Limb => {
       anchors: [[0, -UPPER, 0]],
       pose: (i, _j, p, out) => {
         // Lift: the fore knee flexes (hoof back), the hind hock closes (hoof up under the body).
-        const lift = Math.max(0, Math.cos(legPhase(i, p))) * p.stride;
-        const walk = isFore(i) ? -1.1 * lift : HOCK + 0.8 * lift;
+        const lift = Math.max(0, Math.cos(legPhase(i, p))) * Math.min(1, p.stride);
+        const step = isFore(i) ? -1.1 * lift : HOCK + 0.8 * lift;
+        const walk = step + (airKey(isFore(i) ? AIR.foreLo : AIR.hindLo, p.jump) - step) * p.air;
         const fold = isFore(i) ? -2.5 : -2.6;
         out.set(0, 0, walk * (1 - p.fold) + fold * p.fold);
       },
@@ -216,6 +225,9 @@ export const deer: ActorBuilder = {
   body: deerBody,
   limbs: () => [legs(), neck()],
   scale: 1 / 1.5,
+  cadence: ART.MOTION.cadence.deer,
+  strideM: DEER_STRIDE,
+  air: ART.MOTION.air.deer,
   hop: 0.025,
   squash: false,
   lanes: [-0.55, -0.75],

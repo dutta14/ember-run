@@ -32,8 +32,10 @@ export type CurrentEffect = { -readonly [K in EffectChannel]: number };
 export interface ShiftRules {
   /** The effect at full strength. */
   readonly peak: WeatherEffect;
-  /** Ramp in and ramp out (s). */
+  /** Ramp in (s). */
   readonly rampS: number;
+  /** Ramp out (s). Gusts hit fast and die slowly (M4.9 audit §3.11). */
+  readonly rampOutS: number;
   /** Hold at full strength (s), drawn in [holdMinS, holdMaxS). */
   readonly holdMinS: number;
   readonly holdMaxS: number;
@@ -42,8 +44,8 @@ export interface ShiftRules {
 }
 
 export const SHIFT_RULES = {
-  gust: { peak: { wind: 1.7 }, rampS: 1.5, holdMinS: 8, holdMaxS: 12, weight: 1 },
-  lull: { peak: { wind: 0.3 }, rampS: 1.5, holdMinS: 8, holdMaxS: 12, weight: 1 },
+  gust: { peak: { wind: 1.5 }, rampS: 1.2, rampOutS: 3, holdMinS: 8, holdMaxS: 12, weight: 1 },
+  lull: { peak: { wind: 0.3 }, rampS: 1.5, rampOutS: 1.5, holdMinS: 8, holdMaxS: 12, weight: 1 },
 } as const satisfies Record<WindShiftKind, ShiftRules>;
 
 interface Shift {
@@ -80,7 +82,8 @@ function pickKind(rng: Rng): WindShiftKind {
 
 /** Length of the active phase: ramp in + hold + ramp out. */
 function activeS(s: Shift): number {
-  return 2 * SHIFT_RULES[s.kind].rampS + s.holdS;
+  const r = SHIFT_RULES[s.kind];
+  return r.rampS + s.holdS + r.rampOutS;
 }
 
 /** Advance the schedule. Emits `windWarning`, then `windShift` WARN_S later, then `windSettled`. */
@@ -126,8 +129,8 @@ const smooth = (x: number): number => {
 /** 0..1 strength of a shift: 0 while warning, ramps in, holds at 1, ramps out. */
 export function shiftEnvelope(kind: WindShiftKind, phase: WindPhase, t: number, holdS: number): number {
   if (phase === 'warning') return 0;
-  const ramp = SHIFT_RULES[kind].rampS;
-  return Math.min(smooth(t / ramp), smooth((2 * ramp + holdS - t) / ramp));
+  const { rampS, rampOutS } = SHIFT_RULES[kind];
+  return Math.min(smooth(t / rampS), smooth((rampS + holdS + rampOutS - t) / rampOutS));
 }
 
 /** Lerp every channel from neutral to the shift's peak by its envelope. */

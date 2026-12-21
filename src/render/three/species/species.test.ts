@@ -1,9 +1,10 @@
 import { Euler, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { OWLET } from '../../../config';
+import { ART, OWLET } from '../../../config';
 import { SPECIES_ORDER } from '../../../sim/species';
-import { fox } from './fox';
-import { lin, loft, plantedLeg } from './kit';
+import { fox, FOX_HOCK, FOX_LIMB, FOX_REACH } from './fox';
+import { crouchFor, followerHz, followerStride, foxDuty, foxGaitHz, landDrop, landSquash, legIK, pawPath, stepAir, wadePitch, type AirState } from './gait';
+import { lin, loft } from './kit';
 import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, parentOwl, restPose, RIDE_SEATS, swoopPose } from '.';
 
 const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -39,16 +40,58 @@ describe('species render table', () => {
     expect(outward).toBe(pos.count);
   });
 
-  it('holds a planted paw still through the stance so the foot does not slide', () => {
-    const reach = 0.3;
-    const travel = 0.12;
-    const duty = 0.5;
-    const out = { a: 0, lift: 0 };
-    // Paw x relative to the hip plus the body's travel since footfall must stay constant during stance.
-    const ground = (u: number): number => reach * Math.sin(plantedLeg(u, duty, travel, reach, out).a) + (travel * u) / duty;
-    const x0 = ground(0);
-    for (const u of [0.1, 0.25, 0.4, 0.49]) expect(ground(u)).toBeCloseTo(x0, 6);
-    expect(plantedLeg(0.75, duty, travel, reach, out).lift).toBeCloseTo(1, 6);
+  it('holds a galloping paw still on the ground through the stance (no slide, no float) at the speed cap', () => {
+    const v = 16;
+    const S = 1.9;
+    const hz = foxGaitHz(v);
+    const duty = foxDuty(v);
+    const travel = (v / S) * (duty / hz);
+    const g = FOX_LIMB.fore;
+    const crouch = crouchFor(travel, g.x0, FOX_REACH.fore, g.l1 + g.l2, 0);
+    const P = { x: 0, lift: 0, swing: 0, stance: true };
+    const L = { a: 0, k: 0 };
+    // Rebuild the paw from the solved angles: world x (hip offset + body travel) and height must hold still.
+    const paw = (u: number): [number, number] => {
+      pawPath(u, duty, travel, P);
+      legIK(g.x0 + P.x, -(FOX_REACH.fore - crouch), g.l1, g.l2, 1, L);
+      const x = g.l1 * Math.sin(L.a) + g.l2 * Math.sin(L.a + L.k);
+      const y = -g.l1 * Math.cos(L.a) - g.l2 * Math.cos(L.a + L.k);
+      return [x + (travel * u) / duty, y];
+    };
+    const [x0, y0] = paw(0);
+    for (const u of [0.25, 0.5, 0.75, 0.99].map((k) => k * duty)) {
+      const [x, y] = paw(u);
+      expect(x).toBeCloseTo(x0, 3);
+      expect(y).toBeCloseTo(y0, 3);
+    }
+    expect(pawPath(duty + (1 - duty) / 2, duty, travel, P).lift).toBeCloseTo(1, 6);
+  });
+
+  it('reproduces the hind rest pose from its rest paw position', () => {
+    const g = FOX_LIMB.hind;
+    const L = legIK(g.x0, -FOX_REACH.hind, g.l1, g.l2, 1, { a: 0, k: 0 });
+    expect(L.a).toBeCloseTo(FOX_HOCK.up, 4);
+    expect(L.k).toBeCloseTo(FOX_HOCK.lo, 4);
+  });
+
+  it('caps the gallop cadence so stride length carries top speed, and slows the cycle with the ground speed', () => {
+    expect(foxGaitHz(16)).toBeLessThanOrEqual(ART.MOTION.fox.hzMax);
+    expect(foxGaitHz(16) - foxGaitHz(14)).toBeLessThan(0.05);
+    expect(foxGaitHz(16 * 0.45)).toBeLessThan(foxGaitHz(16) - 0.5);
+  });
+
+  it('scales the landing squash with the impact speed', () => {
+    expect(landSquash(16, 0)).toBeGreaterThan(2 * landSquash(6, 0));
+    expect(landSquash(30, 0)).toBeCloseTo(landSquash(16, 0), 6);
+  });
+
+  it('hops a running rabbit at about 4 Hz and strides a deer so its hooves keep pace with the ground', () => {
+    expect(2 * followerHz(ACTOR_BUILDERS.rabbit.cadence, 7.5)).toBeGreaterThan(3.7);
+    expect(2 * followerHz(ACTOR_BUILDERS.rabbit.cadence, 7.5)).toBeLessThan(4.5);
+    const d = ACTOR_BUILDERS.deer;
+    const hz = followerHz(d.cadence, 5);
+    const Sa = 1.9 * 1.5 * d.scale;
+    expect(hz * (d.strideM ?? 0) * Sa * followerStride(5, hz, d.strideM, Sa)).toBeCloseTo(5, 6);
   });
 
   it('keeps the whole owlet rig (body, head, beak) within 240 triangles and the parent with wings within 640', () => {
@@ -144,5 +187,23 @@ describe('swoopPose', () => {
     expect(swoopPose(0.1, OWLET.SWOOP_S, true).parent).toBeGreaterThan(0);
     expect(swoopPose(0.1, OWLET.SWOOP_S, true).parent).toBeLessThan(1);
     expect(swoopPose(1, OWLET.SWOOP_S, true).owlet).toBe(0);
+  });
+});
+
+describe('airborne state and bank pitch', () => {
+  it('holds the take-off speed in the air and starts the touchdown squash on landing', () => {
+    const m: AirState = { air: 0, jump: 0.5, airVy: 0, landT: 9 };
+    for (let i = 0; i < 30; i++) stepAir(m, true, -10, 1 / 60);
+    expect(m.air).toBe(1);
+    expect(landDrop(m, 1)).toBe(0);
+    stepAir(m, false, 0, 1 / 60);
+    expect(m.airVy).toBe(-10);
+    expect(landDrop(m, 1)).toBeCloseTo(landSquash(10, 0));
+  });
+
+  it('clamps the body pitch at a stream bank only once the bank blend is in', () => {
+    expect(wadePitch(0.8, 0)).toBe(0.8);
+    expect(wadePitch(0.8, 1)).toBeCloseTo(ART.MOTION.wade.pitchMax);
+    expect(wadePitch(-0.8, 1)).toBeCloseTo(-ART.MOTION.wade.pitchMax);
   });
 });

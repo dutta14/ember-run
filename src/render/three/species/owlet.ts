@@ -115,6 +115,8 @@ const owletBase: ActorBuilder = {
   body: owletBody,
   limbs: () => [headLimb(HEAD_S, 11, NECK)],
   scale: 1 / 1.5,
+  cadence: ART.MOTION.cadence.owlet,
+  air: ART.MOTION.air.owlet,
   hop: 0.02,
   squash: true,
   lanes: [0.3],

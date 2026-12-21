@@ -141,17 +141,6 @@ export function clusterFireLights(minCol: number, maxCol: number, score: (col: n
 
 // ───────────────────────────── fox gait ─────────────────────────────
 
-/** Gallop cycles per second at horizontal speed `vx` (m/s). */
-export function gaitHz(vx: number): number {
-  return Math.min(4.2, Math.max(1.1, 1.1 + 0.28 * Math.abs(vx)));
-}
-
-/** Leg swing amplitude (radians): 18° at a walk up to 38° at a full run. */
-export function legAmplitude(vx: number): number {
-  const k = Math.min(1, Math.max(0, (Math.abs(vx) - 2) / 4));
-  return (18 + 20 * k) * DEG;
-}
-
 /** Tail rest angle (radians, negative = drooping): −12° standing, level from 6 m/s. */
 export function tailDroop(vx: number): number {
   return -12 * DEG * Math.max(0, 1 - Math.abs(vx) / 6);
@@ -192,10 +181,12 @@ export interface FoxPose {
   leaveT: number;
   facing: 1 | -1;
   slope: number;
+  /** Last touchdown's impact speed along the ground normal (m/s); drives the landing squash. */
+  landImpact: number;
 }
 
 export function createFoxPose(): FoxPose {
-  return { x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0 };
+  return { x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0, landImpact: 0 };
 }
 
 /** Interpolated fox pose for rendering (same as the 2D renderer's). */
@@ -210,6 +201,7 @@ export function foxPose(f: FoxState, alpha: number, terrain: Terrain, out: FoxPo
   out.inWater = f.inWater;
   out.facing = f.facing;
   out.slope = terrain.slopeAt(out.x);
+  out.landImpact = f.landImpact;
   return out;
 }
 

@@ -121,6 +121,11 @@ export class ActorWater {
     return this.span.on && x >= this.span.x0 && x < this.span.x1;
   }
 
+  /** In the stream or within `margin` m of either bank. */
+  nearStream(x: number, margin: number): boolean {
+    return this.span.on && x >= this.span.x0 - margin && x < this.span.x1 + margin;
+  }
+
   markWet(k: Species): void {
     this.wetNow[k] = true;
   }

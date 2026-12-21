@@ -84,6 +84,26 @@ describe('FireGrid', () => {
     expect(f.cellState(80, LAYER.CANOPY)).not.toBe(CELL_UNBURNED);
   });
 
+  it.each([
+    { shrub: 0, crowns: false },
+    { shrub: 0.6, crowns: true },
+  ])('torches an isolated tree over burning grass only with shrub ladder fuel (shrub $shrub)', ({ shrub, crowns }) => {
+    const t = flatTerrain(1, 400, 0.55, 0.19);
+    setColumn(t, 80, { shrub, canopy: 0.9 });
+    const f = grid(t);
+    f.ignite(70, LAYER.GROUND);
+    run(f, 10);
+    expect(touched(f, 80)).toBe(true);
+    expect(f.cellState(80, LAYER.CANOPY) !== CELL_UNBURNED).toBe(crowns);
+  });
+
+  it('backs a fire upwind into the wind instead of stopping', () => {
+    const f = grid(flatTerrain(1, 400, 0.55, 0.19));
+    f.ignite(150, LAYER.GROUND);
+    run(f, 10);
+    expect(touched(f, 148)).toBe(true);
+  });
+
   it('burns ember-lit fire at a much lower intensity than wildfire', () => {
     const f = grid(flatTerrain());
     f.ignite(40, LAYER.GROUND, KIND_WILD);

@@ -1,6 +1,7 @@
 import type { Euler } from 'three';
 import type { Shape } from './kit';
 import type { LookSpec } from '../look/types';
+import type { AirPose, Cadence } from './gait';
 
 /** Per-frame facts the shared follower motion (actors.ts) hands to a species' limbs. */
 export interface LimbPose {
@@ -22,10 +23,14 @@ export interface LimbPose {
   call: number;
   /** Wing stroke (rad, + raises the wings); 0 folded or gliding level. */
   flap: number;
+  /** M4.9 airborne blend 0 on the gait … 1 in the airborne pose (eased). */
+  air: number;
+  /** M4.9 jump phase 0 take-off … 0.5 apex … 1 landing. */
+  jump: number;
 }
 
 /** A pose with every channel at rest. */
-export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0 });
+export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5 });
 
 /** A segment chained to every instance of its parent limb (a cannon below a forearm, ears on a head). */
 export interface LimbSegment {
@@ -63,6 +68,12 @@ export interface ActorBuilder {
   scale: number;
   /** Hop height (× scale) at full gait: rabbits bound, deer glide. */
   hop: number;
+  /** M4.9 follower leg-cycle cadence vs ground speed (ART.MOTION.cadence; hoppers bounce twice per cycle); the fox's rig is driven by gait.ts instead. */
+  cadence?: Cadence;
+  /** M4.9 airborne pose keys (ART.MOTION.air): replaces the gait while the animal is off the ground. */
+  air: AirPose;
+  /** Ground a hoof covers per leg cycle at full swing (animal units), for jointed walkers; absent for hoppers. */
+  strideM?: number;
   /** Squash-and-stretch on the hop (rabbits only; heavy bodies stay rigid). */
   squash: boolean;
   /** z lanes while following (deer walk behind the gameplay plane, design spec §1). */
