@@ -375,11 +375,12 @@ describe('World late arrivals', () => {
 });
 
 describe('M4 weather and smoke in the world', () => {
-  // Captured on the M3.7 build (before M4): the weather's own RNG stream must leave these untouched.
+  // Re-pinned on M4.9 (physics pass: faster fox 8.5 m/s, wind curve, backing fire, slope, crown ladder, in-fire heat).
+  // Fewer steps to 340 m because the fox is faster. Weather still draws only from its own RNG stream.
   const GOLDEN = [
-    { seed: 1, steps: 2185, rng: 2507085896, front: 279 },
-    { seed: 7, steps: 2175, rng: 3515907160, front: 282 },
-    { seed: 42, steps: 2156, rng: 505510649, front: 342 },
+    { seed: 1, steps: 2013, rng: 3580176378, front: 346 },
+    { seed: 7, steps: 1999, rng: 1426488495, front: 288 },
+    { seed: 42, steps: 1988, rng: 3953831132, front: 299 },
   ];
 
   it.each(GOLDEN)('keeps seed $seed identical before 350 m', ({ seed, steps, rng, front }) => {
