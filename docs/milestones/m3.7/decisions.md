@@ -51,3 +51,9 @@ Append-only log. Engineers A and B both append here. Re-read the file before wri
     - The shader multiplier is 0.45–1.05×, down from 0.12–1.62×, with sparse patches (smoothstep 0.52–0.82 of a slower fbm).
     - Char darkens to 0.55× between patches.
     - The glow fades up to 45% toward the camera (z 2…12).
+
+## Owner bug: point flashes
+
+11. **God-ray ghost dots.** The owner saw "point flashes". The 24-tap radial blur turned every small bright pixel into a row of separate ghost dots toward the light: the white fox tail tip, the rabbits, sparks and water glints. These blinked as their source flickered. Confirmed by raising the ray weight 10×, which showed a dotted trail from the fox tail.
+    - **Fix (`post.ts`):** each pixel dithers its first tap, so the copies merge into a continuous shaft. Only pixels within about 0.2–0.5 UV of the ray source (sun or sky glow, flames) can emit rays.
+    - **Result:** at 10× weight the trail is gone, and the soft shafts remain.

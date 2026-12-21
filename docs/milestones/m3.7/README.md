@@ -28,6 +28,7 @@ The pipeline was compressed for speed. The orchestrator wrote the architecture a
 
 ## Review and fixes
 - **Code review bug (fixed):** the ground surface kind was interpolated, so ash and burn detail leaked onto stream banks. It now uses a one-hot `aSurf` attribute.
+- **Owner bug (fixed):** god rays turned every small bright point into a row of blinking ghost dots ("point flashes"). The first tap is now dithered and only pixels near the light can emit rays (decision #11).
 - **Orchestrator visual check (fixed):** near burning ground read as lava. Patch contrast was lowered, there is char between patches, and the glow fades near the camera.
 
 ## Measurements (loaded dev machine)

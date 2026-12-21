@@ -20,14 +20,20 @@ varying vec2 vUv;
 const int N = 24;
 void main() {
   vec2 d = (vUv - uSrc) * (0.8 / float(N));
-  vec2 p = vUv;
+  // Owner bug (point flashes): with 24 taps a small bright point (white tail tip, spark, glint)
+  // was stamped as a row of discrete ghost dots that blinked with it. A per-pixel dither on the
+  // first tap smears those copies into a continuous shaft, and only pixels near the source
+  // (sky glow, sun, flames) may emit, so actors and sparks across the screen never do.
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec2 p = vUv - d * ign;
   float decay = 1.0;
   float acc = 0.0;
   for (int i = 0; i < N; i++) {
     p -= d;
     vec3 c = texture2D(tDiffuse, p).rgb;
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    acc += smoothstep(0.7, 1.1, l) * decay;
+    float nearSrc = 1.0 - smoothstep(0.2, 0.5, distance(p, uSrc));
+    acc += smoothstep(0.7, 1.1, l) * nearSrc * decay;
     decay *= 0.94;
   }
   // Normalised by Σ decay (≈ 15.3) so a fully lit shaft peaks at ≈ 0.25 HDR (weight 0.35): subtle, never a wash.
