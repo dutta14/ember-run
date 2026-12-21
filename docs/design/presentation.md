@@ -85,10 +85,10 @@ We compared three options:
   - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°.
   - Zooming is a dolly: the camera moves closer or further away. It reuses the same framing rules as the 2D camera (§4.1): pull back when the fire is close or a refuge has a moment.
   - Refuge picture-in-picture is a second camera drawing into a corner of the screen.
-- **Terrain:** a low-poly ground strip about 6 m deep, built from the rules' heightfield, with flat shading and vertex colors.
+- **Terrain:** a faceted ground strip about 6 m deep, built from the rules' heightfield, with flat shading and vertex colors. (Since M4.5 it is split into ground, water and understorey layers; see `src/render/three/terrain/`.)
   - The ground darkens to ash as it burns.
   - Streams are a real water surface that reflects the fire glow.
-- **Trees:** low-poly pines, drawn in bulk with instancing (one draw call for all of them). Each tree has a burn state: alive → burning (glowing from inside, flames up the crown) → charcoal with glowing cracks that cool over about 10 s.
+- **Trees:** faceted pines (merged meshes with irregular, jittered layers since M3.5), drawn in bulk with instancing (one draw call for all of them). Each tree has a burn state: alive → burning (glowing from inside, flames up the crown) → charcoal with glowing cracks that cool over about 10 s.
 - **Fire:**
   - GPU-driven flame cards and particles, blended additively so they glow, with a bright core and red tips.
   - A small pool of real point lights (4–6) moves to the hottest clusters, so the fire lights the trees, the ground and the fox.
@@ -100,7 +100,7 @@ We compared three options:
   - A sky light plus a sun whose color follows the color journey in §4.3.
   - The same "fire nearness" value as today drives fog, tint and vignette.
 - **Characters:**
-  - The fox and rabbit are built in code from simple low-poly shapes at first, with no model files. Animation comes from moving body parts (legs, a segmented flowing tail, rabbit ears and hop squash).
+  - The fox and rabbit are built in code from faceted meshes, with no model files (since M4.5 they meet the actor standard in §4.3). Animation comes from moving body parts (legs, a segmented flowing tail, rabbit ears and hop squash).
   - Models made in modeling software (glTF files) can replace them later without touching anything else.
 
 #### Renderer contract and fallback
@@ -130,7 +130,9 @@ We compared three options:
 Reduced-motion and reduced-flash settings apply in every tier.
 
 ## 4.3 Art direction (applies to every option)
-- **Look:** stylized and low-detail, with a smoky sky that gives a sense of distance. Inspired by Alto's palette and by Firewatch's color blocking.
+- **Look:** *grounded stylized* (D8), held to the high-fidelity bar of the north star. Real-world forms, lighting and fire behaviour, rendered painterly rather than photorealistic, with a smoky sky that gives a sense of distance. Inspired by Alto's Odyssey palette and Firewatch's color blocking.
+  - **Stylized is not low-detail.** Geometry is faceted (flat-shaded, low-poly meshes), but every asset carries real detail: correct anatomy and proportions, layered and irregular forms, material variation, and contact with the ground. Nothing may read as a placeholder, a sticker or a children's drawing.
+  - **The bar:** each asset is judged against the reference photos and the best piece already in the game ([GAME_DESIGN north star](../GAME_DESIGN.md#north-star-owner-2026-12-20); [fidelity audit](../fidelity-audit.md)).
 - **Color journey:** cool dawn teal → amber → deep red → smoky violet at night.
 - **Fire:** a bright yellow-white core, orange flames and red at the tips. Light from the fire falls on the trees and characters. Embers rise, and burnt trees turn to charcoal with glowing cracks that cool over time.
-- **Characters:** simple, readable shapes. The fox's tail flows as it runs, rabbits have ears and a hop, and every character has idle and huddle animations.
+- **Characters:** readable silhouettes with real anatomy, built to the actor standard ([M4 actor fidelity spec](../milestones/m4/actor-fidelity-spec.md)): species-correct proportions, coat markings, eyes with catchlights, and lit bodies with no sticker halo. The fox's tail flows as it runs, rabbits have ears and a hop, and every character has idle and huddle animations.
