@@ -96,26 +96,11 @@ test.describe('M1 core loop', () => {
     await expect(page.locator('.hud-following .sr-only')).toHaveText(/1 rabbit following|\d+ rabbits following/);
   });
 
-  test('E picks up a glowing ember drift and E again drops it, lighting backburn cells', async ({ page }) => {
+  test('running through a glowing ember drift picks it up automatically, and E drops it, lighting backburn cells', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page);
     await startRun(page);
-    // Press E on the exact frame the fox touches the first drift (seed 1: about 12 s in). A Playwright
-    // round-trip is too slow for a 0.9 m touch window at run speed, so the key is dispatched in-page.
-    await page.evaluate(() => {
-      const press = (): void => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true }));
-        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true }));
-      };
-      const loop = (): void => {
-        const w = window.__ember!.world;
-        const f = w.fox;
-        if (w.embers.carried || w.over) return;
-        if (w.embers.drifts.some((d) => Math.abs(d.x - f.x) <= 0.8 && Math.abs(d.y - (f.y + 0.45)) <= 1.1)) press();
-        requestAnimationFrame(loop);
-      };
-      requestAnimationFrame(loop);
-    });
+    // M4.9: pickup is automatic on contact (seed 1: the first drift is about 12 s in). No key press.
     await until(page, () => window.__ember!.world.embers.carried !== null, 40_000, 'an ember in the mouth');
     expect(await page.evaluate(() => window.__ember!.cues.emberPicked ?? 0)).toBe(1);
 

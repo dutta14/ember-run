@@ -38,15 +38,26 @@ function rig(foxX = 50): Rig {
 }
 
 describe('embers', () => {
-  it('picks up an ember from flames within reach', () => {
+  it('picks up an ember automatically from flames within reach, without pressing E', () => {
     const r = rig();
     r.fire.ignite(48, LAYER.GROUND);
-    r.step(true);
+    r.step(false);
     expect(r.embers.carried).not.toBeNull();
     expect(r.events).toContainEqual({ type: 'emberPicked', source: 'fire' });
   });
 
-  it('says there is no ember in reach, at most once every two seconds', () => {
+  it('does not re-grab an ember from its own backburn right after a drop', () => {
+    const r = rig();
+    r.embers.carried = { life: EMBER.LIFE, fadingAnnounced: false };
+    r.step(true);
+    expect(r.fire.isBurning(50)).toBe(true);
+    for (let i = 0; i < Math.floor(EMBER.REPICK_LOCK / DT) - 1; i++) r.step(false);
+    expect(r.embers.carried).toBeNull();
+    for (let i = 0; i < 3; i++) r.step(false);
+    expect(r.embers.carried).not.toBeNull();
+  });
+
+  it('says there is no ember when E is pressed empty-mouthed, at most once every two seconds', () => {
     const r = rig();
     r.step(true);
     r.step(true);
@@ -96,15 +107,27 @@ describe('embers', () => {
     expect(r.events).toContainEqual({ type: 'emberOut', reason: 'water' });
   });
 
-  it('lets the fox pick up a drift it is touching', () => {
+  it('picks up a drift automatically when the fox runs or jumps through it', () => {
     const r = rig();
     const d = spawnDrift(r.embers, 50.2, r.t, 0);
     if (!d) throw new Error('no drift');
     d.y = d.groundY;
     d.landed = true;
-    r.step(true);
+    r.step(false);
     expect(r.events).toContainEqual({ type: 'emberPicked', source: 'drift' });
     expect(r.embers.drifts).toHaveLength(0);
+  });
+
+  it('picks up a landed drift when the fox jumps over it', () => {
+    const r = rig();
+    const d = spawnDrift(r.embers, 50.2, r.t, 0);
+    if (!d) throw new Error('no drift');
+    d.y = d.groundY;
+    d.landed = true;
+    r.fox.y = d.groundY + 1.35;
+    r.fox.grounded = false;
+    r.step(false);
+    expect(r.events).toContainEqual({ type: 'emberPicked', source: 'drift' });
   });
 
   it('lets drifts fall, smoulder and disappear without lighting anything', () => {
@@ -120,9 +143,9 @@ describe('embers', () => {
     const r = rig();
     setColumn(r.t, 50, { water: true, ground: 0 });
     r.fire.ignite(48, LAYER.GROUND);
-    r.step(true);
+    r.step(false);
     expect(r.embers.carried).toBeNull();
-    expect(r.events).toContainEqual({ type: 'noEmber' });
+    expect(r.events.some((e) => e.type === 'emberPicked')).toBe(false);
   });
 
   it('keeps the ember life counting down after a drop with nothing to burn', () => {

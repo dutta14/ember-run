@@ -1074,7 +1074,7 @@ export class GameController implements GameActions {
     const w = this.world;
     const s = this.pushSnapshot();
     if (w.over) return;
-    const hint = this.hints.update(this.hintContext(s.nearestRefugeAhead, s.emberInReach, s.carryingEmber, s.following), nowMs);
+    const hint = this.hints.update(this.hintContext(s.nearestRefugeAhead, s.carryingEmber, s.following), nowMs);
     const cur = this.store[0].hint;
     if ((hint?.id ?? null) !== (cur?.id ?? null)) set('hint', hint);
   }
@@ -1091,7 +1091,6 @@ export class GameController implements GameActions {
       carriedBy: s.animals.carried,
       callerBehind: nearestCaller(s.animals),
       saved: s.saved,
-      emberInReach: s.emberInReach,
       wind: s.wind,
       windTrend: s.windTrend,
       // While the wild front is held at a gap, measure to it: the backburn flames beyond are the fox's own fire.
@@ -1103,7 +1102,7 @@ export class GameController implements GameActions {
     return s;
   }
 
-  private hintContext(ahead: Snapshot['nearestRefugeAhead'], emberInReach: boolean, carrying: boolean, following: number): HintContext {
+  private hintContext(ahead: Snapshot['nearestRefugeAhead'], carrying: boolean, following: number): HintContext {
     const refugeAhead = ahead?.dist ?? null;
     const w = this.world;
     const fx = w.fox.x;
@@ -1139,7 +1138,6 @@ export class GameController implements GameActions {
       following,
       idleRabbitAhead: idleAhead,
       driftAhead,
-      emberInReach,
       carrying,
       refugeAhead,
       refugeAheadKind: ahead?.kind ?? null,

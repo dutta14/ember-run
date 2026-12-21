@@ -40,7 +40,6 @@ export interface HudState {
   saved: number;
   carrying: boolean;
   emberLife: number;
-  emberInReach: boolean;
   soaked: boolean;
   soakT: number;
   wind: number;
@@ -131,7 +130,6 @@ export function emptyHud(): HudState {
     saved: 0,
     carrying: false,
     emberLife: 0,
-    emberInReach: false,
     soaked: false,
     soakT: 0,
     wind: 2.5,

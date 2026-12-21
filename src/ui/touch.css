@@ -84,26 +84,7 @@
   bottom: calc(max(20px, var(--safe-b)) + 24px);
 }
 
-.touch-ember[data-state="available"] {
-  box-shadow: 0 0 0 2px var(--c-ember);
-  animation: touch-ring 1s var(--ease-in-out) infinite;
-}
-.touch-ember[data-state="available"]::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--c-ember);
-}
 .app[data-reduced-flash="true"] .touch-ember { animation: none; }
-
-@keyframes touch-ring {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 179, 107, 1); }
-  50% { box-shadow: 0 0 0 2px rgba(255, 179, 107, 0.35); }
-}
 
 .touch-ember[data-state="carrying"],
 .touch-ember[data-state="fading"] {

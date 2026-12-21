@@ -110,7 +110,6 @@ export interface Snapshot {
   saved: number;
   carryingEmber: boolean;
   emberLife: number;
-  emberInReach: boolean;
   soaked: boolean;
   soakT: number;
   wind: number;

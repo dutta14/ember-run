@@ -209,6 +209,9 @@ export const EMBER = {
   FADING_AT: 3,
   PICKUP_RADIUS: 2.5,
   DRIFT_TOUCH: 0.9,
+  /** Vertical pickup reach around the fox's mouth (m). Below is generous so a jump over a landed drift takes it. */
+  DRIFT_REACH_ABOVE: 1.2,
+  DRIFT_REACH_BELOW: 3,
   DRIFT_FALL: 0.8,
   DRIFT_START_HEIGHT: 4.5,
   DRIFT_SMOLDER: 9,
@@ -217,6 +220,8 @@ export const EMBER = {
   DRIFT_AHEAD_MIN: 25,
   DRIFT_AHEAD_MAX: 45,
   NO_EMBER_TOAST_EVERY: 2,
+  /** Seconds after a drop before auto-pickup re-arms (M4.9). */
+  REPICK_LOCK: 1.5,
   MAX_DRIFTS: 6,
 } as const;
 

@@ -1,7 +1,7 @@
-import { FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, REFUGE, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
+import { EMBER, FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, REFUGE, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
 import { wildFrontX } from './burnKind';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
-import { createEmbers, emberSource, stepEmbers, type EmberState } from './embers';
+import { createEmbers, stepEmbers, type EmberState } from './embers';
 import { FireGrid } from './fire';
 import {
   createFollowers,
@@ -244,7 +244,7 @@ export class World {
 
   /** Debug/test hook: put an ember in the fox's mouth. */
   grantEmber(): void {
-    this.embers.carried = { life: 14, fadingAnnounced: false };
+    this.embers.carried = { life: EMBER.LIFE, fadingAnnounced: false };
   }
 
   snapshot(): Snapshot {
@@ -286,7 +286,6 @@ export class World {
       saved: this.score.saved,
       carryingEmber: carried !== null,
       emberLife: carried ? carried.life : 0,
-      emberInReach: emberSource(this.embers, fox, this.terrain, this.fire) !== null,
       soaked: fox.soakT > 0,
       soakT: fox.soakT,
       wind: this.wind,

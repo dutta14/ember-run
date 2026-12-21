@@ -9,7 +9,7 @@ export interface TouchControlsProps {
   actions: Pick<GameActions, 'touchBrake' | 'touchPress'>;
 }
 
-type EmberState = 'idle' | 'available' | 'carrying' | 'fading';
+type EmberState = 'idle' | 'carrying' | 'fading';
 
 function TouchButton(props: {
   cls: string;
@@ -63,8 +63,8 @@ function TouchButton(props: {
 export function TouchControls(props: TouchControlsProps): JSX.Element {
   const hud = () => props.state.hud;
   const emberState = (): EmberState => {
-    if (hud().carrying) return hud().emberLife <= EMBER.FADING_AT ? 'fading' : 'carrying';
-    return hud().emberInReach ? 'available' : 'idle';
+    if (!hud().carrying) return 'idle';
+    return hud().emberLife <= EMBER.FADING_AT ? 'fading' : 'carrying';
   };
   return (
     <div class="touch" data-visible={props.state.touch}>

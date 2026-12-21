@@ -32,25 +32,31 @@ export interface EmberState {
   nextDriftId: number;
   /** Seconds until another "no ember in reach" may be emitted. */
   noEmberCooldown: number;
+  /** Seconds after a drop before auto-pickup re-arms, so the fox doesn't re-grab its own backburn. */
+  repickLock: number;
 }
 
 export function createEmbers(): EmberState {
-  return { carried: null, drifts: [], backburns: [], nextDriftId: 1, noEmberCooldown: 0 };
+  return { carried: null, drifts: [], backburns: [], nextDriftId: 1, noEmberCooldown: 0, repickLock: 0 };
 }
 
 const FOX_MOUTH_Y = 0.45;
 
-/** Index of a drift the fox is touching, or −1. */
+/**
+ * Index of a drift the fox is touching, or −1. The reach is a column: up to DRIFT_REACH_ABOVE over the
+ * fox's mouth, and DRIFT_REACH_BELOW under it, so jumping over a landed drift still takes it (M4.9).
+ */
 export function touchingDrift(state: EmberState, fox: FoxState): number {
   for (let i = 0; i < state.drifts.length; i++) {
     const d = state.drifts[i];
     if (!d) continue;
-    if (Math.abs(d.x - fox.x) <= EMBER.DRIFT_TOUCH && Math.abs(d.y - (fox.y + FOX_MOUTH_Y)) <= 1.2) return i;
+    const dy = d.y - (fox.y + FOX_MOUTH_Y);
+    if (Math.abs(d.x - fox.x) <= EMBER.DRIFT_TOUCH && dy <= EMBER.DRIFT_REACH_ABOVE && dy >= -EMBER.DRIFT_REACH_BELOW) return i;
   }
   return -1;
 }
 
-/** What the fox could pick up right now, if anything. */
+/** What the fox would pick up right now on contact, if anything. Pickup is automatic (M4.9); E only drops. */
 export function emberSource(state: EmberState, fox: FoxState, terrain: Terrain, fire: FireGrid): 'fire' | 'drift' | null {
   if (state.carried || terrain.isWater(Math.floor(fox.x))) return null;
   if (touchingDrift(state, fox) >= 0) return 'drift';
@@ -104,6 +110,7 @@ export function stepEmbers(
   events: GameEvent[],
 ): void {
   state.noEmberCooldown = Math.max(0, state.noEmberCooldown - dt);
+  state.repickLock = Math.max(0, state.repickLock - dt);
 
   if (emberPressed) {
     if (state.carried) {
@@ -112,22 +119,26 @@ export function stepEmbers(
         const layer = lowestFuelLayer(fire, col);
         if (layer >= 0 && fire.ignite(col, layer, KIND_BACKBURN)) {
           state.carried = null;
+          state.repickLock = EMBER.REPICK_LOCK;
           state.backburns.push({ x: fox.x, t: time });
           events.push({ type: 'emberDropped', x: fox.x });
         } else {
           events.push({ type: 'nothingToBurn' });
         }
       }
-    } else {
-      const src = emberSource(state, fox, terrain, fire);
-      if (src) {
-        if (src === 'drift') removeDrift(state, touchingDrift(state, fox));
-        state.carried = { life: EMBER.LIFE, fadingAnnounced: false };
-        events.push({ type: 'emberPicked', source: src });
-      } else if (state.noEmberCooldown <= 0) {
-        state.noEmberCooldown = EMBER.NO_EMBER_TOAST_EVERY;
-        events.push({ type: 'noEmber' });
-      }
+    } else if (state.noEmberCooldown <= 0) {
+      state.noEmberCooldown = EMBER.NO_EMBER_TOAST_EVERY;
+      events.push({ type: 'noEmber' });
+    }
+  }
+
+  // Auto-pickup: running or jumping through a drift, or passing close to flames, takes an ember.
+  if (!state.carried && state.repickLock <= 0) {
+    const src = emberSource(state, fox, terrain, fire);
+    if (src) {
+      if (src === 'drift') removeDrift(state, touchingDrift(state, fox));
+      state.carried = { life: EMBER.LIFE, fadingAnnounced: false };
+      events.push({ type: 'emberPicked', source: src });
     }
   }
 

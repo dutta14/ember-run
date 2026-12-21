@@ -10,7 +10,6 @@ const ctx = (patch: Partial<HintContext> = {}): HintContext => ({
   following: 0,
   idleRabbitAhead: null,
   driftAhead: null,
-  emberInReach: false,
   carrying: false,
   refugeAhead: null,
   refugeAheadKind: null,

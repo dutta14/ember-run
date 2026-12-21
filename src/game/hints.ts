@@ -16,7 +16,6 @@ export interface HintContext {
   /** Distance to the nearest idle rabbit ahead (m), or null. */
   idleRabbitAhead: number | null;
   driftAhead: number | null;
-  emberInReach: boolean;
   carrying: boolean;
   refugeAhead: number | null;
   /** M4: the kind of `refugeAhead` (PM §4.1). */
@@ -171,12 +170,6 @@ export const HINTS: readonly HintDef[] = [
     key: byMode('hint.backburn.kbd', 'hint.backburn.touch'),
     when: (c) => c.carrying && c.refugeAhead !== null && c.refugeAhead >= 15 && c.refugeAhead <= 40,
     done: (c) => !c.carrying,
-  },
-  {
-    id: 'grabEmber',
-    key: byMode('hint.grabEmber.kbd', 'hint.grabEmber.touch'),
-    when: (c) => c.emberInReach && !c.carrying,
-    done: (c) => c.carrying,
   },
   { id: 'emberDrift', key: 'hint.emberDrift', when: (c) => c.driftAhead !== null && c.driftAhead <= 30 && !c.carrying },
   // M4 T1 (copy.md §followers): one hint per new animal.
