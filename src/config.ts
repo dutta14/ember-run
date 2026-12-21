@@ -302,7 +302,7 @@ export const REFUGE = {
   PROTECT_RANGE: 30,
 } as const;
 
-/** M4 per-kind refuge tuning (GAME_DESIGN §3.5.1, architecture A5–A9). Rules live in `sim/refugeKinds.ts`. */
+/** M4 per-kind refuge tuning (docs/design/refuges.md §3.5.1, architecture A5–A9). Rules live in `sim/refugeKinds.ts`. */
 export const REFUGE_KINDS = {
   /** Streams take any number of animals (M3 behaviour). */
   stream: { CAPACITY: Infinity, SCORE_MULT: 1 },
