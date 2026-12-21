@@ -65,7 +65,7 @@ This page stays short: the idea, the north star, the pillars and the core loop. 
 | 3.5, 3.5.1 | Refuges and refuge specs | [design/refuges.md](design/refuges.md) |
 | 3.6–3.7 | Heat, stamina, smoke; scoring and progression | [design/systems.md](design/systems.md) |
 | 3.8 | World: biomes, weather, wildlife by biome | [design/world.md](design/world.md) |
-| 3.9–3.10 | Audio, accessibility | [design/systems.md](design/systems.md) |
+| 3.9–3.11 | Audio, accessibility, difficulty curve | [design/systems.md](design/systems.md) |
 | 4, 4.1–4.3 | Presentation, playtests, visual and art direction | [design/presentation.md](design/presentation.md) |
 | 5 | Technical architecture | [design/tech.md](design/tech.md) |
 | 6 | Roadmap | [ROADMAP.md](ROADMAP.md) |

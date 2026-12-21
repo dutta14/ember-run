@@ -57,3 +57,7 @@ Animals are in [animals.md](animals.md), refuges in [refuges.md](refuges.md), an
 - **Telling things apart:** safe and dangerous ground are told apart by shape and brightness, never by red vs green alone.
 - **Controls:** a one-button mode, full keyboard use, and touch controls with large targets.
 - **Screen readers:** important events are announced politely.
+
+## 3.11 Difficulty curve
+
+*To be specified in M4.95.* The intended feel of a run over time, written as targets the seed sweep can measure: fire head speed, the fox's heat, time between meaningful decisions (the next stream, ember or animal), and refuge spacing, for each stage of a run (first minute, minutes 2–5, 5–10, 10+). Biomes (M5–M5.2) and weather (M5.3) are tuned to this curve, not separately.
