@@ -15,12 +15,14 @@ export default defineConfig({
   // GPU-heavy real-time runs: keep parallelism low so frame pacing (and so the sim) stays realistic.
   workers: 2,
   fullyParallel: true,
-  retries: process.env.CI ? 1 : 0,
+  // No retries: seeded runs are deterministic, so a retry hides a real failure and doubles CI time.
+  retries: 0,
   timeout: 180_000,
   expect: {
     timeout: 15_000,
   },
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // `line` prints each failure as it happens, so a job cut off by its time limit still shows why tests failed.
+  reporter: [['line'], ['github']],
   use: {
     baseURL: `http://localhost:${PORT}/`,
     viewport: { width: 1280, height: 720 },
