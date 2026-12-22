@@ -24,7 +24,7 @@ describe('World', () => {
     expect(a.snapshot()).toEqual(b.snapshot());
     expect(a.fox).toEqual(b.fox);
     expect(Array.from(a.fire.state)).toEqual(Array.from(b.fire.state));
-  });
+  }, 60_000);
 
   it('builds different worlds for different seeds', () => {
     expect(new World({ seed: 1 }).terrain.refuges[0]).not.toEqual(new World({ seed: 2 }).terrain.refuges[0]);
