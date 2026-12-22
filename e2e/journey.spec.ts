@@ -7,7 +7,8 @@ const savedMusic = (page: import('@playwright/test').Page): Promise<unknown> =>
 
 test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => {
   test('title, play, pause, settings, resume, run over, run again and reload keep working with no console errors', async ({ page }) => {
-    test.setTimeout(150_000);
+    // Sim keeps real time (?catchup=1) at CI's ~1 fps: up to 90 s walking into the fire plus the rest of the journey.
+    test.setTimeout(240_000);
     const watch = new ConsoleWatch(page);
     await open(page);
 
@@ -24,7 +25,7 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
 
     // Play
     await page.keyboard.press('Enter');
-    await until(page, () => window.__ember!.world.time > 1, 15_000, 'the run to start');
+    await until(page, () => window.__ember!.world.time > 1, 30_000, 'the run to start');
     await expect(page.locator('.hud')).toBeVisible();
     await expect(play).toBeHidden();
 
@@ -63,15 +64,26 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
     const fresh = await page.evaluate(() => ({ over: !!window.__ember!.world.over, x: window.__ember!.world.fox.x }));
     expect(fresh.over).toBe(false);
     expect(fresh.x).toBeLessThan(40);
-    await until(page, () => window.__ember!.world.time > 1, 10_000, 'the new run to play');
+    await until(page, () => window.__ember!.world.time > 1, 30_000, 'the new run to play');
 
     // Enter mid-run never goes through the title handler: no restart, same seed
     const before = await page.evaluate(() => {
       (window as unknown as { __w0: unknown }).__w0 = window.__ember!.world;
+      (window as unknown as { __t0: number }).__t0 = window.__ember!.world.time;
       return { steps: window.__ember!.world.steps, seed: window.__ember!.world.seed };
     });
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
+    // Let the sim run on (at CI frame rates 300 ms may not draw a single frame), or stop early if Enter swapped the world.
+    await until(
+      page,
+      () => {
+        const w = window.__ember!.world;
+        const g = window as unknown as { __w0: unknown; __t0: number };
+        return w !== g.__w0 || w.time > g.__t0 + 0.5 || null;
+      },
+      30_000,
+      'the sim to run 0.5 s after Enter',
+    );
     const after = await page.evaluate(() => ({
       same: (window as unknown as { __w0: unknown }).__w0 === window.__ember!.world,
       steps: window.__ember!.world.steps,

@@ -2,36 +2,53 @@ import { expect, test, type Page } from '@playwright/test';
 import { ConsoleWatch, STAY, closeTitleSheet, open, playPrompt, startRun, until, walkIntoFire } from './helpers';
 
 /**
- * Hold Space for `holdMs` and report how high the fox rises above its take-off height. Key
- * events are dispatched from an animation frame so the hold length doesn't depend on the
- * Playwright round-trip, and the rise is sampled every frame in the page.
+ * Hold Space for `holdS` sim seconds and report how high the fox rises above its take-off height.
+ * Driven from the per-step hook (onStep), so the hold is measured in sim time and the rise is sampled
+ * every sim step, however slowly CI draws frames (with `?catchup=1` one frame can carry ~180 steps).
+ * Presses on the first step the fox stands on the ground.
  */
-async function jump(page: Page, holdMs: number): Promise<{ rise: number; jumps: number }> {
+async function jump(page: Page, holdS: number): Promise<{ rise: number; jumps: number }> {
   await until(page, () => window.__ember!.world.fox.grounded && window.__ember!.world.fox.vy === 0, 10_000, 'the fox to be grounded');
   return page.evaluate(
     (hold) =>
-      new Promise<{ rise: number; jumps: number }>((resolve) => {
+      new Promise<{ rise: number; jumps: number }>((resolve, reject) => {
+        const e = window.__ember!;
         const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
-        const fox = window.__ember!.world.fox;
-        const j0 = fox.jumps;
-        const y0 = fox.y;
+        const tStart = e.world.time;
+        let j0 = 0;
+        let y0 = 0;
+        let t0 = -1;
         let rise = 0;
         let up = false;
-        const t0 = performance.now();
-        key('keydown');
-        const frame = (): void => {
-          const dt = performance.now() - t0;
+        e.onStep((w) => {
+          const fox = w.fox;
+          if (t0 < 0) {
+            if (w.over || w.time - tStart > 10) {
+              e.onStep(null);
+              reject(new Error('the fox never stood on the ground'));
+            } else if (fox.grounded && fox.vy === 0) {
+              j0 = fox.jumps;
+              y0 = fox.y;
+              t0 = w.time;
+              // Reaches the next step's input.
+              key('keydown');
+            }
+            return;
+          }
+          const dt = w.time - t0;
           rise = Math.max(rise, fox.y - y0);
           if (!up && dt >= hold) {
             key('keyup');
             up = true;
           }
-          if (dt < 1600) requestAnimationFrame(frame);
-          else resolve({ rise, jumps: fox.jumps - j0 });
-        };
-        requestAnimationFrame(frame);
+          if (dt >= 1.6 || w.over) {
+            e.onStep(null);
+            if (!up) key('keyup');
+            resolve({ rise, jumps: fox.jumps - j0 });
+          }
+        });
       }),
-    holdMs,
+    holdS,
   );
 }
 
@@ -39,7 +56,7 @@ test.describe('M1 core loop', () => {
   test('pressing Space makes the fox jump once', async ({ page }) => {
     await open(page);
     await startRun(page);
-    const r = await jump(page, 40);
+    const r = await jump(page, 0.04);
     expect(r.jumps).toBe(1);
     expect(r.rise).toBeGreaterThan(0.5);
   });
@@ -47,9 +64,9 @@ test.describe('M1 core loop', () => {
   test('holding Space leaps clearly higher than a tap', async ({ page }) => {
     await open(page);
     await startRun(page);
-    await page.waitForTimeout(500);
-    const tap = await jump(page, 40);
-    const hold = await jump(page, 450);
+    await until(page, () => window.__ember!.world.time >= 0.5, 10_000, 'half a second of play');
+    const tap = await jump(page, 0.04);
+    const hold = await jump(page, 0.45);
     expect(tap.jumps).toBe(1);
     expect(hold.jumps).toBe(1);
     expect(hold.rise, `tap rose ${tap.rise.toFixed(2)} m`).toBeGreaterThan(tap.rise * 1.3);
@@ -59,27 +76,41 @@ test.describe('M1 core loop', () => {
     await open(page);
     await startRun(page);
     await until(page, () => window.__ember!.world.fox.stamina >= 0.99 && window.__ember!.world.fox.grounded, 10_000);
-    const before = await page.evaluate(() => ({ s: window.__ember!.world.fox.stamina, d: window.__ember!.world.fox.dashes, vx: window.__ember!.world.fox.vx }));
-    // Peak speed and lowest stamina over the dash window, sampled every frame in the page.
-    const window1 = page.evaluate(
+    // All per sim step (onStep; CI draws ~1 frame a second): on the first step with full stamina on the ground,
+    // note the state and press Shift (reaches the next step), then track peak speed and lowest stamina over 1.2 s of sim time.
+    const { before, seen } = await page.evaluate(
       () =>
-        new Promise<{ vx: number; stamina: number }>((resolve) => {
+        new Promise<{ before: { s: number; d: number; vx: number }; seen: { vx: number; stamina: number } }>((resolve, reject) => {
+          const e = window.__ember!;
+          const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ShiftLeft', key: 'Shift', bubbles: true }));
+          const tStart = e.world.time;
+          let before: { s: number; d: number; vx: number } | null = null;
+          let t0 = 0;
           let vx = 0;
           let stamina = 1;
-          const t0 = performance.now();
-          const loop = (): void => {
-            const f = window.__ember!.world.fox;
+          e.onStep((w) => {
+            const f = w.fox;
+            if (!before) {
+              if (w.over || w.time - tStart > 10) {
+                e.onStep(null);
+                reject(new Error('no grounded full-stamina step to dash from'));
+              } else if (f.stamina >= 0.99 && f.grounded) {
+                before = { s: f.stamina, d: f.dashes, vx: f.vx };
+                t0 = w.time;
+                key('keydown');
+                key('keyup');
+              }
+              return;
+            }
             vx = Math.max(vx, f.vx);
             stamina = Math.min(stamina, f.stamina);
-            if (performance.now() - t0 < 1200) requestAnimationFrame(loop);
-            else resolve({ vx, stamina });
-          };
-          requestAnimationFrame(loop);
+            if (w.time - t0 >= 1.2 || w.over) {
+              e.onStep(null);
+              resolve({ before, seen: { vx, stamina } });
+            }
+          });
         }),
     );
-    await page.keyboard.press('ShiftLeft');
-    await until(page, () => window.__ember!.world.fox.dashes > 0, 3_000, 'the dash');
-    const seen = await window1;
     expect(await page.evaluate(() => window.__ember!.world.fox.dashes)).toBe(before.d + 1);
     expect(before.s - seen.stamina, 'stamina spent on one dash').toBeGreaterThan(0.25);
     expect(before.s - seen.stamina).toBeLessThan(0.35);
@@ -108,7 +139,7 @@ test.describe('M1 core loop', () => {
     expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap)).toBeGreaterThan(10);
     expect(await page.evaluate(() => window.__ember!.world.embers.backburns.length)).toBe(0);
     await page.keyboard.press('KeyE');
-    await until(page, () => window.__ember!.world.embers.backburns.length === 1, 2_000, 'the drop');
+    await until(page, () => window.__ember!.world.embers.backburns.length === 1, 10_000, 'the drop');
     const burn = await page.evaluate(() => {
       const w = window.__ember!.world;
       const col = Math.floor(w.embers.backburns[0]!.x);
@@ -124,9 +155,29 @@ test.describe('M1 core loop', () => {
     await open(page);
     await startRun(page);
     expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBe(0);
-    await page.keyboard.down('ArrowLeft');
-    await until(page, () => window.__ember!.world.fox.heat > 0.3 && !window.__ember!.world.over, 20_000, 'heat to build');
-    await page.keyboard.up('ArrowLeft');
+    // Hold Left (brake, then walk back toward the fire) and let go on the first sim step with heat above 0.3.
+    // Per step (onStep): polled from Node, one CI frame (~180 steps) could carry the fox from 0.3 straight to death.
+    const built = await page.evaluate(
+      () =>
+        new Promise<{ heat: number; over: boolean }>((resolve, reject) => {
+          const e = window.__ember!;
+          const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
+          const t0 = e.world.time;
+          key('keydown');
+          e.onStep((w) => {
+            if (w.fox.heat > 0.3 || w.over) {
+              e.onStep(null);
+              key('keyup');
+              resolve({ heat: w.fox.heat, over: !!w.over });
+            } else if (w.time - t0 > 20) {
+              e.onStep(null);
+              key('keyup');
+              reject(new Error(`no heat after 20 s walking back (heat ${w.fox.heat.toFixed(2)})`));
+            }
+          });
+        }),
+    );
+    expect(built.over, `heat built to ${built.heat.toFixed(2)} before the run ended`).toBe(false);
     await walkIntoFire(page);
     expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBeGreaterThanOrEqual(1);
     await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
@@ -134,7 +185,8 @@ test.describe('M1 core loop', () => {
   });
 
   test('banking rabbits behind a backburn completes and saves the matching objectives', async ({ page }) => {
-    test.setTimeout(180_000);
+    // Sim keeps real time (?catchup=1): up to 120 s for the objective plus up to 90 s walking into the fire.
+    test.setTimeout(300_000);
     await open(page);
     await startRun(page, STAY);
     await until(page, () => window.__ember!.world.snapshot().objectives.backburnRefuge, 120_000, 'the backburn objective');
@@ -158,12 +210,12 @@ test.describe('M1 touch controls (phone landscape)', () => {
     await open(page);
     await closeTitleSheet(page);
     await playPrompt(page).tap();
-    await until(page, () => window.__ember!.world.time > 0.5, 10_000, 'the run');
+    await until(page, () => window.__ember!.world.time > 0.5, 30_000, 'the run');
     await expect(page.locator('.touch[data-visible="true"]')).toBeVisible();
-    await until(page, () => window.__ember!.world.fox.grounded, 5_000);
+    await until(page, () => window.__ember!.world.fox.grounded, 10_000);
     const j0 = await page.evaluate(() => window.__ember!.world.fox.jumps);
     await page.touchscreen.tap(420, 170);
-    await until(page, () => window.__ember!.world.fox.jumps > 0, 3_000, 'a jump from the tap');
+    await until(page, () => window.__ember!.world.fox.jumps > 0, 10_000, 'a jump from the tap');
     expect(await page.evaluate(() => window.__ember!.world.fox.jumps)).toBe(j0 + 1);
     await expect(page.getByRole('button', { name: /dash/i })).toBeVisible();
   });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, hideOverlays, open, startRun, until } from './helpers';
+import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, hideOverlays, nextFrames, open, startRun, until } from './helpers';
 
 /** Owner bug (M3.5 decisions #9): no foreground trunk may enter the central 64% of the screen. */
 const FG_BAND = 0.64;
@@ -12,10 +12,13 @@ interface FgResult {
   minInner: number | null;
 }
 
-/** Sample the foreground-trunk probe every frame for `ms`, restarting the run whenever it ends. */
-function sampleFg(page: Page, ms: number, plan: AutopilotPlan | null): Promise<FgResult> {
+/**
+ * Sample the foreground-trunk probe every drawn frame (rendered output, so rAF) for `ms` and at least
+ * `minFrames` frames, restarting the run whenever it ends.
+ */
+function sampleFg(page: Page, ms: number, minFrames: number, plan: AutopilotPlan | null): Promise<FgResult> {
   return page.evaluate(
-    ([dur, p]) =>
+    ([dur, minN, p]) =>
       new Promise<FgResult>((resolve) => {
         let samples = 0;
         let trunkFrames = 0;
@@ -38,12 +41,12 @@ function sampleFg(page: Page, ms: number, plan: AutopilotPlan | null): Promise<F
             e.restart();
             if (p) e.autopilot(p);
           }
-          if (performance.now() - t0 < dur) requestAnimationFrame(frame);
+          if (performance.now() - t0 < dur || samples < minN) requestAnimationFrame(frame);
           else resolve({ samples, trunkFrames, floating, minInner: Number.isFinite(min) ? min : null });
         };
         requestAnimationFrame(frame);
       }),
-    [ms, plan] as const,
+    [ms, minFrames, plan] as const,
   );
 }
 
@@ -52,14 +55,16 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     test.use({ viewport });
 
     test(`no foreground trunk enters the central 64% of the screen over a 60 s autopilot run (${name})`, async ({ page }) => {
-      test.setTimeout(150_000);
+      // 60 s of play plus at least 10 drawn frames; High at 2560×1080 draws well under 1 frame a second on CI.
+      test.setTimeout(240_000);
       await open(page, { settings: { quality: 'high' } });
-      const title = await sampleFg(page, 2000, null);
+      const title = await sampleFg(page, 2000, 3, null);
       await startRun(page, RUN_ON);
-      const play = await sampleFg(page, 60_000, RUN_ON);
+      const play = await sampleFg(page, 60_000, 10, RUN_ON);
       const all = [title, play];
       const detail = JSON.stringify({ title, play });
-      expect(play.samples, 'frames were sampled').toBeGreaterThan(600);
+      // Was > 600 (60 fps). CI's software WebGL draws High at 1280×720 at 0.3–1 fps: a sanity floor that frames were drawn.
+      expect(play.samples, 'frames were sampled').toBeGreaterThanOrEqual(10);
       for (const r of all) {
         expect(r.floating, `no trunk end inside the frame: ${detail}`).toBe(0);
         if (r.minInner !== null) expect(r.minInner, detail).toBeGreaterThanOrEqual(FG_BAND);
@@ -87,7 +92,9 @@ test.describe('M3.5 music bed', () => {
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic), { timeout: 8_000 }).toBeGreaterThan(0.9);
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(1000);
+    // The pause fades run on the audio clock (wall time); wait for them rather than a fixed delay.
+    await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic)).toBeLessThan(0.6);
+    await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busSfx)).toBeLessThan(0.05);
     const paused = await page.evaluate(() => window.__ember!.audio()!);
     expect(paused.busMusic).toBeGreaterThan(0.4);
     expect(paused.busMusic).toBeLessThan(0.6);
@@ -121,7 +128,7 @@ test.describe('M3.5 shaders compile cleanly on every tier', () => {
       const watch = new ConsoleWatch(page);
       await open(page, { settings: { quality: tier } });
       await startRun(page, RUN_ON);
-      await until(page, () => window.__ember!.world.time > 10, 30_000, '10 s of play');
+      await until(page, () => window.__ember!.world.time > 10, 60_000, '10 s of play');
       const i = await page.evaluate(() => window.__ember!.info()!);
       expect(i.kind).toBe('3d');
       expect(i.tier).toBe(tier);
@@ -135,7 +142,7 @@ test.describe('M3.5 shaders compile cleanly on every tier', () => {
 /**
  * Key-scene screenshots are review attachments, never pass/fail (docs/README.md "Definition of done
  * (tests)": screenshots are attachments; baselines are never committed, owner rule 2026-12-22).
- * Each scene pauses in the same animation frame its game-state condition first holds, so the asserted
+ * Each scene pauses in the frame its game-state condition first holds (checked per sim step), so the asserted
  * state is the frame that gets attached, whatever step the retuned sim (M4.9) reaches it at.
  */
 interface SceneGate {
@@ -146,26 +153,30 @@ interface SceneGate {
 }
 
 async function pauseWhen(page: Page, gate: SceneGate, label: string, timeout = 120_000): Promise<void> {
+  // Checked every sim step (onStep). The pause lands in the step loop, which finishes its frame, so with
+  // `?catchup=1` the run stops up to one frame's worth of steps (≤ 4 s of sim on CI) after the gate first holds.
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
+  await expect(resume, 'the previous pause is closed').toBeHidden();
+  await page.evaluate((g) => {
+    const e = window.__ember!;
+    e.onStep((w) => {
+      if (w.over) return;
+      const gap = w.snapshot().fireGap;
+      if (g.minGap !== undefined && !(gap > g.minGap)) return;
+      if (g.maxGap !== undefined && !(gap < g.maxGap)) return;
+      if (g.minTime !== undefined && !(w.time > g.minTime)) return;
+      if (g.firebreak && !((e.cues.firebreak ?? 0) >= 1)) return;
+      e.onStep(null);
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+    });
+  }, gate);
   try {
-    await page.waitForFunction(
-      (g) => {
-        const e = window.__ember;
-        if (!e || e.world.over) return false;
-        const gap = e.world.snapshot().fireGap;
-        if (g.minGap !== undefined && !(gap > g.minGap)) return false;
-        if (g.maxGap !== undefined && !(gap < g.maxGap)) return false;
-        if (g.minTime !== undefined && !(e.world.time > g.minTime)) return false;
-        if (g.firebreak && !((e.cues.firebreak ?? 0) >= 1)) return false;
-        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
-        return true;
-      },
-      gate,
-      { polling: 'raf', timeout },
-    );
+    await expect(resume).toBeVisible({ timeout });
   } catch (err) {
     throw new Error(`timed out waiting for the ${label} scene: ${String(err)}`);
+  } finally {
+    await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
   }
-  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
 }
 
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
@@ -173,7 +184,8 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     test.use({ viewport });
 
     test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, attaching each frame (${name})`, async ({ page }, info) => {
-      test.setTimeout(180_000);
+      // Sim keeps real time through a whole stay run (up to the firebreak), plus 2 drawn frames per scene.
+      test.setTimeout(300_000);
       const watch = new ConsoleWatch(page);
       // Reduced motion stops tree sway and flame/smoke scrolling (AC 31) so the attached frames are stable to review.
       await open(page, { settings: { quality: 'high', reducedMotion: true } });
@@ -182,7 +194,8 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
 
       const shoot = async (file: string): Promise<void> => {
         await hideOverlays(page, true);
-        await page.waitForTimeout(300);
+        // Two drawn frames of the paused scene (CI draws 0.3–1 frames a second at High).
+        await nextFrames(page, 2);
         const i = await page.evaluate(() => window.__ember!.info()!);
         expect(i.kind, 'the 3D renderer drew the paused frame').toBe('3d');
         expect(i.drawCalls).toBeGreaterThan(0);

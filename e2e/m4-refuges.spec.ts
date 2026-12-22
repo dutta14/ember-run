@@ -45,7 +45,8 @@ test.describe('M4 refuges', () => {
   });
 
   test('a backburn leaves burnt ground that is labelled, sheltered on and banked as saved by the backburn', async ({ page }) => {
-    test.setTimeout(150_000);
+    // Sim keeps real time: up to 90 s to the backburn, then the meadow qualifies, shelters and resolves.
+    test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3 });
     await startRun(page, { refuge: 1, backburnOffset: 30, mode: 'stay', holdS: 1 });
@@ -58,16 +59,18 @@ test.describe('M4 refuges', () => {
       const state = { hover: e.world.fox.x + 6, braking: false };
       (window as unknown as { __hover: typeof state }).__hover = state;
       const key = (type: 'keydown' | 'keyup'): void => void window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft' }));
-      const tick = (): void => {
-        const w = e.world;
+      // Steered every sim step (onStep): per drawn frame (~1 a second on CI) the fox would overshoot the meadow.
+      e.onStep((w) => {
+        if (w.over) {
+          e.onStep(null);
+          return;
+        }
         const meadow = w.refuges.all().find((r) => r.def.kind === 'meadow');
         if (meadow) state.hover = (meadow.def.x0 + meadow.def.x1) / 2;
         const brake = w.fox.x > state.hover;
         if (brake !== state.braking) key(brake ? 'keydown' : 'keyup');
         state.braking = brake;
-        if (!w.over) requestAnimationFrame(tick);
-      };
-      tick();
+      });
     });
 
     await until(page, () => window.__ember!.world.refuges.all().some((r) => r.def.kind === 'meadow'), 60_000, 'a meadow to qualify');

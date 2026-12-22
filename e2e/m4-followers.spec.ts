@@ -8,7 +8,8 @@ import { ConsoleWatch, STAY, open, startRun, until } from './helpers';
  */
 test.describe('M4 followers', () => {
   test('picking up an owlet shows the carried badge, and the owlet banks with the line', async ({ page }) => {
-    test.setTimeout(180_000);
+    // Sim keeps real time (?catchup=1): up to 60 + 60 + 120 s of waits, plus startup.
+    test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
     await open(page);
     await startRun(page, STAY);
@@ -45,7 +46,7 @@ test.describe('M4 followers', () => {
   });
 
   test('a deer joins the line and the Following row shows its glyph', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const watch = new ConsoleWatch(page);
     await open(page);
     await startRun(page, STAY);

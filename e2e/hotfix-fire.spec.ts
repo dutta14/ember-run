@@ -27,15 +27,18 @@ interface Watch {
   burning: number;
 }
 
-/** In-page per-frame recorder: longest sim-time stretch with nothing burning, and inset framing. */
+/**
+ * In-page recorder. Sim state every sim step (onStep: with ?catchup=1 one drawn frame can carry ~180 steps, so
+ * per-frame sampling would miss short burns and stretch "nothing burning" spans): longest sim-time stretch with
+ * nothing burning, and when refuge 0 sheltered and resolved. Inset framing is rendered output, so per drawn frame.
+ */
 async function startWatch(page: Page): Promise<void> {
   await page.evaluate(() => {
     const e = window.__ember!;
     const s = { maxExtinct: 0, insetShown: 0, insetSky: 0, shelteredAt: -1, resolvedAt: -1, state: 'idle', foxPastRefuge: 0, burning: 0 };
     (window as unknown as { __hotfix: typeof s }).__hotfix = s;
     let lastBurning = e.world.time;
-    const tick = (): void => {
-      const w = e.world;
+    e.onStep((w) => {
       if (w.fire.burningCount > 0) lastBurning = w.time;
       s.maxExtinct = Math.max(s.maxExtinct, w.time - lastBurning);
       s.burning = w.fire.burningCount;
@@ -46,14 +49,17 @@ async function startWatch(page: Page): Promise<void> {
         s.state = r.state;
         s.foxPastRefuge = w.fox.x - r.def.x1;
       }
+      if (w.over) e.onStep(null);
+    });
+    const frame = (): void => {
       const i = e.info();
       if (i && i.inset >= 0) {
         s.insetShown++;
         if (i.insetFramed !== true) s.insetSky++;
       }
-      if (!w.over) requestAnimationFrame(tick);
+      if (!e.world.over) requestAnimationFrame(frame);
     };
-    requestAnimationFrame(tick);
+    requestAnimationFrame(frame);
   });
 }
 
@@ -61,7 +67,8 @@ const readWatch = (page: Page): Promise<Watch> => page.evaluate(() => (window as
 
 test.describe('Hotfix: the wildfire never stops, sheltering always resolves', () => {
   test('after a backburn starves the fire at a gap, it relights within seconds, the refuge banks and the inset frames the refuge', async ({ page }) => {
-    test.setTimeout(200_000);
+    // Sim keeps real time: shelter, up to the 90 s safety valve, then 250 m of running.
+    test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 22, settings: { quality: 'high' } });
     await startRun(page, BURNT_GAP);
@@ -71,7 +78,7 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
       const w = window.__ember!.world;
       const r = w.refuges.get(0);
       return !!r && r.state !== 'sheltering' && w.fox.x > r.def.x1 + 250;
-    }, 150_000, 'the refuge to resolve and the fox to run 250 m past it');
+    }, 200_000, 'the refuge to resolve and the fox to run 250 m past it');
 
     const s = await readWatch(page);
     expect(s.state, 'the starved refuge banks').toBe('banked');
@@ -86,7 +93,8 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
   });
 
   test('a refuge that had a close call and then never sees the fire again still banks by the safety valve', async ({ page }) => {
-    test.setTimeout(200_000);
+    // Sim keeps real time: shelter, up to the 90 s safety valve, then 200 m of running.
+    test.setTimeout(330_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3, settings: { quality: 'high' } });
     await startRun(page, { refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });

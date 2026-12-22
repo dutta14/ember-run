@@ -21,18 +21,19 @@ test.describe('M4.9 physics: fox speed', () => {
   test('a hands-off fox cruises at about 8.5 m/s on flat ground', async ({ page }) => {
     await open(page);
     await startRun(page);
-    // Per frame, sim time 2–15 s: keep the speed whenever the fox is on flat, dry ground and not
-    // accelerating or coasting (|dv/dt| < 1), i.e. it has settled on its cruise target.
+    // Every sim step (onStep, not rAF: CI draws ~1 frame a second), sim time 2–15 s: keep the speed whenever
+    // the fox is on flat, dry ground and not accelerating or coasting (|dv/dt| < 1), i.e. it has settled on its cruise target.
     const flat = await page.evaluate(
       () =>
         new Promise<number[]>((resolve, reject) => {
-          const w = window.__ember!.world;
+          const e = window.__ember!;
           const out: number[] = [];
-          let pv = w.fox.vx;
-          let pt = w.time;
-          const frame = (): void => {
+          let pv = e.world.fox.vx;
+          let pt = e.world.time;
+          const frame = (w: typeof e.world): void => {
             const f = w.fox;
             if (w.over) {
+              e.onStep(null);
               reject(new Error('the run ended'));
               return;
             }
@@ -42,10 +43,12 @@ test.describe('M4.9 physics: fox speed', () => {
               pv = f.vx;
               pt = w.time;
             }
-            if (w.time >= 15) resolve(out);
-            else requestAnimationFrame(frame);
+            if (w.time >= 15) {
+              e.onStep(null);
+              resolve(out);
+            }
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
     );
     expect(flat.length, 'steady flat-ground samples').toBeGreaterThanOrEqual(8);
@@ -61,15 +64,17 @@ test.describe('M4.9 physics: fox speed', () => {
     const r = await page.evaluate(
       () =>
         new Promise<{ land: number[]; water: number[]; exitedAt: number; x1: number }>((resolve, reject) => {
-          const w = window.__ember!.world;
+          const e = window.__ember!;
           const land: number[] = [];
           const water: number[] = [];
           let enteredT = -1;
           let x1 = Infinity;
-          const frame = (): void => {
+          // Every sim step (onStep): CI draws ~1 frame a second, too few to sample a 2–3 s crossing.
+          const frame = (w: typeof e.world): void => {
             const f = w.fox;
             // Seed 1 reaches its first stream at about 20 s of sim time.
             if (w.over || w.time > 45) {
+              e.onStep(null);
               reject(new Error(`no stream crossing (over=${!!w.over}, x=${f.x.toFixed(1)})`));
               return;
             }
@@ -85,10 +90,12 @@ test.describe('M4.9 physics: fox speed', () => {
             } else if (enteredT < 0 && w.time > 2 && f.grounded) {
               land.push(f.vx);
             }
-            if (enteredT >= 0 && f.x > x1 + 3) resolve({ land, water, exitedAt: w.time, x1 });
-            else requestAnimationFrame(frame);
+            if (enteredT >= 0 && f.x > x1 + 3) {
+              e.onStep(null);
+              resolve({ land, water, exitedAt: w.time, x1 });
+            }
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
     );
     expect(r.water.length, 'samples while wading').toBeGreaterThan(3);
@@ -98,7 +105,7 @@ test.describe('M4.9 physics: fox speed', () => {
     expect(vWater, 'median wading speed (m/s), about 0.45 × cruise').toBeLessThan(4.6);
     expect(vWater / vLand).toBeLessThan(0.6);
     // Out of the water it speeds back up.
-    await until(page, () => window.__ember!.world.fox.vx > 7, 5_000, 'the fox to run on after the stream');
+    await until(page, () => window.__ember!.world.fox.vx > 7, 10_000, 'the fox to run on after the stream');
   });
 });
 
@@ -107,11 +114,12 @@ test.describe('M4.9 physics: heat in the flames', () => {
     await open(page);
     await startRun(page);
     // Hands-off to x 100 (open grass on seed 1), then stand still: brake while moving forward, let go once
-    // walking back faster than 0.5 m/s. That keeps vx oscillating around 0 whatever the frame rate.
+    // walking back faster than 0.5 m/s, decided every sim step (onStep), so vx stays oscillating around 0
+    // however slowly CI draws frames.
     const r = await page.evaluate(
       (wild) =>
         new Promise<{ restX: number; restT: number; deathX: number; deathT: number; firstWildT: number; heat: number }>((resolve, reject) => {
-          const w = window.__ember!.world;
+          const e = window.__ember!;
           const send = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
           let held = false;
           const hold = (on: boolean): void => {
@@ -122,14 +130,16 @@ test.describe('M4.9 physics: heat in the flames', () => {
           let restX = NaN;
           let restT = -1;
           let firstWildT = -1;
-          const frame = (): void => {
+          const frame = (w: typeof e.world): void => {
             const f = w.fox;
             if (w.over) {
+              e.onStep(null);
               hold(false);
               resolve({ restX, restT, deathX: f.x, deathT: w.time, firstWildT, heat: f.heat });
               return;
             }
             if (w.time > 60 || (stopT >= 0 && w.time - stopT > 30)) {
+              e.onStep(null);
               hold(false);
               reject(new Error(`still alive at ${w.time.toFixed(1)} s (x=${f.x.toFixed(1)}, heat=${f.heat.toFixed(2)})`));
               return;
@@ -143,9 +153,8 @@ test.describe('M4.9 physics: heat in the flames', () => {
               }
               if (firstWildT < 0 && f.grounded && w.fire.burningKindAt(f.x, wild)) firstWildT = w.time;
             }
-            requestAnimationFrame(frame);
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
       KIND_WILD,
     );
@@ -153,7 +162,7 @@ test.describe('M4.9 physics: heat in the flames', () => {
     expect(Math.abs(r.deathX - r.restX), 'it stayed where it stopped (m)').toBeLessThan(3);
     expect(r.firstWildT, 'it stood in wildfire flames').toBeGreaterThan(r.restT);
     expect(r.heat).toBeGreaterThanOrEqual(1);
-    // Lethal in about 1.1 s in the flames (max 1.47 s across seeds); per-frame sampling adds ≤ 5 steps.
+    // Lethal in about 1.1 s in the flames (max 1.47 s across seeds); sampled every sim step (onStep), so exact to 1 step.
     expect(r.deathT - r.firstWildT, 'sim seconds in the flames before the heat took it').toBeLessThan(2.5);
     await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
   });
@@ -161,7 +170,7 @@ test.describe('M4.9 physics: heat in the flames', () => {
   test('a fox standing in its own backburn takes only light heat and survives it', async ({ page }) => {
     await open(page);
     await startRun(page);
-    // All in the page, frame by frame, in sim time:
+    // All in the page, step by step (onStep: CI draws ~1 frame a second), in sim time:
     //  1. hands-off to x 35 (seed 1: about 20 m ahead of the wildfire), then stand still (as above);
     //  2. once still on a column that has unburned fuel and isn't burning, grant an ember (debug hook)
     //     and press E; if that column turns out unusable, walk on 0.3 s and try again (max 8 tries);
@@ -170,7 +179,8 @@ test.describe('M4.9 physics: heat in the flames', () => {
     const r = await page.evaluate(
       ([wild, back]) =>
         new Promise<{ inBurn: number; maxHeat: number; over: boolean; dropX: number; x: number; tries: number }>((resolve, reject) => {
-          const w = window.__ember!.world;
+          const e = window.__ember!;
+          let w = e.world;
           const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
           let held = false;
           const hold = (on: boolean): void => {
@@ -192,14 +202,17 @@ test.describe('M4.9 physics: heat in the flames', () => {
           let maxHeat = 0;
           let outSince = -1;
           const done = (): void => {
+            e.onStep(null);
             hold(false);
             resolve({ inBurn, maxHeat, over: !!w.over, dropX, x: w.fox.x, tries });
           };
           const fail = (msg: string): void => {
+            e.onStep(null);
             hold(false);
             reject(new Error(msg));
           };
-          const frame = (): void => {
+          const frame = (cur: typeof e.world): void => {
+            w = cur;
             const f = w.fox;
             const dt = w.time - pt;
             pt = w.time;
@@ -240,9 +253,8 @@ test.describe('M4.9 physics: heat in the flames', () => {
               }
               if (w.over || (inBurn > 0 && outSince >= 0 && w.time - outSince > 1) || w.time - dropT > 8) return done();
             }
-            requestAnimationFrame(frame);
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
       [KIND_WILD, KIND_BACKBURN] as const,
     );

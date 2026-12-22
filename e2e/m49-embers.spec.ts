@@ -6,9 +6,9 @@ import { ConsoleWatch, closeTitleSheet, open, recordToasts, startRun, toasts, un
  * Seed 1 throughout. Drifts are placed through `window.__ember.world.embers` so a pickup happens at a
  * known place and time instead of waiting for the director's first drift.
  *
- * Timing is read in sim time, never wall-clock: the loop runs at most SIM.MAX_STEPS_PER_FRAME (5) fixed
- * steps per rendered frame, so a slow machine slows the game rather than skipping physics, and per-frame
- * checks in the page see the sim at most 5 steps (1/12 s) apart.
+ * Timing is read in sim time, never wall-clock. The suite runs with ?catchup=1, so one rendered frame can
+ * carry ~180 fixed steps on CI's software WebGL: in-page checks and steering run every sim step through
+ * `__ember.onStep`, never per rendered frame, and see the exact step where things happen.
  */
 
 const PICKED_TOASTS = ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'];
@@ -59,7 +59,7 @@ async function dropEmber(page: Page, press: () => Promise<void>): Promise<void> 
         return w.time - t > 0.3 ? 'miss' : false;
       },
       t0,
-      { timeout: 30_000, polling: 'raf' },
+      { timeout: 30_000, polling: 50 },
     );
     if ((await h.jsonValue()) === 'lit') return;
   }
@@ -97,15 +97,23 @@ test.describe('M4.9 embers: automatic pickup', () => {
   test('jumping over a landed drift takes it from the air, beyond the old ±1.2 m reach', async ({ page }) => {
     await open(page);
     await startCruising(page);
-    // In the page, per frame: hold Space; at the top of the leap, lay a drift on the ground 1–2 m ahead,
+    // In the page, every sim step: hold Space; at the top of the leap, lay a drift on the ground 1–2 m ahead,
     // choosing the column whose ground puts it about 2.2 m under the fox's mouth (inside the new 3 m
     // column, outside the old 1.2 m reach), so the result doesn't depend on the local slope.
-    // `dy` is drift height minus mouth height (mouth = fox.y + 0.45), read at the first frame after pickup:
-    // by then the fox has only fallen further, so a late frame can only make dy less negative (stricter).
+    // `dy` is drift height minus mouth height (mouth = fox.y + 0.45), read on the pickup step itself.
     const r = await page.evaluate(
       () =>
-        new Promise<{ dyPlaced: number; dyAtPickup: number; grounded: boolean }>((resolve, reject) => {
-          const w = window.__ember!.world;
+        new Promise<{ dyPlaced: number; dyAtPickup: number; grounded: boolean }>((res, rej) => {
+          const e = window.__ember!;
+          const w = e.world;
+          const resolve = (v: { dyPlaced: number; dyAtPickup: number; grounded: boolean }): void => {
+            e.onStep(null);
+            res(v);
+          };
+          const reject = (err: Error): void => {
+            e.onStep(null);
+            rej(err);
+          };
           const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
           const MOUTH = 0.45;
           let drift: { x: number; groundY: number } | null = null;
@@ -150,9 +158,8 @@ test.describe('M4.9 embers: automatic pickup', () => {
               key('keyup');
               return reject(new Error(`no pickup within 3 s of sim time (placed=${!!drift})`));
             }
-            requestAnimationFrame(frame);
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
     );
     expect(r.dyPlaced, 'drift placed under the old reach').toBeLessThan(-1.2);
@@ -163,11 +170,20 @@ test.describe('M4.9 embers: automatic pickup', () => {
   test('walking back to within reach of the wildfire flames takes an ember from them without any key press', async ({ page }) => {
     await open(page);
     await startCruising(page);
-    // Hold brake (walk back toward the fire) in the page until an ember is carried, then let go.
+    // Hold brake (walk back toward the fire) in the page, checked every sim step, until an ember is carried, then let go.
     const r = await page.evaluate(
       () =>
-        new Promise<{ nearFlames: boolean; nearDrift: boolean; dist: number }>((resolve, reject) => {
-          const w = window.__ember!.world;
+        new Promise<{ nearFlames: boolean; nearDrift: boolean; dist: number }>((res, rej) => {
+          const e = window.__ember!;
+          const w = e.world;
+          const resolve = (v: { nearFlames: boolean; nearDrift: boolean; dist: number }): void => {
+            e.onStep(null);
+            res(v);
+          };
+          const reject = (err: Error): void => {
+            e.onStep(null);
+            rej(err);
+          };
           const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
           const t0 = w.time;
           key('keydown');
@@ -175,7 +191,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
             const f = w.fox;
             if (w.embers.carried) {
               key('keyup');
-              // PICKUP_RADIUS 2.5, plus the ≤ 5 steps since the pickup step.
+              // PICKUP_RADIUS 2.5 (read on the pickup step; the 0.6 m slack is kept from per-frame sampling).
               resolve({
                 nearFlames: w.fire.burningWithin(f.x, 2.5 + 0.6),
                 nearDrift: w.embers.drifts.some((d) => Math.abs(d.x - f.x) < 1.5),
@@ -188,9 +204,8 @@ test.describe('M4.9 embers: automatic pickup', () => {
               reject(new Error('no ember from the flames'));
               return;
             }
-            requestAnimationFrame(frame);
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
     );
     expect(r.nearDrift, 'no drift was involved').toBe(false);
@@ -208,10 +223,12 @@ test.describe('M4.9 embers: E only drops', () => {
 
     await page.keyboard.press('KeyE');
 
-    await expect(page.locator('.hud-toast', { hasText: NO_EMBER_TOAST })).toHaveText(NO_EMBER_TOAST);
+    // Every toast row ever mounted is recorded (recordToasts): a toast lives UI.TOAST_MS (2.4 s) of wall time and
+    // shares the two-row stack with the first-run hint, so at CI's 0.3–1 fps it can come and go between polls of
+    // the live DOM. The recorded row carries the exact text.
+    await expect.poll(() => toasts(page), { timeout: 30_000, message: 'the "No ember yet" toast was shown' }).toContain(NO_EMBER_TOAST);
     const s = await page.evaluate(() => ({ carried: window.__ember!.world.embers.carried, backburns: window.__ember!.world.embers.backburns.length }));
     expect(s).toEqual({ carried: null, backburns: 0 });
-    expect(await toasts(page)).toContain(NO_EMBER_TOAST);
   });
 
   test('pickup → E drop → backburn runs with no console errors, and the fox cannot re-grab for 1.5 s after the drop', async ({ page }) => {
@@ -222,13 +239,22 @@ test.describe('M4.9 embers: E only drops', () => {
     await placeLandedDrift(page, 6);
     await until(page, () => window.__ember!.world.embers.carried !== null, 30_000, 'the drift to be picked up');
 
-    // From the drop on, keep a landed drift just ahead of the fox's mouth every frame: the only thing that
+    // From the drop on, keep a landed drift just ahead of the fox's mouth every sim step (onStep): the only thing that
     // can stop an instant re-grab is the lock. The re-grab step's time is exact, from the new ember's life
-    // (it loses one DT on the step it is taken), so frame timing doesn't widen the bounds.
+    // (it loses one DT on the step it is taken).
     const relock = page.evaluate(
       ([life, dt]) =>
-        new Promise<{ dropT: number; pickT: number }>((resolve, reject) => {
-          const w = window.__ember!.world;
+        new Promise<{ dropT: number; pickT: number }>((res, rej) => {
+          const e = window.__ember!;
+          const w = e.world;
+          const resolve = (v: { dropT: number; pickT: number }): void => {
+            e.onStep(null);
+            res(v);
+          };
+          const reject = (err: Error): void => {
+            e.onStep(null);
+            rej(err);
+          };
           const t0 = w.time;
           let dropT = -1;
           let drift: { id: number; x: number; y: number; groundY: number; landed: boolean; smolderT: number; bornT: number } | null = null;
@@ -255,9 +281,8 @@ test.describe('M4.9 embers: E only drops', () => {
               drift.y = drift.groundY = g;
               drift.smolderT = 0;
             }
-            requestAnimationFrame(frame);
           };
-          requestAnimationFrame(frame);
+          e.onStep(frame);
         }),
       [EMBER_LIFE_S, DT] as const,
     );
@@ -340,7 +365,8 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
     // A real tap (touch → pointer events, as the M1 touch-jump test relies on). No ember yet: Drop explains pickup.
     const jumps = await page.evaluate(() => window.__ember!.world.fox.jumps);
     await drop.tap();
-    await expect(page.locator('.hud-toast', { hasText: NO_EMBER_TOAST })).toBeVisible();
+    // Recorded rows, not the live DOM: the toast can expire between polls at CI frame rates (see the E test).
+    await expect.poll(() => toasts(page), { timeout: 30_000, message: 'the "No ember yet" toast was shown' }).toContain(NO_EMBER_TOAST);
     expect(await page.evaluate(() => window.__ember!.world.fox.jumps), 'a tap on Drop is not a jump').toBe(jumps);
 
     await placeLandedDrift(page, 6);

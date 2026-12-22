@@ -25,7 +25,7 @@ async function seedReturning(page: Page, objectives: Record<string, true> = { sa
 }
 
 const screenName = (page: Page): Promise<string | undefined> => page.evaluate(() => document.querySelector<HTMLElement>('.app')?.dataset.screen);
-const runStarted = (page: Page): Promise<unknown> => until(page, () => document.querySelector<HTMLElement>('.app')?.dataset.screen === 'playing' && window.__ember!.world.time > 0.2, 15_000, 'the run to start');
+const runStarted = (page: Page): Promise<unknown> => until(page, () => document.querySelector<HTMLElement>('.app')?.dataset.screen === 'playing' && window.__ember!.world.time > 0.2, 30_000, 'the run to start');
 const howTo = (page: Page) => page.getByRole('button', { name: 'How to play', exact: true });
 const goals = (page: Page) => page.getByRole('button', { name: /^Goals, \d of \d done$/ });
 /** aria-label, else the trimmed text, of the focused element. */
@@ -198,7 +198,12 @@ test.describe('M3.6 title: play prompt', () => {
       (window as unknown as { __w0: unknown }).__w0 = window.__ember!.world;
       return window.__ember!.world.steps;
     });
-    await page.waitForTimeout(500);
+    // Let the sim run on for 30 steps (a fixed 500 ms may not draw a frame on CI), or stop early if the world was swapped.
+    await page.waitForFunction(
+      (s0) => (window as unknown as { __w0: unknown }).__w0 !== window.__ember!.world || window.__ember!.world.steps > s0 + 30,
+      w0,
+      { timeout: 30_000, polling: 50 },
+    );
     const same = await page.evaluate(() => (window as unknown as { __w0: unknown }).__w0 === window.__ember!.world);
     expect(same).toBe(true);
     expect(await page.evaluate(() => window.__ember!.world.steps)).toBeGreaterThan(w0);

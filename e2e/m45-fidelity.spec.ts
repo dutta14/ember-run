@@ -88,15 +88,46 @@ async function until<T>(page: Page, fn: () => T, timeout: number, label: string)
   return (await h.jsonValue()) as NonNullable<T>;
 }
 
-/** Walk the fox back toward the wildfire (which starts behind it) until it is within `gap` m, then stop. */
+/**
+ * Walk the fox back toward the wildfire (which starts behind it) until it is within `gap` m, then let go.
+ * Steered every sim step (onStep): with ?catchup=1 one drawn frame can carry ~180 steps on CI, so a Node-side
+ * poll could let the fox walk straight into the flames. Gives up after 60 s of sim time.
+ */
 async function approachFire(page: Page, gap = 10): Promise<void> {
-  await page.keyboard.down('ArrowLeft');
-  try {
-    await untilArg(page, (g) => window.__ember!.world.snapshot().fireGap < g, gap, 60_000, `the fire within ${gap} m`);
-  } finally {
-    await page.keyboard.up('ArrowLeft');
-  }
+  const ok = await page.evaluate(
+    (g) =>
+      new Promise<boolean>((resolve) => {
+        const e = window.__ember!;
+        const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
+        const t0 = e.world.time;
+        key('keydown');
+        e.onStep((w) => {
+          const near = w.snapshot().fireGap < g;
+          if (!near && !w.over && w.time - t0 < 60) return;
+          e.onStep(null);
+          key('keyup');
+          resolve(near);
+        });
+      }),
+    gap,
+  );
+  expect(ok, `the fire within ${gap} m`).toBe(true);
 }
+
+/** Resolve after `n` more frames have been drawn (rendered checks; CI draws ~0.3–3 fps). */
+const nextFrames = (page: Page, n = 2): Promise<void> =>
+  page.evaluate(
+    (k) =>
+      new Promise<void>((resolve) => {
+        let left = k;
+        const f = (): void => {
+          if (--left <= 0) resolve();
+          else requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+      }),
+    n,
+  );
 /** `until` with one serialisable argument for the predicate. */
 async function untilArg<T>(page: Page, fn: (a: number) => T, arg: number, timeout: number, label: string): Promise<NonNullable<T>> {
   const h = await page.waitForFunction(fn, arg, { timeout, polling: 50 }).catch((e: Error) => {
@@ -137,11 +168,12 @@ test.describe('M4.5 A1 actor look: legacy halo off by default, only behind ?halo
   });
 
   test('the fire-lit scene still draws no legacy halo, and renders with no console or WebGL errors', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     const watch = new Console(page);
     await openGame(page);
     await startRun(page);
     await approachFire(page);
+    await nextFrames(page, 2);
     expect(await page.evaluate(() => window.__ember!.info()!.fireLeadX), 'the wildfire is drawn').not.toBeNull();
     const keys = await sceneMaterialKeys(page);
     expect(haloKeys(keys), keys.join(',')).toEqual([]);
@@ -191,7 +223,7 @@ test.describe('M4.5 W ground and water', () => {
         const t = (window.__ember!.renderer as R3).terrain;
         return t.water.visible && t.waterCount > 0;
       },
-      5_000,
+      30_000,
       'the stream water to be drawn',
     );
     watch.expectClean();
@@ -212,7 +244,7 @@ test.describe('M4.5 W ground and water', () => {
         for (let i = 0; i < a.length; i += 3) if ((a[i + 1] ?? 0) > 0.5 || (a[i + 2] ?? 0) > 0.5) n++;
         return n > 0 ? n : null;
       },
-      10_000,
+      30_000,
       'burnt ground vertices',
     );
     expect(burnt).toBeGreaterThan(0);
@@ -276,7 +308,7 @@ test.describe('M4.5 U5 refuge marker', () => {
         return !!r && r.count > 0 && badge === String(r.count);
       },
       id,
-      10_000,
+      30_000,
       'the badge to show the sheltering count',
     );
     const arc = (): Promise<number> =>
@@ -290,14 +322,15 @@ test.describe('M4.5 U5 refuge marker', () => {
         return Number.isFinite(v) && v < a0 - 0.02;
       },
       first,
-      15_000,
+      30_000,
       'the countdown arc to run down',
     );
     watch.expectClean();
   });
 
   test('a banked stream marker reads "Safe N" with the number of animals saved', async ({ page }) => {
-    test.setTimeout(180_000);
+    // Sim keeps real time: up to 90 s to shelter plus up to 90 s to resolve, plus startup.
+    test.setTimeout(240_000);
     const watch = new Console(page);
     await openGame(page);
     await startRun(page, STAY);
@@ -338,7 +371,7 @@ test.describe('M4.5 U interface', () => {
     await startRun(page, STAY);
     // Up to the line sheltering: the run's hints plus the stream's toasts.
     await until(page, () => window.__ember!.world.refuges.all().some((r) => r.state === 'sheltering' && r.count > 0), 90_000, 'the line to reach the stream');
-    await until(page, () => (window as unknown as { __rows: { seen: number } }).__rows.seen > 0, 10_000, 'a toast or hint row');
+    await until(page, () => (window as unknown as { __rows: { seen: number } }).__rows.seen > 0, 30_000, 'a toast or hint row');
     const rows = await page.evaluate(() => (window as unknown as { __rows: { max: number } }).__rows.max);
     expect(rows).toBeLessThanOrEqual(2);
   });

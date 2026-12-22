@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ConsoleWatch, RUN_ON, open, recordToasts, startRun, toasts, until } from './helpers';
+import { ConsoleWatch, RUN_ON, nextFrames, open, recordToasts, simAdvance, startRun, toasts, until } from './helpers';
 
 const kind = (page: Page): Promise<string | undefined> => page.evaluate(() => window.__ember!.info()?.kind);
 const steps = (page: Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
@@ -15,7 +15,8 @@ async function expectNoticeShown(page: Page): Promise<void> {
 
 async function expectPlays(page: Page): Promise<void> {
   const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-  await until(page, () => window.__ember!.world.time > 3, 15_000, '3 s of play');
+  // Sim keeps real time, but CI's first frames (shader compiles) can take several seconds each.
+  await until(page, () => window.__ember!.world.time > 3, 45_000, '3 s of play');
   expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
@@ -127,31 +128,33 @@ test.describe('M2 graphics tiers and resources', () => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('radio', { name: 'Low', exact: true }).check();
-    await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier)).toBe('low');
+    await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier), { timeout: 45_000 }).toBe('low');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings')!).quality)).toBe('low');
     await page.getByRole('radio', { name: 'Medium', exact: true }).check();
-    await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier)).toBe('medium');
+    await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier), { timeout: 45_000 }).toBe('medium');
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
-    const s0 = await steps(page);
-    await expect.poll(() => steps(page)).toBeGreaterThan(s0 + 60);
+    // One sim second; the first Medium frame recompiles shaders, which takes seconds on CI's software WebGL.
+    await simAdvance(page, 1, 60_000);
     expect(await page.evaluate(() => window.__ember!.info()!.tier)).toBe('medium');
     watch.expectClean();
   });
 
   test('20 restarts keep geometry, texture, canvas and audio counts flat', async ({ page }) => {
-    test.setTimeout(150_000);
+    // Each restart waits for 3 drawn frames, and CI's High tier draws 0.3–1 frames a second.
+    test.setTimeout(420_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high' } });
     await startRun(page, RUN_ON);
-    await page.waitForTimeout(3000);
+    await until(page, () => window.__ember!.world.time > 3, 60_000, '3 s of play');
     const rows: { geo: number; tex: number; nodes: number; contexts: number; voices: number }[] = [];
     for (let i = 0; i < 20; i++) {
       await page.evaluate((p) => {
         window.__ember!.restart();
         window.__ember!.autopilot(p);
       }, RUN_ON);
-      await page.waitForTimeout(900);
+      // Let the new run draw (counts are read from the renderer, which only changes when a frame is drawn).
+      await nextFrames(page, 3);
       rows.push(
         await page.evaluate(() => {
           const i = window.__ember!.info()!;
@@ -176,10 +179,14 @@ test.describe('M2 graphics tiers and resources', () => {
   test('shrubs keep their places from frame to frame while the view scrolls (no blinking)', async ({ page }) => {
     await open(page, { settings: { quality: 'high' } });
     await startRun(page);
-    await until(page, () => window.__ember!.world.time > 2, 10_000);
+    await until(page, () => window.__ember!.world.time > 2, 45_000);
     const r = await page.evaluate(
       () =>
         new Promise<{ frames: number; compared: number; missing: number; worst: string }>((resolve) => {
+          // Rendered output, so per drawn frame (rAF). CI draws 0.3–1 frames a second, so stop after 180 frames,
+          // 600 compared shrubs or 90 s, whichever comes first. A bigger scroll between frames still leaves
+          // an overlap whose shrubs must all stay put.
+          const t0 = performance.now();
           // Debug-only accessor (loop.ts installDebugHook): the Three renderer's shrub InstancedMesh.
           type Shrubs = { count: number; instanceMatrix: { array: ArrayLike<number> } };
           const shrubs = (window.__ember!.renderer as { terrain: { shrubs: Shrubs } }).terrain.shrubs;
@@ -208,13 +215,15 @@ test.describe('M2 graphics tiers and resources', () => {
               }
             }
             prev = cur;
-            if (++frames < 180) requestAnimationFrame(frame);
+            if (++frames < 180 && compared < 600 && performance.now() - t0 < 90_000) requestAnimationFrame(frame);
             else resolve({ frames, compared, missing, worst });
           };
           requestAnimationFrame(frame);
         }),
     );
-    expect(r.compared, 'shrubs were on screen to compare').toBeGreaterThan(500);
+    // Was > 500 over 180 frames at 60 fps; at CI's frame rate a sanity floor: enough frames and shrubs compared.
+    expect(r.frames, 'frames drawn').toBeGreaterThanOrEqual(10);
+    expect(r.compared, 'shrubs were on screen to compare').toBeGreaterThan(100);
     expect(r.missing, r.worst).toBe(0);
   });
 });
@@ -224,7 +233,7 @@ test.describe('M2 context loss', () => {
     const watch = new ConsoleWatch(page, [/CONTEXT_LOST|context lost/i]);
     await open(page, { settings: { quality: 'high' } });
     await startRun(page, RUN_ON);
-    await page.waitForTimeout(800);
+    await until(page, () => window.__ember!.world.time > 0.8, 30_000, 'some play');
     const lose = (): Promise<void> =>
       page.evaluate(() => {
         const gl = document.querySelector('canvas')!.getContext('webgl2')!;
@@ -236,13 +245,15 @@ test.describe('M2 context loss', () => {
     await expect(page.getByText('The view paused. Redrawing…')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
     const l0 = await steps(page);
+    // At least one full game frame must run in between for this to mean anything.
     await page.waitForTimeout(400);
+    await nextFrames(page, 2);
     expect(await steps(page), 'the sim is frozen while the view is lost').toBe(l0);
 
     await page.evaluate(() => (window as unknown as { __lose: WEBGL_lose_context }).__lose.restoreContext());
     await expect(page.getByText('View restored. Still paused.')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect.poll(() => steps(page)).toBeGreaterThan(l0 + 20);
+    await expect.poll(() => steps(page), { timeout: 45_000 }).toBeGreaterThan(l0 + 20);
     expect(await page.evaluate(() => window.__ember!.info()!.drawCalls)).toBeGreaterThan(0);
 
     const seed = await page.evaluate(() => window.__ember!.world.seed);
@@ -256,7 +267,7 @@ test.describe('M2 context loss', () => {
     expect(await steps(page), 'the same paused run is kept').toBe(s2);
     expect(await canvases(page)).toBe(1);
     await page.keyboard.press('Escape');
-    await expect.poll(() => steps(page)).toBeGreaterThan(s2 + 20);
+    await expect.poll(() => steps(page), { timeout: 45_000 }).toBeGreaterThan(s2 + 20);
     watch.expectClean();
   });
 });

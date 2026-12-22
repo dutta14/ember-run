@@ -129,7 +129,8 @@ export async function startRun(page: Page, plan: AutopilotPlan | null = null): P
   if (plan) await page.evaluate((p) => window.__ember!.autopilot(p), plan);
   await closeTitleSheet(page);
   await playPrompt(page).click();
-  await page.waitForFunction(() => (window.__ember?.world.time ?? 0) > 0, null, { timeout: 10_000 });
+  // The first frame after Play can take 2–3 s on CI's software WebGL.
+  await page.waitForFunction(() => (window.__ember?.world.time ?? 0) > 0, null, { timeout: 30_000 });
   if (plan) expect(await page.evaluate(() => window.__ember!.phase), 'the autopilot survived Play').not.toBeNull();
 }
 
@@ -173,6 +174,37 @@ export async function until<T>(page: Page, fn: () => T, timeout = 90_000, label 
   return (await h.jsonValue()) as NonNullable<T>;
 }
 
+/**
+ * Wait until `n` more frames have been drawn (each rAF callback is one game frame). CI's software WebGL
+ * draws 0.3–3 frames a second, so "wait N ms for a few frames" is never safe; use this instead.
+ */
+export async function nextFrames(page: Page, n = 2): Promise<void> {
+  await page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        let k = 0;
+        const f = (): void => {
+          if (++k >= count) resolve();
+          else requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+      }),
+    n,
+  );
+}
+
+/**
+ * Wait until the sim has advanced `seconds` of sim time from now (it keeps real time with `?catchup=1`,
+ * but in big per-frame jumps). The default timeout leaves room for a slow first frame on CI.
+ */
+export async function simAdvance(page: Page, seconds: number, timeout = Math.max(30_000, seconds * 1500 + 20_000)): Promise<void> {
+  const t0 = await page.evaluate(() => window.__ember!.world.steps);
+  const target = t0 + Math.round(seconds * 60);
+  await page.waitForFunction((s) => window.__ember!.world.steps >= s, target, { timeout, polling: 50 }).catch((e: Error) => {
+    throw new Error(`timed out waiting for ${seconds} s of sim time: ${e.message.split('\n')[0]}`);
+  });
+}
+
 export const cueCount = (page: Page, type: string): Promise<number> => page.evaluate((t) => (window.__ember!.cues as Record<string, number>)[t] ?? 0, type);
 
 export const freezeForSnapshot = async (page: Page): Promise<void> => {
@@ -180,20 +212,37 @@ export const freezeForSnapshot = async (page: Page): Promise<void> => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await page.addStyleTag({ content: '.pause,.hud-toasts,.app-debug{visibility:hidden !important}' });
-  await page.waitForTimeout(400);
+  // Let a couple of frames draw the frozen scene (CI draws 0.3–3 frames a second).
+  await nextFrames(page, 2);
 };
 
+/** Sim state, recorded per sim step (see `startRecorder`). */
 export interface TimelineRow {
   t: number;
-  /** Wall clock (s): render-side timers (labels, inset) run on it, the sim can lag it in a stall. */
-  wall: number;
   steps: number;
   /** Escaping rabbit ids, comma-joined. */
   esc: string;
   rabbits: number;
+  gap: number;
+  refuges: string;
+}
+
+/** Rendered output, recorded per drawn frame (see `startRecorder`). */
+export interface FrameRow {
+  /** Sim time when the frame was drawn. */
+  t: number;
+  /** Wall clock (s). */
+  wall: number;
+  /**
+   * Renderer animation clock (s): the sum of the per-frame animation dt the loop passes to the renderer
+   * (real frame time clamped to 0.25 s). Render-side timers and camera easing run on it, so on CI's slow
+   * frames (1–3 s each, sim catching up) it runs far slower than sim or wall time.
+   */
+  anim: number;
+  steps: number;
   /** DOM "Firebreak" pill shown (3D overlay). */
   fb: boolean;
-  /** Its opacity when shown (fades in 0.4 s, holds, fades out from 7 s to 8 s), else 0. */
+  /** Its opacity when shown (fades in 0.4 s, holds, fades out from 7 s to 8 s of `anim`), else 0. */
   fbA: number;
   hudFire: string;
   inset: number;
@@ -204,45 +253,75 @@ export interface TimelineRow {
 }
 
 /**
- * Per-frame recorder (rAF, in the page): stores a row whenever anything but time/zoom changes,
- * plus at least every 0.25 s of sim time. Outcomes are then asserted from the recorded history.
+ * Two recorders, so outcomes are asserted from history rather than polled:
+ * - sim state every sim step (onStep; this occupies the single step tap until something else replaces it),
+ *   a row whenever escaping rabbits, the rabbit count or refuge states change, plus at least every 0.25 s;
+ * - rendered output (DOM labels, HUD, inset, zoom) every drawn frame (rAF), a row whenever it changes,
+ *   plus at least every 0.25 s of sim time. CI draws 0.3–3 frames a second, so rendered history is coarse.
  */
 export async function startRecorder(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const out: unknown[] = [];
-    (window as unknown as { __tl: unknown[] }).__tl = out;
-    let lastKey = '';
-    let lastT = -1;
-    const loop = (): void => {
-      const e = window.__ember;
-      const i = e?.info();
-      if (e && i) {
+    const e = window.__ember!;
+    const g = window as unknown as { __tl: unknown[]; __tlf: unknown[] };
+    const sim: unknown[] = [];
+    const frames: unknown[] = [];
+    g.__tl = sim;
+    g.__tlf = frames;
+    const refugesOf = (w: typeof e.world): string => [...w.refuges].map((r) => `${r.def.id}:${r.state}`).join(',');
+    let simKey = '';
+    let simT = -1;
+    e.onStep((w) => {
+      const rs = w.followers.rabbits;
+      const row = {
+        t: w.time,
+        steps: w.steps,
+        esc: rs
+          .filter((r) => r.state === 'escaping')
+          .map((r) => r.id)
+          .join(','),
+        rabbits: rs.length,
+        gap: Math.round(w.snapshot().fireGap),
+        refuges: refugesOf(w),
+      };
+      const key = `${row.esc}|${row.rabbits}|${row.refuges}`;
+      if (key !== simKey || w.time - simT >= 0.25) {
+        sim.push(row);
+        simKey = key;
+        simT = w.time;
+      }
+    });
+    let frameKey = '';
+    let frameT = -1;
+    let anim = 0;
+    let lastTs = -1;
+    const loop = (ts: number): void => {
+      // Same timestamp the game's frame got this frame, so the same clamped dt it gave the renderer.
+      // The renderer's clock stands still while paused.
+      if (lastTs >= 0 && !document.querySelector('.pause')) anim += Math.min(0.25, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const i = e.info();
+      if (i) {
         const w = e.world;
-        const rs = w.followers.rabbits;
         const fbEl = document.querySelector<HTMLElement>('.er3d-firebreak');
         const row = {
           t: w.time,
           wall: performance.now() / 1000,
+          anim,
           steps: w.steps,
-          esc: rs
-            .filter((r) => r.state === 'escaping')
-            .map((r) => r.id)
-            .join(','),
-          rabbits: rs.length,
           fb: !!fbEl && fbEl.style.display !== 'none',
           fbA: fbEl && fbEl.style.display !== 'none' ? Number(fbEl.style.opacity || 1) : 0,
           hudFire: document.querySelector('.hud-fire')?.textContent?.trim() ?? '',
           inset: i.inset,
           gap: Math.round(w.snapshot().fireGap),
           zoom: Math.round(i.zoom * 100) / 100,
-          refuges: [...w.refuges].map((r) => `${r.def.id}:${r.state}`).join(','),
+          refuges: refugesOf(w),
           paused: !!document.querySelector('.pause'),
         };
-        const key = `${row.esc}|${row.rabbits}|${row.fb}|${row.hudFire}|${row.inset}|${row.refuges}|${row.paused}`;
-        if (key !== lastKey || w.time - lastT >= 0.25) {
-          out.push(row);
-          lastKey = key;
-          lastT = w.time;
+        const key = `${row.fb}|${row.hudFire}|${row.inset}|${row.refuges}|${row.paused}`;
+        if (key !== frameKey || w.time - frameT >= 0.25) {
+          frames.push(row);
+          frameKey = key;
+          frameT = w.time;
         }
       }
       requestAnimationFrame(loop);
@@ -252,9 +331,10 @@ export async function startRecorder(page: Page): Promise<void> {
 }
 
 export const timeline = (page: Page): Promise<TimelineRow[]> => page.evaluate(() => (window as unknown as { __tl: TimelineRow[] }).__tl ?? []);
+export const frameTimeline = (page: Page): Promise<FrameRow[]> => page.evaluate(() => (window as unknown as { __tlf: FrameRow[] }).__tlf ?? []);
 
-/** Number of separate times `pred` went from false to true across the timeline. */
-export function risingEdges(rows: TimelineRow[], pred: (r: TimelineRow) => boolean): number {
+/** Number of separate times `pred` went from false to true across the rows. */
+export function risingEdges<R>(rows: R[], pred: (r: R) => boolean): number {
   let n = 0;
   let prev = false;
   for (const r of rows) {
@@ -296,19 +376,25 @@ export async function recordToasts(page: Page): Promise<void> {
 export const toasts = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts ?? []);
 export const toastRemounts = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __toastRemounts: string[] }).__toastRemounts ?? []);
 
-/** Pause at an exact sim step (checked every animation frame) so snapshots are repeatable. */
+/**
+ * Pause once the sim reaches `step` (checked every sim step via onStep). The pause key lands in the step
+ * loop, which finishes the frame it is in, so with `?catchup=1` the run can stop up to one frame's worth of
+ * steps later (~180 on CI): the actual step is returned. Occupies the step tap until then.
+ */
 export async function pauseAtStep(page: Page, step: number, timeout = 120_000): Promise<number> {
-  await page.waitForFunction(
-    (s) => {
-      const e = window.__ember;
-      if (!e || e.world.steps < s) return false;
+  await page.evaluate((s) => {
+    const e = window.__ember!;
+    e.onStep((w) => {
+      if (w.steps < s) return;
+      e.onStep(null);
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
-      return true;
-    },
-    step,
-    { polling: 'raf', timeout },
-  );
-  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+    });
+  }, step);
+  try {
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible({ timeout });
+  } finally {
+    await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
+  }
   return page.evaluate(() => window.__ember!.world.steps);
 }
 
@@ -319,13 +405,14 @@ export async function hideOverlays(page: Page, hide: boolean): Promise<void> {
 
 export const FREEZE_CSS = '.e2e-freeze .pause,.e2e-freeze .hud-toasts,.e2e-freeze .app-debug{visibility:hidden !important}';
 
-/** Hold Left (brake, then walk back) until the run ends from heat. */
 /**
- * End the run the honest way: steer the fox into the fire until the heat takes it. Runs in-page per
- * frame: toward the fire front (behind or, after a firebreak, a spot fire ahead), hopping out of water.
+ * End the run the honest way: steer the fox into the fire until the heat takes it. Steers every sim
+ * step (onStep, not rAF: CI draws ~1 frame a second and one frame can carry ~180 steps): toward the fire
+ * front (behind or, after a firebreak, a spot fire ahead), hopping out of water. Gives up (keys released,
+ * tap removed) after `timeout` ms worth of sim time.
  */
 export async function walkIntoFire(page: Page, timeout = 90_000): Promise<void> {
-  await page.evaluate(() => {
+  await page.evaluate((limitS) => {
     const e = window.__ember!;
     e.autopilot(null);
     const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
@@ -337,10 +424,11 @@ export async function walkIntoFire(page: Page, timeout = 90_000): Promise<void> 
       if (code) send('keydown', code);
       held = code;
     };
-    const loop = (): void => {
-      const w = e.world;
-      if (w.over) {
+    const t0 = e.world.time;
+    e.onStep((w) => {
+      if (w.over || w.time - t0 > limitS) {
         hold(null);
+        e.onStep(null);
         return;
       }
       const f = w.fox;
@@ -350,9 +438,7 @@ export async function walkIntoFire(page: Page, timeout = 90_000): Promise<void> 
         send('keydown', 'Space');
         send('keyup', 'Space');
       }
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
-  });
+    });
+  }, timeout / 1000);
   await until(page, () => !!window.__ember!.world.over, timeout, 'run over from heat');
 }
