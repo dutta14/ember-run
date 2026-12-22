@@ -4,6 +4,8 @@ Ember Run is a calm, side-scrolling browser runner. You're a fox racing ahead of
 
 The game design lives in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) (a short overview that links to the topic files in [docs/design/](docs/design/)), and the roadmap in [docs/ROADMAP.md](docs/ROADMAP.md). Every milestone's architecture, PM, design, copy and QA specs are kept in [docs/milestones/](docs/milestones/), with a running architecture log in [docs/README.md](docs/README.md).
 
+**Public development, not a game release.** You can run the game locally. The hosted version is planned for M8.
+
 ## Controls
 
 | Action | Keyboard | Touch |
@@ -12,7 +14,7 @@ The game design lives in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) (a short ove
 | Brake / walk back | ← or A | Hold **Brake** |
 | Jump (hold to leap) | Space, ↑ or W | Tap anywhere (hold to leap) |
 | Dash (uses stamina) | Shift | **Dash** |
-| Grab / drop an ember | E | **Ember** |
+| Drop a carried ember (pickup is automatic) | E | **Drop** |
 | Pause | Esc or P | ‖ (top right) |
 
 The game pauses automatically when the tab is hidden. Reduced motion and reduced flashing are in **Settings** (title screen or pause menu). They're saved per browser, and reduced motion follows your OS setting until you change it.
@@ -20,13 +22,16 @@ The game pauses automatically when the tab is hidden. Reduced motion and reduced
 ## Running
 
 ```bash
-npm install
+npm ci             # Node.js 22.12+
+npm run hooks:install # enable the tracked pre-commit and pre-push checks
 npm run dev        # http://localhost:5173
 npm run typecheck
 npm run test:run   # Vitest (sim, game glue, Solid components)
 npm run build      # typecheck + production build to dist/
 npm run preview    # serve dist/ on http://localhost:4173
 ```
+
+`pre-commit` checks staged whitespace. `pre-push` type-checks the app, scripts and E2E specs and runs unit tests without starting a browser. GitHub-hosted Actions runs the unit suite, build and Playwright E2E; to rerun CI on demand, use `gh workflow run ci.yml`.
 
 URL parameters:
 

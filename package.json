@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json",
+    "typecheck:e2e": "tsc -p e2e",
+    "hooks:install": "git config --local core.hooksPath .githooks",
     "test": "vitest",
     "test:run": "vitest run",
     "smoke": "node scripts/smoke.mjs",

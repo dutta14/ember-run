@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+npm run typecheck
+npm run typecheck:e2e
+npm run test:run

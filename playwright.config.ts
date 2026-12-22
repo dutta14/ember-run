@@ -3,6 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 // Node global, declared here so the e2e tsconfig needs no @types/node.
 declare const process: { platform: string; env: Record<string, string | undefined> };
 
+if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted') {
+  throw new Error('Playwright E2E runs only on GitHub-hosted CI. Use npm run typecheck:e2e locally.');
+}
+
 const PORT = 4324;
 const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 

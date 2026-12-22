@@ -36,9 +36,9 @@ A milestone isn't done until:
 
 > *"I don't want you to run E2E test suite this often, only when I push to main or ask for it."* / *"We cannot be this slow between iterations."*
 
-- **E2E is authored locally but not run on the owner's machine** (owner rule, 2026-12-22): specs are part of each milestone; run them in the cloud later. Do not run `npm run e2e`, `playwright test` or `--update-snapshots` locally.
+- **E2E is authored locally but not run on the owner's machine** (owner rule, 2026-12-22). The [GitHub Actions CI workflow](../.github/workflows/ci.yml) runs the full suite on pushes to `main`, pull requests to `main`, and manual dispatch. For authored specs, run `npx tsc -p e2e` locally, not Playwright.
 - **During a milestone, check only:** `npx tsc --noEmit`, plus Vitest scoped to the files touched (`npx vitest run <paths>`); the full `npx vitest run` runs once before the milestone commit. Screenshot scripts (`scripts/m*-shots.mjs`) are allowed for visual review, but keep them to the shots needed.
-- **Every milestone writes E2E specs, without exception (owner rule, 2026-12-22):** *"I would like to write E2E tests for every milestone. Put that as a part of the spec every time."* Writing them is part of the milestone; only *running* them waits. Do not run locally. The cloud runner will be set up later; until then, specs are marked "pending cloud E2E run". A milestone with no E2E spec isn't done. That gap in M3.7, M4.5 and M4.9 is being closed on 2026-12-22.
+- **Every milestone writes E2E specs, without exception (owner rule, 2026-12-22).** A milestone with no E2E spec isn't done. The milestone QA report records which browser scenarios are covered and whether CI has verified them.
 - **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
 
 ## Fidelity gate (owner rule, 2026-12-20)
@@ -77,7 +77,7 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
 3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
 4. **Visual sanity.** Key scenes may attach screenshots to the test report for human review at desktop, portrait and ultra-wide sizes. Screenshots are artifacts, never pass/fail assertions; there are no screenshot baselines to maintain.
-   - **Screenshots are never committed** (owner rule, 2026-12-22). Do not use `toHaveScreenshot()` in E2E specs.
+   - **Screenshots are never committed** (owner rule, 2026-12-22). Do not use `toHaveScreenshot()` in E2E specs. Public CI logs report test results but do not upload screenshots, traces, or the playable build.
 5. **No Storybook.** Menus and HUD are covered by the component tests (@solidjs/testing-library) and the E2E tests. It can be revisited if the UI grows a component library.
 
 ## Architecture log
