@@ -156,6 +156,12 @@ export class Feedback {
     private readonly rand: () => number = Math.random,
   ) {}
 
+  /** Debug (E2E): what is waiting to be announced, highest priority first, and when the last one went out. */
+  announceQueue(): { queued: { type: string; text: string }[]; lastAnnounceMs: number } {
+    const queued = [...this.queue].sort((a, b) => PRIORITY[b.type] - PRIORITY[a.type] || a.seq - b.seq).map(({ type, text }) => ({ type, text }));
+    return { queued, lastAnnounceMs: this.lastAnnounceMs };
+  }
+
   /** Reset per-run state (toasts, queue, first-per-run flags). */
   reset(): void {
     this.toastList = [];

@@ -215,7 +215,16 @@ test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
       await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
     }
     expect(await toasts(page), 'the sparks toast').toContain('Sparks jumped the gap!');
-    await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).includes('Sparks jumped the gap. The fire is behind you again.'), 90_000, 'the sparks announcement');
+    await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).includes('Sparks jumped the gap. The fire is behind you again.'), 90_000, 'the sparks announcement').catch(async (err: Error) => {
+      const d = await page.evaluate(() => ({
+        q: window.__ember!.announceQueue(),
+        now: performance.now(),
+        said: (window as unknown as { __announced: string[] }).__announced,
+        region: document.querySelector('[role="status"][aria-live]')?.textContent ?? null,
+        screen: document.querySelector<HTMLElement>('.app')?.dataset.screen ?? null,
+      }));
+      throw new Error(`${err.message}\n${JSON.stringify(d)}`);
+    });
     // Keep running so a repeat (or a re-announcement) would be caught.
     await resume.click();
     await until(page, () => window.__ember!.world.over != null || window.__ember!.world.time > 45, 60_000, 'more run time');

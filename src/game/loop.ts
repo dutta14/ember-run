@@ -99,6 +99,8 @@ export interface EmberDebugHook {
    * reach the next step's input. Kept across restarts; `fn` gets the current world.
    */
   onStep(fn: ((world: World) => void) | null): void;
+  /** The screen-reader announcement queue (E2E diagnostics). */
+  announceQueue(): { queued: { type: string; text: string }[]; lastAnnounceMs: number };
 }
 
 const VOLUME_KEYS = { master: 'volMaster', effects: 'volEffects', ambience: 'volAmbience', music: 'volMusic' } as const satisfies Record<VolumeKind, keyof Settings>;
@@ -294,6 +296,9 @@ export class GameController implements GameActions {
       },
       onStep(fn) {
         self.stepTap = fn;
+      },
+      announceQueue() {
+        return self.feedback.announceQueue();
       },
     };
   }
