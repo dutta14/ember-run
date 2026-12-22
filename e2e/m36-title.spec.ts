@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ConsoleWatch, open, playPrompt, until } from './helpers';
 
+/** The title screen's own prompt label (the How to play flyout has a second play button with the same label). */
+const MAIN_PROMPT_LABEL = '.title-prompt:not(.title-flyout-play) .title-prompt-label';
+
 /**
  * M3.6 minimal title: every [E2E] criterion in docs/milestones/m3.6/pm-spec.md.
  * Pass/fail comes from game state, DOM, focus and computed style.
@@ -205,7 +208,7 @@ test.describe('M3.6 title: play prompt', () => {
     await seedReturning(page);
     await open(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    const anim = await page.locator('.title-prompt-label').evaluate((el) => getComputedStyle(el).animationName);
+    const anim = await page.locator(MAIN_PROMPT_LABEL).evaluate((el) => getComputedStyle(el).animationName);
     expect(anim).toBe('title-pulse');
   });
 
@@ -214,7 +217,7 @@ test.describe('M3.6 title: play prompt', () => {
     await open(page, { settings: { reducedMotion: true } });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const s = await page.evaluate(() => {
-      const label = getComputedStyle(document.querySelector('.title-prompt-label')!);
+      const label = getComputedStyle(document.querySelector('.title-prompt:not(.title-flyout-play) .title-prompt-label')!);
       const glow = getComputedStyle(document.querySelector('.title-logo')!, '::before');
       const core = getComputedStyle(document.querySelector('.title-logo .ember-core')!);
       return { label: label.animationName, opacity: label.opacity, glow: glow.animationName, core: core.animationName };
@@ -228,7 +231,7 @@ test.describe('M3.6 title: play prompt', () => {
     await seedReturning(page);
     await open(page, { settings: { reducedMotion: null } });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    const anim = await page.locator('.title-prompt-label').evaluate((el) => getComputedStyle(el).animationName);
+    const anim = await page.locator(MAIN_PROMPT_LABEL).evaluate((el) => getComputedStyle(el).animationName);
     expect(anim).toBe('none');
   });
 });
@@ -249,7 +252,7 @@ test.describe('M3.6 title: flyouts', () => {
     await expect(panel.getByRole('heading', { level: 3, name: 'Controls' })).toBeVisible();
     await expect(panel.locator('.title-controls-list kbd').first()).toBeVisible();
     await expect(panel).toContainText('Shift dash');
-    await expect(panel.locator('.sr-only')).toContainText('Right arrow to push');
+    await expect(panel.locator('p.sr-only')).toContainText('Right arrow to push');
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(link).toBeFocused();
@@ -455,7 +458,7 @@ test.describe('M3.6 title: touch (phone landscape)', () => {
     const panel = page.locator('#title-howto');
     await expect(panel).toHaveAttribute('data-layout', 'sheet');
     await expect(panel).toContainText('Tap to jump');
-    await expect(panel.locator('.sr-only')).toContainText('Tap anywhere to jump');
+    await expect(panel.locator('p.sr-only')).toContainText('Tap anywhere to jump');
     await page.getByRole('button', { name: 'Close how to play' }).tap();
     await expect(panel).toBeHidden();
     await prompt.tap();

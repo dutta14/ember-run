@@ -28,6 +28,15 @@ export interface OpenOptions {
 export const DEFAULT_SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: true, vibration: false };
 
 /**
+ * Known-harmless driver messages from CI's software WebGL (SwiftShader). They describe missing
+ * optional extensions, not failures, and must not fail a "no WebGL or shader errors" check.
+ */
+export const BENIGN_GL = /KHR_parallel_shader_compile extension not supported/;
+
+/** WebGL / shader compile and link problems, whatever the console level. */
+export const GL_ERROR = /THREE\.WebGLProgram|shader|GL_INVALID|WebGL: |CONTEXT_LOST|compile/i;
+
+/**
  * Console errors and uncaught page errors. Tests assert this is empty at the end.
  * `allow` lists patterns that a test deliberately provokes (e.g. a stubbed WebGL failure).
  */
@@ -40,7 +49,7 @@ export class ConsoleWatch {
   ) {
     page.on('console', (m: ConsoleMessage) => {
       const text = m.text();
-      if (m.type() === 'error' && !this.allow.some((r) => r.test(text))) this.errors.push(`[console] ${text}`);
+      if (m.type() === 'error' && !BENIGN_GL.test(text) && !this.allow.some((r) => r.test(text))) this.errors.push(`[console] ${text}`);
       if (m.type() === 'warning') this.warnings.push(text);
     });
     page.on('pageerror', (e) => {
@@ -49,7 +58,7 @@ export class ConsoleWatch {
   }
   /** WebGL / shader compile and link errors, whatever the console level. */
   glErrors(): string[] {
-    return [...this.errors, ...this.warnings].filter((t) => /THREE\.WebGLProgram|shader|GL_INVALID|WebGL: |CONTEXT_LOST|compile/i.test(t));
+    return [...this.errors, ...this.warnings].filter((t) => GL_ERROR.test(t) && !BENIGN_GL.test(t));
   }
   expectClean(): void {
     expect(this.errors, 'no console errors or uncaught exceptions').toEqual([]);
@@ -88,7 +97,7 @@ export async function open(page: Page, opts: OpenOptions = {}): Promise<void> {
       }
     }, { ...DEFAULT_SETTINGS, ...settings });
   }
-  await page.goto(`/?seed=${seed}&debug=1${query ? `&${query}` : ''}`);
+  await page.goto(`/?seed=${seed}&debug=1&catchup=1${query ? `&${query}` : ''}`);
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   if (waitReady) await waitReady3(page);
 }

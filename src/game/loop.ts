@@ -28,9 +28,11 @@ export interface UrlOptions {
   debug: boolean;
   /** `?feel=0`: the M2-feel arm of the A/B playtest (no juice, audio, haptics or movement tuning). */
   feel?: boolean;
+  /** `?debug=1&catchup=1`: the sim keeps real time at very low frame rates (E2E on software WebGL). */
+  catchup?: boolean;
 }
 
-/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1` and `?feel=0`. */
+/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1`, `?feel=0` and `?catchup=1` (debug only). */
 export function parseUrlOptions(search: string): UrlOptions {
   const p = new URLSearchParams(search);
   const raw = p.get('seed');
@@ -39,7 +41,13 @@ export function parseUrlOptions(search: string): UrlOptions {
     const v = Number(raw);
     if (Number.isFinite(v)) seed = v >>> 0;
   }
-  return { seed, debug: p.get('debug') === '1', ...(p.get('feel') === '0' ? { feel: false } : {}) };
+  const debug = p.get('debug') === '1';
+  return {
+    seed,
+    debug,
+    ...(p.get('feel') === '0' ? { feel: false } : {}),
+    ...(debug && p.get('catchup') === '1' ? { catchup: true } : {}),
+  };
 }
 
 function randomSeed(): number {
@@ -830,9 +838,11 @@ export class GameController implements GameActions {
     const w = this.world;
 
     let steps = 0;
+    const catchup = this.url.catchup === true;
+    const maxSteps = catchup ? SIM.CATCHUP_MAX_STEPS_PER_FRAME : SIM.MAX_STEPS_PER_FRAME;
     if (running && !w.over) {
-      this.acc += dt;
-      while (this.acc >= SIM.DT && steps < SIM.MAX_STEPS_PER_FRAME && !w.over) {
+      this.acc += catchup ? Math.min(SIM.CATCHUP_MAX_FRAME_S, frameMs / 1000) : dt;
+      while (this.acc >= SIM.DT && steps < maxSteps && !w.over) {
         const inp = this.autopilot ? this.autopilot.next(w) : this.input.sample();
         if (inp.jumpPressed) this.jumped = true;
         w.step(inp);
@@ -842,7 +852,7 @@ export class GameController implements GameActions {
         steps++;
         this.dispatch(w.drainEvents(), t);
       }
-      if (steps >= SIM.MAX_STEPS_PER_FRAME && this.acc >= SIM.DT) this.acc = 0;
+      if (steps >= maxSteps && this.acc >= SIM.DT) this.acc = 0;
     } else {
       this.input.discardEdges();
     }

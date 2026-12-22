@@ -303,7 +303,7 @@ test.describe('M4.9 embers: keyboard copy', () => {
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.title-controls-list li').filter({ hasText: /E\s*drop ember/ })).toHaveCount(1);
-    await expect(panel.locator('.sr-only')).toContainText('E to drop an ember');
+    await expect(panel.locator('p.sr-only')).toContainText('E to drop an ember');
     expect(await panel.innerText()).not.toMatch(/grab|pick up/i);
   });
 });

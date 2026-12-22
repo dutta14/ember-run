@@ -1,6 +1,7 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import type { BufferGeometry, InstancedMesh, Material, Mesh, Object3D, Scene } from 'three';
 import type { AutopilotPlan } from '../src/game/autopilot';
+import { BENIGN_GL, GL_ERROR } from './helpers';
 // Type-only: brings in the `window.__ember` global declaration.
 export type { EmberDebugHook } from '../src/game/loop';
 
@@ -18,7 +19,6 @@ export type { EmberDebugHook } from '../src/game/loop';
 
 const STAY: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 };
 const SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: true, vibration: false };
-const GL_ERROR = /THREE\.WebGLProgram|shader|GL_INVALID|WebGL: |CONTEXT_LOST|compile/i;
 
 /** The parts of the live ThreeRenderer these specs read (TS-private fields are plain properties at runtime). */
 interface R3 {
@@ -42,6 +42,7 @@ class Console {
   constructor(page: Page) {
     page.on('console', (m: ConsoleMessage) => {
       const text = m.text();
+      if (BENIGN_GL.test(text)) return;
       if (m.type() === 'error') this.errors.push(`[console] ${text}`);
       if ((m.type() === 'error' || m.type() === 'warning') && GL_ERROR.test(text)) this.gl.push(text);
     });
@@ -60,7 +61,7 @@ async function openGame(page: Page, { query = '', settings = {} }: { query?: str
       localStorage.setItem('emberrun.settings', JSON.stringify(s));
     }
   }, { ...SETTINGS, ...settings });
-  await page.goto(`/?seed=1&debug=1${query ? `&${query}` : ''}`);
+  await page.goto(`/?seed=1&debug=1&catchup=1${query ? `&${query}` : ''}`);
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 30_000 });
   // At least one frame drawn by the renderer.

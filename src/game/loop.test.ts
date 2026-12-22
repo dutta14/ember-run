@@ -22,6 +22,11 @@ describe('parseUrlOptions', () => {
   it('ignores a non-numeric seed', () => {
     expect(parseUrlOptions('?seed=abc').seed).toBeNull();
   });
+
+  it('reads ?catchup=1 only together with ?debug=1', () => {
+    expect(parseUrlOptions('?debug=1&catchup=1').catchup).toBe(true);
+    expect(parseUrlOptions('?catchup=1').catchup).toBeUndefined();
+  });
 });
 
 const LEFT = press({ left: true });
@@ -164,6 +169,15 @@ describe('GameController', () => {
     game.tick(0);
     game.tick(1000);
     expect(game.currentWorld.steps).toBe(SIM.MAX_STEPS_PER_FRAME);
+  });
+
+  it('with catchup keeps real time through a one-second frame', () => {
+    const { game } = controller({ debug: true, catchup: true });
+    game.play();
+    game.tick(0);
+    game.tick(1000);
+    // A second of 1/60 s steps; float rounding can leave the last step in the accumulator.
+    expect(game.currentWorld.steps).toBeGreaterThanOrEqual(59);
   });
 
   it('uses the ?seed value for every run, including restarts', () => {
