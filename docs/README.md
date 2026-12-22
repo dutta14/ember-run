@@ -38,7 +38,7 @@ A milestone isn't done until:
 
 - **The Playwright E2E suite (`npm run e2e`) and screenshot-baseline updates run ONLY when the owner asks, or right before a push to the remote `main`.** Never during a milestone, never in a fix pass, and never for a single spec "just to check".
 - **During a milestone, check only:** `npx tsc --noEmit`, plus Vitest scoped to the files touched (`npx vitest run <paths>`); the full `npx vitest run` runs once before the milestone commit. Screenshot scripts (`scripts/m*-shots.mjs`) are allowed for visual review, but keep them to the shots needed.
-- **Still write E2E specs** for [E2E] criteria (the test definition of done below). They're run in the next owner-requested or pre-push pass, and the milestone README marks them "pending E2E run".
+- **Every milestone writes E2E specs, without exception (owner rule, 2026-12-22):** *"I would like to write E2E tests for every milestone. Put that as a part of the spec every time."* Writing them is part of the milestone; only *running* them waits. They're run in the next owner-requested or pre-push pass, and the milestone README marks them "pending E2E run". A milestone with no E2E spec isn't done. That happened in M3.7, M4.5 and M4.9, and it was caught up on 2026-12-22.
 - **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
 
 ## Fidelity gate (owner rule, 2026-12-20)
@@ -70,8 +70,9 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
 
 1. **Unit and integration (Vitest).** Every new pure module and every sim rule has tests. Each bug fix comes with a regression test.
 2. **E2E (Playwright Test, in `e2e/`, run with `npm run e2e`).**
-   - **Spec side:** the PM spec tags each acceptance criterion that needs a real browser with **[E2E]**.
-   - **Test side:** each [E2E] criterion has at least one asserting test.
+   - **Spec side:** every PM spec has an **E2E plan** section, and tags each acceptance criterion that needs a real browser with **[E2E]**. Every milestone has at least one [E2E] criterion. A visual-only or physics-only milestone still has browser-observable outcomes to assert: the scene renders without console errors, the new assets are present in the scene, the debug hook reports the new state, and the screenshot baselines are updated deliberately.
+   - **Test side:** each [E2E] criterion has at least one asserting test, in `e2e/<milestone>-<topic>.spec.ts` (for example `m49-embers.spec.ts`). Specs from earlier milestones that the change breaks are updated in the same milestone.
+   - **QA report:** `qa-report.md` lists the E2E spec files and maps each [E2E] criterion to its test.
    - **How the tests run:** each test uses a fixed `?seed=` and the `window.__ember` debug hook, so it's deterministic.
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
 3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
