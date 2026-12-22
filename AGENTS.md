@@ -66,4 +66,5 @@ Your process for each asset:
 - **E2E never runs locally.** Write specs and type-check them with `npm run typecheck:e2e`; Playwright runs only in GitHub-hosted CI.
 - **No screenshots or previews in git, ever**, including in history.
 - **Determinism:** `src/sim` stays pure and seeded. GOLDEN in `world.test.ts` is re-pinned only in its own commit.
+- **Pushing (owner rule, 2026-12-22):** commit locally; **push to `origin` only when the owner says so.** Batch work, including CI fixes, into local commits until then.
 - **Commits:** stage specific paths, and add the `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.
