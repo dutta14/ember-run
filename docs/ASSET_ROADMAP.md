@@ -1,6 +1,6 @@
 # Ember Run: Asset roadmap
 
-[← Game design](GAME_DESIGN.md) · [Game roadmap](ROADMAP.md) · The **asset agent's** roadmap. It runs in parallel with the game roadmap: the game agent owns code, the loader and the asset contract; the asset agent owns `assets/` and `content/` and delivers models, textures and sounds through pull requests that CI validates. New content reaches the game with no code change.
+[← Game design](GAME_DESIGN.md) · [Game roadmap](ROADMAP.md) · The **asset agent's** roadmap. It runs in parallel with the game roadmap: the game agent owns code, the loader and the asset contract; the asset agent owns `assets/` and `content/` and delivers models, textures and sounds through pull requests that CI validates. New content reaches the game with no code change. How to run the asset agent, and how it hands off to the game lane, is in [AGENTS.md](../AGENTS.md).
 
 ## How the two roadmaps connect
 

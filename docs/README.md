@@ -1,5 +1,7 @@
 # Ember Run docs
 
+**Running a milestone?** Start with [AGENTS.md](../AGENTS.md): it says which agents a milestone needs (the game lane, the asset agent, or both) and how they hand off.
+
 - **[GAME_DESIGN.md](GAME_DESIGN.md)** is the living source of truth, kept short: the idea, north star, pillars and core loop, plus an index of the topic files.
   - **[`design/`](design/)** holds the detail: [systems](design/systems.md), [animals](design/animals.md), [refuges](design/refuges.md), [world, biomes and wildlife](design/world.md), [presentation](design/presentation.md), [tech](design/tech.md), and [decisions and the decision log](design/decisions.md).
   - **[ROADMAP.md](ROADMAP.md)** is the milestone table. It ends at M8 Ship.
@@ -19,6 +21,7 @@ Each milestone gets a folder, `milestones/<id>/`, containing:
 | `copy.md` | Copywriter | Every on-screen string, keyed for `src/copy.ts` |
 | `decisions.md` | Orchestrator | Every product, design and architecture decision made during the milestone: what was decided, the options considered, why, and who raised it (a spec, a review, a playtest, the owner) |
 | `qa-report.md` | QA | Which test covers each acceptance criterion, bugs found and fixed |
+| `asset-report.md` | Asset agent | `Game + Asset` milestones only. Per asset: content ID, asset-roadmap row, build route (scripted Blender, AI-generated plus cleanup, or licensed), licence, size per quality tier against its budget, the art director's verdict, and whether the procedural version has been deleted |
 | `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
 | `screens/` | | Key screenshots from the visual checks. **Local only:** gitignored and never committed, so they never reach GitHub. Docs may name screenshot files as evidence, but must not embed or link them |
 
