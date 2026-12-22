@@ -93,6 +93,12 @@ export interface EmberDebugHook {
   cue(c: FeelCue): void;
   /** The live renderer, untyped (E2E only: reads scene internals such as shrub instances). */
   readonly renderer: unknown;
+  /**
+   * Call `fn` after every fixed sim step (or null to stop). For E2E checks that measure or steer the
+   * sim: unlike rAF, it sees every step however slowly frames are drawn. Key events it dispatches
+   * reach the next step's input. Kept across restarts; `fn` gets the current world.
+   */
+  onStep(fn: ((world: World) => void) | null): void;
 }
 
 const VOLUME_KEYS = { master: 'volMaster', effects: 'volEffects', ambience: 'volAmbience', music: 'volMusic' } as const satisfies Record<VolumeKind, keyof Settings>;
@@ -173,6 +179,7 @@ export class GameController implements GameActions {
   private lostTimer: ReturnType<typeof setTimeout> | undefined;
   private restoredTimer: ReturnType<typeof setTimeout> | undefined;
   private autopilot: Autopilot | null = null;
+  private stepTap: ((world: World) => void) | null = null;
   private host: HTMLElement | null = null;
   private world: World;
   private raf = 0;
@@ -284,6 +291,9 @@ export class GameController implements GameActions {
       },
       get renderer() {
         return self.renderer;
+      },
+      onStep(fn) {
+        self.stepTap = fn;
       },
     };
   }
@@ -846,6 +856,7 @@ export class GameController implements GameActions {
         const inp = this.autopilot ? this.autopilot.next(w) : this.input.sample();
         if (inp.jumpPressed) this.jumped = true;
         w.step(inp);
+        this.stepTap?.(w);
         this.fireWatch.spots(w);
         if (w.fox.dashT > 0) this.dashed = true;
         this.acc -= SIM.DT;

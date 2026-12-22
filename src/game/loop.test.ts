@@ -171,13 +171,26 @@ describe('GameController', () => {
     expect(game.currentWorld.steps).toBe(SIM.MAX_STEPS_PER_FRAME);
   });
 
-  it('with catchup keeps real time through a one-second frame', () => {
-    const { game } = controller({ debug: true, catchup: true });
+  it('the debug onStep hook sees every sim step of a long frame', () => {
+    const { game } = controller({ debug: true });
+    const seen: number[] = [];
+    window.__ember!.onStep((w) => seen.push(w.steps));
     game.play();
     game.tick(0);
     game.tick(1000);
-    // A second of 1/60 s steps; float rounding can leave the last step in the accumulator.
-    expect(game.currentWorld.steps).toBeGreaterThanOrEqual(59);
+    expect(seen).toEqual([1, 2, 3, 4, 5]);
+    window.__ember!.onStep(null);
+    game.tick(1100);
+    expect(seen).toHaveLength(5);
+  });
+
+  it('with catchup keeps real time through a three-second frame', () => {
+    const { game } = controller({ debug: true, catchup: true });
+    game.play();
+    game.tick(0);
+    game.tick(3000);
+    // Three seconds of 1/60 s steps; float rounding can leave the last step in the accumulator.
+    expect(game.currentWorld.steps).toBeGreaterThanOrEqual(179);
   });
 
   it('uses the ?seed value for every run, including restarts', () => {
