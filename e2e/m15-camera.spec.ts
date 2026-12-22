@@ -17,7 +17,7 @@ const INSET_SEED = 16;
 /**
  * Since M4.9 the fire head keeps pace with the fox's 8.5 m/s cruise, so a hands-off run holds the fire under
  * ~25 m almost throughout and never sits 30–42 m or > 55 m behind long enough to judge. The camera test steers
- * instead (see `steerFireGap`). With seed 2 (headless) the gap holds 31–42 m from about 5 s to 29 s and stays
+ * instead (see `steerFireGap`). With seed 2 (headless) the gap holds 31–42 m from about 5 s to 27 s and stays
  * > 56 m from about 43 s to past 75 s.
  */
 const CAMERA_SEED = 2;
@@ -51,8 +51,16 @@ async function steerFireGap(page: Page): Promise<void> {
     e.onStep = (fn) => {
       other = fn;
     };
+    // Spans of sim time with no burning cell: the sim's fireGap then falls back to the last front (seed 2:
+    // 26.75–29.77 s, gap stuck at 39 m) but the camera has no front to frame and correctly eases back to calm.
+    const out: [number, number][] = [];
+    (window as unknown as { __fireOut: [number, number][] }).__fireOut = out;
     set((w) => {
       other?.(w);
+      const lit = w.fire.burningCount > 0;
+      const last = out[out.length - 1];
+      if (!lit && (!last || last[1] < w.time - 0.02)) out.push([w.time, w.time]);
+      else if (!lit && last) last[1] = w.time;
       if (w.over) {
         hold(null);
         return;
@@ -101,7 +109,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     /**
      * Seconds of camera easing behind drawn frame `r` while the sim gap stayed in [lo, hi]: walk back over drawn
      * frames while every sim row since that frame is in the band. Easing runs on the renderer's animation clock
-     * (the recorder counts ≤ 0.25 s per drawn frame; ThreeRenderer clamps its own clock to 0.1 s), not sim time, so on CI's slow frames it needs several frames, not just sim seconds.
+     * (the recorder counts ≤ 0.25 s per drawn frame), not sim time, so on CI's slow frames it needs several frames, not just sim seconds.
      */
     const eased = (r: FrameRow, lo: number, hi: number): number => {
       const inBand = (from: number): boolean => sim.every((p) => p.t < from || p.t > r.t || (p.gap >= lo && p.gap <= hi));
@@ -109,7 +117,11 @@ test.describe('M1.5 camera and refuge inset', () => {
       for (let j = all.indexOf(r) - 1; j >= 0 && inBand(all[j]!.t) && all[j]!.gap >= lo && all[j]!.gap <= hi; j--) from = all[j]!;
       return r.anim - from.anim;
     };
-    const held = (r: FrameRow, s: number, lo: number, hi: number): boolean => sim.filter((p) => p.t >= r.t - s && p.t <= r.t).every((p) => p.gap >= lo && p.gap <= hi);
+    const fireOut = await page.evaluate(() => (window as unknown as { __fireOut: [number, number][] }).__fireOut);
+    // Only judge frames with a burning front for the last 3 s (and the gap's band held): the camera frames the
+    // burning front, and a 0.7 s spring needs ~3 s to settle after the fire relights.
+    const held = (r: FrameRow, s: number, lo: number, hi: number): boolean =>
+      fireOut.every(([a, b]) => b < r.t - Math.max(s, 3) || a > r.t) && sim.filter((p) => p.t >= r.t - s && p.t <= r.t).every((p) => p.gap >= lo && p.gap <= hi);
 
     // Frames where the fire has stayed 30–42 m behind for the last second of sim time and of camera easing.
     const near = rows.filter((r) => r.gap >= 30 && r.gap <= FIRE_FRAME_DIST - 3 && held(r, 1, 28, FIRE_FRAME_DIST - 2) && eased(r, 28, FIRE_FRAME_DIST - 2) >= 1);

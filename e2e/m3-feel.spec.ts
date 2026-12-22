@@ -72,6 +72,8 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
   let remounted: string[] = [];
   let cues: Record<string, number> = {};
   let label: LabelRow[] = [];
+  /** Rabbits saved (banked) by the time of the snapshot: the refuge banks once, so this is that bank's count. */
+  let banked = 0;
 
   test.beforeAll(async ({ browser }) => {
     // Sim keeps real time: up to 150 s to bank, the escape, then up to 90 s walking into the fire.
@@ -101,6 +103,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     shown = await toasts(page);
     remounted = await toastRemounts(page);
     cues = await page.evaluate(() => ({ ...window.__ember!.cues }) as Record<string, number>);
+    banked = await page.evaluate(() => window.__ember!.world.score.saved);
     await walkIntoFire(page);
   });
 
@@ -149,7 +152,10 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     const firstEsc = rows.findIndex((r) => r.esc !== '');
     expect(firstEsc, 'an escaping phase is visible in state').toBeGreaterThan(-1);
     const ids = rows[firstEsc]!.esc.split(',');
-    expect(ids.length).toBe(3);
+    // Every rabbit the refuge banked escapes together (seed 1 banks 4 followers: 3 rabbits and a deer).
+    expect(cues.refugeBanked, 'the refuge banked once').toBe(1);
+    expect(banked, 'rabbits were banked').toBeGreaterThan(0);
+    expect(ids.length, 'the escaping group is every banked rabbit').toBe(banked);
     const before = rows[firstEsc]!.rabbits;
     const gone = rows.slice(firstEsc).find((r) => r.esc === '');
     expect(gone, 'the escaping rabbits are later removed').toBeTruthy();
@@ -184,18 +190,34 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
 
 test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
   test('"Sparks jumped the gap!" is shown and announced once when a spot fire lands near the fox', async ({ page }) => {
-    // Sim keeps real time: up to 120 s for the callout, then up to 45 s of sim.
-    test.setTimeout(240_000);
+    // Sim keeps real time: up to 120 s for the callout, up to 90 s paused for the announcement, then up to 45 s of sim.
+    test.setTimeout(330_000);
     const watch = new ConsoleWatch(page);
     await recordAnnouncements(page);
     await recordToasts(page);
     await open(page, { seed: 3 });
     await startRun(page, null);
-    await until(page, () => ((window as unknown as { __toasts: string[] }).__toasts ?? []).includes('Sparks jumped the gap!'), 120_000, 'the sparks callout');
-    // The announcer releases one message per frame (≥ 1.5 s apart) and sets its text a frame later, so at CI frame
-    // rates the spoken line can trail the toast by a few seconds. Not an assertion: the checks below report it.
-    await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).includes('Sparks jumped the gap. The fire is behind you again.'), 30_000, 'the sparks announcement').catch(() => undefined);
+    // The announcer releases one queued message per frame, ≥ 1.5 s apart and highest priority first. At CI frame
+    // rates the sparks line (priority 6) can wait behind hints and other beats until the fox dies and the queue is
+    // cleared, so pause on the first sim step after the toast: the sim stops, the announcer keeps draining.
+    await page.evaluate(() => {
+      const e = window.__ember!;
+      e.onStep(() => {
+        if (!((window as unknown as { __toasts?: string[] }).__toasts ?? []).includes('Sparks jumped the gap!')) return;
+        e.onStep(null);
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      });
+    });
+    const resume = page.getByRole('button', { name: 'Resume', exact: true });
+    try {
+      await expect(resume, 'paused after the sparks callout').toBeVisible({ timeout: 120_000 });
+    } finally {
+      await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
+    }
+    expect(await toasts(page), 'the sparks toast').toContain('Sparks jumped the gap!');
+    await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).includes('Sparks jumped the gap. The fire is behind you again.'), 90_000, 'the sparks announcement');
     // Keep running so a repeat (or a re-announcement) would be caught.
+    await resume.click();
     await until(page, () => window.__ember!.world.over != null || window.__ember!.world.time > 45, 60_000, 'more run time');
     const shown = await toasts(page);
     const said = await announcements(page);

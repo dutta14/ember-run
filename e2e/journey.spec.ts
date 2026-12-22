@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ConsoleWatch, open, playPrompt, until, walkIntoFire } from './helpers';
+import { closeTitleSheet, ConsoleWatch, open, playPrompt, until, walkIntoFire } from './helpers';
 
 const steps = (page: import('@playwright/test').Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
 const savedMusic = (page: import('@playwright/test').Page): Promise<unknown> =>
@@ -8,9 +8,11 @@ const savedMusic = (page: import('@playwright/test').Page): Promise<unknown> =>
 test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => {
   test('title, play, pause, settings, resume, run over, run again and reload keep working with no console errors', async ({ page }) => {
     // Sim keeps real time (?catchup=1) at CI's ~1 fps: up to 90 s walking into the fire plus the rest of the journey.
-    test.setTimeout(240_000);
+    // Low quality keeps CI frames short: Playwright's click waits on animation frames, and at High a single
+    // title frame after the reload could outlast the budget (the click resolved its target but never acted).
+    test.setTimeout(360_000);
     const watch = new ConsoleWatch(page);
-    await open(page);
+    await open(page, { settings: { quality: 'low' } });
 
     // Title (M3.6): a first launch opens How to play. The title prompt is hidden while it's open (M4.5 U-10),
     // so the panel's own "Press Enter to play" has focus and Enter starts the run.
@@ -110,6 +112,7 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
     await page.reload();
     await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 30_000 });
     expect(await savedMusic(page)).toBe(15);
+    await closeTitleSheet(page);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('slider', { name: 'Music volume' })).toHaveValue('15');
 

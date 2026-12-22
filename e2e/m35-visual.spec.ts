@@ -188,13 +188,26 @@ async function pauseWhen(page: Page, gate: SceneGate, label: string, timeout = 1
  */
 const SCENE_QUALITY: Record<string, 'high' | 'low'> = { desktop: 'low', portrait: 'high', ultrawide: 'low' };
 
+/**
+ * Real-time budget per key-scene size: the test and each scene gate. The sim catches up at most 4 s per drawn frame,
+ * so once a frame takes longer than that the sim falls behind real time. Desktop (Low) and portrait (High) finish in
+ * ~3 min on CI; ultrawide Low (2.6× desktop's pixels) ran out of 360 s before the firebreak (~50 s of sim on seed 1,
+ * and no shorter autopilot path forms one sooner), so it gets twice the budget (shard 3 ran 28 min of its 60).
+ */
+const SCENE_BUDGET: Record<string, { test: number; gate: number }> = {
+  desktop: { test: 360_000, gate: 120_000 },
+  portrait: { test: 360_000, gate: 120_000 },
+  ultrawide: { test: 720_000, gate: 240_000 },
+};
+
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`M3.5 key scenes at ${name}`, () => {
     test.use({ viewport });
 
     test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, attaching each frame (${name})`, async ({ page }, info) => {
-      // Sim keeps real time through a whole stay run (up to the firebreak at ~50 s of sim), plus 2 drawn frames per scene.
-      test.setTimeout(360_000);
+      // A stay run up to the firebreak (~50 s of sim) plus 2 drawn frames per scene; see SCENE_BUDGET.
+      const budget = SCENE_BUDGET[name] ?? { test: 360_000, gate: 120_000 };
+      test.setTimeout(budget.test);
       const watch = new ConsoleWatch(page);
       // Reduced motion stops tree sway and flame/smoke scrolling (AC 31) so the attached frames are stable to review.
       await open(page, { settings: { quality: SCENE_QUALITY[name] ?? 'high', reducedMotion: true } });
@@ -212,16 +225,27 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
         await hideOverlays(page, false);
         await page.getByRole('button', { name: 'Resume', exact: true }).click();
       };
+      // Real vs sim seconds at each scene, so a slow size shows how far the sim fell behind real time.
+      const t0 = Date.now();
+      const pace = async (label: string): Promise<void> => {
+        const sim = await page.evaluate(() => window.__ember!.world.time);
+        const description = `${name} ${label}: sim ${sim.toFixed(1)} s at ${((Date.now() - t0) / 1000).toFixed(0)} s real`;
+        info.annotations.push({ type: 'pace', description });
+        console.log(description);
+      };
 
-      await pauseWhen(page, { minGap: 50, minTime: 3 }, 'calm forest');
+      await pauseWhen(page, { minGap: 50, minTime: 3 }, 'calm forest', budget.gate);
+      await pace('calm forest');
       expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'calm: fire more than 50 m behind').toBeGreaterThan(50);
       await shoot(`calm-${name}.png`);
 
-      await pauseWhen(page, { maxGap: 45 }, 'fire approaching');
+      await pauseWhen(page, { maxGap: 45 }, 'fire approaching', budget.gate);
+      await pace('fire approaching');
       expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'fire inside the 45 m pull-back').toBeLessThan(45);
       await shoot(`fire-approaching-${name}.png`);
 
-      await pauseWhen(page, { firebreak: true }, 'firebreak');
+      await pauseWhen(page, { firebreak: true }, 'firebreak', budget.gate);
+      await pace('firebreak');
       expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the firebreak has formed once').toBe(1);
       // `world.over` is the run-over record, null while the run is alive.
       expect(await page.evaluate(() => window.__ember!.world.over), 'the fox is still alive at the firebreak').toBeNull();
