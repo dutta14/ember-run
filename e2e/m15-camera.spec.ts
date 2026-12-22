@@ -1,24 +1,99 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import { frameTimeline, nextFrames, open, startRecorder, startRun, timeline, until, type FrameRow } from './helpers';
 
 /** FRAMING.FIRE_FRAME_DIST and the calm zoom at 1280×720 (FRAMING.ZOOM_CALM). */
 const FIRE_FRAME_DIST = 45;
 const ZOOM_CALM = 1.65;
-/** Shelter in refuge 1 and run straight on. With seed 4 the refuge is off screen for about 6 s while still sheltering. */
-const DROP_AND_GO: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'runOn', holdS: 0.3 };
-const INSET_SEED = 4;
+/**
+ * Shelter in refuge 1 without a backburn and run straight on. With seed 16 (headless) the rabbits shelter at
+ * 45.5 s, the fox is 103 m past the refuge when it banks at 57.8 s and 113 m past when they escape, so it is off
+ * screen for about 5 s while sheltering and stays off screen through the payoff. With a backburn (the old
+ * seed 4 plan) the fox is only ~29 m past at the bank, and the fireStopped and rabbitsEscaping camera cues pull
+ * back far enough to bring the refuge on screen, which correctly hides the inset before the linger ends.
+ */
+const DROP_AND_GO: AutopilotPlan = { refuge: 1, backburnOffset: null, mode: 'runOn', holdS: 0.3 };
+const INSET_SEED = 16;
+/**
+ * Since M4.9 the fire head keeps pace with the fox's 8.5 m/s cruise, so a hands-off run holds the fire under
+ * ~25 m almost throughout and never sits 30–42 m or > 55 m behind long enough to judge. The camera test steers
+ * instead (see `steerFireGap`). With seed 2 (headless) the gap holds 31–42 m from about 5 s to 29 s and stays
+ * > 56 m from about 43 s to past 75 s.
+ */
+const CAMERA_SEED = 2;
+/** Sim time (s) the steering switches from holding the fire 33–39 m behind to dashing away from it. */
+const NEAR_UNTIL_S = 30;
+
+/**
+ * Steer the fox every sim step (onStep: CI draws ~1 frame a second and one frame can carry many steps) by key
+ * events: until NEAR_UNTIL_S keep the fire 33–39 m behind (push when closer, brake when further), then push and
+ * dash until it is 68 m behind and brake beyond 84 m. Hop refuge lips, water and anything that stops the fox.
+ * Installed on the title, before any step. The hook has one step tap, so this wraps `onStep`: taps set later
+ * (the recorder) run first, then the steering.
+ */
+async function steerFireGap(page: Page): Promise<void> {
+  await page.evaluate((nearUntil) => {
+    const e = window.__ember!;
+    const set = e.onStep.bind(e);
+    const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    const tap = (code: string): void => {
+      send('keydown', code);
+      send('keyup', code);
+    };
+    let held: string | null = null;
+    const hold = (code: string | null): void => {
+      if (held === code) return;
+      if (held) send('keyup', held);
+      if (code) send('keydown', code);
+      held = code;
+    };
+    let other: ((w: typeof e.world) => void) | null = null;
+    e.onStep = (fn) => {
+      other = fn;
+    };
+    set((w) => {
+      other?.(w);
+      if (w.over) {
+        hold(null);
+        return;
+      }
+      const f = w.fox;
+      const gap = w.snapshot().fireGap;
+      let dir: 'ArrowRight' | 'ArrowLeft' | null = null;
+      let dash = false;
+      if (w.time < nearUntil) {
+        if (gap < 33) dir = 'ArrowRight';
+        else if (gap > 39) dir = 'ArrowLeft';
+      } else if (gap < 68) {
+        dir = 'ArrowRight';
+        dash = f.grounded && f.stamina > 0.6;
+      } else dir = gap > 84 ? 'ArrowLeft' : 'ArrowRight';
+      let hop = false;
+      for (const r of w.refuges) {
+        if (f.grounded && f.x >= r.def.x0 - 2.4 && f.x <= r.def.x0 - 0.6) {
+          hop = true;
+          dir = 'ArrowRight';
+        }
+      }
+      if (f.grounded && (f.inWater || (dir !== 'ArrowLeft' && Math.abs(f.vx) < 1.5 && w.time > 0.5))) hop = true;
+      hold(dir);
+      if (hop) tap('Space');
+      if (dash) tap('ShiftLeft');
+    });
+  }, NEAR_UNTIL_S);
+}
 
 test.describe('M1.5 camera and refuge inset', () => {
   test('the camera pulls back when the fire is within 45 m and returns to calm framing when it is far', async ({ page }) => {
-    // Sim keeps real time: 55 s of play plus startup on CI.
-    test.setTimeout(150_000);
+    // Sim keeps real time: 75 s of play plus startup on CI.
+    test.setTimeout(220_000);
     // Camera framing is the same on every tier; Low draws about 3× more frames than High on CI's software WebGL,
     // and the camera only eases when a frame is drawn.
-    await open(page, { settings: { quality: 'low' } });
-    await startRun(page); // auto-run only: the fire closes in and falls back several times
+    await open(page, { seed: CAMERA_SEED, settings: { quality: 'low' } });
+    await steerFireGap(page);
+    await startRun(page);
     await startRecorder(page);
-    await until(page, () => window.__ember!.world.time > 55, 110_000, '55 s of play');
+    await until(page, () => window.__ember!.world.time > 75, 170_000, '75 s of play');
     const sim = await timeline(page);
     const all = (await frameTimeline(page)).filter((r) => !r.paused);
     const rows = all.filter((r) => r.t > 3);
@@ -26,7 +101,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     /**
      * Seconds of camera easing behind drawn frame `r` while the sim gap stayed in [lo, hi]: walk back over drawn
      * frames while every sim row since that frame is in the band. Easing runs on the renderer's animation clock
-     * (≤ 0.25 s per drawn frame), not sim time, so on CI's slow frames it needs several frames, not just sim seconds.
+     * (the recorder counts ≤ 0.25 s per drawn frame; ThreeRenderer clamps its own clock to 0.1 s), not sim time, so on CI's slow frames it needs several frames, not just sim seconds.
      */
     const eased = (r: FrameRow, lo: number, hi: number): number => {
       const inBand = (from: number): boolean => sim.every((p) => p.t < from || p.t > r.t || (p.gap >= lo && p.gap <= hi));
@@ -51,7 +126,8 @@ test.describe('M1.5 camera and refuge inset', () => {
 
   test('the refuge inset appears while a sheltering refuge is off screen and hides about 2.5 s after it resolves', async ({ page }) => {
     test.setTimeout(180_000);
-    await open(page, { seed: INSET_SEED });
+    // Low draws about 3× more frames than High on CI's software WebGL, so the hide is bracketed more tightly.
+    await open(page, { seed: INSET_SEED, settings: { quality: 'low' } });
     await startRun(page, DROP_AND_GO);
     await startRecorder(page);
     // Shelter the rabbits in refuge 1 and run straight on, so it is off screen well before the fire reaches it.

@@ -32,8 +32,8 @@ interface Watch {
  * per-frame sampling would miss short burns and stretch "nothing burning" spans): longest sim-time stretch with
  * nothing burning, and when refuge 0 sheltered and resolved. Inset framing is rendered output, so per drawn frame.
  */
-async function startWatch(page: Page): Promise<void> {
-  await page.evaluate(() => {
+async function startWatch(page: Page, closeCall = false): Promise<void> {
+  await page.evaluate((cc) => {
     const e = window.__ember!;
     const s = { maxExtinct: 0, insetShown: 0, insetSky: 0, shelteredAt: -1, resolvedAt: -1, state: 'idle', foxPastRefuge: 0, burning: 0 };
     (window as unknown as { __hotfix: typeof s }).__hotfix = s;
@@ -44,7 +44,15 @@ async function startWatch(page: Page): Promise<void> {
       s.burning = w.fire.burningCount;
       const r = w.refuges.get(0);
       if (r) {
-        if (r.state === 'sheltering' && s.shelteredAt < 0) s.shelteredAt = w.time;
+        if (r.state === 'sheltering' && s.shelteredAt < 0) {
+          s.shelteredAt = w.time;
+          // The owner's state, set on the very step the line shelters (a Node-side poll would land a frame or more
+          // later): a brief close call earlier, and a fuel-free cut left of the approach that keeps the fire off.
+          if (cc) {
+            r.peakExposure = 0.32;
+            for (let c = r.def.x0 - 46; c <= r.def.x0 - 40; c++) for (let l = 0; l < 3; l++) w.fire.fuel[(c - w.fire.minCol) * 3 + l] = 0;
+          }
+        }
         if ((r.state === 'banked' || r.state === 'failed') && s.resolvedAt < 0) s.resolvedAt = w.time;
         s.state = r.state;
         s.foxPastRefuge = w.fox.x - r.def.x1;
@@ -60,7 +68,7 @@ async function startWatch(page: Page): Promise<void> {
       if (!e.world.over) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
-  });
+  }, closeCall);
 }
 
 const readWatch = (page: Page): Promise<Watch> => page.evaluate(() => (window as unknown as { __hotfix: Watch }).__hotfix);
@@ -98,16 +106,12 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3, settings: { quality: 'high' } });
     await startRun(page, { refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
-    await startWatch(page);
-    await until(page, () => window.__ember!.world.refuges.get(0)?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
-    // The owner's state: a brief close call earlier, and a fuel-free cut left of the approach keeps the fire off.
-    await page.evaluate(() => {
-      const w = window.__ember!.world;
-      const r = w.refuges.get(0)!;
-      r.peakExposure = 0.32;
-      for (let c = r.def.x0 - 46; c <= r.def.x0 - 40; c++) for (let l = 0; l < 3; l++) w.fire.fuel[(c - w.fire.minCol) * 3 + l] = 0;
-    });
-    await until(page, () => window.__ember!.world.refuges.get(0)?.state !== 'sheltering', 120_000, 'the refuge to resolve');
+    await startWatch(page, true);
+    // Seed 3 (M4.9 tuning, checked headless): the line shelters in stream 1 at ≈ 16 s, and without the cut the
+    // fire reaches it ≈ 7.7 s later and fails it. That window is two or three drawn frames on CI, so a
+    // Node-side poll for 'sheltering' can miss it entirely: wait on the per-step record instead.
+    await until(page, () => (window as unknown as { __hotfix: Watch }).__hotfix.shelteredAt >= 0 || null, 60_000, 'rabbits to shelter in stream 1');
+    await until(page, () => (window as unknown as { __hotfix: Watch }).__hotfix.resolvedAt >= 0 || null, 120_000, 'the refuge to resolve');
     await until(page, () => {
       const w = window.__ember!.world;
       return w.fox.x > w.refuges.get(0)!.def.x1 + 200;

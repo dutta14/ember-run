@@ -130,23 +130,57 @@ test.describe('M1 core loop', () => {
   test('running through a glowing ember drift picks it up automatically, and E drops it, lighting backburn cells', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page);
+    // M4.9: pickup is automatic on contact (seed 1, hands-off: the first pickup is drift 2, at 17.65 s of sim time,
+    // x ≈ 166, 1.7 s before the first stream would put it out). No key press for the pickup.
+    // Checked and steered every sim step (onStep, installed on the title before Play): on CI one rendered frame can
+    // carry ~3 s of sim, so polling from Node could miss the stream, or see the fox already holding the next drift
+    // (seed 1 picks drift 3 at 25.2 s). E is pressed on the first step with an ember (again every 0.3 s if a column
+    // has nothing to burn), and the result is read on the step the backburn is lit.
+    const resultP = page.evaluate(
+      () =>
+        new Promise<{ picked: number; gap: number; carriedAfter: unknown; layers: { state: number; kind: number }[] }>((resolve, reject) => {
+          const e = window.__ember!;
+          const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', key: 'e', bubbles: true }));
+          let pressT = -1;
+          let gap = NaN;
+          let picked = 0;
+          let had = false;
+          e.onStep((w) => {
+            // Pickups counted in the sim (the emberPicked cue is only counted when the frame ends).
+            if (w.embers.carried && !had) picked++;
+            had = !!w.embers.carried;
+            if (w.embers.backburns.length > 0) {
+              e.onStep(null);
+              const col = Math.floor(w.embers.backburns[0]!.x);
+              resolve({
+                picked,
+                gap,
+                carriedAfter: w.embers.carried,
+                layers: [0, 1, 2].map((l) => ({ state: w.fire.cellState(col, l), kind: w.fire.cellKind(col, l) })),
+              });
+              return;
+            }
+            if (w.over || w.time > 40 || (pressT >= 0 && !w.embers.carried)) {
+              e.onStep(null);
+              reject(new Error(`no backburn (t=${w.time.toFixed(2)}, pressed=${pressT >= 0}, carried=${!!w.embers.carried})`));
+              return;
+            }
+            if (w.embers.carried && (pressT < 0 || w.time - pressT >= 0.3)) {
+              // Drop it while well ahead of the fire.
+              if (pressT < 0) gap = w.snapshot().fireGap;
+              pressT = w.time;
+              key('keydown');
+              key('keyup');
+            }
+          });
+        }),
+    );
     await startRun(page);
-    // M4.9: pickup is automatic on contact (seed 1: the first drift is about 12 s in). No key press.
-    await until(page, () => window.__ember!.world.embers.carried !== null, 40_000, 'an ember in the mouth');
-    expect(await page.evaluate(() => window.__ember!.cues.emberPicked ?? 0)).toBe(1);
-
-    // Drop it while well ahead of the fire.
-    expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap)).toBeGreaterThan(10);
-    expect(await page.evaluate(() => window.__ember!.world.embers.backburns.length)).toBe(0);
-    await page.keyboard.press('KeyE');
-    await until(page, () => window.__ember!.world.embers.backburns.length === 1, 10_000, 'the drop');
-    const burn = await page.evaluate(() => {
-      const w = window.__ember!.world;
-      const col = Math.floor(w.embers.backburns[0]!.x);
-      const layers = [0, 1, 2].map((l) => ({ state: w.fire.cellState(col, l), kind: w.fire.cellKind(col, l) }));
-      return { carried: w.embers.carried, layers };
-    });
-    expect(burn.carried).toBeNull();
+    const burn = await resultP;
+    expect(burn.picked, 'picked up once, before any E press').toBe(1);
+    expect(await page.evaluate(() => window.__ember!.cues.emberPicked ?? 0), 'the pickup cue fired').toBeGreaterThanOrEqual(1);
+    expect(burn.gap, 'fire gap at the drop (m)').toBeGreaterThan(10);
+    expect(burn.carriedAfter).toBeNull();
     expect(burn.layers.some((l) => l.state === 1 && l.kind === 1), JSON.stringify(burn.layers)).toBe(true);
     watch.expectClean();
   });

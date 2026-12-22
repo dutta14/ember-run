@@ -158,43 +158,32 @@ async function attachShot(page: Page, info: TestInfo, name: string): Promise<voi
 }
 
 /**
- * Hold the fox 7–8.5 m ahead of the fire front (just outside the 6 m heat radius, nearness ≈ 0.92) until a drawn
- * frame shows the smoothed nearness above 0.9 and the grade above 0.5, then let go. Steered every sim step (onStep).
- * Why: nearness and the grade ease on the renderer's animation clock (≤ 0.25 s per drawn frame), so at CI's
- * 0.3–1 fps a fox that just walks into the fire dies within a frame or two, before the look has caught up. Needs
- * the per-frame recorder (`installProbe(page, true)`). Gives up after 80 s of sim time; the assertions then report.
+ * Get the fox right up to the fire and keep it there: shelter in the first stream (seed 1, refuge 0, no backburn)
+ * and stay in the water (the autopilot holds mid-stream; soaked, the fox takes no heat) while the fire burns up to
+ * the bank and out. Nearness then stays high: with nothing burning it is measured from where the front stopped.
+ * Headless (seed 1): in the water at 16 s, the fire burns at the bank with raw n > 0.9 for ~7 s from ~21 s, then
+ * n holds at 0.94. Returns once the fire is out and a drawn frame shows smoothed n > 0.9 and grade > 0.5 (the
+ * grade eases per drawn frame and slews under reduced flash), or after `limitS` of sim time; the assertions then
+ * report. Why not hover in front of the fire: within the ~5 m where n > 0.9 the front surges at the fox's top
+ * speed and the heat takes it in seconds, before the look has caught up at CI's 0.3–1 fps.
+ * Needs the per-frame recorder (`installProbe(page, true)`).
  */
-async function hoverNearFire(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const e = window.__ember!;
-        e.autopilot(null);
-        const send = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
-        let held = false;
-        const hold = (on: boolean): void => {
-          if (on !== held) send(on ? 'keydown' : 'keyup');
-          held = on;
-        };
-        let cooling = false;
-        const t0 = e.world.time;
-        const done = (): void => {
-          e.onStep(null);
-          hold(false);
-          resolve();
-        };
-        e.onStep((w) => {
-          const rows = window.__m37rows ?? [];
-          const last = rows[rows.length - 1];
-          if (w.over || w.time - t0 > 80 || (last && !last.over && last.n > 0.9 && last.uG > 0.5)) return done();
-          const gap = w.snapshot().fireGap;
-          if (w.fox.heat > 0.6) cooling = true;
-          if (cooling && (w.fox.heat < 0.2 || gap > 15)) cooling = false;
-          // Left brakes and walks back toward the fire; letting go auto-runs away from it.
-          if (cooling || !Number.isFinite(gap) || gap < 7) hold(false);
-          else if (gap > 8.5) hold(true);
-        });
-      }),
+async function shelterBesideFire(page: Page, limitS = 150): Promise<void> {
+  const t0 = await page.evaluate(() => {
+    const e = window.__ember!;
+    e.autopilot({ refuge: 0, backburnOffset: null, mode: 'stay', holdS: 1e6 });
+    return e.world.time;
+  });
+  await page.waitForFunction(
+    ([start, lim]: [number, number]) => {
+      const w = window.__ember!.world;
+      const all = window.__m37rows ?? [];
+      const last = all[all.length - 1];
+      const settled = !!last && !last.over && last.n > 0.9 && last.uG > 0.5 && w.fire.burningCount === 0;
+      return w.over || w.time - start > lim || settled;
+    },
+    [t0, limitS] as [number, number],
+    { timeout: 270_000, polling: 100 },
   );
 }
 
@@ -303,8 +292,8 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
 
 test.describe('M3.7 grade blends calm → fire', () => {
   test('as the fox walks into the fire the grade tracks smoothstep(0.1, 0.9, n), the vignette darkens and the god-ray source moves to the fire', async ({ page }, info) => {
-    // Up to 80 s hovering by the fire plus up to 90 s walking into it, in real time.
-    test.setTimeout(240_000);
+    // Up to 150 s sheltering by the fire plus up to 90 s walking into it, roughly in real time.
+    test.setTimeout(400_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high' } });
     await installProbe(page, true);
@@ -316,7 +305,7 @@ test.describe('M3.7 grade blends calm → fire', () => {
     await startRun(page);
     await waitSim(page, 1);
 
-    await hoverNearFire(page);
+    await shelterBesideFire(page);
     await walkIntoFire(page);
     await attachShot(page, info, 'm37-grade-fire.png');
     const play = (await rows(page)).filter((x) => !x.over);
@@ -347,14 +336,14 @@ test.describe('M3.7 grade blends calm → fire', () => {
   });
 
   test('under reduced flash the grade changes by at most 0.5 per second and god-ray weight is halved', async ({ page }) => {
-    // Up to 80 s hovering by the fire plus up to 90 s walking into it, in real time.
-    test.setTimeout(240_000);
+    // Up to 150 s sheltering by the fire plus up to 90 s walking into it, roughly in real time.
+    test.setTimeout(400_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high', reducedFlash: true } });
     await installProbe(page, true);
     await startRun(page);
     await waitSim(page, 1);
-    await hoverNearFire(page);
+    await shelterBesideFire(page);
     await walkIntoFire(page);
     const play = (await rows(page)).filter((x) => !x.over);
     expect(Math.max(...play.map((x) => x.n))).toBeGreaterThan(0.85);
@@ -377,14 +366,14 @@ test.describe('M3.7 grade blends calm → fire', () => {
   });
 
   test('under reduced motion the god-ray source stays on the sun near the fire and the smoke roll is frozen', async ({ page }) => {
-    // Up to 80 s hovering by the fire plus up to 90 s walking into it, in real time.
-    test.setTimeout(240_000);
+    // Up to 150 s sheltering by the fire plus up to 90 s walking into it, roughly in real time.
+    test.setTimeout(400_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high', reducedMotion: true } });
     await installProbe(page, true);
     await startRun(page);
     await waitSim(page, 1);
-    await hoverNearFire(page);
+    await shelterBesideFire(page);
     await walkIntoFire(page);
     const play = (await rows(page)).filter((x) => !x.over);
     expect(Math.max(...play.map((x) => x.n))).toBeGreaterThan(0.85);

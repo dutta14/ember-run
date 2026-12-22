@@ -88,7 +88,9 @@ test.describe('M3.5 music bed', () => {
   });
 
   test('pause lowers the music by about 6 dB and resume restores it', async ({ page }) => {
-    await open(page);
+    // Low: the fades run on the audio clock, which falls behind when High frames (2–3 s each on CI's software
+    // WebGL) hog the CPU; this test is about the music bus, not the picture.
+    await open(page, { settings: { quality: 'low' } });
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic), { timeout: 8_000 }).toBeGreaterThan(0.9);
     await page.keyboard.press('Escape');
@@ -101,7 +103,7 @@ test.describe('M3.5 music bed', () => {
     expect(paused.busSfx, 'game effects fade out fully').toBeLessThan(0.05);
     expect(paused.music!.active, 'music keeps playing under the menu').toBe(true);
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic), { timeout: 6_000 }).toBeGreaterThan(0.9);
+    await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic), { timeout: 20_000 }).toBeGreaterThan(0.9);
   });
 
   test('the Music slider at 0 stops the music on its own; raising it brings the music back', async ({ page }) => {
@@ -179,16 +181,23 @@ async function pauseWhen(page: Page, gate: SceneGate, label: string, timeout = 1
   }
 }
 
+/**
+ * Quality per key-scene size. On CI's software WebGL a High stay run reached the firebreak in ~2.5 min at portrait,
+ * but at desktop it got only as far as the fire-approaching scene in 5 min and at ultrawide (3× desktop's pixels)
+ * not past the first, so the large sizes review the framing at Low. High is covered at desktop by m37-visual.
+ */
+const SCENE_QUALITY: Record<string, 'high' | 'low'> = { desktop: 'low', portrait: 'high', ultrawide: 'low' };
+
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`M3.5 key scenes at ${name}`, () => {
     test.use({ viewport });
 
     test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, attaching each frame (${name})`, async ({ page }, info) => {
-      // Sim keeps real time through a whole stay run (up to the firebreak), plus 2 drawn frames per scene.
-      test.setTimeout(300_000);
+      // Sim keeps real time through a whole stay run (up to the firebreak at ~50 s of sim), plus 2 drawn frames per scene.
+      test.setTimeout(360_000);
       const watch = new ConsoleWatch(page);
       // Reduced motion stops tree sway and flame/smoke scrolling (AC 31) so the attached frames are stable to review.
-      await open(page, { settings: { quality: 'high', reducedMotion: true } });
+      await open(page, { settings: { quality: SCENE_QUALITY[name] ?? 'high', reducedMotion: true } });
       await page.addStyleTag({ content: FREEZE_CSS });
       await startRun(page, STAY);
 
@@ -214,7 +223,8 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
 
       await pauseWhen(page, { firebreak: true }, 'firebreak');
       expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the firebreak has formed once').toBe(1);
-      expect(await page.evaluate(() => window.__ember!.world.over), 'the fox is still alive at the firebreak').toBe(false);
+      // `world.over` is the run-over record, null while the run is alive.
+      expect(await page.evaluate(() => window.__ember!.world.over), 'the fox is still alive at the firebreak').toBeNull();
       await shoot(`firebreak-${name}.png`);
 
       watch.expectClean();

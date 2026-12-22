@@ -15,8 +15,9 @@ async function expectNoticeShown(page: Page): Promise<void> {
 
 async function expectPlays(page: Page): Promise<void> {
   const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-  // Sim keeps real time, but CI's first frames (shader compiles) can take several seconds each.
-  await until(page, () => window.__ember!.world.time > 3, 45_000, '3 s of play');
+  // 3 s more of sim from wherever it is now: a 2D warm-up stall can already have carried it past 2.5 s
+  // (the fox cruises at ~8.5 m/s, so 3 s is ~25 m). Sim keeps real time, but CI's first frames can take seconds.
+  await simAdvance(page, 3, 45_000);
   expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
@@ -147,25 +148,40 @@ test.describe('M2 graphics tiers and resources', () => {
     await open(page, { settings: { quality: 'high' } });
     await startRun(page, RUN_ON);
     await until(page, () => window.__ember!.world.time > 3, 60_000, '3 s of play');
-    const rows: { geo: number; tex: number; nodes: number; contexts: number; voices: number }[] = [];
-    for (let i = 0; i < 20; i++) {
-      await page.evaluate((p) => {
-        window.__ember!.restart();
-        window.__ember!.autopilot(p);
-      }, RUN_ON);
-      // Let the new run draw (counts are read from the renderer, which only changes when a frame is drawn).
-      await nextFrames(page, 3);
-      rows.push(
-        await page.evaluate(() => {
-          const i = window.__ember!.info()!;
-          const a = window.__ember!.audio()!;
-          return { geo: i.geometries ?? 0, tex: i.textures ?? 0, nodes: a.nodes, contexts: a.contexts, voices: a.voices };
-        }),
-      );
+    // Read every run at the same sim state: paused at step 120 (the pause lands inside the frame, so a slow CI
+    // frame can't carry one run further into the level than another and lazily build more of it).
+    // The step tap is kept across restarts.
+    const SAMPLE_STEP = 120; // also inlined in the page-side `until` below
+    await page.evaluate((at) => {
+      window.__ember!.onStep((w) => {
+        if (w.steps === at) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+      });
+    }, SAMPLE_STEP);
+    const rows: { geo: number; tex: number; nodes: number; contexts: number; voices: number; tier: string }[] = [];
+    try {
+      for (let i = 0; i < 20; i++) {
+        await page.evaluate((p) => {
+          window.__ember!.restart();
+          window.__ember!.autopilot(p);
+        }, RUN_ON);
+        await until(page, () => window.__ember!.world.steps >= 120 && document.querySelector('.pause') !== null, 60_000, `run ${i + 1} paused at step ${SAMPLE_STEP}`);
+        expect(await steps(page), `run ${i + 1} is read at the same sim step`).toBe(SAMPLE_STEP);
+        // Let the paused run draw (counts are read from the renderer, which only changes when a frame is drawn).
+        await nextFrames(page, 3);
+        rows.push(
+          await page.evaluate(() => {
+            const i = window.__ember!.info()!;
+            const a = window.__ember!.audio()!;
+            return { geo: i.geometries ?? 0, tex: i.textures ?? 0, nodes: a.nodes, contexts: a.contexts, voices: a.voices, tier: String(i.tier) };
+          }),
+        );
+      }
+    } finally {
+      await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
     }
     const first = rows[0]!;
     for (const r of rows) {
-      expect(Math.abs(r.geo - first.geo), `geometries ${rows.map((x) => x.geo).join(' ')}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(r.geo - first.geo), `geometries ${rows.map((x) => x.geo).join(' ')} (tiers ${rows.map((x) => x.tier).join(' ')})`).toBeLessThanOrEqual(2);
       expect(Math.abs(r.tex - first.tex), `textures ${rows.map((x) => x.tex).join(' ')}`).toBeLessThanOrEqual(2);
       expect(r.contexts).toBe(1);
     }
@@ -266,8 +282,28 @@ test.describe('M2 context loss', () => {
     expect(await page.evaluate(() => window.__ember!.world.seed)).toBe(seed);
     expect(await steps(page), 'the same paused run is kept').toBe(s2);
     expect(await canvases(page)).toBe(1);
+    expect(await page.evaluate(() => window.__ember!.world.over !== null), 'the run is still on').toBe(false);
+    await expect(page.getByRole('button', { name: 'Resume', exact: true }), 'the kept run is paused').toBeVisible();
     await page.keyboard.press('Escape');
-    await expect.poll(() => steps(page), { timeout: 45_000 }).toBeGreaterThan(s2 + 20);
+    const stalled = await expect
+      .poll(() => steps(page), { timeout: 45_000 })
+      .toBeGreaterThan(s2 + 20)
+      .then(
+        () => null,
+        (e: Error) => e,
+      );
+    if (stalled) {
+      // Surface why the 2D run didn't move (a render error, still paused, an error screen) before failing.
+      watch.expectClean();
+      const state = await page.evaluate(() => ({
+        steps: window.__ember!.world.steps,
+        over: window.__ember!.world.over,
+        kind: window.__ember!.info()?.kind ?? null,
+        paused: document.querySelector('.pause') !== null,
+        dialogs: [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].map((d) => d.textContent?.slice(0, 80)),
+      }));
+      throw new Error(`the run didn't continue in 2D: ${JSON.stringify(state)}\n${stalled.message}`);
+    }
     watch.expectClean();
   });
 });

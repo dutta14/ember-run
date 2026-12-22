@@ -20,21 +20,27 @@ const median = (xs: number[]): number => {
 test.describe('M4.9 physics: fox speed', () => {
   test('a hands-off fox cruises at about 8.5 m/s on flat ground', async ({ page }) => {
     await open(page);
-    await startRun(page);
     // Every sim step (onStep, not rAF: CI draws ~1 frame a second), sim time 2–15 s: keep the speed whenever
     // the fox is on flat, dry ground and not accelerating or coasting (|dv/dt| < 1), i.e. it has settled on its cruise target.
-    const flat = await page.evaluate(
+    // The tap goes in on the title, before Play: seed 1's only long flat stretch is x < 41 (sim 2–5 s; ~250 samples
+    // headless), and on CI the first frames after Play can carry the sim past it before a later tap would be in.
+    const flatP = page.evaluate(
       () =>
         new Promise<number[]>((resolve, reject) => {
           const e = window.__ember!;
           const out: number[] = [];
-          let pv = e.world.fox.vx;
-          let pt = e.world.time;
+          let pv = NaN;
+          let pt = NaN;
           const frame = (w: typeof e.world): void => {
             const f = w.fox;
             if (w.over) {
               e.onStep(null);
               reject(new Error('the run ended'));
+              return;
+            }
+            if (Number.isNaN(pt)) {
+              pv = f.vx;
+              pt = w.time;
               return;
             }
             if (w.time > pt) {
@@ -51,6 +57,8 @@ test.describe('M4.9 physics: fox speed', () => {
           e.onStep(frame);
         }),
     );
+    await startRun(page);
+    const flat = await flatP;
     expect(flat.length, 'steady flat-ground samples').toBeGreaterThanOrEqual(8);
     const v = median(flat);
     expect(v, 'median cruise speed (m/s), was 7.5 before M4.9').toBeGreaterThan(8.2);

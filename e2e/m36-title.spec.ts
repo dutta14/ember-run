@@ -370,7 +370,12 @@ for (const vp of [
             return b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 0.5 && b.y + b.height <= vp.height + 0.5;
           }, { message: `#${id} lies inside ${vp.width}×${vp.height}` })
           .toBe(true);
-        expect(await panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        // Measure the laid-out panel in its web font (Manrope swaps in from Google Fonts; the Linux fallback is wider).
+        const fit = await panel.evaluate(async (el) => {
+          await document.fonts.ready;
+          return { over: el.scrollHeight - el.clientHeight, scroll: el.scrollHeight, client: el.clientHeight, manrope: document.fonts.check('500 15px Manrope') };
+        });
+        expect(fit.over, `#${id} scrolls: ${JSON.stringify(fit)}`).toBeLessThanOrEqual(1);
         if (name === 'How to play') {
           await expect(panel.locator('ol > li').last()).toBeInViewport({ ratio: 1 });
           await expect(panel.locator('.title-controls-list li').last()).toBeInViewport({ ratio: 1 });

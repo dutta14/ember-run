@@ -9,6 +9,11 @@ import { ConsoleWatch, closeTitleSheet, open, recordToasts, startRun, toasts, un
  * Timing is read in sim time, never wall-clock. The suite runs with ?catchup=1, so one rendered frame can
  * carry ~180 fixed steps on CI's software WebGL: in-page checks and steering run every sim step through
  * `__ember.onStep`, never per rendered frame, and see the exact step where things happen.
+ *
+ * The director also drops drifts on its own (seed 1: from 6.8 s, 25–45 m ahead; hands-off, the fox takes drift 2
+ * at 17.65 s). On CI a test can be several sim seconds behind its own steps, so a director drift could be picked
+ * up before or instead of the test's. `onlyTestDrifts` (on the title, before Play) removes every drift the test
+ * didn't place, every sim step; taps that replace it do the same.
  */
 
 const PICKED_TOASTS = ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'];
@@ -29,9 +34,23 @@ async function placeLandedDrift(page: Page, ahead: number): Promise<number> {
     while (w.terrain.isWater(col)) col++;
     const x = col + 0.5;
     const g = w.terrain.heightAt(x);
-    w.embers.drifts.push({ id: w.embers.nextDriftId++, x, y: g, groundY: g, landed: true, smolderT: 0, bornT: w.time });
+    const id = w.embers.nextDriftId++;
+    (window as unknown as { __testDrifts?: number[] }).__testDrifts?.push(id);
+    w.embers.drifts.push({ id, x, y: g, groundY: g, landed: true, smolderT: 0, bornT: w.time });
     return x;
   }, ahead);
+}
+
+/** Every sim step (onStep), remove any drift the test didn't place with `placeLandedDrift`. Install before Play. */
+async function onlyTestDrifts(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const g = window as unknown as { __testDrifts: number[] };
+    g.__testDrifts = [];
+    window.__ember!.onStep((w) => {
+      const ds = w.embers.drifts;
+      for (let i = ds.length - 1; i >= 0; i--) if (!g.__testDrifts.includes(ds[i]!.id)) ds.splice(i, 1);
+    });
+  });
 }
 
 /** Start a run and wait until the fox is up to speed on the ground, well ahead of the fire. */
@@ -70,6 +89,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
   test('running through a landed ember drift puts the ember in the mouth without any key press', async ({ page }) => {
     await recordToasts(page);
     await open(page);
+    await onlyTestDrifts(page);
     await startCruising(page);
     const before = await page.evaluate(() => ({ cues: window.__ember!.cues.emberPicked ?? 0, carried: window.__ember!.world.embers.carried }));
     expect(before.carried).toBeNull();
@@ -169,8 +189,11 @@ test.describe('M4.9 embers: automatic pickup', () => {
 
   test('walking back to within reach of the wildfire flames takes an ember from them without any key press', async ({ page }) => {
     await open(page);
+    await onlyTestDrifts(page);
     await startCruising(page);
     // Hold brake (walk back toward the fire) in the page, checked every sim step, until an ember is carried, then let go.
+    // Drifts are removed every step (here and before), so the flames are the only source. Seed 1, headless: the
+    // fox reaches them 1.9–2.4 s after turning back, 2.5–3.5 m from the front, with no heat.
     const r = await page.evaluate(
       () =>
         new Promise<{ nearFlames: boolean; nearDrift: boolean; dist: number }>((res, rej) => {
@@ -204,6 +227,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
               reject(new Error('no ember from the flames'));
               return;
             }
+            w.embers.drifts.length = 0;
           };
           e.onStep(frame);
         }),
@@ -218,6 +242,7 @@ test.describe('M4.9 embers: E only drops', () => {
   test('pressing E with no ember shows "No ember yet. Run through one to carry it." and lights nothing', async ({ page }) => {
     await recordToasts(page);
     await open(page);
+    await onlyTestDrifts(page);
     await startCruising(page);
     expect(await page.evaluate(() => window.__ember!.world.embers.carried)).toBeNull();
 
@@ -235,19 +260,22 @@ test.describe('M4.9 embers: E only drops', () => {
     const watch = new ConsoleWatch(page);
     await recordToasts(page);
     await open(page);
+    await onlyTestDrifts(page);
     await startCruising(page);
     await placeLandedDrift(page, 6);
     await until(page, () => window.__ember!.world.embers.carried !== null, 30_000, 'the drift to be picked up');
 
+    // The backburn's cells are read on the drop step itself: on CI the next poll can be seconds later, when the
+    // lit cell has already burned out (state 2).
     // From the drop on, keep a landed drift just ahead of the fox's mouth every sim step (onStep): the only thing that
     // can stop an instant re-grab is the lock. The re-grab step's time is exact, from the new ember's life
     // (it loses one DT on the step it is taken).
     const relock = page.evaluate(
       ([life, dt]) =>
-        new Promise<{ dropT: number; pickT: number }>((res, rej) => {
+        new Promise<{ dropT: number; pickT: number; burn: { state: number; kind: number }[] }>((res, rej) => {
           const e = window.__ember!;
           const w = e.world;
-          const resolve = (v: { dropT: number; pickT: number }): void => {
+          const resolve = (v: { dropT: number; pickT: number; burn: { state: number; kind: number }[] }): void => {
             e.onStep(null);
             res(v);
           };
@@ -257,6 +285,7 @@ test.describe('M4.9 embers: E only drops', () => {
           };
           const t0 = w.time;
           let dropT = -1;
+          let burn: { state: number; kind: number }[] = [];
           let drift: { id: number; x: number; y: number; groundY: number; landed: boolean; smolderT: number; bornT: number } | null = null;
           const frame = (): void => {
             if (w.over || w.time - t0 > 15) {
@@ -264,11 +293,17 @@ test.describe('M4.9 embers: E only drops', () => {
               return;
             }
             const bb = w.embers.backburns[0];
-            if (dropT < 0 && bb) dropT = bb.t;
+            if (dropT < 0 && bb) {
+              dropT = bb.t;
+              const col = Math.floor(bb.x);
+              burn = [0, 1, 2].map((l) => ({ state: w.fire.cellState(col, l), kind: w.fire.cellKind(col, l) }));
+            }
+            const ds = w.embers.drifts;
+            for (let i = ds.length - 1; i >= 0; i--) if (ds[i] !== drift) ds.splice(i, 1);
             if (dropT >= 0) {
               const c = w.embers.carried;
               if (c) {
-                resolve({ dropT, pickT: w.time - (life - c.life) + dt });
+                resolve({ dropT, pickT: w.time - (life - c.life) + dt, burn });
                 return;
               }
               const x = w.fox.x + 0.3;
@@ -287,17 +322,12 @@ test.describe('M4.9 embers: E only drops', () => {
       [EMBER_LIFE_S, DT] as const,
     );
     await dropEmber(page, () => page.keyboard.press('KeyE'));
-    const burn = await page.evaluate(() => {
-      const w = window.__ember!.world;
-      const col = Math.floor(w.embers.backburns[0]!.x);
-      return [0, 1, 2].map((l) => ({ state: w.fire.cellState(col, l), kind: w.fire.cellKind(col, l) }));
-    });
+    const { dropT, pickT, burn } = await relock;
     expect(
       burn.some((c) => c.state === CELL_BURNING && c.kind === KIND_BACKBURN),
       JSON.stringify(burn),
     ).toBe(true);
 
-    const { dropT, pickT } = await relock;
     const wait = pickT - dropT;
     // The lock counts down 90 steps of 1/60 s; float rounding can make it 91.
     expect(wait, 'no re-grab inside the lock (sim s)').toBeGreaterThanOrEqual(REPICK_LOCK_S - 0.005);
@@ -346,6 +376,7 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
     await page.touchscreen.tap(20, 20);
     const prompt = page.getByRole('button', { name: 'Tap to play', exact: true });
     await expect(prompt).toBeVisible();
+    await onlyTestDrifts(page);
     await prompt.tap();
     await until(page, () => window.__ember!.world.time > 1 && window.__ember!.world.fox.grounded, 30_000, 'the run');
     await expect(page.locator('.touch[data-visible="true"]')).toBeVisible();

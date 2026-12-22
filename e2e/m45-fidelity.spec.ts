@@ -258,21 +258,26 @@ test.describe('M4.5 A2 species models', () => {
     test.setTimeout(120_000);
     const watch = new Console(page);
     await openGame(page);
+    // Deer and owlet spawns depend on the run: turn idle animals just ahead into them (as m4-followers does), the
+    // first into a deer (it joins the line) and the next into an owlet (the fox picks it up). After M4.9 (fox 8.5 m/s,
+    // recruiting at range) two idle animals are never in that window at once, and each one passes through it in
+    // ≈ 4 s, so this is done per sim step (onStep), installed before Play so the run is the same every time.
+    // Seed 1 STAY, checked headless: deer at ≈ 1.5 s, owlet at ≈ 19.6 s, carried from ≈ 23.7 s, and both stay
+    // by the fox until the line shelters at ≈ 48 s.
+    await page.evaluate(() => {
+      const e = window.__ember!;
+      const made: string[] = [];
+      (window as unknown as { __made: string[] }).__made = made;
+      e.onStep((w) => {
+        const r = w.followers.rabbits.find((x) => x.kind === 'rabbit' && x.state === 'idle' && x.x > w.fox.x + 6 && x.x < w.fox.x + 40);
+        if (!r) return;
+        r.kind = made.length === 0 ? 'deer' : 'owlet';
+        made.push(r.kind);
+        if (made.length === 2) e.onStep(null);
+      });
+    });
     await startRun(page, STAY);
-    // Deer and owlet spawns depend on the run: turn two idle animals just ahead into them (as m4-followers does).
-    await until(
-      page,
-      () => {
-        const w = window.__ember!.world;
-        const [a, b] = w.followers.rabbits.filter((x) => x.kind === 'rabbit' && x.state === 'idle' && x.x > w.fox.x + 6 && x.x < w.fox.x + 40);
-        if (!a || !b) return null;
-        a.kind = 'deer';
-        b.kind = 'owlet';
-        return true;
-      },
-      60_000,
-      'two idle animals ahead of the fox',
-    );
+    await until(page, () => (window as unknown as { __made: string[] }).__made.length === 2 || null, 60_000, 'a deer and an owlet ahead of the fox');
     await until(
       page,
       () => {
@@ -294,37 +299,55 @@ test.describe('M4.5 U5 refuge marker', () => {
   test('a sheltering stream marker shows the stream glyph, the live animal count and a countdown arc that runs down', async ({ page }) => {
     test.setTimeout(150_000);
     const watch = new Console(page);
-    await openGame(page);
+    // Low quality: more drawn frames while the line shelters (the marker overlay is the same on every tier).
+    await openGame(page, { settings: { quality: 'low' } });
     await startRun(page, STAY);
-    const id = await shelteringId(page);
-    const marker = page.locator('.er3d-marker[data-state="sheltering"]');
-    await expect(marker).toHaveAttribute('data-kind', 'stream');
-    // The badge tracks the refuge's count (polled: the overlay updates once per rendered frame).
-    await untilArg(
+    // Seed 1 STAY (checked headless after M4.9): the line shelters in stream 2 at ≈ 46.4 s and it banks at ≈ 54.6 s.
+    // That is two to eight drawn frames on CI, too few for a chain of Node-side polls (each can cost a frame), so
+    // the sheltering marker is sampled every drawn frame, after the game's own frame, with the refuge's live count.
+    await page.evaluate(() => {
+      const e = window.__ember!;
+      const rows: { t: number; kind: string; badge: string; count: number; arc: number }[] = [];
+      const rec = { rows, id: -1 };
+      (window as unknown as { __marker: typeof rec }).__marker = rec;
+      const frame = (): void => {
+        const r = e.world.refuges.all().find((x) => x.state === 'sheltering');
+        const el = document.querySelector<HTMLElement>('.er3d-marker[data-state="sheltering"]');
+        if (r && el) {
+          if (rec.id < 0) rec.id = r.def.id;
+          rows.push({
+            t: e.world.time,
+            kind: el.dataset.kind ?? '',
+            badge: el.querySelector('.er3d-count')?.textContent ?? '',
+            count: r.count,
+            arc: parseFloat(el.querySelector<SVGElement>('.er3d-arc-fill')?.style.strokeDasharray ?? ''),
+          });
+        }
+        if (!e.world.over) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    type Rec = { rows: { t: number; kind: string; badge: string; count: number; arc: number }[]; id: number };
+    await until(page, () => (window as unknown as { __marker: Rec }).__marker.id >= 0 || null, 90_000, 'the line to shelter');
+    await until(
       page,
-      (rid) => {
-        const r = window.__ember!.world.refuges.all().find((x) => x.def.id === rid);
-        const badge = document.querySelector('.er3d-marker[data-state="sheltering"] .er3d-count')?.textContent ?? '';
-        return !!r && r.count > 0 && badge === String(r.count);
+      () => {
+        const id = (window as unknown as { __marker: Rec }).__marker.id;
+        const st = window.__ember!.world.refuges.get(id)?.state;
+        return st !== 'sheltering' || null;
       },
-      id,
-      30_000,
-      'the badge to show the sheltering count',
+      90_000,
+      'the stream to resolve',
     );
-    const arc = (): Promise<number> =>
-      page.evaluate(() => parseFloat(document.querySelector<SVGElement>('.er3d-marker[data-state="sheltering"] .er3d-arc-fill')?.style.strokeDasharray ?? ''));
-    const first = await arc();
-    expect(Number.isFinite(first), 'the countdown arc is drawn').toBe(true);
-    await untilArg(
-      page,
-      (a0) => {
-        const v = parseFloat(document.querySelector<SVGElement>('.er3d-marker[data-state="sheltering"] .er3d-arc-fill')?.style.strokeDasharray ?? '');
-        return Number.isFinite(v) && v < a0 - 0.02;
-      },
-      first,
-      30_000,
-      'the countdown arc to run down',
-    );
+    const { rows } = await page.evaluate(() => (window as unknown as { __marker: Rec }).__marker);
+    const dump = JSON.stringify(rows);
+    expect(rows.length, `the sheltering marker was drawn (${dump})`).toBeGreaterThan(0);
+    expect(rows.every((r) => r.kind === 'stream'), `the sheltering marker shows the stream glyph (${dump})`).toBe(true);
+    // The badge tracks the refuge's count in the same drawn frame.
+    expect(rows.some((r) => r.count > 0 && r.badge === String(r.count)), `the badge shows the sheltering count (${dump})`).toBe(true);
+    const first = rows.find((r) => Number.isFinite(r.arc));
+    expect(first, `the countdown arc is drawn (${dump})`).toBeDefined();
+    expect(rows.some((r) => r.t > first!.t && Number.isFinite(r.arc) && r.arc < first!.arc - 0.02), `the countdown arc runs down (${dump})`).toBe(true);
     watch.expectClean();
   });
 

@@ -59,11 +59,24 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
 
     // Run again starts a fresh run
     await page.waitForTimeout(700); // run-over input lockout
+    // Read the new run at its first sim step: with ?catchup=1 a CI frame can carry up to 4 s of sim, so by the
+    // time the page is read after the click the fox can already be ~100 m in.
+    await page.evaluate(() => {
+      const e = window.__ember!;
+      const old = e.world;
+      e.onStep((w) => {
+        if (w === old) return;
+        e.onStep(null);
+        (window as unknown as { __fresh: unknown }).__fresh = { steps: w.steps, over: w.over !== null, x: w.fox.x };
+      });
+    });
     await page.getByRole('button', { name: 'Run again', exact: true }).click();
     await expect(runOver).toBeHidden();
-    const fresh = await page.evaluate(() => ({ over: !!window.__ember!.world.over, x: window.__ember!.world.fox.x }));
+    const fresh = await until(page, () => (window as unknown as { __fresh?: { steps: number; over: boolean; x: number } }).__fresh, 30_000, 'the new run to step');
+    expect(fresh.steps, 'a new run, from its first step').toBe(1);
     expect(fresh.over).toBe(false);
     expect(fresh.x).toBeLessThan(40);
+    expect(await page.evaluate(() => window.__ember!.world.over !== null), 'the new run is on').toBe(false);
     await until(page, () => window.__ember!.world.time > 1, 30_000, 'the new run to play');
 
     // Enter mid-run never goes through the title handler: no restart, same seed

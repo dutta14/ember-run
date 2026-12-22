@@ -21,6 +21,41 @@ import {
   type TimelineRow,
 } from './helpers';
 
+/** One drawn frame of the Firebreak label, read with the Three renderer's own animation clock. */
+interface LabelRow {
+  /** Sim time (s). */
+  t: number;
+  /** The renderer's animation clock (s) and the clock reading when the label was triggered (-1 = not yet). */
+  clock: number;
+  fbT0: number;
+  /** The label element is shown, and its opacity. */
+  on: boolean;
+  a: number;
+}
+
+/**
+ * Record the Firebreak label every rAF against the renderer's animation clock (`clock`/`fbT0` are private fields
+ * of ThreeRenderer, read through `__ember.renderer`, E2E only). The label's fade runs on that clock, so its age is
+ * `clock - fbT0` exactly, however far the sim jumps per frame on CI.
+ */
+async function recordLabel(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const out: LabelRow[] = [];
+    (window as unknown as { __fbRows: LabelRow[] }).__fbRows = out;
+    const loop = (): void => {
+      const e = window.__ember;
+      const r = e?.renderer as { clock?: number; fbT0?: number } | null | undefined;
+      const el = document.querySelector<HTMLElement>('.er3d-firebreak');
+      const on = !!el && el.style.display !== 'none';
+      if (e && r && typeof r.clock === 'number' && typeof r.fbT0 === 'number') {
+        out.push({ t: e.world.time, clock: r.clock, fbT0: r.fbT0, on, a: on ? Number(el!.style.opacity || 1) : 0 });
+      }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+}
+
 /**
  * One deterministic seed-1 run drives every M3 story beat: the autopilot drops a backburn 12 m
  * before stream 1, shelters three rabbits and stays in the water until the refuge banks.
@@ -36,6 +71,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
   let shown: string[] = [];
   let remounted: string[] = [];
   let cues: Record<string, number> = {};
+  let label: LabelRow[] = [];
 
   test.beforeAll(async ({ browser }) => {
     // Sim keeps real time: up to 150 s to bank, the escape, then up to 90 s walking into the fire.
@@ -48,13 +84,18 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     await open(page, { settings: { quality: 'high' } });
     await startRun(page, STAY);
     await startRecorder(page);
+    await recordLabel(page);
     await until(page, () => (window.__ember!.cues.refugeBanked ?? 0) > 0, 150_000, 'the refuge to bank');
     // Let the escape (ESCAPE_S 3.5 s) and the 8 s Firebreak pill play out.
     await until(page, () => !window.__ember!.world.followers.rabbits.some((r) => r.state === 'escaping' || r.state === 'banked'), 30_000, 'the escape to finish');
     // Then 3 more sim seconds and two drawn frames, so the recorders log the label going away.
     await simAdvance(page, 3);
     await nextFrames(page, 2);
+    // The announcer releases one message per frame (≥ 1.5 s apart) and sets its text a frame later; give the
+    // fire-stopped one time to come through at CI frame rates. Not an assertion: the test below reports it.
+    await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).some((s) => /The fire stopped at your firebreak\.$/.test(s)), 30_000, 'the fire-stopped announcement').catch(() => undefined);
     rows = await timeline(page);
+    label = await page.evaluate(() => (window as unknown as { __fbRows?: LabelRow[] }).__fbRows ?? []);
     frames = await frameTimeline(page);
     said = await announcements(page);
     shown = await toasts(page);
@@ -72,18 +113,22 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     // Rendered: one row per drawn frame (CI draws a frame every 1–3 s, with the sim catching up in between).
     expect(risingEdges(frames, (r) => r.fb)).toBe(1);
     const on = frames.filter((r) => r.fb);
-    const trace = on.map((r) => `${r.t.toFixed(2)}/${r.anim.toFixed(2)}/${r.fbA}`).join(' ');
-    // Its fade runs on the renderer's animation clock (`anim`), which starts within one frame (≤ 0.25 s) before the
-    // first frame showing it (if it was on screen at once). Every frame from 0.4 s to 5 s of `anim` after that is at full opacity
-    // (the fade-out starts at 7 s; the margin covers a label first drawn a little late); at 60 fps there are
-    // dozens, on CI's slowest runs maybe none, so require at least the label to have been drawn.
-    const first = on[0]!;
-    const full = on.filter((r) => r.anim - first.anim >= 0.4 && r.anim - first.anim < 5);
     expect(on.length, 'the label was drawn').toBeGreaterThan(0);
-    expect(full.every((r) => r.fbA === 1), `it fades in to full opacity: ${trace}`).toBe(true);
-    // World-anchored and alive for 8 s. In this run the fox runs on when the refuge banks, so the gap
-    // scrolls out of view (and the label is culled) about 4.5 s in. It never outlives 8 s of its clock.
-    expect(on[on.length - 1]!.anim - first.anim, trace).toBeLessThan(8.6);
+    // Its fade runs on the renderer's animation clock: in over 0.4 s, full until 7 s, out by 8 s. Each drawn frame
+    // is checked at its age on that clock (CI draws a frame every 1–3 s, so there may be only a few).
+    const shownRows = label.filter((r) => r.on);
+    const trace = shownRows.map((r) => `${r.t.toFixed(2)}/${(r.clock - r.fbT0).toFixed(2)}/${r.a}`).join(' ');
+    expect(shownRows.length, 'the clock recorder saw the label').toBeGreaterThan(0);
+    for (const r of shownRows) {
+      const age = r.clock - r.fbT0;
+      expect(r.fbT0, trace).toBeGreaterThanOrEqual(0);
+      const want = age < 0.4 ? age / 0.4 : age < 7 ? 1 : 1 - (age - 7);
+      expect(Math.abs(r.a - want), `it fades in to full opacity, then out at 7–8 s: ${trace}`).toBeLessThanOrEqual(0.002);
+    }
+    // World-anchored and alive for 8 s of its clock. In this run the fox runs on when the refuge banks, so the gap
+    // scrolls out of view (and the label is culled) about 4.5 s in.
+    expect(shownRows[shownRows.length - 1]!.clock - shownRows[0]!.fbT0, trace).toBeLessThan(8);
+    const first = on[0]!;
     // Shown for more than 3 s: with frames this coarse, only the bracket from the last frame before it to the first
     // frame after it (sim time, which the scroll-out runs on) is known to contain the visible span.
     const i0 = frames.indexOf(first);
@@ -147,6 +192,9 @@ test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
     await open(page, { seed: 3 });
     await startRun(page, null);
     await until(page, () => ((window as unknown as { __toasts: string[] }).__toasts ?? []).includes('Sparks jumped the gap!'), 120_000, 'the sparks callout');
+    // The announcer releases one message per frame (≥ 1.5 s apart) and sets its text a frame later, so at CI frame
+    // rates the spoken line can trail the toast by a few seconds. Not an assertion: the checks below report it.
+    await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).includes('Sparks jumped the gap. The fire is behind you again.'), 30_000, 'the sparks announcement').catch(() => undefined);
     // Keep running so a repeat (or a re-announcement) would be caught.
     await until(page, () => window.__ember!.world.over != null || window.__ember!.world.time > 45, 60_000, 'more run time');
     const shown = await toasts(page);

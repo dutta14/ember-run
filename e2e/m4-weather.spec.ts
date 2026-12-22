@@ -16,33 +16,54 @@ test.describe('M4 weather', () => {
     test.setTimeout(90_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 7 });
+    // Every data-phase the HUD wind row takes, with the sim's phase at that moment. The 4 s warning (WEATHER.WARN_S)
+    // is one or two drawn frames on CI (a frame carries up to 4 s of sim), so a Node-side check that first polls
+    // the sim and then the DOM can land after the next frame has already moved the row on to "active".
+    // At most 240 steps per frame means at least one drawn frame always ends inside the warning.
+    await page.evaluate(() => {
+      const hudLog: { t: number; dom: string | null; sim: string | null; visible: boolean }[] = [];
+      (window as unknown as { __hudWind: typeof hudLog }).__hudWind = hudLog;
+      let lastDom: string | null | undefined;
+      new MutationObserver(() => {
+        const el = document.querySelector<HTMLElement>('.hud-wind');
+        const dom = el?.getAttribute('data-phase') ?? null;
+        if (dom === lastDom) return;
+        lastDom = dom;
+        const w = window.__ember?.world;
+        hudLog.push({ t: w?.time ?? -1, dom, sim: w?.weather.shift?.phase ?? null, visible: !!el && el.checkVisibility() });
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-phase'] });
+    });
     await startRun(page);
     await page.evaluate(() => {
       const w = window.__ember!.world.weather;
       w.untilNext = 0.5;
-      // Log each phase edge on the sim clock, every sim step (onStep; a drawn frame can carry ~180 steps on CI),
-      // with the HUD row state as last drawn.
-      const log: { t: number; phase: string | null; hud: string | null }[] = [];
+      // Log each phase edge on the sim clock, every sim step (onStep; a drawn frame can carry ~180 steps on CI).
+      const log: { t: number; phase: string | null }[] = [];
       (window as unknown as { __windLog: typeof log }).__windLog = log;
       let last: string | null = null;
       window.__ember!.onStep((world) => {
         const phase = world.weather.shift?.phase ?? null;
         if (phase !== last) {
-          log.push({ t: world.time, phase, hud: document.querySelector('.hud-wind')?.getAttribute('data-phase') ?? null });
+          log.push({ t: world.time, phase });
           last = phase;
         }
       });
     });
-    await until(page, () => window.__ember!.world.weather.shift?.phase === 'warning', 30_000, 'the wind warning');
-    await expect(page.locator('.hud-wind[data-phase="warning"]')).toBeVisible();
     await until(page, () => window.__ember!.world.weather.shift?.phase === 'active', 30_000, 'the wind shift');
     await expect(page.locator('.hud-wind[data-phase="active"]')).toBeVisible();
+    await page.evaluate(() => window.__ember!.onStep(null));
     const log = await page.evaluate(() => (window as unknown as { __windLog: { t: number; phase: string | null }[] }).__windLog);
+    const hud = await page.evaluate(() => (window as unknown as { __hudWind: { t: number; dom: string | null; sim: string | null; visible: boolean }[] }).__hudWind);
     const warn = log.find((r) => r.phase === 'warning');
     const shift = log.find((r) => r.phase === 'active');
     expect(warn, 'a warning was logged').toBeDefined();
     expect(shift, 'a shift was logged').toBeDefined();
     expect((shift?.t ?? 0) - (warn?.t ?? 0), 'the warning leads the shift by ~4 s').toBeGreaterThan(3.8);
+    const shown = hud.find((r) => r.dom === 'warning');
+    expect(shown, `the HUD wind row showed the warning (${JSON.stringify(hud)})`).toBeDefined();
+    expect(shown?.visible, 'the warning row was visible').toBe(true);
+    expect(shown?.sim, 'the row warned while the sim was still in its warning phase').toBe('warning');
+    expect(shown?.t ?? Infinity, 'the row warned before the wind shifted').toBeLessThan(shift?.t ?? -Infinity);
     watch.expectClean();
   });
 
