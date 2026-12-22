@@ -5,9 +5,8 @@
 ## How the two roadmaps connect
 
 - **Starts after M4.96e.** The pipeline (M4.96d) and the move of existing content onto it (M4.96e) come first. Until then there is nowhere to deliver an asset to.
-- **A1 is M4.97.** The fox is delivered jointly: the game milestone M4.97 proves the pipeline end to end on it, and anything the contract got wrong is fixed there, once.
-- **Hard gates before M5:** A1 (the fox, via M4.97) and the **A4 tree trial decision**, because M5's aspen trees are built one way or the other depending on it. A2 and A3 do **not** block M5; they run in parallel and swap in when they pass.
-- **After A1, the two roadmaps run independently.** Every asset row names the game milestone that **needs it by**. A row that is late does not block its game milestone: the game ships with the procedural version or placeholder content, and the asset lands when it passes its gate.
+- **A1–A4 are M4.97.** The core content is delivered jointly with the game milestone M4.97, and M5 starts only after it. The fox comes first and proves the pipeline end to end; anything the contract got wrong is fixed there, once, before the other assets are built.
+- **After M4.97, the two roadmaps run independently.** Every asset row names the game milestone that **needs it by**. A row that is late does not block its game milestone: the game ships with the procedural version or placeholder content, and the asset lands when it passes its gate.
 - **New content is authored first.** From M5 on, new biome trees, props and wildlife are built as authored assets from the start, so no new procedural actor is written only to be replaced.
 
 ## The gate for every asset
@@ -37,10 +36,10 @@ Every asset follows the same pipeline:
 
 | # | Assets | Needed by | Scope | Gate notes |
 | --- | --- | --- | --- | --- |
-| **A1** | Fox (with M4.97) | M4.97 | The hero: rig on the quadruped skeleton, gait-ready legs, `socket_mouth` for the ember, `socket_back` for a carried owlet, run, jump, land, idle and carry poses, three quality tiers | The fox must stay readable at the smallest phone zoom and inside the refuge inset. The ember in its mouth reads at a glance |
-| **A2** | Core animals: rabbit, deer, owlet, parent owl | Parallel (doesn't block M5) | The current followers, replaced one at a time. Follower states (joining, following, sheltering, fleeing, carried) must each read from the model | Each animal stays distinct in silhouette from the fox and from each other in smoke |
-| **A3** | Refuges and props | Parallel (doesn't block M5) | Rock outcrop, burnt meadow and stream set pieces; rocks, logs, stumps and other ground props from M3.7 | Refuge shapes must still say "safe here" before the marker appears |
-| **A4** | Pine forest trees (trial) | M5: the trial decision is a hard gate; the full pine set is parallel | **Trial first:** one pine species with green, scorched and charred burn stages driven through materials, wind sway and batched drawing. Only if the trial passes does the rest of the pine set follow | Trees are drawn in large batches and burn in stages. If an authored tree can't match the procedural one's cost or burn read, trees stay procedural and that decision is recorded here |
+| **A1** | Fox | M4.97 (first) | The hero: rig on the quadruped skeleton, gait-ready legs, `socket_mouth` for the ember, `socket_back` for a carried owlet, run, jump, land, idle and carry poses, three quality tiers | The fox must stay readable at the smallest phone zoom and inside the refuge inset. The ember in its mouth reads at a glance |
+| **A2** | Core animals: rabbit, deer, owlet, parent owl | M4.97 | The current followers, replaced one at a time. Follower states (joining, following, sheltering, fleeing, carried) must each read from the model | Each animal stays distinct in silhouette from the fox and from each other in smoke |
+| **A3** | Refuges and props | M4.97 | Rock outcrop, burnt meadow and stream set pieces; rocks, logs, stumps and other ground props from M3.7 | Refuge shapes must still say "safe here" before the marker appears |
+| **A4** | Pine forest trees (trial) | M4.97 | **Trial first:** one pine species with green, scorched and charred burn stages driven through materials, wind sway and batched drawing. Only if the trial passes does the rest of the pine set follow | Trees are drawn in large batches and burn in stages. If an authored tree can't match the procedural one's cost or burn read, trees stay procedural and that decision is recorded here |
 | **A5** | Aspen grove biome set | M5 | Aspen trees, understorey, ground cover and props; the aspen's signature wildlife ([design/world.md §3.8.2](design/world.md#382-wildlife-by-biome)) | Built authored first. Must blend with pine at the biome boundary |
 | **A6** | Chaparral hills biome set | M5.1 | Scrub, grasses, dry ground cover, rocks; signature wildlife | Built authored first |
 | **A7** | Ridgeline and pond biome set | M5.2 | Outcrops, sparse trees, the pond refuge set piece; signature wildlife | Built authored first |
