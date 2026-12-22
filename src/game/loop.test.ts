@@ -184,6 +184,18 @@ describe('GameController', () => {
     expect(seen).toHaveLength(5);
   });
 
+  it('a pause raised during a step stops the rest of that frame', () => {
+    const { game } = controller({ debug: true });
+    window.__ember!.onStep((w) => {
+      if (w.steps === 3) game.pause();
+    });
+    game.play();
+    game.tick(0);
+    game.tick(1000);
+    window.__ember!.onStep(null);
+    expect(game.currentWorld.steps).toBe(3);
+  });
+
   it('with catchup keeps real time through a three-second frame', () => {
     const { game } = controller({ debug: true, catchup: true });
     game.play();

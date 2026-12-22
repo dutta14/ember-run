@@ -850,9 +850,13 @@ export class GameController implements GameActions {
     let steps = 0;
     const catchup = this.url.catchup === true;
     const maxSteps = catchup ? SIM.CATCHUP_MAX_STEPS_PER_FRAME : SIM.MAX_STEPS_PER_FRAME;
+    // With catch-up, presentation (camera easing, nearness smoothing, fades) advances by the same
+    // real frame time as the sim, so it doesn't fall behind at CI frame rates. Its springs sub-step.
+    const frameDt = catchup ? Math.min(SIM.CATCHUP_MAX_FRAME_S, frameMs / 1000) : dt;
     if (running && !w.over) {
-      this.acc += catchup ? Math.min(SIM.CATCHUP_MAX_FRAME_S, frameMs / 1000) : dt;
-      while (this.acc >= SIM.DT && steps < maxSteps && !w.over) {
+      this.acc += frameDt;
+      // Re-check the screen each step: a pause raised during a step (e.g. from onStep) stops the frame there.
+      while (this.acc >= SIM.DT && steps < maxSteps && !w.over && this.store[0].screen === 'playing') {
         const inp = this.autopilot ? this.autopilot.next(w) : this.input.sample();
         if (inp.jumpPressed) this.jumped = true;
         w.step(inp);
@@ -867,7 +871,7 @@ export class GameController implements GameActions {
     } else {
       this.input.discardEdges();
     }
-    this.updateFeel(steps * SIM.DT, t, dt);
+    this.updateFeel(steps * SIM.DT, t, frameDt);
     if (w.over && !this.overHandled) this.onRunOver(t);
     if (this.overHandled && screen === 'playing' && this.overAtMs >= 0 && t - this.overAtMs >= UI.RUN_OVER_DELAY_MS) {
       this.store[1]('screen', 'runOver');
@@ -884,7 +888,7 @@ export class GameController implements GameActions {
       else if (screen === 'runOver') mode = 'over';
       const alpha = mode === 'play' ? Math.min(1, this.acc / SIM.DT) : 1;
       try {
-        this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? dt : 0, frameMs);
+        this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? frameDt : 0, frameMs);
       } catch (err) {
         if (!this.recoverFromRenderFailure(err)) throw err;
       }
