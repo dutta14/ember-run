@@ -583,7 +583,8 @@
     bottom: 0;
     width: auto;
     max-width: 560px;
-    max-height: min(70dvh, 560px);
+    /* 600px: How to play's steps and controls fit without scrolling on a 430×860 phone (they needed ~582px). */
+    max-height: min(75dvh, 600px);
     margin: 0 auto;
     padding: 12px 20px calc(24px + var(--safe-b));
     border-bottom: 0;

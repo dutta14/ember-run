@@ -267,7 +267,8 @@ export class Renderer implements GameRenderer {
     this.world = world;
     this.syncSize();
     const cam = this.cam;
-    const dt = Math.min(0.1, frameDt);
+    // Already capped by the loop (RENDER.MAX_ANIM_DT; lifted with ?catchup=1 so presentation keeps pace with the sim).
+    const dt = frameDt;
     const animDt = mode === 'paused' ? 0 : dt;
     this.lastMode = mode;
     this.time += animDt;

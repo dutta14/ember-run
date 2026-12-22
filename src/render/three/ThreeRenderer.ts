@@ -556,7 +556,8 @@ export class ThreeRenderer implements GameRenderer {
     this.lastFrameMs = frameMs;
     this.world = world;
     this.syncSize();
-    const dt = Math.min(0.1, frameDt);
+    // Already capped by the loop (RENDER.MAX_ANIM_DT; lifted with ?catchup=1 so presentation keeps pace with the sim).
+    const dt = frameDt;
     const animDt = mode === 'paused' ? 0 : dt;
     const title = mode === 'title';
     this.lastMode = mode;

@@ -396,6 +396,8 @@ export const LEVEL_1_OBJECTIVES: readonly ObjectiveDef[] = [
 ];
 
 export const RENDER = {
+  /** Largest animation step a renderer takes per frame, so a hitch doesn't jump animations (the loop applies it; lifted with `?catchup=1`). */
+  MAX_ANIM_DT: 0.1,
   BASE_PX_PER_M: 24,
   BASE_VIEW_H: 720,
   SCALE_MIN: 0.6,

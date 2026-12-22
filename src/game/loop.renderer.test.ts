@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RENDER } from '../config';
 import { t } from '../copy';
 import { selectRenderer, type LoadedRenderer, type RendererOptions, type RendererParam } from '../render/createRenderer';
 import type { GameRenderer, RendererCallbacks, RendererKind } from '../render/types';
@@ -64,9 +65,9 @@ function memoryBacking(): KeyValueStore & { data: Map<string, string> } {
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 }
 
-function setup(f = manualFactory(), backing = memoryBacking()): { game: GameController; store: AppStore; f: ReturnType<typeof manualFactory>; backing: typeof backing } {
+function setup(f = manualFactory(), backing = memoryBacking(), url: { debug?: boolean; catchup?: boolean } = {}): { game: GameController; store: AppStore; f: ReturnType<typeof manualFactory>; backing: typeof backing } {
   const store = createAppStore();
-  const game = new GameController(store, { seed: 7, debug: false }, f.factory, new SafeStorage(backing));
+  const game = new GameController(store, { seed: 7, debug: false, ...url }, f.factory, new SafeStorage(backing));
   game.attachStage(document.createElement('div'));
   return { game, store, f, backing };
 }
@@ -530,8 +531,18 @@ describe('GameController renderer lifecycle', () => {
       game.tick(1000);
       game.tick(1400);
       const call = (r.render as Mock).mock.calls.at(-1) as unknown[];
-      expect(call[3]).toBe(0.25);
+      expect(call[3]).toBe(RENDER.MAX_ANIM_DT);
       expect(call[4]).toBe(400);
+    });
+
+    it('with catchup the animation step is the real frame time, so presentation keeps pace with the sim', async () => {
+      const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true, catchup: true });
+      const { r } = await f.finish();
+      game.play();
+      game.tick(1000);
+      game.tick(3500);
+      const call = (r.render as Mock).mock.calls.at(-1) as unknown[];
+      expect(call[3]).toBe(2.5);
     });
   });
 

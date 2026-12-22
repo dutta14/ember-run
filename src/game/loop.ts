@@ -2,7 +2,7 @@ import { batch } from 'solid-js';
 import { AudioEngine, renderSoundOffline, type AudioCounters, type AudioVolumes, type OfflineId, type OfflineLevel } from '../audio/AudioEngine';
 import { createScene, FollowerSteps, Footsteps, foxPan, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from '../audio/scene';
 import type { SoundParams } from '../audio/soundBank';
-import { SIM, UI } from '../config';
+import { RENDER, SIM, UI } from '../config';
 import { COPY, t } from '../copy';
 import type { LoadedRenderer, RendererChoice, RendererOptions } from '../render/createRenderer';
 import type { GameRenderer, QualitySetting, RendererCallbacks, RendererDebugInfo, RendererKind, RenderMode } from '../render/types';
@@ -888,7 +888,8 @@ export class GameController implements GameActions {
       else if (screen === 'runOver') mode = 'over';
       const alpha = mode === 'play' ? Math.min(1, this.acc / SIM.DT) : 1;
       try {
-        this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? frameDt : 0, frameMs);
+        const animDt = catchup ? frameDt : Math.min(RENDER.MAX_ANIM_DT, frameDt);
+        this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? animDt : 0, frameMs);
       } catch (err) {
         if (!this.recoverFromRenderFailure(err)) throw err;
       }
