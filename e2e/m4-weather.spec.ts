@@ -5,7 +5,12 @@ import { ConsoleWatch, open, startRun, until } from './helpers';
  * M4 A10/A11: wind shifts and smoke visibility.
  * Debug hook only: `__ember.world.weather` is mutated to start the schedule early (the sim gates it on 350 m),
  * and `world.smoke.value` is pinned to probe the thick-smoke readability floor.
+ * M4.5 A1-6/A1-15: the legacy cream halo is off by default (`?halo=1` only); the fox now stays readable in
+ * smoke through its actor look (A1), whose rims switch to the smoke row (ART.LOOK.smoke) as smoke thickens.
  */
+
+/** ART.LOOK.smoke.warmPow: the fox's warm rim exponent once smoke is past ART.LOOK.smoke.s[1] (0.6). */
+const SMOKE_WARM_POW = 2.6;
 test.describe('M4 weather', () => {
   test('the HUD wind row warns before the wind shifts', async ({ page }) => {
     test.setTimeout(90_000);
@@ -54,7 +59,7 @@ test.describe('M4 weather', () => {
     await expect(page.locator('.hud-wind[data-trend]')).toBeVisible();
   });
 
-  test('thick smoke veils the way ahead but the fox halo and the HUD stay readable', async ({ page }) => {
+  test('thick smoke veils the way ahead but the fox keeps its smoke rim look and the HUD stays readable', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 1 });
     await startRun(page);
@@ -68,11 +73,12 @@ test.describe('M4 weather', () => {
     // The renderer eases the smoke (τ 0.6 s): give it a couple of seconds to settle.
     await page.waitForTimeout(2500);
     const probe = await page.evaluate(() => {
-      const r = window.__ember!.renderer as { actors?: { haloMat?: { opacity: number } } } | null;
-      return { smoky: window.__ember!.world.fox.smoky, halo: r?.actors?.haloMat?.opacity ?? null };
+      // Debug-only reach into the Three renderer's actors (private fields are plain properties at runtime).
+      const r = window.__ember!.renderer as { actors?: { foxLook?: { uniforms: { uWarmPow: { value: number } } } } } | null;
+      return { smoky: window.__ember!.world.fox.smoky, warmPow: r?.actors?.foxLook?.uniforms.uWarmPow.value ?? null };
     });
     expect(probe.smoky).toBe(true);
-    expect(probe.halo, 'the fox halo is fully on in thick smoke').toBeGreaterThan(0.95);
+    expect(probe.warmPow, 'the fox look has switched to its thick-smoke rim').toBeCloseTo(SMOKE_WARM_POW, 2);
     await expect(page.locator('.hud-distance')).toBeVisible();
     expect(watch.glErrors(), 'the veil shader compiles').toEqual([]);
     watch.expectClean();

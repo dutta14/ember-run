@@ -25,6 +25,9 @@ const screenName = (page: Page): Promise<string | undefined> => page.evaluate(()
 const runStarted = (page: Page): Promise<unknown> => until(page, () => document.querySelector<HTMLElement>('.app')?.dataset.screen === 'playing' && window.__ember!.world.time > 0.2, 15_000, 'the run to start');
 const howTo = (page: Page) => page.getByRole('button', { name: 'How to play', exact: true });
 const goals = (page: Page) => page.getByRole('button', { name: /^Goals, \d of \d done$/ });
+/** aria-label, else the trimmed text, of the focused element. */
+const focusedName = (page: Page): Promise<string> =>
+  page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim() ?? '');
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
 
 test.describe('M3.6 title: layout and content (desktop)', () => {
@@ -38,13 +41,14 @@ test.describe('M3.6 title: layout and content (desktop)', () => {
     await expect(playPrompt(page)).toHaveText('Press Enter to play');
     await expect(page.locator('.title-links > li')).toHaveCount(3);
     await expect(page.locator('.title-best')).toHaveText('Best: 4,151');
-    // Nothing else visible in the column: every visible direct child is one of the six parts (+ the decorative rule).
+    // Nothing else visible in the column: every visible direct child is one of the six parts, plus the decorative
+    // rule and the M4.5 ember motes (U-6/U-10, aria-hidden).
     const visible = await col.evaluate((c) =>
       Array.from(c.children)
         .filter((el) => (el as HTMLElement).offsetParent !== null)
         .map((el) => el.className.split(' ')[0]),
     );
-    expect(visible).toEqual(['ember-logo', 'title-name', 'title-rule', 'title-tagline', 'title-prompt', 'title-links', 'title-best']);
+    expect(visible).toEqual(['title-motes', 'ember-logo', 'title-name', 'title-rule', 'title-tagline', 'title-prompt', 'title-links', 'title-best']);
     await expect(page.locator('#title-howto')).toBeHidden();
     await expect(page.locator('#title-goals')).toBeHidden();
     // AC 3: the M1 title pieces are gone.
@@ -252,10 +256,15 @@ test.describe('M3.6 title: flyouts', () => {
     await expect(link).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('on first launch How to play is already open, the prompt keeps focus and Enter still plays', async ({ page }) => {
+  // M4.5 U-10: with How to play open, the duplicate title prompt is hidden and the panel's footer prompt
+  // (M3.6 decision 14) carries the call to action, so it takes focus on a first launch.
+  test('on first launch How to play is already open, the title prompt is hidden, the panel prompt has focus and Enter plays', async ({ page }) => {
     await open(page);
-    await expect(page.locator('#title-howto')).toBeVisible();
-    await expect(playPrompt(page)).toBeFocused();
+    const panel = page.locator('#title-howto');
+    await expect(panel).toBeVisible();
+    await expect(page.locator('.title-col > .title-prompt')).toBeHidden();
+    const panelPlay = panel.getByRole('button', { name: /^Press Enter to play\s*, closes How to play$/ });
+    await expect(panelPlay).toBeFocused();
     await page.keyboard.press('Enter');
     await runStarted(page);
   });
@@ -297,18 +306,35 @@ test.describe('M3.6 title: flyouts', () => {
     await expect(settings(page)).toBeFocused();
   });
 
-  test('Tab goes prompt → How to play → its flyout → Settings → Goals → its flyout', async ({ page }) => {
-    await open(page); // first launch: How to play is open
+  test('Tab goes prompt → How to play, and Enter opens it so Tab continues through its close and play buttons to Settings', async ({ page }) => {
+    await seedReturning(page);
+    await open(page);
     await expect(playPrompt(page)).toBeFocused();
-    const order: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      await page.keyboard.press('Tab');
-      order.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim() ?? ''));
-    }
-    expect(order).toEqual(['How to play', 'Close how to play', 'Settings', 'Goals, 0 of 3 done']);
-    await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Close goals');
+    expect(await focusedName(page)).toBe('How to play');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#title-howto')).toBeVisible();
+    const order: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Tab');
+      order.push(await focusedName(page));
+    }
+    expect(order).toEqual(['Close how to play', 'Press Enter to play, closes How to play', 'Settings']);
+  });
+
+  test('on first launch Tab goes from the How to play prompt → Settings → Goals → its flyout', async ({ page }) => {
+    await open(page); // first launch: How to play is open and its footer prompt has focus (M4.5 U-10)
+    await expect(page.locator('#title-howto .title-flyout-play')).toBeFocused();
+    const order: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('Tab');
+      order.push(await focusedName(page));
+    }
+    expect(order).toEqual(['Settings', 'Goals, 0 of 3 done']);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#title-goals')).toBeVisible();
+    await page.keyboard.press('Tab');
+    expect(await focusedName(page)).toBe('Close goals');
   });
 });
 
@@ -391,7 +417,8 @@ test.describe('M3.6 title: smallest phone', () => {
       const t = document.querySelector<HTMLElement>('.title')!;
       const h1 = document.querySelector<HTMLElement>('.title-name')!;
       const fs = parseFloat(getComputedStyle(h1).fontSize);
-      const targets = Array.from(document.querySelectorAll<HTMLElement>('.title-prompt, .title-link')).map((b) => {
+      // The title prompt and links (the How to play footer prompt is also a .title-prompt, but its flyout is closed).
+      const targets = Array.from(document.querySelectorAll<HTMLElement>('.title-col > .title-prompt, .title-link')).map((b) => {
         const r = b.getBoundingClientRect();
         return { w: r.width, h: r.height };
       });

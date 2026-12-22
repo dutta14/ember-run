@@ -1,6 +1,6 @@
 # M3.7 Visual fidelity II: summary
 
-**Status:** ✅ Shipped. 623 unit tests pass and typecheck is clean. E2E was not run (owner rule: only on request or before pushing to main).
+**Status:** ✅ Shipped. 623 unit tests pass and typecheck is clean. E2E spec authored in `e2e/m37-visual.spec.ts`; TypeScript checked, cloud run pending (not run locally per owner rule).
 
 ## Process
 The pipeline was compressed for speed. The orchestrator wrote the architecture and acceptance criteria and reused the M3.5 design spec. Two engineers worked in parallel on separate files (A: light and grade; B: world detail). The orchestrator checked the screenshots, then a code review and a 15-minute fix pass followed. Details: [architecture](architecture.md) · [decisions](decisions.md).
@@ -45,6 +45,6 @@ The pipeline was compressed for speed. The orchestrator wrote the architecture a
 - Far-edge spruces are still slightly layered.
 - The spot-fire ramp hasn't been checked on screen.
 - High at 2× DPR is GPU-bound. The High draw-call budget is exceeded.
-- The E2E run and screenshot baselines are pending the owner's request or a push to main.
+- E2E runtime behavior remains unverified until the cloud run. Screenshots are report attachments only; there are no pass/fail baselines.
 
 Screens: `screens/M-combined-*` (both engineers' work) and `screens/M-fix-*` (after the fix), compared with `A-before-*` and `B-before-*`.

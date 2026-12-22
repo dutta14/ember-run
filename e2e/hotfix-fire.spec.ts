@@ -39,7 +39,7 @@ async function startWatch(page: Page): Promise<void> {
       if (w.fire.burningCount > 0) lastBurning = w.time;
       s.maxExtinct = Math.max(s.maxExtinct, w.time - lastBurning);
       s.burning = w.fire.burningCount;
-      const r = w.refuges[0];
+      const r = w.refuges.get(0);
       if (r) {
         if (r.state === 'sheltering' && s.shelteredAt < 0) s.shelteredAt = w.time;
         if ((r.state === 'banked' || r.state === 'failed') && s.resolvedAt < 0) s.resolvedAt = w.time;
@@ -66,10 +66,10 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     await open(page, { seed: 22, settings: { quality: 'high' } });
     await startRun(page, BURNT_GAP);
     await startWatch(page);
-    await until(page, () => window.__ember!.world.refuges[0]?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
+    await until(page, () => window.__ember!.world.refuges.get(0)?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
     await until(page, () => {
       const w = window.__ember!.world;
-      const r = w.refuges[0];
+      const r = w.refuges.get(0);
       return !!r && r.state !== 'sheltering' && w.fox.x > r.def.x1 + 250;
     }, 150_000, 'the refuge to resolve and the fox to run 250 m past it');
 
@@ -91,18 +91,18 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     await open(page, { seed: 3, settings: { quality: 'high' } });
     await startRun(page, { refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
     await startWatch(page);
-    await until(page, () => window.__ember!.world.refuges[0]?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
+    await until(page, () => window.__ember!.world.refuges.get(0)?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
     // The owner's state: a brief close call earlier, and a fuel-free cut left of the approach keeps the fire off.
     await page.evaluate(() => {
       const w = window.__ember!.world;
-      const r = w.refuges[0]!;
+      const r = w.refuges.get(0)!;
       r.peakExposure = 0.32;
       for (let c = r.def.x0 - 46; c <= r.def.x0 - 40; c++) for (let l = 0; l < 3; l++) w.fire.fuel[(c - w.fire.minCol) * 3 + l] = 0;
     });
-    await until(page, () => window.__ember!.world.refuges[0]?.state !== 'sheltering', 120_000, 'the refuge to resolve');
+    await until(page, () => window.__ember!.world.refuges.get(0)?.state !== 'sheltering', 120_000, 'the refuge to resolve');
     await until(page, () => {
       const w = window.__ember!.world;
-      return w.fox.x > w.refuges[0]!.def.x1 + 200;
+      return w.fox.x > w.refuges.get(0)!.def.x1 + 200;
     }, 90_000, 'the fox to run 200 m past the refuge');
 
     const s = await readWatch(page);

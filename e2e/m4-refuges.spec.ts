@@ -36,10 +36,10 @@ test.describe('M4 refuges', () => {
     );
     const r = await page.evaluate(() => {
       const x = window.__ember!.world.refuges.all().find((y) => y.def.kind === 'rock');
-      return x ? { state: x.state, count: x.count, committed: x.committed } : null;
+      return x ? { state: x.state, count: x.count } : null;
     });
     expect(r?.state).toBe('banked');
-    expect(r?.committed ?? 0, 'a rock holds at most 4').toBeLessThanOrEqual(4);
+    expect(r?.count ?? 0, 'a rock holds at most 4 (REFUGE_KINDS.rock.CAPACITY)').toBeLessThanOrEqual(4);
     expect(r?.count ?? 0).toBeGreaterThan(0);
     watch.expectClean();
   });

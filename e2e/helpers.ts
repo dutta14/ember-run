@@ -101,11 +101,12 @@ export async function waitReady3(page: Page): Promise<void> {
 export const playPrompt = (page: Page) => page.getByRole('button', { name: /^(Press Enter|Tap) to play$/ });
 
 /**
- * The first-launch How to play can cover the prompt: as a bottom sheet on small screens, or centred over the
- * title when it fits neither above nor below the links (e.g. 1280×720). Close it (Esc) before clicking.
+ * The first-launch How to play opens over the title. The title prompt is hidden while it's open (M4.5 U-10),
+ * and the panel can cover it (a bottom sheet on small screens, centred or docked to the side on wider ones).
+ * Close any open flyout (Esc) so the title prompt is back before clicking it.
  */
 export async function closeTitleSheet(page: Page): Promise<void> {
-  const covering = page.locator('.title-sheet-backdrop, .title-flyout[data-place="centre"]:not([hidden])');
+  const covering = page.locator('.title-sheet-backdrop, .title-flyout:not([hidden])');
   if (await covering.first().isVisible()) {
     await page.keyboard.press('Escape');
     await expect(covering).toHaveCount(0);
@@ -225,7 +226,7 @@ export async function startRecorder(page: Page): Promise<void> {
           inset: i.inset,
           gap: Math.round(w.snapshot().fireGap),
           zoom: Math.round(i.zoom * 100) / 100,
-          refuges: w.refuges.map((r) => `${r.def.id}:${r.state}`).join(','),
+          refuges: [...w.refuges].map((r) => `${r.def.id}:${r.state}`).join(','),
           paused: !!document.querySelector('.pause'),
         };
         const key = `${row.esc}|${row.rabbits}|${row.fb}|${row.hudFire}|${row.inset}|${row.refuges}|${row.paused}`;

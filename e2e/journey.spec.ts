@@ -11,11 +11,16 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
     const watch = new ConsoleWatch(page);
     await open(page);
 
-    // Title (M3.6): the prompt has focus, so Enter starts the run
-    await expect(page.getByRole('heading', { name: 'Ember Run' })).toBeVisible();
+    // Title (M3.6): a first launch opens How to play. The title prompt is hidden while it's open (M4.5 U-10),
+    // so the panel's own "Press Enter to play" has focus and Enter starts the run.
+    await expect(page.getByRole('heading', { name: 'Ember Run', level: 1 })).toBeVisible();
+    const howTo = page.getByRole('region', { name: 'How to play' });
+    await expect(howTo).toBeVisible();
     const play = playPrompt(page);
-    await expect(play).toHaveText('Press Enter to play');
-    await expect(play).toBeFocused();
+    await expect(play).toBeHidden();
+    const panelPlay = howTo.getByRole('button', { name: /^Press Enter to play/ });
+    await expect(panelPlay.locator('.title-prompt-label')).toHaveText('Press Enter to play');
+    await expect(panelPlay).toBeFocused();
 
     // Play
     await page.keyboard.press('Enter');

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, hideOverlays, open, pauseAtStep, startRun, until } from './helpers';
+import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, hideOverlays, open, startRun, until } from './helpers';
 
 /** Owner bug (M3.5 decisions #9): no foreground trunk may enter the central 64% of the screen. */
 const FG_BAND = 0.64;
@@ -133,22 +133,49 @@ test.describe('M3.5 shaders compile cleanly on every tier', () => {
 });
 
 /**
- * Visual baselines. The sim is deterministic per step; each shot pauses at a fixed step from
- * an animation-frame poll, hides the pause dialog and compares the frozen frame
- * (maxDiffPixelRatio 0.03, see playwright.config.ts). Regenerate with `npm run e2e -- --update-snapshots`.
+ * Key-scene screenshots are review attachments, never pass/fail (docs/README.md "Definition of done
+ * (tests)": screenshots are attachments; baselines are never committed, owner rule 2026-12-22).
+ * Each scene pauses in the same animation frame its game-state condition first holds, so the asserted
+ * state is the frame that gets attached, whatever step the retuned sim (M4.9) reaches it at.
  */
-const CALM_STEP = 2100; // t = 35 s: fire ~80 m behind, calm framing
-const FIREBREAK_STEP = 3420; // t = 57 s: the firebreak cue fired (~step 3300), fire held at the gap
-const APPROACH_STEP = 2640; // t = 44 s: fire ~37 m behind (inside the 45 m pull-back), nearing stream 1
+interface SceneGate {
+  minGap?: number;
+  maxGap?: number;
+  minTime?: number;
+  firebreak?: boolean;
+}
+
+async function pauseWhen(page: Page, gate: SceneGate, label: string, timeout = 120_000): Promise<void> {
+  try {
+    await page.waitForFunction(
+      (g) => {
+        const e = window.__ember;
+        if (!e || e.world.over) return false;
+        const gap = e.world.snapshot().fireGap;
+        if (g.minGap !== undefined && !(gap > g.minGap)) return false;
+        if (g.maxGap !== undefined && !(gap < g.maxGap)) return false;
+        if (g.minTime !== undefined && !(e.world.time > g.minTime)) return false;
+        if (g.firebreak && !((e.cues.firebreak ?? 0) >= 1)) return false;
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+        return true;
+      },
+      gate,
+      { polling: 'raf', timeout },
+    );
+  } catch (err) {
+    throw new Error(`timed out waiting for the ${label} scene: ${String(err)}`);
+  }
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+}
 
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
-  test.describe(`M3.5 visual baselines at ${name}`, () => {
+  test.describe(`M3.5 key scenes at ${name}`, () => {
     test.use({ viewport });
 
-    test(`calm forest, fire approaching and firebreak frames match their baselines (${name})`, async ({ page }) => {
-      test.setTimeout(150_000);
-      // Reduced motion stops tree sway and flame/smoke scrolling (AC 31), which run on the render clock and would
-      // otherwise make a paused frame depend on wall time (4–5% edge diffs at ultrawide).
+    test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, attaching each frame (${name})`, async ({ page }, info) => {
+      test.setTimeout(180_000);
+      const watch = new ConsoleWatch(page);
+      // Reduced motion stops tree sway and flame/smoke scrolling (AC 31) so the attached frames are stable to review.
       await open(page, { settings: { quality: 'high', reducedMotion: true } });
       await page.addStyleTag({ content: FREEZE_CSS });
       await startRun(page, STAY);
@@ -156,23 +183,28 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       const shoot = async (file: string): Promise<void> => {
         await hideOverlays(page, true);
         await page.waitForTimeout(300);
-        await expect(page).toHaveScreenshot(file);
+        const i = await page.evaluate(() => window.__ember!.info()!);
+        expect(i.kind, 'the 3D renderer drew the paused frame').toBe('3d');
+        expect(i.drawCalls).toBeGreaterThan(0);
+        await info.attach(file, { body: await page.screenshot(), contentType: 'image/png' });
         await hideOverlays(page, false);
         await page.getByRole('button', { name: 'Resume', exact: true }).click();
       };
 
-      await pauseAtStep(page, CALM_STEP);
-      expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap)).toBeGreaterThan(50);
+      await pauseWhen(page, { minGap: 50, minTime: 3 }, 'calm forest');
+      expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'calm: fire more than 50 m behind').toBeGreaterThan(50);
       await shoot(`calm-${name}.png`);
 
-      await pauseAtStep(page, APPROACH_STEP);
-      expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap)).toBeLessThan(45);
+      await pauseWhen(page, { maxGap: 45 }, 'fire approaching');
+      expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'fire inside the 45 m pull-back').toBeLessThan(45);
       await shoot(`fire-approaching-${name}.png`);
 
-      // A fixed step (not "cue + n" read by a poll, whose latency varies) keeps the frame identical run to run.
-      await pauseAtStep(page, FIREBREAK_STEP);
-      expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the firebreak has formed').toBe(1);
+      await pauseWhen(page, { firebreak: true }, 'firebreak');
+      expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the firebreak has formed once').toBe(1);
+      expect(await page.evaluate(() => window.__ember!.world.over), 'the fox is still alive at the firebreak').toBe(false);
       await shoot(`firebreak-${name}.png`);
+
+      watch.expectClean();
     });
   });
 }

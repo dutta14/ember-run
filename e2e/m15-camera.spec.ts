@@ -36,7 +36,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     await startRun(page, DROP_AND_GO);
     await startRecorder(page);
     // Shelter the rabbits in refuge 1 and run straight on, so it is off screen well before the fire reaches it.
-    await until(page, () => window.__ember!.world.refuges[1]?.state === 'banked', 120_000, 'refuge 1 to bank');
+    await until(page, () => window.__ember!.world.refuges.get(1)?.state === 'banked', 120_000, 'refuge 1 to bank');
     await until(page, () => window.__ember!.info()!.inset === -1, 10_000, 'the inset to hide');
     await page.waitForTimeout(300);
     const rows = await timeline(page);
