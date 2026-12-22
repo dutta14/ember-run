@@ -1,0 +1,53 @@
+# Ember Run: Asset roadmap
+
+[← Game design](GAME_DESIGN.md) · [Game roadmap](ROADMAP.md) · The **asset agent's** roadmap. It runs in parallel with the game roadmap: the game agent owns code, the loader and the asset contract; the asset agent owns `assets/` and `content/` and delivers models, textures and sounds through pull requests that CI validates. New content reaches the game with no code change.
+
+## How the two roadmaps connect
+
+- **Starts after M4.96e.** The pipeline (M4.96d) and the move of existing content onto it (M4.96e) come first. Until then there is nowhere to deliver an asset to.
+- **A1 is M4.97.** The fox is delivered jointly: the game milestone M4.97 proves the pipeline end to end on it, and anything the contract got wrong is fixed there, once.
+- **After A1, the two roadmaps run independently.** Every asset row names the game milestone that **needs it by**. A row that is late does not block its game milestone: the game ships with the procedural version or placeholder content, and the asset lands when it passes its gate.
+- **New content is authored first.** From M5 on, new biome trees, props and wildlife are built as authored assets from the start, so no new procedural actor is written only to be replaced.
+
+## The gate for every asset
+
+An asset is done when all of these are true. Only then does it replace the procedural version, which is then **deleted**:
+
+1. **Contract:** it passes the CI contract check in `docs/design/asset-contract.md` (written in M4.96d): scale, axes, origin, standard skeleton, sockets, animation clips, per-tier budgets, PBR materials.
+2. **Fidelity:** it passes the M4.5 art-direction gate at 1× and 2×, calm and fire-lit, at High, Medium and Low. Low is a lighter version of the same asset, not a second design.
+3. **Consistency:** it reads as the same world as the assets around it: grounded stylized (D8), the shared palette, and matching detail levels.
+4. **Readability:** the player can still read it in play: silhouette against smoke and fire, size at gameplay zoom, and the state it shows (following, carried, sheltering, fleeing).
+5. **No gameplay change:** hitboxes, speeds and fuel values live in rules tables, never in the asset. The seeded golden tests and E2E pass unchanged.
+6. **Licence recorded:** the repo is public, so every asset's source and licence go in its manifest entry (authored here, generated and by which tool, or licensed and under what terms). No asset without a licence that allows public redistribution.
+
+Review happens on the pull request. CI attaches a turntable preview and an in-game preview; previews are never committed.
+
+## How the asset agent works
+
+Every asset follows the same pipeline:
+
+1. **Reference board:** real-world photo references and the art-direction notes for that asset. Links only; no images committed.
+2. **Build:** scripted Blender (repeatable; best for props and variants), AI 3D generation plus scripted cleanup (most realistic; topology and licence must be checked), or a licensed model plus cleanup. Hero animals are expected to use the second or third route.
+3. **Conform:** rig to the standard skeleton, add sockets and clips, export High, Medium and Low, and write the manifest entry.
+4. **Pull request:** CI checks the contract and budgets and attaches previews. The art director role reviews against the gate.
+5. **Swap and delete:** merge, confirm in play, then delete the procedural version and its tests in a follow-up the game agent reviews.
+
+## Milestones
+
+| # | Assets | Needed by | Scope | Gate notes |
+| --- | --- | --- | --- | --- |
+| **A1** | Fox (with M4.97) | M4.97 | The hero: rig on the quadruped skeleton, gait-ready legs, `socket_mouth` for the ember, `socket_back` for a carried owlet, run, jump, land, idle and carry poses, three quality tiers | The fox must stay readable at the smallest phone zoom and inside the refuge inset. The ember in its mouth reads at a glance |
+| **A2** | Core animals: rabbit, deer, owlet, parent owl | M5 (soft) | The current followers, replaced one at a time. Follower states (joining, following, sheltering, fleeing, carried) must each read from the model | Each animal stays distinct in silhouette from the fox and from each other in smoke |
+| **A3** | Refuges and props | M5 (soft) | Rock outcrop, burnt meadow and stream set pieces; rocks, logs, stumps and other ground props from M3.7 | Refuge shapes must still say "safe here" before the marker appears |
+| **A4** | Pine forest trees (trial) | M5 (soft) | **Trial first:** one pine species with green, scorched and charred burn stages driven through materials, wind sway and batched drawing. Only if the trial passes does the rest of the pine set follow | Trees are drawn in large batches and burn in stages. If an authored tree can't match the procedural one's cost or burn read, trees stay procedural and that decision is recorded here |
+| **A5** | Aspen grove biome set | M5 | Aspen trees, understorey, ground cover and props; the aspen's signature wildlife ([design/world.md §3.8.2](design/world.md#382-wildlife-by-biome)) | Built authored first. Must blend with pine at the biome boundary |
+| **A6** | Chaparral hills biome set | M5.1 | Scrub, grasses, dry ground cover, rocks; signature wildlife | Built authored first |
+| **A7** | Ridgeline and pond biome set | M5.2 | Outcrops, sparse trees, the pond refuge set piece; signature wildlife | Built authored first |
+| **A8** | Birds | M5.5 | Songbirds, woodpeckers, flocks, the hawk; the bird skeleton, flight and lift-off clips | Budgets come from M4.95. Flocks must stay within the wildlife budget at every tier |
+| **A9** | Ground animals | M5.6 | Distant deer, elk or moose, and squirrels, per biome | Distant LODs carry most of the load |
+| **A10** | Small life and aftermath | M5.7 | Butterflies, bees, fireflies, fish, dragonflies, beetles, a charred snag | Mostly small, cheap, instanced assets |
+| **A11** | Unlockable characters and the hedgehog | M6 | Crow (glide and air ember-drop poses), Hare, the hedgehog follower | Each playable character reads as clearly as the fox |
+| **A12** | Badger | M6.2 | Badger with digging clips; dug-soil strip props | The dig must read as a firebreak |
+| **A13** | Final art pass support | M7 | Fixes and polish the M7 art pass asks for | No new species |
+
+Sound stays procedural unless a milestone above decides otherwise; if it does, recorded sounds follow the same contract and gate (budgets, licence, review).
