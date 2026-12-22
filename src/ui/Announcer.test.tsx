@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import { createAppStore } from './store';
 import { Announcer } from './Announcer';
 
 describe('Announcer', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads an announcement even while no animation frame arrives (a stalled or very slow frame)', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const [state, setState] = createAppStore();
+    render(() => <Announcer announcement={state.announcement} />);
+    const region = screen.getByRole('status');
+    setState('announcement', { id: 1, text: 'Sparks jumped the gap!' });
+    await waitFor(() => expect(region).toHaveTextContent('Sparks jumped the gap!'));
+  });
+
   it('reads new announcements through a single polite live region', async () => {
     const [state, setState] = createAppStore();
     render(() => <Announcer announcement={state.announcement} />);
