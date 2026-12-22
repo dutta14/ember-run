@@ -12,3 +12,6 @@ docs/milestones/*/screens/
 
 # Seed-check shard output (local only)
 scripts/out/
+
+# E2E screenshot baselines are local only (owner rule, 2026-12-22); never committed
+e2e/__screenshots__/

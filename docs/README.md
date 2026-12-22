@@ -77,6 +77,7 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
 3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
 4. **Visual sanity.** Key scenes get screenshot comparisons with a tolerance (`toHaveScreenshot`) for each viewport: desktop, portrait and ultra-wide. They're updated deliberately when the art changes.
+   - **Baselines are local only and never committed** (owner rule, 2026-12-22). `e2e/__screenshots__/` is gitignored and was purged from history. On a fresh clone, generate them once with `npx playwright test --update-snapshots`. Failure artifacts (`test-results/`, `playwright-report/`) are also ignored and are replaced on every run.
 5. **No Storybook.** Menus and HUD are covered by the component tests (@solidjs/testing-library) and the E2E tests. It can be revisited if the UI grows a component library.
 
 ## Architecture log
