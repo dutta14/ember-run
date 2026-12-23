@@ -68,44 +68,47 @@ test.describe('M4.9 physics: fox speed', () => {
   test('the fox wades through a stream at under half its running speed, then runs on', async ({ page }) => {
     test.setTimeout(120_000);
     await open(page);
+    // Installed on the title, so it runs from the first step: on a stalled runner the sim (kept at real time) can
+    // reach the stream (~20 s) before a tap installed after Play (CI run 51227306054: no wading samples).
+    type Wade = { land: number[]; water: number[]; exitedAt: number; x1: number };
+    await page.evaluate(() => {
+      (window as unknown as { __wade: Promise<Wade> }).__wade = new Promise<Wade>((resolve, reject) => {
+        const e = window.__ember!;
+        const land: number[] = [];
+        const water: number[] = [];
+        let enteredT = -1;
+        let x1 = Infinity;
+        // Every sim step (onStep): CI draws ~1 frame a second, too few to sample a 2–3 s crossing.
+        const frame = (w: typeof e.world): void => {
+          const f = w.fox;
+          // Seed 1 reaches its first stream at about 20 s of sim time.
+          if (w.over || w.time > 45) {
+            e.onStep(null);
+            reject(new Error(`no stream crossing (over=${!!w.over}, x=${f.x.toFixed(1)})`));
+            return;
+          }
+          if (f.inWater) {
+            if (enteredT < 0) {
+              enteredT = w.time;
+              let c = Math.floor(f.x);
+              while (w.terrain.isWater(c)) c++;
+              x1 = c;
+            }
+            // Skip the entry splash, where the fox is still braking down from its land speed.
+            if (w.time - enteredT > 0.25) water.push(f.vx);
+          } else if (enteredT < 0 && w.time > 2 && f.grounded) {
+            land.push(f.vx);
+          }
+          if (enteredT >= 0 && f.x > x1 + 3) {
+            e.onStep(null);
+            resolve({ land, water, exitedAt: w.time, x1 });
+          }
+        };
+        e.onStep(frame);
+      });
+    });
     await startRun(page);
-    const r = await page.evaluate(
-      () =>
-        new Promise<{ land: number[]; water: number[]; exitedAt: number; x1: number }>((resolve, reject) => {
-          const e = window.__ember!;
-          const land: number[] = [];
-          const water: number[] = [];
-          let enteredT = -1;
-          let x1 = Infinity;
-          // Every sim step (onStep): CI draws ~1 frame a second, too few to sample a 2–3 s crossing.
-          const frame = (w: typeof e.world): void => {
-            const f = w.fox;
-            // Seed 1 reaches its first stream at about 20 s of sim time.
-            if (w.over || w.time > 45) {
-              e.onStep(null);
-              reject(new Error(`no stream crossing (over=${!!w.over}, x=${f.x.toFixed(1)})`));
-              return;
-            }
-            if (f.inWater) {
-              if (enteredT < 0) {
-                enteredT = w.time;
-                let c = Math.floor(f.x);
-                while (w.terrain.isWater(c)) c++;
-                x1 = c;
-              }
-              // Skip the entry splash, where the fox is still braking down from its land speed.
-              if (w.time - enteredT > 0.25) water.push(f.vx);
-            } else if (enteredT < 0 && w.time > 2 && f.grounded) {
-              land.push(f.vx);
-            }
-            if (enteredT >= 0 && f.x > x1 + 3) {
-              e.onStep(null);
-              resolve({ land, water, exitedAt: w.time, x1 });
-            }
-          };
-          e.onStep(frame);
-        }),
-    );
+    const r = await page.evaluate(() => (window as unknown as { __wade: Promise<Wade> }).__wade);
     expect(r.water.length, 'samples while wading').toBeGreaterThan(3);
     const vLand = median(r.land);
     const vWater = median(r.water);
@@ -120,13 +123,13 @@ test.describe('M4.9 physics: fox speed', () => {
 test.describe('M4.9 physics: heat in the flames', () => {
   test('a fox that stops in the open and waits for the wildfire to pass dies in the flames', async ({ page }) => {
     await open(page);
-    await startRun(page);
     // Hands-off to x 100 (open grass on seed 1), then stand still: brake while moving forward, let go once
     // walking back faster than 0.5 m/s, decided every sim step (onStep), so vx stays oscillating around 0
-    // however slowly CI draws frames.
-    const r = await page.evaluate(
-      (wild) =>
-        new Promise<{ restX: number; restT: number; deathX: number; deathT: number; firstWildT: number; heat: number }>((resolve, reject) => {
+    // however slowly CI draws frames. Installed on the title, so it runs from the first step.
+    type Death = { restX: number; restT: number; deathX: number; deathT: number; firstWildT: number; heat: number };
+    await page.evaluate(
+      (wild) => {
+        (window as unknown as { __death: Promise<Death> }).__death = new Promise<Death>((resolve, reject) => {
           const e = window.__ember!;
           const send = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
           let held = false;
@@ -163,9 +166,12 @@ test.describe('M4.9 physics: heat in the flames', () => {
             }
           };
           e.onStep(frame);
-        }),
+        });
+      },
       KIND_WILD,
     );
+    await startRun(page);
+    const r = await page.evaluate(() => (window as unknown as { __death: Promise<Death> }).__death);
     expect(r.restT, 'the fox came to a stop').toBeGreaterThan(0);
     expect(Math.abs(r.deathX - r.restX), 'it stayed where it stopped (m)').toBeLessThan(3);
     expect(r.firstWildT, 'it stood in wildfire flames').toBeGreaterThan(r.restT);

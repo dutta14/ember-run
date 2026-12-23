@@ -74,43 +74,44 @@ test.describe('M1 core loop', () => {
 
   test('a dash drains about 0.3 stamina and bursts the fox forward', async ({ page }) => {
     await open(page);
-    await startRun(page);
-    await until(page, () => window.__ember!.world.fox.stamina >= 0.99 && window.__ember!.world.fox.grounded, 10_000);
     // All per sim step (onStep; CI draws ~1 frame a second): on the first step with full stamina on the ground,
     // note the state and press Shift (reaches the next step), then track peak speed and lowest stamina over 1.2 s of sim time.
-    const { before, seen } = await page.evaluate(
-      () =>
-        new Promise<{ before: { s: number; d: number; vx: number }; seen: { vx: number; stamina: number } }>((resolve, reject) => {
-          const e = window.__ember!;
-          const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ShiftLeft', key: 'Shift', bubbles: true }));
-          const tStart = e.world.time;
-          let before: { s: number; d: number; vx: number } | null = null;
-          let t0 = 0;
-          let vx = 0;
-          let stamina = 1;
-          e.onStep((w) => {
-            const f = w.fox;
-            if (!before) {
-              if (w.over || w.time - tStart > 10) {
-                e.onStep(null);
-                reject(new Error('no grounded full-stamina step to dash from'));
-              } else if (f.stamina >= 0.99 && f.grounded) {
-                before = { s: f.stamina, d: f.dashes, vx: f.vx };
-                t0 = w.time;
-                key('keydown');
-                key('keyup');
-              }
-              return;
-            }
-            vx = Math.max(vx, f.vx);
-            stamina = Math.min(stamina, f.stamina);
-            if (w.time - t0 >= 1.2 || w.over) {
+    // Installed on the title, so it runs from the first step whatever the runner does after Play.
+    type Dash = { before: { s: number; d: number; vx: number }; seen: { vx: number; stamina: number } };
+    await page.evaluate(() => {
+      (window as unknown as { __dash: Promise<Dash> }).__dash = new Promise<Dash>((resolve, reject) => {
+        const e = window.__ember!;
+        const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ShiftLeft', key: 'Shift', bubbles: true }));
+        const tStart = e.world.time;
+        let before: { s: number; d: number; vx: number } | null = null;
+        let t0 = 0;
+        let vx = 0;
+        let stamina = 1;
+        e.onStep((w) => {
+          const f = w.fox;
+          if (!before) {
+            if (w.over || w.time - tStart > 10) {
               e.onStep(null);
-              resolve({ before, seen: { vx, stamina } });
+              reject(new Error('no grounded full-stamina step to dash from'));
+            } else if (f.stamina >= 0.99 && f.grounded) {
+              before = { s: f.stamina, d: f.dashes, vx: f.vx };
+              t0 = w.time;
+              key('keydown');
+              key('keyup');
             }
-          });
-        }),
-    );
+            return;
+          }
+          vx = Math.max(vx, f.vx);
+          stamina = Math.min(stamina, f.stamina);
+          if (w.time - t0 >= 1.2 || w.over) {
+            e.onStep(null);
+            resolve({ before, seen: { vx, stamina } });
+          }
+        });
+      });
+    });
+    await startRun(page);
+    const { before, seen } = await page.evaluate(() => (window as unknown as { __dash: Promise<Dash> }).__dash);
     expect(await page.evaluate(() => window.__ember!.world.fox.dashes)).toBe(before.d + 1);
     expect(before.s - seen.stamina, 'stamina spent on one dash').toBeGreaterThan(0.25);
     expect(before.s - seen.stamina).toBeLessThan(0.35);
@@ -187,30 +188,38 @@ test.describe('M1 core loop', () => {
 
   test('heat rises near the fire, ends the run and shows the run-over screen', async ({ page }) => {
     await open(page);
-    await startRun(page);
-    expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBe(0);
     // Hold Left (brake, then walk back toward the fire) and let go on the first sim step with heat above 0.3.
     // Per step (onStep): polled from Node, one CI frame (~180 steps) could carry the fox from 0.3 straight to death.
-    const built = await page.evaluate(
-      () =>
-        new Promise<{ heat: number; over: boolean }>((resolve, reject) => {
-          const e = window.__ember!;
-          const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
-          const t0 = e.world.time;
-          key('keydown');
-          e.onStep((w) => {
-            if (w.fox.heat > 0.3 || w.over) {
-              e.onStep(null);
-              key('keyup');
-              resolve({ heat: w.fox.heat, over: !!w.over });
-            } else if (w.time - t0 > 20) {
-              e.onStep(null);
-              key('keyup');
-              reject(new Error(`no heat after 20 s walking back (heat ${w.fox.heat.toFixed(2)})`));
-            }
-          });
-        }),
-    );
+    // Installed on the title (the key goes down on the first step, not on the title), so it runs from the first step.
+    type Built = { heat0: number; heat: number; over: boolean };
+    await page.evaluate(() => {
+      (window as unknown as { __built: Promise<Built> }).__built = new Promise<Built>((resolve, reject) => {
+        const e = window.__ember!;
+        const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
+        let t0 = -1;
+        let heat0 = NaN;
+        e.onStep((w) => {
+          if (t0 < 0) {
+            t0 = w.time;
+            heat0 = w.fox.heat;
+            key('keydown');
+            return;
+          }
+          if (w.fox.heat > 0.3 || w.over) {
+            e.onStep(null);
+            key('keyup');
+            resolve({ heat0, heat: w.fox.heat, over: !!w.over });
+          } else if (w.time - t0 > 20) {
+            e.onStep(null);
+            key('keyup');
+            reject(new Error(`no heat after 20 s walking back (heat ${w.fox.heat.toFixed(2)})`));
+          }
+        });
+      });
+    });
+    await startRun(page);
+    const built = await page.evaluate(() => (window as unknown as { __built: Promise<Built> }).__built);
+    expect(built.heat0, 'no heat at the start of the run').toBe(0);
     expect(built.over, `heat built to ${built.heat.toFixed(2)} before the run ended`).toBe(false);
     await walkIntoFire(page);
     expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBeGreaterThanOrEqual(1);
