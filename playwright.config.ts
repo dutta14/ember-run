@@ -15,9 +15,11 @@ export default defineConfig({
   // GPU-heavy real-time runs: keep parallelism low so frame pacing (and so the sim) stays realistic.
   workers: 2,
   fullyParallel: true,
-  // One retry: the sim is deterministic, but browser-driven input lands on different sim steps from run
-  // to run at CI's 0.3–3 fps. A test that needs the retry is reported as "flaky" and should still be fixed.
+  // One retry only to tell a flaky test from a consistent failure in the report: a test that needs it fails
+  // the run (failOnFlakyTests). Tests set up and read state on exact sim steps (`__ember.onStep`), never on
+  // whichever frame a Node-side read happens to land.
   retries: 1,
+  failOnFlakyTests: true,
   timeout: 180_000,
   expect: {
     timeout: 15_000,
