@@ -84,10 +84,16 @@ export function Flyout(props: FlyoutProps): JSX.Element {
     void props.open;
     void props.sheet;
     clamp();
+    if (props.open && !props.sheet) void document.fonts?.ready.then(() => clamp());
   });
   const onResize = (): void => clamp();
+  const onFontsLoaded = (): void => clamp();
   window.addEventListener('resize', onResize);
-  onCleanup(() => window.removeEventListener('resize', onResize));
+  document.fonts?.addEventListener('loadingdone', onFontsLoaded);
+  onCleanup(() => {
+    window.removeEventListener('resize', onResize);
+    document.fonts?.removeEventListener('loadingdone', onFontsLoaded);
+  });
 
   return (
     <section
