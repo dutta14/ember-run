@@ -548,6 +548,8 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
           w.embers.drifts.push(d);
           q.stopAfterPick = true;
           q.noPickup = false;
+          // noPickup held the lock at 1.5 s; left to count down, the fox runs past a drift 6 m ahead first.
+          w.embers.repickLock = 0;
         });
         await waitFor((k) => (window as unknown as { __qa: Qa }).__qa.picks.length > k, s.picks, 'the laid drift to be picked up');
         tries.push(`picked up at t=${(await state()).t.toFixed(2)}`);

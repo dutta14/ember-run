@@ -10,20 +10,31 @@ const RESET_MS = 50;
 /**
  * The single polite live region. Queueing/merging/priority happen in game/feedback;
  * this only clears and re-sets the text after a short timer so repeats are re-read.
- * A timer, not the next animation frame: on a slow or stalled frame the next queued
- * message could otherwise arrive first and cancel this one before it was ever read.
+ * A timer, not the next animation frame, and messages that arrive while one is still
+ * pending wait their turn: on a slow or stalled frame the next message can arrive before
+ * the timer fires, and replacing the pending one would mean it is never read.
  */
 export function Announcer(props: AnnouncerProps): JSX.Element {
   const [text, setText] = createSignal('');
+  const pending: string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const show = (): void => {
+    timer = undefined;
+    const next = pending.shift();
+    if (next === undefined) return;
+    setText(next);
+    if (pending.length > 0) timer = setTimeout(clearThenShow, RESET_MS);
+  };
+  const clearThenShow = (): void => {
+    setText('');
+    timer = setTimeout(show, RESET_MS);
+  };
   createEffect(
     on(
       () => props.announcement.id,
       () => {
-        const next = props.announcement.text;
-        setText('');
-        clearTimeout(timer);
-        timer = setTimeout(() => setText(next), RESET_MS);
+        pending.push(props.announcement.text);
+        if (timer === undefined) clearThenShow();
       },
       { defer: true },
     ),

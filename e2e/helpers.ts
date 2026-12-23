@@ -348,8 +348,8 @@ export function risingEdges<R>(rows: R[], pred: (r: R) => boolean): number {
 /** Records the text of every HUD toast that appears (toasts are aria-hidden; the announcer carries the sr text). */
 /**
  * Record each toast once when it appears (`window.__toasts`). A node that mounts with the same
- * `data-kind` as a toast on screen just before is that toast re-mounted (or merged), not a new one:
- * those go to `__toastRemounts`.
+ * `data-key` (the stack's row key, one per toast id) as a row on screen just before is that toast
+ * re-mounted, not a new one: those go to `__toastRemounts`.
  */
 export async function recordToasts(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -362,11 +362,13 @@ export async function recordToasts(page: Page): Promise<void> {
       const now = new Set<string>();
       document.querySelectorAll('.hud-toast').forEach((el) => {
         const text = el.textContent?.trim() ?? '';
-        const kind = (el as HTMLElement).dataset.kind ?? text;
-        now.add(kind);
+        // The stack's row key: a new node for a key already on screen is a re-mount. Two toasts of one type
+        // can be on screen together (an event outside the 1.5 s merge window starts a new toast).
+        const key = (el as HTMLElement).dataset.key ?? text;
+        now.add(key);
         if (seen.has(el)) return;
         seen.add(el);
-        (before.has(kind) ? w.__toastRemounts : w.__toasts).push(text);
+        (before.has(key) ? w.__toastRemounts : w.__toasts).push(text);
       });
       before = now;
     }).observe(document, { childList: true, subtree: true, characterData: true });

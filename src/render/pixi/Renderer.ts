@@ -445,7 +445,8 @@ export class Renderer implements GameRenderer {
     a.width = cam.w;
     a.height = cam.h;
     this.playfield.filterArea = a;
-    if (this.playfield.filters === null || this.playfield.filters.length === 0) this.playfield.filters = [this.shimmer];
+    // `filters` is undefined until first set (a 2D view created mid-run, fire already on screen).
+    if (!this.playfield.filters?.length) this.playfield.filters = [this.shimmer];
   }
 
   /** Debug-overlay helper. */

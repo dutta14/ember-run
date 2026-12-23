@@ -68,13 +68,13 @@ export function ToastStack(props: { hint: HintItem | null; toasts: readonly Toas
             <Show
               when={it().role === 'toast' ? (it() as Extract<StackItem, { role: 'toast' }>) : null}
               fallback={
-                <p class="hud-toast hud-hint" data-hint={(it() as Extract<StackItem, { role: 'hint' }>).id} data-leaving={row.leaving() || undefined}>
+                <p class="hud-toast hud-hint" data-key={row.key} data-hint={(it() as Extract<StackItem, { role: 'hint' }>).id} data-leaving={row.leaving() || undefined}>
                   <KbdText text={it().text} />
                 </p>
               }
             >
               {(toast) => (
-                <p class="hud-toast" data-kind={toast().type} data-tone={toast().kind} data-leaving={row.leaving() || undefined}>
+                <p class="hud-toast" data-key={row.key} data-kind={toast().type} data-tone={toast().kind} data-leaving={row.leaving() || undefined}>
                   <Icon name={toast().icon} size={16} />
                   <span>{toast().text}</span>
                 </p>

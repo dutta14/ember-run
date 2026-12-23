@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ConsoleWatch, STAY, nextFrames, open, pauseAtStep, startRun, until, walkIntoFire } from './helpers';
+import { ConsoleWatch, STAY, nextFrames, open, pauseAtStep, simAdvance, startRun, until, walkIntoFire } from './helpers';
 
 /**
  * M3.7 Visual fidelity II: browser-observable outcomes of the light/grade pass (grade.ts, post.ts,
@@ -464,7 +464,9 @@ test.describe('M3.7 world detail and scene health', () => {
     expect(await page.evaluate(() => window.__ember!.info()?.kind)).toBe('2d');
     await startRun(page);
     const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-    await waitSim(page, 3);
+    // 3 more sim seconds (waitSim waits for an absolute time, which may already have passed); hands-off the
+    // fox runs ~8.4 m/s on seed 1.
+    await simAdvance(page, 3);
     expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
     expect(requested.some((u) => /\/src\/render\/three\/(grade|post|props|shadows)\.ts/.test(u)), 'no M3.7 Three modules load in 2D').toBe(false);
     watch.expectClean();
