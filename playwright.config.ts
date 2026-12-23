@@ -15,8 +15,9 @@ export default defineConfig({
   // GPU-heavy real-time runs: keep parallelism low so frame pacing (and so the sim) stays realistic.
   workers: 2,
   fullyParallel: true,
-  // No retries: seeded runs are deterministic, so a retry hides a real failure and doubles CI time.
-  retries: 0,
+  // One retry: the sim is deterministic, but browser-driven input lands on different sim steps from run
+  // to run at CI's 0.3–3 fps. A test that needs the retry is reported as "flaky" and should still be fixed.
+  retries: 1,
   timeout: 180_000,
   expect: {
     timeout: 15_000,
