@@ -175,7 +175,7 @@ The rain is the ending's main event, so it's built to the same fidelity bar as t
 ### The ending
 
 1. **The fire goes out.** The storm passes over the last flames (above). The fox slows to a stop and the followers gather round it. The camera pulls back over the route you ran, now dark with rain and steaming (D2: a pull-back, never a cut). Caption: "The rains came."
-2. **Months later.** A slow dissolve into Zen mode on the same seed, the land you just ran, regrowing. As always, it starts in early morning and the day/night cycle runs on from there. You start beside the rain clearing with the animals you just saved. The finale's islands (the most recent 20) hold their animals, and your lifetime record fills the rest of the forest.
+2. **Months later.** A slow dissolve into Zen mode on the same seed, the land you just ran, regrowing. As always, it starts in early morning and the day/night cycle runs on from there. You start beside the rain clearing with the animals you just saved: the fox is home, among the neighbours it ran for (GAME_DESIGN §1). The finale's islands (the most recent 20) hold their animals, and your lifetime record fills the rest of the forest.
 3. **Credits.** A short, quiet column drifts up over the walk. You can move the whole time, and you can skip it (Esc, or tap the *Skip* control). When it's done, you stay in Zen mode; pause leads back to the title.
 
 The season is recorded as complete in the success-tick save, so closing the tab during the ending or credits doesn't mean replaying the finale.

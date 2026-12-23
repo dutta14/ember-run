@@ -57,3 +57,18 @@ Based on real western North American ecology. Ambient wildlife is **world only**
 ### 3.8.3 Living wildlife: shared spec (M22–M24)
 
 Ambient nature that makes the forest feel alive *before* the fire threatens it (north star, Pillar 6). It's **purely world, with no new rules**: ambient animals never score, block or hurt, and the fox can't gather them. **Per biome:** songbirds and woodpeckers in the canopy, birds lifting off in flocks as the front nears; distant deer, elk or moose grazing, then bounding away from smoke; squirrels on trunks; butterflies, bees and fireflies (at dusk) in calm meadows; fish and dragonflies at streams and ponds; a hawk circling the smoke column hunting for fleeing prey (true to life). **Reacting to the fire:** calm behaviour far from fire → alert (heads up, freeze) as heat or smoke rises → flee *away* from the front, telling you where danger is before the HUD does (Pillar 5). Sound bed: birdsong and insects thin out as the fire approaches and return after it passes. **After the fire:** the first returners (a bird on a charred snag, beetles on ash), seeding Zen mode. **Budget:** instanced and pooled, ≤ 6 extra draw calls, no fps cost on any tier. Low tier keeps only birds and sound (your saved residents in Zen mode are exempt and are never removed, [modes.md §3.12.1](modes.md#3121-zen-mode-m21)). Reduced motion: fewer, slower movers. Deterministic placement per chunk, seeded and renderer-side, so the sim is untouched.
+
+<a id="384-forest-realism-m161m241"></a>
+### 3.8.4 Forest realism (M16.1–M24.1)
+
+What makes the forest feel real, beyond biomes, weather and wildlife (owner, 2026-12-23). All of it is presentation, except the patchy burn (M20.2), which changes the sim.
+
+| Area | What's added | Milestone |
+| --- | --- | --- |
+| **Forest floor and foreground** | Undergrowth (ferns, saplings, moss, mushrooms, berry bushes, needle litter); a foreground layer between the camera and the fox that thins before it hides anything the player needs; old giants, young thickets, dead standing trees and beetle-killed patches | M16.1 (pine), then each biome milestone |
+| **The fox leaves a mark** | Footprints in mud and ash, splashes, undergrowth swaying, soot on the coat washed off by water; birds lifting off as the fox passes (with M22) | M16.2 |
+| **Season and place** | Late summer into autumn, with gold aspens; waterfalls and rapids with mist; burrows, nests and dens (decorative). Zen mode is the following spring | M19.1 |
+| **Traces of people** | A distant lookout tower, trail markers, an old sign, an overgrown road, a fence line. Never people, vehicles or aircraft (D12) | M19.2 |
+| **Wildfire look and sound** | Falling ash, a red sun and orange light, a towering smoke cloud, falling burnt trees; cracking, hissing, popping cones and a roar pulling wind toward the fire | M20.1 |
+| **Patchy burn** | Unburned islands and smouldering logs and stumps; Zen mode regrows the real pattern | M20.2 |
+| **Forest soundscapes** | A distinct sound per biome, blended across transitions, and the hush before the fire | M24.1 |

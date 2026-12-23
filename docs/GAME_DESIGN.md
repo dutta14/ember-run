@@ -10,6 +10,7 @@ A fox runs ahead of a wildfire through a forest. Along the way it gathers animal
 
 - **Feel:** it moves and looks like Alto's Adventure, with the strategy of a fire-management game layered on top.
 - **Tone:** hopeful and calm, never grim. No animal is ever shown dying. Lost animals run off; the fox's run ends when the heat turns it back.
+- **Why the fox helps (owner, 2026-12-23):** this forest is the fox's home, and these animals are its neighbours. The fox isn't a hero; it's fleeing the fire like everyone else, and it slows down for the ones who can't. This is shown, never told: no narration, cutscene or text explains it. It's set up in the first seconds of the first run (M15), deepened by the fleeing wildlife around that moment (M22–M23), and paid off when the season ends with the fox home among the neighbours it saved (M27).
 
 ### North star (owner, 2026-12-20)
 
