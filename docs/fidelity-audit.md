@@ -143,3 +143,17 @@
 ## Status after M4.5 (2026-12-21)
 
 The M4.5 items were worked through three art-direction gates. The final verdict is **SHIP WITH NOTED P1s**. The per-ID pass/fail is in `milestones/m4.5/art-review-2.md` (gates 2 and 3), and the carried-forward P1 list is in `milestones/m4.5/README.md`. The IDs not listed there as P1 are closed.
+
+## Findings after M4.93 (owner, 2026-12-23)
+
+The owner reviewed a wide calm view on **High** 3D (desktop, Retina, 389 m into a run) and found it below the bar. Close-ups passed in M4.5, but the wide calm scene was never gated. The scene fixes are **M4.94**, the trees **M4.95**, and a fresh audit of everything else is **M4.96**.
+
+| ID | Sev | Element | What's wrong | Target / fix |
+|---|---|---|---|---|
+| W5 (reopened) | P0 | **Far forest and ridge crests** | The silhouette impostors and the tree-tip band are cut out in the shader with `discard`, so their edges stair-step at every tier: MSAA doesn't smooth them, and High's 1.5× desktop pixel ratio (decision #27) magnifies the steps | Soft, resolution-aware edges (`fwidth` coverage on every tier, alpha-to-coverage with MSAA); audit every other `discard` cut-out |
+| W11 (reopened) | P1 | **Calm sky** | A flat dark navy with smeared streaks for clouds | A horizon-to-zenith gradient and soft cloud shapes |
+| W13 (reopened) | P1 | **Calm haze** | Far layers fade to a cold grey unrelated to the sky, so there's no aerial perspective | Haze takes the sky's horizon colour |
+| W15 | P1 | **Light direction** | No visible sun: no lit or shaded sides, no rim light; everything is the same brightness | A clear sun direction on ridges and trees, rim light on near trees |
+| W16 | P1 | **Mid tree rows** | The same stacked-cone silhouette repeated across the screen | Vary height, density and gaps per row |
+| W17 | P0 | **Near conifers** | Each branch is a flat six-triangle slab (about 620 triangles per tree at the nearest LOD), so a close spruce or fir reads as stacked cardboard: no needles, no depth, flat-lit facets | **M4.95:** layered drooping branch sprays of needle-cluster cards with soft needle-textured edges, rounded normals, gaps and depth between whorls; mid and far LODs as lighter versions of the same design. The M16 authored-pine trial (A4) must beat this |
+| W3 (reopened) | P0 | **Aspen crowns** | The M4.5 fix made the crown 5–8 solid, lumpy icosphere lobes; up close it reads as green balls on a stick, with no leaves, gaps or light through it | **M4.95:** loose leaf clusters of small soft-edged leaf cards on visible fine branches, sky through the gaps, backlit translucency, leaf flutter in wind; burnt stage drops the leaves to a charred skeleton. Mid and far LODs as lighter versions. The authored aspen (M17, A5) must beat this |
