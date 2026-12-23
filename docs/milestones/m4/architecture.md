@@ -30,7 +30,7 @@
 
 ## Code architecture (owner: "the architecture of the code is equally important")
 
-M4 turns one species, one refuge type and a fixed wind into three of each. Data and rules have to be structured so that M5 (pond, weathers), M6 (hedgehog, hare) and M6.2 (badger) are **additions, not edits**.
+M4 turns one species, one refuge type and a fixed wind into three of each. Data and rules have to be structured so that M19 (pond), M20 (weather), M25 (hedgehog, hare) and M26 (badger) are **additions, not edits**.
 
 **Principles:**
 1. **Behaviour as data plus strategy tables, not scattered `if (kind === …)`.**
@@ -64,7 +64,7 @@ M4 turns one species, one refuge type and a fixed wind into three of each. Data 
 | `sim/refugeKinds.ts` | Per-kind refuge rules | `REFUGE_RULES: Record<RefugeKind, RefugeRules>` with `capacity`, `canCommit(fox, def, ctx)`, `exposure(r, fire, wind)`, `extraBank(r, fire)`, `valveS`, `scoreMult`, `soaks`, `countsAsProtected`. `stepRefuge` in `refuges.ts` becomes kind-agnostic and calls the table. |
 | `sim/refugeRegistry.ts` | All refuges by id (A9) | `get(id)`, `add(def)`, `active()`, `sync(terrain)`. Replaces `world.refuges[id]` indexing. |
 | `sim/meadow.ts` | Burnt-meadow detection (A6) | `findMeadow(fire, terrain, foxX, frontX, registry): RefugeDef \| null`, pure. Throttled to every 0.25 s by the caller. |
-| `sim/weather.ts` | The wind-shift state machine (A10) | `createWeather`, `stepWeather(state, rng, distance, dt, events)`, `effectiveWind(base, state)`. The director keeps base pressure; world composes `wind = effectiveWind(director.wind, weather)`. M5 adds heat wave, mist and inversion as new rows here. |
+| `sim/weather.ts` | The wind-shift state machine (A10) | `createWeather`, `stepWeather(state, rng, distance, dt, events)`, `effectiveWind(base, state)`. The director keeps base pressure; world composes `wind = effectiveWind(director.wind, weather)`. M20 adds heat wave, mist and inversion as new rows here. |
 | `sim/smoke.ts` | Visibility smoke (A11) | `sampleSmoke(fire, foxX, wind)` plus smoothing; feeds `snapshot.smoke` and `fox.smoky`. |
 
 **Render seams:**

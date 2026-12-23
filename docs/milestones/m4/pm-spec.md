@@ -158,7 +158,7 @@ None. D9 (polished before public): no analytics in M4. Sim events (`refugeFull`,
 ## 7. Out of scope
 
 - **Deer waiting at gaps** (A1): adds a rule; the world has no real gaps.
-- **Hedgehog, hare, badger, pond, M5 weathers** (heat wave, mist, inversion): later milestones. The tables must make them additions.
+- **Hedgehog, hare, badger, pond, M20 weather events** (heat wave, mist, inversion): later milestones. The tables must make them additions.
 - **New HUD meters**, a minimap, or a wind countdown number (A12, calm HUD).
 - **Smoke as a sim rule** beyond the existing `smoky` (A11).
 - **New how-to-play steps or a bestiary screen**: teach in play.

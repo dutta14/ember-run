@@ -147,7 +147,7 @@ Delivered through the optional `GameRenderer.cue(c)` method. The sim never knows
 
 ### 3.5 Audio: sound IDs
 
-Procedural Web Audio only. No audio files ship in M3. IDs are abstract (`SoundId` union in `soundBank.ts`), so M7 can swap in samples without touching callers. Priority runs from 5 (highest) to 1. "Loop" voices are reserved (§3.6 rule 4).
+Procedural Web Audio only. No audio files ship in M3. IDs are abstract (`SoundId` union in `soundBank.ts`), so M29 can swap in samples without touching callers. Priority runs from 5 (highest) to 1. "Loop" voices are reserved (§3.6 rule 4).
 
 | ID | Bus | Trigger | Priority | Character (rough) |
 |---|---|---|---|---|
@@ -389,9 +389,9 @@ Debug overlay text and `__ember` counters are not player-facing and stay out of 
 
 | Item | Why |
 |---|---|
-| Music, adaptive layers | GAME_DESIGN §6 puts it in M7. A score needs the final atmosphere and biomes to design against. |
-| Recorded samples, voice | M7. Procedural keeps the download at zero, and abstract sound IDs make the upgrade a drop-in. |
-| Per-biome ambience, rain, night sounds | Biomes and weather arrive in M5. |
+| Music, adaptive layers | GAME_DESIGN §6 puts it in M29. A score needs the final atmosphere and biomes to design against. |
+| Recorded samples, voice | M29. Procedural keeps the download at zero, and abstract sound IDs make the upgrade a drop-in. |
+| Per-biome ambience, rain, night sounds | Biomes and weather arrive in M17–M20. |
 | Captions or on-screen sound indicators | Every sound already has a visual or announced counterpart (§3.10 rule 1). Captions add HUD clutter for no extra information in M3. |
 | Mono audio toggle | Pan is capped at ±0.8 so nothing is single-ear only. Revisit if playtests show a need. |
 | HRTF / 3D positional audio, reverb | CPU cost on phones, little value in a side-on view. Stereo pan + distance is enough. |
@@ -415,7 +415,7 @@ Debug overlay text and `__ember` counters are not player-facing and stay out of 
 5. **OQ5 — UI sounds while paused.** The architecture suspends the context on pause, which would silence volume previews in Pause → Settings.
    - **Recommended:** suspend gameplay audio on pause, but allow brief resumes for UI and previews (§3.8 rule 3). Tab-hidden is always fully suspended.
 6. **OQ6 — Title ambience.** A soft wind bed on the title after the first gesture.
-   - **Recommended:** not in M3. Revisit in M7 with music.
+   - **Recommended:** not in M3. Revisit in M29 with music.
 7. **OQ7 — Touch players have no `M` key.** Should the HUD get a mute button?
    - **Recommended:** no. Pause → Settings is two taps. Revisit if the playtest shows phone players struggling.
 8. **OQ8 — Default volumes.** Master 80, Effects 80, Ambience 60.

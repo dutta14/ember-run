@@ -4,9 +4,9 @@
 
 - **[GAME_DESIGN.md](GAME_DESIGN.md)** is the living source of truth, kept short: the idea, north star, pillars and core loop, plus an index of the topic files.
   - **[`design/`](design/)** holds the detail: [systems](design/systems.md), [animals](design/animals.md), [refuges](design/refuges.md), [world, biomes and wildlife](design/world.md), [presentation](design/presentation.md), [modes: normal, Zen and the ending](design/modes.md), [tech](design/tech.md), and [decisions and the decision log](design/decisions.md).
-  - **[ROADMAP.md](ROADMAP.md)** is the milestone table. It ends at M8 Ship.
-  - **[ASSET_ROADMAP.md](ASSET_ROADMAP.md)** is the asset agent's parallel roadmap (models, textures, sounds), starting with the fox in M4.97.
-  - **[MARKETING.md](MARKETING.md)** is the portfolio launch after the game ships (formerly M9).
+  - **[ROADMAP.md](ROADMAP.md)** is the phase-grouped milestone roadmap. It ends at M30 — Ship the playable game.
+  - **[ASSET_ROADMAP.md](ASSET_ROADMAP.md)** is the asset agent's parallel roadmap (models, textures, sounds), starting with the fox in M16 — Authored core content.
+  - **[MARKETING.md](MARKETING.md)** is the separate portfolio launch plan after the game ships.
 - **`milestones/`** is the permanent record of how each milestone was planned and checked. **It's a deliverable just like the code.** Every milestone records its requirements, product decisions, design decisions and architecture notes, each with its reasoning. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
 
 ## How each milestone is documented

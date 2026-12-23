@@ -169,7 +169,7 @@ Rules:
 | Sun intensity | 1.7 | 1.3 | 0.75 (smoke blots the sun) |
 | Sun direction (from target toward sun) | normalize(+0.55, +0.42, +0.72) — low dawn sun ahead-right of the fox, slightly toward camera | same | same |
 
-Intensities are starting values; the **calibration rule** (§0) wins. The sun direction never changes in M2 (day/night is M5). Fire comes from the left, sun from the right: actors get warm rim on the left and soft dawn key on the right, which is the Firewatch two-light look.
+Intensities are starting values; the **calibration rule** (§0) wins. The sun direction never changes in M2 (day/night is M20). Fire comes from the left, sun from the right: actors get warm rim on the left and soft dawn key on the right, which is the Firewatch two-light look.
 
 ### 3.3 Fire point lights
 

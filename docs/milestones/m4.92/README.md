@@ -46,4 +46,4 @@ Every fix was proven headless (Vitest replays of the same seeded path) or with a
 
 ## Open items
 
-- **Suite speed:** 144 minutes of test time; about 31 minutes on 8 shards. Fixed next in [M4.93 Fast E2E](../../ROADMAP.md), before the M4.96 architecture work.
+- **Suite speed:** 144 minutes of test time; about 31 minutes on 8 shards. Fixed next in [M4.93 Fast E2E](../../ROADMAP.md), before the M5–M12 architecture work.

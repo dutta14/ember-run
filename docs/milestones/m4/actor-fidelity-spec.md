@@ -8,7 +8,7 @@
 
 ## 0. Scope: what lands in M4 and what lands in M4.5
 
-The owner has put a **M4.5 Fidelity pass** before M5. This spec is split so M4 can ship its own new animals without placeholders, and M4.5 brings the whole cast up to one standard.
+The owner has put a **M4.5 Fidelity pass** before M17. This spec is split so M4 can ship its own new animals without placeholders, and M4.5 brings the whole cast up to one standard.
 
 | Tag | Meaning |
 |---|---|

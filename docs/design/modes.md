@@ -16,9 +16,9 @@ Both serve the north star directly: *the world is the reward*. Zen mode is where
 | **Score and goals** | Score, best distance, levels of three goals | None. No score, goals, timer or informational HUD |
 | **How it ends** | Each run ends when the heat turns you back. The campaign ends with the finale after level 10 (§3.12.2) | It doesn't. You leave from the pause menu |
 | **Animals** | Followers you protect | Residents: the animals you saved, where you saved them |
-| **Milestone** | Built; the ending is M6 | M5.4 |
+| **Milestone** | Built; onboarding is M15 — First-minute onboarding, the ending M27 — The end of the season | M21 |
 
-## 3.12.1 Zen mode (M5.4)
+## 3.12.1 Zen mode (M21)
 
 ### The idea
 
@@ -48,15 +48,15 @@ It answers the question a run leaves open (*what happened to them?*) and shows t
 - **No fail state, no score:** no fire ever ignites. Heat, stamina, embers, the director, followers, refuge banking and scoring are all off. Nothing in Zen mode changes progress, goals or best scores.
 - **Leaving:** pause (Esc, or the pause button on touch), then *Back to title*. There's no run-over screen.
 - **Time and weather:**
-  - **Time:** day and night keep cycling, using the M5.3 day/night system at its normal pace. Each visit starts in early morning, and the clock runs from there.
-  - **Night:** with no fire to light it, Zen mode's night is lit by moonlight and a cool sky, and the fox and residents stay readable. Residents settle at dusk (rabbits by their burrows, deer bedded down), and owls are most active at night. From M5.7, fireflies come out at dusk.
+  - **Time:** day and night keep cycling, using the M20 day/night system at its normal pace. Each visit starts in early morning, and the clock runs from there.
+  - **Night:** with no fire to light it, Zen mode's night is lit by moonlight and a cool sky, and the fox and residents stay readable. Residents settle at dusk (rabbits by their burrows, deer bedded down), and owls are most active at night. From M24, fireflies come out at dusk.
   - **Weather:** gentle only. Soft morning mist and light rain are allowed. Heat waves, smoke inversions and dry lightning never happen, since they exist to threaten a run.
 
 ### What you see and hear
 
 - **Look:** the "after" state of every biome: charred-stage trees (snags), ash ground with green breaking through, clear streams. A calm colour grade with green accents and no amber, following the time of day: warm dawn, clear day, cool blue night. Refuge islands are visibly unburnt, greener and fuller, so they read from a distance.
 - **2D:** the Pixi fallback supports Zen mode with its simpler look (D1: same game, lighter presentation).
-- **Sound:** only the calm layer of the music bed, never the tense or urgent layers. Ambience: wind, water, and the residents' calls. From M5.5 the returning birds come in too.
+- **Sound:** only the calm layer of the music bed, never the tense or urgent layers. Ambience: wind, water, and the residents' calls. From M22 the returning birds come in too.
 - **Entry card:** "Months later." fades in over the first view and out after a few seconds. With reduced motion, it appears and disappears without a fade.
 - **No informational HUD:** no score, distance, heat or goals. Touch keeps its movement and jump controls, and the pause control stays.
 
@@ -69,7 +69,7 @@ It answers the question a run leaves open (*what happened to them?*) and shows t
 
 ### Lifetime record of saved animals
 
-Today's save file only keeps best score, best distance, goals and hints, and the sim's `refugeBanked` event and `RunStats` carry only totals. M5.4 extends the bank event with the refuge's identity, kind, span and animals by species, and adds three fields to the save file (progress schema v2):
+Today's save file only keeps best score, best distance, goals and hints, and the sim's `refugeBanked` event and `RunStats` carry only totals. M21 extends the bank event with the refuge's identity, kind, span and animals by species, and adds three fields to the save file (progress schema v2):
 
 - **`zenUnlocked`:** set explicitly the first time a refuge banks with an animal in it. Nothing else unlocks Zen mode for a new v2 player.
 - **`rescued`:** lifetime counts of saved animals by biome and species. It never decreases.
@@ -85,13 +85,13 @@ Today's save file only keeps best score, best distance, goals and hints, and the
 
 - **Modes are data.** A `RUN_MODES` rules table (`normal`, `zen`) says which systems step: fire, director, embers, heat, stamina, followers, refuge banking, scoring, and the fox's pace profile. `World` orchestrates the systems a mode turns on; rules don't branch on the mode name. Normal mode's GOLDEN test is unchanged.
 - **Generated geography plus saved overlays.** Base terrain, streams and biomes come from the same seeded generation in both modes. Refuge islands are saved overlays restored on top. Residents are placed by their own `deriveRng` stream, so they never shift normal-mode seeds.
-- **The resident system is built here.** M5.4 builds the reusable foundation for calm animals in the world: seeded placement, pooling, quality tiers and calm behaviours. M5.5 extends it with ambient species and the alert and flee states, rather than building a second system.
+- **The resident system is built here.** M21 builds the reusable foundation for calm animals in the world: seeded placement, pooling, quality tiers and calm behaviours. M22 extends it with ambient species and the alert and flee states, rather than building a second system.
 - **Presentation reads the mode.** Renderers pick the "after" scene preset (charred stage, regrowth layer, grade, no fire cards or smoke). Audio creates no fire buses. The UI shows no informational HUD.
 - **Content through the registry.** Regrowth vegetation and refuge-island dressing are content entries per biome (asset row A7.5), with procedural placeholders until authored assets land.
-- **Budget:** a Zen scene costs no more than a calm scene of the same biome under the M4.96h budgets, at any time of day. With no fire or smoke it should be cheaper; the regrowth layer is instanced. The fidelity gate checks Zen at dawn, day and night.
+- **Budget:** a Zen scene costs no more than a calm scene of the same biome under the M12 budgets, at any time of day. With no fire or smoke it should be cheaper; the regrowth layer is instanced. The fidelity gate checks Zen at dawn, day and night.
 - **Test seam:** the debug hook reports the mode and the resident counts per refuge island, so E2E can assert that the animals saved in a run appear in Zen mode.
 
-### Tests (M5.4 definition of done)
+### Tests (M21 definition of done)
 
 - **Vitest:**
   - Across the seed sweep, nothing ever ignites in Zen mode, and score and progress don't change.
@@ -109,33 +109,34 @@ Today's save file only keeps best score, best distance, goals and hints, and the
   - Pause → *Back to title* returns to the title.
   - It works in the 2D renderer.
 
-### Out of scope for M5.4
+### Out of scope for M21
 
 - Several seasons or stages of regrowth.
 - A photo mode, collectibles, or goals inside Zen mode.
 - Naming animals.
-- Ambient wildlife beyond your residents: M5.5–M5.7 add it.
-- Adaptive music: M7.
+- Ambient wildlife beyond your residents: M22–M24 add it.
+- Adaptive music: M29.
 
 ### How later milestones extend it
 
-- **M5.5–M5.6:** each adds its wildlife to Zen mode in its calm state only (no alert or flee, since there is no fire).
-- **M5.7:** adds the first returners (a bird on a charred snag, beetles on ash) and the small life (butterflies, bees, dragonflies).
-- **M6:** the finale's epilogue opens Zen mode (§3.12.2), and new characters can walk it.
-- **M7:** Zen mode gets its own arrangement in the adaptive music, and the final art pass.
+- **M22–M23:** each adds its wildlife to Zen mode in its calm state only (no alert or flee, since there is no fire).
+- **M24:** adds the first returners (a bird on a charred snag, beetles on ash) and the small life (butterflies, bees, dragonflies).
+- **M25:** new characters can walk it.
+- **M27:** the finale's epilogue opens Zen mode (§3.12.2).
+- **M29:** Zen mode gets its own arrangement in the adaptive music, and the final art pass.
 
-## 3.12.2 The end of normal mode (M6)
+## 3.12.2 The end of normal mode (M27)
 
 ### What ends
 
-Runs stay endless (D4). What ends is the **campaign**: once you've completed all ten levels, the fire season ends. The finale needs no new rules: it pays off the rain that already brings relief at biome boundaries (M5) and Zen mode (M5.4).
+Runs stay endless (D4). What ends is the **campaign**: once you've completed all ten levels, the fire season ends. The finale needs no new rules: it pays off the rain that already brings relief at biome boundaries (M17) and Zen mode (M21).
 
 ### The last run
 
 - **Arming the finale:** completing the 30th goal (the last goal of level 10) arms the finale. That run ends normally. Its run-over screen adds one line ("The season is turning."), and the title tagline changes ("The rains are coming."). The **next** run is the finale. It's its own run, rather than starting the moment the last goal ticks, so it has a full arc and the player chooses when to play it.
 - **The finale run:** a normal run plus one seeded weather event, **the season-breaking rain**. It's a deliberate, scoped exception to D4 (runs are endless) and D7 (the wildfire never stops). Both still apply to every other run, and to the finale until the rain succeeds. The sim owns it as a small state machine, stepped in fixed sim ticks, so it's identical at any frame rate and across pauses:
   1. **Armed:** the run plays normally.
-  2. **Warning:** the first time the run's furthest distance crosses the second generated biome boundary (about 3 km; M6 tunes it against the difficulty curve), the rain is announced like every M5.3 weather event (sky, sound, HUD). Walking back across the boundary doesn't trigger it again.
+  2. **Warning:** the first time the run's furthest distance crosses the second generated biome boundary (about 3 km; M27 tunes it against the difficulty curve), the rain is announced like every M20 weather event (sky, sound, HUD). Walking back across the boundary doesn't trigger it again.
   3. **The storm moves in (about 20–30 seconds):** rain is a sim field, not a switch. It sweeps along the fire from upwind as an advancing rain front, and its intensity rises over fixed ticks. Under the rain, fuel moisture climbs, spread slows to zero, and burning cells lose intensity and go out one by one, crowns first, then shrubs, then ground fire. The fire visibly dies from one end of the front to the other. Heat still applies until the fire near the fox is out, so the run can still be lost here.
   4. **Success tick:** the tick the last burning cell goes out (with a cap: when the storm reaches full strength, any cell still burning goes out then). From this tick on, **every ignition source is off**: the director, crown spotting, lightning, and ember drops (a carried ember fizzles in the rain). If heat would end the run on the same tick, success wins.
 - **Settling the rescue (once, on the success tick):**
@@ -147,11 +148,11 @@ Runs stay endless (D4). What ends is the **campaign**: once you've completed all
 
 ### The storm, built for real
 
-The rain is the ending's main event, so it's built to the same fidelity bar as the fire. It extends the rain relief that M5 adds at biome boundaries: the same rain system, scaled up into a season-ending storm.
+The rain is the ending's main event, so it's built to the same fidelity bar as the fire. It extends the rain relief that M17 adds at biome boundaries: the same rain system, scaled up into a season-ending storm.
 
 - **Before (the warning):**
   - Clouds build on the upwind horizon and roll in over the smoke column. The sky darkens, and the fire's amber light starts to fight a cooler grey.
-  - The wind shifts and gusts (leaves and smoke turn, as in M5.3).
+  - The wind shifts and gusts (leaves and smoke turn, as in M20).
   - Distant thunder rolls. The first heavy drops land, leaving dark spots on ash and stone.
 - **The storm arrives:**
   - The rain front is visible as a moving wall of rain, with sheets and streaks at several depths, slanted by the wind. You can see it cross the land toward the fire.
@@ -167,7 +168,7 @@ The rain is the ending's main event, so it's built to the same fidelity bar as t
   - **High:** layered rain particles, splashes, wet-surface sheen and per-cell steam.
   - **Medium:** fewer layers and no surface sheen.
   - **Low:** a screen-space rain layer, a darkened ground tint and pooled steam puffs.
-  - Every tier stays within the M4.96h frame budget at peak storm, with the fire still burning underneath.
+  - Every tier stays within the M12 frame budget at peak storm, with the fire still burning underneath.
 - **2D:** the Pixi fallback draws the rain sheets, the steam and the fire dying, in its lighter style.
 - **Fidelity gate:** the storm passes the art-direction gate like any visible feature, at 1× and 2×, at day and at night, against reference footage of heavy rain on a wildfire.
 
@@ -197,7 +198,7 @@ The season is recorded as complete in the success-tick save, so closing the tab 
 - **`seasonComplete`:** set in the success-tick save. It drives the title sprout and the Goals text.
 - **`finaleArmed`:** true when every goal is done and the season isn't complete yet, or after *Play the last run again*. It's cleared in the success-tick save.
 
-### Tests (added to M6's definition of done)
+### Tests (M27 definition of done)
 
 - **Vitest:**
   - Completing the last goal arms the finale.
@@ -217,11 +218,11 @@ The season is recorded as complete in the success-tick save, so closing the tab 
   - The credits can be skipped.
   - The title then shows "Season complete".
 
-### Out of scope for M6
+### Out of scope for M27
 
 - New Game+, resetting progress, or a second season.
 - Multiple endings.
 - Achievements.
-- Sharing the ending (M8's share card may pick it up).
+- Sharing the ending (M30's share card may pick it up).
 
-If M6 runs long, the ending splits into its own milestone after M6.2. Its dependencies (M5 rain, M5.3 weather, M5.4 Zen mode, M6 levels) are all met by then.
+Its dependencies are M17 (rain relief), M20 (weather), M21 (Zen mode), M25 (levels 1–10) and M26 (Badger).

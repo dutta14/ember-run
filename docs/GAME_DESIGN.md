@@ -71,7 +71,7 @@ This page stays short: the idea, the north star, the pillars and the core loop. 
 | 5 | Technical architecture | [design/tech.md](design/tech.md) |
 | 6 | Roadmap | [ROADMAP.md](ROADMAP.md) |
 | — | Asset roadmap (parallel, asset agent) | [ASSET_ROADMAP.md](ASSET_ROADMAP.md) |
-| — | Marketing and portfolio launch (formerly M9) | [MARKETING.md](MARKETING.md) |
+| — | Marketing and portfolio launch | [MARKETING.md](MARKETING.md) |
 | 7–8 | Decisions (D1–D11) and decision log | [design/decisions.md](design/decisions.md) |
 
 **Rule:** new detail goes into the topic file, not here. Add a row above if a new topic file is needed.

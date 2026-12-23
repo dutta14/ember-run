@@ -51,4 +51,4 @@ Every Playwright action waits on frames, and almost every test ran at High while
 ## Open items
 
 - The longest shard (about 9 minutes) holds the three key-scene runs; the ultrawide one is about 2 minutes on its own. Playwright shards by test count, not duration, so a slow test can't be moved elsewhere without renaming files. Revisit if the suite grows.
-- Renderer internals are still read directly in a few specs; M4.96a replaces them with typed diagnostics.
+- Renderer internals are still read directly in a few specs; M5 replaces them with typed diagnostics.
