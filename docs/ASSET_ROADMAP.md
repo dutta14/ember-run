@@ -43,6 +43,7 @@ Every asset follows the same pipeline:
 | **A5** | Aspen grove biome set | M5 | Aspen trees, understorey, ground cover and props; the aspen's signature wildlife ([design/world.md §3.8.2](design/world.md#382-wildlife-by-biome)) | Built authored first. Must blend with pine at the biome boundary |
 | **A6** | Chaparral hills biome set | M5.1 | Scrub, grasses, dry ground cover, rocks; signature wildlife | Built authored first |
 | **A7** | Ridgeline and pond biome set | M5.2 | Outcrops, sparse trees, the pond refuge set piece; signature wildlife | Built authored first |
+| **A7.5** | Regrowth set (Zen mode) | M5.4 | Per biome built so far: post-fire ground (ash with green breaking through), grass shoots, fireweed, aspen suckers, and greener refuge-island dressing; young owls for grown owlets ([design/modes.md §3.12.1](design/modes.md#3121-zen-mode-m54)) | Reuses the trees' charred stage rather than new snag models. Must read as hopeful, not bleak, and stay within a calm scene's budget |
 | **A8** | Birds | M5.5 | Songbirds, woodpeckers, flocks, the hawk; the bird skeleton, flight and lift-off clips | Budgets come from M4.96h. Flocks must stay within the wildlife budget at every tier |
 | **A9** | Ground animals | M5.6 | Distant deer, elk or moose, and squirrels, per biome | Distant LODs carry most of the load |
 | **A10** | Small life and aftermath | M5.7 | Butterflies, bees, fireflies, fish, dragonflies, beetles, a charred snag | Mostly small, cheap, instanced assets |

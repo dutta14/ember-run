@@ -38,6 +38,7 @@ Animals are in [animals.md](animals.md), refuges in [refuges.md](refuges.md), an
   - Save 3 rabbits in one run.
   - Protect a refuge with a backburn.
   - Run 800 m.
+- **The end of the season (M6):** finishing all ten levels arms a finale run; the season-breaking rain ends it and leads into Zen mode. Runs themselves stay endless. See [modes.md §3.12.2](modes.md#3122-the-end-of-normal-mode-m6).
 - **Unlockable characters:**
 
 | Character | Playstyle |

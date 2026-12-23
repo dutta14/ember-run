@@ -163,6 +163,7 @@ The boundaries above describe the shipped system. The roadmap contains intention
 - Renderer diagnostics are currently broader than the intended stable test contract; some E2E tests still read `window.__ember.renderer`. M4.96a narrows that to typed, read-only diagnostics before the renderer refactor.
 - The asset registry/contract is planned for M4.96d–e. Today, renderer modules still construct their current procedural actors and scenery directly.
 - Final per-biome frame and content budgets are not yet established. M4.96h owns those budgets and blocking CI gates; until then, measure changes and record concrete performance impact rather than inventing hard limits.
+- There is one run mode today. Zen mode (M5.4, [modes.md](modes.md)) adds a `RUN_MODES` rules table that says which simulation systems step, a progress schema v2 with a lifetime record of saved animals, and an "after" scene preset in both renderers. Until then, don't add mode flags speculatively.
 
 These are staged migration points, not reasons to add speculative abstractions early. The roadmap's exit criteria define when each boundary changes.
 

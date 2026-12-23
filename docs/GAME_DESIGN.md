@@ -50,7 +50,7 @@ Every feature has to serve at least one of these.
 
 **Run (5–15 min):** the forest gets drier, the wind gets stronger and the fire gets faster the further you go. The run ends when the heat turns you back. Your score is the animals saved, multiplied by how far you got.
 
-**Long term (days):** levels of three goals each, unlockable characters with different playstyles, new biomes, and Zen mode.
+**Long term (days):** levels of three goals each, unlockable characters with different playstyles, new biomes, and Zen mode. Finishing level 10 ends the fire season with a finale run that leads into Zen mode ([design/modes.md](design/modes.md)).
 
 ---
 
@@ -66,11 +66,12 @@ This page stays short: the idea, the north star, the pillars and the core loop. 
 | 3.6–3.7 | Heat, stamina, smoke; scoring and progression | [design/systems.md](design/systems.md) |
 | 3.8 | World: biomes, weather, wildlife by biome | [design/world.md](design/world.md) |
 | 3.9–3.11 | Audio, accessibility, difficulty curve | [design/systems.md](design/systems.md) |
+| 3.12 | Modes: normal, Zen, and the end of the season | [design/modes.md](design/modes.md) |
 | 4, 4.1–4.3 | Presentation, playtests, visual and art direction | [design/presentation.md](design/presentation.md) |
 | 5 | Technical architecture | [design/tech.md](design/tech.md) |
 | 6 | Roadmap | [ROADMAP.md](ROADMAP.md) |
 | — | Asset roadmap (parallel, asset agent) | [ASSET_ROADMAP.md](ASSET_ROADMAP.md) |
 | — | Marketing and portfolio launch (formerly M9) | [MARKETING.md](MARKETING.md) |
-| 7–8 | Decisions (D1–D9) and decision log | [design/decisions.md](design/decisions.md) |
+| 7–8 | Decisions (D1–D11) and decision log | [design/decisions.md](design/decisions.md) |
 
 **Rule:** new detail goes into the topic file, not here. Add a row above if a new topic file is needed.
