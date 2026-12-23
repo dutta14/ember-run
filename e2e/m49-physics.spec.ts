@@ -177,16 +177,20 @@ test.describe('M4.9 physics: heat in the flames', () => {
 
   test('a fox standing in its own backburn takes only light heat and survives it', async ({ page }) => {
     await open(page);
-    await startRun(page);
-    // All in the page, step by step (onStep: CI draws ~1 frame a second), in sim time:
-    //  1. hands-off to x 35 (seed 1: about 20 m ahead of the wildfire), then stand still (as above);
+    // All in the page, step by step (onStep: CI draws ~1 frame a second), in sim time, installed on the title so
+    // it runs from the first step and every run takes the same sim path (the first frame after Play can carry
+    // 4 s of sim on CI, past the stop below). Checked headless, seed 1: the drop lands at x 52.9 and the fox
+    // stands 1.95 s in its backburn flames with heat 0.001. Exposure depends on the column's fuel (0.08–6 s for
+    // stops between x 35 and 100), so the stop is fixed, not "wherever the first frame left the fox".
+    //  1. hands-off to x 50, then stand still (as above);
     //  2. once still on a column that has unburned fuel and isn't burning, grant an ember (debug hook)
     //     and press E; if that column turns out unusable, walk on 0.3 s and try again (max 8 tries);
     //  3. from the drop, add up the sim time spent grounded in backburn flames with no wildfire there,
     //     and the highest heat reached meanwhile. Stop 1 s after leaving the flames, or 8 s after the drop.
-    const r = await page.evaluate(
-      ([wild, back]) =>
-        new Promise<{ inBurn: number; maxHeat: number; over: boolean; dropX: number; x: number; tries: number }>((resolve, reject) => {
+    type Result = { inBurn: number; maxHeat: number; over: boolean; dropX: number; x: number; tries: number };
+    await page.evaluate(
+      ([wild, back]) => {
+        (window as unknown as { __bb: Promise<Result> }).__bb = new Promise<Result>((resolve, reject) => {
           const e = window.__ember!;
           let w = e.world;
           const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
@@ -227,7 +231,7 @@ test.describe('M4.9 physics: heat in the flames', () => {
             if (w.over && phase !== 'burn') return fail(`run ended before the backburn (phase ${phase})`);
             if (w.time > 40) return fail(`timed out in phase ${phase}`);
             if (phase === 'run') {
-              if (f.x >= 35) phase = 'stand';
+              if (f.x >= 50) phase = 'stand';
             } else if (phase === 'walk') {
               hold(false);
               if (w.time - phaseT > 0.3) phase = 'stand';
@@ -263,9 +267,12 @@ test.describe('M4.9 physics: heat in the flames', () => {
             }
           };
           e.onStep(frame);
-        }),
+        });
+      },
       [KIND_WILD, KIND_BACKBURN] as const,
     );
+    await startRun(page);
+    const r = await page.evaluate(() => (window as unknown as { __bb: Promise<Result> }).__bb);
     expect(Math.abs(r.x - r.dropX), 'the fox stayed on its backburn (m)').toBeLessThan(2);
     expect(r.inBurn, 'sim seconds standing in its own backburn flames').toBeGreaterThan(1.5);
     expect(r.over, 'the backburn did not kill it').toBe(false);
