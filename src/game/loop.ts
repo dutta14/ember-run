@@ -867,6 +867,7 @@ export class GameController implements GameActions {
         w.step(inp);
         this.stepTap?.(w);
         this.fireWatch.spots(w);
+        this.fireWatch.step(w, SIM.DT);
         if (w.fox.dashT > 0) this.dashed = true;
         this.acc -= SIM.DT;
         steps++;
@@ -944,7 +945,7 @@ export class GameController implements GameActions {
     const frame = this.feel.update(w, this.frameEvents, simDt);
     this.frameEvents.length = 0;
     const cues = frame.cues;
-    this.fireWatch.update(w, simDt, cues);
+    this.fireWatch.flush(cues);
     const foxX = w.fox.x;
     for (const c of cues) this.fanOut(c, foxX, nowMs);
     if (this.feelOn) this.renderer?.feelLevels?.(frame.speed);

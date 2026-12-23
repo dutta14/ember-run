@@ -246,6 +246,20 @@ describe('firebreak watch', () => {
     expect(stops[0]).toMatchObject({ x0: HELD_80, firebreak: true, first: true, saved: false });
   });
 
+  it('catches the stall when the watch steps every sim step but flushes only once per long frame (catch-up)', () => {
+    const s = scene({ backburnAt: 80 });
+    const rng = createRng(1);
+    for (let i = 0; i < 30 * 60; i++) {
+      if (i === 4 * 60) s.f.ignite(40, LAYER.GROUND);
+      s.f.step(DT, 2.5, 1, rng, 0);
+      s.watch.spots(s.world);
+      s.watch.step(s.world, DT);
+      if (i % 240 === 239) s.watch.flush(s.cues);
+    }
+    s.watch.flush(s.cues);
+    expect(ofType(s.cues, 'fireStopped')).toEqual([expect.objectContaining({ x0: HELD_80, firebreak: true, first: true })]);
+  });
+
   it('says rabbits were saved when the refuge behind the firebreak has banked', () => {
     const s = scene({ backburnAt: 80, refugeState: 'banked' });
     play(s, 30);

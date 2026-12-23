@@ -81,8 +81,13 @@ test.describe('M4 refuges', () => {
       const rec = { takenAt: -1, hover: 0, braking: false, qualifiedAt: -1, shelteredAt: -1, sheltering: 0, outcome: null as { state: string; protected: boolean } | null };
       (window as unknown as { __meadow: typeof rec }).__meadow = rec;
       const key = (type: 'keydown' | 'keyup'): void => void window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft' }));
+      const labelSeen = (): boolean => (window as unknown as { __meadowLabel: { visible: boolean }[] }).__meadowLabel.some((r) => r.visible);
       e.onStep((w) => {
-        if (w.over || rec.outcome) {
+        // Stay over the meadow until the label has been drawn (or its 8 s are up): the label is first drawn at the
+        // end of the frame it qualified in (up to 4 s of sim later on CI), and released at the bank (~2 s after
+        // qualifying) the fox can be 17+ m on by then, with the label off screen. Checked headless: hovering until
+        // 12 s after qualifying keeps the fox ≥ 8.9 m ahead of the fire and the meadow still banks.
+        if (w.over || (rec.outcome && (labelSeen() || w.time >= rec.qualifiedAt + 8))) {
           if (rec.braking) key('keyup');
           rec.braking = false;
           e.onStep(null);
@@ -103,7 +108,7 @@ test.describe('M4 refuges', () => {
             rec.sheltering = meadow.count;
           }
           if (meadow.state === 'sheltering') rec.sheltering = Math.max(rec.sheltering, meadow.count);
-          if (meadow.state === 'banked' || meadow.state === 'failed') rec.outcome = { state: meadow.state, protected: meadow.protected };
+          if (!rec.outcome && (meadow.state === 'banked' || meadow.state === 'failed')) rec.outcome = { state: meadow.state, protected: meadow.protected };
         }
         const brake = w.fox.x > rec.hover;
         if (brake !== rec.braking) key(brake ? 'keydown' : 'keyup');

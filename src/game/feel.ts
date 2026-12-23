@@ -412,8 +412,9 @@ export interface WatchWorld {
 
 /**
  * Watches the fire for the backburn story beats (§4.1b, D7): firebreak formed, fire stopped
- * at a gap, sparks jumped a gap. Holds the once-per-run flags. Call `spots` right after each
- * sim step (the grid reuses its spot list), and `update` once per rendered frame.
+ * at a gap, sparks jumped a gap. Holds the once-per-run flags. Call `spots` and `step` right after
+ * each sim step (the grid reuses its spot list; a stall can be shorter than a frame's worth of steps),
+ * and `flush` once per rendered frame.
  */
 export class FireWatch {
   private firebreakShown = false;
@@ -452,11 +453,22 @@ export class FireWatch {
     }
   }
 
-  /** Append this frame's fire cues to `cues`. */
-  update(world: WatchWorld, dt: number, cues: FeelCue[]): void {
+  /** Append the cues raised since the last flush to `cues`. */
+  flush(cues: FeelCue[]): void {
     for (const c of this.pending) cues.push(c);
     this.pending.length = 0;
+  }
+
+  /** `step` then `flush`: one sim step per call. */
+  update(world: WatchWorld, dt: number, cues: FeelCue[]): void {
+    this.step(world, dt);
+    this.flush(cues);
+  }
+
+  /** Watch the front after one sim step of `dt` s: the firebreak marker and a front held at a gap. */
+  step(world: WatchWorld, dt: number): void {
     if (dt <= 0) return;
+    const cues = this.pending;
     const { fire, terrain } = world;
 
     if (!this.firebreakShown) {
