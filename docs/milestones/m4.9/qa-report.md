@@ -1,6 +1,6 @@
 # M4.9 QA report: E2E specs
 
-**Status:** authored and TypeScript-checked; browser run pending cloud setup. Per owner request, no E2E tests were run locally. Assertions below are not runtime-verified.
+**Status:** runtime-verified on GitHub-hosted CI in M4.92 ([CI run 51240380175](https://github.com/dutta14/ember-run/actions/runs/51240380175)): every spec passed on its first attempt, with no retries. Several specs were reworked for CI's software WebGL; see [M4.92](../m4.92/README.md). Per owner rule, E2E never runs locally.
 
 **Specs:**
 - [`e2e/m49-embers.spec.ts`](../../../e2e/m49-embers.spec.ts) (7 tests).

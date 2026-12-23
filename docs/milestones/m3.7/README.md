@@ -1,6 +1,6 @@
 # M3.7 Visual fidelity II: summary
 
-**Status:** ✅ Shipped. 623 unit tests pass and typecheck is clean. E2E spec authored in `e2e/m37-visual.spec.ts`; TypeScript checked, cloud run pending (not run locally per owner rule).
+**Status:** ✅ Shipped. 623 unit tests pass and typecheck is clean. E2E spec authored in `e2e/m37-visual.spec.ts`; TypeScript checked, verified green on GitHub-hosted CI in M4.92 ([CI run 51240380175](https://github.com/dutta14/ember-run/actions/runs/51240380175)).
 
 ## Process
 The pipeline was compressed for speed. The orchestrator wrote the architecture and acceptance criteria and reused the M3.5 design spec. Two engineers worked in parallel on separate files (A: light and grade; B: world detail). The orchestrator checked the screenshots, then a code review and a 15-minute fix pass followed. Details: [architecture](architecture.md) · [decisions](decisions.md).

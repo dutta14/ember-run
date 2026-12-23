@@ -1,6 +1,6 @@
 # M4.9 Ember feel and real-world physics: summary
 
-**Status:** ✅ Shipped. 920 unit tests pass, tsc (app and scripts) is clean, and the build succeeds. Art-director motion gate: **SHIP WITH NOTED P1s** (`motion-review.md`). Code review: 3 bugs and 5 architecture items, all fixed. E2E specs authored in `e2e/m49-embers.spec.ts` and `e2e/m49-physics.spec.ts`; TypeScript checked, cloud run pending (not run locally per owner rule). Owner playtest pending.
+**Status:** ✅ Shipped. 920 unit tests pass, tsc (app and scripts) is clean, and the build succeeds. Art-director motion gate: **SHIP WITH NOTED P1s** (`motion-review.md`). Code review: 3 bugs and 5 architecture items, all fixed. E2E specs authored in `e2e/m49-embers.spec.ts` and `e2e/m49-physics.spec.ts`; TypeScript checked, verified green on GitHub-hosted CI in M4.92 ([CI run 51240380175](https://github.com/dutta14/ember-run/actions/runs/51240380175)). Owner playtest pending.
 
 **Owner asks:**
 - "picking up the ember should be automatic instead of E. Only releasing the ember should be E"
