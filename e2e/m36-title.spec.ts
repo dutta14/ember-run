@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ConsoleWatch, open, playPrompt, until } from './helpers';
+import { ConsoleWatch, nextFrames, open, playPrompt, until, type OpenOptions } from './helpers';
 
 /** The title screen's own prompt label (the How to play flyout has a second play button with the same label). */
 const MAIN_PROMPT_LABEL = '.title-prompt:not(.title-flyout-play) .title-prompt-label';
@@ -33,6 +33,31 @@ const focusedName = (page: Page): Promise<string> =>
   page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim() ?? '');
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
 
+/**
+ * The title is the same Solid DOM over either view, and an explicit `?renderer=2d` shows no notice, so the
+ * title's layout, focus, keyboard and CSS checks use the 2D view: on CI's software WebGL a 3D frame costs
+ * 1–3 s and every Playwright action waits on frames. Tests about the 3D view itself keep `open`.
+ */
+const open2d = (page: Page, opts: OpenOptions = {}): Promise<void> => open(page, { ...opts, query: 'renderer=2d' });
+
+/** Wait for the title's one-shot entrance animations (not the looping pulse, flicker and motes) to end. */
+const entranceDone = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+
+/** Nothing started: the game loop has drawn two more frames and the title is still up with the sim at 0. */
+async function expectStillOnTitle(page: Page): Promise<void> {
+  await nextFrames(page, 2);
+  expect(await screenName(page)).toBe('title');
+  expect(await page.evaluate(() => window.__ember!.world.time)).toBe(0);
+}
+
 test.describe('M3.6 title: layout and content (desktop)', () => {
   test('shows only the logo, wordmark, tagline, prompt, link row and best score, with the old title removed', async ({ page }) => {
     const watch = new ConsoleWatch(page);
@@ -64,7 +89,7 @@ test.describe('M3.6 title: layout and content (desktop)', () => {
   });
 
   test('the ember logo is a hidden, unfocusable inline SVG between 32 and 48 px', async ({ page }) => {
-    await open(page);
+    await open2d(page);
     const logo = page.locator('.title-logo');
     await expect(logo).toHaveAttribute('aria-hidden', 'true');
     await expect(logo.locator('svg')).toHaveAttribute('focusable', 'false');
@@ -76,7 +101,7 @@ test.describe('M3.6 title: layout and content (desktop)', () => {
   });
 
   test('the SVG favicon is linked and served', async ({ page }) => {
-    await open(page, { waitReady: false });
+    await open2d(page, { waitReady: false });
     const href = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href');
     expect(href).toBeTruthy();
     const res = await page.request.get(href!);
@@ -85,7 +110,7 @@ test.describe('M3.6 title: layout and content (desktop)', () => {
   });
 
   test('the wordmark keeps its text for assistive tech and paints an ember-to-ash gradient', async ({ page }) => {
-    await open(page);
+    await open2d(page);
     const h1 = page.getByRole('heading', { level: 1 });
     await expect(h1).toHaveText('Ember Run');
     const style = await h1.evaluate((el) => {
@@ -108,8 +133,8 @@ for (const vp of [
   test(`the wordmark is horizontally centred at ${vp.width}×${vp.height}`, async ({ page }) => {
     await page.setViewportSize(vp);
     await seedReturning(page);
-    await open(page);
-    await page.waitForTimeout(500); // entrance animation
+    await open2d(page);
+    await entranceDone(page);
     const box = (await page.locator('.title-name').boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThanOrEqual(4);
   });
@@ -118,7 +143,7 @@ for (const vp of [
 test.describe('M3.6 title: play prompt', () => {
   test('the prompt has focus and Enter starts a run', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await expect(playPrompt(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await runStarted(page);
@@ -127,7 +152,7 @@ test.describe('M3.6 title: play prompt', () => {
 
   test('Enter with focus on the page body starts a run', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Enter');
     await runStarted(page);
@@ -135,7 +160,7 @@ test.describe('M3.6 title: play prompt', () => {
 
   test('Space also starts a run but is never advertised', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     // innerText skips the closed flyout: Space is only named inside How to play's controls list.
     expect(await page.locator('.title-col').innerText()).not.toMatch(/space/i);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -145,7 +170,7 @@ test.describe('M3.6 title: play prompt', () => {
 
   test('a mouse click on the prompt starts a run', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await playPrompt(page).click();
     await runStarted(page);
   });
@@ -153,21 +178,19 @@ test.describe('M3.6 title: play prompt', () => {
   for (const name of ['How to play', 'Settings'] as const) {
     test(`Enter on a focused ${name} link activates the link and does not start a run`, async ({ page }) => {
       await seedReturning(page);
-      await open(page);
+      await open2d(page);
       const link = page.getByRole('button', { name, exact: true });
       await link.focus();
       await page.keyboard.press('Enter');
       if (name === 'How to play') await expect(page.locator('#title-howto')).toBeVisible();
       else await expect(page.getByRole('dialog')).toBeVisible();
-      await page.waitForTimeout(300);
-      expect(await screenName(page)).toBe('title');
-      expect(await page.evaluate(() => window.__ember!.world.time)).toBe(0);
+      await expectStillOnTitle(page);
     });
   }
 
   test('Enter on a focused Goals link opens Goals and does not start a run', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await goals(page).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('#title-goals')).toBeVisible();
@@ -211,7 +234,7 @@ test.describe('M3.6 title: play prompt', () => {
 
   test('the prompt pulses with normal motion', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const anim = await page.locator(MAIN_PROMPT_LABEL).evaluate((el) => getComputedStyle(el).animationName);
     expect(anim).toBe('title-pulse');
@@ -219,7 +242,7 @@ test.describe('M3.6 title: play prompt', () => {
 
   test('reduced motion stops the prompt pulse and the logo flicker', async ({ page }) => {
     await seedReturning(page);
-    await open(page, { settings: { reducedMotion: true } });
+    await open2d(page, { settings: { reducedMotion: true } });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const s = await page.evaluate(() => {
       const label = getComputedStyle(document.querySelector('.title-prompt:not(.title-flyout-play) .title-prompt-label')!);
@@ -234,7 +257,7 @@ test.describe('M3.6 title: play prompt', () => {
   test('the OS reduced-motion preference also stops the pulse', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedReturning(page);
-    await open(page, { settings: { reducedMotion: null } });
+    await open2d(page, { settings: { reducedMotion: null } });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const anim = await page.locator(MAIN_PROMPT_LABEL).evaluate((el) => getComputedStyle(el).animationName);
     expect(anim).toBe('none');
@@ -244,7 +267,7 @@ test.describe('M3.6 title: play prompt', () => {
 test.describe('M3.6 title: flyouts', () => {
   test('How to play opens a flyout with the steps and the keyboard controls; Esc closes it and returns focus', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     const link = howTo(page);
     await expect(link).toHaveAttribute('aria-expanded', 'false');
     await expect(link).toHaveAttribute('aria-controls', 'title-howto');
@@ -267,7 +290,7 @@ test.describe('M3.6 title: flyouts', () => {
   // M4.5 U-10: with How to play open, the duplicate title prompt is hidden and the panel's footer prompt
   // (M3.6 decision 14) carries the call to action, so it takes focus on a first launch.
   test('on first launch How to play is already open, the title prompt is hidden, the panel prompt has focus and Enter plays', async ({ page }) => {
-    await open(page);
+    await open2d(page);
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
     await expect(page.locator('.title-col > .title-prompt')).toBeHidden();
@@ -279,7 +302,7 @@ test.describe('M3.6 title: flyouts', () => {
 
   test('Goals shows n/3 progress and opens a flyout with the objectives', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     const link = goals(page);
     await expect(link).toHaveText(/Goals\s*2\/3/);
     await expect(link).toHaveAccessibleName('Goals, 2 of 3 done');
@@ -300,15 +323,14 @@ test.describe('M3.6 title: flyouts', () => {
 
   test('Settings opens the dialog, Enter never starts a run behind it, and closing returns focus to Settings', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await settings(page).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
-    await page.waitForTimeout(300);
-    expect(await screenName(page)).toBe('title');
+    await expectStillOnTitle(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(settings(page)).toBeFocused();
@@ -316,7 +338,7 @@ test.describe('M3.6 title: flyouts', () => {
 
   test('Tab goes prompt → How to play, and Enter opens it so Tab continues through its close and play buttons to Settings', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await expect(playPrompt(page)).toBeFocused();
     await page.keyboard.press('Tab');
     expect(await focusedName(page)).toBe('How to play');
@@ -331,7 +353,7 @@ test.describe('M3.6 title: flyouts', () => {
   });
 
   test('on first launch Tab goes from the How to play prompt → Settings → Goals → its flyout', async ({ page }) => {
-    await open(page); // first launch: How to play is open and its footer prompt has focus (M4.5 U-10)
+    await open2d(page); // first launch: How to play is open and its footer prompt has focus (M4.5 U-10)
     await expect(page.locator('#title-howto .title-flyout-play')).toBeFocused();
     const order: string[] = [];
     for (let i = 0; i < 2; i++) {
@@ -359,7 +381,7 @@ for (const vp of [
     for (const [name, id] of [['How to play', 'title-howto'], ['Goals', 'title-goals']] as const) {
       test(`the ${name} flyout is fully inside the viewport with all its content visible without scrolling`, async ({ page }) => {
         await seedReturning(page);
-        await open(page);
+        await open2d(page);
         await (name === 'Goals' ? goals(page) : howTo(page)).click();
         const panel = page.locator(`#${id}`);
         await expect(panel).toBeVisible();
@@ -390,7 +412,7 @@ test.describe('M3.6 title: phone portrait', () => {
 
   test('flyouts are bottom sheets flush with the viewport bottom; a backdrop tap closes without starting', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await howTo(page).click();
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
@@ -408,8 +430,7 @@ test.describe('M3.6 title: phone portrait', () => {
     const top = (await panel.boundingBox())!.y;
     await page.mouse.click(195, Math.min(top - 40, 200));
     await expect(panel).toBeHidden();
-    await page.waitForTimeout(300);
-    expect(await screenName(page)).toBe('title');
+    await expectStillOnTitle(page);
     // Esc also closes the sheet.
     await goals(page).click();
     await expect(page.locator('#title-goals')).toHaveAttribute('data-layout', 'sheet');
@@ -424,8 +445,8 @@ test.describe('M3.6 title: smallest phone', () => {
 
   test('no horizontal scroll, a one-line wordmark and 44 px targets at 320×568', async ({ page }) => {
     await seedReturning(page);
-    await open(page);
-    await page.waitForTimeout(500);
+    await open2d(page);
+    await entranceDone(page);
     const m = await page.evaluate(() => {
       const t = document.querySelector<HTMLElement>('.title')!;
       const h1 = document.querySelector<HTMLElement>('.title-name')!;
@@ -460,7 +481,7 @@ test.describe('M3.6 title: touch (phone landscape)', () => {
   test('after a touch the prompt says "Tap to play", the flyout shows touch controls, and a tap starts a run', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await seedReturning(page);
-    await open(page);
+    await open2d(page);
     await page.touchscreen.tap(20, 20);
     const prompt = page.getByRole('button', { name: 'Tap to play', exact: true });
     await expect(prompt).toBeVisible();

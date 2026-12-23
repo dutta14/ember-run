@@ -38,7 +38,10 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 720 },
-        deviceScaleFactor: 1,
+        // Half-resolution drawing: CSS layout, breakpoints and every viewport are unchanged, but CI's software WebGL
+        // fills a quarter of the pixels, so frames (and every Playwright action that waits on them) are ~4× cheaper.
+        // No tier feature depends on resolution; the DPR-cap test opens its own 2× context.
+        deviceScaleFactor: 0.5,
         launchOptions: { args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', '--disable-gpu-vsync', ...glArgs] },
       },
     },

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { frameTimeline, nextFrames, open, startRecorder, startRun, timeline, until, type FrameRow } from './helpers';
+import { fastForwardUntil, frameTimeline, nextFrames, open, startRecorder, startRun, timeline, until, type FrameRow } from './helpers';
 
 /** FRAMING.FIRE_FRAME_DIST and the calm zoom at 1280×720 (FRAMING.ZOOM_CALM). */
 const FIRE_FRAME_DIST = 45;
@@ -23,6 +23,21 @@ const INSET_SEED = 16;
 const CAMERA_SEED = 2;
 /** Sim time (s) the steering switches from holding the fire 33–39 m behind to dashing away from it. */
 const NEAR_UNTIL_S = 30;
+
+/** Count drawn frames (rAF) in `window.__m15Frames`, from 0, so a real-time wait can stop after enough of them. */
+async function countFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __m15Frames: number; __m15Counting?: boolean };
+    w.__m15Frames = 0;
+    if (w.__m15Counting) return;
+    w.__m15Counting = true;
+    const frame = (): void => {
+      w.__m15Frames++;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
 
 /**
  * Steer the fox every sim step (onStep: CI draws ~1 frame a second and one frame can carry many steps) by key
@@ -93,15 +108,39 @@ async function steerFireGap(page: Page): Promise<void> {
 
 test.describe('M1.5 camera and refuge inset', () => {
   test('the camera pulls back when the fire is within 45 m and returns to calm framing when it is far', async ({ page }) => {
-    // Sim keeps real time: 75 s of play plus startup on CI.
-    test.setTimeout(220_000);
+    // Fast-forwards to each judged stretch, then plays it in real time so the camera eases over drawn frames.
+    test.setTimeout(150_000);
     // Camera framing is the same on every tier; Low draws about 3× more frames than High on CI's software WebGL,
     // and the camera only eases when a frame is drawn.
     await open(page, { seed: CAMERA_SEED, settings: { quality: 'low' } });
     await steerFireGap(page);
     await startRun(page);
     await startRecorder(page);
-    await until(page, () => window.__ember!.world.time > 75, 170_000, '75 s of play');
+    // The steering runs per sim step, so it also steers through the fast-forwards. The camera only eases on drawn
+    // frames, so each judged stretch is played in real time: fire-near (gap 31–42 m from ~5 s to 27 s) until 10
+    // frames and 12 s of sim, then fire-far (gap > 56 m from ~43 s) until 14 frames and 52 s; 24 s / 75 s at most.
+    await fastForwardUntil(page, (w) => w.time >= 5.5, { label: 'sim 5.5 s' });
+    await countFrames(page);
+    await until(
+      page,
+      () => {
+        const t = window.__ember!.world.time;
+        return t > 24 || ((window as unknown as { __m15Frames: number }).__m15Frames >= 10 && t > 12);
+      },
+      60_000,
+      'fire-near frames',
+    );
+    await fastForwardUntil(page, (w) => w.time >= 42, { label: 'sim 42 s' });
+    await countFrames(page);
+    await until(
+      page,
+      () => {
+        const t = window.__ember!.world.time;
+        return t > 75 || ((window as unknown as { __m15Frames: number }).__m15Frames >= 14 && t > 52);
+      },
+      60_000,
+      'fire-far frames',
+    );
     const sim = await timeline(page);
     const all = (await frameTimeline(page)).filter((r) => !r.paused);
     const rows = all.filter((r) => r.t > 3);
@@ -137,13 +176,15 @@ test.describe('M1.5 camera and refuge inset', () => {
   });
 
   test('the refuge inset appears while a sheltering refuge is off screen and hides about 2.5 s after it resolves', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(120_000);
     // Low draws about 3× more frames than High on CI's software WebGL, so the hide is bracketed more tightly.
     await open(page, { seed: INSET_SEED, settings: { quality: 'low' } });
     await startRun(page, DROP_AND_GO);
     await startRecorder(page);
     // Shelter the rabbits in refuge 1 and run straight on, so it is off screen well before the fire reaches it.
-    await until(page, () => window.__ember!.world.refuges.get(1)?.state === 'banked', 120_000, 'refuge 1 to bank');
+    // Fast-forward to the shelter (~45.5 s); the inset and its hold are then watched over drawn frames.
+    await fastForwardUntil(page, (w) => w.refuges.get(1)?.state === 'sheltering', { label: 'refuge 1 sheltering' });
+    await until(page, () => window.__ember!.world.refuges.get(1)?.state === 'banked', 60_000, 'refuge 1 to bank');
     await until(page, () => window.__ember!.info()!.inset === -1, 30_000, 'the inset to hide');
     // Let the frame recorder log the frame that hid it.
     await nextFrames(page, 2);

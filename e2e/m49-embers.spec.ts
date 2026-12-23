@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Drift } from '../src/sim/embers';
 import type { World } from '../src/sim/world';
-import { ConsoleWatch, closeTitleSheet, open, recordToasts, startRun, toasts, until } from './helpers';
+import { ConsoleWatch, closeTitleSheet, fastForwardUntil, nextFrames, open, recordToasts, startRun, toasts, until } from './helpers';
 
 /**
  * M4.9 Ember feel: automatic pickup, E only drops, the re-pick lock, and the copy that goes with it.
@@ -18,7 +18,13 @@ import { ConsoleWatch, closeTitleSheet, open, recordToasts, startRun, toasts, un
  * at 17.65 s), and hands-off the fox runs back to the flames' reach later on. `installQa` (on the title, before
  * Play) removes every drift the test didn't place, every sim step, and `noPickup` holds the re-pick lock so no
  * pickup can happen at all while a test needs the fox empty-mouthed.
+ *
+ * Tests of the HUD, toasts, copy and touch controls run in the 2D view (the Solid UI is the same in both views,
+ * and 2D draws ~3× faster frames on CI). Taking a drift from the air is a sim rule with nothing on screen: it is
+ * replayed on the same seed and inputs in src/sim/world.test.ts ('M4.9 seed-1 journeys (moved from E2E)').
  */
+
+const TWO_D = { query: 'renderer=2d' };
 
 const PICKED_TOASTS = ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'];
 const DROPPED_TOASTS = ['Backburn lit', 'Burn line started'];
@@ -80,7 +86,7 @@ async function startCruising(page: Page): Promise<void> {
 test.describe('M4.9 embers: automatic pickup', () => {
   test('running through a landed ember drift puts the ember in the mouth without any key press', async ({ page }) => {
     await recordToasts(page);
-    await open(page);
+    await open(page, TWO_D);
     await installQa(page, { stopAfterPick: true });
     // On the first cruising step, lay a drift 6 m ahead; on the pickup step, record what the pickup did.
     // Seed 1, headless: placed at 1.00 s, taken at 1.62 s with 13.98 s of life left.
@@ -114,7 +120,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
       });
     });
     await startRun(page);
-    await until(page, () => (window as unknown as { __r89?: unknown }).__r89 !== undefined, 30_000, 'the drift to be picked up');
+    await fastForwardUntil(page, () => (window as unknown as { __r89?: unknown }).__r89 !== undefined, { max: 30, label: 'the drift to be picked up' });
 
     const r = await page.evaluate(() => {
       const g = window as unknown as { __qa: Qa; __r89: { consumed: boolean; backburns: number; carriedBefore: boolean } };
@@ -136,82 +142,8 @@ test.describe('M4.9 embers: automatic pickup', () => {
     await expect.poll(async () => (await toasts(page)).filter((t) => PICKED_TOASTS.some((p) => t.startsWith(p))).length).toBe(1);
   });
 
-  test('jumping over a landed drift takes it from the air, beyond the old ±1.2 m reach', async ({ page }) => {
-    await open(page);
-    await startCruising(page);
-    // In the page, every sim step: hold Space; at the top of the leap, lay a drift on the ground 1–2 m ahead,
-    // choosing the column whose ground puts it about 2.2 m under the fox's mouth (inside the new 3 m
-    // column, outside the old 1.2 m reach), so the result doesn't depend on the local slope.
-    // `dy` is drift height minus mouth height (mouth = fox.y + 0.45), read on the pickup step itself.
-    const r = await page.evaluate(
-      () =>
-        new Promise<{ dyPlaced: number; dyAtPickup: number; grounded: boolean }>((res, rej) => {
-          const e = window.__ember!;
-          const w = e.world;
-          const resolve = (v: { dyPlaced: number; dyAtPickup: number; grounded: boolean }): void => {
-            e.onStep(null);
-            res(v);
-          };
-          const reject = (err: Error): void => {
-            e.onStep(null);
-            rej(err);
-          };
-          const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
-          const MOUTH = 0.45;
-          let drift: { x: number; groundY: number } | null = null;
-          let dyPlaced = NaN;
-          const t0 = w.time;
-          const j0 = w.fox.jumps;
-          let pressedAt = w.time;
-          key('keydown');
-          const frame = (): void => {
-            const f = w.fox;
-            // If the press landed while the fox was briefly off the ground (crest), press again.
-            if (f.jumps === j0 && f.grounded && w.time - pressedAt > 0.3) {
-              key('keyup');
-              key('keydown');
-              pressedAt = w.time;
-            }
-            if (w.embers.carried) {
-              key('keyup');
-              if (!drift) return reject(new Error('picked up something before the drift was placed'));
-              resolve({ dyPlaced, dyAtPickup: drift.groundY - (f.y + MOUTH), grounded: f.grounded });
-              return;
-            }
-            if (!drift && f.jumps > j0 && !f.grounded && f.vy <= 0) {
-              let best: { x: number; g: number; dy: number } | null = null;
-              for (const c of [Math.floor(f.x + 1), Math.floor(f.x + 2)]) {
-                if (w.terrain.isWater(c)) continue;
-                const x = c + 0.5;
-                const g = w.terrain.heightAt(x);
-                const dy = g - (f.y + MOUTH);
-                if (dy >= -2.9 && dy < -1.5 && (!best || Math.abs(dy + 2.2) < Math.abs(best.dy + 2.2))) best = { x, g, dy };
-              }
-              if (!best) {
-                key('keyup');
-                return reject(new Error(`no ground 1.5–2.9 m under the mouth at the apex (fox ${(f.y - w.terrain.heightAt(f.x)).toFixed(2)} m up)`));
-              }
-              const d = { id: w.embers.nextDriftId++, x: best.x, y: best.g, groundY: best.g, landed: true, smolderT: 0, bornT: w.time };
-              w.embers.drifts.push(d);
-              drift = d;
-              dyPlaced = best.dy;
-            }
-            if (w.over || w.time - t0 > 3) {
-              key('keyup');
-              return reject(new Error(`no pickup within 3 s of sim time (placed=${!!drift})`));
-            }
-          };
-          e.onStep(frame);
-        }),
-    );
-    expect(r.dyPlaced, 'drift placed under the old reach').toBeLessThan(-1.2);
-    expect(r.grounded, 'picked up mid-air').toBe(false);
-    expect(r.dyAtPickup, 'drift was more than 1.2 m below the mouth at pickup').toBeLessThan(-1.2);
-  });
-
-
   test('walking back to within reach of the wildfire flames takes an ember from them without any key press', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     await installQa(page, { stopAfterPick: true });
     // From the first cruising step, hold brake (walk back toward the fire) until the pickup step, then let go.
     // Every other drift is removed each step, so the flames are the only source, and `stopAfterPick` stops any
@@ -252,7 +184,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
       });
     });
     await startRun(page);
-    await until(page, () => (window as unknown as { __r190?: unknown }).__r190 !== undefined, 60_000, 'the walk back to the flames');
+    await fastForwardUntil(page, () => (window as unknown as { __r190?: unknown }).__r190 !== undefined, { max: 60, label: 'the walk back to the flames' });
     const r = await page.evaluate(() => (window as unknown as { __r190: { nearFlames: boolean; nearDrift: boolean; dist: number; picksBefore: number; picksAt: number; err?: string } }).__r190);
     expect(r.err).toBeUndefined();
     expect(r.picksBefore, 'no ember before turning back').toBe(0);
@@ -266,7 +198,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
 test.describe('M4.9 embers: E only drops', () => {
   test('pressing E with no ember shows "No ember yet. Run through one to carry it." and lights nothing', async ({ page }) => {
     await recordToasts(page);
-    await open(page);
+    await open(page, TWO_D);
     // No pickup at all in this test (the fox must have no ember when E lands, however late that is).
     await installQa(page, { noPickup: true });
     await startCruising(page);
@@ -372,7 +304,7 @@ test.describe('M4.9 embers: E only drops', () => {
       });
     });
     await startRun(page);
-    await until(page, () => (window as unknown as { __r259?: unknown }).__r259 !== undefined, 60_000, 'pickup, drop and re-grab');
+    await fastForwardUntil(page, () => (window as unknown as { __r259?: unknown }).__r259 !== undefined, { max: 60, label: 'pickup, drop and re-grab' });
     const r = await page.evaluate(
       () => (window as unknown as { __r259: { dropT: number; pickT: number; picks: number; presses: number; burn: { state: number; kind: number }[]; err?: string } }).__r259,
     );
@@ -390,26 +322,23 @@ test.describe('M4.9 embers: E only drops', () => {
     await expect.poll(() => page.evaluate(() => window.__ember!.cues.emberPicked ?? 0)).toBe(2);
 
     // The backburn spreads on its own: more than one backburn cell burns or has burned.
-    await until(
-      page,
-      () => {
-        const w = window.__ember!.world;
-        const c0 = Math.floor(w.embers.backburns[0]!.x);
-        let n = 0;
-        for (let c = c0 - 10; c <= c0 + 30; c++) for (let l = 0; l < 3; l++) if (w.fire.cellKind(c, l) === 1 && w.fire.cellState(c, l) !== 0) n++;
-        return n >= 3;
-      },
-      60_000,
-      'the backburn to spread',
-    );
+    const spread = (w: World): boolean => {
+      const c0 = Math.floor(w.embers.backburns[0]!.x);
+      let n = 0;
+      for (let c = c0 - 10; c <= c0 + 30; c++) for (let l = 0; l < 3; l++) if (w.fire.cellKind(c, l) === 1 && w.fire.cellState(c, l) !== 0) n++;
+      return n >= 3;
+    };
+    await fastForwardUntil(page, spread, { max: 60, label: 'the backburn to spread' });
     expect((await toasts(page)).some((t) => DROPPED_TOASTS.some((p) => t.startsWith(p)))).toBe(true);
+    // Draw the burning backburn (3D), for the console check.
+    await nextFrames(page, 2);
     watch.expectClean();
   });
 });
 
 test.describe('M4.9 embers: keyboard copy', () => {
   test('How to play lists "E drop ember" and nothing about grabbing an ember', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.title-controls-list li').filter({ hasText: /E\s*drop ember/ })).toHaveCount(1);
@@ -423,11 +352,11 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
 
   test('the touch button is labelled "Drop", never shows an "available" state, and tapping it drops the carried ember', async ({ page }) => {
     // Two phases of real taps at CI's pace (CI run 51196456392: the no-ember half alone took ~2 min at High).
-    // Low quality draws faster frames; nothing here depends on the renderer.
+    // Nothing here depends on the renderer: the 2D view draws the fastest frames.
     test.setTimeout(330_000);
     const watch = new ConsoleWatch(page);
     await recordToasts(page);
-    await open(page, { settings: { quality: 'low' } });
+    await open(page, TWO_D);
     // Close the first-launch How to play with the keyboard first, then touch so the game switches to
     // touch input (the same switch m36-title relies on).
     await closeTitleSheet(page);

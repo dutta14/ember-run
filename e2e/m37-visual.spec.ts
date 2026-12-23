@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ConsoleWatch, STAY, nextFrames, open, pauseAtStep, simAdvance, startRun, until, walkIntoFire } from './helpers';
+import type { AutopilotPlan } from '../src/game/autopilot';
+import { ConsoleWatch, STAY, fastForward, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
 /**
  * M3.7 Visual fidelity II: browser-observable outcomes of the light/grade pass (grade.ts, post.ts,
@@ -157,23 +158,26 @@ async function attachShot(page: Page, info: TestInfo, name: string): Promise<voi
   await info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 }
 
+/** Shelter in the first stream (seed 1, refuge 0, no backburn) and stay in the water. */
+const SHELTER_BY_FIRE: AutopilotPlan = { refuge: 0, backburnOffset: null, mode: 'stay', holdS: 1e6 };
+/** Sim time to fast-forward to before drawing: in the water (~16 s), before the fire reaches the bank (~21 s). */
+const BEFORE_FIRE_S = 18;
+
 /**
- * Get the fox right up to the fire and keep it there: shelter in the first stream (seed 1, refuge 0, no backburn)
- * and stay in the water (the autopilot holds mid-stream; soaked, the fox takes no heat) while the fire burns up to
- * the bank and out. Nearness then stays high: with nothing burning it is measured from where the front stopped.
- * Headless (seed 1): in the water at 16 s, the fire burns at the bank with raw n > 0.9 for ~7 s from ~21 s, then
- * n holds at 0.94. Returns once the fire is out and a drawn frame shows smoothed n > 0.9 and grade > 0.5 (the
- * grade eases per drawn frame and slews under reduced flash), or after `limitS` of sim time; the assertions then
- * report. Why not hover in front of the fire: within the ~5 m where n > 0.9 the front surges at the fox's top
+ * Get the fox right up to the fire and keep it there: the run was started with SHELTER_BY_FIRE, so the fox
+ * shelters in the first stream and stays in the water (the autopilot holds mid-stream; soaked, the fox takes no
+ * heat) while the fire burns up to the bank and out. Nearness then stays high: with nothing burning it is measured
+ * from where the front stopped. Headless (seed 1): in the water at 16 s, the fire burns at the bank with raw
+ * n > 0.9 for ~7 s from ~21 s, then n holds at 0.94. Fast-forwards to BEFORE_FIRE_S (nothing near the fire is
+ * drawn before then), then draws until the fire is out and a drawn frame shows smoothed n > 0.9 and grade > 0.5
+ * (the grade eases per drawn frame and slews under reduced flash), or until `limitS` of sim time; the assertions
+ * then report. Why not hover in front of the fire: within the ~5 m where n > 0.9 the front surges at the fox's top
  * speed and the heat takes it in seconds, before the look has caught up at CI's 0.3–1 fps.
  * Needs the per-frame recorder (`installProbe(page, true)`).
  */
 async function shelterBesideFire(page: Page, limitS = 150): Promise<void> {
-  const t0 = await page.evaluate(() => {
-    const e = window.__ember!;
-    e.autopilot({ refuge: 0, backburnOffset: null, mode: 'stay', holdS: 1e6 });
-    return e.world.time;
-  });
+  await fastForwardUntil(page, (w, s) => w.time >= s, { args: BEFORE_FIRE_S, label: `${BEFORE_FIRE_S} s of sim` });
+  const t0 = await page.evaluate(() => window.__ember!.world.time);
   await page.waitForFunction(
     ([start, lim]: [number, number]) => {
       const w = window.__ember!.world;
@@ -183,13 +187,53 @@ async function shelterBesideFire(page: Page, limitS = 150): Promise<void> {
       return w.over || w.time - start > lim || settled;
     },
     [t0, limitS] as [number, number],
-    { timeout: 270_000, polling: 100 },
+    { timeout: 150_000, polling: 100 },
   );
 }
 
-/** Wait for `s` seconds of sim time. */
-async function waitSim(page: Page, s: number, timeout = 45_000): Promise<void> {
-  await page.waitForFunction((t) => (window.__ember?.world.time ?? 0) > t, s, { timeout, polling: 50 });
+/**
+ * End the run the honest way, like `walkIntoFire` in helpers.ts (same per-step steering toward the fire front,
+ * hopping out of water), but fast-forwards the walk until the fox is within 15 m of a burning front or starts to
+ * heat up, then draws the last stretch until the heat takes it.
+ */
+async function walkIntoFireFast(page: Page, limitS = 90): Promise<void> {
+  await page.evaluate((lim) => {
+    const e = window.__ember!;
+    e.autopilot(null);
+    const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    let held: string | null = null;
+    let hop = 0;
+    const hold = (code: string | null): void => {
+      if (held === code) return;
+      if (held) send('keyup', held);
+      if (code) send('keydown', code);
+      held = code;
+    };
+    const t0 = e.world.time;
+    e.onStep((w) => {
+      if (w.over || w.time - t0 > lim) {
+        hold(null);
+        e.onStep(null);
+        return;
+      }
+      const f = w.fox;
+      const front = w.fire.frontX;
+      hold(Number.isFinite(front) && front < f.x ? 'ArrowLeft' : 'ArrowRight');
+      if (f.grounded && (f.inWater || Math.abs(f.vx) < 0.5) && ++hop % 20 === 0) {
+        send('keydown', 'Space');
+        send('keyup', 'Space');
+      }
+    });
+  }, limitS);
+  const r = await page.evaluate(
+    (lim) =>
+      window.__ember!.advance(lim, {
+        until: (w) => w.fox.heat > 0.2 || (w.fire.burningCount > 0 && Math.abs(w.fox.x - w.fire.frontX) < 15),
+      }),
+    limitS,
+  );
+  expect(['until', 'over'], `fast-forward toward the fire stopped: ${JSON.stringify(r)}`).toContain(r.reason);
+  await until(page, () => !!window.__ember!.world.over, limitS * 1000, 'run over from heat');
 }
 
 function expectPropsOutOfRunBand(r: M37Row): void {
@@ -204,7 +248,8 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     await open(page, { settings: { quality: 'high' } });
     await installProbe(page, true);
     await startRun(page);
-    await waitSim(page, 6);
+    await fastForward(page, 6);
+    await nextFrames(page, 2);
     const r = await probe(page);
     await attachShot(page, info, 'm37-high-run.png');
 
@@ -230,7 +275,8 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     await open(page, { settings: { quality: 'medium' } });
     await installProbe(page, true);
     await startRun(page);
-    await waitSim(page, 6);
+    await fastForward(page, 6);
+    await nextFrames(page, 2);
     const r = await probe(page);
     await attachShot(page, info, 'm37-medium-run.png');
 
@@ -254,7 +300,8 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     await open(page, { settings: { quality: 'low' } });
     await installProbe(page, true);
     await startRun(page);
-    await waitSim(page, 6);
+    await fastForward(page, 6);
+    await nextFrames(page, 2);
     const r = await probe(page);
     await attachShot(page, info, 'm37-low-run.png');
 
@@ -292,8 +339,8 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
 
 test.describe('M3.7 grade blends calm → fire', () => {
   test('as the fox walks into the fire the grade tracks smoothstep(0.1, 0.9, n), the vignette darkens and the god-ray source moves to the fire', async ({ page }, info) => {
-    // Up to 150 s sheltering by the fire plus up to 90 s walking into it, roughly in real time.
-    test.setTimeout(400_000);
+    // Drawn from just before the fire reaches the bank until it is out, then the last of the walk into it.
+    test.setTimeout(240_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high' } });
     await installProbe(page, true);
@@ -302,11 +349,9 @@ test.describe('M3.7 grade blends calm → fire', () => {
     expect(title.uG, 'calm LUT on the title').toBe(0);
     expect(title.uVigA).toBeCloseTo(0.1, 5);
     await attachShot(page, info, 'm37-grade-calm.png');
-    await startRun(page);
-    await waitSim(page, 1);
-
+    await startRun(page, SHELTER_BY_FIRE);
     await shelterBesideFire(page);
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
     await attachShot(page, info, 'm37-grade-fire.png');
     const play = (await rows(page)).filter((x) => !x.over);
     expect(Math.max(...play.map((x) => x.n)), 'the fox got right up to the fire').toBeGreaterThan(0.85);
@@ -336,15 +381,14 @@ test.describe('M3.7 grade blends calm → fire', () => {
   });
 
   test('under reduced flash the grade changes by at most 0.5 per second and god-ray weight is halved', async ({ page }) => {
-    // Up to 150 s sheltering by the fire plus up to 90 s walking into it, roughly in real time.
-    test.setTimeout(400_000);
+    // Drawn from just before the fire reaches the bank until it is out, then the last of the walk into it.
+    test.setTimeout(240_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high', reducedFlash: true } });
     await installProbe(page, true);
-    await startRun(page);
-    await waitSim(page, 1);
+    await startRun(page, SHELTER_BY_FIRE);
     await shelterBesideFire(page);
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
     const play = (await rows(page)).filter((x) => !x.over);
     expect(Math.max(...play.map((x) => x.n))).toBeGreaterThan(0.85);
     expect(Math.max(...play.map((x) => x.uG)), 'the grade still reaches the fire look').toBeGreaterThan(0.4);
@@ -366,15 +410,14 @@ test.describe('M3.7 grade blends calm → fire', () => {
   });
 
   test('under reduced motion the god-ray source stays on the sun near the fire and the smoke roll is frozen', async ({ page }) => {
-    // Up to 150 s sheltering by the fire plus up to 90 s walking into it, roughly in real time.
-    test.setTimeout(400_000);
+    // Drawn from just before the fire reaches the bank until it is out, then the last of the walk into it.
+    test.setTimeout(240_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high', reducedMotion: true } });
     await installProbe(page, true);
-    await startRun(page);
-    await waitSim(page, 1);
+    await startRun(page, SHELTER_BY_FIRE);
     await shelterBesideFire(page);
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
     const play = (await rows(page)).filter((x) => !x.over);
     expect(Math.max(...play.map((x) => x.n))).toBeGreaterThan(0.85);
     const lit = play.filter((x) => x.raysOn);
@@ -391,22 +434,24 @@ test.describe('M3.7 grade blends calm → fire', () => {
 
 test.describe('M3.7 world detail and scene health', () => {
   test('props are one shadow-casting instanced mesh in the scene, thinner on lower tiers, and never in the run band', async ({ page }, info) => {
-    // One load at High, paused early in the run, then Medium and Low picked from the pause menu's Settings: the
+    // One load at Low, paused early in the run, then Medium and High picked from the pause menu's Settings: the
     // renderer switches tier live and rebuilds the props every drawn frame, so each tier is probed on the same paused
-    // frame (same camera, same chunks). Was three page loads, one per tier, which ran out of 180 s on CI.
-    test.setTimeout(180_000);
+    // frame (same camera, same chunks). Low first so the menu clicks run on cheap frames until the last switch.
+    test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
-    await open(page, { settings: { quality: 'high' } });
+    await open(page, { settings: { quality: 'low' } });
     await installProbe(page);
     await startRun(page);
-    // Paused from the step hook at step 120 (2 s); with ?catchup=1 it can land up to one frame's steps later.
-    const at = await pauseAtStep(page, 120);
+    // Fast-forward to step 120 (2 s) and pause exactly there.
+    await fastForward(page, 2, { pause: true });
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+    const at = await page.evaluate(() => window.__ember!.world.steps);
     info.annotations.push({ type: 'paused-at-step', description: String(at) });
     const counts: Record<string, number> = {};
-    for (const quality of ['high', 'medium', 'low'] as const) {
-      if (quality !== 'high') {
+    for (const quality of ['low', 'medium', 'high'] as const) {
+      if (quality !== 'low') {
         await page.getByRole('button', { name: 'Settings', exact: true }).click();
-        await page.getByRole('radio', { name: quality === 'medium' ? 'Medium' : 'Low', exact: true }).check();
+        await page.getByRole('radio', { name: quality === 'medium' ? 'Medium' : 'High', exact: true }).check();
         await page.getByRole('button', { name: 'Back', exact: true }).click();
       }
       await nextFrames(page, 1);
@@ -424,23 +469,27 @@ test.describe('M3.7 world detail and scene health', () => {
   });
 
   test('a stay run renders calm, fire-approaching and firebreak scenes on High with no console or WebGL errors, graded by nearness', async ({ page }, info) => {
-    // Sim keeps real time through a whole stay run up to the firebreak.
-    test.setTimeout(300_000);
+    // Fast-forwarded to each scene, then two drawn frames there (camera and nearness catch up) before probing.
+    test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high' } });
     await installProbe(page, true);
     await startRun(page, STAY);
 
-    await until(page, () => window.__ember!.world.snapshot().fireGap > 50 && window.__ember!.world.time > 3, 90_000, 'calm forest');
+    await fastForwardUntil(page, (w) => w.snapshot().fireGap > 50 && w.time > 3, { label: 'calm forest' });
+    await nextFrames(page, 2);
     const calm = await probe(page);
     expect(calm.uG).toBeCloseTo(gradeBlend(calm.n), 3);
     expectPropsOutOfRunBand(calm);
     await attachShot(page, info, 'm37-stay-calm.png');
 
-    await until(page, () => window.__ember!.world.snapshot().fireGap < 45, 120_000, 'fire approaching');
+    await fastForwardUntil(page, (w) => w.snapshot().fireGap < 45, { label: 'fire approaching' });
+    await nextFrames(page, 2);
     await attachShot(page, info, 'm37-stay-approach.png');
 
-    await until(page, () => (window.__ember!.cues.firebreak ?? 0) >= 1, 120_000, 'firebreak');
+    // The firebreak cue is counted per frame (a fast-forward chunk), so this stops within one chunk of it.
+    await fastForwardUntil(page, () => (window.__ember!.cues.firebreak ?? 0) >= 1, { label: 'firebreak' });
+    await nextFrames(page, 2);
     const fb = await probe(page);
     expect(fb.gradeIsFinal).toBe(true);
     expect(fb.uG).toBeCloseTo(gradeBlend(fb.n), 3);
@@ -464,9 +513,9 @@ test.describe('M3.7 world detail and scene health', () => {
     expect(await page.evaluate(() => window.__ember!.info()?.kind)).toBe('2d');
     await startRun(page);
     const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-    // 3 more sim seconds (waitSim waits for an absolute time, which may already have passed); hands-off the
-    // fox runs ~8.4 m/s on seed 1.
-    await simAdvance(page, 3);
+    // 3 more sim seconds; hands-off the fox runs ~8.4 m/s on seed 1. Then draw on in 2D.
+    await fastForward(page, 3);
+    await nextFrames(page, 2);
     expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
     expect(requested.some((u) => /\/src\/render\/three\/(grade|post|props|shadows)\.ts/.test(u)), 'no M3.7 Three modules load in 2D').toBe(false);
     watch.expectClean();

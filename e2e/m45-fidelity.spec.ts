@@ -1,7 +1,7 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import type { BufferGeometry, InstancedMesh, Material, Mesh, Object3D, Scene } from 'three';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { BENIGN_GL, GL_ERROR } from './helpers';
+import { BENIGN_GL, fastForwardUntil, GL_ERROR } from './helpers';
 // Type-only: brings in the `window.__ember` global declaration.
 export type { EmberDebugHook } from '../src/game/loop';
 
@@ -11,14 +11,19 @@ export type { EmberDebugHook } from '../src/game/loop';
  * Each test is independent and drives the shortest state it needs through `window.__ember` (seed 1):
  * - title (calm) scene: no run at all;
  * - fire-lit scene: the fox walks back into the fire (the wildfire starts behind it), seconds, no refuge logic;
- * - stream / refuge: the proven seed-1 "stay" autopilot to the first stream, waiting only for the state asserted.
- * Self-contained on purpose: no imports from helpers.ts (reworked in parallel).
+ * - stream / refuge: the proven seed-1 "stay" autopilot, one shared run for the stream, toast and marker checks.
+ * Sim stretches with nothing drawn under test are fast-forwarded (`fastForwardUntil`); drawn output is then
+ * checked over real frames. Low quality: nothing here is High-only (the contour, actor and halo materials and
+ * the understorey are built on every tier), and a Low frame is ~3× cheaper on CI. Pure title and HUD DOM
+ * checks use the 2D view, which has the same Solid UI.
  * Scene internals are read from `window.__ember.renderer` (the live ThreeRenderer) only for "the asset is in the
  * scene" checks (docs/README.md, Definition of done (tests)); everything else is DOM or sim state.
  */
 
+/** Title and HUD DOM checks: the Solid UI is the same over the 2D view, which draws ~3× faster on CI. */
+const TWO_D = 'renderer=2d';
 const STAY: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 };
-const SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: true, vibration: false };
+const SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', view: '3d', sound: true, vibration: false };
 
 /** The parts of the live ThreeRenderer these specs read (TS-private fields are plain properties at runtime). */
 interface R3 {
@@ -90,28 +95,17 @@ async function until<T>(page: Page, fn: () => T, timeout: number, label: string)
 
 /**
  * Walk the fox back toward the wildfire (which starts behind it) until it is within `gap` m, then let go.
- * Steered every sim step (onStep): with ?catchup=1 one drawn frame can carry ~180 steps on CI, so a Node-side
- * poll could let the fox walk straight into the flames. Gives up after 60 s of sim time.
+ * Fast-forwarded and checked every sim step, so the fox stops exactly there; at most 60 s of sim time.
  */
 async function approachFire(page: Page, gap = 10): Promise<void> {
-  const ok = await page.evaluate(
-    (g) =>
-      new Promise<boolean>((resolve) => {
-        const e = window.__ember!;
-        const key = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
-        const t0 = e.world.time;
-        key('keydown');
-        e.onStep((w) => {
-          const near = w.snapshot().fireGap < g;
-          if (!near && !w.over && w.time - t0 < 60) return;
-          e.onStep(null);
-          key('keyup');
-          resolve(near);
-        });
-      }),
-    gap,
-  );
-  expect(ok, `the fire within ${gap} m`).toBe(true);
+  const key = (type: string): Promise<boolean> =>
+    page.evaluate((t) => window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true })), type);
+  await key('keydown');
+  try {
+    await fastForwardUntil(page, (w, g) => w.snapshot().fireGap < g, { max: 60, args: gap, label: `the fire within ${gap} m` });
+  } finally {
+    await key('keyup');
+  }
 }
 
 /** Resolve after `n` more frames have been drawn (rendered checks; CI draws ~0.3–3 fps). */
@@ -211,24 +205,6 @@ test.describe('M4.5 W ground and water', () => {
     watch.expectClean();
   });
 
-  test('when the fox reaches the first stream its water is drawn, with no console or WebGL errors', async ({ page }) => {
-    test.setTimeout(120_000);
-    const watch = new Console(page);
-    await openGame(page);
-    await startRun(page, STAY);
-    await until(page, () => window.__ember!.world.fox.inWater, 90_000, 'the fox in the stream');
-    await until(
-      page,
-      () => {
-        const t = (window.__ember!.renderer as R3).terrain;
-        return t.water.visible && t.waterCount > 0;
-      },
-      30_000,
-      'the stream water to be drawn',
-    );
-    watch.expectClean();
-  });
-
   test('ground the wildfire has passed shows as burnt (ash or embers), not grass', async ({ page }) => {
     test.setTimeout(120_000);
     const watch = new Console(page);
@@ -277,7 +253,7 @@ test.describe('M4.5 A2 species models', () => {
       });
     });
     await startRun(page, STAY);
-    await until(page, () => (window as unknown as { __made: string[] }).__made.length === 2 || null, 60_000, 'a deer and an owlet ahead of the fox');
+    await fastForwardUntil(page, () => (window as unknown as { __made: string[] }).__made.length === 2, { max: 60, label: 'a deer and an owlet ahead of the fox' });
     await until(
       page,
       () => {
@@ -292,21 +268,41 @@ test.describe('M4.5 A2 species models', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test.describe('M4.5 U5 refuge marker', () => {
-  const shelteringId = (page: Page): Promise<number> =>
-    until(page, () => (window.__ember!.world.refuges.all().find((r) => r.state === 'sheltering')?.def.id ?? -1) + 1, 90_000, 'the line to shelter').then((n) => n - 1);
+type MarkerRow = { t: number; kind: string; badge: string; count: number; arc: number };
+type MarkerRec = { rows: MarkerRow[]; id: number };
 
-  test('a sheltering stream marker shows the stream glyph, the live animal count and a countdown arc that runs down', async ({ page }) => {
-    test.setTimeout(150_000);
-    const watch = new Console(page);
-    // Low quality: more drawn frames while the line shelters (the marker overlay is the same on every tier).
-    await openGame(page, { settings: { quality: 'low' } });
-    await startRun(page, STAY);
-    // Seed 1 STAY (checked headless after M4.9): the line shelters in stream 2 at ≈ 46.4 s and it banks at ≈ 54.6 s.
-    // That is two to eight drawn frames on CI, too few for a chain of Node-side polls (each can cost a frame), so
-    // the sheltering marker is sampled every drawn frame, after the game's own frame, with the refuge's live count.
+/**
+ * One seed-1 STAY run (checked headless after M4.9): the fox reaches the first stream at ≈ 20 s, the line shelters
+ * in stream 2 at ≈ 46.4 s and it banks at ≈ 54.6 s. The recorders don't touch the run, so the checks share it.
+ */
+test.describe.serial('M4.5 seed-1 stay run: stream, toast stack and refuge marker', () => {
+  let page: Page;
+  let watch: Console;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    const use = test.info().project.use;
+    page = await browser.newPage({ baseURL: use.baseURL, viewport: use.viewport ?? null, deviceScaleFactor: use.deviceScaleFactor });
+    watch = new Console(page);
+    await openGame(page);
     await page.evaluate(() => {
       const e = window.__ember!;
+      // Toast rows on screen: sampled every drawn frame, and every sim step so the fast-forwarded stretches
+      // (no frames drawn) are covered too. The stack's two-row cap and its leaving flags are set synchronously.
+      const w = window as unknown as { __rows: { max: number; seen: number } };
+      w.__rows = { max: 0, seen: 0 };
+      const count = (): void => {
+        const n = document.querySelectorAll('.hud-toasts .hud-toast:not([data-leaving])').length;
+        w.__rows.max = Math.max(w.__rows.max, n);
+        if (n > 0) w.__rows.seen++;
+      };
+      e.onStep(count);
+      const loop = (): void => {
+        count();
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      // The sheltering marker, sampled every drawn frame after the game's own frame, with the refuge's live count.
       const rows: { t: number; kind: string; badge: string; count: number; arc: number }[] = [];
       const rec = { rows, id: -1 };
       (window as unknown as { __marker: typeof rec }).__marker = rec;
@@ -327,19 +323,51 @@ test.describe('M4.5 U5 refuge marker', () => {
       };
       requestAnimationFrame(frame);
     });
-    type Rec = { rows: { t: number; kind: string; badge: string; count: number; arc: number }[]; id: number };
-    await until(page, () => (window as unknown as { __marker: Rec }).__marker.id >= 0 || null, 90_000, 'the line to shelter');
+    await startRun(page, STAY);
+  });
+
+  test.afterAll(async () => {
+    await page?.close();
+  });
+
+  test('when the fox reaches the first stream its water is drawn, with no console or WebGL errors', async () => {
+    await fastForwardUntil(page, (w) => w.fox.inWater, { max: 60, label: 'the fox in the stream' });
     await until(
       page,
       () => {
-        const id = (window as unknown as { __marker: Rec }).__marker.id;
+        const t = (window.__ember!.renderer as R3).terrain;
+        return t.water.visible && t.waterCount > 0;
+      },
+      30_000,
+      'the stream water to be drawn',
+    );
+    watch.expectClean();
+  });
+
+  test('the toast stack never shows more than two rows at once while hints and refuge toasts arrive', async () => {
+    // Up to the line sheltering: the run's hints plus the stream's toasts. Fast-forward to a few seconds before it,
+    // so the sheltering marker below is drawn in real frames from its first moment.
+    await fastForwardUntil(page, (w) => w.time >= 42 || w.refuges.all().some((r) => r.state === 'sheltering'), { max: 60, label: 'just before the line shelters' });
+    await until(page, () => window.__ember!.world.refuges.all().some((r) => r.state === 'sheltering' && r.count > 0), 60_000, 'the line to reach the stream');
+    await until(page, () => (window as unknown as { __rows: { seen: number } }).__rows.seen > 0, 30_000, 'a toast or hint row');
+    const rows = await page.evaluate(() => (window as unknown as { __rows: { max: number } }).__rows.max);
+    expect(rows).toBeLessThanOrEqual(2);
+  });
+
+  test('a sheltering stream marker shows the stream glyph, the live animal count and a countdown arc that runs down', async () => {
+    // Sheltering lasts ≈ 8 s of sim: a few drawn frames at Low on CI, each sampled by the recorder.
+    await until(page, () => (window as unknown as { __marker: MarkerRec }).__marker.id >= 0 || null, 60_000, 'the line to shelter');
+    await until(
+      page,
+      () => {
+        const id = (window as unknown as { __marker: MarkerRec }).__marker.id;
         const st = window.__ember!.world.refuges.get(id)?.state;
         return st !== 'sheltering' || null;
       },
-      90_000,
+      60_000,
       'the stream to resolve',
     );
-    const { rows } = await page.evaluate(() => (window as unknown as { __marker: Rec }).__marker);
+    const { rows } = await page.evaluate(() => (window as unknown as { __marker: MarkerRec }).__marker);
     const dump = JSON.stringify(rows);
     expect(rows.length, `the sheltering marker was drawn (${dump})`).toBeGreaterThan(0);
     expect(rows.every((r) => r.kind === 'stream'), `the sheltering marker shows the stream glyph (${dump})`).toBe(true);
@@ -351,13 +379,9 @@ test.describe('M4.5 U5 refuge marker', () => {
     watch.expectClean();
   });
 
-  test('a banked stream marker reads "Safe N" with the number of animals saved', async ({ page }) => {
-    // Sim keeps real time: up to 90 s to shelter plus up to 90 s to resolve, plus startup.
-    test.setTimeout(240_000);
-    const watch = new Console(page);
-    await openGame(page);
-    await startRun(page, STAY);
-    const id = await shelteringId(page);
+  test('a banked stream marker reads "Safe N" with the number of animals saved', async () => {
+    const id = await page.evaluate(() => (window as unknown as { __marker: MarkerRec }).__marker.id);
+    expect(id, 'the line sheltered').toBeGreaterThanOrEqual(0);
     const state = await untilArg(
       page,
       (rid) => {
@@ -365,7 +389,7 @@ test.describe('M4.5 U5 refuge marker', () => {
         return r && (r.state === 'banked' || r.state === 'failed') ? r.state : null;
       },
       id,
-      90_000,
+      30_000,
       'the stream to resolve',
     );
     expect(state, 'the seed-1 stay plan banks its stream').toBe('banked');
@@ -377,30 +401,8 @@ test.describe('M4.5 U5 refuge marker', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test.describe('M4.5 U interface', () => {
-  test('the toast stack never shows more than two rows at once while hints and refuge toasts arrive', async ({ page }) => {
-    test.setTimeout(150_000);
-    await openGame(page);
-    await page.evaluate(() => {
-      const w = window as unknown as { __rows: { max: number; seen: number } };
-      w.__rows = { max: 0, seen: 0 };
-      const loop = (): void => {
-        const n = document.querySelectorAll('.hud-toasts .hud-toast:not([data-leaving])').length;
-        w.__rows.max = Math.max(w.__rows.max, n);
-        if (n > 0) w.__rows.seen++;
-        requestAnimationFrame(loop);
-      };
-      requestAnimationFrame(loop);
-    });
-    await startRun(page, STAY);
-    // Up to the line sheltering: the run's hints plus the stream's toasts.
-    await until(page, () => window.__ember!.world.refuges.all().some((r) => r.state === 'sheltering' && r.count > 0), 90_000, 'the line to reach the stream');
-    await until(page, () => (window as unknown as { __rows: { seen: number } }).__rows.seen > 0, 30_000, 'a toast or hint row');
-    const rows = await page.evaluate(() => (window as unknown as { __rows: { max: number } }).__rows.max);
-    expect(rows).toBeLessThanOrEqual(2);
-  });
-
   test('the HUD labels the score with a visual "Score" label hidden from screen readers', async ({ page }) => {
-    await openGame(page);
+    await openGame(page, { query: TWO_D });
     await startRun(page);
     const label = page.locator('.hud-score .hud-score-label');
     await expect(label).toBeVisible();
@@ -410,7 +412,7 @@ test.describe('M4.5 U interface', () => {
   });
 
   test('the title shows 24 animated ember motes around the wordmark', async ({ page }) => {
-    await openGame(page);
+    await openGame(page, { query: TWO_D });
     const motes = page.locator('.title-motes i');
     await expect(motes).toHaveCount(24);
     await expect(page.locator('.title-motes')).not.toHaveCSS('display', 'none');
@@ -418,14 +420,14 @@ test.describe('M4.5 U interface', () => {
   });
 
   test('with reduced motion the title shows no ember motes', async ({ page }) => {
-    await openGame(page, { settings: { reducedMotion: true } });
+    await openGame(page, { query: TWO_D, settings: { reducedMotion: true } });
     await expect(page.locator('.app')).toHaveAttribute('data-reduced-motion', 'true');
     await expect(page.locator('.title-motes')).toHaveCSS('display', 'none');
   });
 
   test('at 1280×720 the first-launch How to play sits beside the wordmark without covering it, and the duplicate prompt is hidden', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await openGame(page);
+    await openGame(page, { query: TWO_D });
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
     const name = page.locator('.title-name');
@@ -442,13 +444,13 @@ test.describe('M4.5 U interface', () => {
   });
 
   test('the How to play controls show M as a keycap', async ({ page }) => {
-    await openGame(page);
+    await openGame(page, { query: TWO_D });
     await expect(page.locator('#title-howto')).toBeVisible();
     await expect(page.locator('#title-howto .title-controls-list kbd', { hasText: /^M$/ })).toHaveCount(1);
   });
 
   test('on first launch the How to play play button has focus and Enter starts the run', async ({ page }) => {
-    await openGame(page);
+    await openGame(page, { query: TWO_D });
     await expect(page.locator('#title-howto .title-flyout-play')).toBeFocused();
     await page.keyboard.press('Enter');
     await until(page, () => (window.__ember?.world.time ?? 0) > 0, 20_000, 'the run to start');

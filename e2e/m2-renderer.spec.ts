@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ConsoleWatch, RUN_ON, nextFrames, open, recordToasts, simAdvance, startRun, toasts, until } from './helpers';
+import { ConsoleWatch, RUN_ON, fastForward, nextFrames, open, recordToasts, simAdvance, startRun, toasts, until } from './helpers';
 
 const kind = (page: Page): Promise<string | undefined> => page.evaluate(() => window.__ember!.info()?.kind);
 const steps = (page: Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
@@ -15,9 +15,10 @@ async function expectNoticeShown(page: Page): Promise<void> {
 
 async function expectPlays(page: Page): Promise<void> {
   const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-  // 3 s more of sim from wherever it is now: a 2D warm-up stall can already have carried it past 2.5 s
-  // (the fox cruises at ~8.5 m/s, so 3 s is ~25 m). Sim keeps real time, but CI's first frames can take seconds.
-  await simAdvance(page, 3, 45_000);
+  // 3 s more of sim from wherever it is now (the fox cruises at ~8.5 m/s, so 3 s is ~25 m), then a couple of
+  // drawn frames so the view keeps drawing the run.
+  await fastForward(page, 3);
+  await nextFrames(page, 2);
   expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
@@ -127,7 +128,8 @@ test.describe('M2 graphics tiers and resources', () => {
     await startRun(page, RUN_ON);
     expect(await page.evaluate(() => window.__ember!.info()!.tier)).toBe('high');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    // Enter on the focused button rather than click(): a click waits on several High frames (seconds each on CI).
+    await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
     await page.getByRole('radio', { name: 'Low', exact: true }).check();
     await expect.poll(() => page.evaluate(() => window.__ember!.info()!.tier), { timeout: 45_000 }).toBe('low');
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings')!).quality)).toBe('low');
@@ -142,42 +144,37 @@ test.describe('M2 graphics tiers and resources', () => {
   });
 
   test('20 restarts keep geometry, texture, canvas and audio counts flat', async ({ page }) => {
-    // Each restart waits for 3 drawn frames, and CI's High tier draws 0.3–1 frames a second.
-    test.setTimeout(420_000);
+    // Low: the per-run resources (terrain chunks, trees, props, actors, fire, smoke, audio) are rebuilt on every
+    // tier; High-only resources (composer, LUTs, shadow map) belong to the tier, not the run.
+    test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
-    await open(page, { settings: { quality: 'high' } });
+    await open(page);
     await startRun(page, RUN_ON);
-    await until(page, () => window.__ember!.world.time > 3, 60_000, '3 s of play');
-    // Read every run at the same sim state: paused at step 120 (the pause lands inside the frame, so a slow CI
-    // frame can't carry one run further into the level than another and lazily build more of it).
-    // The step tap is kept across restarts.
-    const SAMPLE_STEP = 120; // also inlined in the page-side `until` below
-    await page.evaluate((at) => {
-      window.__ember!.onStep((w) => {
-        if (w.steps === at) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
-      });
-    }, SAMPLE_STEP);
+    // Read every run at the same sim state: fast-forwarded to step 120 and paused exactly there, so no run gets
+    // further into the level than another and lazily builds more of it.
+    const SAMPLE_STEP = 120;
     const rows: { geo: number; tex: number; nodes: number; contexts: number; voices: number; tier: string }[] = [];
-    try {
-      for (let i = 0; i < 20; i++) {
-        await page.evaluate((p) => {
+    for (let i = 0; i < 20; i++) {
+      // One evaluate, so no frame can step the new run before the fast-forward starts counting.
+      await page.evaluate(
+        ([p, n]) => {
           window.__ember!.restart();
           window.__ember!.autopilot(p);
-        }, RUN_ON);
-        await until(page, () => window.__ember!.world.steps >= 120 && document.querySelector('.pause') !== null, 60_000, `run ${i + 1} paused at step ${SAMPLE_STEP}`);
-        expect(await steps(page), `run ${i + 1} is read at the same sim step`).toBe(SAMPLE_STEP);
-        // Let the paused run draw (counts are read from the renderer, which only changes when a frame is drawn).
-        await nextFrames(page, 3);
-        rows.push(
-          await page.evaluate(() => {
-            const i = window.__ember!.info()!;
-            const a = window.__ember!.audio()!;
-            return { geo: i.geometries ?? 0, tex: i.textures ?? 0, nodes: a.nodes, contexts: a.contexts, voices: a.voices, tier: String(i.tier) };
-          }),
-        );
-      }
-    } finally {
-      await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
+          window.__ember!.advance(n / 60, { pause: true });
+        },
+        [RUN_ON, SAMPLE_STEP] as const,
+      );
+      await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+      expect(await steps(page), `run ${i + 1} is read at the same sim step`).toBe(SAMPLE_STEP);
+      // Let the paused run draw (counts are read from the renderer, which only changes when a frame is drawn).
+      await nextFrames(page, 2);
+      rows.push(
+        await page.evaluate(() => {
+          const i = window.__ember!.info()!;
+          const a = window.__ember!.audio()!;
+          return { geo: i.geometries ?? 0, tex: i.textures ?? 0, nodes: a.nodes, contexts: a.contexts, voices: a.voices, tier: String(i.tier) };
+        }),
+      );
     }
     const first = rows[0]!;
     for (const r of rows) {
@@ -193,15 +190,16 @@ test.describe('M2 graphics tiers and resources', () => {
   });
 
   test('shrubs keep their places from frame to frame while the view scrolls (no blinking)', async ({ page }) => {
-    await open(page, { settings: { quality: 'high' } });
+    // Low: shrub placement (understorey.ts) doesn't depend on the tier.
+    await open(page);
     await startRun(page);
-    await until(page, () => window.__ember!.world.time > 2, 45_000);
+    await fastForward(page, 2);
     const r = await page.evaluate(
       () =>
         new Promise<{ frames: number; compared: number; missing: number; worst: string }>((resolve) => {
-          // Rendered output, so per drawn frame (rAF). CI draws 0.3–1 frames a second, so stop after 180 frames,
-          // 600 compared shrubs or 90 s, whichever comes first. A bigger scroll between frames still leaves
-          // an overlap whose shrubs must all stay put.
+          // Rendered output, so per drawn frame (rAF). Stop once 15 frames have compared more than 100 shrubs, or
+          // after 180 frames, 600 compared shrubs or 90 s, whichever comes first. A bigger scroll between frames
+          // still leaves an overlap whose shrubs must all stay put.
           const t0 = performance.now();
           // Debug-only accessor (loop.ts installDebugHook): the Three renderer's shrub InstancedMesh.
           type Shrubs = { count: number; instanceMatrix: { array: ArrayLike<number> } };
@@ -231,7 +229,9 @@ test.describe('M2 graphics tiers and resources', () => {
               }
             }
             prev = cur;
-            if (++frames < 180 && compared < 600 && performance.now() - t0 < 90_000) requestAnimationFrame(frame);
+            frames++;
+            const enough = frames >= 15 && compared > 100;
+            if (!enough && frames < 180 && compared < 600 && performance.now() - t0 < 90_000) requestAnimationFrame(frame);
             else resolve({ frames, compared, missing, worst });
           };
           requestAnimationFrame(frame);
@@ -247,7 +247,8 @@ test.describe('M2 graphics tiers and resources', () => {
 test.describe('M2 context loss', () => {
   test('a lost WebGL context auto-pauses and restores; a second loss offers 2D and the run continues there', async ({ page }) => {
     const watch = new ConsoleWatch(page, [/CONTEXT_LOST|context lost/i]);
-    await open(page, { settings: { quality: 'high' } });
+    // Low: context loss and restore are the same on every tier.
+    await open(page);
     await startRun(page, RUN_ON);
     await until(page, () => window.__ember!.world.time > 0.8, 30_000, 'some play');
     const lose = (): Promise<void> =>
@@ -261,8 +262,8 @@ test.describe('M2 context loss', () => {
     await expect(page.getByText('The view paused. Redrawing…')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
     const l0 = await steps(page);
-    // At least one full game frame must run in between for this to mean anything.
-    await page.waitForTimeout(400);
+    // At least one full game frame must run in between for this to mean anything: the second rAF callback
+    // comes after a whole frame of the game loop.
     await nextFrames(page, 2);
     expect(await steps(page), 'the sim is frozen while the view is lost').toBe(l0);
 

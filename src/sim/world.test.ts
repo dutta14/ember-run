@@ -2,6 +2,7 @@ import { FOLLOWER, SIM, WORLD } from '../config';
 import { RIGHT, press, runRefugeScenario } from './testHelpers';
 import type { Rabbit } from './followers';
 import type { RefugeDef } from './terrain';
+import { KIND_BACKBURN, KIND_WILD } from './fire';
 import { NO_INPUT, type GameEvent, type Input } from './types';
 import { World } from './world';
 
@@ -415,5 +416,208 @@ describe('M4 weather and smoke in the world', () => {
       expect(s.smoke).toBeLessThanOrEqual(1);
       expect(s.smoky).toBe(s.smoke > 0.35);
     }
+  });
+});
+
+/**
+ * Seed-1 journeys moved from the M4.9 E2E specs (m49-physics, m49-embers): the same seed, the same inputs on the
+ * same steps (a key the E2E dispatched from its per-step tap reaches the next step's input) and the same thresholds.
+ */
+describe('M4.9 seed-1 journeys (moved from E2E)', () => {
+  const median = (xs: number[]): number => {
+    const s = [...xs].sort((a, b) => a - b);
+    return s[s.length >> 1] ?? NaN;
+  };
+  const seed1 = (): World => new World({ seed: 1, completedObjectives: [], feel: true });
+
+  it('a hands-off fox cruises at about 8.5 m/s on flat ground', () => {
+    const w = seed1();
+    const flat: number[] = [];
+    let pv = NaN;
+    let pt = NaN;
+    while (w.time < 15 && !w.over) {
+      w.step(NO_INPUT);
+      w.drainEvents();
+      const f = w.fox;
+      if (Number.isNaN(pt)) {
+        pv = f.vx;
+        pt = w.time;
+        continue;
+      }
+      const a = (f.vx - pv) / (w.time - pt);
+      if (w.time > 2 && f.grounded && !f.inWater && f.dashT === 0 && Math.abs(w.terrain.slopeAt(f.x)) < 0.03 && Math.abs(a) < 1) flat.push(f.vx);
+      pv = f.vx;
+      pt = w.time;
+    }
+    expect(w.over).toBeNull();
+    expect(flat.length, 'steady flat-ground samples').toBeGreaterThanOrEqual(8);
+    const v = median(flat);
+    expect(v, 'median cruise speed (m/s), was 7.5 before M4.9').toBeGreaterThan(8.2);
+    expect(v).toBeLessThan(8.8);
+  });
+
+  it('the fox wades through a stream at under half its running speed, then runs on', () => {
+    const w = seed1();
+    const land: number[] = [];
+    const water: number[] = [];
+    let enteredT = -1;
+    let x1 = Infinity;
+    for (;;) {
+      w.step(NO_INPUT);
+      w.drainEvents();
+      const f = w.fox;
+      expect(w.over || w.time > 45, `no stream crossing (x=${f.x.toFixed(1)})`).toBe(false);
+      if (f.inWater) {
+        if (enteredT < 0) {
+          enteredT = w.time;
+          let c = Math.floor(f.x);
+          while (w.terrain.isWater(c)) c++;
+          x1 = c;
+        }
+        // Skip the entry splash, where the fox is still braking down from its land speed.
+        if (w.time - enteredT > 0.25) water.push(f.vx);
+      } else if (enteredT < 0 && w.time > 2 && f.grounded) {
+        land.push(f.vx);
+      }
+      if (enteredT >= 0 && f.x > x1 + 3) break;
+    }
+    expect(water.length, 'samples while wading').toBeGreaterThan(3);
+    const vLand = median(land);
+    const vWater = median(water);
+    expect(vLand, 'median running speed before the stream (m/s)').toBeGreaterThan(7.5);
+    expect(vWater, 'median wading speed (m/s), about 0.45 × cruise').toBeLessThan(4.6);
+    expect(vWater / vLand).toBeLessThan(0.6);
+    // Out of the water it speeds back up.
+    const tOut = w.time;
+    while (w.fox.vx <= 7 && w.time - tOut < 10 && !w.over) w.step(NO_INPUT);
+    expect(w.fox.vx, 'the fox runs on after the stream').toBeGreaterThan(7);
+  });
+
+  it('a fox standing in its own backburn takes only light heat and survives it', () => {
+    // Hands-off to x 50, then stand still (brake while moving forward, let go once walking back faster than
+    // 0.5 m/s). Once still on a column with unburned fuel that isn't burning, grant an ember and press E; if that
+    // column turns out unusable, walk on 0.3 s and try again (max 8 tries). From the drop, add up the time spent
+    // grounded in backburn flames with no wildfire there and the highest heat meanwhile; stop 1 s after leaving
+    // the flames, or 8 s after the drop. Seed 1: the drop lands at x 52.9 and the fox stands 1.95 s in it.
+    const w = seed1();
+    const usable = (col: number): boolean => {
+      if (w.fire.isBurning(col) || w.terrain.isWater(col)) return false;
+      for (let l = 0; l < 3; l++) if (w.fire.cellState(col, l) === 0 && w.fire.cellFuel(col, l) > 0) return true;
+      return false;
+    };
+    let held = false;
+    let pressE = false;
+    let phase: 'run' | 'stand' | 'pressed' | 'walk' | 'burn' = 'run';
+    let phaseT = 0;
+    let tries = 0;
+    let pt = w.time;
+    let dropT = -1;
+    let dropX = NaN;
+    let inBurn = 0;
+    let maxHeat = 0;
+    let outSince = -1;
+    for (;;) {
+      w.step(press({ left: held, emberPressed: pressE }));
+      w.drainEvents();
+      pressE = false;
+      const f = w.fox;
+      const dt = w.time - pt;
+      pt = w.time;
+      expect(w.over && phase !== 'burn', `run ended before the backburn (phase ${phase})`).toBeFalsy();
+      expect(w.time, `timed out in phase ${phase}`).toBeLessThanOrEqual(40);
+      if (phase === 'run') {
+        if (f.x >= 50) phase = 'stand';
+      } else if (phase === 'walk') {
+        held = false;
+        if (w.time - phaseT > 0.3) phase = 'stand';
+      } else {
+        held = f.vx > 0 || (held && f.vx > -0.5);
+      }
+      if (phase === 'stand' && Math.abs(f.vx) <= 0.5 && f.grounded && usable(Math.floor(f.x))) {
+        expect(++tries, 'a usable column to drop on').toBeLessThanOrEqual(8);
+        if (!w.embers.carried) w.grantEmber();
+        pressE = true;
+        phase = 'pressed';
+        phaseT = w.time;
+      } else if (phase === 'pressed') {
+        const bb = w.embers.backburns[0];
+        if (bb) {
+          phase = 'burn';
+          dropT = bb.t;
+          dropX = bb.x;
+        } else if (w.time - phaseT > 0.2) {
+          phase = 'walk';
+          phaseT = w.time;
+        }
+      } else if (phase === 'burn') {
+        if (f.grounded && w.fire.burningKindAt(f.x, KIND_BACKBURN) && !w.fire.burningKindAt(f.x, KIND_WILD)) {
+          inBurn += dt;
+          maxHeat = Math.max(maxHeat, f.heat);
+          outSince = -1;
+        } else if (outSince < 0) {
+          outSince = w.time;
+        }
+        if (w.over || (inBurn > 0 && outSince >= 0 && w.time - outSince > 1) || w.time - dropT > 8) break;
+      }
+    }
+    expect(Math.abs(w.fox.x - dropX), 'the fox stayed on its backburn (m)').toBeLessThan(2);
+    expect(inBurn, 'sim seconds standing in its own backburn flames').toBeGreaterThan(1.5);
+    expect(w.over, 'the backburn did not kill it').toBeNull();
+    // Wildfire flames alone add 0.4/s on top of the intensity terms; its own backburn adds none.
+    expect(maxHeat / inBurn, `heat ${maxHeat.toFixed(3)} over ${inBurn.toFixed(2)} s`).toBeLessThan(0.2);
+  });
+
+  it('jumping over a landed drift takes it from the air, beyond the old ±1.2 m reach', () => {
+    // From the first cruising step, hold jump; at the top of the leap, lay a drift on the ground 1–2 m ahead whose
+    // ground is about 2.2 m under the fox's mouth (inside the 3 m pickup column, outside the old 1.2 m reach).
+    // `dy` is drift height minus mouth height (mouth = fox.y + 0.45), read on the pickup step itself.
+    const MOUTH = 0.45;
+    const w = seed1();
+    while (!(w.time > 1 && w.fox.grounded && w.fox.vx > 6)) {
+      w.step(NO_INPUT);
+      w.drainEvents();
+    }
+    const t0 = w.time;
+    const j0 = w.fox.jumps;
+    let pressJump = true;
+    let pressedAt = w.time;
+    let drift: { x: number; groundY: number } | null = null;
+    let dyPlaced = NaN;
+    let r: { dyAtPickup: number; grounded: boolean } | null = null;
+    while (!r) {
+      w.step(press({ jumpHeld: true, jumpPressed: pressJump }));
+      w.drainEvents();
+      pressJump = false;
+      const f = w.fox;
+      // If the press landed while the fox was briefly off the ground (crest), press again.
+      if (f.jumps === j0 && f.grounded && w.time - pressedAt > 0.3) {
+        pressJump = true;
+        pressedAt = w.time;
+      }
+      if (w.embers.carried) {
+        expect(drift, 'nothing picked up before the drift was placed').not.toBeNull();
+        r = { dyAtPickup: drift!.groundY - (f.y + MOUTH), grounded: f.grounded };
+        break;
+      }
+      if (!drift && f.jumps > j0 && !f.grounded && f.vy <= 0) {
+        let best: { x: number; g: number; dy: number } | null = null;
+        for (const c of [Math.floor(f.x + 1), Math.floor(f.x + 2)]) {
+          if (w.terrain.isWater(c)) continue;
+          const x = c + 0.5;
+          const g = w.terrain.heightAt(x);
+          const dy = g - (f.y + MOUTH);
+          if (dy >= -2.9 && dy < -1.5 && (!best || Math.abs(dy + 2.2) < Math.abs(best.dy + 2.2))) best = { x, g, dy };
+        }
+        expect(best, 'ground 1.5–2.9 m under the mouth at the apex').not.toBeNull();
+        const d = { id: w.embers.nextDriftId++, x: best!.x, y: best!.g, groundY: best!.g, landed: true, smolderT: 0, bornT: w.time };
+        w.embers.drifts.push(d);
+        drift = d;
+        dyPlaced = best!.dy;
+      }
+      expect(w.over === null && w.time - t0 <= 3, `a pickup within 3 s of sim time (placed=${!!drift})`).toBe(true);
+    }
+    expect(dyPlaced, 'drift placed under the old reach').toBeLessThan(-1.2);
+    expect(r.grounded, 'picked up mid-air').toBe(false);
+    expect(r.dyAtPickup, 'drift was more than 1.2 m below the mouth at pickup').toBeLessThan(-1.2);
   });
 });

@@ -205,6 +205,68 @@ describe('GameController', () => {
     expect(game.currentWorld.steps).toBeGreaterThanOrEqual(179);
   });
 
+  describe('debug advance (E2E fast-forward)', () => {
+    const plan = { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 } as const;
+
+    it('reaches the same world as playing the frames, step for step', () => {
+      const a = controller({ seed: 1, debug: true, catchup: true });
+      window.__ember!.autopilot(plan);
+      a.game.play();
+      expect(window.__ember!.advance(30)).toEqual({ steps: 1800, reason: 'time' });
+      const fast = a.game.currentWorld;
+
+      const b = controller({ seed: 1, debug: true, catchup: true });
+      window.__ember!.autopilot(plan);
+      b.game.play();
+      let t = 0;
+      b.game.tick(t);
+      while (b.game.currentWorld.steps < 1800) b.game.tick((t += 1000 / 60));
+      const played = b.game.currentWorld;
+
+      expect(played.steps).toBe(1800);
+      expect(fast.fox.x).toBe(played.fox.x);
+      expect(fast.fire.frontX).toBe(played.fire.frontX);
+      expect(fast.snapshot().following).toBe(played.snapshot().following);
+    });
+
+    it('stops on the step `until` first holds and can pause there', () => {
+      const { game, store } = controller({ debug: true, catchup: true });
+      game.play();
+      const r = window.__ember!.advance(60, { until: (w) => w.steps === 300, pause: true });
+      expect(r).toEqual({ steps: 300, reason: 'until' });
+      expect(store[0].screen).toBe('paused');
+      game.tick(100_000);
+      expect(game.currentWorld.steps).toBe(300);
+    });
+
+    it('stops when an onStep tap pauses the game', () => {
+      const { game } = controller({ debug: true, catchup: true });
+      window.__ember!.onStep((w) => {
+        if (w.steps === 50) game.pause();
+      });
+      game.play();
+      expect(window.__ember!.advance(10)).toEqual({ steps: 50, reason: 'paused' });
+      window.__ember!.onStep(null);
+    });
+
+    it('does nothing on the title screen', () => {
+      controller({ debug: true, catchup: true });
+      expect(window.__ember!.advance(10)).toEqual({ steps: 0, reason: 'notRunning' });
+    });
+
+    it('moves the frame clock on, so the next frame runs only real time', () => {
+      const { game } = controller({ debug: true, catchup: true });
+      game.play();
+      game.tick(1000);
+      window.__ember!.advance(20);
+      const steps = game.currentWorld.steps;
+      // The rAF loop adds the skipped time to its timestamps: 1 s of real time later is 1 s of sim, not 21 s.
+      game.tick(2000 + 20_000);
+      expect(game.currentWorld.steps - steps).toBeGreaterThanOrEqual(59);
+      expect(game.currentWorld.steps - steps).toBeLessThanOrEqual(61);
+    });
+  });
+
   it('uses the ?seed value for every run, including restarts', () => {
     const { game } = controller({ seed: 4242 });
     game.play();

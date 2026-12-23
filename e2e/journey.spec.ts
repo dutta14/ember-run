@@ -1,18 +1,52 @@
-import { expect, test } from '@playwright/test';
-import { closeTitleSheet, ConsoleWatch, open, playPrompt, until, walkIntoFire } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { closeTitleSheet, ConsoleWatch, fastForwardUntil, nextFrames, open, playPrompt, until } from './helpers';
 
-const steps = (page: import('@playwright/test').Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
-const savedMusic = (page: import('@playwright/test').Page): Promise<unknown> =>
+/**
+ * helpers.walkIntoFire, fast-forwarded: the same per-step steering toward the fire front (hopping out of water),
+ * run without drawing until the heat ends the run (at most 90 s of sim).
+ */
+async function walkIntoFireFast(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const e = window.__ember!;
+    e.autopilot(null);
+    const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    let held: string | null = null;
+    let hop = 0;
+    const hold = (code: string | null): void => {
+      if (held === code) return;
+      if (held) send('keyup', held);
+      if (code) send('keydown', code);
+      held = code;
+    };
+    e.onStep((w) => {
+      if (w.over) {
+        hold(null);
+        e.onStep(null);
+        return;
+      }
+      const f = w.fox;
+      const front = w.fire.frontX;
+      hold(Number.isFinite(front) && front < f.x ? 'ArrowLeft' : 'ArrowRight');
+      if (f.grounded && (f.inWater || Math.abs(f.vx) < 0.5) && ++hop % 20 === 0) {
+        send('keydown', 'Space');
+        send('keyup', 'Space');
+      }
+    });
+  });
+  await fastForwardUntil(page, (w) => !!w.over, { max: 90, label: 'run over from heat' });
+}
+
+const steps = (page: Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
+const savedMusic = (page: Page): Promise<unknown> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings') ?? '{}').volMusic);
 
 test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => {
   test('title, play, pause, settings, resume, run over, run again and reload keep working with no console errors', async ({ page }) => {
-    // Sim keeps real time (?catchup=1) at CI's ~1 fps: up to 90 s walking into the fire plus the rest of the journey.
-    // Low quality keeps CI frames short: Playwright's click waits on animation frames, and at High a single
-    // title frame after the reload could outlast the budget (the click resolved its target but never acted).
-    test.setTimeout(360_000);
+    // The walk into the fire is fast-forwarded; every click and key is real. 3D at Low (the default): the
+    // journey also proves the 3D view runs the whole flow with no console errors, and Low keeps CI frames short.
+    test.setTimeout(180_000);
     const watch = new ConsoleWatch(page);
-    await open(page, { settings: { quality: 'low' } });
+    await open(page);
 
     // Title (M3.6): a first launch opens How to play. The title prompt is hidden while it's open (M4.5 U-10),
     // so the panel's own "Press Enter to play" has focus and Enter starts the run.
@@ -36,7 +70,8 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
     const resume = page.getByRole('button', { name: 'Resume', exact: true });
     await expect(resume).toBeVisible();
     const pausedAt = await steps(page);
-    await page.waitForTimeout(600);
+    // The game loop keeps drawing while paused: two more frames and still no step.
+    await nextFrames(page, 2);
     expect(await steps(page), 'the sim does not step while paused').toBe(pausedAt);
 
     // Settings: move the Music slider; it is saved on change
@@ -54,13 +89,14 @@ test.describe('Player journey (M1 flow, M3.5 music setting, M3.6 title)', () => 
     await expect.poll(() => steps(page), { message: 'the sim steps again after Resume' }).toBeGreaterThan(pausedAt + 30);
 
     // Run over (walk back into the fire)
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
     const runOver = page.getByRole('dialog').filter({ has: page.locator('#runover-heading') });
     await expect(runOver).toBeVisible();
     await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
 
     // Run again starts a fresh run
-    await page.waitForTimeout(700); // run-over input lockout
+    // Run-over input lockout: the buttons are aria-disabled until it ends.
+    await expect(page.getByRole('button', { name: 'Run again', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
     // Read the new run at its first sim step: with ?catchup=1 a CI frame can carry up to 4 s of sim, so by the
     // time the page is read after the click the fox can already be ~100 m in.
     await page.evaluate(() => {

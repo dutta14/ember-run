@@ -1,5 +1,7 @@
 import { expect, type ConsoleMessage, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
+import type { AdvanceResult } from '../src/game/loop';
+import type { World } from '../src/sim/world';
 // Type-only: brings in the `window.__ember` global declaration.
 export type { EmberDebugHook } from '../src/game/loop';
 
@@ -25,7 +27,12 @@ export interface OpenOptions {
   waitReady?: boolean;
 }
 
-export const DEFAULT_SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: true, vibration: false };
+/**
+ * Low quality by default: on CI's software WebGL a High frame takes ~3 s (Low ~1 s, 2D ~0.3 s), and every
+ * Playwright action waits for frames. Tests of a High-only feature (LUT grade, god rays, shadow map, DPR
+ * cap) or of the tier itself ask for `quality: 'high'`.
+ */
+export const DEFAULT_SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', view: '3d', sound: true, vibration: false };
 
 /**
  * Known-harmless driver messages from CI's software WebGL (SwiftShader). They describe missing
@@ -203,6 +210,42 @@ export async function simAdvance(page: Page, seconds: number, timeout = Math.max
   await page.waitForFunction((s) => window.__ember!.world.steps >= s, target, { timeout, polling: 50 }).catch((e: Error) => {
     throw new Error(`timed out waiting for ${seconds} s of sim time: ${e.message.split('\n')[0]}`);
   });
+}
+
+/**
+ * Fast-forward the running game by `seconds` of sim time without drawing (`__ember.advance`): the same
+ * steps, taps, autopilot, HUD, toasts and announcements as playing it, in a second or two instead of
+ * minutes on CI. Drawn-frame history (rAF recorders, renderer timers) skips this stretch, so fast-forward
+ * to just before the moment under test and watch that moment in real frames.
+ */
+export async function fastForward(page: Page, seconds: number, opts: { pause?: boolean } = {}): Promise<AdvanceResult> {
+  const r = await page.evaluate(([s, pause]) => window.__ember!.advance(s, { pause }), [seconds, opts.pause ?? false] as const);
+  expect(r.reason, `fast-forward ${seconds} s`).not.toBe('notRunning');
+  return r;
+}
+
+/**
+ * Fast-forward until `until(world)` holds after a step (checked every step), for at most `max` seconds of
+ * sim time. Throws if it never holds. `until` runs in the page: it can't use Node-side variables, only
+ * `args` (JSON). `pause` stops on that step (Resume shows); otherwise the game plays on from it.
+ */
+export async function fastForwardUntil<A = undefined>(
+  page: Page,
+  until: (world: World, args: A) => boolean,
+  opts: { max?: number; pause?: boolean; label?: string; args?: A } = {},
+): Promise<AdvanceResult> {
+  const { max = 120, pause = false, label = 'condition', args } = opts;
+  const r = await page.evaluate(
+    ({ src, max, pause, args }) => {
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      const fn = new Function(`return (${src})`)() as (w: World, a: unknown) => boolean;
+      return window.__ember!.advance(max, { until: (w) => fn(w, args), pause });
+    },
+    { src: until.toString(), max, pause, args: args as unknown },
+  );
+  if (r.reason !== 'until') throw new Error(`fast-forward never reached ${label}: stopped after ${r.steps} steps (${r.reason})`);
+  if (pause) await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+  return r;
 }
 
 export const cueCount = (page: Page, type: string): Promise<number> => page.evaluate((t) => (window.__ember!.cues as Record<string, number>)[t] ?? 0, type);

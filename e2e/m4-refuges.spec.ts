@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ConsoleWatch, open, startRun, until } from './helpers';
+import { ConsoleWatch, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
 /**
  * M4 A5–A9: rock clearings and burnt meadows, end to end.
@@ -9,7 +9,6 @@ import { ConsoleWatch, open, startRun, until } from './helpers';
  */
 test.describe('M4 refuges', () => {
   test('a rock clearing takes the front of the line, shows its pill and banks', async ({ page }) => {
-    test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 6 });
     const rockId = await page.evaluate(() => {
@@ -21,19 +20,21 @@ test.describe('M4 refuges', () => {
     expect(rockId, 'seed 6 has a rock clearing before 1200 m').not.toBeNull();
     await startRun(page, { refuge: rockId ?? -1, backburnOffset: 12, mode: 'stay', holdS: 1 });
 
-    await until(page, () => document.querySelector('.hud-refuge')?.getAttribute('data-kind') === 'rock', 120_000, 'the rock pill');
+    // The HUD pill names the nearest refuge ahead; the HUD updates on the step the fast-forward stops on.
+    await fastForwardUntil(page, (w) => w.snapshot().nearestRefugeAhead?.kind === 'rock', { max: 120, label: 'the rock to be the next refuge' });
     await expect(page.locator('.hud-refuge[data-kind="rock"]')).toContainText('Rocks');
 
-    await until(page, () => (window.__ember!.cues as Record<string, number>).refugeEntered ?? 0, 120_000, 'animals on the rock');
-    await until(
+    await fastForwardUntil(
       page,
-      () => {
-        const r = window.__ember!.world.refuges.all().find((x) => x.def.kind === 'rock');
-        return r && (r.state === 'banked' || r.state === 'failed') ? r.state : null;
+      (w) => {
+        const r = w.refuges.all().find((x) => x.def.kind === 'rock');
+        return !!r && (r.state === 'banked' || r.state === 'failed');
       },
-      60_000,
-      'the rock to resolve',
+      { max: 120, label: 'the rock to resolve' },
     );
+    expect(await page.evaluate(() => window.__ember!.cues.refugeEntered ?? 0), 'animals entered the rock').toBeGreaterThan(0);
+    // Draw the resolved rock clearing (3D), for the console check.
+    await nextFrames(page, 2);
     const r = await page.evaluate(() => {
       const x = window.__ember!.world.refuges.all().find((y) => y.def.kind === 'rock');
       return x ? { state: x.state, count: x.count } : null;
@@ -45,8 +46,6 @@ test.describe('M4 refuges', () => {
   });
 
   test('a backburn leaves burnt ground that is labelled, sheltered on and banked as saved by the backburn', async ({ page }) => {
-    // Sim keeps real time: up to 90 s to the backburn, then the meadow qualifies, shelters and resolves.
-    test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3 });
 
@@ -118,7 +117,17 @@ test.describe('M4 refuges', () => {
     await startRun(page, { refuge: 1, backburnOffset: 30, mode: 'stay', holdS: 1 });
     type Rec = { takenAt: number; qualifiedAt: number; shelteredAt: number; sheltering: number; outcome: { state: string; protected: boolean } | null };
 
-    await until(page, () => (window as unknown as { __meadow: Rec }).__meadow.takenAt >= 0 || null, 90_000, 'the backburn');
+    // Fast-forward (no drawing) to 5 s after the takeover, about 3 s before the meadow qualifies, then play the
+    // qualifying moment in real frames so the 3D label is drawn and the camera has caught up with the fox.
+    await fastForwardUntil(
+      page,
+      (w) => {
+        const m = (window as unknown as { __meadow: Rec }).__meadow;
+        return m.qualifiedAt >= 0 || (m.takenAt >= 0 && w.time >= m.takenAt + 5);
+      },
+      { max: 90, label: 'the backburn' },
+    );
+    expect(await page.evaluate(() => (window as unknown as { __meadow: Rec }).__meadow.takenAt), 'the backburn').toBeGreaterThanOrEqual(0);
     await until(page, () => (window as unknown as { __meadow: Rec }).__meadow.qualifiedAt >= 0 || null, 60_000, 'a meadow to qualify');
     type Shown = { t: number; visible: boolean; opacity: number; text: string };
     // Any frame within 8 s of qualifying draws it (each frame carries at most 4 s), so it shows within a few frames.

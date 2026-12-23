@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, hideOverlays, nextFrames, open, startRun, until } from './helpers';
+import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, fastForward, fastForwardUntil, hideOverlays, nextFrames, open, startRun } from './helpers';
 
 /** Owner bug (M3.5 decisions #9): no foreground trunk may enter the central 64% of the screen. */
 const FG_BAND = 0.64;
@@ -50,20 +50,43 @@ function sampleFg(page: Page, ms: number, minFrames: number, plan: AutopilotPlan
   );
 }
 
+/** Sampled windows over the run: 2 drawn frames each, with this much sim fast-forwarded between them. */
+const FG_WINDOWS = 6;
+const FG_STEP_S = 9;
+
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`M3.5 foreground trunks at ${name} ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport });
 
     test(`no foreground trunk enters the central 64% of the screen over a 60 s autopilot run (${name})`, async ({ page }) => {
-      // 60 s of play plus at least 10 drawn frames; High at 2560×1080 draws well under 1 frame a second on CI.
-      test.setTimeout(240_000);
-      await open(page, { settings: { quality: 'high' } });
-      const title = await sampleFg(page, 2000, 3, null);
+      // Low: foreground trunk placement and the screen-band check (backdrop.ts) don't depend on the tier.
+      // Drawn frames are sampled in windows spread over ~60 s of sim, fast-forwarding between them.
+      test.setTimeout(180_000);
+      await open(page);
+      const title = await sampleFg(page, 0, 3, null);
       await startRun(page, RUN_ON);
-      const play = await sampleFg(page, 60_000, 10, RUN_ON);
+      const windows: FgResult[] = [];
+      for (let k = 0; k < FG_WINDOWS; k++) {
+        windows.push(await sampleFg(page, 0, 2, RUN_ON));
+        if (k === FG_WINDOWS - 1) break;
+        const r = await fastForward(page, FG_STEP_S);
+        if (r.reason === 'over') {
+          await page.evaluate((p) => {
+            window.__ember!.restart();
+            window.__ember!.autopilot(p);
+          }, RUN_ON);
+        }
+      }
+      const mins = windows.map((w) => w.minInner).filter((v): v is number => v !== null);
+      const play: FgResult = {
+        samples: windows.reduce((a, w) => a + w.samples, 0),
+        trunkFrames: windows.reduce((a, w) => a + w.trunkFrames, 0),
+        floating: windows.reduce((a, w) => a + w.floating, 0),
+        minInner: mins.length ? Math.min(...mins) : null,
+      };
       const all = [title, play];
-      const detail = JSON.stringify({ title, play });
-      // Was > 600 (60 fps). CI's software WebGL draws High at 1280×720 at 0.3–1 fps: a sanity floor that frames were drawn.
+      const detail = JSON.stringify({ title, play, windows });
+      // Was > 600 (60 fps). Now 2 drawn frames in each of 6 windows spread over the run: a floor that they were all drawn.
       expect(play.samples, 'frames were sampled').toBeGreaterThanOrEqual(10);
       for (const r of all) {
         expect(r.floating, `no trunk end inside the frame: ${detail}`).toBe(0);
@@ -77,8 +100,9 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
 }
 
 test.describe('M3.5 music bed', () => {
+  // 2D: the music runs on the game loop and the audio clock, not the renderer, and 2D frames are cheap on CI.
   test('no music exists before a gesture; after Play the music bus fades in and the scheduler plays notes', async ({ page }) => {
-    await open(page);
+    await open(page, { query: 'renderer=2d' });
     expect(await page.evaluate(() => window.__ember!.audio()!.music)).toBeNull();
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.music?.active ?? false)).toBe(true);
@@ -88,9 +112,9 @@ test.describe('M3.5 music bed', () => {
   });
 
   test('pause lowers the music by about 6 dB and resume restores it', async ({ page }) => {
-    // Low: the fades run on the audio clock, which falls behind when High frames (2–3 s each on CI's software
-    // WebGL) hog the CPU; this test is about the music bus, not the picture.
-    await open(page, { settings: { quality: 'low' } });
+    // 2D: the fades run on the audio clock, which falls behind when slow 3D frames on CI's software WebGL
+    // hog the CPU; this test is about the music bus, not the picture.
+    await open(page, { query: 'renderer=2d' });
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic), { timeout: 8_000 }).toBeGreaterThan(0.9);
     await page.keyboard.press('Escape');
@@ -107,7 +131,7 @@ test.describe('M3.5 music bed', () => {
   });
 
   test('the Music slider at 0 stops the music on its own; raising it brings the music back', async ({ page }) => {
-    await open(page);
+    await open(page, { query: 'renderer=2d' });
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.music?.active ?? false)).toBe(true);
     await page.keyboard.press('Escape');
@@ -130,7 +154,10 @@ test.describe('M3.5 shaders compile cleanly on every tier', () => {
       const watch = new ConsoleWatch(page);
       await open(page, { settings: { quality: tier } });
       await startRun(page, RUN_ON);
-      await until(page, () => window.__ember!.world.time > 10, 60_000, '10 s of play');
+      await fastForward(page, 10.5);
+      // Draw the run on from there (the fast-forward itself draws nothing).
+      await nextFrames(page, 2);
+      expect(await page.evaluate(() => window.__ember!.world.time), '10 s of play').toBeGreaterThan(10);
       const i = await page.evaluate(() => window.__ember!.info()!);
       expect(i.kind).toBe('3d');
       expect(i.tier).toBe(tier);
@@ -144,7 +171,8 @@ test.describe('M3.5 shaders compile cleanly on every tier', () => {
 /**
  * Key-scene screenshots are review attachments, never pass/fail (docs/README.md "Definition of done
  * (tests)": screenshots are attachments; baselines are never committed, owner rule 2026-12-22).
- * Each scene pauses in the frame its game-state condition first holds (checked per sim step), so the asserted
+ * The run is fast-forwarded to just short of each scene, then plays on in drawn frames (so the camera has
+ * caught up with the fox) and pauses on the first step the scene's game-state condition holds, so the asserted
  * state is the frame that gets attached, whatever step the retuned sim (M4.9) reaches it at.
  */
 interface SceneGate {
@@ -154,24 +182,35 @@ interface SceneGate {
   firebreak?: boolean;
 }
 
-async function pauseWhen(page: Page, gate: SceneGate, label: string, timeout = 120_000): Promise<void> {
-  // Checked every sim step (onStep). The pause lands in the step loop, which finishes its frame, so with
-  // `?catchup=1` the run stops up to one frame's worth of steps (≤ 4 s of sim on CI) after the gate first holds.
+/** Drawn play frames required after arming a gate before it may pause (the camera doesn't follow while paused). */
+const GATE_FRAMES = 2;
+
+async function pauseWhen(page: Page, gate: SceneGate, label: string, frames = GATE_FRAMES, timeout = 90_000): Promise<void> {
+  // Checked every sim step (onStep), once `frames` frames have been drawn since this call. The pause lands
+  // in the step loop, which stops on that step.
   const resume = page.getByRole('button', { name: 'Resume', exact: true });
   await expect(resume, 'the previous pause is closed').toBeHidden();
-  await page.evaluate((g) => {
-    const e = window.__ember!;
-    e.onStep((w) => {
-      if (w.over) return;
-      const gap = w.snapshot().fireGap;
-      if (g.minGap !== undefined && !(gap > g.minGap)) return;
-      if (g.maxGap !== undefined && !(gap < g.maxGap)) return;
-      if (g.minTime !== undefined && !(w.time > g.minTime)) return;
-      if (g.firebreak && !((e.cues.firebreak ?? 0) >= 1)) return;
-      e.onStep(null);
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
-    });
-  }, gate);
+  await page.evaluate(
+    ([g, need]) => {
+      const e = window.__ember!;
+      let drawn = 0;
+      const count = (): void => {
+        if (++drawn < need) requestAnimationFrame(count);
+      };
+      requestAnimationFrame(count);
+      e.onStep((w) => {
+        if (w.over || drawn < need) return;
+        const gap = w.snapshot().fireGap;
+        if (g.minGap !== undefined && !(gap > g.minGap)) return;
+        if (g.maxGap !== undefined && !(gap < g.maxGap)) return;
+        if (g.minTime !== undefined && !(w.time > g.minTime)) return;
+        if (g.firebreak && !((e.cues.firebreak ?? 0) >= 1)) return;
+        e.onStep(null);
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      });
+    },
+    [gate, frames] as const,
+  );
   try {
     await expect(resume).toBeVisible({ timeout });
   } catch (err) {
@@ -182,69 +221,63 @@ async function pauseWhen(page: Page, gate: SceneGate, label: string, timeout = 1
 }
 
 /**
- * Quality per key-scene size. On CI's software WebGL a High stay run reached the firebreak in ~2.5 min at portrait,
- * but at desktop it got only as far as the fire-approaching scene in 5 min and at ultrawide (3× desktop's pixels)
- * not past the first, so the large sizes review the framing at Low. High is covered at desktop by m37-visual.
+ * Quality per key-scene size. High at ultrawide takes minutes just to start on CI's software WebGL, so the large
+ * sizes review the framing at Low; portrait reviews the High look on a phone. High at desktop is covered by m37-visual.
  */
 const SCENE_QUALITY: Record<string, 'high' | 'low'> = { desktop: 'low', portrait: 'high', ultrawide: 'low' };
-
-/**
- * Real-time budget per key-scene size: the test and each scene gate. The sim catches up at most 4 s per drawn frame,
- * so once a frame takes longer than that the sim falls behind real time. Desktop (Low) and portrait (High) finish in
- * ~3 min on CI; ultrawide Low (2.6× desktop's pixels) ran out of 360 s before the firebreak (~50 s of sim on seed 1,
- * and no shorter autopilot path forms one sooner), so it gets twice the budget (shard 3 ran 28 min of its 60).
- */
-const SCENE_BUDGET: Record<string, { test: number; gate: number }> = {
-  desktop: { test: 360_000, gate: 120_000 },
-  portrait: { test: 360_000, gate: 120_000 },
-  ultrawide: { test: 720_000, gate: 240_000 },
-};
 
 for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`M3.5 key scenes at ${name}`, () => {
     test.use({ viewport });
 
     test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, attaching each frame (${name})`, async ({ page }, info) => {
-      // A stay run up to the firebreak (~50 s of sim) plus 2 drawn frames per scene; see SCENE_BUDGET.
-      const budget = SCENE_BUDGET[name] ?? { test: 360_000, gate: 120_000 };
-      test.setTimeout(budget.test);
+      test.setTimeout(240_000);
       const watch = new ConsoleWatch(page);
       // Reduced motion stops tree sway and flame/smoke scrolling (AC 31) so the attached frames are stable to review.
-      await open(page, { settings: { quality: SCENE_QUALITY[name] ?? 'high', reducedMotion: true } });
+      await open(page, { settings: { quality: SCENE_QUALITY[name] ?? 'low', reducedMotion: true } });
       await page.addStyleTag({ content: FREEZE_CSS });
       await startRun(page, STAY);
 
+      const resume = page.getByRole('button', { name: 'Resume', exact: true });
       const shoot = async (file: string): Promise<void> => {
         await hideOverlays(page, true);
-        // Two drawn frames of the paused scene (CI draws 0.3–1 frames a second at High).
+        // Two drawn frames of the paused scene.
         await nextFrames(page, 2);
         const i = await page.evaluate(() => window.__ember!.info()!);
         expect(i.kind, 'the 3D renderer drew the paused frame').toBe('3d');
         expect(i.drawCalls).toBeGreaterThan(0);
         await info.attach(file, { body: await page.screenshot(), contentType: 'image/png' });
         await hideOverlays(page, false);
-        await page.getByRole('button', { name: 'Resume', exact: true }).click();
+        // Escape resumes from the pause menu (a click waits on several slow frames).
+        await page.keyboard.press('Escape');
+        await expect(resume).toBeHidden();
       };
-      // Real vs sim seconds at each scene, so a slow size shows how far the sim fell behind real time.
-      const t0 = Date.now();
       const pace = async (label: string): Promise<void> => {
         const sim = await page.evaluate(() => window.__ember!.world.time);
-        const description = `${name} ${label}: sim ${sim.toFixed(1)} s at ${((Date.now() - t0) / 1000).toFixed(0)} s real`;
+        const description = `${name} ${label}: sim ${sim.toFixed(1)} s`;
         info.annotations.push({ type: 'pace', description });
         console.log(description);
       };
 
-      await pauseWhen(page, { minGap: 50, minTime: 3 }, 'calm forest', budget.gate);
+      // Seed 1 STAY: the fire is more than 50 m behind only from ≈ 17 s to 21.8 s. Fast-forward to 44 m (≈ 14 s), let drawn
+      // frames carry the camera on, and pause on the first step past 50 m (no frame count first: one CI frame can carry
+      // 4 s of sim, past the end of the window).
+      await fastForwardUntil(page, (w) => w.time > 3 && w.snapshot().fireGap > 44, { label: 'the fire 44 m behind' });
+      await pauseWhen(page, { minGap: 50, minTime: 3 }, 'calm forest', 0);
       await pace('calm forest');
       expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'calm: fire more than 50 m behind').toBeGreaterThan(50);
       await shoot(`calm-${name}.png`);
 
-      await pauseWhen(page, { maxGap: 45 }, 'fire approaching', budget.gate);
+      // Stop a few metres short of the scene so drawn frames carry the camera into it.
+      await fastForwardUntil(page, (w) => w.snapshot().fireGap < 52, { label: 'the fire 52 m behind' });
+      await pauseWhen(page, { maxGap: 45 }, 'fire approaching');
       await pace('fire approaching');
       expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'fire inside the 45 m pull-back').toBeLessThan(45);
       await shoot(`fire-approaching-${name}.png`);
 
-      await pauseWhen(page, { firebreak: true }, 'firebreak', budget.gate);
+      // The firebreak cue is counted per frame (a fast-forward chunk), so this stops within one chunk of it.
+      await fastForwardUntil(page, () => (window.__ember!.cues.firebreak ?? 0) >= 1, { label: 'the firebreak' });
+      await pauseWhen(page, { firebreak: true }, 'firebreak');
       await pace('firebreak');
       expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the firebreak has formed once').toBe(1);
       // `world.over` is the run-over record, null while the run is alive.

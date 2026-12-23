@@ -3,11 +3,12 @@ import {
   ConsoleWatch,
   STAY,
   announcements,
+  fastForward,
+  fastForwardUntil,
   frameTimeline,
   nextFrames,
   open,
   recordAnnouncements,
-  recordToasts,
   risingEdges,
   simAdvance,
   startRecorder,
@@ -16,7 +17,6 @@ import {
   toastRemounts,
   toasts,
   until,
-  walkIntoFire,
   type FrameRow,
   type TimelineRow,
 } from './helpers';
@@ -57,6 +57,105 @@ async function recordLabel(page: Page): Promise<void> {
 }
 
 /**
+ * helpers.recordToasts, also scanned after every sim step. Its MutationObserver only runs between tasks, so during
+ * a fast-forward (one synchronous call) it would see just the final DOM; the stack updates its DOM synchronously,
+ * so a scan from the step tap sees every toast and re-mount as it happens. Wraps `__ember.onStep` so the scan runs
+ * whatever else is tapping the step (the recorder, walking into the fire). Call before `open`; the same
+ * `toasts`/`toastRemounts` readers apply.
+ */
+async function recordToastsEveryStep(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __toasts: string[]; __toastRemounts: string[]; __scanToasts: () => void };
+    w.__toasts = [];
+    w.__toastRemounts = [];
+    const seen = new WeakSet<Node>();
+    let before = new Set<string>();
+    w.__scanToasts = () => {
+      const now = new Set<string>();
+      document.querySelectorAll('.hud-toast').forEach((el) => {
+        const text = el.textContent?.trim() ?? '';
+        // The stack's row key: a new node for a key already on screen is a re-mount.
+        const key = (el as HTMLElement).dataset.key ?? text;
+        now.add(key);
+        if (seen.has(el)) return;
+        seen.add(el);
+        (before.has(key) ? w.__toastRemounts : w.__toasts).push(text);
+      });
+      before = now;
+    };
+    new MutationObserver(() => w.__scanToasts()).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+/** After `open`: route every step tap through the toast scan (see `recordToastsEveryStep`). */
+async function scanToastsEveryStep(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const e = window.__ember!;
+    const scan = (window as unknown as { __scanToasts: () => void }).__scanToasts;
+    const set = e.onStep.bind(e);
+    e.onStep = (fn) =>
+      set((w) => {
+        fn?.(w);
+        scan();
+      });
+    e.onStep(null);
+  });
+}
+
+/**
+ * helpers.walkIntoFire, fast-forwarded: the same per-step steering toward the fire front (hopping out of water),
+ * run without drawing until the heat ends the run (at most 90 s of sim).
+ */
+async function walkIntoFireFast(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const e = window.__ember!;
+    e.autopilot(null);
+    const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    let held: string | null = null;
+    let hop = 0;
+    const hold = (code: string | null): void => {
+      if (held === code) return;
+      if (held) send('keyup', held);
+      if (code) send('keydown', code);
+      held = code;
+    };
+    e.onStep((w) => {
+      if (w.over) {
+        hold(null);
+        e.onStep(null);
+        return;
+      }
+      const f = w.fox;
+      const front = w.fire.frontX;
+      hold(Number.isFinite(front) && front < f.x ? 'ArrowLeft' : 'ArrowRight');
+      if (f.grounded && (f.inWater || Math.abs(f.vx) < 0.5) && ++hop % 20 === 0) {
+        send('keydown', 'Space');
+        send('keyup', 'Space');
+      }
+    });
+  });
+  await fastForwardUntil(page, (w) => !!w.over, { max: 90, label: 'run over from heat' });
+}
+
+/** Resolves once the live region has been quiet for 300 ms: the announcer's 50 ms clear-and-set timers are done. */
+const announcerSettled = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let t = setTimeout(done, 300);
+        const mo = new MutationObserver(() => {
+          clearTimeout(t);
+          t = setTimeout(done, 300);
+        });
+        function done(): void {
+          mo.disconnect();
+          resolve();
+        }
+        document.querySelectorAll('[aria-live]').forEach((el) => mo.observe(el, { childList: true, characterData: true, subtree: true }));
+      }),
+  );
+
+/**
  * One deterministic seed-1 run drives every M3 story beat: the autopilot drops a backburn 12 m
  * before stream 1, shelters three rabbits and stays in the water until the refuge banks.
  * The beats are recorded as they happen (timeline, toasts, aria-live), then the fox walks back
@@ -76,18 +175,32 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
   let banked = 0;
 
   test.beforeAll(async ({ browser }) => {
-    // Sim keeps real time: up to 150 s to bank, the escape, then up to 90 s walking into the fire.
-    test.setTimeout(330_000);
+    // Real frames only around the drawn beats (the Firebreak label, the held front and the bank); the rest is
+    // fast-forwarded. Low quality: the label, HUD and recorders are the same on every tier, with ~3× the frames.
+    test.setTimeout(240_000);
     const use = test.info().project.use;
-    page = await browser.newPage({ baseURL: use.baseURL, viewport: use.viewport ?? null });
+    page = await browser.newPage({ baseURL: use.baseURL, viewport: use.viewport ?? null, deviceScaleFactor: use.deviceScaleFactor });
     watch = new ConsoleWatch(page);
     await recordAnnouncements(page);
-    await recordToasts(page);
-    await open(page, { settings: { quality: 'high' } });
+    await recordToastsEveryStep(page);
+    await open(page);
+    await scanToastsEveryStep(page);
     await startRun(page, STAY);
     await startRecorder(page);
     await recordLabel(page);
-    await until(page, () => (window.__ember!.cues.refugeBanked ?? 0) > 0, 150_000, 'the refuge to bank');
+    // To ≈ 3 s (25 m at ~8.4 m/s) before the autopilot drops the backburn, so the label's whole fade-in is drawn.
+    await fastForwardUntil(page, (w, a) => {
+      const r = w.refuges.get(a.id);
+      return !!r && w.fox.x >= r.def.x0 - a.off - 25;
+    }, { max: 60, label: 'just before the backburn', args: { id: STAY.refuge, off: STAY.backburnOffset ?? 0 } });
+    expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the backburn is still ahead').toBe(0);
+    await until(page, () => (window.__ember!.cues.firebreak ?? 0) > 0, 60_000, 'the backburn');
+    // A few seconds of drawn frames with the label up (fade-in and full opacity).
+    await simAdvance(page, 4);
+    // Seed 1 STAY: the fire stops at the firebreak at ≈ 49.3 s. Draw from a few seconds before it (if the label's
+    // frames haven't already got there), through the bank.
+    await fastForwardUntil(page, (w) => w.time >= 45, { max: 60, label: 'just before the fire stops' });
+    await until(page, () => (window.__ember!.cues.refugeBanked ?? 0) > 0, 90_000, 'the refuge to bank');
     // Let the escape (ESCAPE_S 3.5 s) and the 8 s Firebreak pill play out.
     await until(page, () => !window.__ember!.world.followers.rabbits.some((r) => r.state === 'escaping' || r.state === 'banked'), 30_000, 'the escape to finish');
     // Then 3 more sim seconds and two drawn frames, so the recorders log the label going away.
@@ -104,7 +217,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     remounted = await toastRemounts(page);
     cues = await page.evaluate(() => ({ ...window.__ember!.cues }) as Record<string, number>);
     banked = await page.evaluate(() => window.__ember!.world.score.saved);
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
   });
 
   test.afterAll(async () => {
@@ -190,12 +303,14 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
 
 test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
   test('"Sparks jumped the gap!" is shown and announced once when a spot fire lands near the fox', async ({ page }) => {
-    // Sim keeps real time: up to 120 s for the callout, up to 90 s paused for the announcement, then up to 45 s of sim.
-    test.setTimeout(330_000);
+    // The sim is fast-forwarded; only the paused announcement wait runs in real time. Nothing drawn is under test,
+    // so the 2D view (same UI, cheaper frames).
+    test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
     await recordAnnouncements(page);
-    await recordToasts(page);
-    await open(page, { seed: 3 });
+    await recordToastsEveryStep(page);
+    await open(page, { seed: 3, query: 'renderer=2d' });
+    await scanToastsEveryStep(page);
     await startRun(page, null);
     // The announcer releases one queued message per frame, ≥ 1.5 s apart and highest priority first. At CI frame
     // rates the sparks line (priority 6) can wait behind hints and other beats until the fox dies and the queue is
@@ -210,7 +325,9 @@ test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
     });
     const resume = page.getByRole('button', { name: 'Resume', exact: true });
     try {
-      await expect(resume, 'paused after the sparks callout').toBeVisible({ timeout: 120_000 });
+      // Stops early when the tap pauses the game.
+      await fastForward(page, 120);
+      await expect(resume, 'paused after the sparks callout').toBeVisible();
     } finally {
       await page.evaluate(() => window.__ember!.onStep(null)).catch(() => undefined);
     }
@@ -227,7 +344,9 @@ test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
     });
     // Keep running so a repeat (or a re-announcement) would be caught.
     await resume.click();
-    await until(page, () => window.__ember!.world.over != null || window.__ember!.world.time > 45, 60_000, 'more run time');
+    await fastForwardUntil(page, (w) => w.over != null || w.time > 45, { max: 60, label: 'more run time' });
+    // Messages released during the fast-forward are still on the announcer's clear-and-set timers.
+    await announcerSettled(page);
     const shown = await toasts(page);
     const said = await announcements(page);
     expect(await page.evaluate(() => window.__ember!.cues.sparksJumped ?? 0)).toBeGreaterThanOrEqual(1);
@@ -240,9 +359,10 @@ test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
 test.describe('M3 audio lifecycle', () => {
   test('no AudioContext exists before a gesture, and exactly one, running, after Play and restarts', async ({ page }) => {
     const watch = new ConsoleWatch(page);
-    await open(page);
+    await open(page, { query: 'renderer=2d' });
     await page.mouse.move(300, 300);
-    await page.waitForTimeout(1000);
+    // A few game frames after the (non-gesture) mouse move.
+    await nextFrames(page, 3);
     const a0 = await page.evaluate(() => window.__ember!.audio()!);
     expect(a0.contexts).toBe(0);
     expect(a0.state).toBe('none');
@@ -255,15 +375,16 @@ test.describe('M3 audio lifecycle', () => {
     for (let i = 0; i < 3; i++) await page.evaluate(() => window.__ember!.restart());
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Restart', exact: true }).click();
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__ember!.world.steps > 0, null, { timeout: 30_000 });
+    await nextFrames(page, 2);
     expect(await page.evaluate(() => window.__ember!.audio()!.contexts)).toBe(1);
     watch.expectClean();
   });
 
   test('pause fades the game buses and keeps the context running for UI sounds; resume restores them', async ({ page }) => {
-    await open(page);
+    await open(page, { query: 'renderer=2d' });
     await startRun(page);
-    await until(page, () => window.__ember!.world.time > 1.2, 30_000, 'some play');
+    await fastForward(page, 1.2);
     await page.keyboard.press('Escape');
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busSfx)).toBeLessThan(0.05);
     const p = await page.evaluate(() => window.__ember!.audio()!);

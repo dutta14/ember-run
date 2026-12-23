@@ -101,6 +101,24 @@ export interface EmberDebugHook {
   onStep(fn: ((world: World) => void) | null): void;
   /** The screen-reader announcement queue (E2E diagnostics). */
   announceQueue(): { queued: { type: string; text: string }[]; lastAnnounceMs: number };
+  /**
+   * Fast-forward a running game by up to `seconds` of sim time without drawing. The frame body runs as usual
+   * in catch-up-sized chunks (steps, onStep, autopilot, feel, HUD, toasts, announcements), and the frame clock
+   * moves on by the sim time run, so feedback timers see that time pass. Stops early when `until(world)` holds
+   * after a step, the run ends or the game is paused. `pause` pauses on the step it stopped at.
+   */
+  advance(seconds: number, opts?: AdvanceOptions): AdvanceResult;
+}
+
+export interface AdvanceOptions {
+  until?: (world: World) => boolean;
+  pause?: boolean;
+}
+
+export interface AdvanceResult {
+  steps: number;
+  /** `notRunning`: not on the playing screen with a view up, so nothing ran. */
+  reason: 'time' | 'until' | 'over' | 'paused' | 'notRunning';
 }
 
 const VOLUME_KEYS = { master: 'volMaster', effects: 'volEffects', ambience: 'volAmbience', music: 'volMusic' } as const satisfies Record<VolumeKind, keyof Settings>;
@@ -187,6 +205,10 @@ export class GameController implements GameActions {
   private raf = 0;
   private lastT = -1;
   private acc = 0;
+  /** Debug fast-forward (`advance`): sim time skipped without drawing, added to the rAF clock (ms). */
+  private clockSkewMs = 0;
+  private advanceUntil: ((w: World) => boolean) | null = null;
+  private advanceHit = false;
   private overAtMs = -1;
   private overHandled = false;
   private lastStoreMs = 0;
@@ -289,7 +311,7 @@ export class GameController implements GameActions {
         return renderSoundOffline(id, params, seconds);
       },
       cue(c) {
-        self.fanOut(c, self.world.fox.x, performance.now());
+        self.fanOut(c, self.world.fox.x, self.now());
       },
       get renderer() {
         return self.renderer;
@@ -299,6 +321,9 @@ export class GameController implements GameActions {
       },
       announceQueue() {
         return self.feedback.announceQueue();
+      },
+      advance(seconds, opts) {
+        return self.advance(seconds, opts);
       },
     };
   }
@@ -506,7 +531,7 @@ export class GameController implements GameActions {
     this.pendingNotice = null;
     const prev = this.storage.get(NOTICES_KEY) ?? '';
     this.storage.set(NOTICES_KEY, prev ? `${prev},${kind}` : kind);
-    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    const now = this.now();
     if (kind === 'fallback2d') this.feedback.notice(t('notice.fallback2d'), t('notice.fallback2d.sr'), now);
     else this.feedback.notice(t('notice.fallbackSlow'), t('notice.fallbackSlow.sr'), now);
   }
@@ -564,7 +589,7 @@ export class GameController implements GameActions {
     saveSettings(this.storage, this.settings);
     const unavailable = this.audio?.unavailable ?? false;
     const state = on && unavailable ? 'unavailable' : on ? 'on' : 'off';
-    if (this.store[0].screen === 'playing') this.feedback.sound(state, performance.now());
+    if (this.store[0].screen === 'playing') this.feedback.sound(state, this.now());
     else {
       const sr = state === 'on' ? t('toast.soundOn.sr') : state === 'off' ? t('toast.soundOff.sr') : t('toast.soundUnavailable');
       this.store[1]('announcement', (a) => ({ id: a.id + 1, text: sr }));
@@ -830,7 +855,7 @@ export class GameController implements GameActions {
     if (this.destroyed) return;
     this.raf = requestAnimationFrame(this.frame);
     try {
-      this.tick(t);
+      this.tick(t + this.clockSkewMs);
     } catch (err) {
       console.error(err);
       cancelAnimationFrame(this.raf);
@@ -838,10 +863,16 @@ export class GameController implements GameActions {
     }
   };
 
-  /** One animation frame. Public for tests (`t` in ms, like rAF). */
-  tick(t: number): void {
+  /** The frame clock (ms): performance.now() plus any sim time fast-forwarded by `advance`. */
+  private now(): number {
+    return (typeof performance !== 'undefined' ? performance.now() : 0) + this.clockSkewMs;
+  }
+
+  /** One animation frame. Public for tests (`t` in ms, like rAF). `draw` false: everything but the render. */
+  tick(t: number, draw = true): void {
     // Real frame time for frame-rate measurement; the clamp is only for the sim and animation.
-    const frameMs = this.lastT < 0 ? 0 : t - this.lastT;
+    // Never negative: a rAF timestamp can predate the clock an `advance` call moved lastT to.
+    const frameMs = this.lastT < 0 ? 0 : Math.max(0, t - this.lastT);
     const dt = Math.min(0.25, frameMs / 1000);
     this.lastT = t;
     const [state] = this.store;
@@ -861,7 +892,7 @@ export class GameController implements GameActions {
     if (running && !w.over) {
       this.acc += frameDt;
       // Re-check the screen each step: a pause raised during a step (e.g. from onStep) stops the frame there.
-      while (this.acc >= SIM.DT && steps < maxSteps && !w.over && this.store[0].screen === 'playing') {
+      while (this.acc >= SIM.DT && steps < maxSteps && !w.over && !this.advanceHit && this.store[0].screen === 'playing') {
         const inp = this.autopilot ? this.autopilot.next(w) : this.input.sample();
         if (inp.jumpPressed) this.jumped = true;
         w.step(inp);
@@ -872,6 +903,7 @@ export class GameController implements GameActions {
         this.acc -= SIM.DT;
         steps++;
         this.dispatch(w.drainEvents(), t);
+        if (this.advanceUntil?.(w)) this.advanceHit = true;
       }
       if (steps >= maxSteps && this.acc >= SIM.DT) this.acc = 0;
     } else {
@@ -886,7 +918,7 @@ export class GameController implements GameActions {
     if (screen === 'playing' || screen === 'paused') this.updateHud(t, screen === 'playing');
     this.feedback.update(t);
 
-    if (this.renderer) {
+    if (this.renderer && draw) {
       this.renderer.setTouchLayout(state.touch);
       let mode: RenderMode = 'title';
       if (screen === 'paused' || (screen === 'playing' && state.rotate)) mode = 'paused';
@@ -908,6 +940,45 @@ export class GameController implements GameActions {
       this.lastDebugMs = t;
       this.store[1]('debug', this.debugText());
     }
+  }
+
+  /** See `EmberDebugHook.advance`. Chunks match a catch-up frame, so the frame body sees nothing new. */
+  advance(seconds: number, opts: AdvanceOptions = {}): AdvanceResult {
+    const target = Math.max(0, Math.round(seconds / SIM.DT));
+    const chunk = this.url.catchup ? SIM.CATCHUP_MAX_STEPS_PER_FRAME : SIM.MAX_STEPS_PER_FRAME;
+    const start = this.world.steps;
+    if (this.lastT < 0) this.lastT = this.now();
+    this.advanceUntil = opts.until ?? null;
+    this.advanceHit = false;
+    let reason: AdvanceResult['reason'];
+    try {
+      for (;;) {
+        const w = this.world;
+        const [state] = this.store;
+        const done = w.steps - start;
+        if (this.advanceHit) reason = 'until';
+        else if (w.over) reason = 'over';
+        else if (done >= target) reason = 'time';
+        else if (state.screen === 'paused') reason = 'paused';
+        else if (state.screen !== 'playing' || state.rotate || (this.renderer === null && this.createRenderer)) reason = 'notRunning';
+        else {
+          const ms = Math.min(chunk, target - done) * SIM.DT * 1000;
+          this.clockSkewMs += ms;
+          // A hair over, so float rounding in the accumulator never drops the chunk's last step.
+          this.acc = 1e-9;
+          this.tick(this.lastT + ms, false);
+          continue;
+        }
+        break;
+      }
+    } finally {
+      this.advanceUntil = null;
+      this.advanceHit = false;
+      // Sim time left over in a chunk that stopped early is dropped: the next frame starts from this step.
+      this.acc = 0;
+    }
+    if (opts.pause && (reason === 'time' || reason === 'until')) this.pause();
+    return { steps: this.world.steps - start, reason };
   }
 
   /**

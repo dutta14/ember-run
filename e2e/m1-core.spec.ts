@@ -1,5 +1,44 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ConsoleWatch, STAY, closeTitleSheet, open, playPrompt, startRun, until, walkIntoFire } from './helpers';
+import { ConsoleWatch, STAY, closeTitleSheet, fastForward, fastForwardUntil, nextFrames, open, playPrompt, startRun, until } from './helpers';
+
+/** The M1 flow is the Solid UI and the sim, the same in both views: 2D draws ~3× faster frames on CI. */
+const TWO_D = { query: 'renderer=2d' };
+
+/**
+ * `walkIntoFire` from the helpers, fast-forwarded: the same per-step steering into the fire (onStep), but the sim
+ * runs to the end of the run without drawing instead of in real time.
+ */
+async function walkIntoFireFast(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const e = window.__ember!;
+    e.autopilot(null);
+    const send = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    let held: string | null = null;
+    let hop = 0;
+    const hold = (code: string | null): void => {
+      if (held === code) return;
+      if (held) send('keyup', held);
+      if (code) send('keydown', code);
+      held = code;
+    };
+    const t0 = e.world.time;
+    e.onStep((w) => {
+      if (w.over || w.time - t0 > 90) {
+        hold(null);
+        e.onStep(null);
+        return;
+      }
+      const f = w.fox;
+      const front = w.fire.frontX;
+      hold(Number.isFinite(front) && front < f.x ? 'ArrowLeft' : 'ArrowRight');
+      if (f.grounded && (f.inWater || Math.abs(f.vx) < 0.5) && ++hop % 20 === 0) {
+        send('keydown', 'Space');
+        send('keyup', 'Space');
+      }
+    });
+  });
+  expect((await fastForward(page, 95)).reason, 'run over from heat').toBe('over');
+}
 
 /**
  * Hold Space for `holdS` sim seconds and report how high the fox rises above its take-off height.
@@ -54,7 +93,7 @@ async function jump(page: Page, holdS: number): Promise<{ rise: number; jumps: n
 
 test.describe('M1 core loop', () => {
   test('pressing Space makes the fox jump once', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     await startRun(page);
     const r = await jump(page, 0.04);
     expect(r.jumps).toBe(1);
@@ -62,7 +101,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('holding Space leaps clearly higher than a tap', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     await startRun(page);
     await until(page, () => window.__ember!.world.time >= 0.5, 10_000, 'half a second of play');
     const tap = await jump(page, 0.04);
@@ -73,7 +112,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('a dash drains about 0.3 stamina and bursts the fox forward', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     // All per sim step (onStep; CI draws ~1 frame a second): on the first step with full stamina on the ground,
     // note the state and press Shift (reaches the next step), then track peak speed and lowest stamina over 1.2 s of sim time.
     // Installed on the title, so it runs from the first step whatever the runner does after Play.
@@ -119,10 +158,12 @@ test.describe('M1 core loop', () => {
   });
 
   test('running past rabbits raises the Following count in the sim and the HUD', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     await startRun(page);
     await expect(page.locator('.hud-following')).toContainText('Following 0');
-    const n = await until(page, () => window.__ember!.world.snapshot().following, 45_000, 'a rabbit to follow');
+    // Seed 1, hands-off: the first rabbit joins at about 6 s of sim time.
+    await fastForwardUntil(page, (w) => w.snapshot().following > 0, { max: 45, label: 'a rabbit to follow' });
+    const n = await page.evaluate(() => window.__ember!.world.snapshot().following);
     expect(n).toBeGreaterThanOrEqual(1);
     await expect(page.locator('.hud-following')).toContainText(/Following [1-9]/);
     await expect(page.locator('.hud-following .sr-only')).toHaveText(/1 rabbit following|\d+ rabbits following/);
@@ -177,17 +218,21 @@ test.describe('M1 core loop', () => {
         }),
     );
     await startRun(page);
+    // The tap resolves on the step the backburn is lit (seed 1: about 18 s).
+    await fastForwardUntil(page, (w) => w.embers.backburns.length > 0 || w.over !== null || w.time > 40, { max: 45, label: 'the backburn' });
     const burn = await resultP;
     expect(burn.picked, 'picked up once, before any E press').toBe(1);
     expect(await page.evaluate(() => window.__ember!.cues.emberPicked ?? 0), 'the pickup cue fired').toBeGreaterThanOrEqual(1);
     expect(burn.gap, 'fire gap at the drop (m)').toBeGreaterThan(10);
     expect(burn.carriedAfter).toBeNull();
     expect(burn.layers.some((l) => l.state === 1 && l.kind === 1), JSON.stringify(burn.layers)).toBe(true);
+    // Draw the backburn and the run so far, for the console check.
+    await nextFrames(page, 2);
     watch.expectClean();
   });
 
   test('heat rises near the fire, ends the run and shows the run-over screen', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     // Hold Left (brake, then walk back toward the fire) and let go on the first sim step with heat above 0.3.
     // Per step (onStep): polled from Node, one CI frame (~180 steps) could carry the fox from 0.3 straight to death.
     // Installed on the title (the key goes down on the first step, not on the title), so it runs from the first step.
@@ -218,27 +263,27 @@ test.describe('M1 core loop', () => {
       });
     });
     await startRun(page);
+    await fastForwardUntil(page, (w) => w.fox.heat > 0.3 || w.over !== null || w.time > 25, { max: 30, label: 'heat above 0.3' });
     const built = await page.evaluate(() => (window as unknown as { __built: Promise<Built> }).__built);
     expect(built.heat0, 'no heat at the start of the run').toBe(0);
     expect(built.over, `heat built to ${built.heat.toFixed(2)} before the run ended`).toBe(false);
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
     expect(await page.evaluate(() => window.__ember!.world.fox.heat)).toBeGreaterThanOrEqual(1);
     await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
     await expect(page.getByRole('button', { name: 'Run again', exact: true })).toBeVisible();
   });
 
   test('banking rabbits behind a backburn completes and saves the matching objectives', async ({ page }) => {
-    // Sim keeps real time (?catchup=1): up to 120 s for the objective plus up to 90 s walking into the fire.
-    test.setTimeout(300_000);
-    await open(page);
+    await open(page, TWO_D);
     await startRun(page, STAY);
-    await until(page, () => window.__ember!.world.snapshot().objectives.backburnRefuge, 120_000, 'the backburn objective');
+    // Seed 1 STAY: the backburn objective completes at about 55 s of sim time.
+    await fastForwardUntil(page, (w) => w.snapshot().objectives.backburnRefuge, { max: 120, label: 'the backburn objective' });
     const obj = await page.evaluate(() => window.__ember!.world.snapshot().objectives);
     expect(obj).toMatchObject({ save3InRun: true, backburnRefuge: true });
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.progress') ?? '{}').objectives);
     expect(saved, 'objectives are saved the moment they complete').toMatchObject({ save3InRun: true, backburnRefuge: true });
 
-    await walkIntoFire(page);
+    await walkIntoFireFast(page);
     const done = page.locator('.runover .obj-item[data-done="true"]');
     await expect(done.filter({ hasText: 'Save 3 animals in one run' })).toBeVisible();
     await expect(done.filter({ hasText: 'Save rabbits using a backburn' })).toBeVisible();
@@ -250,7 +295,7 @@ test.describe('M1 touch controls (phone landscape)', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
   test('a tap on the play area makes the fox jump and shows the touch layout', async ({ page }) => {
-    await open(page);
+    await open(page, TWO_D);
     await closeTitleSheet(page);
     await playPrompt(page).tap();
     await until(page, () => window.__ember!.world.time > 0.5, 30_000, 'the run');
