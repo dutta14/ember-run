@@ -13,7 +13,8 @@ import { ConsoleWatch, open, startRun, until } from './helpers';
 const SMOKE_WARM_POW = 2.6;
 test.describe('M4 weather', () => {
   test('the HUD wind row warns before the wind shifts', async ({ page }) => {
-    test.setTimeout(90_000);
+    // Load, a first frame after Play of up to 30 s on CI's software WebGL, then ≈ 5 s of sim in 1–4 s frames.
+    test.setTimeout(180_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 7 });
     // Every data-phase the HUD wind row takes, with the sim's phase at that moment. The 4 s warning (WEATHER.WARN_S)
@@ -33,27 +34,46 @@ test.describe('M4 weather', () => {
         hudLog.push({ t: w?.time ?? -1, dom, sim: w?.weather.shift?.phase ?? null, visible: !!el && el.checkVisibility() });
       }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-phase'] });
     });
-    await startRun(page);
+    // Installed on the title (Play keeps the unstepped world and its tap): on the run's first step, bring the next
+    // shift forward to 0.5 s, so it lands on the same sim step every run (seed 7 headless: warning 0.53 s, shift
+    // 4.55 s, the fox hands-off and alive). Then log each phase edge on the sim clock, every sim step (a drawn frame
+    // can carry up to 240 steps on CI), and remove the tap once the wind has shifted.
     await page.evaluate(() => {
-      const w = window.__ember!.world.weather;
-      w.untilNext = 0.5;
-      // Log each phase edge on the sim clock, every sim step (onStep; a drawn frame can carry ~180 steps on CI).
+      const e = window.__ember!;
       const log: { t: number; phase: string | null }[] = [];
       (window as unknown as { __windLog: typeof log }).__windLog = log;
       let last: string | null = null;
-      window.__ember!.onStep((world) => {
+      e.onStep((world) => {
+        if (world.steps === 1) world.weather.untilNext = 0.5;
         const phase = world.weather.shift?.phase ?? null;
         if (phase !== last) {
           log.push({ t: world.time, phase });
           last = phase;
         }
+        if (phase === 'active' || world.over) e.onStep(null);
       });
     });
-    await until(page, () => window.__ember!.world.weather.shift?.phase === 'active', 30_000, 'the wind shift');
-    await expect(page.locator('.hud-wind[data-phase="active"]')).toBeVisible();
-    await page.evaluate(() => window.__ember!.onStep(null));
-    const log = await page.evaluate(() => (window as unknown as { __windLog: { t: number; phase: string | null }[] }).__windLog);
-    const hud = await page.evaluate(() => (window as unknown as { __hudWind: { t: number; dom: string | null; sim: string | null; visible: boolean }[] }).__hudWind);
+    await startRun(page);
+    type Edge = { t: number; phase: string | null };
+    type Hud = { t: number; dom: string | null; sim: string | null; visible: boolean };
+    const log = await until(
+      page,
+      () => {
+        const l = (window as unknown as { __windLog: Edge[] }).__windLog;
+        return l.some((r) => r.phase === 'active') ? l : null;
+      },
+      60_000,
+      'the wind shift',
+    );
+    const hud = await until(
+      page,
+      () => {
+        const h = (window as unknown as { __hudWind: Hud[] }).__hudWind;
+        return h.some((r) => r.dom === 'active' && r.visible) ? h : null;
+      },
+      60_000,
+      'the HUD wind row to show the shift',
+    );
     const warn = log.find((r) => r.phase === 'warning');
     const shift = log.find((r) => r.phase === 'active');
     expect(warn, 'a warning was logged').toBeDefined();

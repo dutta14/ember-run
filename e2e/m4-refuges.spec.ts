@@ -49,14 +49,33 @@ test.describe('M4 refuges', () => {
     test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3 });
-    await startRun(page, { refuge: 1, backburnOffset: 30, mode: 'stay', holdS: 1 });
+
+    // The "Burnt ground" label fades in when the meadow qualifies and out 8 s later on the renderer clock, which
+    // under ?catchup=1 jumps by the whole frame (up to 4 s on CI): it can be up for a single drawn frame, so a
+    // live toBeVisible() lands outside that window. Record each show/hide as the renderer writes it instead.
+    await page.evaluate(() => {
+      const shown: { t: number; visible: boolean; opacity: number; text: string }[] = [];
+      (window as unknown as { __meadowLabel: typeof shown }).__meadowLabel = shown;
+      let last = false;
+      new MutationObserver((muts) => {
+        for (const m of muts) {
+          const el = m.target as HTMLElement;
+          if (el.dataset?.key !== 'world.meadow') continue;
+          const visible = el.checkVisibility();
+          if (visible === last) continue;
+          last = visible;
+          shown.push({ t: window.__ember?.world.time ?? -1, visible, opacity: Number(el.style.opacity || '1'), text: el.textContent ?? '' });
+        }
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
+    });
 
     // Once the ember is down, take over: hold just ahead of the backburn, then brake back onto the meadow.
     // All in one per-step tap (onStep), so the takeover happens on the step the backburn lands: after M4.9 the fox
     // runs 8.5 m/s, and a Node-side poll a frame late (up to 4 s on CI) leaves it 30+ m past, where no meadow
     // qualifies. Seed 3, checked headless: backburn ≈ 38.3 s at x ≈ 425, meadow 423–439 qualifies ≈ 46.5 s,
     // shelters ≈ 47.3 s and banks ≈ 48.5 s. Sheltering lasts ≈ 1.2 s (under one drawn frame on CI), so it and
-    // the outcome are recorded per step and asserted from that record.
+    // the outcome are recorded per step and asserted from that record. Installed on the title (Play keeps it), so it
+    // runs from the first step and the takeover is the same sim step every run.
     await page.evaluate(() => {
       const e = window.__ember!;
       const rec = { takenAt: -1, hover: 0, braking: false, qualifiedAt: -1, shelteredAt: -1, sheltering: 0, outcome: null as { state: string; protected: boolean } | null };
@@ -91,18 +110,23 @@ test.describe('M4 refuges', () => {
         rec.braking = brake;
       });
     });
+    await startRun(page, { refuge: 1, backburnOffset: 30, mode: 'stay', holdS: 1 });
     type Rec = { takenAt: number; qualifiedAt: number; shelteredAt: number; sheltering: number; outcome: { state: string; protected: boolean } | null };
 
     await until(page, () => (window as unknown as { __meadow: Rec }).__meadow.takenAt >= 0 || null, 90_000, 'the backburn');
     await until(page, () => (window as unknown as { __meadow: Rec }).__meadow.qualifiedAt >= 0 || null, 60_000, 'a meadow to qualify');
-    await expect(page.locator('[data-key="world.meadow"]')).toBeVisible();
-    await expect(page.locator('[data-key="world.meadow"]')).toHaveText('Burnt ground');
+    type Shown = { t: number; visible: boolean; opacity: number; text: string };
+    // Any frame within 8 s of qualifying draws it (each frame carries at most 4 s), so it shows within a few frames.
+    const label = await until(page, () => (window as unknown as { __meadowLabel: Shown[] }).__meadowLabel.find((r) => r.visible) ?? null, 30_000, 'the Burnt ground label');
 
     const outcome = await until(page, () => (window as unknown as { __meadow: Rec }).__meadow.outcome, 60_000, 'the meadow to resolve');
     const r = await page.evaluate(() => (window as unknown as { __meadow: Rec }).__meadow);
     expect(r.shelteredAt, 'animals sheltered on the meadow').toBeGreaterThanOrEqual(r.qualifiedAt);
     expect(r.sheltering, 'animals sheltered on the meadow').toBeGreaterThan(0);
     expect(outcome).toEqual({ state: 'banked', protected: true });
+    expect(label.text, 'the meadow label').toBe('Burnt ground');
+    expect(label.opacity, 'the label was drawn, not fully faded').toBeGreaterThan(0);
+    expect(label.t, 'the label showed once the meadow qualified').toBeGreaterThanOrEqual(r.qualifiedAt);
     watch.expectClean();
   });
 });

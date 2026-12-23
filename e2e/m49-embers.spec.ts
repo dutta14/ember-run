@@ -71,27 +71,6 @@ async function installQa(page: Page, opts: { noPickup?: boolean; stopAfterPick?:
   );
 }
 
-async function setNoPickup(page: Page, on: boolean): Promise<void> {
-  await page.evaluate((v) => {
-    (window as unknown as { __qa: Qa }).__qa.noPickup = v;
-  }, on);
-}
-
-/** Put a landed, smouldering drift on dry ground about `ahead` metres in front of the fox. Returns its x. */
-async function placeLandedDrift(page: Page, ahead: number): Promise<number> {
-  return page.evaluate((d) => {
-    const w = window.__ember!.world;
-    let col = Math.floor(w.fox.x + d);
-    while (w.terrain.isWater(col)) col++;
-    const x = col + 0.5;
-    const g = w.terrain.heightAt(x);
-    const drift: Drift = { id: w.embers.nextDriftId++, x, y: g, groundY: g, landed: true, smolderT: 0, bornT: w.time };
-    (window as unknown as { __qa: Qa }).__qa.drifts.push(drift);
-    w.embers.drifts.push(drift);
-    return x;
-  }, ahead);
-}
-
 /** Start a run and wait until the fox is up to speed on the ground, well ahead of the fire. */
 async function startCruising(page: Page): Promise<void> {
   await startRun(page);
@@ -443,9 +422,12 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
   test('the touch button is labelled "Drop", never shows an "available" state, and tapping it drops the carried ember', async ({ page }) => {
+    // Two phases of real taps at CI's pace (CI run 51196456392: the no-ember half alone took ~2 min at High).
+    // Low quality draws faster frames; nothing here depends on the renderer.
+    test.setTimeout(330_000);
     const watch = new ConsoleWatch(page);
     await recordToasts(page);
-    await open(page);
+    await open(page, { settings: { quality: 'low' } });
     // Close the first-launch How to play with the keyboard first, then touch so the game switches to
     // touch input (the same switch m36-title relies on).
     await closeTitleSheet(page);
@@ -500,39 +482,92 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
     expect(await page.evaluate(() => window.__ember!.world.fox.jumps), 'a tap on Drop is not a jump').toBe(jumps);
 
     // Pick up a drift, then tap Drop until a backburn is lit. A column with no fuel answers "nothing to burn" and
-    // keeps the ember, so each try waits 0.3 s of sim time. On CI a tap can land after the ember burned out
-    // (14 s of sim time) or went out in water: then take a new one and try again.
-    let lit = false;
-    for (let attempt = 0; attempt < 5 && !lit; attempt++) {
-      await restartIfLate();
-      const n = await page.evaluate(() => (window as unknown as { __qa: Qa }).__qa.picks.length);
-      await setNoPickup(page, false);
-      await placeLandedDrift(page, 6);
-      await page.waitForFunction((k) => (window as unknown as { __qa: Qa }).__qa.picks.length > k, n, { timeout: 30_000, polling: 50 });
-      // No re-grab after the drop: data-state must end idle.
-      await setNoPickup(page, true);
-      for (let i = 0; i < 10; i++) {
-        const s = await page.evaluate(() => ({ t: window.__ember!.world.time, carried: window.__ember!.world.embers.carried !== null, lit: window.__ember!.world.embers.backburns.length > 0 }));
-        if (s.lit) {
-          lit = true;
-          break;
-        }
-        if (!s.carried) break;
-        await drop.tap();
-        const h = await page.waitForFunction(
-          (t) => {
-            const w = window.__ember!.world;
-            if (w.embers.backburns.length > 0) return 'lit';
-            if (!w.embers.carried) return 'lost';
-            return w.time - t > 0.3 ? 'miss' : false;
-          },
-          s.t,
-          { timeout: 30_000, polling: 50 },
-        );
-        const v = await h.jsonValue();
-        if (v === 'lit') lit = true;
-        if (v !== 'miss') break;
+    // keeps the ember ('miss', 0.3 s of sim time after the tap); on CI a tap can also land after the ember burned
+    // out or went out in water ('lost'): then the test lays a new drift. The pickup is armed in the page (one
+    // pickup, then the lock is held so the fox can't re-grab after the drop), the outcome of each tap is judged from
+    // the sim time of its pointerdown, and the loop is capped at 30 s of sim time (well before the heat at 87.9 s).
+    // Each wait fails within 20 s with the state at the last tap, instead of running into the test timeout.
+    type DropState = {
+      t: number;
+      over: boolean;
+      carried: boolean;
+      life: number;
+      x: number;
+      water: boolean;
+      backburns: number;
+      picks: number;
+      taps: number;
+      lastTap: { t: number; over: boolean; carried: boolean } | null;
+    };
+    const state = (): Promise<DropState> =>
+      page.evaluate(() => {
+        const g = window as unknown as { __qa: Qa; __dropTaps: { t: number; over: boolean; carried: boolean }[] };
+        const w = window.__ember!.world;
+        return {
+          t: w.time,
+          over: w.over !== null,
+          carried: w.embers.carried !== null,
+          life: w.embers.carried?.life ?? 0,
+          x: w.fox.x,
+          water: w.terrain.isWater(Math.floor(w.fox.x)),
+          backburns: w.embers.backburns.length,
+          picks: g.__qa.picks.length,
+          taps: g.__dropTaps.length,
+          lastTap: g.__dropTaps[g.__dropTaps.length - 1] ?? null,
+        };
+      });
+    const tries: string[] = [];
+    const waitFor = async (fn: (k: number) => unknown, arg: number, label: string): Promise<unknown> => {
+      try {
+        return await (await page.waitForFunction(fn, arg, { timeout: 20_000, polling: 50 })).jsonValue();
+      } catch (e) {
+        throw new Error(`${label}: ${(e as Error).message.split('\n')[0]}\nstate: ${JSON.stringify(await state())}\ntries: ${tries.join(' | ')}`);
       }
+    };
+    await restartIfLate();
+    const t0 = (await state()).t;
+    let lit = false;
+    for (;;) {
+      const s = await state();
+      if (s.backburns > 0) {
+        lit = true;
+        break;
+      }
+      expect(s.over, `the run ended before a backburn was lit: ${JSON.stringify(s)}; tries: ${tries.join(' | ')}`).toBe(false);
+      expect(s.t - t0, `a backburn within 30 s of sim time: ${JSON.stringify(s)}; tries: ${tries.join(' | ')}`).toBeLessThan(30);
+      if (!s.carried) {
+        await page.evaluate(() => {
+          const q = (window as unknown as { __qa: Qa }).__qa;
+          const w = window.__ember!.world;
+          let col = Math.floor(w.fox.x + 6);
+          while (w.terrain.isWater(col)) col++;
+          const x = col + 0.5;
+          const gy = w.terrain.heightAt(x);
+          const d: Drift = { id: w.embers.nextDriftId++, x, y: gy, groundY: gy, landed: true, smolderT: 0, bornT: w.time };
+          q.drifts.push(d);
+          w.embers.drifts.push(d);
+          q.stopAfterPick = true;
+          q.noPickup = false;
+        });
+        await waitFor((k) => (window as unknown as { __qa: Qa }).__qa.picks.length > k, s.picks, 'the laid drift to be picked up');
+        tries.push(`picked up at t=${(await state()).t.toFixed(2)}`);
+        continue;
+      }
+      await drop.tap();
+      const v = await waitFor(
+        (k) => {
+          const taps = (window as unknown as { __dropTaps: { t: number }[] }).__dropTaps;
+          if (taps.length <= k) return false;
+          const w = window.__ember!.world;
+          if (w.embers.backburns.length > 0) return 'lit';
+          if (!w.embers.carried) return 'lost';
+          return w.time - taps[k]!.t > 0.3 ? 'miss' : false;
+        },
+        s.taps,
+        'the Drop tap to reach the button and resolve',
+      );
+      const after = await state();
+      tries.push(`${String(v)}: tap at t=${after.lastTap?.t.toFixed(2)} carried=${after.lastTap?.carried} x=${after.x.toFixed(1)} water=${after.water}`);
     }
     expect(lit, 'a tap on Drop lit a backburn').toBe(true);
     expect(await page.evaluate(() => window.__ember!.world.embers.carried)).toBeNull();

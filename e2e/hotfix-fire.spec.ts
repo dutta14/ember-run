@@ -17,6 +17,8 @@ const SAFETY_VALVE_S = 90;
 const BURNT_GAP: AutopilotPlan = { refuge: 0, backburnOffset: 3, mode: 'runOn', holdS: 1 };
 
 interface Watch {
+  /** Sim time of the first step the recorder saw (it is installed on the title, so the run's first step). */
+  from: number;
   maxExtinct: number;
   insetShown: number;
   insetSky: number;
@@ -28,17 +30,19 @@ interface Watch {
 }
 
 /**
- * In-page recorder. Sim state every sim step (onStep: with ?catchup=1 one drawn frame can carry ~180 steps, so
+ * In-page recorder, installed on the title before Play (Play keeps the unstepped world and its onStep tap), so it
+ * sees every step from the first and any setup it applies lands on the same sim step every run. Sim state every sim step (onStep: with ?catchup=1 one drawn frame can carry ~180 steps, so
  * per-frame sampling would miss short burns and stretch "nothing burning" spans): longest sim-time stretch with
  * nothing burning, and when refuge 0 sheltered and resolved. Inset framing is rendered output, so per drawn frame.
  */
 async function startWatch(page: Page, closeCall = false): Promise<void> {
   await page.evaluate((cc) => {
     const e = window.__ember!;
-    const s = { maxExtinct: 0, insetShown: 0, insetSky: 0, shelteredAt: -1, resolvedAt: -1, state: 'idle', foxPastRefuge: 0, burning: 0 };
+    const s = { from: -1, maxExtinct: 0, insetShown: 0, insetSky: 0, shelteredAt: -1, resolvedAt: -1, state: 'idle', foxPastRefuge: 0, burning: 0 };
     (window as unknown as { __hotfix: typeof s }).__hotfix = s;
     let lastBurning = e.world.time;
     e.onStep((w) => {
+      if (s.from < 0) s.from = w.time;
       if (w.fire.burningCount > 0) lastBurning = w.time;
       s.maxExtinct = Math.max(s.maxExtinct, w.time - lastBurning);
       s.burning = w.fire.burningCount;
@@ -79,9 +83,9 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 22, settings: { quality: 'high' } });
-    await startRun(page, BURNT_GAP);
     await startWatch(page);
-    await until(page, () => window.__ember!.world.refuges.get(0)?.state === 'sheltering', 60_000, 'rabbits to shelter in stream 1');
+    await startRun(page, BURNT_GAP);
+    await until(page, () => (window as unknown as { __hotfix: Watch }).__hotfix.shelteredAt >= 0 || null, 60_000, 'rabbits to shelter in stream 1');
     await until(page, () => {
       const w = window.__ember!.world;
       const r = w.refuges.get(0);
@@ -89,6 +93,7 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     }, 200_000, 'the refuge to resolve and the fox to run 250 m past it');
 
     const s = await readWatch(page);
+    expect(s.from, 'the recorder saw the run from its first step').toBeLessThan(0.1);
     expect(s.state, 'the starved refuge banks').toBe('banked');
     expect(s.resolvedAt - s.shelteredAt, 'it banks within the safety valve').toBeLessThanOrEqual(SAFETY_VALVE_S + 0.5);
     expect(s.maxExtinct, `the fire was never out longer than ${MAX_EXTINCT_S} s`).toBeLessThanOrEqual(MAX_EXTINCT_S + 0.5);
@@ -105,11 +110,14 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     test.setTimeout(330_000);
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3, settings: { quality: 'high' } });
-    await startRun(page, { refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
+    // Installed before Play: the close call and the cut are applied on the step the line shelters (≈ 16.1 s).
+    // Installed after Play, it could start ≥ 20 s in on CI (a few 4 s frames), apply them too late and the fire
+    // fails the refuge (seen on CI; headless: applied from ≤ 18 s it banks, from ≥ 20 s it fails).
     await startWatch(page, true);
-    // Seed 3 (M4.9 tuning, checked headless): the line shelters in stream 1 at ≈ 16 s, and without the cut the
-    // fire reaches it ≈ 7.7 s later and fails it. That window is two or three drawn frames on CI, so a
-    // Node-side poll for 'sheltering' can miss it entirely: wait on the per-step record instead.
+    await startRun(page, { refuge: 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
+    // Seed 3 (M4.9 tuning, checked headless): the line shelters in stream 1 at ≈ 16.1 s and, with the cut, banks at
+    // ≈ 21.9 s; without it the fire fails it at ≈ 23.8 s. Sheltering is a few drawn frames on CI, so wait on the
+    // per-step record rather than a Node-side poll for 'sheltering'.
     await until(page, () => (window as unknown as { __hotfix: Watch }).__hotfix.shelteredAt >= 0 || null, 60_000, 'rabbits to shelter in stream 1');
     await until(page, () => (window as unknown as { __hotfix: Watch }).__hotfix.resolvedAt >= 0 || null, 120_000, 'the refuge to resolve');
     await until(page, () => {
@@ -118,6 +126,7 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     }, 90_000, 'the fox to run 200 m past the refuge');
 
     const s = await readWatch(page);
+    expect(s.from, 'the close call was set up from the run’s first step').toBeLessThan(0.1);
     expect(s.state).toBe('banked');
     expect(s.resolvedAt - s.shelteredAt, 'banked by the safety valve').toBeLessThanOrEqual(SAFETY_VALVE_S + 0.5);
     expect(s.maxExtinct).toBeLessThanOrEqual(MAX_EXTINCT_S + 0.5);

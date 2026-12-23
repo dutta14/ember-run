@@ -390,33 +390,37 @@ test.describe('M3.7 grade blends calm → fire', () => {
 });
 
 test.describe('M3.7 world detail and scene health', () => {
-  test('props are one shadow-casting instanced mesh in the scene, thinner on lower tiers, and never in the run band', async ({ browser }, info) => {
+  test('props are one shadow-casting instanced mesh in the scene, thinner on lower tiers, and never in the run band', async ({ page }, info) => {
+    // One load at High, paused early in the run, then Medium and Low picked from the pause menu's Settings: the
+    // renderer switches tier live and rebuilds the props every drawn frame, so each tier is probed on the same paused
+    // frame (same camera, same chunks). Was three page loads, one per tier, which ran out of 180 s on CI.
+    test.setTimeout(180_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { settings: { quality: 'high' } });
+    await installProbe(page);
+    await startRun(page);
+    // Paused from the step hook at step 120 (2 s); with ?catchup=1 it can land up to one frame's steps later.
+    const at = await pauseAtStep(page, 120);
+    info.annotations.push({ type: 'paused-at-step', description: String(at) });
     const counts: Record<string, number> = {};
     for (const quality of ['high', 'medium', 'low'] as const) {
-      const ctx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 720 } });
-      const page = await ctx.newPage();
-      const watch = new ConsoleWatch(page);
-      try {
-        await open(page, { settings: { quality } });
-        await installProbe(page);
-        await startRun(page);
-        // Same seed, same early point in the run: the camera covers about the same chunks on every tier. Paused from
-        // the step hook at step 120 (2 s); with ?catchup=1 it can land up to one frame's steps later, which differs per tier.
-        const at = await pauseAtStep(page, 120);
-        info.annotations.push({ type: 'paused-at-step', description: `${quality}: ${at}` });
-        await nextFrames(page, 1);
-        const r = await probe(page);
-        expect(r.propsInScene, 'the mesh named "props" is in the scene').toBe(true);
-        expect(r.propsCastShadow).toBe(true);
-        expectPropsOutOfRunBand(r);
-        counts[quality] = r.props;
-        watch.expectClean();
-      } finally {
-        await ctx.close();
+      if (quality !== 'high') {
+        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await page.getByRole('radio', { name: quality === 'medium' ? 'Medium' : 'Low', exact: true }).check();
+        await page.getByRole('button', { name: 'Back', exact: true }).click();
       }
+      await nextFrames(page, 1);
+      const r = await probe(page);
+      expect(r.tier, 'the renderer is on the picked tier').toBe(quality);
+      expect(await page.evaluate(() => window.__ember!.world.steps), 'still paused on the same step').toBe(at);
+      expect(r.propsInScene, `${quality}: the mesh named "props" is in the scene`).toBe(true);
+      expect(r.propsCastShadow, `${quality}: props cast shadows`).toBe(true);
+      expectPropsOutOfRunBand(r);
+      counts[quality] = r.props;
     }
     expect(counts.high!, JSON.stringify(counts)).toBeGreaterThan(counts.low!);
     expect(counts.medium!, JSON.stringify(counts)).toBeGreaterThan(counts.low!);
+    watch.expectClean();
   });
 
   test('a stay run renders calm, fire-approaching and firebreak scenes on High with no console or WebGL errors, graded by nearness', async ({ page }, info) => {
