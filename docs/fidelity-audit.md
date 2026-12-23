@@ -157,3 +157,12 @@ The owner reviewed a wide calm view on **High** 3D (desktop, Retina, 389 m into 
 | W16 | P1 | **Mid tree rows** | The same stacked-cone silhouette repeated across the screen | Vary height, density and gaps per row |
 | W17 | P0 | **Near conifers** | Each branch is a flat six-triangle slab (about 620 triangles per tree at the nearest LOD), so a close spruce or fir reads as stacked cardboard: no needles, no depth, flat-lit facets | **M4.95:** layered drooping branch sprays of needle-cluster cards with soft needle-textured edges, rounded normals, gaps and depth between whorls; mid and far LODs as lighter versions of the same design. The M16 authored-pine trial (A4) must beat this |
 | W3 (reopened) | P0 | **Aspen crowns** | The M4.5 fix made the crown 5–8 solid, lumpy icosphere lobes; up close it reads as green balls on a stick, with no leaves, gaps or light through it | **M4.95:** loose leaf clusters of small soft-edged leaf cards on visible fine branches, sky through the gaps, backlit translucency, leaf flutter in wind; burnt stage drops the leaves to a charred skeleton. Mid and far LODs as lighter versions. The authored aspen (M17, A5) must beat this |
+
+**Status after M4.94 (2026-12-23):** W5, W11, W13, W15 and W16 are fixed in [M4.94](milestones/m4.94/README.md), pending the owner's before/after review. Still weak:
+- The nearest ridge on Low is dark.
+- Some crest-tip regularity shows at 1×.
+
+Moved on:
+- The aspen leaf-edge `discard` goes to M4.95, with the W3 rebuild.
+- To M4.96: a fox drawn as a glowing orb in one paused mid-fire frame.
+- To M4.96: ground that looks grey and ash-like in some calm frames.

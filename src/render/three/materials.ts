@@ -106,6 +106,28 @@ float erFbm(vec2 p) {
 `;
 
 /**
+ * M4.94 W5: resolution-aware edge coverage for shader cut-outs. `sd` is a signed distance (> 0 inside); the
+ * transition is one `fwidth` wide (≈ 1 device px at any pixel ratio), so edges are smooth on every tier
+ * without MSAA. Callers blend with the returned alpha and discard only the empty tail. `erCoverageW` takes an
+ * explicit footprint for distances with per-cell jumps (hash steps), where `fwidth(sd)` would spike to a seam.
+ */
+export const COVERAGE_GLSL = /* glsl */ `
+float erCoverageW(float sd, float w) { return clamp(0.5 + sd / max(w, 1e-5), 0.0, 1.0); }
+float erCoverage(float sd) { return erCoverageW(sd, fwidth(sd)); }
+`;
+
+/**
+ * M4.94 sky gradient shared by the sky quad and the ridge haze (CPU mirror: `skyAnchor.skyAt`). Needs
+ * `uTop`, `uMid`, `uHorizon`; `tb` is the band position (0 top → 1 at the anchored horizon).
+ */
+export const SKY_GLSL = /* glsl */ `
+vec3 erSkyAt(float tb) {
+  float t = clamp(tb, 0.0, 1.0);
+  return t < 0.55 ? mix(uTop, uMid, smoothstep(0.0, 1.0, t / 0.55)) : mix(uMid, uHorizon, pow((t - 0.55) / 0.45, 1.4));
+}
+`;
+
+/**
  * Emissive modes driven by a per-vertex / per-instance `aEm` attribute (rgb = emissive
  * radiance, w = mode parameter):
  * - `crown`: burning crowns glow on their side/under faces below a bottom-up wipe height `w` (0..1 local y).

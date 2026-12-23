@@ -1,5 +1,5 @@
 import type { RefugeLookup } from '../../sim/refugeRegistry';
-import { Color, DirectionalLight, type Object3D, HemisphereLight, NeutralToneMapping, PointLight, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
+import { type Camera, Color, DirectionalLight, type Object3D, HemisphereLight, NeutralToneMapping, PointLight, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
 import { ART, FEEL, FIRE_FX, FRAMING, INSET, QUALITY, RENDER, RENDER3D } from '../../config';
 import type { FeelCue } from '../../game/feel';
 import type { Rabbit } from '../../sim/followers';
@@ -29,6 +29,7 @@ import { RefugeLayer } from './refuge';
 import { Ridges, type RidgeLight } from './ridges';
 import { CameraRig } from './rig';
 import { SkyQuads } from './sky';
+import { SkyAnchor, hazeW } from './skyAnchor';
 import { SmokeView } from './smoke';
 import { floorY, GRID_COLS, TerrainView } from './terrain';
 import { TreesView } from './trees';
@@ -46,7 +47,7 @@ const TITLE_FOX_X = 14;
 const TITLE_RABBIT_X = 19;
 const LEAVE_S = 0.6;
 const MAX_LIGHTS = 6;
-const SUN_DIR = new Vector3(0.55, 0.42, 0.72).normalize();
+const SUN_DIR = new Vector3(...ART.LIGHT.dir).normalize(); // M4.94 side light
 /**
  * Lambert indirect light is divided by π in three's physical light units; scale the
  * spec's hemisphere/sun values so a lit face lands on its M1 hex at n = 0 (calibration rule).
@@ -73,6 +74,8 @@ export class ThreeRenderer implements GameRenderer {
   private readonly backdrop: Backdrop;
   private readonly forest: Forest;
   private readonly ridges = new Ridges();
+  private readonly skyAnchor = new SkyAnchor();
+  private readonly crestP = new Vector3();
   private readonly ridgeLight: RidgeLight = { sunDir: SUN_DIR, sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
   private readonly terrain: TerrainView;
   private readonly trees: TreesView;
@@ -389,8 +392,6 @@ export class ThreeRenderer implements GameRenderer {
     this.rig.resize(w, h);
     setLookViewport(w, h); // ── M4.5 A1: contour px → clip ──
     this.sky.view.set(w, h);
-    if (this.rig.small) this.sky.sun.set(0.8, 0.22, 0.045, this.sky.sun.w);
-    else this.sky.sun.set(0.78, 0.3, 0.045, this.sky.sun.w);
     this.tiers.resettle();
   }
 
@@ -710,6 +711,7 @@ export class ThreeRenderer implements GameRenderer {
     this.trees.update(f);
     this.forest.end();
     this.ridges.update(f, this.ridgeLight);
+    this.anchorSky(rig.camera, f.camX, this.w, this.h, n, false);
     this.fire.update(f, true);
     this.smoke.update(f);
     this.juice.reducedMotion = rm;
@@ -767,6 +769,7 @@ export class ThreeRenderer implements GameRenderer {
       this.insetN += (ni - this.insetN) * (1 - Math.exp(-dt / 0.6));
       this.insetView.aim(xc, d.waterY, animDt, rm, rect.w / rect.h);
       this.applyAtmosphere(this.insetN, false);
+      this.anchorSky(this.insetView.camera, xc, rect.w, rect.h, this.insetN, true);
       this.sky.overlay.visible = false;
       this.backdrop.fg.visible = false;
       const k = Math.min(this.dpr, 1.5);
@@ -775,6 +778,7 @@ export class ThreeRenderer implements GameRenderer {
       this.backdrop.fg.visible = true;
       this.insetView.composite(gl, rect.x, rect.y, rect.w, rect.h, this.h, this.insetA, 10 * Math.min(1, rig.uiScale));
       this.applyAtmosphere(n, true);
+      this.anchorSky(rig.camera, f.camX, this.w, this.h, n, false);
     } else this.insetN = 0;
     // ── M4.5 A1: debug perimeter probe, measured on this exact frame ──
     if (this.probeReq) {
@@ -948,24 +952,25 @@ export class ThreeRenderer implements GameRenderer {
     fog.uFogK.value = l3(F.k[0], F.k[1], F.k[2], n);
     fog.uFogMax.value = l3(F.max[0], F.max[1], F.max[2], n);
     fog.uFogH0.value = l3(F.h0[0], F.h0[1], F.h0[2], n);
-    fog.uFogColor.value.setHex(lerp3(F.color[0], F.color[1], F.color[2], n));
+    const nw = hazeW(n);
+    fog.uFogColor.value.setHex(lerp3(F.color[0], F.color[1], F.color[2], nw));
     // M4 A11 smoke veil (design spec §6): denser, smoke-tinted fog ahead of the fox. Main view only.
     const s = main ? this.frame.weather.smoke : 0;
     fog.uSmoke.value = s;
     fog.uFogK.value += 0.012 * s;
     // ── M4.5 W13: calm haze goes blue-grey (the mid forest washed to beige); beige returns with smoke. ──
-    {
-      const H = ART.HAZE;
-      const keep = Math.min(1, Math.max(0, (s - H.smokeKeep) / 0.15));
-      const k = H.k * Math.max(0, 1 - 2 * n) * (1 - keep);
-      if (k > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(H.calm), k);
-    }
-    if (s > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(ART.SMOKE.top[1]), 0.35 * s); // M4.5 T-fix3 P0-1 (was 0.55)
     this.sky.top.setHex(lerp3(S.top[0], S.top[1], S.top[2], n));
     this.sky.mid.setHex(lerp3(S.mid[0], S.mid[1], S.mid[2], n));
     this.sky.horizon.setHex(lerp3(S.horizon[0], S.horizon[1], S.horizon[2], n));
+    {
+      const H = ART.HAZE;
+      const calm = Math.max(0, 1 - 2 * nw) * (1 - Math.min(1, Math.max(0, (s - H.smokeKeep) / 0.15)));
+      if (calm > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(H.calm), H.k * calm);
+      // ── M4.94 W13: then toward the sky's aerial colour (smoke still wins below). ──
+      if (calm > 0) fog.uFogColor.value.lerp(this.ridges.aerial, ART.SKY_ANCHOR.fogToHorizon * calm);
+    }
+    if (s > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(ART.SMOKE.top[1]), 0.35 * s); // M4.5 T-fix3 P0-1 (was 0.55)
     this.sky.sunColor.setHex(lerp3(S.sunDisc[0], S.sunDisc[1], S.sunDisc[2], n));
-    this.sky.sun.w = l3(S.sunDiscA[0], S.sunDiscA[1], S.sunDiscA[2], n);
     this.sky.haloColor.setHex(lerp3(S.haloCol[0], S.haloCol[1], S.haloCol[2], n));
     this.sky.cloudLit.setHex(lerp3(S.cloudLit[0], S.cloudLit[1], S.cloudLit[2], n));
     this.sky.cloudShade.setHex(lerp3(S.cloudShade[0], S.cloudShade[1], S.cloudShade[2], n));
@@ -973,7 +978,7 @@ export class ThreeRenderer implements GameRenderer {
     su.uHaloA.value = l3(S.haloA[0], S.haloA[1], S.haloA[2], n);
     su.uCloudA.value = l3(S.cloudA[0], S.cloudA[1], S.cloudA[2], n);
     su.uClouds.value = this.frame.art.clouds;
-    const drift = this.flags.reducedMotion ? 0 : this.clock * 0.004 * Math.sign(this.frame.weather.windVis || 1);
+    const drift = this.flags.reducedMotion ? 0 : this.clock * ART.SKY_ANCHOR.cloud.drift * Math.sign(this.frame.weather.windVis || 1);
     su.uCloudX.value = ((this.frame.camX * 0.0005 + drift) % 64 + 64) % 64;
     this.sky.haze.setHex(a.haze);
     this.sky.edge.setHex(FIXED.frontGlow);
@@ -994,7 +999,15 @@ export class ThreeRenderer implements GameRenderer {
     rl.hemiGround.copy(this.hemi.groundColor).multiplyScalar(this.hemi.intensity / Math.PI);
     rl.fogCol.copy(fog.uFogColor.value);
     rl.inscat.copy(this.sun.color).multiplyScalar(l3(F.inscatter[0], F.inscatter[1], F.inscatter[2], n) * 0.25);
-    this.forest.shared.uSunK.value = sunI / L.sunI[0];
+    this.forest.shared.uSunK.value = sunI / L.treeSunRef;
+  }
+
+  /** M4.94: anchor the sky band and sun to the far crest as seen by `cam` (main view, or the inset at `x`). */
+  private anchorSky(cam: Camera, x: number, w: number, h: number, n: number, inset: boolean): void {
+    const S = ART.SKY;
+    const rH = l3((S.sunR[0] * Math.min(w, h)) / h, S.sunR[1], S.sunR[2], n);
+    const crest = this.ridges.farCrest(this.frame.art.ridges, this.crestP);
+    this.skyAnchor.apply(this.sky, cam, crest, x, w, h, rH, l3(S.sunDiscA[0], S.sunDiscA[1], S.sunDiscA[2], n), ART.SKY_ANCHOR.cloud.oct[this.tier], inset);
   }
 
   /** Per-frame tree uniforms: time, wind, nearness, tier/reduced-motion switches, the two strongest fire lights. */
@@ -1007,6 +1020,7 @@ export class ThreeRenderer implements GameRenderer {
     u.uNear.value = this.frame.n;
     u.uBark.value = art.bark;
     u.uTrans.value = art.translucency > 0 ? 1 : 0;
+    u.uRimK.value = ART.SKY_ANCHOR.rim.k[this.tier];
     u.uGust.value = art.gusts && !rm ? 1 : 0;
     u.uSwayZ.value = art.swayZ && !rm ? 1 : 0;
     u.uFlutter.value = art.flutter && !rm ? 1 : 0;

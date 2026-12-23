@@ -543,26 +543,32 @@ export const RENDER3D = {
  * render-side, never read by the sim. Colour triples are [calm, n = 0.5, n = 1] (§A.2).
  */
 export const ART = {
+  // M4.94: calm stops are a clear afternoon (blue top → cream glow over the far crest); fire entries unchanged.
   SKY: {
-    top: [0x35587a, 0x3b3256, 0x2a1420],
-    mid: [0xa8c4cc, 0xa88a7c, 0x6e3428],
-    horizon: [0xf4ecd4, 0xf6b070, 0xff7a2e],
-    sunDisc: [0xfff1d0, 0xffc89a, 0xff8a5a],
-    sunDiscA: [0.6, 0.45, 0.35],
-    sunR: [0.045, 0.048, 0.054],
-    haloCol: [0xfff1d0, 0xffb070, 0xff6a3a],
-    haloA: [0.1, 0.18, 0.24],
-    cloudLit: [0xf4e8d8, 0xf6c49a, 0xc8704a],
-    cloudShade: [0x9fb0b8, 0x8a6a70, 0x4a2a2a],
-    cloudA: [0.55, 0.45, 0.2],
+    top: [0x6f9cc8, 0x3b3256, 0x2a1420],
+    mid: [0xa9c8d8, 0xa88a7c, 0x6e3428],
+    horizon: [0xf2e5c6, 0xf6b070, 0xff7a2e],
+    sunDisc: [0xfff6e0, 0xffc89a, 0xff8a5a],
+    sunDiscA: [0.95, 0.45, 0.35],
+    /** M4.94: sun disc radius. Calm entry: fraction of min(width, height); n 0.5 and 1: fraction of height (as before). */
+    sunR: [0.028, 0.045, 0.045],
+    haloCol: [0xffe9c2, 0xffb070, 0xff6a3a],
+    haloA: [0.12, 0.18, 0.24],
+    cloudLit: [0xfbf3e4, 0xf6c49a, 0xc8704a],
+    cloudShade: [0xa7b3c2, 0x8a6a70, 0x4a2a2a],
+    cloudA: [0.8, 0.45, 0.2],
   },
   LIGHT: {
     sun: [0xffe2b8, 0xffb070, 0xff7848],
-    sunI: [1.8, 1.25, 0.6],
-    hemiSky: [0xc4dcd8, 0xd6b0a0, 0x9a6a70],
+    sunI: [2.0, 1.25, 0.6], // M4.94 calm 1.8 → 2.0 (side light)
+    hemiSky: [0xcfe0e4, 0xd6b0a0, 0x9a6a70],
     hemiGround: [0x34442f, 0x4a3226, 0x3a1c16],
-    hemiI: [0.9, 0.75, 0.5],
-    exposure: [1, 0.96, 0.9],
+    hemiI: [1.0, 0.75, 0.5],
+    exposure: [1.04, 0.96, 0.9],
+    /** M4.94: side light from the upper right (≈30° up, ≈61° right of the camera axis); was (0.55, 0.42, 0.72). */
+    dir: [0.76, 0.5, 0.42] as readonly [number, number, number],
+    /** Tree sun response divisor: held at the pre-M4.94 calm sunI so crown values don't shift. */
+    treeSunRef: 1.8,
   },
   FOG: {
     color: [0x9fabb4, 0xc4c0b0, 0x7a5448], // M4.5 T-fix3 P0-1: calm fog blue-grey (was cream 0xdcdfcc)
@@ -602,8 +608,6 @@ export const ART = {
   ],
   /** Ridges and slopes brown toward this near the fire (§C.2). */
   RIDGE_NEAR: 0x3a2a22,
-  /** Calm aerial-perspective target for ridge layers: soft blue-grey (owner ref #1), not the beige fog. */
-  RIDGE_AERIAL: 0x9aaabb,
   /** §C.6 ground litter [calm, n = 1]. */
   GROUND: { meadow: 0x6e6030, patch: 0x3c5a2c, grass: [0x3e5636, 0x3a2a22], litter: [0x4a3a26, 0x3e2a1e], soil: [0x2e241c, 0x241a14], body: 0x2a3c2c, ash: 0xc4beb4, ashDark: 0xa8a198, ashEdge: 0xe6e0d6 },
   /** §D.1 flame ramps (T = 1 → 0) and alphas. */
@@ -793,16 +797,59 @@ export const ART = {
   ASPEN: { burnt: 0x2a1c14, backlit: 0xd8e070, backK: 1.6, edge: 0.35, scorchSat: 0.55 },
   /** W4 charred trunks: char albedo, up-facing ash patina, crack coverage hot → cooled (fraction). */
   CHAR: { albedo: 0x1b1716, ash: 0x6a6560, crackHot: 0.15, crackCool: 0.05 },
-  /** W5 far-forest impostors: aerial-perspective targets [calm, fire], value steps per row, ridge fbm ±. */
-  IMPOSTOR: { aerialCalm: 0x8a9aac, aerialFire: 0x5a3a40, aerialK: 0.55, valueStep: 0.08, tipBand: 0.012 },
+  /** W5 far-forest impostors: aerial targets [calm, fire], value steps per row, ridge fbm ±; crest tip band (× |z|), empty-cell and 1.5× spire rates. */
+  IMPOSTOR: { aerialCalm: 0x8a9aac, aerialFire: 0x5a3a40, aerialK: 0.55, valueStep: 0.08, tipBand: 0.016, tipGap: 0.2, tipSpire: 0.1 },
   /** W11 sky cloud layer: fbm coverage, drift scale, fire structure (smoke-lit undersides). */
-  SKY_CLOUD: { cover: 0.52, scale: 2.2, lit: 0xf4ece0, shade: 0x8e98aa, fireLit: 0xd86a3a, fireShade: 0x3a2228 },
+  SKY_CLOUD: { cover: 0.55, /* M4.94 (was 0.52) */ scale: 2.2, lit: 0xf4ece0, shade: 0x8e98aa, fireLit: 0xd86a3a, fireShade: 0x3a2228 },
   /** F1/F2 flames: core → mid → tip ramp, rise speed (m/s), crown-tongue wind lean. */
   FLAME2: { core: 0xffe7a8, mid: 0xff7a2a, tip: 0xb0301a, rise: 1.2, lean: 0.25 },
   /** M4.5 T-fix W11 fire sky: 3 stops (zenith → mid → horizon), hue ≤ 345° (no magenta); cloud α in fire. */
   SKY_FIRE: { top: 0x2a0d18, mid: 0x6b1e1a, horizon: 0xc0461e, cloudA: 0.35, mix: 0.85 },
   /** M4.5 T-fix W5: calm far-forest impostor value (−25% L). */
   IMPOSTOR_CALM_L: 0.75,
+  /**
+   * M4.94 calm-scene fidelity (docs/milestones/m4.94/design-spec.md §10): the sky gradient is anchored to the
+   * projected crest of the farthest drawn ridge (+ `glowBelow`, clamped to the band), ridge/impostor haze and the
+   * calm fog take the sky's colour, a soft 2:1 cloud field, the sun placed in the visible band, a sun-side rim on
+   * near trees. All fractions are of the frame height unless noted.
+   */
+  SKY_ANCHOR: {
+    glowBelow: 0.015,
+    bandMin: 0.06,
+    bandMax: 0.6,
+    /** Inset fallback when the far ridge is outside the inset frame. */
+    insetFallback: 0.35,
+    aerialT: 0.62,
+    horizonBias: 0.2,
+    fogToHorizon: 0.4,
+    sunBandY: 0.45,
+    sunYMax: 0.22,
+    /**
+     * Sun x [landscape, portrait (aspect < 1)]. Portrait: under the right-docked distance chip, between the meters
+     * plate (≤ 0.5 W) and the stats column (≥ 0.73 W), with the disc top at least `sunTopPx` css px down.
+     */
+    sunX: [0.74, 0.62] as readonly [number, number],
+    sunTopPx: 56,
+    /** Calm haze holds below n `hazeN[0]` and joins the old fire path (factor n) by `hazeN[1]`. */
+    hazeN: [0.2, 0.5] as readonly [number, number],
+    /** Low (no far range, mist, bloom or LUT): calm ridge tint + [0] (capped at [1]) on top of the shifted ladder. */
+    lowTint: [0.12, 0.8] as readonly [number, number],
+    /** The disc stays while the mean crest covers ≤ `sunCover` of its diameter, then fades out over `sunFadeW` (H). */
+    sunCover: 0.4,
+    sunFadeW: 0.02,
+    cloud: { freq: 6.0, aspect: 2.0, warp: 0.35, soft: 0.2, fade: [0.15, 0.62, 0.9] as readonly [number, number, number], drift: 0.0025, oct: { high: 5, medium: 4, low: 3 } },
+    rim: { col: 0xffd9a0, k: { high: 0.28, medium: 0.18, low: 0 }, pow: 3.0, cap: 0.15, capVsSun: 0.6 },
+  },
+  /**
+   * M4.94 W16 backdrop rows B3, B2, B1 (far → near, as `backdrop.ts` ROWS): clump-field wavelength (m), clearing
+   * threshold of the field (thinner stands just above it), clearing width range (m) and the chance a clearing
+   * cell holds one, spacing jitter (± fraction), tall-tree rate and height (× hMax).
+   */
+  BACKDROP: [
+    { wave: 60, clear: 0.34, clearW: [10, 24] as readonly [number, number], clearP: 0.53, jitter: 0.35, tall: 1 / 12, tallH: 1.35 },
+    { wave: 40, clear: 0.32, clearW: [6, 16] as readonly [number, number], clearP: 0.44, jitter: 0.35, tall: 1 / 12, tallH: 1.35 },
+    { wave: 28, clear: 0.3, clearW: [4, 10] as readonly [number, number], clearP: 0.32, jitter: 0.35, tall: 1 / 16, tallH: 1.25 },
+  ],
   /**
    * M4.5 T-cr F2 crown flame body (fractions of tree height H unless noted): main/side tongue width,
    * height and base; side offset; height cap; presence → size/α gains; shader lick freq (rad/m-ish),
