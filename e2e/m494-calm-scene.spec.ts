@@ -152,17 +152,22 @@ test.describe('M4.94 calm-scene fidelity', () => {
         const r = window.__ember!.renderer as R3;
         return (((r.sky.skyU.uCloudX.value - r.frame.camX * 0.0005) % 64) + 64) % 64;
       });
+    // Drift lives on a 64-unit circle: a value at 0 can read back as 63.999… after float error, so compare circularly.
+    const gap = (x: number, y: number): number => {
+      const d = Math.abs(x - y) % 64;
+      return Math.min(d, 64 - d);
+    };
     const t0 = await page.evaluate(() => window.__ember!.world.time);
     const a = await drift();
     await nextFrames(page, 6);
     expect(await page.evaluate(() => window.__ember!.world.time), 'the run played on').toBeGreaterThan(t0);
-    expect(await drift(), 'no cloud drift under reduced motion').toBeCloseTo(a, 6);
+    expect(gap(await drift(), a), 'no cloud drift under reduced motion').toBeLessThan(5e-7);
     // Control: the same run with the flag off drifts, so the check above can fail.
     await page.evaluate(() => (window.__ember!.renderer as R3).setFlags({ reducedMotion: false, reducedFlash: false }));
     await nextFrames(page, 2);
     const b = await drift();
     await nextFrames(page, 6);
-    expect(Math.abs((await drift()) - b), 'clouds drift with reduced motion off').toBeGreaterThan(1e-4);
+    expect(gap(await drift(), b), 'clouds drift with reduced motion off').toBeGreaterThan(1e-4);
   });
 });
 

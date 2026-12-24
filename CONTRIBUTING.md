@@ -1,0 +1,98 @@
+# Contributing to Ember Run
+
+Thanks for helping. This guide covers setting up, running, testing and opening a pull request. For what the game is and how it's built, start with [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) and [docs/design/tech.md](docs/design/tech.md). If you're an AI agent running a milestone, follow [AGENTS.md](AGENTS.md). It builds on the rules here.
+
+## Setup
+
+```bash
+npm ci                 # Node.js 22.12+ (see .nvmrc)
+npm run hooks:install  # enable the tracked git hooks in .githooks/
+```
+
+The hooks:
+
+- **pre-commit** checks staged whitespace.
+- **pre-push** runs `typecheck`, `typecheck:e2e` and the unit tests. It doesn't start a browser.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server on http://localhost:5173 |
+| `npm run typecheck` | Type-checks the app and `scripts/` |
+| `npm run typecheck:e2e` | Type-checks the Playwright specs |
+| `npm run test:run` | Vitest unit tests: sim, game glue and Solid components. On a busy machine, add `-- --maxWorkers=3` |
+| `npm run build` | Typecheck plus production build to `dist/` |
+| `npm run preview` | Serves `dist/` on http://localhost:4173 |
+
+## URL parameters
+
+- **`?seed=12345`** fixes the world seed, so every run is the same level.
+- **`?renderer=3d`** (the default) or **`?renderer=2d`** forces a renderer. A view chosen in Settings → View outranks the URL.
+- **`?debug=1`** shows an overlay with fps, fox, front, wind, refuge state, camera zoom, the inset refuge and the fire particle count. It also installs `window.__ember`, a debug-only hook. The hook never exists without `?debug=1`. It provides:
+  - `world`: the live world.
+  - `autopilot({ refuge, backburnOffset, mode: 'runOn' | 'stay', holdS })`: a deterministic scripted run. `autopilot(null)` hands control back.
+  - `phase`: the autopilot's current phase.
+  - `info()`: returns `{ zoom, inset, particles, fps }`.
+
+## Tests
+
+- **Unit tests (Vitest)** cover sim rules, pure helpers and UI components. Anything only the sim decides belongs here, replayed headless from a seed.
+- **E2E tests (Playwright)** run only in GitHub-hosted CI. `playwright.config.ts` refuses to start anywhere else. Locally, write specs and run `npm run typecheck:e2e`. To run a subset in CI:
+
+  ```bash
+  gh workflow run ci.yml --ref <branch> -f grep="<title pattern>"
+  ```
+
+  Spec patterns live in `e2e/helpers.ts`. The full testing approach is in [tech.md §5.9](docs/design/tech.md#59-testing-architecture).
+
+## Visual checks
+
+Screenshot scripts in `scripts/` drive a production build in a local Chromium. They're review tools, not tests.
+
+```bash
+npm run build && npx vite preview --port 4173 &
+npx playwright install chromium        # first time only
+npm run smoke -- smoke-screens         # screenshots + console errors
+```
+
+- Each milestone keeps its own capture script, for example `scripts/m496-shots.mjs`. Its milestone docs explain how to run it.
+- On macOS the scripts use hardware GL (`--use-angle=metal`). Set `SMOKE_GL_ARGS` to override this. SwiftShader works, but at single-digit fps.
+- **Never commit screenshots.** `docs/milestones/*/screens/` and `smoke-screens/` are gitignored.
+
+## Tuning
+
+Every gameplay number lives in `src/config.ts`, grouped by system (`FOX`, `FIRE`, `EMBER`, `REFUGE`, `DIRECTOR`, `RENDER`, `UI` and so on).
+
+`src/sim/refuges.test.ts` locks in the key balance rule:
+
+- without a backburn, a refuge usually fails
+- with a backburn lit 8–25 m left of the stream, it usually banks
+
+Re-run `npm run test:run` after tuning `FIRE` or `REFUGE`.
+
+## Code rules
+
+The full set is in [tech.md §5.11](docs/design/tech.md#511-change-rules-and-extension-points). The ones that most often bite:
+
+- **`src/sim` is pure and deterministic.** It has no DOM, no graphics, no wall-clock time and no `Math.random`, and all randomness comes from seeded streams. The `GOLDEN` hash in `world.test.ts` is re-pinned only in its own commit, with the reason.
+- **Renderers read state and never write it.** The UI never imports a graphics library.
+- **Numbers go in `src/config.ts`.** On-screen strings go in `src/copy.ts`.
+- **Accessibility is part of done.** That means keyboard and touch play, reduced motion and reduced flash, and screen reader announcements.
+
+## Pull requests
+
+`main` is protected. Every change lands through a pull request, and these must pass first:
+
+- **`build`:** typecheck, unit tests and production build
+- **all eight `e2e` shards**
+
+The branch must also be up to date with `main`, and every review conversation must be resolved.
+
+1. Branch from `main`. Use `game/<milestone>` or `asset/<row>-<content-id>` for milestone work, or a short descriptive name otherwise.
+2. Keep commits focused, and stage specific paths. Commits written with Copilot carry the `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.
+3. Fill in the pull request template. For milestone work, update the milestone's docs as described in [docs/README.md](docs/README.md).
+
+## Licence of contributions
+
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE). Assets must have a licence that allows public redistribution, recorded in their manifest entry. See [docs/ASSET_ROADMAP.md](docs/ASSET_ROADMAP.md).
