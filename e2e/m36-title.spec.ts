@@ -250,8 +250,8 @@ test.describe('M3.6 title: play prompt', () => {
       const core = getComputedStyle(document.querySelector('.title-logo .ember-core')!);
       return { label: label.animationName, opacity: label.opacity, glow: glow.animationName, core: core.animationName };
     });
-    // Owner feedback (decision 12): a static, quiet 0.85 rather than full white.
-    expect(s).toEqual({ label: 'none', opacity: '0.85', glow: 'none', core: 'none' });
+    // M4.96 design-spec (M96-13): static at full strength, so the prompt holds ≥ 4.5:1 contrast.
+    expect(s).toEqual({ label: 'none', opacity: '1', glow: 'none', core: 'none' });
   });
 
   test('the OS reduced-motion preference also stops the pulse', async ({ page }) => {

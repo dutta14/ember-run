@@ -366,9 +366,9 @@ Debug overlay text is not player-facing and stays out of `copy.ts`.
 | Item | Why |
 |---|---|
 | Any sim, scoring, control or HUD behavior change | M2 is a renderer swap. Mixing in gameplay changes would invalidate the side-by-side exit test. |
-| A player-facing "2D / 3D" choice in Settings | Quality tiers plus auto-fallback cover the need, and a mode switch doubles the QA matrix. `?renderer=` covers QA. Revisit in M8 (ship). |
+| A player-facing "2D / 3D" choice in Settings | Quality tiers plus auto-fallback cover the need, and a mode switch doubles the QA matrix. `?renderer=` covers QA. Revisit in M30 (ship). |
 | glTF or authored models, skeletal animation | The design calls for code-built low-poly actors first. Models can replace them later behind the same actor API. |
-| Smoke that limits visibility, day/night, weather, extra biomes | Gameplay-affecting atmosphere is M4/M5. M2 smoke is visual only. |
+| Smoke that limits visibility, day/night, weather, extra biomes | Gameplay-affecting atmosphere is M4 and the world expansion (M17–M20). M2 smoke is visual only. |
 | Audio | M3. |
 | WebGPU renderer | WebGL2 has the reach. WebGPU adds risk with no exit-test benefit. |
 | Auto-upgrading quality tiers mid-session | Upgrade/downgrade flapping is worse than staying a tier low. Revisit with field data (OQ2). |

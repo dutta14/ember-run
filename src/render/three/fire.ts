@@ -1,5 +1,5 @@
 import { Color, type PointLight } from 'three';
-import { ART, LAYER, RENDER3D } from '../../config';
+import { ART, FIRE_FX, LAYER, RENDER3D } from '../../config';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
 import { Batch, createFlameFx, encodeCardSeed, FLAME_CARD_MODE, type FlameCardMode, type FlameFx } from './batch';
@@ -34,6 +34,8 @@ const C_FIZZLE = new Color(0xb8a898);
 const C_JUMP = new Color(0xffe2a0);
 // M4.5 T-fix F1 ember bed: a desaturated (sat ≤ 0.6) ember base and sparse hot spots.
 const C_BED = new Color(0xc8703e);
+const STRIP = FIRE_FX.GLOW_STRIP;
+const C_STRIP = new Color(STRIP.col);
 const C_HOT = new Color(0xffa04a);
 
 interface Arc {
@@ -60,6 +62,11 @@ interface LightState {
  * base glows, sparks, spot-fire arcs, smouldering drift embers, and the clustered point
  * lights that make the fire light the forest. Stateless per frame except arcs and lights.
  */
+/** M96-3: stable card offset in [−amp, amp] (m) from the card's hash slot; never animated. */
+export function sheetJitter(cell: number, salt: number, amp: number): number {
+  return (h01(cell, salt) - 0.5) * 2 * amp;
+}
+
 export class FireView {
   readonly flames: Batch;
   readonly glows: Batch;
@@ -89,7 +96,7 @@ export class FireView {
 
   constructor(fog: FogUniforms, time: { value: number }, lights: PointLight[]) {
     this.flames = new Batch({ cap: 900, facing: 'cyl', shape: 'flame', additive: false, fog, time, fx: this.fx, renderOrder: 20 });
-    this.glows = new Batch({ cap: 80, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 19 });
+    this.glows = new Batch({ cap: FIRE_FX.GLOWS_CAP, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 19 });
     this.sparks = new Batch({ cap: 480, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 21 });
     this.lights = lights;
     for (let i = 0; i < lights.length; i++) this.lstate.push({ x: 0, y: 0, i: 0, color: new Color(C_GROUND) });
@@ -243,8 +250,9 @@ export class FireView {
             let mode: FlameCardMode = FLAME_CARD_MODE.tongue;
             let capH = Infinity;
             if (l === LAYER.GROUND) {
-              z = k % 2 === 0 ? -1.2 : 0.6;
-              y = gy - 0.1;
+              // M96-3: stable per-card jitter (no time, no random) so neighbouring sheet bases never line up.
+              z = (k % 2 === 0 ? -1.2 : 0.6) + sheetJitter(col * 3 + l, k + 130, FIRE_FX.SHEET_BASE.jitterZ);
+              y = gy - 0.1 + sheetJitter(col * 3 + l, k + 90, FIRE_FX.SHEET_BASE.jitterY);
               // M4.5 F1: wildfire ground cards are wide noise-eroded sheets (backburn keeps its crawling tongues).
               if (!back) {
                 mode = FLAME_CARD_MODE.sheet;
@@ -308,6 +316,10 @@ export class FireView {
               const hx = col + h01(col, 612) * 1.6;
               gl.pushC(hx, gy + 0.04, 0.3, 0.7, 0.22, C_HOT, 0.45 * br * vis * presence, 0, 1.3, 0, 0);
             }
+          }
+          // M96-3: a steady low ember strip under the odd burning ground columns (the even ones carry the bed).
+          if (!back && l === LAYER.GROUND && Math.abs(col % 2) === 1 && gl.count < gl.cap - 8) {
+            gl.pushC(col + 0.5, gy + STRIP.y, STRIP.z, STRIP.w, STRIP.h, C_STRIP, STRIP.a * (STRIP.aI[0] + STRIP.aI[1] * I) * vis * presence, 0, 1.0, 0, 0);
           }
           // Foreground licks in front of the strip for backburn only (wildfire licks read as shards).
           if (back && l === LAYER.GROUND && col % 3 === 0 && fl.count < flameCap) {

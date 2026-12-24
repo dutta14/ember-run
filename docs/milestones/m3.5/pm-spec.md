@@ -136,14 +136,14 @@ Value and value text reuse `settings.volume.value`, `settings.volume.valuetext` 
 
 | Item | Why |
 | --- | --- |
-| Adaptive music (layers that react to the fire) | M7 builds on this bed. A calm constant bed is what the owner asked for |
-| Title-screen music before any gesture, and the "Sound starts when you press Play" line | Browsers block it. Revisit in M7 (M3 copy §4) |
+| Adaptive music (layers that react to the fire) | M29 builds on this bed. A calm constant bed is what the owner asked for |
+| Title-screen music before any gesture, and the "Sound starts when you press Play" line | Browsers block it. Revisit in M29 (M3 copy §4) |
 | A 2D art pass | 2D is the fallback, and the cost isn't justified. It gets the music only |
 | New fox and rabbit models | The owner asked about trees, hills and fire. Characters read well today |
 | Photorealism, texture or model files, glTF | D8: grounded stylized. Files break the no-asset-pipeline and bundle budgets |
 | Sim, camera, gameplay or tuning changes | D8 and owner: "the rendering is fine". Determinism must stay byte-identical |
 | Smoke that limits visibility | A gameplay system, M4 |
-| Day/night, weather and new biomes | M5 |
+| Day/night, weather and new biomes | M17–M20 |
 | Water surface upgrade | Not requested, and the streams already read |
 | Player choice of music track, or user-supplied music | Adds UI and files for no requested value |
 | Real-phone fps verification | No device in the loop. Low tier is checked on desktop; the phone check stays pending, as in M2 |

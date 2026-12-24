@@ -148,6 +148,8 @@ export class Feedback {
   private lastAnnounceMs = -Infinity;
   private seq = 0;
   private toastId = 0;
+  /** M96-14: the last Soaked row's id and when it leaves the screen (expiry or push-out, plus the exit fade). */
+  private soakedRow: { id: number; goneMs: number } | null = null;
   private readonly lastVariant = new Map<string, number>();
   private lowStaminaAnnounced = false;
 
@@ -165,6 +167,7 @@ export class Feedback {
   /** Reset per-run state (toasts, queue, first-per-run flags). */
   reset(): void {
     this.toastList = [];
+    this.soakedRow = null;
     this.queue = [];
     this.lowStaminaAnnounced = false;
     this.sink.toasts([]);
@@ -191,6 +194,34 @@ export class Feedback {
     this.toastList.push({ id: ++this.toastId, type, kind, icon, text, bornMs: nowMs, expiresMs: nowMs + life, count: 1 });
     while (this.toastList.length > UI.MAX_TOASTS) this.toastList.shift();
     this.publish();
+  }
+
+  /** Extend the life of a visible toast of `type` in place (same id, text and position). False when none is showing. */
+  private refreshToast(type: string, nowMs: number): boolean {
+    const live = this.toastList.find((x) => x.type === type && x.expiresMs > nowMs);
+    if (!live) return false;
+    live.expiresMs = nowMs + UI.TOAST_MS;
+    return true;
+  }
+
+  /**
+   * M96-14: a new Soaked toast. If the previous Soaked row may still be fading out of the HUD, it reuses that row's
+   * id, so the stack revives the leaving row instead of showing a second one.
+   */
+  private soakToast(nowMs: number): void {
+    const prev = this.soakedRow;
+    this.toastList = this.toastList.filter((x) => x.type !== 'soaked');
+    this.toast('soaked', 'info', 'droplet', t('toast.soaked'), nowMs);
+    const row = this.toastList[this.toastList.length - 1];
+    if (row && prev && nowMs < prev.goneMs) {
+      row.id = prev.id;
+      this.publish();
+    }
+  }
+
+  private trackSoaked(): void {
+    const row = this.toastList.find((x) => x.type === 'soaked');
+    if (row) this.soakedRow = { id: row.id, goneMs: row.expiresMs + UI.TOAST_EXIT_MS };
   }
 
   private publish(): void {
@@ -318,7 +349,10 @@ export class Feedback {
         this.toast(e.type, 'info', 'ember', t('toast.nothingToBurn'), nowMs);
         break;
       case 'soaked':
-        this.toast(e.type, 'info', 'droplet', this.variant('toast.soaked'), nowMs);
+        // M96-14: one Soaked row at most; a re-soak while it shows only extends its life.
+        // Refresh in place only while it's the newest row (always shown, even under a hint); otherwise bring it to the front.
+        if (this.toastList[this.toastList.length - 1]?.type !== 'soaked' || !this.refreshToast(e.type, nowMs)) this.soakToast(nowMs);
+        this.trackSoaked();
         break;
       case 'closeCall':
         this.toast(e.type, 'positive', 'star', this.variant('toast.closeCall'), nowMs);

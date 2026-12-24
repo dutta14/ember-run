@@ -10,6 +10,7 @@ A fox runs ahead of a wildfire through a forest. Along the way it gathers animal
 
 - **Feel:** it moves and looks like Alto's Adventure, with the strategy of a fire-management game layered on top.
 - **Tone:** hopeful and calm, never grim. No animal is ever shown dying. Lost animals run off; the fox's run ends when the heat turns it back.
+- **Why the fox helps (owner, 2026-12-23):** this forest is the fox's home, and these animals are its neighbours. The fox isn't a hero; it's fleeing the fire like everyone else, and it slows down for the ones who can't. This is shown, never told: no narration, cutscene or text explains it. It's set up in the first seconds of the first run (M15), deepened by the fleeing wildlife around that moment (M22–M23), and paid off when the season ends with the fox home among the neighbours it saved (M27).
 
 ### North star (owner, 2026-12-20)
 
@@ -50,7 +51,7 @@ Every feature has to serve at least one of these.
 
 **Run (5–15 min):** the forest gets drier, the wind gets stronger and the fire gets faster the further you go. The run ends when the heat turns you back. Your score is the animals saved, multiplied by how far you got.
 
-**Long term (days):** levels of three goals each, unlockable characters with different playstyles, new biomes, and Zen mode.
+**Long term (days):** levels of three goals each, unlockable characters with different playstyles, new biomes, and Zen mode. Finishing level 10 ends the fire season with a finale run that leads into Zen mode ([design/modes.md](design/modes.md)).
 
 ---
 
@@ -66,11 +67,12 @@ This page stays short: the idea, the north star, the pillars and the core loop. 
 | 3.6–3.7 | Heat, stamina, smoke; scoring and progression | [design/systems.md](design/systems.md) |
 | 3.8 | World: biomes, weather, wildlife by biome | [design/world.md](design/world.md) |
 | 3.9–3.11 | Audio, accessibility, difficulty curve | [design/systems.md](design/systems.md) |
+| 3.12 | Modes: normal, Zen, and the end of the season | [design/modes.md](design/modes.md) |
 | 4, 4.1–4.3 | Presentation, playtests, visual and art direction | [design/presentation.md](design/presentation.md) |
 | 5 | Technical architecture | [design/tech.md](design/tech.md) |
 | 6 | Roadmap | [ROADMAP.md](ROADMAP.md) |
 | — | Asset roadmap (parallel, asset agent) | [ASSET_ROADMAP.md](ASSET_ROADMAP.md) |
-| — | Marketing and portfolio launch (formerly M9) | [MARKETING.md](MARKETING.md) |
-| 7–8 | Decisions (D1–D9) and decision log | [design/decisions.md](design/decisions.md) |
+| — | Marketing and portfolio launch | [MARKETING.md](MARKETING.md) |
+| 7–8 | Decisions (D1–D11) and decision log | [design/decisions.md](design/decisions.md) |
 
 **Rule:** new detail goes into the topic file, not here. Add a row above if a new topic file is needed.

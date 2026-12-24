@@ -9,7 +9,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import { ART } from '../../config';
+import { ART, FIRE_FX } from '../../config';
 import { FLAME2_RAMP_GLSL, FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
 import { NOISE_GLSL, type FogUniforms } from './materials';
 
@@ -42,6 +42,7 @@ export const CARD_MODE_STRIDE = 100;
 export const CARD_SEED_RANGE = 50;
 export const encodeCardSeed = (seed: number, mode: FlameCardMode): number => seed + CARD_MODE_STRIDE * mode;
 const glf = (v: number): string => v.toFixed(1);
+const SB = FIRE_FX.SHEET_BASE;
 const CT = ART.CROWN_TONGUE;
 
 const VERT = /* glsl */ `
@@ -168,7 +169,11 @@ void main() {
   }
   float tear = uTear * (1.0 - back) * step(0.62, uv.y) * smoothstep(0.55, 0.75, f) * 0.6;
   float shape = clamp(tongue - tear, 0.0, 1.0);
-  shape *= mix(smoothstep(0.0, 0.06, uv.y + 0.02), smoothstep(0.0, 0.3, uv.y), aloft);
+  // M96-3: ground-rooted bases (sheets and shrub tongues) are eroded per card (one static noise tap,
+  // no time term: the base never swims or reads as a ruler line). Aloft/crown cards keep their taper.
+  float nb = erNoise(vec2(uv.x * ${SB.noiseFreq.toFixed(2)} + seed * 17.0, seed * 3.1));
+  float base = smoothstep(0.0, ${SB.band.toFixed(2)}, uv.y - 0.02 + ${SB.erode.toFixed(2)} * (2.0 * nb - 1.0));
+  shape *= mix(base, smoothstep(0.0, 0.3, uv.y), aloft);
   if (shape <= 0.003) discard;
   float T = clamp(shape * (1.05 - uv.y) * (1.0 - 0.45 * abs(uv.x)) * (0.7 + 0.35 * I), 0.0, 1.0);
   vec4 ramp = back > 0.5 ? backRamp(T) : wildRamp(T);

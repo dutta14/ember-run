@@ -4,6 +4,7 @@ import type { AppState, GameActions } from './store';
 import { Objectives } from './Objectives';
 import { SettingsView, type SoundActionName } from './Settings';
 import { useDialogKeys } from './dialog';
+import { ScrollCue } from './ScrollCue';
 
 export interface PauseMenuProps {
   state: AppState;
@@ -121,6 +122,7 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
             <Objectives objectives={props.state.objectives} headingId="pause-obj-heading" class="pause-objectives" />
           </div>
         </Show>
+        <ScrollCue />
       </div>
     </div>
   );

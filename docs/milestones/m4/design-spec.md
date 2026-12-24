@@ -182,7 +182,7 @@ The effect reads as *working harder*, never as a sluggish or broken fox.
 | Smoke shear (`SMOKE2.shear`) | ×(1 + 0.4w): columns **lean** | ×(1 − 0.8w): columns **stand up** |
 | Leaf flecks | 10 (H) / 6 (M) / 0 (L) flecks over the warning, in the spark pool as flat quads. `ART.TREE.aspen.tip #6f9a4a` calm → `ART.TREE.pine.scorch0` at n > 0.6. They tumble downwind at 1.5·|wind| m/s | 4 flecks **falling** straight down at 0.4 m/s |
 
-*Birds lifting* is M5.5 (ambient wildlife). Not in M4.
+*Birds lifting* is M22 (ambient wildlife). Not in M4.
 
 **Active phase** (sim ramp 1.5 s for a gust):
 - **Gust:** sway ×1.7, flame lean +8°, smoke shear ×1.7, ember spawn ×1.3 (reduced-flash caps still apply), grass lean 18°.

@@ -5,6 +5,7 @@ import { SPECIES_ORDER } from '../../../sim/species';
 import { fox, FOX_HOCK, FOX_LIMB, FOX_REACH } from './fox';
 import { crouchFor, followerHz, followerStride, foxDuty, foxGaitHz, landDrop, landSquash, legIK, pawPath, stepAir, wadePitch, type AirState } from './gait';
 import { lin, loft } from './kit';
+import { emberHaloSide } from '../actorsFx';
 import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, parentOwl, restPose, RIDE_SEATS, swoopPose } from '.';
 
 const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -176,8 +177,12 @@ describe('swoopPose', () => {
   });
 
   it('flaps the parent wings during the swoop', () => {
-    const flaps = [0.4, 0.5, 0.6, 0.7].map((t) => swoopPose(t, OWLET.SWOOP_S, false).flap);
+    const flaps = [0.7, 0.8, 0.9, 1.0].map((t) => swoopPose(t, OWLET.SWOOP_S, false).flap);
     expect(Math.max(...flaps) - Math.min(...flaps)).toBeGreaterThan(0.5);
+  });
+
+  it('holds the wings fully spread through the pickup so the leading edge reads (M96-10)', () => {
+    for (const t of [0.4, 0.5, 0.6]) expect(swoopPose(t, OWLET.SWOOP_S, false).flap).toBe(0);
   });
 
   it('has no arc in reduced motion: the parent fades in beside the owlet (never shrinks), then both fade', () => {
@@ -205,5 +210,32 @@ describe('airborne state and bank pitch', () => {
     expect(wadePitch(0.8, 0)).toBe(0.8);
     expect(wadePitch(0.8, 1)).toBeCloseTo(ART.MOTION.wade.pitchMax);
     expect(wadePitch(-0.8, 1)).toBeCloseTo(-ART.MOTION.wade.pitchMax);
+  });
+});
+
+describe('carried ember halo (M96-4: a glint at the mouth, not a ball on the face)', () => {
+  // Visible glow: where the soft card's (1 − r²)² falloff × α stays above 5%; the fox head is 0.26 long (back of skull → nose).
+  const visible = (side: number, a: number): number => side * Math.sqrt(1 - Math.sqrt(0.05 / a));
+
+  it('keeps the fresh halo smaller than the fox head', () => {
+    expect(visible(emberHaloSide(1, false), ART.EMBER_CARRY.haloA)).toBeLessThan(0.26);
+  });
+
+  it('shrinks the halo when the ember is fading so the two states read apart', () => {
+    expect(emberHaloSide(1, true)).toBeLessThan(0.7 * emberHaloSide(1, false));
+  });
+});
+
+describe('carried ember and owlet render limits (M4.96 QA: M96-4, M96-10)', () => {
+  it('draws the carried-ember halo behind the head at about 0.8 r with alpha at most 0.45 in every state', () => {
+    const E = ART.EMBER_CARRY;
+    expect(E.haloZ).toBeLessThan(0);
+    expect(E.haloK).toBeCloseTo(0.8, 5);
+    for (const a of [E.haloA, E.haloAFade, E.haloARfFade]) expect(a).toBeLessThanOrEqual(0.45);
+  });
+
+  it('renders the owlet 1.3× larger than before (1/1.5) without changing the parent owl size', () => {
+    expect(ACTOR_BUILDERS.owlet.scale).toBeCloseTo(1.3 / 1.5, 6);
+    expect(parentOwl.scale).toBeCloseTo((1 / 1.5) * 2.2, 6);
   });
 });

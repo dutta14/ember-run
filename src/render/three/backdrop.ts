@@ -1,25 +1,23 @@
-import { type Camera, Color, DynamicDrawUsage, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { ART, LAYER } from '../../config';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import type { Forest } from './forest';
-import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkGeometry, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkGeometry, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
-import { GAP_WHORL, pickSpecies, treeHash } from './treeKit';
+import { GAP_WHORL, treeHash } from './treeKit';
 import { crackColor, easeInOutSine } from './trees';
 
-interface PineRow {
+interface PineRow extends RowParams {
   z: number;
-  spacing: number;
-  hMin: number;
-  hMax: number;
 }
-/** Backdrop pine rows B1–B3 (B1 doubles as the burn proxy behind the strip). */
+/** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from ART.BACKDROP. */
 const ROWS: readonly PineRow[] = [
-  { z: -60, spacing: 2.6, hMin: 7, hMax: 12 },
-  { z: -30, spacing: 2.4, hMin: 6, hMax: 11 },
-  { z: -12, spacing: 3.4, hMin: 7, hMax: 13 },
+  { z: -60, spacing: 2.6, hMin: 7, hMax: 12, ...ART.BACKDROP[0] },
+  { z: -30, spacing: 2.4, hMin: 6, hMax: 11, ...ART.BACKDROP[1] },
+  { z: -12, spacing: 3.4, hMin: 7, hMax: 13, ...ART.BACKDROP[2] },
 ];
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);
@@ -42,21 +40,29 @@ export class Backdrop {
   private readonly v = new Vector3();
   private readonly s = new Vector3();
   private readonly c = new Color();
+  private readonly rowOut = createRowTrees();
+  /** M96-9: per-instance opacity (aFgA). */
+  private readonly fgA = new Float32Array(FG_CAP);
+  private readonly fgAAttr = new InstancedBufferAttribute(this.fgA, 1).setUsage(DynamicDrawUsage);
 
   constructor(
     fog: FogUniforms,
     private readonly forest: Forest,
   ) {
-    this.fg = new InstancedMesh(fgTrunkGeometry(), fgTrunkMaterial(fog, this.fgU), FG_CAP);
-    this.fg.renderOrder = 30;
+    const fgGeo = fgTrunkGeometry();
+    fgGeo.setAttribute('aFgA', this.fgAAttr);
+    this.fg = new InstancedMesh(fgGeo, fgTrunkMaterial(fog, this.fgU), FG_CAP);
+    // After the actor glows (30), so a fading trunk's depth write can't cut holes in them (M96-9 review).
+    this.fg.renderOrder = 31;
     this.fg.instanceMatrix.setUsage(DynamicDrawUsage);
     this.fg.frustumCulled = false;
     this.fg.count = 0;
   }
 
-  update(f: Frame, camera: Camera): void {
+  /** `cssW`: the main view's width in css px (M96-9 fg trunk width cull). */
+  update(f: Frame, camera: Camera, cssW = 1280): void {
     this.updatePines(f);
-    this.updateFg(f, camera);
+    this.updateFg(f, camera, cssW);
   }
 
   /** QA: how many visible fg trunks end inside the frame (a floating bottom or a cut top); must be 0. */
@@ -95,23 +101,24 @@ export class Backdrop {
       const lod = f.art.lod[b === 1 ? 0 : b === 2 ? 1 : 2];
       const shares = ART.TREE.shares[b] ?? ART.TREE.shares[3];
       const half = halfWidthAt(f, row.z, 1.15);
-      const i0 = Math.floor((f.camX - half) / row.spacing);
-      const i1 = Math.ceil((f.camX + half) / row.spacing);
       const m = meander(row.z);
-      for (let i = i0; i <= i1; i++) {
+      // M4.94 W16: clumped row (stable per run seed and row); the budget is the old even row's slot count.
+      const cap = Math.ceil((2 * half) / row.spacing) + 2;
+      const trees = genRow(row, (Math.imul(f.world.seed | 0, 7919) + ri * 1009) | 0, f.camX - half, f.camX + half, dens, cap, this.rowOut);
+      for (let k = 0; k < trees.n; k++) {
+        const i = trees.slot[k] ?? 0;
         const hs = h01(i, 1000 + ri * 17);
-        if (hs < 0.12 || h01(i, 1500 + ri) > dens) continue;
-        const x = i * row.spacing + (h01(i, 1100 + ri) - 0.5) * row.spacing * 0.8;
+        const x = trees.x[k] ?? 0;
         const col = Math.floor(x - m);
         if (t.isWater(col) || t.isWater(col - 1) || t.isWater(col + 1) || t.isWater(col + 2)) continue;
         const id = i * 7 + ri * 100003;
-        const sp = pickSpecies(id, shares);
+        const H = trees.h[k] ?? row.hMin;
+        const sp = rowSpecies(id, shares, H, row.hMax);
         const spec = ART.TREE[sp];
         const it = fo.green();
         it.z = row.z + (h01(i, 1200 + ri) - 0.5) * 4;
         it.x = x;
         it.y = floorY(t, x, it.z) - 0.2;
-        const H = row.hMin + (row.hMax - row.hMin) * h01(i, 1300 + ri);
         it.H = H;
         it.yaw = hs * 6.28;
         it.sxz = 0.9 + 0.2 * hs;
@@ -170,7 +177,7 @@ export class Backdrop {
     }
   }
 
-  private updateFg(f: Frame, camera: Camera): void {
+  private updateFg(f: Frame, camera: Camera, cssW: number): void {
     const t = f.world.terrain;
     const half = halfWidthAt(f, 6, 1.3);
     const SP = 52;
@@ -226,7 +233,10 @@ export class Backdrop {
       if (!seen || aspectK <= 0) continue;
       // Thin out (no popping) toward the central band and the fox; the M3 world-x fox clearance stays too.
       const k = Math.min(fgTrunkScreenScale(cx, hw + 0.01, foxNdc), fgTrunkScale(stripX(f, x, z), f.world.fox.x), aspectK);
-      if (k <= 0.02) continue;
+      // M96-9: fade out by width scale and on-screen width (css px), culled at 0: never a hairline.
+      const alpha = fgTrunkAlpha(k, hw * k * cssW);
+      if (alpha <= 0) continue;
+      this.fgA[n] = alpha;
       v.set(x, y, z);
       // Branch stubs point away from the screen centre.
       this.q.setFromAxisAngle(UP, cx < 0 ? Math.PI : 0);
@@ -238,6 +248,7 @@ export class Backdrop {
     }
     this.fg.count = n;
     this.fg.instanceMatrix.needsUpdate = true;
+    this.fgAAttr.needsUpdate = true;
     // Dim fire rim on the trunks as the fire nears.
     const rk = ART.FG.rimK * Math.min(1, f.n * 1.2) * (f.frontX === null ? 0 : 1);
     this.fgU.uFgRim.value.setHex(ART.FG.rim).multiplyScalar(rk);

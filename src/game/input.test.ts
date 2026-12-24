@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InputController, isGameKey, isPauseKey } from './input';
+import { initialInputMode, InputController, isGameKey, isPauseKey } from './input';
 
 describe('InputController', () => {
   it('delivers a jump press to exactly one sample', () => {
@@ -69,6 +69,12 @@ describe('InputController', () => {
 });
 
 describe('InputController mode', () => {
+  it('starts on touch text for a coarse primary pointer and on keys otherwise (M96-13)', () => {
+    const coarse = (q: string) => ({ matches: q === '(pointer: coarse)' });
+    expect(initialInputMode(coarse)).toBe('touch');
+    expect(initialInputMode(() => ({ matches: false }))).toBe('kbd');
+  });
+
   it('switches back to keyboard prompts when a game key is pressed after touch', () => {
     const i = new InputController();
     i.setMode('touch');

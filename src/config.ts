@@ -494,10 +494,24 @@ export const FIRE_FX = {
   PLUME_RISE: 5,
   /** Burnt trees' glowing cracks cool over this many seconds (M4.9 Track P: 14 → 30, audit §3.5: trunks smoulder 15–40 s). */
   CRACK_COOL_S: 30,
-  /** Heat shimmer strength (px at 720 p) and reach ahead of the front (m). */
+  /** Heat shimmer strength (px at 720 p) and reach ahead of / behind the front (m). M96-2: 8 / 16 → 4 / 4. */
   SHIMMER_PX: 9,
-  SHIMMER_AHEAD: 8,
-  SHIMMER_BEHIND: 16,
+  SHIMMER_AHEAD: 4,
+  SHIMMER_BEHIND: 4,
+  /** M96-2: flame-top height above the ground used to project the band (m), UV amplitude at full strength, spatial frequency ×. */
+  SHIMMER_TOP_M: 4,
+  SHIMMER_AMP: 0.0006,
+  SHIMMER_FREQ: 3,
+  /** M96-2: vertical band around the projected flame tops (screen UV, below / above), feather (UV), luminance gate [lo, hi]. */
+  SHIMMER_BAND: [-0.03, 0.05] as readonly [number, number],
+  SHIMMER_FEATHER: 0.015,
+  SHIMMER_LUMA: [0.5, 1.0] as readonly [number, number],
+  /** M96-3: sheet-card base erosion (bottom `band` of the card ± `erode`, noise freq across x) and stable per-card jitter (± m). */
+  SHEET_BASE: { band: 0.18, erode: 0.1, noiseFreq: 5, jitterY: 0.15, jitterZ: 0.3 },
+  /** M96-3: steady additive ember strip under odd burning ground columns (in the glows batch): size, height, z, α·(aI[0] + aI[1]·I). */
+  GLOW_STRIP: { col: 0xff6a2a, w: 2.8, h: 0.45, y: 0.08, z: -0.3, a: 0.3, aI: [0.6, 0.4] as readonly [number, number] },
+  /** M96-3: glows batch capacity (was 80; one strip per odd burning column). */
+  GLOWS_CAP: 120,
 } as const;
 
 /** 2.5D Three.js renderer (M2). 3D-only values; shared framing still comes from FRAMING/INSET. */
@@ -529,7 +543,10 @@ export const RENDER3D = {
   TITLE_DIST: 40,
   TITLE_PITCH: -6,
   TITLE_FOX_FRAC: 0.62,
-  TITLE_GROUND_LINE: 0.74,
+  /** M96-13: title ground (actor lane) as a fraction of the view height, below the menu row; 0.93 at ≤ 479 px tall. */
+  TITLE_GROUND_LINE: 0.86,
+  TITLE_GROUND_LINE_SHORT: 0.93,
+  TITLE_SHORT_MAX_H: 479,
   /** Fire point lights. */
   LIGHT_BIN_M: 4,
   LIGHT_DISTANCE: 26,
@@ -543,26 +560,32 @@ export const RENDER3D = {
  * render-side, never read by the sim. Colour triples are [calm, n = 0.5, n = 1] (§A.2).
  */
 export const ART = {
+  // M4.94: calm stops are a clear afternoon (blue top → cream glow over the far crest); fire entries unchanged.
   SKY: {
-    top: [0x35587a, 0x3b3256, 0x2a1420],
-    mid: [0xa8c4cc, 0xa88a7c, 0x6e3428],
-    horizon: [0xf4ecd4, 0xf6b070, 0xff7a2e],
-    sunDisc: [0xfff1d0, 0xffc89a, 0xff8a5a],
-    sunDiscA: [0.6, 0.45, 0.35],
-    sunR: [0.045, 0.048, 0.054],
-    haloCol: [0xfff1d0, 0xffb070, 0xff6a3a],
-    haloA: [0.1, 0.18, 0.24],
-    cloudLit: [0xf4e8d8, 0xf6c49a, 0xc8704a],
-    cloudShade: [0x9fb0b8, 0x8a6a70, 0x4a2a2a],
-    cloudA: [0.55, 0.45, 0.2],
+    top: [0x6f9cc8, 0x3b3256, 0x2a1420],
+    mid: [0xa9c8d8, 0xa88a7c, 0x6e3428],
+    horizon: [0xf2e5c6, 0xf6b070, 0xff7a2e],
+    sunDisc: [0xfff6e0, 0xffc89a, 0xff8a5a],
+    sunDiscA: [0.95, 0.45, 0.35],
+    /** M4.94: sun disc radius. Calm entry: fraction of min(width, height); n 0.5 and 1: fraction of height (as before). */
+    sunR: [0.028, 0.045, 0.045],
+    haloCol: [0xffe9c2, 0xffb070, 0xff6a3a],
+    haloA: [0.12, 0.18, 0.24],
+    cloudLit: [0xfbf3e4, 0xf6c49a, 0xc8704a],
+    cloudShade: [0xa7b3c2, 0x8a6a70, 0x4a2a2a],
+    cloudA: [0.8, 0.45, 0.2],
   },
   LIGHT: {
     sun: [0xffe2b8, 0xffb070, 0xff7848],
-    sunI: [1.8, 1.25, 0.6],
-    hemiSky: [0xc4dcd8, 0xd6b0a0, 0x9a6a70],
+    sunI: [2.0, 1.25, 0.6], // M4.94 calm 1.8 → 2.0 (side light)
+    hemiSky: [0xcfe0e4, 0xd6b0a0, 0x9a6a70],
     hemiGround: [0x34442f, 0x4a3226, 0x3a1c16],
-    hemiI: [0.9, 0.75, 0.5],
-    exposure: [1, 0.96, 0.9],
+    hemiI: [1.0, 0.75, 0.5],
+    exposure: [1.04, 0.96, 0.9],
+    /** M4.94: side light from the upper right (≈30° up, ≈61° right of the camera axis); was (0.55, 0.42, 0.72). */
+    dir: [0.76, 0.5, 0.42] as readonly [number, number, number],
+    /** Tree sun response divisor: held at the pre-M4.94 calm sunI so crown values don't shift. */
+    treeSunRef: 1.8,
   },
   FOG: {
     color: [0x9fabb4, 0xc4c0b0, 0x7a5448], // M4.5 T-fix3 P0-1: calm fog blue-grey (was cream 0xdcdfcc)
@@ -602,8 +625,6 @@ export const ART = {
   ],
   /** Ridges and slopes brown toward this near the fire (§C.2). */
   RIDGE_NEAR: 0x3a2a22,
-  /** Calm aerial-perspective target for ridge layers: soft blue-grey (owner ref #1), not the beige fog. */
-  RIDGE_AERIAL: 0x9aaabb,
   /** §C.6 ground litter [calm, n = 1]. */
   GROUND: { meadow: 0x6e6030, patch: 0x3c5a2c, grass: [0x3e5636, 0x3a2a22], litter: [0x4a3a26, 0x3e2a1e], soil: [0x2e241c, 0x241a14], body: 0x2a3c2c, ash: 0xc4beb4, ashDark: 0xa8a198, ashEdge: 0xe6e0d6 },
   /** §D.1 flame ramps (T = 1 → 0) and alphas. */
@@ -758,7 +779,39 @@ export const ART = {
     bankTint: 0.7,
   },
   /** W8 ash: neutral grey (sat ≤ 0.12), mottling at two scales (m), charcoal stubble and white flecks. */
-  ASH: { base: 0x9c9893, floor: 0x86837e, dark: 0x6a6764, fleck: 0xe8e6e0, char: 0x1d1b1a, mottle: [0.15, 0.6] as readonly [number, number], stubblePer: 3 },
+  // M96-1: charcoal ash (base L* 25, was #9c9893 L* 63) with sparse mid-grey patches; flecks never lighter than a patch, ~70%
+  // fewer (fleckK 0.55 → 0.15, threshold 0.82/0.93 → 0.90/0.97); low dark stubble; ember warmth within warmFar m of burning cells;
+  // self-light fades with the fire grade (0 at n = 1).
+  ASH: {
+    base: 0x3f3c39,
+    floor: 0x37342f,
+    dark: 0x2c2a28,
+    patch: 0x6e6a65,
+    fleck: 0x6e6a65,
+    char: 0x1d1b1a,
+    ember: 0x6a2a14,
+    mottle: [0.15, 0.6] as readonly [number, number],
+    stubblePer: 3,
+    fleckK: 0.15,
+    fleckLo: 0.9,
+    fleckHi: 0.97,
+    patchFreq: 0.35,
+    patchLo: 0.62,
+    patchHi: 0.78,
+    patchK: 0.6,
+    stubble: 0x2a2725,
+    stubbleH: [0.14, 0.3] as readonly [number, number],
+    warmNear: 0.5,
+    warmFar: 3.0,
+    warmMix: 0.55,
+    warmEmit: 0.1,
+    /** Self-light at the front / back floor in calm; × (1 − n). */
+    selfLight: [0.32, 0.12] as readonly [number, number],
+  },
+  /** M96-6: the back floor's aerial tint = sky horizon (calm → SKY_FIRE) × aerialK; albedo lerp toward body by bodyLerp[0] + [1]·depth. */
+  FLOOR_FAR: { aerialK: 0.6, bodyLerp: [0.35, 0.45] as readonly [number, number] },
+  /** M96-8: front apron rows (z, m) after +24, so the ground runs below every frame bottom. */
+  GROUND_APRON_Z: [30, 40] as readonly number[],
   /** W6 grass blade clusters: base → tip (calm), blade count and height range (m). */
   GRASS: { base: 0x2a3a22, tip: 0x8aa04a, blades: [5, 9] as readonly [number, number], h: [0.15, 0.45] as readonly [number, number], rmSway: 0.3 },
   /** W13 calm haze: blue-grey aerial target; beige fog returns only once smoke > `smokeKeep`. */
@@ -787,22 +840,219 @@ export const ART = {
   // Shader breakup of the transition band: char blotch darkening and fbm threshold; edge glow floor + noise range.
   EDGE: { jitter: 1.2, feather: 1.5, emberK: 0.5, charK: 0.32, charLo: 0.4, charHi: 0.72, glowFloor: 0.25, glowRange: 0.9 },
   /** M4.5 W fix3 (P1-4): rocks near fire — heat cap and albedo blend toward a dark warm stone (fire lights then read as lit stone). */
-  ROCK_FIRE: { k: 0.3, mix: 0.75, tint: 0x3a1a12 },
+  // M96-5: soot (#2a2522, was the salmon-prone #3a1a12), mix 0.75 → 0.85; rocks on burnt cells go to `soot`.
+  ROCK_FIRE: { k: 0.3, mix: 0.85, tint: 0x2a2522, soot: 0x24211f },
+  /**
+   * M96-5 props in fire light: point-light diffuse gain, rim weighting smoothstep(rimLo, rimHi, N·L), lit-colour luminance cap
+   * (linear, hue kept, under the 0.95 bloom threshold); log cracks: no floor, mask smoothstep(crackLo, crackHi), emissive gain.
+   * shrubEm: burning shrub emissive = ember × (shrubEm[0] + shrubEm[1]·I) (was 1.2 + 2·I). The audit's salmon "hot rock" blobs
+   * are burning shrubs (understorey 'crown' emissive over the whole mass), not boulders: see decisions.md.
+   */
+  PROP_FIRE: { lightK: 0.5, rimLo: 0.2, rimHi: 0.7, lumaCap: 0.8, shrubEm: [0.3, 0.5] as readonly [number, number], crackFloor: 0, crackLo: 0.62, crackHi: 0.8, crackGain: 1.1 },
+  /** M96-7 stream foam: edge α [fire, calm], fleck α, fire tint (× uReflFire), size fade (px), grazing fade (view y), fleck distance fade (m), glints at n = 1. */
+  WATER_FOAM: {
+    edgeA: [0.25, 0.55] as readonly [number, number],
+    fleckA: 0.22,
+    fireTint: 0.55,
+    sizePx: [24, 48] as readonly [number, number],
+    graze: [0.08, 0.3] as readonly [number, number],
+    dist: [20, 45] as readonly [number, number],
+    glintFire: 0.5,
+    /** M96-7 back slope: behind the strip (−z from backZ[0] to backZ[1] m) the sky Fresnel drops to backFres× and flecks fade,
+     *  so a stream climbing the back slope stays a dark water line instead of a pale sky-mirror ribbon. */
+    backZ: [4, 16] as readonly [number, number],
+    backFres: 0.3,
+    /** M96-7: body value × backDim at full backK (unlit water read ~45% brighter than the shaded slope). */
+    backDim: 0.6,
+    /** M96-7: fog colour × backFog on back-slope water (matches the far-floor aerial darkening of M96-6). */
+    backFog: 0.6,
+  },
+  /** M96-9 foreground trunk: opacity 0 at cullScale → 1 at fadeTo (width scale), culled below cullScale or minPx css px wide (fades to minPx·2). */
+  FG_TRUNK: { cullScale: 0.35, fadeTo: 0.65, minPx: 8 },
+  /**
+   * M96-4 carried ember: halo side = r·haloK (r = 0.35·S fresh, 0.2·S fading), α fresh/fading (reduced flash fading: haloARfFade),
+   * drawn behind the head (z + haloZ); the core at the mouth (side × S). The face light keeps its old formula.
+   */
+  EMBER_CARRY: { haloK: 0.8, haloA: 0.42, haloAFade: 0.3, haloARfFade: 0.25, haloZ: -0.1, core: 0.08, coreFade: 0.06 },
+  /** M96-10 owlet read at 12 px (render only): scale ×, facial disc, disc radii (y, z), rim ramp [lo, width], pupils, eye spacing, ear tufts (r, h), colour, splay (°), ride seat scale. */
+  OWLET_LOOK: {
+    scale: 1.3,
+    disc: 0xe2d6c2,
+    discR: [0.08, 0.09] as readonly [number, number],
+    rim: [0.2, 0.2] as readonly [number, number],
+    pupilR: 0.042,
+    eyeZ: 0.041,
+    tuft: [0.026, 0.07] as readonly [number, number],
+    tuftCol: 0x2e2419,
+    tuftSplay: 26,
+    /** Tuft centre height (× head scale; was 0.105): raised so the taller, splayed tips clear the crown by ≥ 0.05·s. */
+    tuftY: 0.124,
+    ride: 0.8,
+  },
+  /** M96-10 owl swoop wings: dark leading edge, primaries and their tips, fan (° start, step), primary width, flap-0 hold either side of the pickup (s). */
+  OWL_WING: { edge: 0x241a12, primary: 0x3b2e24, tip: 0x5a4a3c, fan: [-10, 16] as readonly [number, number], primaryW: 0.02, holdS: 0.15 },
+  /** M96-1 follow-up: the refuge-banked burst rings were tuned for pale ash; on charcoal ash they out-shouted the fox.
+   *  Peak α (reduced-flash α), ring width as a fraction of radius, and the inner mote ring's α share (was 0.85 / 0.45, 0.08, 0.6). */
+  BANK_BURST: { a: 0.4, aReduced: 0.25, width: 0.05, moteK: 0.45 },
   // ── M4.5 track T: trees, sky and fire (fidelity audit W3, W4, W5, W9, W11, F1, F2) ──
   /** W3 aspen: survivor clump (burnt), sun backlight gain, leaf-edge erosion; W9 scorch saturation cap. */
   ASPEN: { burnt: 0x2a1c14, backlit: 0xd8e070, backK: 1.6, edge: 0.35, scorchSat: 0.55 },
+  /** M4.95 tree cards: needle sprays and leaf clusters (design-spec §1–§11). */
+  TREE_CARDS: {
+    needle: {
+      aspect: 0.62,             // card width ÷ length (fixed; the shader assumes it)
+      rows: 11,                 // needle rows per side per card length
+      angle: 48,                // degrees forward from the twig
+      w: [0.060, 0.016],        // needle full width base → tip (card lengths)
+      lenJit: 0.25,             // ±length jitter: the ragged edge
+      drop: [0.08, 0.45],       // fraction of needles cut short, and to what length
+      thin: [0.7, 1.0, 0.4],    // tip thinning: v range, max fraction dropped
+      env: [0.55, 0.25, 0.55, 0.85], // envelope: root width, full-width from v, taper from v, taper depth
+      twigW: [0.045, 0.014],    // twig full width root → tip
+      valJit: 0.14,             // ±value per needle
+      rootShade: 0.82,          // value at a needle's base (× toward 1 at its tip)
+      tipLift: 0.18,            // × tipT² toward the species tip ramp
+      twig: 0x2c2418, twigK: 0.65,
+      under: 0.78,              // back-face value
+      fallback: { a2c: [0.35, 0.75], hard: [0.25, 0.55] }, // rows/px where needles fade to envelope
+      farFallback: [22, 34],    // m of view depth over which backdrop rows fade to the envelope (M4.95 review: dark silhouettes)
+      // Fallback silhouette (M4.95 art review 2: a petiole-rooted lens with 3 coarse teeth read as a fern frond):
+      // a root-wide tapering wedge (width at root, taper depth) with fine swept serration sized to `px` per tooth
+      // (octave-blended, clamped to `n` teeth per card length), depth `amp` × envelope.
+      fallbackEnv: [0.95, 0.8],
+      fallbackTeeth: { px: [3, 4], n: [4, 22], amp: 0.5 },
+      bold: 1.35,               // needle/twig width × on the hard-test path
+      burnShrink: [0.6, 0.7],   // needle length loss: ignition, collapse
+      glowBase: 0.55,           // glow × (glowBase + (1 − glowBase)·(1 − tipT))
+    },
+    leaf: {
+      count: [3, 6],
+      R: 0.15,                  // blade radius × slot size (card units)
+      tip: [0.22, 12],          // pointed tip: amount, sharpness
+      base: 0.08,               // flattened base
+      teeth: [26, 0.035],       // sin frequency (13 teeth a side), depth × R
+      teethPx: [4, 8],          // leaf radius in px where teeth fade in
+      petiole: [0.010, 0.11],   // half-width, length
+      stem: [0.014, 0.55],      // half-width, top v
+      jitA: 12, jitS: 0.10,     // ±degrees, ±size
+      valJit: [0.85, 0.30],     // × (a + b·hash)
+      yellow: [0.12, 0xb8b44a, 0.45], // fraction, colour, mix
+      dark: [0.10, 0.85],       // fraction, value
+      petioleCol: 0x5a5a32, petioleK: 0.6,
+      under: 0xa8b48a, underK: 0.35,
+      hardR: 1.15,              // blade × on the hard-test path
+    },
+    conifer: {
+      floorY: 0.065,            // soft floor for every card vertex (fox band)
+      shortT: 0.75,             // crown fraction above which sprays are short
+      short: { roll: 38, minLen: 0.06 }, // short sprays: upper-card roll deg + vertical pendant, min length (M4.95 review: edge-on top read as a bare spike; art review 2: 0.08 stuck out as flat whorls)
+      upper: { t: 0.6, m: 5, extra: [0.74, 0.78, 0.82, 0.855, 0.885, 0.915], len: [1.0, 0.5], tierR: 0.6 }, // LOD0 upper crown (art review 2): sprays per whorl above crown fraction t, extra short-spray whorl heights, their length × R (base + rng), tier radius × above t
+      tubeR: [0.008, 0.005, 0.0025],
+      u: { lift: 0.03, roll: [8, 10] },               // LOD0 upper card: lift × L, roll deg base + rng
+      s: { root: [0.15, 0.10, -0.02], tip: [0.80, 0.40, -0.10], w: 0.45, roll: 40, maxT: 0.5 }, // S± side shoots only on whorls t ≤ maxT (perf cut 1, art review 2)
+      t: { from: 0.70, to: 1.15, drop: -0.10, roll: 15 },
+      lod1: { scale: 1.2, roll: 45 },                  // one tilted spray per branch (art review 2: the vertical T pendant read as a frond)
+      tuft: [0.91, 1.0],        // leader tuft card spine y (M4.95 review: spec 0.88; shorter reads as a spire)
+      tuftW: 0.55,              // tuft width × the needle aspect (narrower than a spray: no arrowhead at the tip)
+      // M4.95 art review 2: camera-facing crown tiers (card kind 3), one per whorl: a serrated, drooping
+      // trapezoid whose union is the conical layered spruce mass (the ridge impostor spire, in 3D rows).
+      crown: {
+        r: [0.62, 0.9, 1.12],   // tier radius × spruceR per LOD (LOD0: inner mass behind the sprays)
+        topW: 0.18,             // tier half-width at its attach point × radius
+        shape: 0.7,             // half-width profile exponent (< 1 = flares fast under the attach point)
+        drop: [1.7, 0.55],      // tier height: × whorl spacing, + × radius (the drooping tips)
+        tiers: [9, 10, 8],      // tiers per LOD (attach y0 → top; LOD0 9: perf, the mass sits behind the sprays)
+        top: [0.92, 0.95, 0.97], // highest tier attach y per LOD (the tip tier ends in a point; LOD0 under the tuft)
+        rimK: [0.1, 0.6, 0.75], // tier rimK per LOD: inner → base colour, tip lift (LOD0: the dark mass behind the sprays)
+        teethPx: [3, 4],        // side serration: target px per tooth (a2c, hard)
+        teeth: [3, 16],         // side teeth per tier: min, max
+        amp: 0.4,               // tooth depth × half-width
+        fringe: [0.1, 5],       // hanging tip fringe on the lower edge: depth (tier v), pendants per side
+        shade: [0.55, 0.45],    // value under the tier above (v 1) → 1 by v shade[1]
+        inner: 0.72,            // value at the trunk axis (× toward 1 at the tier edge)
+        rim: 0.25,              // sun rim × (silhouette mass: no pale edge)
+        normalUp: 0.3,          // cone normal up-tilt (view y) before normalising
+        burnShrink: [0.3, 0.6], // tier width loss: ignition, collapse
+        push: 0.04,             // offset toward the camera (local units; > the trunk's flared base radius 0.034)
+        id: 7,                  // whorl id: never a gap whorl (the gap stays a subtle notch in the sprays)
+      },
+    },
+    aspen: {
+      twigs: { len: [0.5, 0.2, 0.045, 0.11], yaw: [35, 20], elev: [15, 10], sag: 0.15, r: [0.0022, 0.5] },
+      lod0: { clusters: 30, rc: [0.042, 0.8, 0.4], cards: [4, 7], size: [0.050, 0.85, 0.3], push: 0.55 }, // M4.95 review: rc 0.036, size 0.040 read as a sapling
+      lod1: { clusters: 9, rc: 0.055, cards: 5, size: 0.068 },
+      lod2: { clusters: 4, cards: 2, size: 0.13 },
+      minY: 0.54,               // cluster centre floor (cards stay ≥ 0.47)
+      centre: 0.72,             // crown centre y for crownOut
+    },
+    normal: {                   // [crown, face] conifer; [cluster, crown, face] aspen; per LOD
+      conifer: [[0.70, 0.30], [0.80, 0.20], [0.85, 0.15]],
+      aspen: [[0.45, 0.35, 0.20], [0.40, 0.45, 0.15], [0.20, 0.70, 0.10]],
+    },
+    backlight: { k: { high: 0.3, medium: 0.22, low: 0 }, backZ: -0.35, cap: 0.30 }, // colour = ART.ASPEN.backlit; k per tier
+    flutter: {
+      aspen: { amp: 0.04, hz: 3.2, hzJit: 0.25, up: 0.35, wind: [0.5, 0.1, 1.2] },
+      conifer: { amp: 0.008, hz: 1.4, hzJit: 0.15 },
+    },
+    burn: { leafDrop: [0.05, 0.80], brown: 0.25, curl: 0.35, survKeep: 0.6, survShrink: 0.7, scorchK: 0.5 },
+    coverage: { discard: 0.02, hard: 0.5, dilate: 0.5, shadow: 0.5 },
+    rimMask: [0.35, 0.65],      // card rim × (a + b·tipT)
+  },
   /** W4 charred trunks: char albedo, up-facing ash patina, crack coverage hot → cooled (fraction). */
   CHAR: { albedo: 0x1b1716, ash: 0x6a6560, crackHot: 0.15, crackCool: 0.05 },
-  /** W5 far-forest impostors: aerial-perspective targets [calm, fire], value steps per row, ridge fbm ±. */
-  IMPOSTOR: { aerialCalm: 0x8a9aac, aerialFire: 0x5a3a40, aerialK: 0.55, valueStep: 0.08, tipBand: 0.012 },
+  /** W5 far-forest impostors: aerial targets [calm, fire], value steps per row, ridge fbm ±; crest tip band (× |z|), empty-cell and 1.5× spire rates. */
+  IMPOSTOR: { aerialCalm: 0x8a9aac, aerialFire: 0x5a3a40, aerialK: 0.55, valueStep: 0.08, tipBand: 0.016, tipGap: 0.2, tipSpire: 0.1 },
   /** W11 sky cloud layer: fbm coverage, drift scale, fire structure (smoke-lit undersides). */
-  SKY_CLOUD: { cover: 0.52, scale: 2.2, lit: 0xf4ece0, shade: 0x8e98aa, fireLit: 0xd86a3a, fireShade: 0x3a2228 },
+  SKY_CLOUD: { cover: 0.55, /* M4.94 (was 0.52) */ scale: 2.2, lit: 0xf4ece0, shade: 0x8e98aa, fireLit: 0xd86a3a, fireShade: 0x3a2228 },
   /** F1/F2 flames: core → mid → tip ramp, rise speed (m/s), crown-tongue wind lean. */
   FLAME2: { core: 0xffe7a8, mid: 0xff7a2a, tip: 0xb0301a, rise: 1.2, lean: 0.25 },
   /** M4.5 T-fix W11 fire sky: 3 stops (zenith → mid → horizon), hue ≤ 345° (no magenta); cloud α in fire. */
   SKY_FIRE: { top: 0x2a0d18, mid: 0x6b1e1a, horizon: 0xc0461e, cloudA: 0.35, mix: 0.85 },
   /** M4.5 T-fix W5: calm far-forest impostor value (−25% L). */
   IMPOSTOR_CALM_L: 0.75,
+  /**
+   * M4.94 calm-scene fidelity (docs/milestones/m4.94/design-spec.md §10): the sky gradient is anchored to the
+   * projected crest of the farthest drawn ridge (+ `glowBelow`, clamped to the band), ridge/impostor haze and the
+   * calm fog take the sky's colour, a soft 2:1 cloud field, the sun placed in the visible band, a sun-side rim on
+   * near trees. All fractions are of the frame height unless noted.
+   */
+  SKY_ANCHOR: {
+    glowBelow: 0.015,
+    bandMin: 0.06,
+    bandMax: 0.6,
+    /** Inset fallback when the far ridge is outside the inset frame. */
+    insetFallback: 0.35,
+    aerialT: 0.62,
+    horizonBias: 0.2,
+    fogToHorizon: 0.4,
+    sunBandY: 0.45,
+    sunYMax: 0.22,
+    /**
+     * Sun x [landscape, portrait (aspect < 1)]. Portrait: under the right-docked distance chip, between the meters
+     * plate (≤ 0.5 W) and the stats column (≥ 0.73 W), with the disc top at least `sunTopPx` css px down.
+     */
+    sunX: [0.74, 0.62] as readonly [number, number],
+    sunTopPx: 56,
+    /** Calm haze holds below n `hazeN[0]` and joins the old fire path (factor n) by `hazeN[1]`. */
+    hazeN: [0.2, 0.5] as readonly [number, number],
+    /** Low (no far range, mist, bloom or LUT): calm ridge tint + [0] (capped at [1]) on top of the shifted ladder. */
+    lowTint: [0.12, 0.8] as readonly [number, number],
+    /** The disc stays while the mean crest covers ≤ `sunCover` of its diameter, then fades out over `sunFadeW` (H). */
+    sunCover: 0.4,
+    sunFadeW: 0.02,
+    cloud: { freq: 6.0, aspect: 2.0, warp: 0.35, soft: 0.2, fade: [0.15, 0.62, 0.9] as readonly [number, number, number], drift: 0.0025, oct: { high: 5, medium: 4, low: 3 } },
+    rim: { col: 0xffd9a0, k: { high: 0.28, medium: 0.18, low: 0 }, pow: 3.0, cap: 0.15, capVsSun: 0.6 },
+  },
+  /**
+   * M4.94 W16 backdrop rows B3, B2, B1 (far → near, as `backdrop.ts` ROWS): clump-field wavelength (m), clearing
+   * threshold of the field (thinner stands just above it), clearing width range (m) and the chance a clearing
+   * cell holds one, spacing jitter (± fraction), tall-tree rate and height (× hMax).
+   */
+  BACKDROP: [
+    { wave: 60, clear: 0.34, clearW: [10, 24] as readonly [number, number], clearP: 0.53, jitter: 0.35, tall: 1 / 12, tallH: 1.35 },
+    { wave: 40, clear: 0.32, clearW: [6, 16] as readonly [number, number], clearP: 0.44, jitter: 0.35, tall: 1 / 12, tallH: 1.35 },
+    { wave: 28, clear: 0.3, clearW: [4, 10] as readonly [number, number], clearP: 0.32, jitter: 0.35, tall: 1 / 16, tallH: 1.25 },
+  ],
   /**
    * M4.5 T-cr F2 crown flame body (fractions of tree height H unless noted): main/side tongue width,
    * height and base; side offset; height cap; presence → size/α gains; shader lick freq (rad/m-ish),
@@ -917,6 +1167,8 @@ export const UI = {
   OBJECTIVE_TOAST_MS: 3500,
   MAX_TOASTS: 2,
   MERGE_WINDOW_MS: 1500,
+  /** HUD toast exit fade (ms); a removed row stays on screen this long (M96-14 keys a re-soak to it). */
+  TOAST_EXIT_MS: 160,
   ANNOUNCE_GAP_MS: 1500,
   HINT_MS: 4000,
   RUN_OVER_DELAY_MS: 600,

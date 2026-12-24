@@ -226,7 +226,8 @@ void main() {
   float r = length(d) / length(uAspect * 0.5);
   float v = smoothstep(0.45, 1.05, r) * uVigA;
   c.rgb = mix(c.rgb, uVigColor, v);
-  gl_FragColor = c;
+  // The frame is opaque: coverage alpha from cut-out cards (A2C trees, ridges) must not reach the canvas.
+  gl_FragColor = vec4(c.rgb, 1.0);
 }
 `;
 

@@ -2,9 +2,9 @@
 
 Ember Run is a calm, side-scrolling browser runner. You're a fox racing ahead of a wildfire, gathering rabbits along the way and leading them to the safety of a stream. Carry embers to burn firebreaks behind each refuge so they're still there when the fire passes.
 
-The game design lives in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) (a short overview that links to the topic files in [docs/design/](docs/design/)), and the roadmap in [docs/ROADMAP.md](docs/ROADMAP.md). Every milestone's architecture, PM, design, copy and QA specs are kept in [docs/milestones/](docs/milestones/), with a running architecture log in [docs/README.md](docs/README.md).
+The game design lives in [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) (a short overview that links to the topic files in [docs/design/](docs/design/)), and the phase-grouped milestone roadmap in [docs/ROADMAP.md](docs/ROADMAP.md). Every milestone's architecture, PM, design, copy and QA specs are kept in [docs/milestones/](docs/milestones/), with a running architecture log in [docs/README.md](docs/README.md).
 
-**Public development, not a game release.** You can run the game locally. The hosted version is planned for M8.
+**Public development, not a game release.** You can run the game locally. The hosted version is planned for M30 — Ship the playable game.
 
 ## Controls
 

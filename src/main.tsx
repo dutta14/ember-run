@@ -7,12 +7,13 @@ import './ui/touch.css';
 import { App } from './ui/App';
 import { createAppStore } from './ui/store';
 import { GameController, parseUrlOptions, type RendererFactory } from './game/loop';
+import { initialInputMode } from './game/input';
 import { loadRenderer, parseRendererParam, probeWebGL2, selectRenderer } from './render/createRenderer';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app root element missing');
 
-const store = createAppStore();
+const store = createAppStore({ input: initialInputMode() });
 const param = parseRendererParam(window.location.search);
 const webgl2 = probeWebGL2();
 const factory: RendererFactory = {

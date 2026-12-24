@@ -88,7 +88,7 @@ Reduced motion now also stops tree sway and flame turbulence (architecture §Acc
 
 ## 5. What M3.5 doesn't need
 
-- **No "Tap to start music" prompt.** Music starts on the first tap, click or key press, under the M3 unlock rule. Before that there's nothing to hear and nothing to explain. The M3 §4 "revisit in M7" note stands: add `title.soundAfterTap` only if music must play before any gesture.
+- **No "Tap to start music" prompt.** Music starts on the first tap, click or key press, under the M3 unlock rule. Before that there's nothing to hear and nothing to explain. The M3 §4 "revisit in M29" note stands: add `title.soundAfterTap` only if music must play before any gesture.
 - **No music toast, announcement or "now playing".** Music is a bed, not an event. Announcing it would break the calm it exists to create.
 - **No music error copy.** If sound is unavailable, the existing `settings.sound.unavailable` note already replaces the whole group, Music slider included.
 - **No new loading, notice or meta copy.** The new graphics load with the existing `loading.view3d` ("Drawing the forest…"), and "a glowing 3D forest" in the meta copy is still accurate.

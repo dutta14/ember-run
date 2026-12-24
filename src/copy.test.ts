@@ -22,7 +22,7 @@ describe('M3 copy', () => {
   it('tells the player the fire never stops and credits the backburn on the run-over screen', () => {
     expect(t('title.howTo.4')).toMatch(/fire never stops/i);
     expect(t('hint.fireEndless')).toMatch(/won't stop/i);
-    expect(t('runOver.protected')).toBe('Saved by your backburn');
+    expect(t('runOver.protected')).toBe('Backburns held');
   });
 
   it('formats the held fire distance in both the visible and screen-reader forms', () => {

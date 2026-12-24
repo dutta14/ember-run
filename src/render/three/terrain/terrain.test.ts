@@ -7,6 +7,8 @@ import type { Frame } from '../frame';
 import { createFogUniforms } from '../materials';
 import { createWeatherVisual } from '../../shared/weather';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
+import { hexLin, luminance } from '../colorMath';
+import { ashWarmth, floorAerial, ROWS_Z } from './ground';
 import { bankWeight, easeBank, SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, TerrainView, waterDepthK, writeSurf, type SurfKind } from '.';
 
 function frame(world: World, c0: number, c1: number): Frame {
@@ -149,5 +151,56 @@ describe('render-only bank easing (M4.5 W1 fix)', () => {
     expect(3 - easeBank(3, edge + 0.05, -20, 0, st)).toBeLessThan(0.01);
     expect(bankWeight(edge + 0.05, -20, st)).toBeLessThan(0.01);
     expect(bankWeight(9, 0, st)).toBe(0);
+  });
+});
+
+const lStar = (hex: number): number => {
+  const y = luminance(hexLin(hex));
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+};
+
+describe('ash ground (M96-1: dark charcoal, not pale concrete)', () => {
+  it('keeps the ash body between L* 15 and 30', () => {
+    for (const hex of [ART.ASH.base, ART.ASH.floor, ART.ASH.dark]) {
+      expect(lStar(hex)).toBeGreaterThanOrEqual(15);
+      expect(lStar(hex)).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it('keeps char darker than the darkest ash', () => {
+    expect(lStar(ART.ASH.char)).toBeLessThan(lStar(ART.ASH.dark));
+  });
+
+  it('warms ash fully next to a burning cell and not at all past warmFar', () => {
+    expect(ashWarmth(0)).toBe(1);
+    expect(ashWarmth(ART.ASH.warmFar)).toBe(0);
+    expect(ashWarmth(1.5)).toBeGreaterThan(0);
+    expect(ashWarmth(1.5)).toBeLessThan(1);
+  });
+});
+
+describe('far floor aerial tint (M96-6: the floor recedes below the crowns)', () => {
+  it('is darker than the tree impostor aerial colour in calm and fire', () => {
+    const c = new Color();
+    const calm = new Color(ART.IMPOSTOR.aerialCalm);
+    const fire = new Color(ART.IMPOSTOR.aerialFire);
+    expect(luminance([...floorAerial(0, c).toArray()] as [number, number, number])).toBeLessThan(luminance([calm.r, calm.g, calm.b]));
+    expect(luminance([...floorAerial(1, c).toArray()] as [number, number, number])).toBeLessThan(luminance([fire.r, fire.g, fire.b]));
+  });
+});
+
+describe('ash and apron limits (M4.96 QA: M96-1, M96-8)', () => {
+  it('keeps the mid-grey ash patch below L* 55 and the fleck no lighter than the patch', () => {
+    expect(lStar(ART.ASH.patch)).toBeLessThan(55);
+    expect(lStar(ART.ASH.fleck)).toBeLessThanOrEqual(lStar(ART.ASH.patch));
+  });
+
+  it('cuts the pale fleck density by at least 65% from the 0.55 baseline', () => {
+    expect(ART.ASH.fleckK).toBeLessThanOrEqual(0.55 * 0.35);
+  });
+
+  it('extends the ground rows to at least +40 m in front of the camera', () => {
+    expect(Math.max(...ROWS_Z)).toBeGreaterThanOrEqual(40);
+    expect([...ROWS_Z]).toEqual([...ROWS_Z].sort((a, b) => a - b));
   });
 });

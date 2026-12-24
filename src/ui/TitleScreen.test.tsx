@@ -159,6 +159,17 @@ describe('TitleScreen', () => {
     expect(actions.play).not.toHaveBeenCalled();
   });
 
+  it('dims the inert title column while Settings is open and restores it on close (M96-11)', () => {
+    const { setState } = renderTitle({ firstLaunch: false, titleSettingsOpen: true });
+    const main = document.querySelector('main.title')!;
+    expect(main).toHaveAttribute('data-settings', 'open');
+    const col = document.querySelector<HTMLElement>('.title-col')!;
+    expect(col.inert).toBe(true);
+    setState('titleSettingsOpen', false);
+    expect(main).not.toHaveAttribute('data-settings');
+    expect(col.inert).toBe(false);
+  });
+
   it('removes its key handler when the title unmounts', () => {
     const { actions, unmount } = renderTitle({ firstLaunch: false });
     unmount();
@@ -349,6 +360,27 @@ describe('TitleScreen', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: t('title.howToHeading') })).toHaveFocus());
   });
 
+  it('focuses the sheet heading quietly when a tap opens it, and with the ring when the keyboard does (M96-13)', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    renderTitle({ firstLaunch: false });
+    const heading = (): HTMLElement => screen.getByRole('heading', { level: 2, name: t('title.howToHeading') });
+    fireEvent.click(howToLink(), { detail: 1 });
+    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(heading()).toHaveAttribute('data-quiet');
+    fireEvent.click(howToLink(), { detail: 1 });
+    fireEvent.click(howToLink(), { detail: 0 });
+    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(heading()).not.toHaveAttribute('data-quiet');
+  });
+
+  it('lists touch controls with no key caps when the input mode starts on touch (M96-13)', () => {
+    renderTitle({ firstLaunch: true, input: 'touch' });
+    const list = howToPanel().querySelector('.title-controls-list')!;
+    expect(list.querySelectorAll('kbd')).toHaveLength(0);
+    expect(list.querySelectorAll('li')).toHaveLength(t('title.controls.touch').split(' · ').length);
+    expect(screen.getAllByRole('button', { name: new RegExp(`^${t('title.prompt.touch')}`) }).length).toBeGreaterThan(0);
+  });
+
   it('closes the sheet from its backdrop without starting a run', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     const { actions } = renderTitle({ firstLaunch: true });
@@ -379,6 +411,41 @@ describe('TitleScreen', () => {
     expect(actions.openTitleSettings).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(settings).toHaveFocus());
+  });
+
+  it('undims the title column and returns focus to Settings when the Back button closes Settings (M96-11)', async () => {
+    renderTitle({ firstLaunch: false });
+    const settings = screen.getByRole('button', { name: t('title.settings') });
+    fireEvent.click(settings);
+    fireEvent.click(screen.getByRole('button', { name: t('settings.back') }));
+    expect(document.querySelector('main.title')).not.toHaveAttribute('data-settings');
+    expect(document.querySelector<HTMLElement>('.title-col')!.inert).toBe(false);
+    await waitFor(() => expect(settings).toHaveFocus());
+  });
+
+  it('undims the title column and returns focus to Settings when the scrim is clicked (M96-11)', async () => {
+    renderTitle({ firstLaunch: false });
+    const settings = screen.getByRole('button', { name: t('title.settings') });
+    fireEvent.click(settings);
+    fireEvent.click(document.querySelector('.pause-scrim')!);
+    expect(document.querySelector('main.title')).not.toHaveAttribute('data-settings');
+    await waitFor(() => expect(settings).toHaveFocus());
+  });
+
+  it('puts a decorative scroll cue at the end of the title Settings panel (M96-11)', () => {
+    renderTitle({ titleSettingsOpen: true });
+    const panel = screen.getByRole('dialog', { name: t('settings.heading') }).querySelector('.pause-panel')!;
+    const cue = panel.lastElementChild!;
+    expect(cue).toHaveClass('scroll-cue');
+    expect(cue).toHaveAttribute('aria-hidden', 'true');
+    expect(cue.querySelector('button, a, [tabindex]')).toBeNull();
+    expect(panel).toHaveAttribute('data-more');
+  });
+
+  it('shows the keyboard controls and Enter prompt when the input mode starts on keys (M96-13)', () => {
+    renderTitle({ firstLaunch: true, input: 'kbd' });
+    expect(howToPanel().querySelectorAll('.title-controls-list kbd').length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('button', { name: new RegExp(`^${t('title.prompt.touch')}`) })).toHaveLength(0);
   });
 
   it('saves a reduced flashing choice from the settings dialog', () => {

@@ -59,6 +59,33 @@ describe('PauseMenu', () => {
     expect(screen.getByRole('button', { name: t('pause.resume') })).toBeInTheDocument();
   });
 
+  it('returns focus to the Settings button when Back leaves the settings view (M96-11)', async () => {
+    renderPause();
+    fireEvent.click(screen.getByRole('button', { name: t('pause.settings') }));
+    fireEvent.click(screen.getByRole('button', { name: t('settings.back') }));
+    await waitFor(() => expect(screen.getByRole('button', { name: t('pause.settings') })).toHaveFocus());
+  });
+
+  it('returns focus to the Settings button when Escape leaves the settings view (M96-11)', async () => {
+    renderPause();
+    fireEvent.click(screen.getByRole('button', { name: t('pause.settings') }));
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('button', { name: t('pause.settings') })).toHaveFocus());
+  });
+
+  it('keeps one decorative scroll cue at the end of the panel in both the menu and settings views (M96-11)', () => {
+    renderPause();
+    const panel = document.querySelector('.pause-panel')!;
+    const cueAtEnd = (): void => {
+      expect(panel.querySelectorAll('.scroll-cue')).toHaveLength(1);
+      expect(panel.lastElementChild).toHaveClass('scroll-cue');
+      expect(panel.lastElementChild).toHaveAttribute('aria-hidden', 'true');
+    };
+    cueAtEnd();
+    fireEvent.click(screen.getByRole('button', { name: t('pause.settings') }));
+    cueAtEnd();
+  });
+
   it('explains an automatic pause after the tab was hidden', () => {
     renderPause({ autoPaused: true });
     expect(screen.getByText(t('pause.autoSub'))).toBeInTheDocument();

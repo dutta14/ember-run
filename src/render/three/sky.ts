@@ -1,6 +1,6 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
 import { ART } from '../../config';
-import { NOISE_GLSL } from './materials';
+import { NOISE_GLSL, SKY_GLSL } from './materials';
 
 const glslHex = (hex: number): string => {
   const c = new Color(hex);
@@ -23,6 +23,7 @@ void main() {
 }
 `;
 
+const CL = ART.SKY_ANCHOR.cloud;
 const SKY_FRAG = /* glsl */ `
 uniform vec3 uTop;
 uniform vec3 uMid;
@@ -35,15 +36,30 @@ uniform float uHaloA;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform float uCloudA;
-uniform float uClouds; // 0 off, 1 one smeared band (Low), 2 two fbm bands
+uniform float uClouds; // 0 off, ≥ 1 calm cloud field (+ fire deck)
 uniform float uCloudX; // parallax + drift offset (uv)
+uniform float uHorizonY;
+uniform float uCloudOct;
 varying vec2 vUv;
 ${NOISE_GLSL}
-float erCloud(vec2 q, float y0, float y1, float seed) {
-  float band = smoothstep(y0, y0 + (y1 - y0) * 0.3, q.y) * (1.0 - smoothstep(y1 - (y1 - y0) * 0.3, y1, q.y));
-  vec2 p = vec2((q.x + uCloudX) * 2.2 * uView.x / uView.y + seed, q.y * 6.0);
-  float f = erFbm(p);
-  return band * smoothstep(0.48, 0.62, f);
+${SKY_GLSL}
+float erCloudFbm(vec2 p, float oct) {
+  float v = 0.0;
+  float a = 0.5;
+  float n = 0.0;
+  for (int i = 0; i < 5; i++) {
+    if (float(i) >= oct) break;
+    v += a * erNoise(p);
+    n += a;
+    p = p * 2.05 + vec2(17.0, 31.0);
+    a *= 0.5;
+  }
+  return v / n;
+}
+float erCloudField(vec2 q, float asp) {
+  vec2 p = vec2((q.x + uCloudX) * asp, q.y) * vec2(1.0, ${CL.aspect.toFixed(1)}) * ${CL.freq.toFixed(1)};
+  if (uCloudOct > 3.5) p += ${CL.warp.toFixed(2)} * (vec2(erCloudFbm(p * 0.5 + 11.0, 2.0), erCloudFbm(p * 0.5 + 23.0, 2.0)) - 0.5) * 2.0;
+  return smoothstep(${SC.cover.toFixed(2)}, ${(SC.cover + CL.soft).toFixed(2)}, erCloudFbm(p, uCloudOct));
 }
 // M4.5 W11: a slow, domain-warped fbm cloud deck across the visible upper sky (fewer, larger forms).
 float erSkyDeck(vec2 q) {
@@ -56,43 +72,43 @@ float erSkyDeck(vec2 q) {
 }
 void main() {
   float t = 1.0 - vUv.y; // 0 top → 1 bottom
-  // M4.5 W11: smooth 3-stop gradient (eased segments, no linear kink at the mid stop).
-  vec3 c = t < 0.55 ? mix(uTop, uMid, smoothstep(0.0, 1.0, t / 0.55)) : mix(uMid, uHorizon, pow((t - 0.55) / 0.45, 1.4));
+  float tb = clamp(t / max(uHorizonY, 1e-3), 0.0, 1.0);
+  vec3 c = erSkyAt(tb);
   // M4.5 T-fix W11: in fire the gradient moves to an ember 3-stop ramp (no magenta: b ≤ 0.6 r).
   float fireK = smoothstep(1.1, 2.2, uCloudShade.r / max(uCloudShade.b, 1e-3));
   {
-    vec3 f = t < 0.5 ? mix(${glslHex(SF.top)}, ${glslHex(SF.mid)}, smoothstep(0.0, 1.0, t / 0.5)) : mix(${glslHex(SF.mid)}, ${glslHex(SF.horizon)}, smoothstep(0.0, 1.0, (t - 0.5) / 0.5));
+    vec3 f = tb < 0.5 ? mix(${glslHex(SF.top)}, ${glslHex(SF.mid)}, smoothstep(0.0, 1.0, tb / 0.5)) : mix(${glslHex(SF.mid)}, ${glslHex(SF.horizon)}, smoothstep(0.0, 1.0, (tb - 0.5) / 0.5));
     c = mix(c, f, ${SF.mix.toFixed(2)} * fireK);
     c.b = mix(c.b, min(c.b, 0.6 * c.r), fireK);
   }
+  float asp = uView.x / uView.y;
   vec2 q = vec2(vUv.x, t);
   vec2 p = q - uSun.xy;
-  p.x *= uView.x / uView.y;
+  p.x *= asp;
   float d = length(p) / max(1e-4, uSun.z);
   float toSun = exp(-length(p) * 3.0);
-  // §C.5 cloud bands, lit on top (toward the sun) and shaded underneath.
-  if (uClouds > 1.5) {
-    float e = 0.012;
-    for (int i = 0; i < 2; i++) {
-      float y0 = i == 0 ? 0.18 : 0.34;
-      float y1 = i == 0 ? 0.28 : 0.42;
-      float sd = float(i) * 17.3;
-      float k = erCloud(q, y0, y1, sd);
-      if (k > 0.0) {
-        float up = erCloud(q - vec2(0.0, e), y0, y1, sd);
-        float lit = clamp(0.5 + (k - up) * 6.0, 0.0, 1.0);
-        vec3 cc = mix(uCloudShade, uCloudLit * (1.0 + 0.25 * toSun), lit);
-        c = mix(c, cc, k * uCloudA * (i == 0 ? 1.0 : 0.8));
-      }
-    }
-  } else if (uClouds > 0.5) {
-    float band = smoothstep(0.18, 0.22, t) * (1.0 - smoothstep(0.24, 0.3, t));
-    float s = 0.6 + 0.4 * sin((q.x + uCloudX) * 7.0) * sin((q.x + uCloudX) * 2.3 + 1.0);
-    c = mix(c, mix(uCloudShade, uCloudLit, 0.6), band * s * uCloudA * 0.6);
-  }
+  float calmS = 1.0 - smoothstep(0.1, 0.5, fireK);
+  c += uHaloColor * (exp(-d * 1.2) * 0.3 * calmS + exp(-d * mix(0.35, 0.18, calmS)) * uHaloA);
+  c = mix(c, uSunColor, clamp((1.0 - smoothstep(0.85, 1.0, d)) * uSun.w, 0.0, 1.0));
   if (uClouds > 0.5) {
+    float calm = calmS;
+    float k = calm > 0.0 ? erCloudField(q, asp) : 0.0;
+    if (k > 0.0) {
+      float lit;
+      if (uCloudOct > 3.5) {
+        vec2 dir = uSun.xy - q;
+        dir.x *= asp;
+        dir = normalize(dir + vec2(1e-4, 0.0));
+        dir.x /= asp;
+        lit = clamp(0.5 + (k - erCloudField(q + dir * 0.025, asp)) * 4.0, 0.0, 1.0) * (1.0 - 0.35 * smoothstep(0.3, 1.0, k));
+      } else lit = 1.0 - 0.5 * k;
+      vec3 cc = mix(uCloudShade, uCloudLit * (1.0 + 0.4 * toSun), lit);
+      float a = k * uCloudA * smoothstep(0.0, ${CL.fade[0].toFixed(2)}, tb) * (1.0 - smoothstep(${CL.fade[1].toFixed(2)}, ${CL.fade[2].toFixed(2)}, tb));
+      c = mix(c, cc, a * calm);
+    }
     // Fire mood (warm cloud shade) turns the deck into smoke strata lit from below by the fire.
-    float k = erSkyDeck(q);
+    float deckK = 1.0 - calmS;
+    k = deckK > 0.0 ? erSkyDeck(q) : 0.0;
     if (k > 0.0) {
       float e = 0.018;
       float up = erSkyDeck(q - vec2(0.0, e));
@@ -103,13 +119,9 @@ void main() {
       vec3 sh = mix(uCloudShade, ${glslHex(SC.fireShade)}, fireK);
       vec3 cc = mix(sh, lit, mix(litTop, litBot, fireK));
       float a = mix(uCloudA, ${SF.cloudA.toFixed(2)}, fireK) * (uClouds > 1.5 ? 1.0 : 0.6);
-      c = mix(c, cc, k * a);
+      c = mix(c, cc, k * a * deckK);
     }
   }
-  float disc = 1.0 - smoothstep(0.7, 1.0, d);
-  float halo = exp(-d * 0.35) * uHaloA;
-  c += uHaloColor * halo;
-  c = mix(c, uSunColor, clamp(disc * uSun.w, 0.0, 1.0));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -153,7 +165,7 @@ export class SkyQuads {
   readonly mid = new Color();
   readonly horizon = new Color();
   readonly sunColor = new Color();
-  readonly sun = new Vector4(0.78, 0.3, 0.045, 0.55);
+  readonly sun = new Vector4(0.74, 0.05, 0.028, 0.95);
   readonly view = new Vector2(1, 1);
   readonly vignette = new Color(0x1a0806);
   readonly haze = new Color();
@@ -162,6 +174,8 @@ export class SkyQuads {
   readonly cloudLit = new Color();
   readonly cloudShade = new Color();
   readonly skyU = { uHaloA: { value: 0.1 }, uCloudA: { value: 0.5 }, uClouds: { value: 2 }, uCloudX: { value: 0 } };
+  /** M4.94: anchored band height (shared by reference with the ridge haze) and cloud octaves. */
+  readonly anchorU = { uHorizonY: { value: 0.12 }, uCloudOct: { value: ART.SKY_ANCHOR.cloud.oct.high as number } };
   private readonly overlayU: { uVignetteA: { value: number }; uHazeA: { value: number }; uEdgeA: { value: number } };
 
   constructor() {
@@ -179,6 +193,7 @@ export class SkyQuads {
         uCloudLit: { value: this.cloudLit },
         uCloudShade: { value: this.cloudShade },
         ...this.skyU,
+        ...this.anchorU,
       },
       depthWrite: false,
       depthTest: false,

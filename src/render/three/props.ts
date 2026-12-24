@@ -12,12 +12,14 @@ import {
   type MeshLambertMaterial,
   Quaternion,
   RGBADepthPacking,
+  ShaderChunk,
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ART, FIRE_FX, LAYER } from '../../config';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
+import { LUMA_GLSL, luminance } from './colorMath';
 import { h01, halfWidthAt, type Frame } from './frame';
 import { emissiveLambert, type FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
@@ -265,6 +267,32 @@ const C_CHAR = new Color(P.colors.char);
 const C_FIRE_TINT = new Color(P.colors.fireTint);
 const C_EMBER = new Color(0xff5a1e);
 const C_ROCK_FIRE = new Color(ART.ROCK_FIRE.tint);
+const C_ROCK_SOOT = new Color(ART.ROCK_FIRE.soot);
+const PF = ART.PROP_FIRE;
+const pf = (v: number): string => v.toFixed(3);
+/**
+ * M96-5: fire light on props is a rim, not a face: point-light diffuse × lightK × smoothstep(rimLo, rimHi, N·L),
+ * and the lit colour's luminance is capped (hue kept) below the bloom threshold. Emissive cracks are not capped.
+ */
+export function patchPropLight(frag: string): string {
+  return (
+    (frag.includes('float luma(') ? '' : LUMA_GLSL) +
+    frag
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(
+        'getPointLightInfo( pointLight, geometryPosition, directLight );',
+        `getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= ${pf(PF.lightK)} * smoothstep(${pf(PF.rimLo)}, ${pf(PF.rimHi)}, dot(geometryNormal, directLight.direction));`,
+      ))
+      .replace(
+        'vec3 outgoingLight = reflectedLight.directDiffuse',
+        `{ float erL = luma(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse); if (erL > ${pf(PF.lumaCap)}) { float erS = ${pf(PF.lumaCap)} / erL; reflectedLight.directDiffuse *= erS; reflectedLight.indirectDiffuse *= erS; } }\n\tvec3 outgoingLight = reflectedLight.directDiffuse`,
+      )
+  );
+}
+/** M96-5: CPU mirror of the lit-colour cap (linear RGB, Rec. 709 luminance ≤ lumaCap, hue kept). */
+export function capPropLuma(c: Color): Color {
+  const L = luminance([c.r, c.g, c.b]);
+  return L > PF.lumaCap ? c.multiplyScalar(PF.lumaCap / L) : c;
+}
 const WHITE = new Color(1, 1, 1);
 
 /** Instanced props view: one draw call for every visible boulder, log and stump. */
@@ -297,6 +325,7 @@ export class PropsView {
     mat.onBeforeCompile = (shader, r) => {
       base(shader, r);
       patchKind(shader);
+      shader.fragmentShader = patchPropLight(shader.fragmentShader);
     };
     mat.customProgramCacheKey = () => 'er-props';
     this.mesh = new InstancedMesh(g, mat, CAP);
@@ -387,16 +416,17 @@ export class PropsView {
         if (fire && p.kind !== PROP_LOG) {
           let heat = 0;
           for (let dc = -3; dc <= 3; dc++) heat = Math.max(heat, fire.layerIntensity(col + dc, LAYER.GROUND) * (1 - Math.abs(dc) / 4));
-          if (fire.cellState(col, LAYER.GROUND) === CELL_BURNT) heat = Math.max(heat, 0.6);
-          if (heat > 0) this.c.lerp(C_ROCK_FIRE, Math.min(ART.ROCK_FIRE.k, heat) / ART.ROCK_FIRE.k * ART.ROCK_FIRE.mix);
+          const burnt = fire.cellState(col, LAYER.GROUND) === CELL_BURNT;
+          if (burnt) heat = Math.max(heat, 0.6);
+          if (heat > 0) this.c.lerp(burnt ? C_ROCK_SOOT : C_ROCK_FIRE, Math.min(ART.ROCK_FIRE.k, heat) / ART.ROCK_FIRE.k * ART.ROCK_FIRE.mix);
         }
         this.c.multiplyScalar(0.9 + 0.2 * p.h);
         this.mesh.setColorAt(n, this.c);
         this.kindArr[n] = p.kind === PROP_BOULDER ? boulderVariant(p.h) : p.kind;
         const e = crack * crack;
-        this.em[n * 4] = C_EMBER.r * 1.4 * e;
-        this.em[n * 4 + 1] = C_EMBER.g * 1.4 * e;
-        this.em[n * 4 + 2] = C_EMBER.b * 1.4 * e;
+        this.em[n * 4] = C_EMBER.r * PF.crackGain * e;
+        this.em[n * 4 + 1] = C_EMBER.g * PF.crackGain * e;
+        this.em[n * 4 + 2] = C_EMBER.b * PF.crackGain * e;
         this.em[n * 4 + 3] = e > 0 ? 1 : 0;
         n++;
       }

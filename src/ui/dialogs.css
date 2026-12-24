@@ -39,6 +39,14 @@
   animation: dlg-pop var(--dur-med) var(--ease-out) both;
 }
 
+/* M96-11: the HUD and title must not read through pause and Settings. */
+.pause-panel {
+  --panel-pad: 32px;
+  background: var(--c-panel-opaque);
+  /* a tabbed-to control scrolls fully clear of the scroll-cue fade */
+  scroll-padding-bottom: 56px;
+}
+
 .runover-panel {
   width: min(480px, calc(100vw - 32px - var(--safe-l) - var(--safe-r)));
   animation: dlg-rise var(--dur-long) var(--ease-out) both;
@@ -401,9 +409,21 @@
 .runover-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px 24px;
+  column-gap: 24px;
+  row-gap: 16px;
   margin-top: 24px;
 }
+
+/* M96-12: each stat spans two subgrid rows, so values share a row line even when a label wraps (large text). */
+.runover-stat {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 4px;
+}
+
+.runover-stat dt { align-self: end; }
+.runover-stat dd { align-self: start; margin: 0; }
 
 .runover-stat dt {
   font-size: var(--fs-13);
@@ -442,13 +462,16 @@
 /* M4.5 U fix: one button height so the pair shares a baseline. */
 .runover-actions .btn { height: 56px; }
 
-/* M4.5 U fix: a two-line label ("Saved by your backburn") keeps its value on the row's baseline. */
-.runover-stat { display: flex; flex-direction: column; }
-.runover-stat dd { margin-top: auto; }
+/* No subgrid: the M4.5 flex rule keeps a wrapped label's value on the row's baseline. */
+@supports not (grid-template-rows: subgrid) {
+  .runover-stat { display: flex; flex-direction: column; grid-row: auto; }
+  .runover-stat dd { margin-top: auto; }
+}
 
 @media (max-width: 767px) {
   .pause-panel,
   .runover-panel { padding: 24px; }
+  .pause-panel { --panel-pad: 24px; }
 }
 
 @media (max-width: 480px) {
@@ -473,3 +496,32 @@
   }
   .runover-side .runover-objectives { margin-top: 0; padding-top: 0; border-top: 0; }
 }
+
+/* ---------- M96-11: scroll cue (ScrollCue.tsx), the last child of a scrolling panel or sheet ---------- */
+
+.scroll-cue {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  height: 48px;
+  margin-top: -48px;
+  margin-inline: calc(-1 * var(--panel-pad, 24px));
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
+  background: linear-gradient(to bottom, rgba(13, 22, 28, 0) 0%, rgba(13, 22, 28, 0.97) 75%);
+  color: var(--c-ink-2);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+
+[data-more="true"] > .scroll-cue { opacity: 1; }
+
+.scroll-cue .icon {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%) rotate(90deg);
+}
+
+.app[data-reduced-motion="true"] .scroll-cue { transition: none; }

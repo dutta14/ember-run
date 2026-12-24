@@ -14,13 +14,13 @@ IN
 3. **Haptics**: `navigator.vibrate` short patterns on touch devices for landing (hard), dash, ember pickup, refuge banked, run over; off under a "Vibration" setting; never on desktop.
 4. **Audio (first pass)** — new `src/audio/`:
    - Procedural Web Audio (no audio files in M3, zero download cost): noise-based fire crackle + low roar bed scaled by fire nearness/intensity; wind bed scaled by speed and wind; footsteps synced to gait phase (surface-aware: grass / ash / water splash); jump/land; dash whoosh; ember pickup sizzle + carried hiss; ember drop ignition whump; follower join (soft chirp); sheltered (water plop + calm chord); refuge banked (gentle chime arpeggio); refuge failed / followers scattered (soft descending rustle, never harsh); close call (heartbeat thump); run over (calm fade); UI clicks.
-   - Optional sample upgrade path later (M7): sound IDs are abstract; synth implementations live behind `SoundBank`.
+   - Optional sample upgrade path later (M29): sound IDs are abstract; synth implementations live behind `SoundBank`.
    - Mixer: master / sfx / ambience buses, compressor/limiter on master, ducking of ambience under key stingers, spatial pan by screen-x (StereoPanner) and distance attenuation for fire.
    - Lifecycle: AudioContext created/resumed on first user gesture (autoplay policy); suspended on pause/tab hidden; resumed on resume; disposed nodes pooled; ≤ 24 simultaneous voices (voice stealing by priority).
    - Settings: Sound on/off (also `M` key), Master volume, Effects volume, Ambience volume; persisted. Respect reduced motion? No — audio has its own settings. Reduced flash doesn't affect audio.
    - Accessibility: audio is never the only channel — every audio cue already has a visual/toast/announcement. Captions are out of scope.
 
-OUT: music (M7), recorded samples (M7), voice, per-biome ambience (M5).
+OUT: music (M29), recorded samples (M29), voice, per-biome ambience (world expansion).
 
 ## Module layout
 ```

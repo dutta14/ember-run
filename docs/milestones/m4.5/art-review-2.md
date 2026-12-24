@@ -152,7 +152,7 @@ Regressions or unverified claims, all P1:
 
 **SHIP WITH NOTED P1s.** Both P0s pass by eye at 1×, 2× and 390 px. The halo-off decision from §Halo stands: actors read at gameplay zoom in calm, smoke and fire (`gate3c-crown-fire-1x`, `gate3c-burnt-2x`, `gate3-stream-fire-2x`).
 
-### P1 log (carry into M5)
+### P1 log (carry into the world expansion)
 
 1. **Halo debt.** Delete the `?halo=1` code after two green runs of the revised probe on an unloaded host (load <8, ≥30 fps). This gate could not validate the probe: 27 of 38 cells were invalid under load.
 2. **Mobile portrait zoom** (owner decision). `FRAMING.ZOOM_PORTRAIT` is 1. My recommendation is **1.15** (not 1.4), with the fire-front clamp kept in frame. At 390 px the fox is still about 13% of the frame width (`gate3-hud-fire-m390`).

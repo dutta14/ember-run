@@ -100,6 +100,7 @@ export class Forest {
         g.setAttribute('normal', new BufferAttribute(d.normal, 3));
         g.setAttribute('aPart', new BufferAttribute(d.part, 4));
         g.setAttribute('aAnchor', new BufferAttribute(d.anchor, 3));
+        g.setAttribute('aCard', new BufferAttribute(d.card, 4));
         const cap = CAP[lod];
         const mk = (n: number): [Float32Array, InstancedBufferAttribute] => {
           const arr = new Float32Array(cap * n);
@@ -218,6 +219,19 @@ export class Forest {
     for (let i = 0; i < this.slots.length; i++) {
       const s = this.slots[i];
       if (s) s.mesh.castShadow = on && i % 3 === 0;
+    }
+  }
+
+  /**
+   * M4.95: card edges through alpha-to-coverage while the scene target is multisampled, else the hard alpha
+   * test (Low, post off). Toggling recompiles the tree programs once (the flag is in the program key).
+   */
+  setAlphaToCoverage(on: boolean): void {
+    this.shared.uA2C.value = on ? 1 : 0;
+    for (const m of this.mats) {
+      if (m.alphaToCoverage === on) continue;
+      m.alphaToCoverage = on;
+      m.needsUpdate = true;
     }
   }
 

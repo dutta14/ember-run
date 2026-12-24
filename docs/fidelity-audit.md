@@ -143,3 +143,109 @@
 ## Status after M4.5 (2026-12-21)
 
 The M4.5 items were worked through three art-direction gates. The final verdict is **SHIP WITH NOTED P1s**. The per-ID pass/fail is in `milestones/m4.5/art-review-2.md` (gates 2 and 3), and the carried-forward P1 list is in `milestones/m4.5/README.md`. The IDs not listed there as P1 are closed.
+
+## Findings after M4.93 (owner, 2026-12-23)
+
+The owner reviewed a wide calm view on **High** 3D (desktop, Retina, 389 m into a run) and found it below the bar. Close-ups passed in M4.5, but the wide calm scene was never gated. The scene fixes are **M4.94**, the trees **M4.95**, and a fresh audit of everything else is **M4.96**.
+
+| ID | Sev | Element | What's wrong | Target / fix |
+|---|---|---|---|---|
+| W5 (reopened) | P0 | **Far forest and ridge crests** | The silhouette impostors and the tree-tip band are cut out in the shader with `discard`, so their edges stair-step at every tier: MSAA doesn't smooth them, and High's 1.5× desktop pixel ratio (decision #27) magnifies the steps | Soft, resolution-aware edges (`fwidth` coverage on every tier, alpha-to-coverage with MSAA); audit every other `discard` cut-out |
+| W11 (reopened) | P1 | **Calm sky** | A flat dark navy with smeared streaks for clouds | A horizon-to-zenith gradient and soft cloud shapes |
+| W13 (reopened) | P1 | **Calm haze** | Far layers fade to a cold grey unrelated to the sky, so there's no aerial perspective | Haze takes the sky's horizon colour |
+| W15 | P1 | **Light direction** | No visible sun: no lit or shaded sides, no rim light; everything is the same brightness | A clear sun direction on ridges and trees, rim light on near trees |
+| W16 | P1 | **Mid tree rows** | The same stacked-cone silhouette repeated across the screen | Vary height, density and gaps per row |
+| W17 | P0 | **Near conifers** | Each branch is a flat six-triangle slab (about 620 triangles per tree at the nearest LOD), so a close spruce or fir reads as stacked cardboard: no needles, no depth, flat-lit facets | **M4.95:** layered drooping branch sprays of needle-cluster cards with soft needle-textured edges, rounded normals, gaps and depth between whorls; mid and far LODs as lighter versions of the same design. The M16 authored-pine trial (A4) must beat this |
+| W3 (reopened) | P0 | **Aspen crowns** | The M4.5 fix made the crown 5–8 solid, lumpy icosphere lobes; up close it reads as green balls on a stick, with no leaves, gaps or light through it | **M4.95:** loose leaf clusters of small soft-edged leaf cards on visible fine branches, sky through the gaps, backlit translucency, leaf flutter in wind; burnt stage drops the leaves to a charred skeleton. Mid and far LODs as lighter versions. The authored aspen (M17, A5) must beat this |
+
+**Status after M4.94 (2026-12-23):** W5, W11, W13, W15 and W16 are fixed in [M4.94](milestones/m4.94/README.md), pending the owner's before/after review. Still weak:
+- The nearest ridge on Low is dark.
+- Some crest-tip regularity shows at 1×.
+
+Moved on:
+- The aspen leaf-edge `discard` goes to M4.95, with the W3 rebuild.
+- To M4.96: a fox drawn as a glowing orb in one paused mid-fire frame.
+- To M4.96: ground that looks grey and ash-like in some calm frames.
+
+---
+
+## M4.96 audit (2026-12-23)
+
+**Method.**
+- **Build:** commit `9c470af`, which is M4.94 plus the haze fix. It was built from a clean worktree into `node_modules/.dist-m496` and served with `vite preview` at `127.0.0.1:4397`. Trees are out of scope because M4.95 is rebuilding them.
+- **Script:** `scripts/m496-shots.mjs`, an adaptation of the M4.5 gate, M4.5 UI, actor and M4.94 shot scripts, driven through `?debug=1` and `window.__ember`.
+- **Tiers and sizes:** High, Medium and Low, at 1280×720 @2× (desktop Retina) and 390×844 @2× (phone; High and Low).
+- **Seeds:**
+  - 1 (calm 60 m, mid-fire 389 m)
+  - 2 (calm 120 m, mid-fire 200 m)
+  - 3 (mid-fire 150 m; meadow backburn at 414 m)
+  - 4 (actors calm and fire, about 1,100–1,260 m)
+  - 6 (stream and rock scenes)
+- **Scenes:**
+  - Wide calm and wide fire.
+  - Close fire, crown fire, fire stopped, firebreak and burnt ground.
+  - The rock refuge, calm and in fire.
+  - The stream, calm and in fire.
+  - The meadow refuge.
+  - Actor close-ups: fox, rabbit, deer, owlet and owl swoop.
+  - Motion: three frames 0.25 s apart, calm and in fire.
+  - Every UI screen: title, first run, How to play, Goals, Settings, HUD calm and in fire, pause, pause → Settings, run over.
+- **Shots:** in `milestones/m4.96/screens/` (gitignored). The commands are in [`milestones/m4.96/audit-shots.md`](milestones/m4.96/audit-shots.md).
+- **Camera settle:** each frame is captured by snapping the camera rig, running about 1.2 s of real frames, then pausing and hiding the pause, toast and debug overlays. A `STALE=1` pass reproduced the owner's "fox as an orb" frames without the settle (see M96-16).
+- **Caveats:**
+  - The crown-fire and fire-stopped captures in the backburn sequence missed their intended moment. The fire-stopped state was judged from the stream-in-fire, HUD-in-fire and motion-in-fire frames.
+  - The host was heavily loaded (load average 11–26), so this audit makes no frame-time claims.
+
+| ID | Sev | Element | What's wrong (screenshot) | Root cause | Target / fix | Effort |
+|---|---|---|---|---|---|---|
+| M96-1 | **P0** | **Burnt and backburn ash ground** | The meadow refuge and all post-fire ground read as a pale grey snowfield or concrete. Black stubble tufts look like spikes on snow, and fire light turns it pinkish-grey. The meadow (`a-meadow-high-2x`) is the worst: most of the frame is pale grey. The owner's "grey ash in calm frames" was the same cause, in `a-stale-*` | `terrain/ground.ts` colours burnt cells `C_ASH_TOP`/`C_ASH_FLOOR`, built from `ART.ASH.base` `0x9c9893` (`config.ts` about line 765), plus a faint self-light (`sl` 0.32/0.12, about line 341) and pale flecks of `0xe8e6e0`. Stubble at 3× density (`understorey.ts` `updateTufts`, `C_STUBBLE`) then sits at maximum contrast | Mostly charcoal ground (about `0x3a3734`–`0x4a4744`) with sparse mid-grey ash patches (no light grey) and about 70% fewer flecks, warmed toward ember near live edges. No self-light while the fire grade is up. With the darker base the stubble stops reading as spikes. Gate: the meadow shot must read as burnt earth, not snow, at all three tiers | M |
+| M96-2 | P1 | **Heat shimmer (High)** | Whole background trees and ridges bend into S-curves far from any flame: the tree at x≈300 in `a-rock-fire-high-2x`, and `a-fire-stopped-high-2x`, `a-wide-high-s2-mid200-2x`, `a-crown-fire-high-2x` | `post.ts` `ShimmerShader` (about lines 143–170). The band runs from 16 m behind the fire front to 8 m ahead of it (`FIRE_FX.SHIMMER_BEHIND`/`SHIMMER_AHEAD`), and vertically from `uTop`−0.25 to +0.35 of the screen. The offset is 0.0016 × strength × a sum of two sines, about ±8 device px, at a low frequency (sin(y·90)). Set from `ThreeRenderer.ts` lines 749–758 | Only just above the flame tops, within about ±4 m in x, in a thin vertical band. Amplitude ≤0.0006, frequency 3× higher, weighted by flame-pass luminance so dark backdrop pixels don't move. Gate: no visible bending more than 2 m from a flame | S |
+| M96-3 | P1 | **Flame ground sheets** | Flame bases end in a dead-straight horizontal line, so a fire line reads as cut-out paper sheets stood on the ground, most clearly in wide shots: `a-rock-fire-high-2x` (base at y≈910), `a-fire-close-high-2x`, `a-stream-fire-*`, `a-wide-high-s1-calm60-2x`. Visible at every tier | `fire.ts` ground cards (about lines 246–253) are planes at `gy − 0.1` with a constant z of −1.2/0.6. The sheet branch of the flame shader (`batch.ts` about line 131) cuts the base with `smoothstep(0, 0.06, uv.y + 0.02)`, a 6% hard step with no noise | Noise-erode and feather the bottom 15–20% of sheet cards (fbm-modulated `smoothstep(0, 0.2, uv.y + n)`). Jitter base height ±0.15 m and z ±0.3 m per card. Add a low, additive glow strip along the ground under the line, so fuel contact reads as glowing ground rather than an edge | M |
+| M96-4 | P1 | **Carried ember** | The glow is an opaque orange disc bigger than the fox's head that hides the face, and at gameplay scale it reads as a free-floating orb. This is the live version of the owner's "fox as an orb": `a-fire-stopped-high-zoom-2x`, `a-wide-high-s2-calm120-fox-2x`, `a-actor-low-fire-2x`, `a-meadow-high-2x`. In `a-rock-fire-high-2x` the fox's head is hidden behind rabbits and only the orb shows | `actorsFx.ts` `carriedEmber()`: `glows.pushC(..., r*2, r*2, ...)` with r = 0.35·S at α 0.85 | Halo about r·0.8, α ≤0.45, offset to the mouth and drawn behind the head (z −0.05). Keep the bright core small. The face-light uniform does the rest | S |
+| M96-5 | P1 | **Hot rocks and logs** | Boulders near the fire turn salmon-pink and blow out into low-poly blobs: `a-crop-hotprops-high-2x`, `a-fire-close-high-2x`, `a-stream-fire-*`, `a-actor-low-fire-2x`. Burning logs read as flat saturated orange-red slabs (`a-meadow-high-2x`). Carried M4.5 P1-4, still failing | `props.ts` (about lines 385–391) lerps toward `C_ROCK_FIRE`, capped by `ART.ROCK_FIRE`, but the fire point lights and bloom on flat-shaded Lambert push it past the cap. Logs use the `crack` emissive (`materials.ts` about line 164) at full-surface strength | Rocks go darker and sooty near fire and gain only a rim of warm light: clamp fire-light gain on props (a per-material multiplier of about 0.5) and keep their luminance below the bloom threshold. Logs: emissive only in the crack mask, with the base charcoal | S–M |
+| M96-6 | P1 | **Far ground band** | The back terrain slope between the strip and the forest washes to pale grey-white in calm light and salmon in fire light, brighter than the trees on it: `a-burnt-high-2x` (y 550–650), `a-actor-medium-calm-2x`, `a-wide-high-s2-calm120-2x`, `a-actor-high-owl-2x` | `ground.ts` back floor (z −70…−3) lerps 25–65% to `colors.groundBody` (about line 381). Fog then adds the pale calm aerial colour at a grazing angle across a large flat area (probable; confirm with fog off) | Cap the floor's fog at the tree impostors' value and tint its aerial colour toward the darker horizon colour × 0.6, so the floor is never lighter than the trees standing on it | S–M |
+| M96-7 | P1 | **Stream surface** | In fire light the foam is opaque white "paper/ice" chunks that grow huge near the camera (`a-stream-fire-high-2x`, `a-firebreak-high-2x`, `a-motion-fire-high-3-2x`, phone `a-stream-fire-high-m390`). Seen on a back slope, the whole stream reads as a white snow ribbon (`a-meadow-high-2x`, `a-rock-fire-low-2x`) | `terrain/water.ts` (lines 146–150): flecks come from world-space fbm in the constant `uFoam` `0xdfe8e4`, unlit and untinted by the fire grade, with no fade by distance or screen size | Tint foam by the scene's light and grade, cap its alpha at about 0.25, fade flecks with screen-space size near the camera, and thin them out at grazing angles. Calm water at gameplay distance passes | S |
+| M96-8 | P1 | **Frame bottom** | A pale clear-colour band shows below the front apron (`a-crop-bottomedge-high-2x`, from `a-actor-high-calm-2x`, seed 4 at about 1,105 m, y 1410–1440). A regression of M4.5 W fix3 P1-3 | The front apron (`ground.ts`, header line 12) reaches +24 m. That isn't far enough when the terrain dips under a high camera | Extend the apron to +40 m, and set the renderer clear colour to the ground body colour so any gap is invisible | S |
+| M96-9 | P1 | **Foreground trunk** | A hair-thin dark line runs the full height of the frame at x≈300/2560 (`a-crop-line-high-2x`, `a-ui-howto-2x`, `a-actor-high-calm-2x`; also the far left edge of `a-rock-fire-low-2x`) | `fgTrunk.ts` `fgTrunkScreenScale` narrows the trunk toward zero width at the edge of `FG_BAND` (0.66 + 0.12 ramp) instead of culling it | Cull when the scale is below 0.35, or fade opacity together with width | S |
+| M96-10 | P1 | **Owlet and owl swoop** | At gameplay scale (about 12–14 css px) owlets read as brown mushrooms (`a-actor-high-calm-2x` x 1320/1415, `a-actor-medium-calm-2x`). The parent owl's swoop reads as a brown and white smear (`a-crop-owl-swoop-high-2x`, `a-actor-medium-calm-2x`) | `species/owlet.ts` (`scale: 1/1.5`, a rounded body with no facial features at distance). `actors.ts` `drawSwoop` (about lines 515 and 762) draws wings at low contrast with no readable shape | Owlet scale ×1.3, with ear tufts, a pale facial disc and two dark eye dots that survive at 12 px. Owl: a dark leading edge and visible primaries on the wings, and spread wings during the swoop | S–M |
+| M96-11 | P1 | **Settings (title flyout)** | The "EMBER RUN" title and the menu text show through the panel, and the bottom is clipped with no sign it scrolls. Desktop `a-ui-settings-2x`, phone `a-ui-settings-m390`; pause → Settings is also clipped, with no affordance (`a-ui-pause-settings-2x`) | `ui/title.css` `.title-flyout` uses `--c-panel` (`rgba(13,22,28,0.90)`, `index.css` line 24) over high-contrast title type, plus `--blur-plate`. On phone the sheet backdrop is only `rgba(8,12,15,0.4)`. Both panels scroll (`overflow-y: auto`) but show no scroll cue | When a flyout or sheet is open: hide or dim the title block (`opacity 0.15`), or use panel α 0.97. Add a bottom fade mask with a scroll cue on scrollable panels | S |
+| M96-12 | P2 | **Run-over card** | The stat grid is uneven: "SAVED BY YOUR BACKBURN" wraps to two lines, so the "RAN OFF" value sits lower than its neighbour (`a-ui-runover-2x`, `a-ui-runover-m390`) | `RunOver.tsx` and the `dialogs.css` stat grid: labels have no fixed line count | Shorter label ("BACKBURN SAVES"), or align values to the grid baseline. M4.96 if time | S |
+| M96-13 | P2 | **Title screen** | The fox and rabbit walk behind the menu row, and the "Press Enter to play" hint and "·" separators are low contrast on the dark forest (`a-ui-title-2x`). On phone, How to play shows a hard white focus box around the heading and lists keyboard keys (`a-ui-howto-m390`) | `TitleScreen.tsx`, `title.css` (`.title-flyout` heading focus) | Keep actors on a lane below the menu, raise the hint to ≥4.5:1 contrast, use `:focus-visible` only for the heading, and show touch controls on coarse pointers. M4.96 if time | S |
+| M96-14 | P2 | **Duplicate toasts** | "Soaked. Flames can't touch you." and "Soaked. Heat-proof for now." stack at the same time (`a-ui-hud-fire-2x`, `a-ui-hud-fire-m390`) | `game/feedback.ts` (about line 321): `soaked` is toasted with no `merged` callback, so a second soak event adds a new row with a different variant | Merge or drop a same-type toast within `UI.MERGE_WINDOW_MS` for `soaked`. UI-only. M4.96 if time | S |
+| M96-15 | P2 | **Refuge glyph after "Fire stopped"** | A "failed" arrow glyph floats over the stream the fox is sheltering in while the HUD says "Fire stopped 8 m behind" (`a-ui-hud-fire-2x`, phone `a-stream-fire-high-m390`). The messages conflict | `render/three/overlay.ts` `STATE_GLYPH.failed` reflects the sim's refuge state (`stream:failed`) | Needs a design call on what "failed" means once the fire has stopped. Hiding the glyph while the fox is in that refuge is UI-only (M4.96 if time). Changing the sim state's meaning is out of scope → M13 (difficulty curve) | S |
+| M96-16 | P2 | **Shot tooling: paused frames** | Frames captured after `__ember.advance()` show the camera still at spawn, so an ember glow sprite appears where the fox should be. This produced the owner's "fox as an orb" frames (`a-stale-*`) | `__ember.advance` steps the sim without rendering, and paused frames use animDt 0, so the camera rig never catches up | `advance` snaps the rig to the fox after stepping. Tooling only, not a player-facing bug. → M5 (test diagnostics) | S |
+| M96-17 | P2 | **Low-tier smoke at the fire base** | On Low, two big soft white balls sit at the flame base by the stream, reading as fog blobs (`a-stream-fire-low-2x`) | Not isolated. Candidates: `smoke.ts` trunk puffs (the `lit` colour isn't dimmed for Low's single flame octave) or a steam puff at the water edge | Isolate, then grade the puffs into the smoke ramp. M4.96 if time | S–M |
+| M96-18 | P2 | **Small spot-fire tufts** | Read as flat orange triangles or cones (`a-crop-hotprops-high-2x`, `a-rock-fire-high-2x`) | `fire.ts` small cards use `wildRamp` with a short, wide profile; at under 30 px the noise erosion isn't visible | Narrower cards, 2–3 per spot, staggered in height. Fixed alongside M96-3 if it's cheap | S |
+| M96-19 | P2 | **Rock refuge crowding** | The refuge itself reads well, but every animal stacks into one overlapping clump on top (`a-rock-fire-high-2x`, phone `a-rock-fire-high-m390`) | Shelter slots come from the sim's refuge layout. The render-side spread is limited | → M22 (living wildlife): shelter poses and placement are wildlife behaviour | M |
+| M96-20 | P2 | **Near foreground** | The bottom 30% of many wide frames is a flat olive, ochre or ash field with no detail (`a-burnt-high-2x`, `a-fire-stopped-high-2x`, `a-wide-high-s1-calm60-2x`) | No litter, debris or detail layer in the front apron rows | → M16.1 (forest floor and foreground), which owns undergrowth and foreground detail | L |
+| M96-21 | P2 | **Fire stopped: the flames keep burning** | After "Fire stopped", the flame wall stands at full height on the bank until the cells burn out, so the moment has no visual beat (`a-stream-fire-high-2x`, `a-motion-fire-high-3-2x`) | Render follows the sim's cell intensity. There is no burn-down tail for a stopped front | A render-only collapse (cards shrink over about 2 s on stopped columns) and a steam puff at the bank. M4.96 if time | S–M |
+
+**Priority order for M4.96:**
+1. M96-1: the ash ground is the largest area of wrong pixels and the core of the meadow mechanic.
+2. M96-2 and M96-3: the two things that make the fire look fake in wide shots.
+3. M96-4: the "orb".
+4. M96-5.
+5. M96-6.
+6. M96-7.
+7. M96-8 and M96-9: cheap regressions.
+8. M96-10.
+9. M96-11.
+10. Then the P2s marked "M4.96 if time": M96-14, -12, -13, -21, -17 and -18.
+
+Re-run `scripts/m496-shots.mjs` (all tiers, desktop and phone) as the gate.
+
+**Count:** 1 P0, 10 P1, 10 P2. Every P0 and P1 is render or UI only; none needs a sim change.
+
+**What passes:**
+- **Fox:** model, gait and run cycle, calm and in fire, at every tier. Rabbit and deer silhouettes read, including the deer's pale tan in fire light.
+- **Rock refuge:** the mesh. **Meadow refuge:** its dashed boundary reads clearly (the ground inside fails, M96-1).
+- **Calm water:** stream colour and banks at gameplay distance.
+- **Calm scene:** sky, sun, clouds, haze and ridges from M4.94, at all three tiers.
+- **Charred trunks:** the glowing cracks.
+- **Smoke:** the plume over the main fire on High and Medium.
+- **Embers:** drift embers in the air.
+- **UI:** the HUD layout on desktop and phone (no overlaps at 390 px); title and How to play typography; Goals; the pause menu; the run-over hierarchy and buttons.
+- **Motion:** calm and fire frame triplets show steady gait and camera, with no popping.
+- **Tier differences:** Medium and Low drop shimmer, flame octaves and prop density as designed, with no tier-only breakage beyond M96-17.
+
+**Status after M4.96 (2026-12-23):** M96-1 to -14 are fixed in [M4.96](milestones/m4.96/README.md), pending the owner's before/after review. Open P2s: M96-17, -18 and -21 (optional, not done). Moved: M96-15 → M13, -16 → M5, -19 → M22, -20 → M16.1.

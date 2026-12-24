@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COPY, fmt, t } from '../copy';
 import type { ToastItem } from '../ui/store';
+import { UI } from '../config';
+import { stackItems } from '../ui/toastRows';
 import { Feedback } from './feedback';
 
 function setup() {
@@ -184,5 +186,90 @@ describe('Feedback: species (M4)', () => {
     const { fb, sink } = setup();
     fb.handle({ type: 'followerScattered', id: 1, species: 'deer' }, 0);
     expect(COPY['toast.deerScattered']).toContain(sink.list[0]?.text);
+  });
+});
+
+describe('Feedback: one Soaked toast (M4.96, M96-14)', () => {
+  it('refreshes a young Soaked toast in place instead of adding a row', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'soaked' }, 0);
+    const first = sink.list[0];
+    fb.handle({ type: 'soaked' }, 1000);
+    expect(sink.list).toHaveLength(1);
+    expect(sink.list[0]).toEqual(first);
+    expect(first?.text).toBe(COPY['toast.soaked']);
+    fb.update(2400 + 500);
+    expect(sink.list).toHaveLength(1);
+  });
+
+  it('keeps one Soaked row when a re-soak comes after the merge window with another toast in between', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'soaked' }, 0);
+    fb.handle({ type: 'noEmber' }, 1000);
+    fb.handle({ type: 'soaked' }, 2000);
+    // The re-soaked row moves to the front (newest), so a tutorial hint can never hide it.
+    expect(sink.list.map((x) => x.type)).toEqual(['noEmber', 'soaked']);
+    fb.update(3500);
+    expect(sink.list.map((x) => x.type)).toEqual(['soaked']);
+    fb.update(4401);
+    expect(sink.list).toHaveLength(0);
+  });
+
+  it('shows a fresh Soaked toast once the earlier one has expired', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'soaked' }, 0);
+    const first = sink.list[0];
+    fb.update(2500);
+    fb.handle({ type: 'soaked' }, 2600);
+    expect(sink.list).toHaveLength(1);
+    expect(sink.list[0]?.id).not.toBe(first?.id);
+  });
+
+  it('revives the fading Soaked row (same id) when a re-soak comes during its exit fade', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'soaked' }, 0);
+    const first = sink.list[0];
+    fb.update(2450);
+    fb.handle({ type: 'soaked' }, 2500);
+    expect(sink.list).toHaveLength(1);
+    expect(sink.list[0]?.id).toBe(first?.id);
+  });
+
+  it('revives the pushed-out Soaked row (same id) when a re-soak follows two newer toasts', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'soaked' }, 0);
+    const first = sink.list[0];
+    fb.handle({ type: 'noEmber' }, 100);
+    fb.handle({ type: 'nothingToBurn' }, 200);
+    expect(sink.list.some((x) => x.type === 'soaked')).toBe(false);
+    fb.handle({ type: 'soaked' }, 250);
+    const soaked = sink.list.filter((x) => x.type === 'soaked');
+    expect(soaked).toHaveLength(1);
+    expect(soaked[0]?.id).toBe(first?.id);
+  });
+});
+
+describe('Feedback: Soaked refresh under a tutorial hint (M4.96 QA)', () => {
+  // QA-1 (Minor): with a hint up the HUD stack has room for one toast (stackItems), so a Soaked row that is still
+  // in the toast list but sits behind a newer toast is hidden. A re-soak then only refreshes that hidden row, so the
+  // player gets no Soaked feedback at all; before M4.96 the re-soak pushed a new, visible row.
+  it('shows a Soaked row after a re-soak while a tutorial hint hides the older Soaked toast', () => {
+    const { fb, sink } = setup();
+    const hint = { id: 'tut', text: 'hint' };
+    fb.handle({ type: 'soaked' }, 0);
+    fb.handle({ type: 'noEmber' }, 100);
+    expect(stackItems(hint, sink.list, UI.MAX_TOASTS).some((r) => r.role === 'toast' && r.type === 'soaked')).toBe(false);
+    fb.handle({ type: 'soaked' }, 500);
+    expect(stackItems(hint, sink.list, UI.MAX_TOASTS).some((r) => r.role === 'toast' && r.type === 'soaked')).toBe(true);
+  });
+
+  it('still merges other toast types and keeps the two-row cap around a refreshed Soaked row', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'soaked' }, 0);
+    fb.handle({ type: 'followerJoined', id: 1, species: 'rabbit' }, 100);
+    fb.handle({ type: 'followerJoined', id: 2, species: 'rabbit' }, 200);
+    fb.handle({ type: 'soaked' }, 300);
+    expect(sink.list.map((x) => x.type)).toEqual(['followerJoined', 'soaked']);
+    expect(sink.list[0]?.text).toBe(fmt(COPY['toast.followersJoined'], { n: 2 }));
   });
 });

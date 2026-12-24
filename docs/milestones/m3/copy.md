@@ -97,7 +97,7 @@ Browsers only start sound after a tap, click or key press. In Ember Run, the pla
 
 - A hint would teach players something they don't need to know and add a step to the first run.
 - If the sound system is still asleep after Play (rare), try again on the next tap or key press, silently. The first jump will wake it.
-- **Revisit in M7.** If title-screen music lands, sound would be expected before any gesture. Then add one quiet line under Play, e.g. `"title.soundAfterTap": "Sound starts when you press Play."`. Don't add it now.
+- **Revisit in M29.** If title-screen music lands, sound would be expected before any gesture. Then add one quiet line under Play, e.g. `"title.soundAfterTap": "Sound starts when you press Play."`. Don't add it now.
 
 ---
 

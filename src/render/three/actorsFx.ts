@@ -1,10 +1,15 @@
 import type { Vector3, Vector4, Color } from 'three';
 import type { Drift } from '../../sim/embers';
+import { ART } from '../../config';
 import { valueNoise1D } from '../../sim/noise';
 import { FIXED } from '../shared/palette';
 import type { Batch } from './batch';
 import type { Frame } from './frame';
 import { lin } from './species/kit';
+
+const EC = ART.EMBER_CARRY;
+/** M96-4: carried-ember halo quad side at actor scale `S` (smaller and behind the head; the face is never hidden). */
+export const emberHaloSide = (S: number, fading: boolean): number => (fading ? 0.2 : 0.35) * S * EC.haloK;
 
 /** Pool size of one-shot effects (rings, splashes, droplets). */
 export const MAX_FX = 48;
@@ -77,10 +82,15 @@ export class ActorFx {
     const fading = left <= 3;
     let flick = 1;
     if (!f.flags.reducedFlash) flick = fading ? 1 + 0.35 * Math.sin(time * 12 * Math.PI) : 0.85 + 0.15 * valueNoise1D(time * 6, 5);
-    const r = (fading ? 0.2 : 0.35) * S;
-    const glowA = Math.max(0, Math.min(1, (f.flags.reducedFlash && fading ? 0.5 : 0.85) * flick));
-    this.glows.pushC(at.x, at.y, at.z + 0.05, r * 2, r * 2, fading ? C.emberFade : C.emberGlow, glowA, 0, 1.4, 0, 1);
-    this.glows.pushC(at.x, at.y, at.z + 0.06, 0.1 * S, 0.1 * S, C.emberCore, Math.min(1, flick), 0, 6, 0, 2);
+    const rf = f.flags.reducedFlash;
+    // The face light keeps its pre-M96 strength (decoupled from the smaller halo).
+    const glowA = Math.max(0, Math.min(1, (rf && fading ? 0.5 : 0.85) * flick));
+    // M96-4: a small dim halo behind the head and a bright core at the mouth (fresh vs fading by size and α).
+    const hs = emberHaloSide(S, fading);
+    const haloA = Math.max(0, Math.min(1, (fading ? (rf ? EC.haloARfFade : EC.haloAFade) : EC.haloA) * flick));
+    this.glows.pushC(at.x, at.y, at.z + EC.haloZ, hs, hs, fading ? C.emberFade : C.emberGlow, haloA, 0, 1.4, 0, 1);
+    const cs = (fading ? EC.coreFade : EC.core) * S;
+    this.glows.pushC(at.x, at.y, at.z + 0.06, cs, cs, C.emberCore, Math.min(1, flick), 0, 6, 0, 2);
     ember.set(at.x, at.y, at.z, glowA * (fading ? 0.5 : 1));
     emberCol.copy(fading ? C.emberFade : C.emberGlow);
   }

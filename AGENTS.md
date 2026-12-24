@@ -16,7 +16,7 @@ Ember Run has two delivery lanes. Each milestone needs one or both:
 - `Game`: run the game pipeline only.
 - `Game + Asset (A5)`: run both lanes. The asset work is that row (A5) in [docs/ASSET_ROADMAP.md](docs/ASSET_ROADMAP.md), whose `Needed by` column points back to the same milestone.
 
-The asset lane can't run before the pipeline exists (M4.96d) and the current content is on it (M4.96e). Between game milestones, the asset agent may also work ahead on later asset rows; that never blocks the game lane.
+The asset lane can't run before the pipeline exists (M8) and the current content is on it (M9). Between game milestones, the asset agent may also work ahead on later asset rows; that never blocks the game lane.
 
 ## Running a `Game + Asset` milestone
 
@@ -37,7 +37,7 @@ The asset lane can't run before the pipeline exists (M4.96d) and the current con
 | `assets/` (models, textures, sounds) | Asset agent | The game lane doesn't hand-edit asset files |
 | `content/` manifest entries | Asset agent | Must validate against the game lane's schema |
 
-Branches: `game/<milestone>` (for example `game/m5`) and `asset/<row>-<content-id>` (for example `asset/a5-aspen-tree`). Use separate worktrees so the two lanes never share a working directory.
+Branches: `game/<milestone>` (for example `game/m17`) and `asset/<row>-<content-id>` (for example `asset/a5-aspen-tree`). Use separate worktrees so the two lanes never share a working directory.
 
 ## Game engineer
 
@@ -51,11 +51,12 @@ Your engineering principles:
 - **Read before you write.** Read the milestone's `architecture.md`, `pm-spec.md` and `design-spec.md`, the relevant `docs/design/` topic files, and every file you'll touch, before changing anything. Match existing patterns; introduce a new one only when the architecture calls for it.
 - **The sim is pure and deterministic.** `src/sim` has no DOM, no graphics, no wall-clock time and no `Math.random`. All randomness comes from seeded `deriveRng` streams, and each new source gets its own stream so existing seeds don't shift. The same seed and inputs must always give the same run. GOLDEN in `world.test.ts` is re-pinned only in its own commit, with the reason.
 - **Respect the layers.** The sim never knows how it's drawn. Renderers read game state and never change it; the loop talks to them only through the `GameRenderer` interface. The UI never imports a graphics library. `src/game` is the only glue. `world.ts` orchestrates; it doesn't hold rules.
-- **Data, not branches.** Gameplay numbers live in the rules tables and `config.ts` (moving to typed biome and content modules in M4.96c); every on-screen string lives in `copy.ts`. Adding a species, refuge or biome should mostly mean adding data.
-- **Content goes through the registry.** Once the asset pipeline exists (M4.96d–e), renderers get actors and scenery by content ID and never build a specific animal or tree inline. You own the asset contract and the content schema: version every change and record it in `decisions.md`. Register a procedural or placeholder entry for every requested asset so play and tests never wait for art. Never hand-edit `assets/` or `content/` entries the asset agent owns.
+- **Data, not branches.** Gameplay numbers live in the rules tables and `config.ts` (moving to typed biome and content modules in M7); every on-screen string lives in `copy.ts`. Adding a species, refuge or biome should mostly mean adding data.
+- **Content goes through the registry.** Once the asset pipeline exists (M8–M9), renderers get actors and scenery by content ID and never build a specific animal or tree inline. You own the asset contract and the content schema: version every change and record it in `decisions.md`. Register a procedural or placeholder entry for every requested asset so play and tests never wait for art. Never hand-edit `assets/` or `content/` entries the asset agent owns.
 - **Performance is a feature.** Design to the per-biome and wildlife budgets in `docs/design/tech.md` (draw calls, triangles, particles, lights, ms per frame) and the bundle budget. Pool and instance anything there can be many of, don't allocate in the hot path, and lazy-load what isn't needed at start. Check every quality tier, not just High.
 - **Fidelity and readability together.** Ember Run's only USP is high fidelity (grounded stylized, D8). Look at your own close-ups at 1× and 2×, in calm and fire light, before calling a visual done, and keep the player's read clear: fox, followers, fire front and refuges always readable on a phone.
 - **Code architecture is a deliverable.** Keep modules small and single-purpose. Don't grow a hub file (`loop.ts`, `ThreeRenderer.ts`, `actors.ts`): extract instead. Report hub-file line counts before and after.
+- **Keep the architecture guide current.** Review `docs/design/tech.md` at the end of every milestone. Update it when boundaries, ownership, runtime flow, contracts, failure handling or test strategy change; if none changed, record that it was reviewed and no update was needed in the milestone summary.
 - **Tested and accessible.** Write Vitest unit tests for sim behaviour and pure helpers. Every milestone also writes Playwright E2E specs, driven through the typed debug hook with fixed seeds, waiting on game state rather than time; type-check them locally (`npm run typecheck:e2e`) and **never run Playwright locally**. Respect reduced motion, reduced flash, keyboard and touch play, and the existing accessibility in the UI.
 
 Your implementation process:
@@ -81,7 +82,7 @@ Your testing rules:
   - Never wait in real time for a sim moment. `fastForward` / `fastForwardUntil` (the predicate runs in the page, every step) run the same steps without drawing. Stop a few sim seconds before the drawn moment under test, then watch it in real frames; rAF recorders and renderer clocks don't see a fast-forward.
   - A rule only the sim decides (speeds, heat, pickup reach) is a Vitest test that replays the seed headless. E2E proves the player sees it and can act on it.
   - Share one run between assertions about the same journey (`test.describe.serial` with one page).
-- **Assert what the player gets.** Prefer roles, labels and visible text over class names. Read renderer internals only through the typed diagnostics (M4.96a); until then, keep private-field reads few and documented.
+- **Assert what the player gets.** Prefer roles, labels and visible text over class names. Read renderer internals only through the typed diagnostics (M5); until then, keep private-field reads few and documented.
 - **Seeds are fixtures.** When a seeded scenario stops happening after a tuning change, find a seed or autopilot plan that produces it again and record why. Don't loosen the assertion until it passes.
 - **Never weaken a test to go green.** A failure is either a stale test (the spec changed on purpose: update the test and cite the decision) or a real bug (fix the code, or report it to the game engineer with the seed and steps). Say which in the QA report.
 - **No screenshots in git.** Attach images to the test report with `info.attach` only; never use `toHaveScreenshot` and never commit images.
@@ -119,6 +120,9 @@ Your process for each asset:
 
 - **E2E never runs locally.** Write specs and type-check them with `npm run typecheck:e2e`; Playwright runs only in GitHub-hosted CI.
 - **No screenshots or previews in git, ever**, including in history.
+- **Keep specs current (owner rule, 2026-12-23):** later milestones are specified in detail so agents never have to guess, so those details must stay true.
+  - **At kickoff,** the Architect checks the milestone's roadmap row and `docs/design/` specs against the decision log ([docs/design/decisions.md](docs/design/decisions.md)) and the latest playtest results, and lists every conflict for the owner to resolve before work starts. Agents never resolve a conflict by guessing.
+  - **At the end of a milestone,** if a decision or playtest changed the plan, update the roadmap rows and design specs of every later milestone it affects, not just the current one, and record the change in the decision log.
 - **Determinism:** `src/sim` stays pure and seeded. GOLDEN in `world.test.ts` is re-pinned only in its own commit.
 - **Pushing (owner rule, 2026-12-22):** commit locally; **push to `origin` only when the owner says so.** Batch work, including CI fixes, into local commits until then.
 - **Commits:** stage specific paths, and add the `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.

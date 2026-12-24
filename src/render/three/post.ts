@@ -4,7 +4,7 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ART } from '../../config';
+import { ART, FIRE_FX } from '../../config';
 import type { TierCaps } from './frame';
 import { LUMA_GLSL, luminance, smoothstep } from './colorMath';
 import { GradePass } from './grade';
@@ -139,7 +139,24 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
   }
 }
 
-/** Heat shimmer: a gentle screen-space wobble in a band above the fire front (High only). */
+const SH = FIRE_FX;
+const glf = (v: number): string => v.toFixed(5);
+
+/**
+ * M96-2: shimmer weight 0..1 at screen UV (u, v) for a source pixel of linear luminance `luma`, given the band's
+ * x range [x0, x1] (UV, the front ± 4 m) and the flame-top height `top` (UV, y up). Mirrors ShimmerShader: 0 outside
+ * the x range, outside the thin band around the flame tops, and on anything darker than the flames (trees, terrain).
+ */
+export function shimmerWeight(u: number, v: number, luma: number, x0: number, x1: number, top: number): number {
+  const f = SH.SHIMMER_FEATHER;
+  const inX = smoothstep(x0, x0 + f, u) * (1 - smoothstep(x1 - f, x1, u));
+  const y0 = top + SH.SHIMMER_BAND[0];
+  const y1 = top + SH.SHIMMER_BAND[1];
+  const inY = smoothstep(y0, y0 + f, v) * (1 - smoothstep(y1 - f, y1, v));
+  return inX * inY * smoothstep(SH.SHIMMER_LUMA[0], SH.SHIMMER_LUMA[1], luma);
+}
+
+/** Heat shimmer: a faint wobble on the flame tongues only (High only; M96-2 band, luminance gate, ×3 frequency). */
 const ShimmerShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -159,11 +176,18 @@ uniform vec2 uBand;
 uniform float uTop;
 uniform float uStrength;
 varying vec2 vUv;
+${LUMA_GLSL}
 void main() {
-  float inX = smoothstep(uBand.x - 0.04, uBand.x, vUv.x) * (1.0 - smoothstep(uBand.y, uBand.y + 0.04, vUv.x));
-  float inY = smoothstep(uTop - 0.25, uTop, vUv.y) * (1.0 - smoothstep(uTop + 0.1, uTop + 0.35, vUv.y));
-  float k = inX * inY * uStrength;
-  vec2 off = vec2(sin(vUv.y * 90.0 - uTime * 9.0) + sin(vUv.y * 53.0 + vUv.x * 40.0 - uTime * 6.0), cos(vUv.x * 70.0 + uTime * 7.0)) * 0.0016 * k;
+  vec4 src = texture2D(tDiffuse, vUv);
+  float f = ${glf(SH.SHIMMER_FEATHER)};
+  float inX = smoothstep(uBand.x, uBand.x + f, vUv.x) * (1.0 - smoothstep(uBand.y - f, uBand.y, vUv.x));
+  float y0 = uTop + ${glf(SH.SHIMMER_BAND[0])};
+  float y1 = uTop + ${glf(SH.SHIMMER_BAND[1])};
+  float inY = smoothstep(y0, y0 + f, vUv.y) * (1.0 - smoothstep(y1 - f, y1, vUv.y));
+  float k = inX * inY * uStrength * smoothstep(${glf(SH.SHIMMER_LUMA[0])}, ${glf(SH.SHIMMER_LUMA[1])}, luma(src.rgb));
+  if (k <= 0.0) { gl_FragColor = src; return; }
+  float q = ${glf(SH.SHIMMER_FREQ)};
+  vec2 off = vec2(sin(vUv.y * 90.0 * q - uTime * 9.0) + sin(vUv.y * 53.0 * q + vUv.x * 40.0 * q - uTime * 6.0), cos(vUv.x * 70.0 * q + uTime * 7.0)) * ${glf(SH.SHIMMER_AMP)} * k;
   gl_FragColor = texture2D(tDiffuse, vUv + off);
 }
 `,

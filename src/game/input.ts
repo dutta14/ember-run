@@ -1,6 +1,15 @@
 import type { Input } from '../sim/types';
 
 export type InputMode = 'kbd' | 'touch';
+
+/**
+ * M96-13: the prompt and controls mode before any input. A coarse primary pointer starts on touch text;
+ * width never decides. After that, the first key or touch switches it (`InputController.setMode`).
+ */
+export function initialInputMode(mm?: (q: string) => { matches: boolean }): InputMode {
+  const query = mm ?? (typeof matchMedia === 'function' ? (q: string) => matchMedia(q) : null);
+  return query?.('(pointer: coarse)').matches ? 'touch' : 'kbd';
+}
 type Edge = 'jump' | 'dash' | 'ember';
 
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
@@ -43,7 +52,7 @@ export class InputController {
     dashPressed: false,
     emberPressed: false,
   };
-  mode: InputMode = 'kbd';
+  mode: InputMode = initialInputMode();
   onModeChange: ((m: InputMode) => void) | null = null;
 
   /** Switch the prompt/controls mode (e.g. any touch on the page, not just the stage). */

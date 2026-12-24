@@ -6,12 +6,13 @@ import { FIXED } from '../../shared/palette';
 import { LUMA_GLSL, smoothstep } from '../colorMath';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, NOISE_GLSL, type FogUniforms } from '../materials';
+import { farFogCut } from '../treeMaterial';
 import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, floorOffset, glf, GRID_COLS, meander, TRAMPLE_TINT, trampleK, type StreamSpan } from './shared';
 import { bankWeight, easeBank } from './water';
 
 /** Ground grid rows (z, m): back floor −70…−3, gameplay strip −3…+3, front apron +3…+24 (W fix3 P1-3: +4 m so no pale clear-colour sliver shows at the frame bottom;
  * denser apron rows so the jittered burn edge bends every ≤4 m instead of running straight for 12 m). */
-export const ROWS_Z = [-70, -52, -38, -27, -19, -13, -8.5, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9.5, 12, 16, 20, 24] as const;
+export const ROWS_Z: readonly number[] = [-70, -52, -38, -27, -19, -13, -8.5, -5, -3, -1.5, 0, 1.5, 3, 5, 7, 9.5, 12, 16, 20, 24, ...ART.GROUND_APRON_Z];
 const NR = ROWS_Z.length;
 
 const B = ART.EMBER_BED;
@@ -19,6 +20,10 @@ const E = ART.EDGE;
 // M4.5 W8: neutral ash (ART.ASH), not the warm M3 greys that graded pink under the fire LUT.
 const C_ASH_TOP = new Color(ART.ASH.base);
 const C_ASH_FLOOR = new Color(ART.ASH.floor);
+const A = ART.ASH;
+// M96-1: ember warmth on ash near still-burning cells (colour mix and a steady emissive).
+const C_ASH_EMBER = new Color(A.ember);
+const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
 const C_SCORCH = new Color(0x4a2c1c);
 // M4.5 W1: stream beds are wet mud; the bank above the wet band is dry dirt (ground litter), never near-black.
 const C_BANK = new Color(ART.WATER.mud);
@@ -58,6 +63,9 @@ uniform vec3 uGdSoil;
 uniform vec3 uGdMud;
 uniform vec3 uGdAshChar;
 uniform vec3 uGdAshFleck;
+uniform vec3 uGdAshDark;
+uniform vec3 uGdAshPatch;
+uniform vec3 uGdAerial;
 uniform vec2 uGdMottle;
 uniform vec2 uGdMudK;
 uniform vec3 uGdLane;
@@ -102,9 +110,11 @@ float gdPatch = 0.0;
     // M4.5 W8 ash: neutral mottling at 0.6 m and 0.15 m, charcoal stem specks, white-ash flecks.
     float m1 = erFbm(gp / uGdMottle.y + 3.1);
     float m2 = erNoise(gp / uGdMottle.x + 11.7);
-    vec3 a = diffuseColor.rgb * (0.8 + 0.3 * m1) * (0.9 + 0.16 * m2);
+    // M96-1: the mottle runs between ART.ASH.dark and the vertex ash (charcoal), sparse soft mid-grey patches, few dim flecks.
+    vec3 a = mix(uGdAshDark, diffuseColor.rgb, smoothstep(0.72, 1.08, (0.8 + 0.3 * m1) * (0.9 + 0.16 * m2)));
+    a = mix(a, uGdAshPatch, smoothstep(${glf(A.patchLo)}, ${glf(A.patchHi)}, erNoise(gp * ${glf(A.patchFreq)} + 17.0)) * ${glf(A.patchK)});
     a = mix(a, uGdAshChar, smoothstep(0.8, 0.9, erNoise(gp * 11.0 + 5.3)) * 0.8);
-    a = mix(a, uGdAshFleck, smoothstep(0.82, 0.93, erNoise(gp * 8.0 + 41.0)) * 0.55);
+    a = mix(a, uGdAshFleck, smoothstep(${glf(A.fleckLo)}, ${glf(A.fleckHi)}, erNoise(gp * 8.0 + 41.0)) * ${glf(A.fleckK)});
     float aL = luma(a);
     a = mix(vec3(aL), a, 0.4);
     diffuseColor.rgb = mix(diffuseColor.rgb, a, kAsh);
@@ -122,6 +132,13 @@ float gdPatch = 0.0;
   if (gdEdge > 0.01) diffuseColor.rgb *= 1.0 - ${glf(E.charK)} * gdEdge * smoothstep(${glf(E.charLo)}, ${glf(E.charHi)}, erFbm(gp * vec2(0.8, 0.55) + 23.0));
   // ── M4.5 W fix: actor-lane contact zone, a darker stage under the light actors in fire (ART.LANE) ──
   diffuseColor.rgb *= 1.0 - uGdLane.x * (1.0 - smoothstep(uGdLane.y, uGdLane.y + uGdLane.z, abs(gp.y)));
+}
+{
+  // M96-6: the far floor steps toward the dark aerial tint with the impostor rows' depth curve (never a pale band).
+  float dV = length(vViewPosition);
+  // Back floor only (world depth behind the strip), so the actor lane never takes the tint at any zoom.
+  float far = (0.45 * smoothstep(30.0, 42.0, dV) + 0.55 * smoothstep(50.0, 62.0, dV)) * smoothstep(3.0, 8.0, vErDepth);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGdAerial * 0.42, far * ${glf(ART.IMPOSTOR.aerialK)});
 }
 `;
 /** Burning ground glows in irregular, flickering patches, not a solid band. */
@@ -153,6 +170,20 @@ export function edgeJitter(z: number): number {
 /** Fire warms the grass this many columns either side of a burning column. */
 const WARM_R = 7;
 
+const C_HZ_CALM = new Color(ART.SKY.horizon[0]);
+const C_HZ_FIRE = new Color(ART.SKY_FIRE.horizon);
+/** M96-6: the far floor's aerial tint at fire grade `n` (linear out): the sky horizon stop (calm → fire) × FLOOR_FAR.aerialK in sRGB (calm → #918977). */
+export function floorAerial(n: number, out: Color): Color {
+  return out.copy(C_HZ_CALM).lerp(C_HZ_FIRE, Math.min(1, Math.max(0, n))).convertLinearToSRGB().multiplyScalar(ART.FLOOR_FAR.aerialK).convertSRGBToLinear();
+}
+
+/** M96-1 ember warmth weight on ash at `d` m (columns) from the nearest still-burning cell: 1 at ≤ warmNear, 0 by warmFar. */
+export function ashWarmth(d: number): number {
+  return 1 - smoothstep(A.warmNear, A.warmFar, d);
+}
+/** Columns searched either side for a burning cell (≥ warmFar). */
+const ASH_WARM_R = Math.ceil(A.warmFar) + 1;
+
 /** The ground: one dynamic grid, vertex-coloured (grass, ash, ember bed, bank), with a per-fragment detail patch. */
 export class GroundView {
   readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
@@ -163,6 +194,9 @@ export class GroundView {
   private readonly gWet: Float32Array;
   /** Per-column fire warmth (0..1) on the ground near burning columns. */
   private readonly warm = new Float32Array(GRID_COLS + 1);
+  /** M96-1: nearest burning ground column at or left / right of each column (from c0 − ASH_WARM_R); ∓1e9 = none. */
+  private readonly burnL = new Float64Array(GRID_COLS + 2 * ASH_WARM_R + 2);
+  private readonly burnR = new Float64Array(GRID_COLS + 2 * ASH_WARM_R + 2);
   /** W fix3: per-vertex surface weights (grass, ash, burn, bank) accumulated over the edge-feather taps. */
   private readonly surfW = new Float32Array(4);
   /** Streams near the view this frame (bank easing and the wet band). */
@@ -177,6 +211,9 @@ export class GroundView {
     uGdMud: { value: new Color(ART.WATER.mud) },
     uGdAshChar: { value: new Color(ART.ASH.char) },
     uGdAshFleck: { value: new Color(ART.ASH.fleck) },
+    uGdAshDark: { value: new Color(A.dark) },
+    uGdAshPatch: { value: new Color(A.patch) },
+    uGdAerial: { value: floorAerial(0, new Color()) },
     uGdMottle: { value: new Vector2(ART.ASH.mottle[0], ART.ASH.mottle[1]) },
     uGdMudK: { value: new Vector2(ART.WATER.mudM, ART.WATER.mudDark) },
     uGdLane: { value: new Vector3(0, ART.LANE.half, ART.LANE.feather) },
@@ -234,7 +271,7 @@ export class GroundView {
         GROUND_DETAIL_DECL +
         (shader.fragmentShader.includes('float erFbm') ? '' : NOISE_GLSL) +
         (shader.fragmentShader.includes('float luma(') ? '' : LUMA_GLSL) +
-        shader.fragmentShader.replace('#include <color_fragment>', GROUND_DETAIL_COLOR).replace('totalEmissiveRadiance += vEm.rgb;', GROUND_DETAIL_EMISSIVE);
+        farFogCut(shader.fragmentShader.replace('#include <color_fragment>', GROUND_DETAIL_COLOR).replace('totalEmissiveRadiance += vEm.rgb;', GROUND_DETAIL_EMISSIVE));
     };
     m.customProgramCacheKey = () => `${key()}-gd`;
     return m;
@@ -267,6 +304,22 @@ export class GroundView {
         }
       }
     }
+    // M96-1: nearest burning ground cell either side of each column (steady; distance → ash ember warmth).
+    const nbL = this.burnL;
+    const nbR = this.burnR;
+    const nb = nbL.length;
+    const cb = c0 - ASH_WARM_R;
+    let last = -1e9;
+    for (let k = 0; k < nb; k++) {
+      if (fire && fire.burningCount > 0 && fire.cellState(cb + k, LAYER.GROUND) === CELL_BURNING) last = cb + k;
+      nbL[k] = last;
+    }
+    last = 1e9;
+    for (let k = nb - 1; k >= 0; k--) {
+      if (fire && fire.burningCount > 0 && fire.cellState(cb + k, LAYER.GROUND) === CELL_BURNING) last = cb + k;
+      nbR[k] = last;
+    }
+    const nOff = 1 - f.n;
     // M4.5 W1: streams near the view, for the wet-bank height (aWet) of each ground vertex.
     const st = this.streams;
     st.length = 0;
@@ -336,17 +389,27 @@ export class GroundView {
               const hs = patchNoise(x / 2.7 + 0.13 * z, 431);
               // A charred rim where the ash meets live grass, so the strip's width reads at a glance.
               if (!back && fire && (this.liveEdge(fire, t, col - 1) || this.liveEdge(fire, t, col + 1))) c.lerp(C_CHAR, 0.8);
-              // Faint self-light: the ash stays pale in the dark (fire-near grade, reduced flash).
-              // Slightly cool, so it still reads as grey-white under the orange fire-near grade.
-              const sl = back ? 0.12 : 0.32;
+              // Faint self-light, slightly cool. M96-1: it fades with the fire grade (0 at n = 1, the ash goes dark in fire).
+              const sl = (back ? A.selfLight[1] : A.selfLight[0]) * nOff;
               er = c.r * sl * 0.9;
               eg = c.g * sl * 0.97;
               eb = c.b * sl * 1.1;
+              // M96-1 §2.3: steady ember warmth within warmFar m of a still-burning cell (distance to that cell's span).
+              const px = x - m + dx;
+              const kk = Math.min(nb - 1, Math.max(0, Math.floor(px) - cb));
+              const wd = ashWarmth(Math.max(0, Math.min(px - ((nbL[kk] ?? -1e9) + 1), (nbR[kk] ?? 1e9) - px)));
+              if (wd > 0) {
+                c.lerp(C_ASH_EMBER, A.warmMix * wd);
+                er += C_ASH_WARM.r * wd;
+                eg += C_ASH_WARM.g * wd;
+                eb += C_ASH_WARM.b * wd;
+              }
               const bt = fire ? (fire.burntAt[t.idx(col)] ?? -1) : -1;
               const age = bt >= 0 && fire ? fire.time - bt : 99;
               if (age < 6) {
                 // W fix2: flicker phase and hot/cool gating vary smoothly in world x/z (not per column/vertex).
-                const fl = 0.7 + 0.3 * Math.sin(time * 5 + x * 0.45 + z * 0.3);
+                // M96-1: steady at its mean under reduced flash.
+                const fl = f.flags.reducedFlash ? 0.7 : 0.7 + 0.3 * Math.sin(time * 5 + x * 0.45 + z * 0.3);
                 const k = (1 - age / 6) * (1 - age / 6) * 0.5 * fl * (0.35 + 0.65 * smoothstep(0.3, 0.6, hs));
                 er += C_SMOLDER.r * k;
                 eg += C_SMOLDER.g * k;
@@ -378,7 +441,7 @@ export class GroundView {
                 const kg = Math.min(1, Math.max(0, (0.38 - dry) / 0.2)) * calm * 0.3;
                 if (kg > 0) c.lerp(C_PATCH, kg);
               }
-              if (back) c.lerp(body, 0.25 + 0.4 * depthK);
+              if (back) c.lerp(body, ART.FLOOR_FAR.bodyLerp[0] + ART.FLOOR_FAR.bodyLerp[1] * depthK);
               else if (z > 3) c.lerp(body, 0.25);
               // W fix2: the per-vertex soil hash and ±3% HSL jitter are gone (long z spikes = fanning stripes);
               // the fragment shader's blade-scale value noise and soil pockets replace them in world space.
@@ -440,6 +503,7 @@ export class GroundView {
     gu.uGdLitter.value.setHex(ART.GROUND.litter[0]).lerp(this.c.setHex(ART.GROUND.litter[1]), f.n);
     gu.uGdSoil.value.setHex(ART.GROUND.soil[0]).lerp(this.c.setHex(ART.GROUND.soil[1]), f.n);
     gu.uGdLane.value.x = f.title ? 0 : ART.LANE.k * f.n;
+    floorAerial(f.n, gu.uGdAerial.value);
     const g = this.mesh.geometry;
     (g.getAttribute('position') as BufferAttribute).needsUpdate = true;
     (g.getAttribute('color') as BufferAttribute).needsUpdate = true;

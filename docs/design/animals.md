@@ -11,7 +11,7 @@
 | Rabbit | Fast but fragile | M1 (built) |
 | Owlet | You carry it, so you move slower. Two at most. | Later |
 | Deer | Can't make big jumps, but tramples brush into a small firebreak | Later |
-| Hedgehog | Slow but tough; rolls through small flames | M6 (unlock) |
+| Hedgehog | Slow but tough; rolls through small flames | M25 (appears after level 2; see [systems.md §3.7.1](systems.md#371-levels-goals-and-unlocks-m25m26)) |
 
 **Proposed details (owner reviewed, 2026-12-20; the M4 PM and designer finalise them).** M4's goal is that each animal changes *how* you play.
 - **Owlet: precious cargo.**
@@ -24,7 +24,7 @@
   - **Trampling:** flattens brush along the route (clears the shrub layer in a narrow strip), so fire crawls slower there. Weaker than an ember backburn, but free.
   - **Score:** sturdier than rabbits (tolerates more heat), about 2×.
   - **Strategy:** lead deer along a route that makes your firebreak for you.
-- **Hedgehog: can't keep up, but can't burn.** *Scheduled for M6 as an unlock (owner, 2026-12-20).*
+- **Hedgehog: can't keep up, but can't burn.** *Scheduled for M25 as an unlock (owner, 2026-12-20; milestone sequencing updated 2026-12-22).*
   - **Speed:** slower than the fox, so the follower line stretches.
   - **Toughness:** curls and rolls through ground and shrub flames unharmed for a few seconds; crown fire or long exposure still scatters it.
   - **Score:** about 1.5×, but it's rarely lost.

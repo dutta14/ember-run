@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera } from 'three';
-import { FG_BAND, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkScreenScale } from './fgTrunk';
+import { FG_BAND, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkOpacity, fgTrunkScreenScale } from './fgTrunk';
 
 describe('foreground trunk screen clearance (M3.5 owner bug: black slab mid-screen)', () => {
   const farFox = -0.95;
@@ -104,5 +104,27 @@ describe('foreground trunk screen clearance (M3.5 owner bug: black slab mid-scre
     cam.updateMatrixWorld();
     const z2 = fgGroundedZ(cam, 112, 5, ground) as number;
     expect(Math.abs(z2 - zz)).toBeLessThan(0.2);
+  });
+});
+
+describe('foreground trunk fade (M96-9: no thin dark line)', () => {
+  it('culls a trunk squeezed below a third of its width', () => {
+    expect(fgTrunkAlpha(0.34, 200)).toBe(0);
+  });
+
+  it('is already translucent while half thinned and opaque from 0.65', () => {
+    expect(fgTrunkOpacity(0.5)).toBeGreaterThan(0);
+    expect(fgTrunkOpacity(0.5)).toBeLessThan(1);
+    expect(fgTrunkOpacity(0.7)).toBe(1);
+  });
+
+  it('never draws a trunk narrower than 8 css px', () => {
+    expect(fgTrunkAlpha(1, 7.9)).toBe(0);
+  });
+
+  it('fades a narrow trunk in with its on-screen width so the cull never pops', () => {
+    expect(fgTrunkAlpha(1, 10)).toBeGreaterThan(0);
+    expect(fgTrunkAlpha(1, 10)).toBeLessThan(fgTrunkAlpha(1, 14));
+    expect(fgTrunkAlpha(1, 40)).toBe(1);
   });
 });

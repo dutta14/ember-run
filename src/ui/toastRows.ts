@@ -1,3 +1,4 @@
+import { UI } from '../config';
 import type { IconName } from './icons';
 import type { HintItem, ToastItem, ToastKind } from './store';
 
@@ -7,7 +8,7 @@ export type StackItem =
   | { readonly key: string; readonly role: 'toast'; readonly type: string; readonly kind: ToastKind; readonly icon: IconName; readonly text: string };
 
 /** Exit fade (ms); the entry is `--dur-short` in hud.css. */
-export const TOAST_EXIT_MS = 160;
+export const TOAST_EXIT_MS = UI.TOAST_EXIT_MS;
 
 /**
  * The stack, top to bottom: the hint first (it is the top item), then the newest toasts, never more

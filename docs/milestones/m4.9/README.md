@@ -54,7 +54,7 @@
 6. The deer's feet slide again above about 14 m/s; the 2D fallback plume doesn't bend; the crown afterglow (10 s) wasn't verified on screen.
 7. Two back-to-back toasts when an ember expires right next to the fire (decision E-8).
 
-**Deferred to M5:** sub-cell ignition, per-biome fuel tables, under-canopy wind, rain and moisture, drifts igniting fuel. The stretch items (radiant reach per layer, wind-driven spotting distance) go to early M5.
+**Deferred to the world expansion:** sub-cell ignition, per-biome fuel tables, under-canopy wind, rain and moisture, drifts igniting fuel. The stretch items (radiant reach per layer, wind-driven spotting distance) go to the start of the world expansion.
 
 ## Files
 

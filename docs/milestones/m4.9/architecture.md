@@ -2,7 +2,7 @@
 
 **Owner request:** "a pass/audit on the physics of the game to make it more real-life", plus automatic ember pickup (shipped as `5dfc780`, see `decisions.md` E-1…E-8).
 
-**Input:** `physics-audit.md`. The scope is the audit's §10 "Do now", items 1–8. Both stretch items (radiant reach per layer, and wind-driven spot distance with turbulence) are deferred to early M5 along with the §10 defer list. The owner wasn't available to choose a scope, so this follows the audit's recommendation.
+**Input:** `physics-audit.md`. The scope is the audit's §10 "Do now", items 1–8. Both stretch items (radiant reach per layer, and wind-driven spot distance with turbulence) are deferred to the start of the world expansion along with the §10 defer list. The owner wasn't available to choose a scope, so this follows the audit's recommendation.
 
 **Principle:** keep the chase pace and fix the *shape*. Players read realism from relationships: downwind ≫ upwind > 0, uphill runs and downhill crawls, calm is lazy and gusts surge, water slows you, crowns need ladder fuel.
 
@@ -35,4 +35,4 @@
 
 ## Out of scope
 
-Sub-cell ignition, per-biome fuel tables, under-canopy wind reduction, rain and moisture dynamics, drifts igniting fuel, and distance-based follower spacing. All of these go to M5.
+Sub-cell ignition, per-biome fuel tables, under-canopy wind reduction, rain and moisture dynamics, drifts igniting fuel, and distance-based follower spacing. All of these go to the world expansion.

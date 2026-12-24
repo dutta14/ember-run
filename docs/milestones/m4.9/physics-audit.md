@@ -242,7 +242,7 @@ with `FIRE_BEHAVIOUR.WIND` = `{ W0: 0.3, P: 1.1, MIN: 0.12, CAP: 1.9, BASE: 2.5 
 - **Recommendations:**
   - **[Pres, S]:** add render afterglow, i.e. embers glowing on burnt trunks and shrub stubs for 15–40 s, and a smouldering crown silhouette for 10 s after `CELL_BURNT`. This is where most of the "residence" realism lives visually, at zero sim risk. Drive it from the existing `burntAt` time (or add a render-side timestamp map).
   - **[Sim, S]:** shrub BURN_RATE 0.2 → **0.12** and canopy 0.16 → **0.08**. Shrub then burns about 4 s and crown about 10 s, which lengthens the exposure tail behind the head fire. **Risk:** following too close behind the front hurts longer, and refuge exposure near forest edges rises. Validate the refuge tests and the `meadow` refuge timings (it ignites on burnt ground; see §6).
-  - **M5 (defer):** per-fuel ROS tables (grass fastest in wind, forest litter slow under canopy with crown surges) belong with biomes.
+  - **M17 (defer):** per-fuel ROS tables (grass fastest in wind, forest litter slow under canopy with crown surges) belong with biomes.
 
 ### 3.6 Crown fire transition [Sim], top-10 #8
 
@@ -289,7 +289,7 @@ with `FIRE_BEHAVIOUR.WIND` = `{ W0: 0.3, P: 1.1, MIN: 0.12, CAP: 1.9, BASE: 2.5 
 
 - A newly ignited cell only emits from the *next* step, and ignition is binary per step. The head therefore advances an integer number of cells every N steps, so **ROS ∈ {60/N}**: 6.67, 7.5, 8.57, 10, 12, 15, 20.
 - Gust ramps (`weather.ts:44-47` RAMP 1.5 s) therefore produce visible stair-steps in the flame line.
-- **Recommendation:** store a fractional "ignition progress" per cell (heat / threshold, carried over). When a cell crosses the threshold mid-step, start its burn with `burnAge = overshoot/rate·dt`, and emit proportionally in the ignition step. Alternatively, compute ROS from `fireBehaviour` and advance a continuous `front` position (`x += ROS·dt`) that ignites cells as it passes, which is the cleanest option and the M5 direction.
+- **Recommendation:** store a fractional "ignition progress" per cell (heat / threshold, carried over). When a cell crosses the threshold mid-step, start its burn with `burnAge = overshoot/rate·dt`, and emit proportionally in the ignition step. Alternatively, compute ROS from `fireBehaviour` and advance a continuous `front` position (`x += ROS·dt`) that ignites cells as it passes, which is the cleanest option and the direction for the world expansion.
 - **Risk:** medium. It touches the core loop, and every golden changes. It is deterministic either way.
 - **Test:** a calibration test asserting a smooth ROS(w) (no step larger than 0.6 m/s between w and w + 0.25).
 
@@ -350,7 +350,7 @@ with `FIRE_BEHAVIOUR.WIND` = `{ W0: 0.3, P: 1.1, MIN: 0.12, CAP: 1.9, BASE: 2.5 
 | Drift fall | `DRIFT_FALL` 0.8 m/s straight down from `START_HEIGHT` 4.5 m (`embers.ts:151-164`) | Firebrand terminal velocity is about 1–6 m/s (bark flakes about 1–3 m/s), and brands travel *with the wind* | Fall 0.8 → **1.5 m/s** (about 3 s from 4.5 m) and add sim-side horizontal drift `vx = 0.6·wind` m/s. At base wind the ember lands about 4.5 m downwind of its spawn point. Adjust the spawn distance (`25–45 m` ahead) so landing positions stay the same as today. | Sim, S |
 | Drift visual sway | Render ±0.3 m (`actorsFx.ts:88-103`) | Flutter plus a downwind arc | Lean the sway along the wind and add a slight tumble rotation and a flicker brightening with airspeed. | Pres, S |
 | Smoulder | `SMOLDER` 9 s on the ground | Ground brands smoulder 10–60 s | Keep 9 s for gameplay. Render a dimming curve (bright → dull red → grey). | Pres, S |
-| Drift ignition | Drift embers **never ignite** fuel | A grounded brand in dry grass ignites with probability ∝ dryness | **Defer to M5** (rain and moisture). Uncollected embers starting new fires ahead of the fox is a big design change. | Sim, defer |
+| Drift ignition | Drift embers **never ignite** fuel | A grounded brand in dry grass ignites with probability ∝ dryness | **Defer to the world expansion** (rain and moisture). Uncollected embers starting new fires ahead of the fox is a big design change. | Sim, defer |
 | Water | A carried ember goes out in water (`embers.ts:136-138`) | ✅ Correct | Keep. | — |
 
 ---
@@ -512,11 +512,11 @@ Code: `render/shared/view3d.ts:145-157` (gait), `render/three/actors.ts:290-366`
 | 7 | Small movement tweaks: BRAKE 12, MAX_SPEED 14, JUMP_HOLD_MAX 0.2, owlet load 0.07 | Sim | S |
 | 8 | Presentation pack (#9): plume bend, sprint stride and gallop suspension, rabbit cadence, impact squash, ember wind drift, afterglow | Pres | M |
 
-**Stretch (M4.9 if time allows, else early M5):**
+**Stretch (M4.9 if time allows, else early in the world expansion):**
 - Radiant reach per layer (#6) with refuge retune. It is high value but couples to the refuge balance.
 - Spot distance with wind and ignition roll (#10), plus continuous turbulence.
 
-**Defer to M5 (biomes, weather and rain):**
+**Defer to the world expansion (biomes, weather and rain):**
 - Sub-cell or continuous-front ignition (#7). This is a core-loop rewrite best done with the biome fuel tables. A Rothermel-lite ROS per fuel model (grass, heath, conifer litter, broadleaf) is the natural home.
 - Per-biome fuel ROS and burnout tables (§3.5): shrub and crown residence in the sim.
 - Under-canopy wind reduction (WAF 0.1–0.4) with crown-fire surges.

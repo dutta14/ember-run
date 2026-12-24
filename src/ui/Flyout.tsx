@@ -1,5 +1,6 @@
-import { createEffect, onCleanup, type JSX } from 'solid-js';
+import { createEffect, onCleanup, Show, type JSX } from 'solid-js';
 import { Icon } from './icons';
+import { ScrollCue } from './ScrollCue';
 
 export interface FlyoutProps {
   id: string;
@@ -112,6 +113,9 @@ export function Flyout(props: FlyoutProps): JSX.Element {
         <Icon name="close" size={20} />
       </button>
       {props.children}
+      <Show when={props.sheet}>
+        <ScrollCue />
+      </Show>
     </section>
   );
 }
