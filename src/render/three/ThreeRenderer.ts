@@ -705,7 +705,7 @@ export class ThreeRenderer implements GameRenderer {
     this.updateForestUniforms();
     this.syncFlameFx(rm);
     this.forest.begin();
-    this.backdrop.update(f, rig.camera);
+    this.backdrop.update(f, rig.camera, this.w);
     this.terrain.update(f);
     // ── M3.7 B: world detail ──
     this.props.update(f);
@@ -752,7 +752,7 @@ export class ThreeRenderer implements GameRenderer {
       const gy = terrain.heightAt(frontX - 1);
       this.project(frontX - FIRE_FX.SHIMMER_BEHIND, gy, 0);
       const x0 = this.v.x / this.w;
-      this.project(frontX + FIRE_FX.SHIMMER_AHEAD, gy + 6, 0);
+      this.project(frontX + FIRE_FX.SHIMMER_AHEAD, gy + FIRE_FX.SHIMMER_TOP_M, 0);
       const x1 = this.v.x / this.w;
       const top = 1 - this.v.y / this.h;
       this.post.setShimmer(this.clock, x0, x1, top, 0.4 + 0.6 * Math.min(1, fire.burningCount / 40));
@@ -940,6 +940,7 @@ export class ThreeRenderer implements GameRenderer {
     c.shrub.setHex(a.shrub);
     c.grass.setHex(a.grass);
     c.groundBody.setHex(a.groundBody);
+    this.gl.setClearColor(c.groundBody, 1); // M96-8: any uncovered frame bottom is ground, not teal.
     c.water.setHex(a.water);
   }
 

@@ -22,6 +22,7 @@
   --c-glass-edge: rgba(255, 255, 255, 0.06); /* 1 px inner highlight */
   --blur-glass: blur(10px) saturate(1.2);
   --c-panel: rgba(13, 22, 28, 0.90);         /* dialog panels */
+  --c-panel-opaque: rgba(13, 22, 28, 0.97);  /* M96-11: pause/Settings panels and phone sheets, so nothing reads through */
   --c-scrim: rgba(8, 12, 15, 0.55);          /* pause scrim */
   --c-scrim-warm: rgba(20, 8, 6, 0.60);      /* run-over scrim */
   --c-line: rgba(245, 239, 228, 0.18);       /* dividers, meter outlines */

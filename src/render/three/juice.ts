@@ -192,9 +192,10 @@ export class JuiceView {
 
   /** Refuge banked: a wide cool ring on the water and motes rising out of it. */
   bankedBurst(x: number, y: number, w: number): void {
-    const a = this.reducedFlash ? 0.45 : 0.85;
-    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.1, w * 0.5, w * 1.6, C_COOL, a, 0, 1, 0.08);
-    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.4, w * 0.3, w * 1.1, C_MOTE, a * 0.6, 0, 1, 0.05);
+    const B = ART.BANK_BURST;
+    const a = this.reducedFlash ? B.aReduced : B.a;
+    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.1, w * 0.5, w * 1.6, C_COOL, a, 0, 1, B.width);
+    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.4, w * 0.3, w * 1.1, C_MOTE, a * B.moteK, 0, 1, B.width * 0.6);
     const n = this.reducedMotion ? 5 : 14;
     for (let k = 0; k < n; k++) {
       this.emit(GLOW, x + (this.rand() - 0.5) * w, y + 0.2, (this.rand() - 0.5) * 1.5, (this.rand() - 0.5) * 0.6, 1.2 + 1.6 * this.rand(), 1.4 + 0.8 * this.rand(), 0.12, 0.06, C_MOTE, 0.8, 0.2, 1, 1.3);

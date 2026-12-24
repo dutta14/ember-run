@@ -9,6 +9,7 @@ import { floorOffset, glf, meander, type HeightSource, type StreamSpan } from '.
 // ── M4.5 W1 streams: depth-coloured water, Fresnel sky + fire reflection, flow normals, foam ──
 const W = ART.WATER;
 const G = W.glint;
+const FO = ART.WATER_FOAM;
 
 /** W1 water colour weight by distance from the waterline (m): 0 = shallow at the bank … 1 = deep (mirrors WATER_FRAG). */
 export function waterDepthK(distM: number, deepM: number = ART.WATER.deepM): number {
@@ -137,25 +138,38 @@ void main() {
   refl = mix(refl, uReflCalm, uCalm * 0.6);
   // W fix2: in fire the red sky is reflected desaturated, so the teal body holds; only the fire streak reads warm.
   refl = mix(vec3(luma(refl)), refl, ${glf(W.fireSkySat)} + ${glf(1 - W.fireSkySat)} * uCalm);
-  vec3 c = mix(body, refl, clamp(fres * 1.25, 0.0, uFresMax));
+  // M96-7: far water on the back slope is seen at grazing angles; damp its sky mirror so it never outshines the slope.
+  float backK = smoothstep(${glf(FO.backZ[0])}, ${glf(FO.backZ[1])}, -vW.z);
+  vec3 c = mix(body, refl, clamp(fres * 1.25 * mix(1.0, ${glf(FO.backFres)}, backK), 0.0, uFresMax));
   // Fire light on the water: an additive, ripple-broken streak (reads even at low Fresnel; added after fog).
   vec3 fireRefl = min(uReflFire * fk * fstreak * (0.4 + 1.2 * fres), vec3(uFireMax)) * ${glf(G.fireK)};
   // Sun/fire glints on the ripple crests.
   float glint = smoothstep(0.8, 0.95, erNoise(vec2(p.x * 3.1 + sl.x * 5.0, p.y * 0.8 - uTime * uFlow.y * 2.0)));
-  c += mix(uFoam, uReflFire, clamp(fk * 2.5, 0.0, 1.0)) * glint * (0.12 + 0.3 * fres);
+  // M96-7: glints are lit like the foam and halve by n = 1.
+  c += mix(uFoam * uLight, uReflFire, clamp(fk * 2.5, 0.0, 1.0)) * glint * (0.12 + 0.3 * fres) * mix(${glf(FO.glintFire)}, 1.0, uCalm) * mix(1.0, ${glf(FO.backDim)}, backK);
   // Foam: a broken line where the water laps the bank, plus a few drifting flecks.
   float fn = erNoise(vec2(p.x * 7.0, (p.y - uTime * uFlow.x) * 2.2));
   float foamEdge = (1.0 - smoothstep(0.02, 0.2, vBank + (fn - 0.5) * 0.14)) * smoothstep(0.35, 0.6, fn);
   float flecks = smoothstep(0.7, 0.85, erFbm(vec2(p.x * 2.6 + 3.0, (p.y - uTime * uFlow.x) * 0.5))) * smoothstep(0.3, 0.8, vBank);
-  c = mix(c, uFoam * (0.75 + 0.25 * fres), clamp(foamEdge * 0.75 + flecks * 0.35, 0.0, 1.0));
+  // M96-7: foam is lit and warm-tinted in fire, thinner in fire, and fades where it would be big on screen (near the
+  // camera), at grazing angles (back slopes) and, for the flecks, with distance; never white paper.
+  vec3 foamC = mix(uFoam * uLight, uReflFire * ${glf(FO.fireTint)}, 1.0 - uCalm);
+  float fpx = 0.38 / max(fwidth(p.x), 1e-4);
+  float fvis = (1.0 - smoothstep(${glf(FO.sizePx[0])}, ${glf(FO.sizePx[1])}, fpx)) * smoothstep(${glf(FO.graze[0])}, ${glf(FO.graze[1])}, viewDir.y);
+  float fdist = 1.0 - smoothstep(${glf(FO.dist[0])}, ${glf(FO.dist[1])}, length(cameraPosition - vW));
+  float foamA = foamEdge * mix(${glf(FO.edgeA[0])}, ${glf(FO.edgeA[1])}, uCalm) + flecks * ${glf(FO.fleckA)} * mix(0.8, 1.0, uCalm) * fdist * (1.0 - backK);
+  c = mix(c, foamC * (0.75 + 0.25 * fres), clamp(foamA * fvis, 0.0, 1.0));
   // Soft edge: the last few cm over the bank show the wet mud through (no alpha, so it never mis-sorts with flames).
   c = mix(uMud * 1.2 + refl * fres * 0.4, c, smoothstep(-0.02, 0.25, vBank));
   // Failed refuge (M3 read): the stream goes dull, desaturated and darker, but stays water-coloured.
   c = mix(c, vec3(luma(c)), uFail.x * vFail) * (1.0 - uFail.y * vFail);
   // W fix2: the unlit body only half-follows the smoke dimming, so the teal depth colour still reads in fire.
   c *= mix(uLight, 1.0, ${glf(W.lightFollow)});
+  // M96-7: the unlit body on the back slope is dimmed to the slope's value (it read as a pale ribbon above the ground).
+  c *= mix(1.0, ${glf(FO.backDim)}, backK);
   float f = min(uFogMax, 1.0 - exp(-uFogK * vDepth));
-  c = mix(c, uFogColor, f);
+  // M96-7: like the far floor (M96-6), back-slope water takes a darker aerial so fog can't lift it above the slope.
+  c = mix(c, uFogColor * mix(1.0, ${glf(FO.backFog)}, backK), f);
   c += fireRefl * (1.0 - 0.5 * vFail) * (1.0 - 0.5 * f);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>

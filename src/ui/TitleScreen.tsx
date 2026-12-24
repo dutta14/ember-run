@@ -9,6 +9,7 @@ import { SettingsView, type SoundActionName } from './Settings';
 import { useDialogKeys } from './dialog';
 import { EmberLogo } from './EmberLogo';
 import { Flyout } from './Flyout';
+import { ScrollCue } from './ScrollCue';
 
 export interface TitleScreenProps {
   state: AppState;
@@ -76,22 +77,31 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
     if (returnFocus) triggers[id]?.focus();
   };
 
-  const toggle = (id: FlyoutId): void => {
+  /**
+   * The sheet hides its trigger, so focus moves to the sheet heading (design spec §4.2). M96-13: the ring
+   * shows only for a keyboard open; a pointer open or first launch focuses it quietly.
+   */
+  const focusHeading = (id: FlyoutId, keyboard: boolean): void => {
+    const h = panels[id]?.querySelector<HTMLElement>('h2');
+    if (!h) return;
+    h.tabIndex = -1;
+    if (keyboard) delete h.dataset.quiet;
+    else {
+      h.dataset.quiet = '';
+      h.addEventListener('blur', () => delete h.dataset.quiet, { once: true });
+    }
+    const opts: FocusOptions & { focusVisible?: boolean } = { preventScroll: true, focusVisible: keyboard };
+    h.focus(opts);
+  };
+
+  const toggle = (id: FlyoutId, keyboard: boolean): void => {
     if (pending()) return;
     if (open() === id) {
       setOpen(null);
       return;
     }
     setOpen(id);
-    // The sheet hides its trigger, so focus moves to the sheet heading (design spec §4.2).
-    if (sheet()) {
-      queueMicrotask(() => {
-        const h = panels[id]?.querySelector<HTMLElement>('h2');
-        if (!h) return;
-        h.tabIndex = -1;
-        h.focus({ preventScroll: true });
-      });
-    }
+    if (sheet()) queueMicrotask(() => focusHeading(id, keyboard));
   };
 
   const start = (): void => {
@@ -122,7 +132,9 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
 
   onMount(() => {
     // The title prompt is hidden while How to play is open (U6), so a first visit focuses the panel's own play button.
-    queueMicrotask(() => (open() === 'howto' ? panelPlay : prompt)?.focus({ preventScroll: true }));
+    // M96-13: no ring on first launch; the next key press shows it (focus-visible heuristics).
+    const quiet: FocusOptions & { focusVisible?: boolean } = { preventScroll: true, focusVisible: false };
+    queueMicrotask(() => (open() === 'howto' ? panelPlay : prompt)?.focus(quiet));
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || modalOpen()) return;
@@ -189,13 +201,20 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
     'aria-expanded': open() === id,
     'aria-controls': `title-${id}`,
     'aria-disabled': pending() ? ('true' as const) : undefined,
-    onClick: () => toggle(id),
+    // A keyboard-activated click has no pointer detail.
+    onClick: (e: MouseEvent) => toggle(id, e.detail === 0),
   });
 
   const controls = (): string => (touch() ? t('title.controls.touch') : t('title.controls.kbd'));
 
   return (
-    <main ref={root} class="title" aria-labelledby="title-name" data-flyout={open() ?? undefined}>
+    <main
+      ref={root}
+      class="title"
+      aria-labelledby="title-name"
+      data-flyout={open() ?? undefined}
+      data-settings={props.state.titleSettingsOpen ? 'open' : undefined}
+    >
       <div class="title-scrim" aria-hidden="true" />
       <div ref={col} class="title-col" inert={props.state.titleSettingsOpen}>
         <span class="title-motes" aria-hidden="true">
@@ -366,6 +385,7 @@ function TitleSettingsDialog(props: {
           sound={{ state: props.state, actions: props.actions }}
           onBack={() => props.onClose()}
         />
+        <ScrollCue />
       </div>
     </div>
   );

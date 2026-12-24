@@ -154,7 +154,7 @@ export class CameraRig {
     this.actorScale = base * (1 + 0.25 * wide);
   }
 
-  /** Title composition: fixed dolly, ground at 0.74, fox at 0.62 of the width, slow sway. */
+  /** Title composition: fixed dolly, ground at RENDER3D.TITLE_GROUND_LINE (M96-13 actor lane), fox at 0.62 of the width, slow sway. */
   title(terrain: Terrain, foxX: number, dt: number, reducedMotion: boolean): void {
     this.time += reducedMotion ? 0 : dt;
     const D = RENDER3D.TITLE_DIST;
@@ -166,7 +166,8 @@ export class CameraRig {
     this.camX = foxX;
     this.camY = groundTrend(terrain, foxX);
     this.tx = foxX + (0.5 - foxFrac) * W + drift;
-    this.ty = this.camY + (RENDER3D.TITLE_GROUND_LINE - 0.5) * H;
+    const ground = this.h <= RENDER3D.TITLE_SHORT_MAX_H ? RENDER3D.TITLE_GROUND_LINE_SHORT : RENDER3D.TITLE_GROUND_LINE;
+    this.ty = this.camY + (ground - 0.5) * H;
     this.left = this.tx - W / 2;
     this.right = this.tx + W / 2;
     this.pitch = RENDER3D.TITLE_PITCH;

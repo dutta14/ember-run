@@ -19,7 +19,8 @@ import { h01, type Frame } from '../frame';
 import { emissiveLambert, lambert, type FogUniforms } from '../materials';
 import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_FLAT, TRAMPLE_TILT, TRAMPLE_TINT, trampleK } from './shared';
 
-const C_STUBBLE = new Color(ART.ASH.char);
+// M96-1: low dark stubble (L* 16, ~9 L* under the ash), not black spikes.
+const C_STUBBLE = new Color(ART.ASH.stubble);
 
 // ── M4.5 W6 grass and understorey geometry ──
 /** Per-channel base/tip ratio (linear), so the vertex colour × the per-tuft tip colour gives the base colour. */
@@ -178,7 +179,8 @@ export class Understorey {
         const left = fire.cellFuel(c, LAYER.SHRUB) / (fire.cellFuel0(c, LAYER.SHRUB) || 1);
         k = 0.55 + 0.45 * left;
         col.copy(C_CHAR).lerp(this.tmp.setHex(0x3a2418), left);
-        const e = 1.2 + 2 * I;
+        // M96-5: a charcoal mass with a low ember glow under the flame cards, not a salmon blob.
+        const e = ART.PROP_FIRE.shrubEm[0] + ART.PROP_FIRE.shrubEm[1] * I;
         er = C_EMBER.r * e;
         eg = C_EMBER.g * e;
         eb = C_EMBER.b * e;
@@ -246,10 +248,10 @@ export class Understorey {
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (burnt ? 0.2 + 0.45 * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
+        this.s.set(sc, sc * (burnt ? ART.ASH.stubbleH[0] + ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
-        if (burnt) col.copy(C_STUBBLE);
+        if (burnt) col.copy(C_STUBBLE).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
         else {
           // W6: the instance colour is the blade tip (calm ART.GRASS.tip), the vertex ramp darkens the base.
           col

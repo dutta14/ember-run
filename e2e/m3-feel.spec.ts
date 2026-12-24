@@ -283,8 +283,8 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     expect(held.length, [...new Set(frames.map((r) => r.hudFire))].join(' | ')).toBeGreaterThan(0);
   });
 
-  test('the run-over screen credits the backburn under "Saved by your backburn"', async () => {
-    const stat = page.locator('.runover-stat').filter({ hasText: 'Saved by your backburn' });
+  test('the run-over screen credits the backburn under "Backburns held"', async () => {
+    const stat = page.locator('.runover-stat').filter({ hasText: 'Backburns held' });
     await expect(stat).toBeVisible();
     await expect(stat.locator('dd > span[aria-hidden="true"]')).toHaveText('1'); // count-up settles on 1
     await expect(stat.locator('dd > .sr-only')).toHaveText('1');

@@ -494,10 +494,24 @@ export const FIRE_FX = {
   PLUME_RISE: 5,
   /** Burnt trees' glowing cracks cool over this many seconds (M4.9 Track P: 14 → 30, audit §3.5: trunks smoulder 15–40 s). */
   CRACK_COOL_S: 30,
-  /** Heat shimmer strength (px at 720 p) and reach ahead of the front (m). */
+  /** Heat shimmer strength (px at 720 p) and reach ahead of / behind the front (m). M96-2: 8 / 16 → 4 / 4. */
   SHIMMER_PX: 9,
-  SHIMMER_AHEAD: 8,
-  SHIMMER_BEHIND: 16,
+  SHIMMER_AHEAD: 4,
+  SHIMMER_BEHIND: 4,
+  /** M96-2: flame-top height above the ground used to project the band (m), UV amplitude at full strength, spatial frequency ×. */
+  SHIMMER_TOP_M: 4,
+  SHIMMER_AMP: 0.0006,
+  SHIMMER_FREQ: 3,
+  /** M96-2: vertical band around the projected flame tops (screen UV, below / above), feather (UV), luminance gate [lo, hi]. */
+  SHIMMER_BAND: [-0.03, 0.05] as readonly [number, number],
+  SHIMMER_FEATHER: 0.015,
+  SHIMMER_LUMA: [0.5, 1.0] as readonly [number, number],
+  /** M96-3: sheet-card base erosion (bottom `band` of the card ± `erode`, noise freq across x) and stable per-card jitter (± m). */
+  SHEET_BASE: { band: 0.18, erode: 0.1, noiseFreq: 5, jitterY: 0.15, jitterZ: 0.3 },
+  /** M96-3: steady additive ember strip under odd burning ground columns (in the glows batch): size, height, z, α·(aI[0] + aI[1]·I). */
+  GLOW_STRIP: { col: 0xff6a2a, w: 2.8, h: 0.45, y: 0.08, z: -0.3, a: 0.3, aI: [0.6, 0.4] as readonly [number, number] },
+  /** M96-3: glows batch capacity (was 80; one strip per odd burning column). */
+  GLOWS_CAP: 120,
 } as const;
 
 /** 2.5D Three.js renderer (M2). 3D-only values; shared framing still comes from FRAMING/INSET. */
@@ -529,7 +543,10 @@ export const RENDER3D = {
   TITLE_DIST: 40,
   TITLE_PITCH: -6,
   TITLE_FOX_FRAC: 0.62,
-  TITLE_GROUND_LINE: 0.74,
+  /** M96-13: title ground (actor lane) as a fraction of the view height, below the menu row; 0.93 at ≤ 479 px tall. */
+  TITLE_GROUND_LINE: 0.86,
+  TITLE_GROUND_LINE_SHORT: 0.93,
+  TITLE_SHORT_MAX_H: 479,
   /** Fire point lights. */
   LIGHT_BIN_M: 4,
   LIGHT_DISTANCE: 26,
@@ -762,7 +779,39 @@ export const ART = {
     bankTint: 0.7,
   },
   /** W8 ash: neutral grey (sat ≤ 0.12), mottling at two scales (m), charcoal stubble and white flecks. */
-  ASH: { base: 0x9c9893, floor: 0x86837e, dark: 0x6a6764, fleck: 0xe8e6e0, char: 0x1d1b1a, mottle: [0.15, 0.6] as readonly [number, number], stubblePer: 3 },
+  // M96-1: charcoal ash (base L* 25, was #9c9893 L* 63) with sparse mid-grey patches; flecks never lighter than a patch, ~70%
+  // fewer (fleckK 0.55 → 0.15, threshold 0.82/0.93 → 0.90/0.97); low dark stubble; ember warmth within warmFar m of burning cells;
+  // self-light fades with the fire grade (0 at n = 1).
+  ASH: {
+    base: 0x3f3c39,
+    floor: 0x37342f,
+    dark: 0x2c2a28,
+    patch: 0x6e6a65,
+    fleck: 0x6e6a65,
+    char: 0x1d1b1a,
+    ember: 0x6a2a14,
+    mottle: [0.15, 0.6] as readonly [number, number],
+    stubblePer: 3,
+    fleckK: 0.15,
+    fleckLo: 0.9,
+    fleckHi: 0.97,
+    patchFreq: 0.35,
+    patchLo: 0.62,
+    patchHi: 0.78,
+    patchK: 0.6,
+    stubble: 0x2a2725,
+    stubbleH: [0.14, 0.3] as readonly [number, number],
+    warmNear: 0.5,
+    warmFar: 3.0,
+    warmMix: 0.55,
+    warmEmit: 0.1,
+    /** Self-light at the front / back floor in calm; × (1 − n). */
+    selfLight: [0.32, 0.12] as readonly [number, number],
+  },
+  /** M96-6: the back floor's aerial tint = sky horizon (calm → SKY_FIRE) × aerialK; albedo lerp toward body by bodyLerp[0] + [1]·depth. */
+  FLOOR_FAR: { aerialK: 0.6, bodyLerp: [0.35, 0.45] as readonly [number, number] },
+  /** M96-8: front apron rows (z, m) after +24, so the ground runs below every frame bottom. */
+  GROUND_APRON_Z: [30, 40] as readonly number[],
   /** W6 grass blade clusters: base → tip (calm), blade count and height range (m). */
   GRASS: { base: 0x2a3a22, tip: 0x8aa04a, blades: [5, 9] as readonly [number, number], h: [0.15, 0.45] as readonly [number, number], rmSway: 0.3 },
   /** W13 calm haze: blue-grey aerial target; beige fog returns only once smoke > `smokeKeep`. */
@@ -791,7 +840,60 @@ export const ART = {
   // Shader breakup of the transition band: char blotch darkening and fbm threshold; edge glow floor + noise range.
   EDGE: { jitter: 1.2, feather: 1.5, emberK: 0.5, charK: 0.32, charLo: 0.4, charHi: 0.72, glowFloor: 0.25, glowRange: 0.9 },
   /** M4.5 W fix3 (P1-4): rocks near fire — heat cap and albedo blend toward a dark warm stone (fire lights then read as lit stone). */
-  ROCK_FIRE: { k: 0.3, mix: 0.75, tint: 0x3a1a12 },
+  // M96-5: soot (#2a2522, was the salmon-prone #3a1a12), mix 0.75 → 0.85; rocks on burnt cells go to `soot`.
+  ROCK_FIRE: { k: 0.3, mix: 0.85, tint: 0x2a2522, soot: 0x24211f },
+  /**
+   * M96-5 props in fire light: point-light diffuse gain, rim weighting smoothstep(rimLo, rimHi, N·L), lit-colour luminance cap
+   * (linear, hue kept, under the 0.95 bloom threshold); log cracks: no floor, mask smoothstep(crackLo, crackHi), emissive gain.
+   * shrubEm: burning shrub emissive = ember × (shrubEm[0] + shrubEm[1]·I) (was 1.2 + 2·I). The audit's salmon "hot rock" blobs
+   * are burning shrubs (understorey 'crown' emissive over the whole mass), not boulders: see decisions.md.
+   */
+  PROP_FIRE: { lightK: 0.5, rimLo: 0.2, rimHi: 0.7, lumaCap: 0.8, shrubEm: [0.3, 0.5] as readonly [number, number], crackFloor: 0, crackLo: 0.62, crackHi: 0.8, crackGain: 1.1 },
+  /** M96-7 stream foam: edge α [fire, calm], fleck α, fire tint (× uReflFire), size fade (px), grazing fade (view y), fleck distance fade (m), glints at n = 1. */
+  WATER_FOAM: {
+    edgeA: [0.25, 0.55] as readonly [number, number],
+    fleckA: 0.22,
+    fireTint: 0.55,
+    sizePx: [24, 48] as readonly [number, number],
+    graze: [0.08, 0.3] as readonly [number, number],
+    dist: [20, 45] as readonly [number, number],
+    glintFire: 0.5,
+    /** M96-7 back slope: behind the strip (−z from backZ[0] to backZ[1] m) the sky Fresnel drops to backFres× and flecks fade,
+     *  so a stream climbing the back slope stays a dark water line instead of a pale sky-mirror ribbon. */
+    backZ: [4, 16] as readonly [number, number],
+    backFres: 0.3,
+    /** M96-7: body value × backDim at full backK (unlit water read ~45% brighter than the shaded slope). */
+    backDim: 0.6,
+    /** M96-7: fog colour × backFog on back-slope water (matches the far-floor aerial darkening of M96-6). */
+    backFog: 0.6,
+  },
+  /** M96-9 foreground trunk: opacity 0 at cullScale → 1 at fadeTo (width scale), culled below cullScale or minPx css px wide (fades to minPx·2). */
+  FG_TRUNK: { cullScale: 0.35, fadeTo: 0.65, minPx: 8 },
+  /**
+   * M96-4 carried ember: halo side = r·haloK (r = 0.35·S fresh, 0.2·S fading), α fresh/fading (reduced flash fading: haloARfFade),
+   * drawn behind the head (z + haloZ); the core at the mouth (side × S). The face light keeps its old formula.
+   */
+  EMBER_CARRY: { haloK: 0.8, haloA: 0.42, haloAFade: 0.3, haloARfFade: 0.25, haloZ: -0.1, core: 0.08, coreFade: 0.06 },
+  /** M96-10 owlet read at 12 px (render only): scale ×, facial disc, disc radii (y, z), rim ramp [lo, width], pupils, eye spacing, ear tufts (r, h), colour, splay (°), ride seat scale. */
+  OWLET_LOOK: {
+    scale: 1.3,
+    disc: 0xe2d6c2,
+    discR: [0.08, 0.09] as readonly [number, number],
+    rim: [0.2, 0.2] as readonly [number, number],
+    pupilR: 0.042,
+    eyeZ: 0.041,
+    tuft: [0.026, 0.07] as readonly [number, number],
+    tuftCol: 0x2e2419,
+    tuftSplay: 26,
+    /** Tuft centre height (× head scale; was 0.105): raised so the taller, splayed tips clear the crown by ≥ 0.05·s. */
+    tuftY: 0.124,
+    ride: 0.8,
+  },
+  /** M96-10 owl swoop wings: dark leading edge, primaries and their tips, fan (° start, step), primary width, flap-0 hold either side of the pickup (s). */
+  OWL_WING: { edge: 0x241a12, primary: 0x3b2e24, tip: 0x5a4a3c, fan: [-10, 16] as readonly [number, number], primaryW: 0.02, holdS: 0.15 },
+  /** M96-1 follow-up: the refuge-banked burst rings were tuned for pale ash; on charcoal ash they out-shouted the fox.
+   *  Peak α (reduced-flash α), ring width as a fraction of radius, and the inner mote ring's α share (was 0.85 / 0.45, 0.08, 0.6). */
+  BANK_BURST: { a: 0.4, aReduced: 0.25, width: 0.05, moteK: 0.45 },
   // ── M4.5 track T: trees, sky and fire (fidelity audit W3, W4, W5, W9, W11, F1, F2) ──
   /** W3 aspen: survivor clump (burnt), sun backlight gain, leaf-edge erosion; W9 scorch saturation cap. */
   ASPEN: { burnt: 0x2a1c14, backlit: 0xd8e070, backK: 1.6, edge: 0.35, scorchSat: 0.55 },
@@ -1065,6 +1167,8 @@ export const UI = {
   OBJECTIVE_TOAST_MS: 3500,
   MAX_TOASTS: 2,
   MERGE_WINDOW_MS: 1500,
+  /** HUD toast exit fade (ms); a removed row stays on screen this long (M96-14 keys a re-soak to it). */
+  TOAST_EXIT_MS: 160,
   ANNOUNCE_GAP_MS: 1500,
   HINT_MS: 4000,
   RUN_OVER_DELAY_MS: 600,

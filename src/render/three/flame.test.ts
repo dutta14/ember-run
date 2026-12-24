@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sheetJitter } from './fire';
 import { BACK_GAIN, BLOOM_THRESHOLD, FLAME_RAMP_GLSL, flameHdr, flameRamp } from './flame';
 
 const lum = (c: { r: number; g: number; b: number }): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -41,5 +42,20 @@ describe('flame colour ramps (§D.1)', () => {
     expect(flameRamp('back', -1)).toEqual(flameRamp('back', 0));
     expect(FLAME_RAMP_GLSL).toContain('vec4 wildRamp(float T)');
     expect(FLAME_RAMP_GLSL).toContain('vec4 backRamp(float T)');
+  });
+});
+
+describe('flame sheet base jitter (M96-3)', () => {
+  it('is stable per card and stays within ± amp', () => {
+    for (let cell = -40; cell < 40; cell++) {
+      const j = sheetJitter(cell, 90, 0.15);
+      expect(Math.abs(j)).toBeLessThanOrEqual(0.15);
+      expect(sheetJitter(cell, 90, 0.15)).toBe(j);
+    }
+  });
+
+  it('breaks the row: neighbouring cards are offset differently', () => {
+    const js = Array.from({ length: 20 }, (_, i) => sheetJitter(i, 90, 0.15));
+    expect(Math.max(...js) - Math.min(...js)).toBeGreaterThan(0.15);
   });
 });

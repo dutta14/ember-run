@@ -1,4 +1,5 @@
 import { BackSide, Color, MeshBasicMaterial, MeshLambertMaterial, type MeshLambertMaterialParameters, type Vector4, type WebGLProgramParametersWithUniforms } from 'three';
+import { ART } from '../../config';
 
 /**
  * Depth fog shared by every lit material (design spec §2): density grows with distance
@@ -165,8 +166,9 @@ function emFragBody(mode: EmissiveMode): string {
     return /* glsl */ `
 #include <emissivemap_fragment>
 {
-  float cr = smoothstep(0.58, 0.78, erNoise(vec2(vLocalP.x * 31.0 + vLocalP.z * 23.0, vLocalP.y * 7.0)));
-  totalEmissiveRadiance += vEm.rgb * (0.12 + cr) * vEm.w;
+  // M96-5 (props only use 'crack'): thin veins, no glowing floor, so a log is charcoal with cracks, not an orange slab.
+  float cr = smoothstep(${ART.PROP_FIRE.crackLo.toFixed(2)}, ${ART.PROP_FIRE.crackHi.toFixed(2)}, erNoise(vec2(vLocalP.x * 31.0 + vLocalP.z * 23.0, vLocalP.y * 7.0)));
+  totalEmissiveRadiance += vEm.rgb * (${ART.PROP_FIRE.crackFloor.toFixed(2)} + cr) * vEm.w;
 }
 `;
   return /* glsl */ `

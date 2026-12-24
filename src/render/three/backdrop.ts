@@ -1,8 +1,8 @@
-import { type Camera, Color, DynamicDrawUsage, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { ART, LAYER } from '../../config';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import type { Forest } from './forest';
-import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkGeometry, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkGeometry, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
 import { createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import type { FogUniforms } from './materials';
@@ -41,21 +41,28 @@ export class Backdrop {
   private readonly s = new Vector3();
   private readonly c = new Color();
   private readonly rowOut = createRowTrees();
+  /** M96-9: per-instance opacity (aFgA). */
+  private readonly fgA = new Float32Array(FG_CAP);
+  private readonly fgAAttr = new InstancedBufferAttribute(this.fgA, 1).setUsage(DynamicDrawUsage);
 
   constructor(
     fog: FogUniforms,
     private readonly forest: Forest,
   ) {
-    this.fg = new InstancedMesh(fgTrunkGeometry(), fgTrunkMaterial(fog, this.fgU), FG_CAP);
-    this.fg.renderOrder = 30;
+    const fgGeo = fgTrunkGeometry();
+    fgGeo.setAttribute('aFgA', this.fgAAttr);
+    this.fg = new InstancedMesh(fgGeo, fgTrunkMaterial(fog, this.fgU), FG_CAP);
+    // After the actor glows (30), so a fading trunk's depth write can't cut holes in them (M96-9 review).
+    this.fg.renderOrder = 31;
     this.fg.instanceMatrix.setUsage(DynamicDrawUsage);
     this.fg.frustumCulled = false;
     this.fg.count = 0;
   }
 
-  update(f: Frame, camera: Camera): void {
+  /** `cssW`: the main view's width in css px (M96-9 fg trunk width cull). */
+  update(f: Frame, camera: Camera, cssW = 1280): void {
     this.updatePines(f);
-    this.updateFg(f, camera);
+    this.updateFg(f, camera, cssW);
   }
 
   /** QA: how many visible fg trunks end inside the frame (a floating bottom or a cut top); must be 0. */
@@ -170,7 +177,7 @@ export class Backdrop {
     }
   }
 
-  private updateFg(f: Frame, camera: Camera): void {
+  private updateFg(f: Frame, camera: Camera, cssW: number): void {
     const t = f.world.terrain;
     const half = halfWidthAt(f, 6, 1.3);
     const SP = 52;
@@ -226,7 +233,10 @@ export class Backdrop {
       if (!seen || aspectK <= 0) continue;
       // Thin out (no popping) toward the central band and the fox; the M3 world-x fox clearance stays too.
       const k = Math.min(fgTrunkScreenScale(cx, hw + 0.01, foxNdc), fgTrunkScale(stripX(f, x, z), f.world.fox.x), aspectK);
-      if (k <= 0.02) continue;
+      // M96-9: fade out by width scale and on-screen width (css px), culled at 0: never a hairline.
+      const alpha = fgTrunkAlpha(k, hw * k * cssW);
+      if (alpha <= 0) continue;
+      this.fgA[n] = alpha;
       v.set(x, y, z);
       // Branch stubs point away from the screen centre.
       this.q.setFromAxisAngle(UP, cx < 0 ? Math.PI : 0);
@@ -238,6 +248,7 @@ export class Backdrop {
     }
     this.fg.count = n;
     this.fg.instanceMatrix.needsUpdate = true;
+    this.fgAAttr.needsUpdate = true;
     // Dim fire rim on the trunks as the fire nears.
     const rk = ART.FG.rimK * Math.min(1, f.n * 1.2) * (f.frontX === null ? 0 : 1);
     this.fgU.uFgRim.value.setHex(ART.FG.rim).multiplyScalar(rk);

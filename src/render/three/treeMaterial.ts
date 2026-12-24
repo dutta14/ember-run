@@ -577,6 +577,9 @@ const lin = (hex: number): Color => new Color(hex);
 
 /** Share of depth fog removed from tree rows beyond ~62 m (value stays below the ridges). */
 const TREE_FAR_FOG_CUT = 0.6;
+/** The tree rows' far fog cut on a depth-fogged fragment shader (M96-6: the far floor shares it, so it is never fogged more than its trees). */
+export const farFogCut = (frag: string): string =>
+  frag.replace('float erF = min(', `float erF = (1.0 - ${TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`);
 
 export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared): MeshLambertMaterial {
   const sp = ART.TREE[species];
@@ -611,10 +614,7 @@ export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared):
     applyDepthFog(shader, fog);
     // M4.5 T-fix3 P0-1: mid/far rows take less depth fog (−TREE_FAR_FOG_CUT by 62 m) so they stay
     // darker than the unfogged ridge silhouettes behind them (no pale paper cut-outs at 30–48 m).
-    shader.fragmentShader = shader.fragmentShader.replace(
-      'float erF = min(',
-      `float erF = (1.0 - ${TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`,
-    );
+    shader.fragmentShader = farFogCut(shader.fragmentShader);
     patchVertex(shader, s);
     Object.assign(shader.uniforms, u);
     shader.uniforms.uNear = s.uNear;

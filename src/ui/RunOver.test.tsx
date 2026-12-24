@@ -103,6 +103,29 @@ describe('RunOver', () => {
     expect(screen.getByText(t('runOver.sheltering'))).toBeInTheDocument();
   });
 
+  it('pairs the short "Backburns held" label with the protected refuge count (M96-12)', () => {
+    renderRunOver(stats({ refugesProtected: 3 }));
+    const dt = screen.getByText(t('runOver.protected'));
+    expect(dt.tagName).toBe('DT');
+    expect(t('runOver.protected')).toBe('Backburns held');
+    expect(dt.nextElementSibling?.tagName).toBe('DD');
+    expect(dt.nextElementSibling).toHaveTextContent('3');
+  });
+
+  it('keeps every stat as one label then one value in reading order, including Still sheltering (M96-12)', () => {
+    renderRunOver(stats({ stillSheltering: 1 }));
+    const groups = Array.from(document.querySelectorAll('.runover-stats > .runover-stat'));
+    expect(groups.map((g) => Array.from(g.children).map((c) => c.tagName))).toEqual(groups.map(() => ['DT', 'DD']));
+    expect(groups.map((g) => g.querySelector('dt')?.textContent)).toEqual([
+      t('runOver.score'),
+      t('runOver.distance'),
+      t('runOver.saved'),
+      t('runOver.lost'),
+      t('runOver.protected'),
+      t('runOver.sheltering'),
+    ]);
+  });
+
   it('marks objectives completed during this run as new', () => {
     renderRunOver(stats({ objectivesCompleted: ['reach800'] }));
     expect(screen.getByText(t('obj.state.new'))).toBeInTheDocument();

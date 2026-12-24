@@ -36,6 +36,20 @@ export function fgTrunkScreenScale(cx: number, hw: number, foxX: number): number
   return Math.min(band, fox);
 }
 
+const FT = ART.FG_TRUNK;
+/** M96-9: opacity by width scale, 0 at the cull scale → 1 at FG_TRUNK.fadeTo, so a thinning trunk is invisible before it is thin. */
+export function fgTrunkOpacity(scale: number): number {
+  return smooth01(FT.cullScale, FT.fadeTo, scale);
+}
+/**
+ * M96-9: final instance opacity for width scale `scale` drawn `px` css px wide; 0 (culled) below the cull scale or
+ * FG_TRUNK.minPx, and it also fades in over minPx … 2·minPx so the cull never pops (no hairline trunk).
+ */
+export function fgTrunkAlpha(scale: number, px: number): number {
+  if (scale < FT.cullScale || px < FT.minPx) return 0;
+  return fgTrunkOpacity(scale) * smooth01(FT.minPx, 2 * FT.minPx, px);
+}
+
 /** Narrow/portrait frames (aspect < 1) have no room for edge framing: trunks fade out by aspect 1.0. */
 export const FG_ASPECT_OFF = 1.0;
 export const FG_ASPECT_FULL = 1.15;
@@ -104,16 +118,20 @@ const vec3 = (hex: number): string => {
 };
 
 const VERT_DECL = /* glsl */ `
+attribute float aFgA;
 varying vec3 vFgP;
+varying float vFgA;
 `;
 const VERT_BODY = /* glsl */ `
 #include <begin_vertex>
 vFgP = position;
+vFgA = aFgA;
 `;
 const FRAG_DECL = /* glsl */ `
 uniform vec3 uFgRim;
 uniform float uFgHaze;
 varying vec3 vFgP;
+varying float vFgA;
 ${NOISE_GLSL}
 `;
 // Pine bark (§B.4 style): plates with dark grooves, a band every 2.5 m, darker at the root.
@@ -145,7 +163,7 @@ const FRAG_SOFT = /* glsl */ `
   float facing = abs(dot(normal, V));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, uFgHaze);
   // Soft silhouette: the grazing rim fades out, like a near trunk slightly out of focus.
-  gl_FragColor.a *= smoothstep(0.02, 0.4, facing);
+  gl_FragColor.a *= smoothstep(0.02, 0.4, facing) * vFgA;
   gl_FragColor.rgb *= gl_FragColor.a;
 }
 `;
