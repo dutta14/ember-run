@@ -156,3 +156,13 @@ Key: **U** = unit test (green locally). **E** = E2E (type-checked, awaiting CI).
 - **E2E isn't CI-verified.** Medium and Low aren't covered by E2E for any render fix. Those are visual only (`e-*` shots).
 - **Most render criteria are visual** (1, 6–8, 10, 12, 16, 19, 23, 25–29, 31, 33–36, 45, 46, 59, 63, 67, 68). They need the art director and owner.
 - **ResizeObserver and orientation paths of ScrollCue** aren't exercised in jsdom; they're covered by review and the phone E2E only.
+
+## CI verification (PR #1, 2026-12-24)
+
+The first CI run of the M4.94–M4.96 E2E specs failed 5 tests in 3 shards. All are fixed in the same PR:
+
+| Test | Kind | Fix |
+| --- | --- | --- |
+| `m494-calm-scene` High and Medium: "the canvas is opaque" (mean α ≈ 248) | **Real bug** (M4.95) | Alpha-to-coverage tree cards and ridge coverage left α < 1 in the post target, and the grade pass (the last pass) copied it to the canvas. `grade.ts` now writes α = 1 |
+| `m36-title` "reduced motion stops the prompt pulse": opacity 0.85 | Stale test | M4.96 design spec (M96-13) makes the reduced-motion prompt a static 1 for ≥ 4.5:1 contrast. Updated the expectation |
+| `m496-ui` "Press Enter to play" (fine pointer) and "Tap to play" (touch) | Test bug | On first launch How to play is open and the title prompt is hidden (M4.5 U-10). The sheet's Play button carries extra screen-reader text, so the exact-name lookup found nothing. The tests now check the sheet's Play button |

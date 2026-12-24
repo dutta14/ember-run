@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { ConsoleWatch, SHELTER_NO_BURN, fastForwardUntil, open, playPrompt, simAdvance, startRun, until, type OpenOptions } from './helpers';
+import { ConsoleWatch, SHELTER_NO_BURN, fastForwardUntil, open, simAdvance, startRun, until, type OpenOptions } from './helpers';
 
 /**
  * M4.96 work package E (UI): pm-spec criteria 37–50 (M96-11 to M96-14). UI, layout, focus and toast checks
@@ -8,6 +8,7 @@ import { ConsoleWatch, SHELTER_NO_BURN, fastForwardUntil, open, playPrompt, simA
  * rotate prompt. The 390×844 panel checks use a fine pointer, like the audit shots.
  */
 
+const sheetPlay = (page: Page) => page.locator('#title-howto .title-flyout-play');
 const open2d = (page: Page, opts: OpenOptions = {}): Promise<void> => open(page, { ...opts, query: 'renderer=2d' });
 
 /** A returning player: How to play starts closed. */
@@ -107,7 +108,9 @@ test.describe('M4.96 Settings from the title (desktop)', () => {
   test('keeps the keyboard controls and "Press Enter to play" on a fine pointer', async ({ page }) => {
     await open2d(page);
     await expect(page.locator('#title-howto .title-controls-list kbd').first()).toBeAttached();
-    await expect(playPrompt(page).first()).toHaveAccessibleName('Press Enter to play');
+    // First launch: How to play is open and the title prompt is hidden (M4.5 U-10), so the sheet's Play button is the prompt.
+    await expect(sheetPlay(page)).toHaveAccessibleName(/^Press Enter to play/);
+    await expect(sheetPlay(page).locator('.title-prompt-label')).toHaveText('Press Enter to play');
   });
 });
 
@@ -159,7 +162,9 @@ test.describe('M4.96 touch phone (landscape 844×390)', () => {
     const list = page.locator('#title-howto .title-controls-list');
     await expect(list).toContainText('Tap to jump');
     await expect(list.locator('kbd')).toHaveCount(0);
-    await expect(playPrompt(page).first()).toHaveAccessibleName('Tap to play');
+    // First launch: How to play is open and the title prompt is hidden (M4.5 U-10), so the sheet's Play button is the prompt.
+    await expect(sheetPlay(page)).toHaveAccessibleName(/^Tap to play/);
+    await expect(sheetPlay(page).locator('.title-prompt-label')).toHaveText('Tap to play');
   });
 
   test('first launch focuses the sheet\'s play button without a focus ring', async ({ page }) => {
