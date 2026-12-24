@@ -29,7 +29,7 @@ import { RefugeLayer } from './refuge';
 import { Ridges, type RidgeLight } from './ridges';
 import { CameraRig } from './rig';
 import { SkyQuads } from './sky';
-import { SkyAnchor, hazeW } from './skyAnchor';
+import { SkyAnchor, aerialAt, hazeW } from './skyAnchor';
 import { SmokeView } from './smoke';
 import { floorY, GRID_COLS, TerrainView } from './terrain';
 import { TreesView } from './trees';
@@ -962,6 +962,8 @@ export class ThreeRenderer implements GameRenderer {
     this.sky.top.setHex(lerp3(S.top[0], S.top[1], S.top[2], n));
     this.sky.mid.setHex(lerp3(S.mid[0], S.mid[1], S.mid[2], n));
     this.sky.horizon.setHex(lerp3(S.horizon[0], S.horizon[1], S.horizon[2], n));
+    // M4.94 fix: the ridge haze target follows the live sky, so ridges never read paler than a plum fire sky.
+    aerialAt(1, this.sky.top, this.sky.mid, this.sky.horizon, this.ridges.aerial);
     {
       const H = ART.HAZE;
       const calm = Math.max(0, 1 - 2 * nw) * (1 - Math.min(1, Math.max(0, (s - H.smokeKeep) / 0.15)));

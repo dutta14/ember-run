@@ -147,6 +147,19 @@ describe('skyAt / aerialAt', () => {
     expect(a.r).toBeGreaterThan(above.r);
     expect(a.r).toBeLessThan(hor.r);
   });
+
+  it('tracks the live sky: equals calmAerial on the calm stops and darkens with the fire sky', () => {
+    const S = ART.SKY;
+    const stops = (i: 0 | 1) => [new Color(S.top[i]), new Color(S.mid[i]), new Color(S.horizon[i])] as const;
+    const calm = aerialAt(1, ...stops(0), new Color());
+    const ref = calmAerial(new Color());
+    expect(calm.r).toBeCloseTo(ref.r, 6);
+    expect(calm.g).toBeCloseTo(ref.g, 6);
+    expect(calm.b).toBeCloseTo(ref.b, 6);
+    const fire = aerialAt(1, ...stops(1), new Color());
+    const lum = (c: Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    expect(lum(fire)).toBeLessThan(lum(ref));
+  });
 });
 
 describe('hazeW', () => {
