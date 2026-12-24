@@ -27,7 +27,22 @@ Review happens on the pull request. CI attaches a turntable preview and an in-ga
 Every asset follows the same pipeline:
 
 1. **Reference board:** real-world photo references and the art-direction notes for that asset. Links only; no images committed.
+   - **Looking at a photo** to judge shape, markings or colour is fine from any source.
+   - **Anything fed into a generator** (image-to-3D input, texture source, style reference) must be one of the following, because the output may be a derivative of its input:
+     - an image the agent generated itself
+     - a CC0 or public-domain image
+     - a CC-BY image, with the attribution carried into the manifest
+
+     Never use stock photos or images without a clear licence.
+   - **Record each generator input** in the manifest entry: source URL, licence and author.
 2. **Build:** scripted Blender (repeatable; best for props and variants), AI 3D generation plus scripted cleanup (most realistic; topology and licence must be checked), or a licensed model plus cleanup. Hero animals are expected to use the second or third route.
+   - **Generator terms:** record the generator and the plan used. Some free tiers don't grant redistribution or commercial rights, and those fail gate 6.
+   - **Required cleanup for AI output** (the game relights everything: sun, fire light, scorch, moods):
+     - remove baked lighting and shadows from the base colour
+     - decimate to the per-tier triangle budgets and rebuild the UVs
+     - conform the palette to the shared one
+   - **Style anchor:** review every generated asset side by side with the accepted fox, so detail level and saturation don't drift between generations.
+   - **Trees and foliage are not expected to come from image-to-3D:** it produces solid, blob-like crowns and can't express burn stages. Use a branch-and-leaf-card generator, scripted Blender or a licensed set.
 3. **Conform:** rig to the standard skeleton, add sockets and clips, export High, Medium and Low, and write the manifest entry.
 4. **Pull request:** CI checks the contract and budgets and attaches previews. The art director role reviews against the gate.
 5. **Swap and delete:** merge, confirm in play, then delete the procedural version and its tests in a follow-up the game agent reviews.
@@ -36,7 +51,7 @@ Every asset follows the same pipeline:
 
 | # | Assets | Needed by | Scope | Gate notes |
 | --- | --- | --- | --- | --- |
-| **A1** | Fox | M16 (first) | The hero: rig on the quadruped skeleton, gait-ready legs, `socket_mouth` for the ember, `socket_back` for a carried owlet, run, jump, land, idle and carry poses, three quality tiers | The fox must stay readable at the smallest phone zoom and inside the refuge inset. The ember in its mouth reads at a glance |
+| **A1** | Fox | M16 (first) | The hero, in two separately gated steps. **(a) Mesh:** form, markings and textures at three quality tiers, judged first as a static model. **(b) Rig and motion:** rig on the quadruped skeleton, gait-ready legs, `socket_mouth` for the ember, `socket_back` for a carried owlet, run, jump, land, idle and carry poses. Choose the rigging route (auto-rig plus manual fix, or manual) before generating the mesh: auto-riggers handle four-legged animals poorly, and most of A1's effort is expected in (b). **Fallback:** if (a) passes and (b) doesn't, the authored mesh ships driven by today's code gait, and that is recorded | The fox must stay readable at the smallest phone zoom and inside the refuge inset. The ember in its mouth reads at a glance |
 | **A2** | Core animals: rabbit, deer, owlet, parent owl | M16 | The current followers, replaced one at a time. Follower states (joining, following, sheltering, fleeing, carried) must each read from the model. The rabbit also needs a **frozen crouch** (low body, ears flat, still) for the M15 opening | Each animal stays distinct in silhouette from the fox and from each other in smoke |
 | **A3** | Refuges and props | M16 | Rock outcrop, burnt meadow and stream set pieces; rocks, logs, stumps and other ground props from M3.7 | Refuge shapes must still say "safe here" before the marker appears |
 | **A4** | Pine forest trees (trial) | M16 | **Trial first:** one pine species with green, scorched and charred burn stages driven through materials, wind sway and batched drawing. Only if the trial passes does the rest of the pine set follow. The trial is judged against the improved procedural conifer from M4.95 | Trees are drawn in large batches and burn in stages. If an authored tree can't match the procedural one's cost or burn read, trees stay procedural and that decision is recorded here |
