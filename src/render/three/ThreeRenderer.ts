@@ -375,6 +375,7 @@ export class ThreeRenderer implements GameRenderer {
     this.gl.setSize(this.w, this.h, false);
     // ── M3.7 A: grade / god rays / shadow method per tier ──
     this.post.setTier(caps, this.frame.art);
+    this.forest.setAlphaToCoverage(this.post.enabled && caps.msaa > 0);
     const map = this.frame.art.shadows === 'map';
     this.sun.castShadow = map;
     this.forest.setShadows(map);
@@ -1023,6 +1024,7 @@ export class ThreeRenderer implements GameRenderer {
     u.uBark.value = art.bark;
     u.uTrans.value = art.translucency > 0 ? 1 : 0;
     u.uRimK.value = ART.SKY_ANCHOR.rim.k[this.tier];
+    u.uAspTrans.value = ART.TREE_CARDS.backlight.k[this.tier];
     u.uGust.value = art.gusts && !rm ? 1 : 0;
     u.uSwayZ.value = art.swayZ && !rm ? 1 : 0;
     u.uFlutter.value = art.flutter && !rm ? 1 : 0;
