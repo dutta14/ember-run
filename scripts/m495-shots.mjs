@@ -56,21 +56,21 @@ for (const tier of tiers) {
           return sp;
         };
         const w = window.__ember.world;
-        const cam = window.__ember.renderer.rig.camera;
         const W = innerWidth;
-        const H = innerHeight;
-        const proj = (x, y, z) => {
-          const v = cam.position.clone().set(x, y, z).project(cam);
-          return { x: (v.x * 0.5 + 0.5) * W, y: (0.5 - v.y * 0.5) * H, z: v.z };
-        };
-        const best = {};
+        // Each tree's foot and top, projected in one batch through the live camera (M5 `projectToScreen`).
+        const pts = [];
         for (const tr of w.terrain.trees) {
-          const sp = species(w.terrain, tr.col, tr.x);
           const y0 = w.terrain.heightAt(tr.x) - 0.1;
           const z = -(0.2 * tr.height + 0.3);
-          const a = proj(tr.x, y0, z);
-          const b = proj(tr.x, y0 + tr.height, z);
-          if (a.z > 1 || a.x < 40 || a.x > W - 40) continue;
+          pts.push([tr.x, y0, z], [tr.x, y0 + tr.height, z]);
+        }
+        const scr = window.__ember.projectToScreen(pts) ?? [];
+        const best = {};
+        for (const [k, tr] of w.terrain.trees.entries()) {
+          const sp = species(w.terrain, tr.col, tr.x);
+          const a = scr[2 * k];
+          const b = scr[2 * k + 1];
+          if (!a || !b || a.depth > 1 || a.x < 40 || a.x > W - 40) continue;
           // Prefer the calm side: trees just ahead of the fox.
           const d = Math.abs(tr.x - (w.fox.x + 4)) + (tr.x < w.fox.x - 2 ? 50 : 0);
           if (!best[sp] || d < best[sp].d) best[sp] = { d, x: a.x, top: b.y, bot: a.y, col: tr.col };

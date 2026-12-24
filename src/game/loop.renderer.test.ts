@@ -24,6 +24,7 @@ function fakeRenderer(kind: RendererKind): FakeRenderer {
     setFlags: vi.fn(),
     setTouchLayout: vi.fn(),
     setQuality: vi.fn<(q: QualitySetting) => void>(),
+    diagnostics: vi.fn(() => ({ kind: '2d' as const })),
     destroy: vi.fn<() => void>(),
   };
 }
@@ -603,5 +604,146 @@ describe('GameController renderer lifecycle', () => {
     const { r } = await f.finish();
     expect(stale.destroy).toHaveBeenCalledTimes(1);
     expect(r.destroy).not.toHaveBeenCalled();
+  });
+  describe('debug hook (M5)', () => {
+    afterEach(() => {
+      delete window.__ember;
+    });
+
+    it('without ?debug=1 no hook is installed, even once a renderer is up', async () => {
+      delete window.__ember;
+      const { f } = setup(manualFactory(), memoryBacking());
+      await f.finish();
+      expect(window.__ember).toBeUndefined();
+    });
+
+    it('diagnostics, projectToScreen and timeRender are null and snapCamera false while no renderer is up', () => {
+      setup(manualFactory(), memoryBacking(), { debug: true });
+      const h = window.__ember!;
+      expect(h.diagnostics()).toBeNull();
+      expect(h.projectToScreen([[0, 0, 0]])).toBeNull();
+      expect(h.timeRender({ seconds: 1 })).toBeNull();
+      expect(h.snapCamera()).toBe(false);
+      expect(h.probeActors()).toBeNull();
+    });
+
+    it('diagnostics passes through the renderer snapshot', async () => {
+      const { f } = setup(manualFactory({ param: '2d' }), memoryBacking(), { debug: true });
+      await f.finish();
+      expect(window.__ember!.diagnostics()).toEqual({ kind: '2d' });
+    });
+
+    it('advance with settle snaps the camera once after stepping; without it the camera is left alone', async () => {
+      const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      const { r } = await f.finish();
+      const snap = vi.fn<(w: World) => void>();
+      r.snapCamera = snap;
+      game.play();
+      window.__ember!.advance(0.5);
+      expect(snap).not.toHaveBeenCalled();
+      const res = window.__ember!.advance(0.5, { settle: true });
+      expect(res.steps).toBeGreaterThan(0);
+      expect(snap).toHaveBeenCalledTimes(1);
+      expect(snap).toHaveBeenCalledWith(game.currentWorld);
+      expect(window.__ember!.snapCamera()).toBe(true);
+    });
+
+    it('timeRender times the loop draws over its window, fencing the GPU per frame, and reports mode and tier', async () => {
+      const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      const { r } = await f.finish();
+      const fence = vi.fn();
+      r.syncGpu = fence;
+      game.play();
+      const win = window.__ember!.timeRender({ seconds: 1, warmupFrames: 0 })!;
+      await expect(window.__ember!.timeRender({ seconds: 1 })).rejects.toThrow('already open');
+      for (let i = 0; i < 5; i++) game.tick(1000 + i * 16);
+      vi.advanceTimersByTime(1000);
+      const res = await win;
+      expect(res.frames).toBe(5);
+      expect(fence).toHaveBeenCalledTimes(5);
+      expect(res).toMatchObject({ gpuSynced: true, tier: 'high', mode: 'play' });
+      game.tick(2000);
+      expect(fence).toHaveBeenCalledTimes(5);
+    });
+
+    it('timeRender rejects a window outside 0.5..30 s and closes early on restart', async () => {
+      const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      await f.finish();
+      await expect(window.__ember!.timeRender({ seconds: 0.1 })).rejects.toThrow(RangeError);
+      await expect(window.__ember!.timeRender({ seconds: 31 })).rejects.toThrow(RangeError);
+      const win = window.__ember!.timeRender({ seconds: 30, gpuSync: false })!;
+      game.restart();
+      const res = await win;
+      expect(res).toMatchObject({ frames: 0, meanMs: 0, gpuSynced: false });
+    });
+
+    it('on the 2D view snapCamera is false and leaves the sim alone, projectToScreen is null, and settle steps normally', async () => {
+      const { game, f } = setup(manualFactory({ param: '2d' }), memoryBacking(), { debug: true });
+      await f.finish();
+      game.play();
+      const h = window.__ember!;
+      const steps = game.currentWorld.steps;
+      expect(h.snapCamera()).toBe(false);
+      expect(game.currentWorld.steps).toBe(steps);
+      expect(h.projectToScreen([[0, 0, 0]])).toBeNull();
+      expect(h.advance(0.5, { settle: true })).toMatchObject({ reason: 'time' });
+      expect(game.currentWorld.steps).toBeGreaterThan(steps);
+    });
+
+    it('advance with settle steps exactly as advance without it, and settle: false never snaps', async () => {
+      const run = async (opts?: { settle: boolean }) => {
+        const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+        const { r } = await f.finish();
+        const snap = vi.fn<(w: World) => void>();
+        r.snapCamera = snap;
+        game.play();
+        const res = window.__ember!.advance(1, opts);
+        const w = game.currentWorld;
+        return { res, snaps: snap.mock.calls.length, at: [w.steps, w.time, w.fox.x, w.fox.y] };
+      };
+      const plain = await run();
+      const settled = await run({ settle: true });
+      const off = await run({ settle: false });
+      expect(settled.res).toEqual(plain.res);
+      expect(settled.at).toEqual(plain.at);
+      expect(settled.snaps).toBe(1);
+      expect(off.snaps).toBe(0);
+      expect(off.at).toEqual(plain.at);
+    });
+
+    it('timeRender on 2D reports no GPU sync, no tier and zero draw counts', async () => {
+      const { game, f } = setup(manualFactory({ param: '2d' }), memoryBacking(), { debug: true });
+      await f.finish();
+      game.play();
+      const win = window.__ember!.timeRender({ seconds: 1, warmupFrames: 0 })!;
+      for (let i = 0; i < 3; i++) game.tick(1000 + i * 16);
+      vi.advanceTimersByTime(1000);
+      expect(await win).toMatchObject({ frames: 3, gpuSynced: false, tier: null, drawCalls: 0, triangles: 0 });
+    });
+
+    it('timeRender closes early with the samples so far when the 3D view fails mid-window and 2D takes over', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      const { r } = await f.finish();
+      game.play();
+      const win = window.__ember!.timeRender({ seconds: 30, warmupFrames: 0 })!;
+      game.tick(1000);
+      game.tick(1016);
+      (r.render as Mock).mockImplementation(() => {
+        throw new Error('shader link failed');
+      });
+      game.tick(1032);
+      const res = await win;
+      expect(res.frames).toBe(2);
+      expect(Number.isNaN(res.meanMs)).toBe(false);
+    });
+
+    it('timeRender closes early when the view is swapped', async () => {
+      const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      await f.finish();
+      const win = window.__ember!.timeRender({ seconds: 30 })!;
+      game.setView('2d');
+      await expect(win).resolves.toMatchObject({ frames: 0 });
+    });
   });
 });

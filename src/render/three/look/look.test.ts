@@ -28,6 +28,15 @@ describe('lookParams (spec §2 mood blend)', () => {
     expect(lookParams(rabbit, mood({ n: 1 })).contourAlpha).toBe(1);
   });
 
+  it('reports the smoke-row weight that blends the rims (M5 actors.foxLook.smoke): 0 in clear air, 1 in thick smoke', () => {
+    const clear = lookParams(fox, mood());
+    const thick = lookParams(fox, mood({ s: ART.LOOK.smoke.s[1] }));
+    expect(clear.smokeK).toBe(0);
+    expect(clear.warmPow).toBeCloseTo(ART.LOOK.warm.pow[0]);
+    expect(thick.smokeK).toBe(1);
+    expect(thick.warmPow).toBeCloseTo(Math.max(1, ART.LOOK.smoke.warmPow));
+  });
+
   it('uses a species lift when declared, capped at 0.30', () => {
     for (const n of [0, 0.5, 1]) expect(lookParams(fox, mood({ n, s: 1 })).lift).toBeLessThanOrEqual(0.3);
     expect(lookParams({ ...rabbit, lift: 0.28 }, mood({ n: 1 })).lift).toBeCloseTo(0.28);

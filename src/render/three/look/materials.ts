@@ -200,6 +200,7 @@ export function createActorLook(fog: FogUniforms, spec: LookSpec, ember: Ember, 
     backdropOn: false,
     backlit: 0,
     shadowA: ART.LOOK.shadow.a[0],
+    smokeK: 0,
     dispose() {
       lit.dispose();
       line?.dispose();

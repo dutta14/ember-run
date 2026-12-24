@@ -459,6 +459,11 @@ export class Renderer implements GameRenderer {
     return { kind: '2d', zoom: this.cam.zoom, inset: this.inset.showing, particles: this.fire.particleCount };
   }
 
+  /** M5: the 2D view exposes no typed diagnostics beyond its kind. */
+  diagnostics(): { kind: '2d' } {
+    return { kind: '2d' };
+  }
+
   destroy(): void {
     this.inset.destroy();
     this.parallax.destroy();

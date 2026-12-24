@@ -81,6 +81,8 @@ export class SkyAnchor {
   private readonly p = new Vector3();
   private readonly place: SunPlace = { x: 0, y: 0, r: 0, k: 1 };
   hY = 0.12;
+  /** M5 diagnostics record: the inset's last anchored sky, mutated in place (`drawn` false until the inset draws, cleared each run). */
+  readonly insetSky = { horizonY: 0, sunAlpha: 0, drawn: false };
 
   /**
    * `crest` is the world point of the farthest drawn ridge's mean crest (x is replaced by `camX`).
@@ -95,5 +97,10 @@ export class SkyAnchor {
     sky.sun.set(s.x, s.y, s.r, inset ? 0 : discA * s.k);
     sky.anchorU.uCloudOct.value = inset ? Math.min(oct, A.cloud.oct.low) : oct;
     sky.view.set(w, h);
+    if (!inset) return;
+    const r = this.insetSky;
+    r.horizonY = this.hY;
+    r.sunAlpha = sky.sun.w;
+    r.drawn = true;
   }
 }

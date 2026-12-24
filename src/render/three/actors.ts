@@ -91,7 +91,7 @@ export class ActorsView {
   readonly rabbitKinds: Species[] = [];
 
   /** LegacyHalo: only built while `?halo=1` (null otherwise); see actorsHalo.ts. */
-  private readonly halo: LegacyHalo | null;
+  readonly halo: LegacyHalo | null;
   // ── M4.5 A1: one ActorLook per family (look/), replacing the per-actor line materials ──
   /** M4.5 A1: sensed background luminance per actor key (ContrastSensor), set by the renderer; null → fallback curve. */
   sensedBgL: ReadonlyMap<string, number> | null = null;
@@ -117,7 +117,7 @@ export class ActorsView {
   /** Ember, drift and one-shot glow/ring effects (actorsFx.ts). */
   private readonly fxs: ActorFx;
   /** M4 T1: one instanced set per species, from the ACTOR_BUILDERS table. */
-  private readonly species: Record<Species, SpeciesInstances>;
+  readonly species: Record<Species, SpeciesInstances>;
   /** The decorative parent owl has no line or halo; it fades in and out (dithered), never shrinks. */
   private readonly parents: Readonly<Record<Species, SpeciesInstances | null>>;
   private readonly parentMat: MeshLambertMaterial;

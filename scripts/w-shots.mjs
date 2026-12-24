@@ -1,3 +1,4 @@
+// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.
 // M4.5 track W (ground and water) scratch: before/after close-ups + High 1× perf.
 // Usage: npx vite build --outDir node_modules/.dist-w && npx vite preview --outDir node_modules/.dist-w --port 4334 --strictPort &
 //        PREFIX=before node scripts/w-shots.mjs docs/milestones/m4.5/screens http://localhost:4334/

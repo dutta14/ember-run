@@ -1,9 +1,11 @@
 import { expect, type ConsoleMessage, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import type { AdvanceResult } from '../src/game/loop';
+import type { AdvanceResult } from '../src/game/debugHook';
+import type { FeelCueType } from '../src/game/feel';
+import type { DiagnosticsOptions, ThreeDiagnostics } from '../src/render/diagnostics';
 import type { World } from '../src/sim/world';
 // Type-only: brings in the `window.__ember` global declaration.
-export type { EmberDebugHook } from '../src/game/loop';
+export type { EmberDebugHook } from '../src/game/debugHook';
 
 /** Autopilot plans proven on seed 1 by scripts/m3-qa.mjs. */
 export const STAY: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 };
@@ -173,6 +175,13 @@ export const sample = (page: Page): Promise<Sample> =>
     };
   });
 
+/** The typed 3D snapshot of the last drawn frame (`__ember.diagnostics()`); fails naming the kind on 2D or no renderer. */
+export async function diag3(page: Page, opts: DiagnosticsOptions = {}): Promise<ThreeDiagnostics> {
+  const d = await page.evaluate((o) => window.__ember!.diagnostics(o), opts);
+  if (d?.kind !== '3d') throw new Error(`expected 3D diagnostics, got ${d ? `kind '${d.kind}'` : 'null (no renderer)'}`);
+  return d;
+}
+
 /** Poll `fn` (run in the page) until truthy; returns its value. Sim time runs in real time. */
 export async function until<T>(page: Page, fn: () => T, timeout = 90_000, label = 'condition'): Promise<NonNullable<T>> {
   const h = await page.waitForFunction(fn, null, { timeout, polling: 50 }).catch((e: Error) => {
@@ -248,7 +257,7 @@ export async function fastForwardUntil<A = undefined>(
   return r;
 }
 
-export const cueCount = (page: Page, type: string): Promise<number> => page.evaluate((t) => (window.__ember!.cues as Record<string, number>)[t] ?? 0, type);
+export const cueCount = (page: Page, type: string): Promise<number> => page.evaluate((t) => window.__ember!.cues[t as FeelCueType] ?? 0, type);
 
 export const freezeForSnapshot = async (page: Page): Promise<void> => {
   // Pause the sim (Esc), then hide the pause dialog so the frozen scene can be compared.

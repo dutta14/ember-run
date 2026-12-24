@@ -153,14 +153,26 @@ Tests are layered by the boundary they need to prove:
 
 E2E uses fixed seeds and the debug hook to make scenarios repeatable. Use the fastest renderer and quality tier that still prove the assertion. Fast-forward only across intervals where no drawn-frame behavior is under test; retain real frames for camera easing, animation, rendered labels and renderer output. Move assertions that are purely deterministic sim facts to Vitest, but keep browser coverage for what the player sees and does. E2E must never run locally; use `npm run typecheck:e2e` locally and GitHub Actions for browser execution. The CI gate treats a retry-requiring test as flaky and fails the run.
 
-The debug hook is a test seam, not a public game API. It is installed only with `?debug=1`. Keep it deterministic, narrow and read-only where possible; tests should prefer typed diagnostics and player-visible evidence over reaching into renderer internals. M5 owns replacing the remaining private-renderer reads with typed diagnostics.
+The debug hook is a test seam, not a public game API. It is installed only with `?debug=1`. Its types live in `src/game/debugHook.ts`; keep it deterministic, narrow and read-only where possible. Prefer player-visible evidence (roles, labels, visible text, pixels) first.
+
+Since M5, the hook has no renderer handle. Specs and dev scripts read renderer state only through `__ember.diagnostics(opts?)`:
+- It returns a typed, plain-JSON snapshot of the last drawn frame: `{ kind: '2d' }`, or the 3D facts (tier, mode, effects, layers, actor look layers and drawn counts, sky, inset, labels).
+- The contract is `src/render/diagnostics.ts`, which has no three.js import. The 3D producer, `src/render/three/diagnostics.ts`, is its own chunk: `ThreeRenderer.create` loads it only with `?debug=1` (`RendererOptions.debug`), so players never fetch it. The render timer (`src/game/renderTiming.ts`) is likewise loaded with the hook.
+- `{ detail: true }` adds per-instance arrays (shrub x, prop z, ground surface counts). They cost O(instances), so ask for them only when a check needs them.
+
+The other renderer-facing calls are:
+- `probeActors()`: the actor edge-contrast probe.
+- `snapCamera()` or `advance(s, { settle: true })`: an opt-in camera snap for review shots.
+- `projectToScreen(points)`: world points to CSS px.
+- `timeRender({ seconds })`: times the loop's own draws behind a GPU fence (`src/game/renderTiming.ts`).
+
+`src/game/debugHook.guard.test.ts` fails on any `.renderer` read, `three` import or cast of a hook member in `e2e/` and in the migrated scripts. It also asserts that no hook member is typed `unknown`. To add a fact, add it to the contract and the producer with a unit test showing that turning the effect off changes it; don't widen the hook.
 
 ### 5.10 Current state and planned architecture work
 
 The boundaries above describe the shipped system. The roadmap contains intentional future changes; do not code against them as if they already exist:
 
 - The simulation currently runs on the main thread, and both renderers receive the live `World`. M10 measures phone performance; M11 moves simulation to a worker only if those measurements justify the change. A worker boundary would replace live-world renderer reads with snapshots.
-- Renderer diagnostics are currently broader than the intended stable test contract; some E2E tests still read `window.__ember.renderer`. M5 narrows that to typed, read-only diagnostics before the renderer refactor.
 - The asset registry/contract is planned for M8–M9. Today, renderer modules still construct their current procedural actors and scenery directly.
 - Final per-biome frame and content budgets are not yet established. M12 owns those budgets and blocking CI gates; until then, measure changes and record concrete performance impact rather than inventing hard limits.
 - There is one run mode today. Zen mode (M21, [modes.md](modes.md)) adds a `RUN_MODES` rules table that says which simulation systems step, a progress schema v2 with a lifetime record of saved animals, and an "after" scene preset in both renderers. Until then, don't add mode flags speculatively.
@@ -184,10 +196,12 @@ These are staged migration points, not reasons to add speculative abstractions e
 | `src/main.tsx` | Composition root: store, renderer factory, controller, Solid mount and hot-dispose |
 | `src/game/loop.ts` | Runtime coordinator: lifecycle, RAF/fixed-step clock, input, event dispatch, UI projection and effects |
 | `src/game/input.ts` | Keyboard/pointer/touch normalization and edge consumption |
+| `src/game/debugHook.ts`, `src/game/renderTiming.ts` | `?debug=1` hook types (`window.__ember`) and the render-timing window behind `timeRender` |
 | `src/sim/world.ts` | Authoritative run state and deterministic step orchestration |
 | `src/sim/` | Rule systems: fire, terrain, fox, followers, refuges, weather, embers, scoring and RNG |
 | `src/render/createRenderer.ts` | Renderer choice, dynamic loading, timeout and fallback |
-| `src/render/types.ts` | Renderer contract, render modes, callbacks and diagnostics types |
+| `src/render/types.ts` | Renderer contract, render modes and callbacks |
+| `src/render/diagnostics.ts` | Typed, plain-JSON renderer diagnostics contract for tests and scripts (3D producer: `src/render/three/diagnostics.ts`, debug-only chunk; `debugInfo`: `src/render/three/debugInfo.ts`) |
 | `src/render/shared/` | Shared presentation math and decisions |
 | `src/render/three/` | Primary Three.js 2.5D renderer and owned scene resources |
 | `src/render/pixi/` | PixiJS 2D fallback renderer |

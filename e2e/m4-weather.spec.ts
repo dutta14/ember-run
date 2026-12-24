@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ConsoleWatch, open, startRun, until } from './helpers';
+import { ConsoleWatch, diag3, open, startRun, until } from './helpers';
 
 /**
  * M4 A10/A11: wind shifts and smoke visibility.
@@ -7,10 +7,9 @@ import { ConsoleWatch, open, startRun, until } from './helpers';
  * and `world.smoke.value` is pinned to probe the thick-smoke readability floor.
  * M4.5 A1-6/A1-15: the legacy cream halo is off by default (`?halo=1` only); the fox now stays readable in
  * smoke through its actor look (A1), whose rims switch to the smoke row (ART.LOOK.smoke) as smoke thickens.
+ * The look is read from the typed `__ember.diagnostics()` snapshot (M5): `actors.foxLook.smoke` is the fox's
+ * smoke-row weight, smoothstep(ART.LOOK.smoke.s) of the eased smoke: 0 in clear air, 1 once past s[1] (0.6).
  */
-
-/** ART.LOOK.smoke.warmPow: the fox's warm rim exponent once smoke is past ART.LOOK.smoke.s[1] (0.6). */
-const SMOKE_WARM_POW = 2.6;
 test.describe('M4 weather', () => {
   test('the HUD wind row warns before the wind shifts', async ({ page }) => {
     // 2D: the wind row is the Solid HUD, the same in both views, and 2D draws ~3× faster frames on CI.
@@ -102,6 +101,8 @@ test.describe('M4 weather', () => {
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 1 });
     await startRun(page);
+    const clear = await diag3(page);
+    expect(clear.actors.foxLook.smoke, 'the fox keeps its clear-air rims before the smoke').toBeLessThan(0.5);
     // Pinned after every sim step (onStep), so the sim never overwrites it before a frame is drawn.
     await page.evaluate(() => {
       window.__ember!.onStep((w) => {
@@ -110,20 +111,18 @@ test.describe('M4 weather', () => {
     });
     // The renderer eases the smoke (τ 0.6 s) on its animation clock, which advances ≤ 0.25 s per drawn frame:
     // wait for the look to settle rather than a fixed time (CI draws about one frame a second).
-    const warmPow = (): Promise<number | null> =>
+    const smokeLook = (): Promise<number | null> =>
       page.evaluate(() => {
-        // Debug-only reach into the Three renderer's actors (private fields are plain properties at runtime).
-        const r = window.__ember!.renderer as { actors?: { foxLook?: { uniforms: { uWarmPow: { value: number } } } } } | null;
-        return r?.actors?.foxLook?.uniforms.uWarmPow.value ?? null;
+        const d = window.__ember!.diagnostics();
+        return d?.kind === '3d' ? d.actors.foxLook.smoke : null;
       });
-    await expect.poll(warmPow, { timeout: 90_000, message: 'the fox look settles on its thick-smoke rim' }).toBeCloseTo(SMOKE_WARM_POW, 2);
+    await expect.poll(smokeLook, { timeout: 90_000, message: 'the fox look settles on its thick-smoke rim' }).toBeCloseTo(1, 3);
     const probe = await page.evaluate(() => {
-      // Debug-only reach into the Three renderer's actors (private fields are plain properties at runtime).
-      const r = window.__ember!.renderer as { actors?: { foxLook?: { uniforms: { uWarmPow: { value: number } } } } } | null;
-      return { smoky: window.__ember!.world.fox.smoky, warmPow: r?.actors?.foxLook?.uniforms.uWarmPow.value ?? null };
+      const d = window.__ember!.diagnostics();
+      return { smoky: window.__ember!.world.fox.smoky, smoke: d?.kind === '3d' ? d.actors.foxLook.smoke : null };
     });
     expect(probe.smoky).toBe(true);
-    expect(probe.warmPow, 'the fox look has switched to its thick-smoke rim').toBeCloseTo(SMOKE_WARM_POW, 2);
+    expect(probe.smoke, 'the fox look has switched to its thick-smoke rim').toBeCloseTo(1, 3);
     await expect(page.locator('.hud-distance')).toBeVisible();
     expect(watch.glErrors(), 'the veil shader compiles').toEqual([]);
     watch.expectClean();

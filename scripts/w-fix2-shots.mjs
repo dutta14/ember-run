@@ -1,3 +1,4 @@
+// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.
 // M4.5 track W fix 2 scratch: same seed, same sim frame (the sim freezes at an exact world.time) before/after.
 // Usage: PREFIX=before node scripts/w-fix2-shots.mjs docs/milestones/m4.5/screens http://127.0.0.1:4334/
 // Env: SHOTS=calm:6,fire:24  (name:sim-seconds)  SEED=1  RAYS=0 (force the ray pass off)

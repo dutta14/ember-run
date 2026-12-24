@@ -1,3 +1,4 @@
+// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.
 // M4.9 motion gate: deterministic frame sequences on a paused page clock (load-proof), plus paw-slide and
 // hop-cadence measurements read from the live rig. Adapted from scripts/m49-p-shots.mjs.
 // Usage: node scripts/m49-gate-shots.mjs docs/milestones/m4.9/screens http://127.0.0.1:4337/ [jump,gait,hop,wade,land,plume,glow]

@@ -1,9 +1,8 @@
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
-import type { BufferGeometry, InstancedMesh, Material, Mesh, Object3D, Scene } from 'three';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { BENIGN_GL, fastForwardUntil, GL_ERROR } from './helpers';
+import { BENIGN_GL, diag3, fastForwardUntil, GL_ERROR } from './helpers';
 // Type-only: brings in the `window.__ember` global declaration.
-export type { EmberDebugHook } from '../src/game/loop';
+export type { EmberDebugHook } from '../src/game/debugHook';
 
 /**
  * M4.5 Fidelity pass, browser-observable outcomes (docs/milestones/m4.5/README.md, decisions.md).
@@ -16,30 +15,16 @@ export type { EmberDebugHook } from '../src/game/loop';
  * checked over real frames. Low quality: nothing here is High-only (the contour, actor and halo materials and
  * the understorey are built on every tier), and a Low frame is ~3× cheaper on CI. Pure title and HUD DOM
  * checks use the 2D view, which has the same Solid UI.
- * Scene internals are read from `window.__ember.renderer` (the live ThreeRenderer) only for "the asset is in the
- * scene" checks (docs/README.md, Definition of done (tests)); everything else is DOM or sim state.
+ * "The asset is in the scene" checks (docs/README.md, Definition of done (tests)) read the typed
+ * `window.__ember.diagnostics()` snapshot (M5): `actors.layers` (lit, contour, legacy halo per family),
+ * `actors.drawn`, `layers` (ground, water, shrubs, tufts) and `detail.groundSurface`; everything else is DOM or sim
+ * state.
  */
 
 /** Title and HUD DOM checks: the Solid UI is the same over the 2D view, which draws ~3× faster on CI. */
 const TWO_D = 'renderer=2d';
 const STAY: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 };
 const SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', view: '3d', sound: true, vibration: false };
-
-/** The parts of the live ThreeRenderer these specs read (TS-private fields are plain properties at runtime). */
-interface R3 {
-  scene: Scene;
-  actors: {
-    halo: unknown;
-    species: Record<'rabbit' | 'deer' | 'owlet', { meshes: InstancedMesh[] }>;
-  };
-  terrain: {
-    ground: Mesh<BufferGeometry, Material>;
-    water: Mesh;
-    shrubs: InstancedMesh;
-    tufts: InstancedMesh;
-    waterCount: number;
-  };
-}
 
 class Console {
   readonly errors: string[] = [];
@@ -130,34 +115,24 @@ async function untilArg<T>(page: Page, fn: (a: number) => T, arg: number, timeou
   return (await h.jsonValue()) as NonNullable<T>;
 }
 
-/** Cache keys of every M4.5-era material in the scene graph (the look and the legacy halo set unique ones). */
-const sceneMaterialKeys = (page: Page): Promise<string[]> =>
-  page.evaluate(() => {
-    const r = window.__ember!.renderer as R3;
-    const keys = new Set<string>();
-    r.scene.traverse((o) => {
-      const m = (o as Mesh).material as Material | Material[] | undefined;
-      if (!m) return;
-      for (const x of Array.isArray(m) ? m : [m]) {
-        const k = x.customProgramCacheKey();
-        if (k.startsWith('er-')) keys.add(k);
-      }
-    });
-    return [...keys].sort();
-  });
+/** Which actor look layers are drawn in the scene, per family (fox, rabbit, deer, owlet). */
+const actorLayers = async (page: Page) => (await diag3(page)).actors.layers;
 
-const haloKeys = (keys: string[]): string[] => keys.filter((k) => k.startsWith('er-halo-'));
+/** The families with a legacy halo layer in the scene. */
+const haloFamilies = (l: Awaited<ReturnType<typeof actorLayers>>): string[] =>
+  Object.entries(l)
+    .filter(([, x]) => x.legacyHalo)
+    .map(([k]) => k);
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test.describe('M4.5 A1 actor look: legacy halo off by default, only behind ?halo=1', () => {
   test('the calm title scene has the M4.5 contour look and no legacy halo, with no console errors', async ({ page }) => {
     const watch = new Console(page);
     await openGame(page);
-    const keys = await sceneMaterialKeys(page);
-    expect(haloKeys(keys), keys.join(',')).toEqual([]);
-    expect(keys, 'the fox contour is in the scene').toContain('er-contour-fox');
-    expect(keys.some((k) => k.startsWith('er-actor2-')), 'the M4.5 lit actor material is in the scene').toBe(true);
-    expect(await page.evaluate(() => (window.__ember!.renderer as R3).actors.halo)).toBeNull();
+    const l = await actorLayers(page);
+    expect(haloFamilies(l), JSON.stringify(l)).toEqual([]);
+    expect(l.fox.contour, 'the fox contour is in the scene').toBe(true);
+    expect(l.fox.lit, 'the M4.5 lit actor material is in the scene').toBe(true);
     watch.expectClean();
   });
 
@@ -169,17 +144,19 @@ test.describe('M4.5 A1 actor look: legacy halo off by default, only behind ?halo
     await approachFire(page);
     await nextFrames(page, 2);
     expect(await page.evaluate(() => window.__ember!.info()!.fireLeadX), 'the wildfire is drawn').not.toBeNull();
-    const keys = await sceneMaterialKeys(page);
-    expect(haloKeys(keys), keys.join(',')).toEqual([]);
-    expect(keys).toContain('er-contour-fox');
+    const l = await actorLayers(page);
+    expect(haloFamilies(l), JSON.stringify(l)).toEqual([]);
+    expect(l.fox.contour).toBe(true);
     watch.expectClean();
   });
 
   test('with ?halo=1 the legacy fox and animal halos are built into the scene', async ({ page }) => {
     const watch = new Console(page);
     await openGame(page, { query: 'halo=1' });
-    const keys = await sceneMaterialKeys(page);
-    expect(keys).toEqual(expect.arrayContaining(['er-halo-fox', 'er-halo-rabbit', 'er-contour-fox']));
+    const l = await actorLayers(page);
+    expect(l.fox.legacyHalo, 'the legacy fox halo is in the scene').toBe(true);
+    expect(l.rabbit.legacyHalo, 'the legacy animal halo is in the scene').toBe(true);
+    expect(l.fox.contour).toBe(true);
     watch.expectClean();
   });
 });
@@ -189,16 +166,8 @@ test.describe('M4.5 W ground and water', () => {
   test('the ground, stream water, shrubs and grass tufts are part of the scene, and shrubs and tufts are drawn', async ({ page }) => {
     const watch = new Console(page);
     await openGame(page);
-    const t = await page.evaluate(() => {
-      const r = window.__ember!.renderer as R3;
-      const inScene = (o: Object3D): boolean => {
-        let p: Object3D | null = o;
-        while (p && p !== r.scene) p = p.parent;
-        return p === r.scene;
-      };
-      const { ground, water, shrubs, tufts } = r.terrain;
-      return { ground: inScene(ground), water: inScene(water), shrubs: inScene(shrubs), tufts: inScene(tufts), shrubN: shrubs.count, tuftN: tufts.count };
-    });
+    const { ground, water, shrubs, tufts } = (await diag3(page)).layers;
+    const t = { ground: ground.attached, water: water.attached, shrubs: shrubs.attached, tufts: tufts.attached, shrubN: shrubs.count, tuftN: tufts.count };
     expect(t).toMatchObject({ ground: true, water: true, shrubs: true, tufts: true });
     expect(t.shrubN, 'shrubs drawn').toBeGreaterThan(0);
     expect(t.tuftN, 'grass tufts drawn').toBeGreaterThan(0);
@@ -211,13 +180,13 @@ test.describe('M4.5 W ground and water', () => {
     await openGame(page);
     await startRun(page);
     await approachFire(page);
-    // aSurf is the ground's one-hot surface weight per vertex: [grass, ash, burning].
+    // `groundSurface` counts the ground's vertices by one-hot surface weight: grass, ash, burning.
     const burnt = await until(
       page,
       () => {
-        const a = (window.__ember!.renderer as R3).terrain.ground.geometry.getAttribute('aSurf').array as ArrayLike<number>;
-        let n = 0;
-        for (let i = 0; i < a.length; i += 3) if ((a[i + 1] ?? 0) > 0.5 || (a[i + 2] ?? 0) > 0.5) n++;
+        const d = window.__ember!.diagnostics({ detail: true });
+        const g = d?.kind === '3d' ? d.detail?.groundSurface : undefined;
+        const n = g ? g.ash + g.burning : 0;
         return n > 0 ? n : null;
       },
       30_000,
@@ -257,8 +226,8 @@ test.describe('M4.5 A2 species models', () => {
     await until(
       page,
       () => {
-        const sp = (window.__ember!.renderer as R3).actors.species;
-        return sp.deer.meshes.some((m) => m.count > 0) && sp.owlet.meshes.some((m) => m.count > 0);
+        const d = window.__ember!.diagnostics();
+        return d?.kind === '3d' && d.actors.drawn.deer > 0 && d.actors.drawn.owlet > 0;
       },
       30_000,
       'the deer and the owlet to be drawn',
@@ -335,8 +304,8 @@ test.describe.serial('M4.5 seed-1 stay run: stream, toast stack and refuge marke
     await until(
       page,
       () => {
-        const t = (window.__ember!.renderer as R3).terrain;
-        return t.water.visible && t.waterCount > 0;
+        const d = window.__ember!.diagnostics();
+        return d?.kind === '3d' && d.layers.water.visible && d.layers.water.count > 0;
       },
       30_000,
       'the stream water to be drawn',

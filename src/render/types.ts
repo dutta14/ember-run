@@ -1,6 +1,11 @@
 import type { FeelCue } from '../game/feel';
 import type { GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
+import type { ScreenPoint } from '../game/debugHook';
+import type { ActorProbeResult, DiagnosticsOptions, RenderDiagnostics } from './diagnostics';
+
+export type { ScreenPoint } from '../game/debugHook';
+export type { DiagnosticsOptions, RenderDiagnostics, ThreeDiagnostics } from './diagnostics';
 
 /** What the game loop is showing: drives camera behaviour and whether animation advances. */
 export type RenderMode = 'title' | 'play' | 'paused' | 'over';
@@ -78,5 +83,15 @@ export interface GameRenderer {
   setFlags(f: RenderFlags): void;
   setTouchLayout(touch: boolean): void;
   setQuality?(q: QualitySetting): void;
+  /** M5 typed test diagnostics of the last drawn frame (debug hook only; plain data, on demand). */
+  diagnostics(opts?: DiagnosticsOptions): RenderDiagnostics;
+  /** Debug hook: snap the camera to its settled framing for `world` now (3D only). */
+  snapCamera?(world: World): void;
+  /** Debug-only GPU fence after a draw, for the render timer (3D only). */
+  syncGpu?(): void;
+  /** Debug hook: every drawn actor's perimeter contrast on the next drawn frame (3D only). */
+  actorProbe?(): Promise<ActorProbeResult>;
+  /** Debug hook: world points → CSS px and NDC depth through the live camera (3D only). */
+  projectToScreen?(points: readonly (readonly [number, number, number])[]): ScreenPoint[];
   destroy(): void;
 }

@@ -1,3 +1,4 @@
+// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.
 // M3.5 item 5 (owner: "the fire is kinda choppy"): frame pacing + creeping-front capture.
 // Usage: npm run build && npx vite preview --port 4322 --strictPort & node scripts/m35-pacing.mjs <outDir> [baseUrl]
 // Env: RUNS=pace,front (default both), LABEL=after|before (log label), HEADED=1 (default) for real vsync pacing.

@@ -1,3 +1,4 @@
+// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.
 // M4.5 fidelity gate (art review) on the COMBINED build: every scene and actor close-up, 1×/2× (+390 px UI).
 // Usage: npx vite build --outDir node_modules/.dist-gate && npx vite preview --outDir node_modules/.dist-gate --port 4337 --strictPort --host 127.0.0.1 &
 //        DPR=1 RUNS=title,forest,crown,rock,smoke,over,actors node scripts/m45-gate-shots.mjs docs/milestones/m4.5/screens http://127.0.0.1:4337/

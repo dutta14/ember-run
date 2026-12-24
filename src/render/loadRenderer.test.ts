@@ -28,6 +28,7 @@ function fake(kind: RendererKind): GameRenderer & { destroy: Mock<() => void> } 
     onEvent: vi.fn(),
     setFlags: vi.fn(),
     setTouchLayout: vi.fn(),
+    diagnostics: vi.fn(() => ({ kind: '2d' as const })),
     destroy: vi.fn<() => void>(),
   };
 }
