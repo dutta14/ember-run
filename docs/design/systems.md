@@ -4,6 +4,22 @@
 
 Animals are in [animals.md](animals.md), refuges in [refuges.md](refuges.md), and biomes and weather in [world.md](world.md).
 
+## 3.0 Controls
+
+The current bindings. The title screen shows the same list (`title.controls.kbd` in `src/copy.ts`).
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Push ahead | → or D | — (the fox runs on its own) |
+| Brake / walk back | ← or A | Hold **Brake** |
+| Jump (hold to leap) | Space, ↑ or W | Tap anywhere (hold to leap) |
+| Dash (uses stamina) | Shift | **Dash** |
+| Drop a carried ember (pickup is automatic) | E | **Drop** |
+| Sound on or off | M | Settings |
+| Pause | Esc or P | ‖ (top right) |
+
+The game pauses automatically when the tab is hidden.
+
 ## 3.1 Movement (the fox)
 - The fox runs on its own with momentum. → pushes harder; ← brakes, then walks back slowly. Walking back is risky but sometimes worth it to grab an ember.
 - **Jump:** a tap is a short hop; holding gives a long leap. A short grace window makes late presses still count.
