@@ -126,6 +126,7 @@ When the owner says it's a polish day, work the [polish roadmap](docs/POLISH_ROA
 - **No screenshots or previews in git, ever**, including in history.
 - **Keep specs current (owner rule, 2026-12-23):** later milestones are specified in detail so agents never have to guess, so those details must stay true.
   - **At kickoff,** the Architect checks the milestone's roadmap row and `docs/design/` specs against the decision log ([docs/design/decisions.md](docs/design/decisions.md)) and the latest playtest results, and lists every conflict for the owner to resolve before work starts. Agents never resolve a conflict by guessing.
+  - **Also at kickoff,** the Architect checks the [polish roadmap](docs/POLISH_ROADMAP.md) for items whose **Fits best with** is this milestone: open ones are folded into scope (row marked "→ M<n>"), done ones are listed as baselines to keep.
   - **At the end of a milestone,** if a decision or playtest changed the plan, update the roadmap rows and design specs of every later milestone it affects, not just the current one, and record the change in the decision log.
 - **No dead code (owner rule, 2026-12-24):** delete unused code instead of keeping it with a warning, and export only what another file imports. `npm run knip` must pass (CI enforces it). Record each removal in the milestone's `decisions.md`, or in [docs/design/decisions.md](docs/design/decisions.md) outside a milestone.
 - **Determinism:** `src/sim` stays pure and seeded. GOLDEN in `world.test.ts` is re-pinned only in its own commit.
