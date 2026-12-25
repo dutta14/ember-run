@@ -12,7 +12,7 @@ import { TERRAIN } from '../config/world';
 import { createDirector, updatePressure } from './director';
 import { createRng } from './rng';
 import { Terrain } from './terrain';
-import { RIGHT } from './testHelpers';
+import { press, RIGHT } from './testHelpers';
 import { World } from './world';
 
 vi.mock('../biomes/gameplay', async (orig) => {
@@ -169,4 +169,22 @@ describe('test biome: gameplay blend (PM 36)', () => {
     };
     expect(run()).toBe(run());
   });
+
+  it('defaults a world to the PINE_ONLY schedule object and keeps the schedule it is given', () => {
+    expect(new World({ seed: 7 }).biomes).toBe(PINE_ONLY);
+    const s = { ...TEST_SCHEDULE };
+    expect(new World({ seed: 7, biomes: s }).biomes).toBe(s);
+  });
+
+  it.each(SEEDS)('ends two runs of seed %s on the test schedule, past x = 1300, with equal snapshots and rng state (criterion 33)', (seed) => {
+    const hop = press({ right: true, jumpHeld: true, jumpPressed: true });
+    const run = (): { x: number; snap: string; rng: number } => {
+      const w = new World({ seed, biomes: TEST_SCHEDULE });
+      for (let i = 0; w.fox.x <= 1300 && !w.over && i < 20_000; i++) w.step(i % 30 === 0 ? hop : RIGHT);
+      return { x: w.fox.x, snap: JSON.stringify(w.snapshot()), rng: w.rng.state() };
+    };
+    const a = run();
+    expect(a.x).toBeGreaterThan(1300);
+    expect(run()).toEqual(a);
+  }, 60_000);
 });

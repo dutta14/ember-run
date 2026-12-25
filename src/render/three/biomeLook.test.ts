@@ -329,3 +329,72 @@ describe('test biome: visual blend (PM 37)', () => {
     }
   });
 });
+
+describe('test biome: samplers follow the run (decisions 17 and 20)', () => {
+  /** Every colour uniform in the scene, by name and order: the whole biome-tinted look, not just the five probes. */
+  const colours = (): [string, number[]][] =>
+    uniformsOf(r.scene).flatMap((u) => Object.entries(u).flatMap(([k, v]) => ((v?.value as Color | undefined)?.isColor ? [[k, rgb(v?.value as Color)] as [string, number[]]] : [])));
+
+  it('keeps the 3D sampler for a new run on the same schedule object and rebuilds it once for a new one', () => {
+    const sampler = (): unknown => (r as unknown as { frame: Frame }).frame.biomes;
+    show(TEST_SCHEDULE, 500);
+    const first = sampler();
+    show(TEST_SCHEDULE, 920);
+    expect(sampler()).toBe(first);
+    show({ ...TEST_SCHEDULE }, 920);
+    const rebuilt = sampler();
+    expect(rebuilt).not.toBe(first);
+    r.render(new World({ seed: SEED, completedObjectives: [], feel: true, biomes: (rebuilt as BiomeSampler<BiomePresentation>).schedule }), 'play', 1, 1 / 60, 16);
+    expect(sampler()).toBe(rebuilt);
+  });
+
+  it('shows the test look on the very first frame of a test run that follows a pine run (values seeded as pine)', () => {
+    show(TEST_ONLY, 1300, 4);
+    const settled = colours();
+    show(PINE_ONLY, 1300, 4);
+    expect(colours()).not.toEqual(settled);
+    show(TEST_ONLY, 1300, 1);
+    expect(colours()).toEqual(settled);
+  });
+
+  it('shows the pine look on the first frame of a pine run that follows a test run', () => {
+    show(PINE_ONLY, 500, 4);
+    const settled = colours();
+    show(TEST_ONLY, 500, 4);
+    show(PINE_ONLY, 500, 1);
+    expect(colours()).toEqual(settled);
+  });
+
+  it('feeds GameAudio the wind bed of the biome at the fox and rebuilds its sampler for a new schedule', async () => {
+    const { AudioEngine } = await import('../../audio/AudioEngine');
+    const { GameAudio } = await import('../../game/gameAudio');
+    const { SettingsSession } = await import('../../game/settings');
+    const { SafeStorage } = await import('../../game/storage');
+    const { createAppStore } = await import('../../ui/store');
+    const scenes: { windCenter: number; wind: number }[] = [];
+    const spy = vi.spyOn(AudioEngine.prototype, 'update').mockImplementation((scene) => void (scene && scenes.push({ windCenter: scene.windCenter, wind: scene.wind })));
+    try {
+      const store = createAppStore();
+      store[1]('screen', 'playing');
+      const data = new Map<string, string>();
+      const session = new SettingsSession(new SafeStorage({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }), store);
+      const audio = new GameAudio(store, session, null as never, true);
+      const centreAt = (schedule: BiomeSchedule, x: number): number => {
+        const w = new World({ seed: SEED, completedObjectives: [], feel: true, biomes: schedule });
+        w.terrain.ensure(x + 400);
+        w.fox.x = w.fox.prevX = x;
+        w.fox.y = w.fox.prevY = w.terrain.heightAt(x);
+        audio.update(w, 0, false, 1 / 60, 1 / 60);
+        return scenes.at(-1)?.windCenter ?? NaN;
+      };
+      expect(centreAt(TEST_SCHEDULE, 1300)).toBe(480);
+      expect(centreAt(TEST_SCHEDULE, 920)).toBe(400);
+      expect(centreAt(TEST_SCHEDULE, 500)).toBe(320);
+      expect(centreAt(PINE_ONLY, 1300)).toBe(320);
+      expect(centreAt(TEST_ONLY, 500)).toBe(480);
+      audio.dispose();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

@@ -6,6 +6,7 @@ import { PINE_PRESENTATION } from './pine/presentation';
 import { BIOME_PRESENTATION, mixPresentation, mixRgbLinear, type BiomePresentation } from './presentation';
 import { BiomeSampler } from './sampler';
 import { PINE_ONLY } from './schedule';
+import { TEST_GAMEPLAY, TEST_PRESENTATION, TEST_SCHEDULE } from './testBiome.fixture';
 
 /** M7 P5 (architecture §6): the registries' key sets (a), mixer completeness (b), exactness at t = 0 (c) and rounding (d). */
 
@@ -200,5 +201,35 @@ describe('mixPresentation', () => {
     expect(first).not.toBe(other);
     expect(first.ATMOS.parallax).toHaveLength(4);
     expect(leaves(first).length).toBe(leaves(PINE_PRESENTATION).length);
+  });
+});
+
+describe('sampler history independence (3D→2D fallback mid-transition)', () => {
+  const XS = [500, 800, 801, 920, 1039.5, 1040, 1300, 1600, 1720, 1840];
+  const snap = (v: unknown): Leaf[] => leaves(v);
+
+  it('gives the same presentation at every x whatever was sampled before, forwards or backwards', () => {
+    const rows = { ...BIOME_PRESENTATION, test: TEST_PRESENTATION };
+    const fresh = (x: number): Leaf[] => snap(new BiomeSampler(TEST_SCHEDULE, rows, mixPresentation).at(x));
+    const used = new BiomeSampler(TEST_SCHEDULE, rows, mixPresentation);
+    for (const x of [...XS, ...[...XS].reverse()]) expect(snap(used.at(x)), `x ${x}`).toEqual(fresh(x));
+  });
+
+  it('gives the same gameplay at every x whatever was sampled before, forwards or backwards', () => {
+    const rows = { ...BIOME_GAMEPLAY, test: TEST_GAMEPLAY };
+    const fresh = (x: number): Leaf[] => snap(new BiomeSampler(TEST_SCHEDULE, rows, mixGameplay).at(x));
+    const used = new BiomeSampler(TEST_SCHEDULE, rows, mixGameplay);
+    for (const x of [...XS, ...[...XS].reverse()]) expect(snap(used.at(x)), `x ${x}`).toEqual(fresh(x));
+  });
+
+  it('never writes into a registry row while mixing', () => {
+    const before = [snap(PINE_PRESENTATION), snap(TEST_PRESENTATION), snap(PINE_GAMEPLAY), snap(TEST_GAMEPLAY)];
+    const p = new BiomeSampler(TEST_SCHEDULE, { ...BIOME_PRESENTATION, test: TEST_PRESENTATION }, mixPresentation);
+    const g = new BiomeSampler(TEST_SCHEDULE, { ...BIOME_GAMEPLAY, test: TEST_GAMEPLAY }, mixGameplay);
+    for (const x of XS) {
+      p.at(x);
+      g.at(x);
+    }
+    expect([snap(PINE_PRESENTATION), snap(TEST_PRESENTATION), snap(PINE_GAMEPLAY), snap(TEST_GAMEPLAY)]).toEqual(before);
   });
 });

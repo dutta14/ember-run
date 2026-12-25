@@ -62,6 +62,30 @@ describe('blendAt', () => {
     expect(b.b).toBeLessThan(PQ.cycle.length);
   });
 
+  it('is exactly halfway in a zone a million metres out (no float drift in the cycle index)', () => {
+    expect(at(PQ, 1e6 + 120)).toEqual({ a: 1, b: 0, t: 0.5 });
+    expect(at(PQ, 1e6 + 240)).toEqual({ a: 0, b: 0, t: 0 });
+  });
+
+  it('stays the pure previous biome just below every boundary out to 2e8 m', () => {
+    const odd: BiomeSchedule = { cycle: ['p', 'q'], lengthM: 333.3, transitionM: 240 };
+    for (const s of [PQ, odd]) {
+      for (let k = 1; k < 600_000; k += 997) {
+        const edge = k * s.lengthM;
+        for (const x of [edge - 1e-6 * Math.max(1, edge / 1e4), edge]) {
+          const b = at(s, x);
+          expect(b.t, `x ${x}`).toBeGreaterThanOrEqual(0);
+          expect(b.t, `x ${x}`).toBeLessThan(1e-6);
+        }
+      }
+    }
+  });
+
+  it('never blends on a one-biome schedule, boundaries included', () => {
+    const one: BiomeSchedule = { ...PQ, cycle: ['q'] };
+    for (const x of [-60, 0, 1000, 1120, 2000, 1e6 + 120]) expect(at(one, x)).toEqual({ a: 0, b: 0, t: 0 });
+  });
+
   it('writes into the object it is given', () => {
     const out = fresh();
     expect(blendAt(PQ, 1100, out)).toBe(out);
@@ -82,6 +106,14 @@ describe('validateSchedule and sampler construction', () => {
     expect(() => validateSchedule({ ...PQ, lengthM: 240 })).toThrow(/240.*240/);
   });
 
+  it('rejects a biome shorter than its transition, naming both lengths', () => {
+    expect(() => validateSchedule({ ...PQ, lengthM: 200 })).toThrow('lengthM must exceed transitionM (got lengthM 200, transitionM 240)');
+  });
+
+  it('accepts a one-biome cycle', () => {
+    expect(() => validateSchedule({ ...PQ, cycle: ['p'] })).not.toThrow();
+  });
+
   it('rejects a cycle id missing from the registry, naming the id', () => {
     expect(() => new BiomeSampler({ ...PQ, cycle: ['p', 'nope'] }, ROWS, mixRow)).toThrow('Unknown biome "nope" in schedule cycle');
   });
@@ -96,6 +128,22 @@ describe('BiomeSampler', () => {
     const s = new BiomeSampler(PQ, ROWS, mixRow);
     expect(s.at(-60)).toBe(ROWS.p);
     expect(s.at(1500)).toBe(ROWS.q);
+  });
+
+  it('returns the registry objects at x = 0, at the second boundary and after the cycle wraps', () => {
+    const s = new BiomeSampler(PQ, ROWS, mixRow);
+    expect(s.at(0)).toBe(ROWS.p);
+    expect(s.at(-0)).toBe(ROWS.p);
+    expect(s.at(1240)).toBe(ROWS.q);
+    expect(s.at(2000)).toBe(ROWS.q);
+    expect(s.at(2240)).toBe(ROWS.p);
+  });
+
+  it('is continuous at both ends of a zone', () => {
+    const s = new BiomeSampler(PQ, ROWS, mixRow);
+    expect(s.at(1000 + 1e-6).v).toBeCloseTo(0, 9);
+    expect(s.at(1240 - 1e-6).v).toBeCloseTo(10, 9);
+    expect(s.at(2000 + 1e-6).v).toBeCloseTo(10, 9);
   });
 
   it('mixes into one reused scratch object inside a transition', () => {
