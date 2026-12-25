@@ -1,4 +1,4 @@
-import { LAYER, LAYERS } from '../config';
+import { LAYER, LAYERS } from '../config/engine';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD, type FireGrid } from './fire';
 
 /** Who burnt a column's ground (A6). The grid keeps each cell's `kind` after it burns out. */

@@ -1,4 +1,6 @@
-import { LAYER, REFUGE } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { REFUGE } from '../config/animals';
+import { LAYER } from '../config/engine';
 import { CELL_BURNT, FireGrid } from './fire';
 import { approachBurnt, createRefuge, isProtectedBy, refugeDanger, stepRefuge } from './refuges';
 import { Terrain } from './terrain';
@@ -43,7 +45,7 @@ describe('refuge rules', () => {
     const t = new Terrain(1);
     const def = t.refuges[0];
     if (!def) throw new Error('missing refuge');
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, def.x1 + 40);
     const r = createRefuge(def);
     r.state = 'sheltering';
@@ -106,7 +108,7 @@ describe('refuge rules', () => {
     const def = t.refuges[0];
     if (!def) throw new Error('missing refuge');
     for (let c = def.x0 - REFUGE.APPROACH; c < def.x0; c++) t.groundFuel[t.idx(c)] = 0;
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, def.x1 + 40);
     const r = createRefuge(def);
     r.state = 'sheltering';

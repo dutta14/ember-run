@@ -1,4 +1,7 @@
-import { AUDIO, DIRECTOR, EMBER, OWLET, WEATHER } from '../config';
+import { OWLET } from '../config/animals';
+import { AUDIO } from '../config/audio';
+import { DIRECTOR, WEATHER } from '../config/fire';
+import { EMBER } from '../config/fox';
 import type { FeelCue, Surface } from '../game/feel';
 import type { WindShiftKind, WindTrend } from '../sim/weather';
 import type { SoundId, SoundParams } from './soundBank';

@@ -1,4 +1,6 @@
-import { DIRECTOR, LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
+import { DIRECTOR } from '../config/fire';
 import { capIgnitionX, createDirector, stepDirector, updatePressure } from './director';
 import { createEmbers } from './embers';
 import { FireGrid } from './fire';
@@ -9,7 +11,7 @@ const DT = 1 / 60;
 
 function setup() {
   const terrain = flatTerrain(1, 500);
-  const fire = new FireGrid(terrain);
+  const fire = new FireGrid(terrain, PINE_FIRE);
   fire.setWindow(-60, 480);
   const rng = createRng(3);
   const d = createDirector(0, rng);

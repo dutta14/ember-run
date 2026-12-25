@@ -1,4 +1,6 @@
-import { FOLLOWER, LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { FOLLOWER } from '../config/animals';
+import { LAYER } from '../config/engine';
 import { FireGrid } from './fire';
 import { addAnimal, commitLine, createFollowers, dismountCarried, hasAnimals, shelteredWeight, stepFollowers, summarize, type FollowerState } from './followers';
 import { createFox, moveFox, type FoxState } from './fox';
@@ -26,7 +28,7 @@ function rig(spawns: number[], foxX = 20, dense: [number, number] | null = null)
   if (dense) for (let c = dense[0]; c < dense[1]; c++) setColumn(t, c, { shrub: 0.7, canopy: 0.9 });
   t.rabbitSpawns.length = 0;
   t.rabbitSpawns.push(...spawns);
-  const fire = new FireGrid(t);
+  const fire = new FireGrid(t, PINE_FIRE);
   fire.setWindow(-60, 380);
   const rng = createRng(1);
   const r: Rig = {
@@ -129,7 +131,7 @@ describe('followers', () => {
     for (let c = Math.floor(rabbit.x) - 3; c < Math.floor(rabbit.x) + 3; c++) {
       setColumn(r.t, c, { shrub: 0.7, canopy: 0.9 });
     }
-    const fire = new FireGrid(r.t);
+    const fire = new FireGrid(r.t, PINE_FIRE);
     fire.setWindow(-60, 380);
     for (let c = Math.floor(rabbit.x) - 3; c < Math.floor(rabbit.x) + 3; c++) {
       fire.ignite(c, LAYER.GROUND);
@@ -160,7 +162,7 @@ describe('followers: species (M4)', () => {
     for (let c = Math.floor(x) - 1; c <= Math.floor(x) + 1; c++) {
       setColumn(r.t, c, { shrub: 0.25 });
     }
-    const fire = new FireGrid(r.t);
+    const fire = new FireGrid(r.t, PINE_FIRE);
     fire.setWindow(-60, 380);
     for (let c = Math.floor(x) - 1; c <= Math.floor(x) + 1; c++) {
       fire.ignite(c, LAYER.GROUND);

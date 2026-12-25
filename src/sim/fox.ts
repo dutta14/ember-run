@@ -1,4 +1,5 @@
-import { FOX, LANDING, MOVE, SCORE, TERRAIN, type MoveTuning } from '../config';
+import { FOX, LANDING, MOVE, type MoveTuning } from '../config/fox';
+import { SCORE, TERRAIN } from '../config/world';
 import { KIND_BACKBURN, KIND_WILD, type FireGrid, type FireKind } from './fire';
 import { isSmoky } from './smoke';
 import type { FoxLoad } from './species';

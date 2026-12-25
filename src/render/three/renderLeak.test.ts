@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BufferGeometry, Material, Object3D, Texture, type Scene } from 'three';
 import { Autopilot } from '../../game/autopilot';
 import { Feel } from '../../game/feel';
-import { SIM } from '../../config';
+import { SIM } from '../../config/engine';
 import { type GameEvent } from '../../sim/types';
 import { World } from '../../sim/world';
 

@@ -1,4 +1,4 @@
-import { RENDER3D } from '../config';
+import { RENDER3D } from '../config/view';
 import type { GameRenderer, RendererKind, RendererOptions } from './types';
 
 /** `?renderer=2d|3d` (case-insensitive); anything else is treated as absent. */

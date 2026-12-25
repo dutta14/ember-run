@@ -1,5 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
-import { ART, FIRE_FX, LAYER } from '../../config';
+import { ART } from '../../config';
+import { LAYER } from '../../config/engine';
+import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import { hash01 } from '../../sim/rng';
 import type { RefugeDef, Terrain } from '../../sim/terrain';

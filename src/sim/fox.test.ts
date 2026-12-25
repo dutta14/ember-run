@@ -1,4 +1,6 @@
-import { FOX, LAYER, MOVE, MOVE_M2, type MoveTuning } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
+import { FOX, MOVE, MOVE_M2, type MoveTuning } from '../config/fox';
 import { FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, exposeFox, landingImpact, moveFox, type FoxState } from './fox';
 import { createRng } from './rng';
@@ -148,7 +150,7 @@ describe('fox movement', () => {
 describe('fox exposure', () => {
   it('heats up beside flames and cools down away from them', () => {
     const t = flatTerrain();
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, 300);
     for (let c = 18; c < 22; c++) fire.ignite(c, LAYER.GROUND);
     fire.step(DT, 2.5, 1, createRng(1), 0);
@@ -166,7 +168,7 @@ describe('fox exposure', () => {
     const t = new Terrain(1);
     const r = t.refuges[0];
     if (!r) throw new Error('missing refuge');
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, r.x1 + 20);
     for (let c = r.x0 - 4; c < r.x0; c++) {
       fire.ignite(c, LAYER.GROUND);
@@ -187,7 +189,7 @@ describe('fox exposure', () => {
   /** Heat gained in one tick (from 0.5) by a fox at x 50.5 over a burning ground cell (col 50), and the gain without the base. */
   function inFireGain(opts: { airborne: boolean; backburn?: boolean }): { gain: number; terms: number } {
     const t = flatTerrain();
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, 300);
     fire.ignite(50, LAYER.GROUND, opts.backburn ? KIND_BACKBURN : undefined);
     fire.step(DT, 0, 1, createRng(1), 0);
@@ -223,7 +225,7 @@ describe('fox exposure', () => {
 
   it('warns once when heat crosses the warning line', () => {
     const t = flatTerrain();
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, 300);
     for (let c = 18; c < 24; c++) fire.ignite(c, LAYER.GROUND);
     fire.step(DT, 2.5, 1, createRng(1), 0);
@@ -236,7 +238,7 @@ describe('fox exposure', () => {
 
   it('awards a close call after surviving very high heat', () => {
     const t = flatTerrain();
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(-60, 300);
     const fox = createFox(t, 200);
     fox.heat = 0.9;

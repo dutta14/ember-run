@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Color, Matrix4, Vector3 } from 'three';
-import { ART, QUALITY } from '../../../config';
+import { ART } from '../../../config';
+import { QUALITY } from '../../../config/engine';
 import { World } from '../../../sim/world';
 import { atmosphere } from '../../shared/palette';
 import type { Frame } from '../frame';

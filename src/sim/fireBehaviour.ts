@@ -1,10 +1,11 @@
-import { FIRE_BEHAVIOUR } from '../config';
+import type { FireTable } from '../biomes/gameplay';
+import { FIRE } from '../config/fire';
 
 /**
- * Fire-behaviour rules (M4.9 Track F, physics-audit §3). Pure: no state, no RNG, no clock. Every number lives in
- * `FIRE_BEHAVIOUR`; `FireGrid.step` asks these functions for its multipliers instead of doing inline maths.
+ * Fire-behaviour rules (M4.9 Track F, physics-audit §3). Pure: no state, no RNG, no clock. Every number lives in the
+ * world's `FireTable` (pine: `PINE_FIRE`); `FireGrid.step` asks these functions for its multipliers instead of doing inline maths.
  *
- * The heat model (`FIRE`) still decides ignition, so the wind and slope curves are emission multipliers calibrated
+ * The table's heat model still decides ignition, so the wind and slope curves are emission multipliers calibrated
  * against measured ROS (`fireBehaviour.test.ts`). Backing is the exception: a guaranteed creep at an explicit ROS.
  */
 
@@ -24,43 +25,43 @@ function lerpCurve(curve: Curve, x: number): number {
 }
 
 /** Head-fire emission multiplier for a wind speed (sign ignored). */
-export function windFactor(wind: number): number {
-  return lerpCurve(FIRE_BEHAVIOUR.WIND.HEAD, Math.abs(wind));
+export function windFactor(tb: FireTable, wind: number): number {
+  return lerpCurve(tb.WIND.HEAD, Math.abs(wind));
 }
 
 /** Upwind emission multiplier: symmetric with the head in calm air, below ignition once there is any wind. */
-export function upwindFactor(wind: number): number {
-  return lerpCurve(FIRE_BEHAVIOUR.WIND.UPWIND, Math.abs(wind));
+export function upwindFactor(tb: FireTable, wind: number): number {
+  return lerpCurve(tb.WIND.UPWIND, Math.abs(wind));
 }
 
 /** Emission multiplier for a signed gradient s = rise / run towards the receiving cell (+ uphill). Convex, clamped. */
-export function slopeFactor(s: number): number {
-  const { K_UP, K_DN, MIN, MAX } = FIRE_BEHAVIOUR.SLOPE;
+export function slopeFactor(tb: FireTable, s: number): number {
+  const { K_UP, K_DN, MIN, MAX } = tb.SLOPE;
   return s >= 0 ? Math.min(MAX, Math.exp(K_UP * s)) : Math.max(MIN, Math.exp(K_DN * s));
 }
 
 /** Combined wind × slope emission, capped so no run or gust outpaces `ROS_CAP`. */
-export function spreadMult(windMult: number, slope: number): number {
-  return Math.min(FIRE_BEHAVIOUR.SPREAD_CAP, windMult * slopeFactor(slope));
+export function spreadMult(tb: FireTable, windMult: number, slope: number): number {
+  return Math.min(tb.SPREAD_CAP, windMult * slopeFactor(tb, slope));
 }
 
 /** 0..DAMP_MAX: drier than the reference creeps faster; at the extinction moisture backing stops. */
-export function moistureDamping(moisture: number, dryness: number): number {
-  const { MOISTURE_REF, MOISTURE_EXT, DAMP_MAX } = FIRE_BEHAVIOUR.BACKING;
+export function moistureDamping(tb: FireTable, moisture: number, dryness: number): number {
+  const { MOISTURE_REF, MOISTURE_EXT, DAMP_MAX } = tb.BACKING;
   const k = (MOISTURE_EXT - moisture * dryness) / (MOISTURE_EXT - MOISTURE_REF);
   return Math.min(DAMP_MAX, Math.max(0, k));
 }
 
 /** Backing (upwind creep) ROS in m/s: slower in stronger wind, never zero in dry fuel. */
-export function backingRos(wind: number, moisture: number, dryness: number): number {
-  const { ROS_MAX, PER_WIND, ROS_MIN } = FIRE_BEHAVIOUR.BACKING;
+export function backingRos(tb: FireTable, wind: number, moisture: number, dryness: number): number {
+  const { ROS_MAX, PER_WIND, ROS_MIN } = tb.BACKING;
   const ros = Math.min(ROS_MAX, Math.max(ROS_MIN, ROS_MAX - PER_WIND * Math.abs(wind)));
-  return ros * moistureDamping(moisture, dryness);
+  return ros * moistureDamping(tb, moisture, dryness);
 }
 
 /** Emission multiplier for backburn-kind fire: cooler fire is slower fire (Byram), about half the wildfire ROS. */
-export function backburnSpreadMult(): number {
-  return FIRE_BEHAVIOUR.BACKBURN.EMIT;
+export function backburnSpreadMult(tb: FireTable): number {
+  return tb.BACKBURN.EMIT;
 }
 
 /**
@@ -69,5 +70,5 @@ export function backburnSpreadMult(): number {
  * on dry or heavy fuel; this hard limit holds the front to ≤ `ROS_CAP` m/s for every fuel.
  */
 export function capArrival(arrival: number, cols: number): number {
-  return arrival + Math.abs(cols) / FIRE_BEHAVIOUR.ROS_CAP;
+  return arrival + Math.abs(cols) / FIRE.ROS_CAP;
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { RENDER3D } from '../config';
+import { RENDER3D } from '../config/view';
 import type { GameRenderer, RendererKind } from './types';
 import type { RendererOptions } from './types';
 

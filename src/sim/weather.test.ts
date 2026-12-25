@@ -1,4 +1,6 @@
-import { SIM, WEATHER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { SIM } from '../config/engine';
+import { WEATHER } from '../config/fire';
 import { FireGrid } from './fire';
 import { createRng } from './rng';
 import { flatTerrain } from './testHelpers';
@@ -152,7 +154,7 @@ describe('effectiveWind', () => {
 describe('wind shifts and the fire front', () => {
   function frontAfter(wind: number): number {
     const t = flatTerrain(9, 400);
-    const fire = new FireGrid(t);
+    const fire = new FireGrid(t, PINE_FIRE);
     fire.setWindow(t.minCol, 300);
     fire.ignite(10, 0);
     const rng = createRng(9);

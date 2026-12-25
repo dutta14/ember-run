@@ -1,4 +1,5 @@
-import { DEER, REFUGE_KINDS, TERRAIN, WORLD } from '../config';
+import { REFUGE_KINDS } from '../config/animals';
+import { DEER, TERRAIN, WORLD } from '../config/world';
 import { Terrain, type RefugeDefOf } from './terrain';
 
 describe('Terrain', () => {

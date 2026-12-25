@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { FOLLOWER, OWLET, REFUGE, RENDER } from '../../config';
+import { FOLLOWER, OWLET, REFUGE } from '../../config/animals';
+import { RENDER } from '../../config/view';
 import { t } from '../../copy';
 import type { Drift } from '../../sim/embers';
 import type { Rabbit } from '../../sim/followers';

@@ -1,4 +1,4 @@
-import { DEER, TERRAIN, WORLD } from '../config';
+import { DEER, TERRAIN, WORLD } from '../config/world';
 import { fbm1D, valueNoise1D } from './noise';
 import { REFUGE_TERRAIN, TERRAIN_REFUGE_KINDS, pickTerrainKind, terrainRowOf, type RefugeSurface, type TerrainRefugeDef } from './refugeTerrain';
 import { deriveRng, type Rng } from './rng';

@@ -1,4 +1,4 @@
-import { MUSIC } from '../config';
+import { MUSIC } from '../config/audio';
 import { createRng, type Rng } from '../sim/rng';
 import { dbToGain, fdnReverb, type NoiseBank, VoiceGraph } from './synth';
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ART, FRAMING, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { FRAMING, RENDER3D } from '../../config/view';
 import { basePpmFor, dollyDistance, visibleWidth2d, visibleWidthAt } from '../shared/view3d';
 import { clearingAt, createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { pickSpecies } from './treeKit';

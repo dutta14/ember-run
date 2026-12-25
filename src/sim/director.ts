@@ -1,4 +1,7 @@
-import { DIRECTOR, EMBER, FIRE, LAYER, REFUGE } from '../config';
+import { REFUGE } from '../config/animals';
+import { LAYER } from '../config/engine';
+import { DIRECTOR, FIRE } from '../config/fire';
+import { EMBER } from '../config/fox';
 import { spawnDrift, type EmberState } from './embers';
 import { KIND_WILD, type FireGrid } from './fire';
 import type { Rng } from './rng';

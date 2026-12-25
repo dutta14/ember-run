@@ -1,5 +1,7 @@
 import { Color } from 'three';
-import { ART, QUALITY, RENDER, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { QUALITY } from '../../config/engine';
+import { RENDER, RENDER3D } from '../../config/view';
 import type { World } from '../../sim/world';
 import { atmosphere, type Atmosphere } from '../shared/palette';
 import { applyWeather, createWeatherVisual, type WeatherVisual } from '../shared/weather';

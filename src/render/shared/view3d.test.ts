@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ART, FRAMING, RENDER, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { FRAMING, RENDER, RENDER3D } from '../../config/view';
 import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, nearness3d, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
 
 describe('dollyDistance', () => {

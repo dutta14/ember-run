@@ -1,4 +1,4 @@
-import { SIM } from '../config';
+import { SIM } from '../config/engine';
 import { NO_INPUT, type Input } from '../sim/types';
 import type { World } from '../sim/world';
 

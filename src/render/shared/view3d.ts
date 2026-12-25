@@ -1,4 +1,5 @@
-import { ART, RENDER, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { RENDER, RENDER3D } from '../../config/view';
 import type { FoxState } from '../../sim/fox';
 import type { Terrain } from '../../sim/terrain';
 

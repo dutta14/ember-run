@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { LEVEL_1_OBJECTIVES } from '../config';
+import { LEVEL_1_OBJECTIVES } from '../config/world';
 import { t } from '../copy';
 import { TitleScreen } from './TitleScreen';
 import { createAppStore, type AppState } from './store';

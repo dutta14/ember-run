@@ -1,4 +1,4 @@
-import { FEEL } from '../../config';
+import { FEEL } from '../../config/ui';
 import type { World } from '../../sim/world';
 import { createFoxPose, foxPose } from '../shared/view3d';
 import type { RenderMode } from '../types';

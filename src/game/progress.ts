@@ -1,4 +1,4 @@
-import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
+import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config/world';
 import type { RunStats } from '../sim/types';
 import { parseRecord, type SafeStorage } from './storage';
 

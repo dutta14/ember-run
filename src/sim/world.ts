@@ -1,4 +1,8 @@
-import { EMBER, FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { SIM } from '../config/engine';
+import { FIRE } from '../config/fire';
+import { EMBER, MOVE, MOVE_M2, type MoveTuning } from '../config/fox';
+import { LEVEL_1_OBJECTIVES, WORLD, type ObjectiveId } from '../config/world';
 import { wildFrontX } from './burnKind';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
 import { createEmbers, stepEmbers, type EmberState } from './embers';
@@ -69,7 +73,7 @@ export class World {
     this.weather = createWeather(this.seed);
     this.owlets = createOwletState(this.seed);
     this.terrain = new Terrain(this.seed);
-    this.fire = new FireGrid(this.terrain);
+    this.fire = new FireGrid(this.terrain, PINE_FIRE);
     this.fox = createFox(this.terrain, WORLD.FOX_START_X);
     this.embers = createEmbers();
     this.followers = createFollowers();

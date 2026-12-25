@@ -17,7 +17,9 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ART, FIRE_FX, LAYER } from '../../config';
+import { ART } from '../../config';
+import { LAYER } from '../../config/engine';
+import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { LUMA_GLSL, luminance } from './colorMath';
 import { h01, halfWidthAt, type Frame } from './frame';

@@ -1,5 +1,7 @@
 import { Color } from 'three';
-import { ART, FIRE, FIRE_FX, LAYER, LAYERS } from '../../config';
+import { ART } from '../../config';
+import { LAYER, LAYERS } from '../../config/engine';
+import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import type { Terrain } from '../../sim/terrain';
 import type { Forest } from './forest';
@@ -35,7 +37,7 @@ export function crackColor(cool: number, out: Color): Color {
 function canopyHeat01(fire: FireGrid, col: number): number {
   if (!fire.inGrid(col)) return 0;
   const k = (col - fire.minCol) * LAYERS + LAYER.CANOPY;
-  return Math.min(1, ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / FIRE.IGNITION_HEAT);
+  return Math.min(1, ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / fire.table.IGNITION_HEAT);
 }
 
 /** Species of a sim tree (stable per column); aspen never stands within `aspenRefugeM` of a refuge (§B.1). */

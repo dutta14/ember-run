@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshLambertMaterial, Vector2, Vector3, Vector4 } from 'three';
-import { ART, LAYER } from '../../../config';
+import { ART } from '../../../config';
+import { LAYER } from '../../../config/engine';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../../sim/fire';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { FIXED } from '../../shared/palette';

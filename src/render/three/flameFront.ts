@@ -1,4 +1,5 @@
-import { ART, FIRE, SIM } from '../../config';
+import { ART } from '../../config';
+import { SIM } from '../../config/engine';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 
 /**
@@ -248,6 +249,6 @@ export class FlameFront {
   heatRatio(fire: FireGrid, col: number, l: number): number {
     if (!fire.inGrid(col)) return 0;
     const k = this.idx(fire, col, l);
-    return ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / FIRE.IGNITION_HEAT;
+    return ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / fire.table.IGNITION_HEAT;
   }
 }

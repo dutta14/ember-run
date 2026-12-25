@@ -1,4 +1,4 @@
-import { SCORE, type ObjectiveDef, type ObjectiveId } from '../config';
+import { SCORE, type ObjectiveDef, type ObjectiveId } from '../config/world';
 
 export interface ScoreState {
   distance: number;

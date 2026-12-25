@@ -1,4 +1,5 @@
-import { FEEL, FRAMING } from '../../config';
+import { FEEL } from '../../config/ui';
+import { FRAMING } from '../../config/view';
 import type { FeelCue } from '../../game/feel';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';

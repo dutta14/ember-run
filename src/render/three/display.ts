@@ -1,5 +1,6 @@
 import { type DirectionalLight, Vector3, type WebGLRenderer } from 'three';
-import { ART, HIGH_RETINA_DPR, QUALITY } from '../../config';
+import { ART } from '../../config';
+import { HIGH_RETINA_DPR, QUALITY } from '../../config/engine';
 import type { RendererOptions } from '../types';
 import { TierManager } from '../shared/tierManager';
 import type { QualitySetting, QualityTier, RendererCallbacks } from '../types';

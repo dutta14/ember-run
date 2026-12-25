@@ -1,4 +1,5 @@
-import { REFUGE_KINDS, TERRAIN } from '../config';
+import { REFUGE_KINDS } from '../config/animals';
+import { TERRAIN } from '../config/world';
 import { hash01, type Rng } from './rng';
 import type { RefugeDefOf, RockBoulder, TerrainRefugeKind } from './terrain';
 

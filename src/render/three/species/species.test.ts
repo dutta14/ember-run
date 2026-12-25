@@ -1,6 +1,7 @@
 import { Euler, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ART, OWLET } from '../../../config';
+import { ART } from '../../../config';
+import { OWLET } from '../../../config/animals';
 import { SPECIES_ORDER } from '../../../sim/species';
 import { fox, FOX_HOCK, FOX_LIMB, FOX_REACH } from './fox';
 import { crouchFor, followerHz, followerStride, foxDuty, foxGaitHz, landDrop, landSquash, legIK, pawPath, stepAir, wadePitch, type AirState } from './gait';

@@ -1,5 +1,6 @@
 import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { FEEL, FIRE_FX, FRAMING, RENDER } from '../../config';
+import { FEEL } from '../../config/ui';
+import { FIRE_FX, FRAMING, RENDER } from '../../config/view';
 import type { FeelCue } from '../../game/feel';
 import type { FireGrid } from '../../sim/fire';
 import type { Rabbit } from '../../sim/followers';

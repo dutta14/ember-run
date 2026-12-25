@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, Mesh, type ShaderMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ART, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { RENDER3D } from '../../config/view';
 import type { Frame } from './frame';
 import { Ridges, type RidgeLight } from './ridges';
 

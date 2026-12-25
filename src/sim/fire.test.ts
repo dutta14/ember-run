@@ -1,4 +1,5 @@
-import { LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
 import { CELL_BURNING, CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD } from './fire';
 import { createRng } from './rng';
 import { flatTerrain, setColumn } from './testHelpers';
@@ -10,7 +11,7 @@ function run(fire: FireGrid, seconds: number, wind = 2.5, seed = 1, spotScale = 
 }
 
 function grid(t: Terrain): FireGrid {
-  const f = new FireGrid(t);
+  const f = new FireGrid(t, PINE_FIRE);
   f.setWindow(-60, 380);
   return f;
 }
@@ -124,7 +125,7 @@ describe('FireGrid', () => {
       const t = flatTerrain(3, 500);
       for (let c = 0; c < 400; c++) setColumn(t, c, { canopy: 0.9, shrub: 0.5 });
       for (let c = 140; c < 148; c++) setColumn(t, c, { ground: 0, shrub: 0, canopy: 0, water: true });
-      const f = new FireGrid(t);
+      const f = new FireGrid(t, PINE_FIRE);
       f.setWindow(-60, 480);
       for (let c = 0; c < 10; c++) {
         f.ignite(c, LAYER.GROUND);
@@ -154,7 +155,7 @@ describe('FireGrid', () => {
   it('never lands spot fires right of the spot ceiling', () => {
     const t = flatTerrain(3, 500);
     for (let c = 0; c < 400; c++) setColumn(t, c, { canopy: 0.9 });
-    const f = new FireGrid(t);
+    const f = new FireGrid(t, PINE_FIRE);
     f.setWindow(-60, 480);
     f.spotCeil = 60;
     for (let c = 0; c < 10; c++) f.ignite(c, LAYER.CANOPY);

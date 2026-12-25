@@ -1,4 +1,6 @@
-import { LAYER, LAYERS, REFUGE_KINDS } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { REFUGE_KINDS } from '../config/animals';
+import { LAYER, LAYERS } from '../config/engine';
 import { CELL_BURNING, CELL_BURNT, FireGrid, KIND_BACKBURN, KIND_WILD, type FireKind } from './fire';
 import { addAnimal, createFollowers } from './followers';
 import { createMeadowState, findMeadow, stepMeadows } from './meadow';
@@ -19,7 +21,7 @@ interface Rig {
 
 function rig(): Rig {
   const t = flatTerrain(1, 400);
-  const fire = new FireGrid(t);
+  const fire = new FireGrid(t, PINE_FIRE);
   fire.setWindow(-60, 380);
   return { t, fire, reg: new RefugeRegistry() };
 }

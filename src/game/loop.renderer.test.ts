@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RENDER } from '../config';
+import { RENDER } from '../config/view';
 import { t } from '../copy';
 import { selectRenderer, type LoadedRenderer, type RendererParam } from '../render/createRenderer';
 import type { RendererOptions } from '../render/types';

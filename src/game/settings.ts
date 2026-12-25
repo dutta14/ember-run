@@ -1,4 +1,4 @@
-import { AUDIO, MUSIC } from '../config';
+import { AUDIO, MUSIC } from '../config/audio';
 import { COPY } from '../copy';
 import type { GameRenderer, QualitySetting, RendererKind } from '../render/types';
 import type { AppState, AppStore } from '../ui/store';

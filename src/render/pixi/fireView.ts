@@ -1,5 +1,6 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { FIRE_FX, LAYER } from '../../config';
+import { LAYER } from '../../config/engine';
+import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { valueNoise1D } from '../../sim/noise';
 import type { Terrain } from '../../sim/terrain';

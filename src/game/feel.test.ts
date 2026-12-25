@@ -1,4 +1,7 @@
-import { FEEL, FRAMING, LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
+import { FEEL } from '../config/ui';
+import { FRAMING } from '../config/view';
 import { CELL_BURNT, FireGrid, KIND_BACKBURN } from '../sim/fire';
 import { createFox, type FoxState } from '../sim/fox';
 import { createRng } from '../sim/rng';
@@ -190,7 +193,7 @@ describe('firebreak watch', () => {
 
   function scene(opts: { backburnAt?: number; refugeState?: string } = {}): Scene {
     const t = flatTerrain();
-    const f = new FireGrid(t);
+    const f = new FireGrid(t, PINE_FIRE);
     f.setWindow(-60, 380);
     const backburns = opts.backburnAt === undefined ? [] : [{ x: opts.backburnAt + 0.5 }];
     if (opts.backburnAt !== undefined) f.ignite(opts.backburnAt, LAYER.GROUND, KIND_BACKBURN);

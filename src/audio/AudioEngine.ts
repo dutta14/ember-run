@@ -1,4 +1,4 @@
-import { AUDIO, MUSIC } from '../config';
+import { AUDIO, MUSIC } from '../config/audio';
 import { createRng } from '../sim/rng';
 import { Ambience } from './ambience';
 import { Music, type MusicState } from './music';

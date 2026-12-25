@@ -1,5 +1,6 @@
 import { Color, DirectionalLight, HemisphereLight, PointLight, Vector3, type WebGLRenderer } from 'three';
-import { ART, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { RENDER3D } from '../../config/view';
 import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
 import { l3 } from './colorMath';
 import type { Frame } from './frame';

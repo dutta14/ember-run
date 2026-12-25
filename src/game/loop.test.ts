@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUDIO, SIM } from '../config';
+import { AUDIO } from '../config/audio';
+import { SIM } from '../config/engine';
 import { FakeAudioContext } from '../audio/fakeAudio';
 import { RIGHT, press } from '../sim/testHelpers';
 import { createAppStore, type AppStore } from '../ui/store';

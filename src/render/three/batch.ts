@@ -9,7 +9,8 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import { ART, FIRE_FX } from '../../config';
+import { ART } from '../../config';
+import { FIRE_FX } from '../../config/view';
 import { FLAME2_RAMP_GLSL, FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
 import { NOISE_GLSL, type FogUniforms } from './materials';
 

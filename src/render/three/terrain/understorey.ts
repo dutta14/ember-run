@@ -13,7 +13,8 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ART, LAYER } from '../../../config';
+import { ART } from '../../../config';
+import { LAYER } from '../../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../../sim/fire';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, lambert, type FogUniforms } from '../materials';

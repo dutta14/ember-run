@@ -1,4 +1,5 @@
-import { LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
 import { FireGrid } from './fire';
 import { createRng } from './rng';
 import { flatTerrain, setColumn } from './testHelpers';
@@ -7,7 +8,7 @@ import { trample } from './trample';
 function strip(trampled: boolean): FireGrid {
   const t = flatTerrain(3, 400, 0.5, 0.1);
   for (let c = 40; c < 120; c++) setColumn(t, c, { shrub: 0.8 });
-  const fire = new FireGrid(t);
+  const fire = new FireGrid(t, PINE_FIRE);
   fire.setWindow(-60, 380);
   if (trampled) for (let c = 60; c < 100; c++) trample(fire, c, 0.35);
   return fire;

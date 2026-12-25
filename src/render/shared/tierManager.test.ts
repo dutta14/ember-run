@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUALITY } from '../../config';
+import { QUALITY } from '../../config/engine';
 import { HITCH_MS, startTier, TierManager, type TierEvent } from './tierManager';
 
 /** Feed `seconds` of frames at `ms` each; returns the events that were not 'none'. */

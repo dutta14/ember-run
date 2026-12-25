@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial, type PointLight } from 'three';
-import { ART, RENDER3D } from '../../config';
+import { ART } from '../../config';
+import { RENDER3D } from '../../config/view';
 import type { QualityTier } from '../types';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';

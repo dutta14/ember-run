@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COPY, fmt, t } from '../copy';
 import type { ToastItem } from '../ui/store';
-import { UI } from '../config';
+import { UI } from '../config/ui';
 import { stackItems } from '../ui/toastRows';
 import { Feedback } from './feedback';
 

@@ -1,4 +1,4 @@
-import { LAYER } from '../config';
+import { LAYER } from '../config/engine';
 import type { FireGrid } from './fire';
 import { SPECIES, type SpeciesRules } from './species';
 import type { Rabbit } from './followers';

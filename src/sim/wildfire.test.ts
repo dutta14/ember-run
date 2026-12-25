@@ -1,4 +1,7 @@
-import { DIRECTOR, REFUGE, SIM } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { REFUGE } from '../config/animals';
+import { SIM } from '../config/engine';
+import { DIRECTOR } from '../config/fire';
 import { Autopilot, type AutopilotPlan } from '../game/autopilot';
 import { createDirector, stepDirector } from './director';
 import { createEmbers } from './embers';
@@ -129,7 +132,7 @@ describe('director and refuge with a burnt band left of a sheltering refuge', ()
     for (let c = 200; c < 206; c++) setColumn(terrain, c, { water: true, ground: 0 });
     const def: RefugeDef = { id: 0, kind: 'stream', x0: 200, x1: 206, bedY: -1.2, waterY: -0.65 };
     terrain.refuges.push(def);
-    const fire = new FireGrid(terrain);
+    const fire = new FireGrid(terrain, PINE_FIRE);
     fire.setWindow(-60, 480);
     for (let c = -60; c <= 160; c++) for (let l = 0; l < 3; l++) fire.state[(c - fire.minCol) * 3 + l] = CELL_BURNT;
     const rng = createRng(3);
