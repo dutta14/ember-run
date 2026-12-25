@@ -3,7 +3,7 @@ import { BIOME_GAMEPLAY, mixGameplay, type BiomeGameplay } from './gameplay';
 import { PINE_FIRE } from './pine/fire';
 import { PINE_GAMEPLAY } from './pine/gameplay';
 import { PINE_PRESENTATION } from './pine/presentation';
-import { BIOME_PRESENTATION, mixPresentation, mixRgbLinear, type BiomePresentation } from './presentation';
+import { BIOME_PRESENTATION, COLOURS, mixPresentation, mixRgbLinear, SCALARS, type BiomePresentation } from './presentation';
 import { BiomeSampler } from './sampler';
 import { PINE_ONLY } from './schedule';
 import { TEST_GAMEPLAY, TEST_PRESENTATION, TEST_SCHEDULE } from './testBiome.fixture';
@@ -118,6 +118,41 @@ describe('presentation registry', () => {
     const s = new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation);
     for (const x of [-60, 0, 1500, 1620, 3000, 1e7]) expect(s.at(x)).toBe(PINE_PRESENTATION);
   });
+});
+
+describe('presentation leaf classification', () => {
+  type Governed = { path: string; key: string; value: number; mixedAsScalar: boolean };
+
+  /** Every mixed numeric leaf with its nearest ancestor key and the kind `mixNode` gives it (vegetation is never mixed). */
+  function governed(p: BiomePresentation): Governed[] {
+    const out: Governed[] = [];
+    const walk = (v: unknown, path: string, key: string, scalar: boolean): void => {
+      if (typeof v === 'number') out.push({ path, key, value: v, mixedAsScalar: scalar });
+      else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}.${i}`, key, scalar));
+      else if (v !== null && typeof v === 'object') {
+        for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k, k, scalar || SCALARS.has(k));
+      }
+    };
+    for (const [k, x] of Object.entries(p)) if (k !== 'vegetation') walk(x, k, k, false);
+    return out;
+  }
+
+  const entries: [string, BiomePresentation][] = [...Object.entries(BIOME_PRESENTATION), ['test fixture', TEST_PRESENTATION]];
+
+  it.each(entries)(
+    "every presentation number is classified as a colour or a scalar, so a new field can't be mixed as the wrong kind (%s)",
+    (_, p) => {
+      const leaves = governed(p);
+      expect(leaves.length).toBeGreaterThan(0);
+      for (const { path, key, value, mixedAsScalar } of leaves) {
+        expect(Number(COLOURS.has(key)) + Number(SCALARS.has(key)), `${path}: key '${key}' must be in exactly one of COLOURS or SCALARS`).toBe(1);
+        expect(mixedAsScalar, `${path}: mixNode must mix '${key}' as its declared kind`).toBe(SCALARS.has(key));
+        if (COLOURS.has(key)) {
+          expect(Number.isInteger(value) && value >= 0 && value <= 0xffffff, `${path}: colour ${value} must be 0xRRGGBB`).toBe(true);
+        }
+      }
+    },
+  );
 });
 
 describe('mixRgbLinear', () => {

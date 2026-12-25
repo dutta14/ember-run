@@ -83,8 +83,18 @@ export function mixRgbLinear(a: Rgb, b: Rgb, t: number): Rgb {
   return (mixByte(a >> 16, b >> 16, t) << 16) | (mixByte(a >> 8, b >> 8, t) << 8) | mixByte(a, b, t);
 }
 
-/** Keys whose numbers (or tuples) are scalars, mixed linearly; every other numeric leaf is a 0xRRGGBB colour. */
-const SCALARS = new Set(['sunDiscA', 'sunR', 'haloA', 'cloudA', 'sunI', 'hemiI', 'exposure', 'k', 'max', 'h0', 'inscatter', 'smokeKeep', 'windDb', 'windHz']);
+/**
+ * Keys whose numbers (or tuples) are scalars, mixed linearly. Every mixed numeric leaf's nearest key is in exactly one
+ * of `SCALARS` and `COLOURS` (enforced by `registry.test.ts`), so a new field can't be mixed as the wrong kind;
+ * `mixNode` reads only `SCALARS` and mixes the rest as colours.
+ */
+export const SCALARS: ReadonlySet<string> = new Set(['sunDiscA', 'sunR', 'haloA', 'cloudA', 'sunI', 'hemiI', 'exposure', 'k', 'max', 'h0', 'inscatter', 'smokeKeep', 'windDb', 'windHz']);
+/** Keys whose numbers (or tuples) are 0xRRGGBB colours, mixed in linear light. */
+export const COLOURS: ReadonlySet<string> = new Set([
+  'top', 'mid', 'horizon', 'sunDisc', 'haloCol', 'cloudLit', 'cloudShade', 'sun', 'hemiSky', 'hemiGround', 'color', 'smoke',
+  'calm', 'meadow', 'patch', 'grass', 'litter', 'soil', 'body', 'ash', 'parallax', 'haze', 'groundBody', 'groundTop', 'water',
+  'waterLine', 'waterDash', 'foliage', 'trunk', 'shrub',
+]);
 
 /** A presentation group or tuple as the walker sees it. The scratch's tuples are plain arrays (structuredClone). */
 type Node = Record<string, unknown>;
