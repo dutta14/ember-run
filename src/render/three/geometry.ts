@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Paint a flat vertex colour (linear rgb) onto a non-indexed geometry. */
@@ -65,48 +65,6 @@ export function withOutlineNormals(g: BufferGeometry): BufferGeometry {
   }
   g.setAttribute('outlineNormal', new BufferAttribute(out, 3));
   return g;
-}
-
-/**
- * Unit-height low-poly pine crown (design spec §5): `tiers` 7-sided cones, each yawed
- * half a segment from the one below so the silhouette isn't a stack of identical cones.
- * Local y runs 0..1 (used by the bottom-up ignition wipe).
- */
-export function pineCrown(tiers: number, colored = false): BufferGeometry {
-  const parts: BufferGeometry[] = [];
-  const step = 0.78 / (tiers + 0.6);
-  for (let k = 0; k < tiers; k++) {
-    const base = 0.22 + k * step;
-    const h = Math.min(1 - base, 1.6 * step);
-    const r = 0.2 * (1 - 0.22 * k);
-    const c = new ConeGeometry(r, h, 7, 1, false);
-    c.rotateY(((k * (Math.PI * 2)) / 7) * 0.5);
-    c.translate(0, base + h / 2, 0);
-    parts.push(colored ? paint(c.toNonIndexed(), 1, 1, 1) : c);
-    if (colored) c.dispose();
-  }
-  return mergeOwned(parts);
-}
-
-/** Unit trunk: 5-sided, 0.62 tall, diameter ≈ 1 (scaled by the tree's trunk width). */
-export function pineTrunk(): BufferGeometry {
-  const t = new CylinderGeometry(0.38, 0.5, 0.62, 5, 1, true);
-  t.translate(0, 0.31, 0);
-  return mergeOwned([t]);
-}
-
-/** Whole backdrop pine with vertex colours (crown white × instance colour, trunk darker). */
-export function backdropPine(): BufferGeometry {
-  const crown = pineCrown(3, true);
-  const t = new CylinderGeometry(0.02, 0.03, 0.3, 4, 1, true).toNonIndexed();
-  t.translate(0, 0.15, 0);
-  t.deleteAttribute('uv');
-  paint(t, 0.45, 0.4, 0.38);
-  const m = mergeGeometries([crown, t]);
-  crown.dispose();
-  t.dispose();
-  if (!m) throw new Error('mergeGeometries failed');
-  return m;
 }
 
 /** Charcoal skeleton of a burnt tree (unit height): narrowed trunk + three pairs of bare branches. */

@@ -38,7 +38,3 @@ export function useDialogKeys(panel: () => HTMLElement | undefined, onKey?: (e: 
     onCleanup(() => window.removeEventListener('keydown', handler, true));
   });
 }
-
-export function focusLater(el: () => HTMLElement | undefined | null): void {
-  queueMicrotask(() => el()?.focus());
-}

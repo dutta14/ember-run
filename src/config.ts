@@ -291,7 +291,6 @@ export const FOLLOWER = {
   SCARE_EXPOSURE: 0.9,
   SCARE_RADIUS: 4,
   SCARE_TIME: 0.6,
-  SPAWN_HINT_RADIUS: 15,
   /** D6: after a refuge banks, its rabbits huddle this long, then swim downstream (toward the camera) and leave. */
   ESCAPE_DELAY: 0.8,
   ESCAPE_S: 3.5,
@@ -405,7 +404,6 @@ export const RENDER = {
   ACTOR_SCALE: 1.6,
   ACTOR_SCALE_SMALL: 1.9,
   SMALL_VIEW_H: 480,
-  GROUND_BASELINE: 0.72,
   FOX_ANCHOR: 0.35,
   FOX_ANCHOR_NARROW: 0.3,
   NARROW_ASPECT: 1.4,
@@ -537,8 +535,6 @@ export const RENDER3D = {
   ACTOR_SCALE_SMALL: 2.2,
   /** Rabbits are this much larger than the fox scale. */
   RABBIT_SCALE: 1.5,
-  /** Extra actor scale in the inset pass. */
-  INSET_ACTOR_BOOST: 1.3,
   /** Title camera. */
   TITLE_DIST: 40,
   TITLE_PITCH: -6,
@@ -626,7 +622,7 @@ export const ART = {
   /** Ridges and slopes brown toward this near the fire (§C.2). */
   RIDGE_NEAR: 0x3a2a22,
   /** §C.6 ground litter [calm, n = 1]. */
-  GROUND: { meadow: 0x6e6030, patch: 0x3c5a2c, grass: [0x3e5636, 0x3a2a22], litter: [0x4a3a26, 0x3e2a1e], soil: [0x2e241c, 0x241a14], body: 0x2a3c2c, ash: 0xc4beb4, ashDark: 0xa8a198, ashEdge: 0xe6e0d6 },
+  GROUND: { meadow: 0x6e6030, patch: 0x3c5a2c, grass: [0x3e5636, 0x3a2a22], litter: [0x4a3a26, 0x3e2a1e], soil: [0x2e241c, 0x241a14], body: 0x2a3c2c, ash: 0xc4beb4},
   /** §D.1 flame ramps (T = 1 → 0) and alphas. */
   FLAME: {
     wild: [0xffe68a, 0xffd668, 0xffb846, 0xff9a32, 0xff7a24, 0xe2462a, 0x9a2a1c, 0x3a2a28],
@@ -718,9 +714,9 @@ export const ART = {
   FG: { plate: 0x4a3326, litPlate: 0x6a4a36, groove: 0x2a1c14, haze: 0.1, rim: 0xff7a2a, rimK: 0.9 },
   /** §F.1 per-tier art features. */
   TIER: {
-    high: { lod: [0, 1, 2], density: 1, swayZ: true, gusts: true, flutter: true, bark: 2, translucency: 2, ridges: 4, mist: true, clouds: 2, litter: 2, props: 1, flameOct: 3, tear: true, streaks: true, twinkle: true, shadows: 'map', godRays: true, lut: true },
-    medium: { lod: [0, 1, 2], density: 0.85, swayZ: false, gusts: true, flutter: true, bark: 1, translucency: 1, ridges: 4, mist: true, clouds: 2, litter: 1, props: 0.7, flameOct: 2, tear: false, streaks: true, twinkle: false, shadows: 'blob', godRays: false, lut: true },
-    low: { lod: [1, 2, 2], density: 0.6, swayZ: false, gusts: false, flutter: false, bark: 0, translucency: 0, ridges: 3, mist: false, clouds: 1, litter: 0, props: 0.4, flameOct: 1, tear: false, streaks: false, twinkle: false, shadows: 'actors', godRays: false, lut: false },
+    high: { lod: [0, 1, 2], density: 1, swayZ: true, gusts: true, flutter: true, bark: 2, translucency: 2, ridges: 4, mist: true, clouds: 2, litter: 2, props: 1, flameOct: 3, tear: true, streaks: true, shadows: 'map', godRays: true, lut: true },
+    medium: { lod: [0, 1, 2], density: 0.85, swayZ: false, gusts: true, flutter: true, bark: 1, translucency: 1, ridges: 4, mist: true, clouds: 2, litter: 1, props: 0.7, flameOct: 2, tear: false, streaks: true, shadows: 'blob', godRays: false, lut: true },
+    low: { lod: [1, 2, 2], density: 0.6, swayZ: false, gusts: false, flutter: false, bark: 0, translucency: 0, ridges: 3, mist: false, clouds: 1, litter: 0, props: 0.4, flameOct: 1, tear: false, streaks: false, shadows: 'actors', godRays: false, lut: false },
   },
   // ── M3.7 Engineer B: world detail (props, smoke volumes, spot-fire ramp, ground glow) ──
   /** §C.7 props (props.ts): deterministic per `chunkM` chunk, never inside `runBand` (z, m). */
@@ -737,7 +733,7 @@ export const ART = {
     colors: { top: 0x9a968c, side: 0x6a6862, base: 0x3a3834, moss: 0x4a5a3a, bark: 0x4a3326, ring: 0x6a4a36, stumpTop: 0x8a6a48, char: 0x2a1c14, fireTint: 0x9a8a80 },
   },
   /** §D.4 smoke volumes: column life/growth/rise/shear and per-puff roll (rad/s); fire underlight colour [calm, n = 1]. */
-  SMOKE2: { fire: [0xff8a3d, 0xff7a2a], roll: 0.1, growth: 2.2, riseK: 45, shear: 25, wisp: 0x8a837c },
+  SMOKE2: { fire: [0xff8a3d, 0xff7a2a], roll: 0.1, growth: 2.2, riseK: 45, shear: 25 },
   /** Spot fires grow in (visual only): a small flare to `flare` over `flareS`, then a `rampS` smoothstep ramp to full. */
   SPOT: { flare: 0.42, flareS: 0.18, dipS: 0.22, dip: 0.28, rampS: 1.4 },
   // ── M4.5 track W: ground and water (fidelity audit W1, W6–W8, W10, W13, #8) ──
@@ -817,7 +813,7 @@ export const ART = {
   /** W13 calm haze: blue-grey aerial target; beige fog returns only once smoke > `smokeKeep`. */
   HAZE: { calm: 0x8a9aac, /* M4.5 T-fix3 P0-1 (= IMPOSTOR.aerialCalm) */ k: 0.7, smokeKeep: 0.2 },
   /** #8 god-ray mask: no shafts below the horizon − `below` (fraction of view height); ground cap (HDR). */
-  RAYS: { below: 0.05, groundCap: 0 }, // M4.5 T-fix3 P1-2: no ground rays
+  RAYS: { below: 0.05 },
   /** M4.5 W fix (gate): in fire, the ground under the actor lane is darkened (−k L) within |z| ≤ half m, feathered over `feather` m. */
   // W fix2: k 0.15 → 0.08, so with A1's 15% contact ellipse the darkest point is ≈ −22% L, not −28%.
   LANE: { k: 0.08, half: 0.75, feather: 0.5 },
@@ -994,12 +990,12 @@ export const ART = {
       aspen: { amp: 0.04, hz: 3.2, hzJit: 0.25, up: 0.35, wind: [0.5, 0.1, 1.2] },
       conifer: { amp: 0.008, hz: 1.4, hzJit: 0.15 },
     },
-    burn: { leafDrop: [0.05, 0.80], brown: 0.25, curl: 0.35, survKeep: 0.6, survShrink: 0.7, scorchK: 0.5 },
+    burn: { leafDrop: [0.05, 0.80], brown: 0.25, curl: 0.35, survShrink: 0.7, scorchK: 0.5 },
     coverage: { discard: 0.02, hard: 0.5, dilate: 0.5, shadow: 0.5 },
     rimMask: [0.35, 0.65],      // card rim × (a + b·tipT)
   },
   /** W4 charred trunks: char albedo, up-facing ash patina, crack coverage hot → cooled (fraction). */
-  CHAR: { albedo: 0x1b1716, ash: 0x6a6560, crackHot: 0.15, crackCool: 0.05 },
+  CHAR: { albedo: 0x1b1716, ash: 0x6a6560 },
   /** W5 far-forest impostors: aerial targets [calm, fire], value steps per row, ridge fbm ±; crest tip band (× |z|), empty-cell and 1.5× spire rates. */
   IMPOSTOR: { aerialCalm: 0x8a9aac, aerialFire: 0x5a3a40, aerialK: 0.55, valueStep: 0.08, tipBand: 0.016, tipGap: 0.2, tipSpire: 0.1 },
   /** W11 sky cloud layer: fbm coverage, drift scale, fire structure (smoke-lit undersides). */
@@ -1199,7 +1195,6 @@ export const FEEL = {
   /** Camera kicks (3D metres; 2D converts with ppm). */
   KICK_LAND_PX: 5,
   KICK_LAND_MIN_I: 0.35,
-  KICK_DASH_M: 0.35,
   FOV_DASH_DEG: 1.2,
   FOV_SPEED_DEG: 1.5,
   /** Near-miss vignette peak alpha (normal / reduced flash). */
@@ -1254,8 +1249,6 @@ export const AUDIO = {
   VOL_MASTER: 80,
   VOL_EFFECTS: 80,
   VOL_AMBIENCE: 60,
-  /** Debug: master analyser window (s). */
-  METER_S: 0.3,
 } as const;
 
 /** M3.5 music bed (design spec I, PM §3.9). Times in seconds, levels in dB, slider 0..100. */
@@ -1376,8 +1369,6 @@ export const DEER = {
   FIRST_X: WORLD.FOX_START_X + 400,
   GAP_MIN: 280,
   GAP_MAX: 420,
-  /** Rendered lane behind the gameplay plane (design §1). */
-  LANES: [-0.55, -0.75],
 } as const;
 
 /** M4 (T1): owlet scheduler and parent swoop (A2). */
@@ -1394,8 +1385,6 @@ export const OWLET = {
   FORGET_BEHIND: 150,
   /** Parent swoop length (s); render timing only, the sim resolves instantly. */
   SWOOP_S: 1.2,
-  /** Carried owlets sit this high on the fox (m). */
-  RIDE_Y: 0.6,
   /** A new call is announced only when the owlet is this close behind the fox (PM §7). */
   ANNOUNCE_WITHIN: 40,
   /** The calling chirp repeats this often (s) while an owlet waits within CALL_HEAR_M of the fox. */

@@ -72,8 +72,6 @@ export type GameEvent =
   /** The fox set foot on a refuge so its kind's commit rule holds (landing cues: stone scrape). */
   | { type: 'refugeEntered'; refugeId: number; kind: RefugeKind };
 
-export type GameEventType = GameEvent['type'];
-
 export interface RefugeSnapshot {
   id: number;
   x0: number;

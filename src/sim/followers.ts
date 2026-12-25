@@ -80,10 +80,6 @@ function rabbitById(f: FollowerState, id: number): Rabbit | undefined {
   return undefined;
 }
 
-export function followingCount(f: FollowerState): number {
-  return f.line.length;
-}
-
 /** Add an idle animal (spawn lists and the owlet scheduler). */
 export function addAnimal(f: FollowerState, kind: Species, x: number, y: number, time: number): Rabbit {
   const a: Rabbit = {
@@ -160,11 +156,6 @@ function inDanger(r: Rabbit, fire: FireGrid, wind: number): boolean {
     fire.intensityAt(r.x) > SPECIES[r.kind].scareIntensity ||
     fire.exposureAt(r.x, FOLLOWER.SCARE_RADIUS, wind) > FOLLOWER.SCARE_EXPOSURE
   );
-}
-
-export interface ShelterArrival {
-  refugeId: number;
-  rabbit: Rabbit;
 }
 
 /**
