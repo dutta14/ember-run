@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RENDER } from '../config';
 import { t } from '../copy';
-import { selectRenderer, type LoadedRenderer, type RendererOptions, type RendererParam } from '../render/createRenderer';
+import { selectRenderer, type LoadedRenderer, type RendererParam } from '../render/createRenderer';
+import type { RendererOptions } from '../render/types';
 import type { GameRenderer, RendererCallbacks, RendererKind } from '../render/types';
 import { createAppStore, type AppStore } from '../ui/store';
-import { GameController, type RendererFactory } from './loop';
+import { GameController } from './loop';
+import type { RendererFactory } from './rendererHost';
 import { SETTINGS_KEY } from './settings';
 import { SafeStorage, type KeyValueStore } from './storage';
 
@@ -744,6 +746,101 @@ describe('GameController renderer lifecycle', () => {
       const win = window.__ember!.timeRender({ seconds: 30 })!;
       game.setView('2d');
       await expect(win).resolves.toMatchObject({ frames: 0 });
+    });
+  });
+
+  describe('resource hygiene (M6)', () => {
+    it('destroys every replaced renderer exactly once over ten 3D/2D swaps, one of them mid-load', async () => {
+      const { game, f } = setup();
+      game.setView('2d');
+      const made = [fakeRenderer('3d')];
+      f.loads[0]?.resolve({ renderer: made[0]!, notice: null });
+      made.push((await f.finish()).r);
+      for (let i = 1; i < 10; i++) {
+        game.setView(i % 2 ? '3d' : '2d');
+        made.push((await f.finish()).r);
+      }
+      const current = made.pop()!;
+      expect(current.kind).toBe('3d');
+      expect(current.destroy).not.toHaveBeenCalled();
+      for (const r of made) expect(r.destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves no timer behind after context loss, the 2D offer, a pending load and destroy', async () => {
+      const { game, f } = setup();
+      const { callbacks } = await f.finish();
+      game.play();
+      callbacks.onContextLost();
+      vi.advanceTimersByTime(5100);
+      game.continueIn2d();
+      await f.finish();
+      game.quitToTitle();
+      game.setView('3d');
+      game.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('clears both view-loss timers when destroyed while the view is lost, and nothing fires afterwards', async () => {
+      const { game, store, f } = setup();
+      const { callbacks } = await f.finish();
+      game.play();
+      callbacks.onContextLost();
+      const lost = store[0].viewLost;
+      expect(lost).not.toBeNull();
+      game.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(10_000);
+      expect(store[0].viewLost).toBe(lost);
+    });
+
+    it('installs one renderer and leaves no loading timer when the run restarts while the view is still loading', async () => {
+      const { game, store, f } = setup();
+      game.play();
+      game.restart();
+      game.restart();
+      vi.advanceTimersByTime(5000);
+      const { r } = await f.finish();
+      expect(f.loads).toHaveLength(1);
+      expect(store[0].screen).toBe('playing');
+      expect(r.resetRun).toHaveBeenLastCalledWith(game.currentWorld);
+      game.destroy();
+      expect(r.destroy).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('stops the frame loop and shows the error screen when a frame throws, with no unhandled rejection', async () => {
+      const raf = vi.fn((_cb: FrameRequestCallback) => 7);
+      const cancel = vi.fn();
+      vi.stubGlobal('requestAnimationFrame', raf);
+      vi.stubGlobal('cancelAnimationFrame', cancel);
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { game, store, f } = setup(manualFactory({ param: '2d' }));
+      const { r } = await f.finish();
+      game.start();
+      game.play();
+      (r.render as Mock).mockImplementation(() => {
+        throw new Error('boom');
+      });
+      const frame = raf.mock.calls[0]![0];
+      expect(() => frame(16)).not.toThrow();
+      expect(err).toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalledWith(7);
+      expect(store[0].error).toBe('generic');
+    });
+  });
+
+  describe('debug hook install (M6 criterion 15)', () => {
+    afterEach(() => {
+      delete window.__ember;
+    });
+
+    it('installs window.__ember synchronously in the constructor with ?debug=1, before any renderer loads', () => {
+      delete window.__ember;
+      const hook = () => window.__ember;
+      const { f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      expect(hook()).toBeDefined();
+      expect(hook()?.info()).toBeNull();
+      expect(f.loads).toHaveLength(1);
     });
   });
 });

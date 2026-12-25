@@ -1,0 +1,133 @@
+import { InstancedMesh, Mesh, MeshLambertMaterial, Scene, type WebGLRenderer } from 'three';
+import { ActorsView } from './actors';
+import { Backdrop } from './backdrop';
+import { FireView } from './fire';
+import { Forest } from './forest';
+import { InsetView } from './inset';
+import { JuiceView } from './juice';
+import { SceneLighting, SUN_DIR } from './lighting';
+import { createFogUniforms, type FogUniforms } from './materials';
+import { Overlay } from './overlay';
+import { Post } from './post';
+import { PropsView } from './props';
+import { RefugeLayer } from './refuge';
+import { Ridges } from './ridges';
+import { CameraRig } from './rig';
+import { SunShadow, TreeBlobs } from './shadows';
+import { SkyQuads } from './sky';
+import { Scenery } from './scenery';
+import { SkyAnchor } from './skyAnchor';
+import { SmokeView } from './smoke';
+import { TerrainView } from './terrain';
+import { TreesView } from './trees';
+
+/** Every drawable and its scene, built once. The owners that wrap them take over their disposal. */
+export interface SceneViews {
+  scene: Scene;
+  rig: CameraRig;
+  fog: FogUniforms;
+  time: { value: number };
+  scenery: Scenery;
+  lighting: SceneLighting;
+  treeBlobs: TreeBlobs;
+  insetView: InsetView;
+  fire: FireView;
+  smoke: SmokeView;
+  actors: ActorsView;
+  refuge: RefugeLayer;
+  juice: JuiceView;
+  overlay: Overlay;
+  post: Post;
+  sunShadow: SunShadow;
+}
+
+/**
+ * Builds the scene in the M5 order. The order is the draw order (`scene.add`), and Object3D / material ids follow
+ * construction, so keep both exactly; `renderParity.test.ts` pins them.
+ */
+export function buildScene(gl: WebGLRenderer, host: HTMLElement): SceneViews {
+  const scene = new Scene();
+  const rig = new CameraRig();
+  const fog = createFogUniforms();
+  const time = { value: 0 };
+  const sky = new SkyQuads();
+  const ridges = new Ridges();
+  const skyAnchor = new SkyAnchor();
+  const treeBlobs = new TreeBlobs(SUN_DIR);
+  const insetView = new InsetView();
+  const lighting = new SceneLighting(gl, fog);
+  const { hemi, sun, lights } = lighting;
+  scene.add(hemi, sun, sun.target);
+  for (const l of lights) scene.add(l);
+  const forest = new Forest(fog);
+  const backdrop = new Backdrop(fog, forest);
+  const terrain = new TerrainView(fog);
+  const trees = new TreesView(forest);
+  const fire = new FireView(fog, time, lights);
+  const smoke = new SmokeView(fog, time);
+  smoke.preheat = fire.preheat;
+  smoke.front = fire.front;
+  // ── M3.7 B: world detail ──
+  const props = new PropsView(fog);
+  // ── M4.5 A1: the legacy halo is off by default (art review §3); `?halo=1` brings it back for comparison ──
+  const haloOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('halo') === '1';
+  const actors = new ActorsView(fog, time, haloOn);
+  const refuge = new RefugeLayer(fog, time);
+  const juice = new JuiceView(fog, time);
+  scene.add(sky.sky, sky.overlay);
+  for (const r of ridges.meshes) scene.add(r);
+  for (const m of forest.meshes) scene.add(m);
+  scene.add(forest.contact);
+  scene.add(backdrop.fg);
+  scene.add(terrain.ground, terrain.water, terrain.shrubs, terrain.tufts);
+  scene.add(fire.flames.mesh, fire.glows.mesh, fire.sparks.mesh);
+  scene.add(smoke.batch.mesh);
+  scene.add(props.mesh);
+  scene.add(juice.puffs.mesh, juice.glows.mesh, juice.rings.mesh);
+  scene.add(actors.group);
+  scene.add(refuge.group);
+  const overlay = new Overlay(host);
+  const post = new Post(gl, scene, rig.camera);
+  // ── M3.7 A: light and grade ──
+  const sunShadow = new SunShadow(sun, SUN_DIR);
+  scene.add(treeBlobs.mesh);
+  terrain.ground.receiveShadow = true;
+  for (const m of forest.meshes) m.receiveShadow = m.name.endsWith('-0');
+  // Casters (draw budget): the fox torso and the rabbit bodies, one shadow draw each (the first lit mesh of
+  // each kind; not outlines, halos or sprite batches). Trees via Forest.setShadows; props: B sets castShadow.
+  let foxCast = false;
+  let rabbitCast = false;
+  actors.group.traverse((o) => {
+    if (!(o instanceof Mesh) || !(o.material instanceof MeshLambertMaterial)) return;
+    const inst = o instanceof InstancedMesh;
+    if (inst && !rabbitCast) rabbitCast = o.castShadow = true;
+    else if (!inst && !foxCast) foxCast = o.castShadow = true;
+  });
+  const scenery = new Scenery({ sky, ridges, skyAnchor, forest, backdrop, terrain, trees, props });
+  return { scene, rig, fog, time, scenery, lighting, treeBlobs, insetView, fire, smoke, actors, refuge, juice, overlay, post, sunShadow };
+}
+
+/** Releases every view in the M5 order (backdrop first, the contrast sensor's PBOs next, lights last); the GL context goes after. */
+export function disposeScene(v: SceneViews, sensor: { dispose(): void } | null): void {
+  const s = v.scenery;
+  s.backdrop.dispose();
+  sensor?.dispose(); // ── M4.5 A1 ──
+  s.ridges.dispose();
+  s.forest.dispose();
+  s.terrain.dispose();
+  s.trees.dispose();
+  v.fire.flames.dispose();
+  v.fire.glows.dispose();
+  v.fire.sparks.dispose();
+  v.smoke.dispose();
+  s.props.dispose();
+  v.juice.dispose();
+  v.actors.dispose();
+  v.refuge.dispose();
+  s.sky.dispose();
+  v.insetView.dispose();
+  v.post.dispose();
+  v.treeBlobs.dispose();
+  v.overlay.dispose();
+  v.lighting.dispose();
+}

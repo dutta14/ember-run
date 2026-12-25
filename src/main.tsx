@@ -6,7 +6,9 @@ import './ui/dialogs.css';
 import './ui/touch.css';
 import { App } from './ui/App';
 import { createAppStore } from './ui/store';
-import { GameController, parseUrlOptions, type RendererFactory } from './game/loop';
+import { GameController } from './game/loop';
+import type { RendererFactory } from './game/rendererHost';
+import { parseUrlOptions } from './game/urlOptions';
 import { initialInputMode } from './game/input';
 import { loadRenderer, parseRendererParam, probeWebGL2, selectRenderer } from './render/createRenderer';
 

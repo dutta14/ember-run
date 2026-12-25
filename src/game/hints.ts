@@ -1,9 +1,10 @@
 import { OWLET, UI } from '../config';
-import type { FollowerSummary } from '../sim/followers';
+import { summarize, type FollowerSummary } from '../sim/followers';
 import { SPECIES, SPECIES_ORDER, type Species, type SpeciesRules } from '../sim/species';
 import { t, type TextKey } from '../copy';
-import type { RefugeKind } from '../sim/types';
-import type { WindPhase } from '../sim/weather';
+import type { RefugeKind, Snapshot } from '../sim/types';
+import { windTrend, type WindPhase } from '../sim/weather';
+import type { World } from '../sim/world';
 import type { InputMode } from './input';
 
 /** Per-frame facts the hint system reacts to (computed by the loop from the world). */
@@ -195,6 +196,68 @@ const HINTS: readonly HintDef[] = [
 interface ActiveHint {
   id: string;
   text: string;
+}
+
+
+/** What the run has done that the world doesn't record (kept by `RunState`). */
+interface RunFacts {
+  readonly jumped: boolean;
+  readonly dashed: boolean;
+  /** Sim time the first trampler (deer) joined this run, or null. */
+  readonly firstTramplerJoinT: number | null;
+  readonly parentFetched: boolean;
+}
+
+/** The hint facts for this moment of the run, from the world, its fresh snapshot and the run facts. */
+export function hintContextOf(w: World, s: Snapshot, mode: InputMode, run: RunFacts): HintContext {
+  const ahead = s.nearestRefugeAhead;
+  const fx = w.fox.x;
+  let idleAhead: number | null = null;
+  let inDanger = false;
+  for (const r of w.followers.rabbits) {
+    if (r.state === 'idle' && r.x > fx) {
+      const d = r.x - fx;
+      if (idleAhead === null || d < idleAhead) idleAhead = d;
+    } else if ((r.state === 'following' || r.state === 'committed') && r.scareT > 0.15) inDanger = true;
+  }
+  let driftAhead: number | null = null;
+  for (const d of w.embers.drifts) {
+    const dist = d.x - fx;
+    if (dist > -2 && (driftAhead === null || dist < driftAhead)) driftAhead = Math.max(0, dist);
+  }
+  let sheltering = false;
+  let shelteringKind: RefugeKind | null = null;
+  let banked = false;
+  for (const r of w.refuges) {
+    if (r.state === 'sheltering' && r.count > 0) {
+      sheltering = true;
+      shelteringKind = r.def.kind;
+    } else if (r.state === 'banked') banked = true;
+  }
+  const meadowId = w.meadows.activeId;
+  const meadow = meadowId === null ? undefined : w.refuges.get(meadowId);
+  return {
+    runTime: w.time,
+    mode,
+    jumped: run.jumped,
+    dashed: run.dashed,
+    following: s.following,
+    idleRabbitAhead: idleAhead,
+    driftAhead,
+    carrying: s.carryingEmber,
+    refugeAhead: ahead?.dist ?? null,
+    refugeAheadKind: ahead?.kind ?? null,
+    sheltering,
+    shelteringKind,
+    readyKind: meadow?.state === 'idle' ? meadow.def.kind : null,
+    bankedThisRun: banked,
+    windPhase: windTrend(w.weather)?.phase ?? null,
+    followerInDanger: inDanger,
+    // M4 T1: follower facts for hints (PM §5), from the species table flags.
+    ...speciesHintFacts(summarize(w.followers, fx)),
+    tramplerFollowingS: run.firstTramplerJoinT === null ? null : w.time - run.firstTramplerJoinT,
+    parentFetched: run.parentFetched,
+  };
 }
 
 /**

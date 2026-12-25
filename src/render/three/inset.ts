@@ -1,4 +1,15 @@
 import { HalfFloatType, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type WebGLRenderer } from 'three';
+import { INSET } from '../../config';
+import type { Refuge } from '../../sim/refuges';
+import type { World } from '../../sim/world';
+import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, type ContentWindow, type InsetCandidate, type InsetRect } from '../shared/framing';
+import { nearness3d, type FoxPose } from '../shared/view3d';
+import type { Display } from './display';
+import { halfWidthAt, type Frame } from './frame';
+import type { SceneLighting } from './lighting';
+import type { CameraRig } from './rig';
+import type { Scenery } from './scenery';
+import { GRID_COLS } from './terrain';
 
 const DEG = Math.PI / 180;
 
@@ -113,5 +124,105 @@ export class InsetView {
     this.rt.dispose();
     this.quad.geometry.dispose();
     this.quad.material.dispose();
+  }
+}
+
+/**
+ * The picture-in-picture pass: picks the refuge to show (only one that fits the column budget beside the main
+ * view), fades it, sets the frame's content window, then draws the inset with its own nearness and sky anchor.
+ */
+interface InsetParts {
+  insetView: InsetView;
+  scene: Scene;
+  rig: CameraRig;
+  lighting: SceneLighting;
+  scenery: Scenery;
+}
+
+export class InsetPass {
+  /** The refuge drawn this frame (null = no inset). */
+  ref: Refuge | null = null;
+  /** Fade 0..1. */
+  alpha = 0;
+  /** The last picked refuge id (-1 none). */
+  id = -1;
+  /** Debug: the inset's refuge was inside the built columns last frame (null = no inset). */
+  framedLast: boolean | null = null;
+  touch = false;
+  /** Refuge id → sim time it banked or failed (the pick lingers on fresh results). */
+  readonly resolvedAt = new Map<number, number>();
+  readonly rect: InsetRect = { x: 0, y: 0, w: 0, h: 0, visible: false };
+  private n = 0;
+  private readonly cands: InsetCandidate[] = [];
+  private readonly win: ContentWindow = { c0: 0, c1: 0, inset: false };
+  private readonly room = { c0: 0, c1: 0, maxCols: GRID_COLS };
+
+  constructor(
+    private readonly p: InsetParts,
+    private readonly display: Display,
+  ) {}
+
+  reset(): void {
+    this.resolvedAt.clear();
+    this.n = 0;
+    this.alpha = 0;
+    this.id = -1;
+  }
+
+  /** Pick and fade the inset (needs the main view range), then write the content window into `f.c0`/`f.c1`. */
+  pick(f: Frame, world: World, pose: FoxPose, dt: number): void {
+    const { display: d, room } = this;
+    const rig = this.p.rig;
+    const active = !f.title && !world.over;
+    if (active) insetCandidates(world.refuges.all(), this.resolvedAt, world.time, this.cands);
+    else this.cands.length = 0;
+    const half = halfWidthAt(f, -70);
+    room.c0 = Math.floor(rig.tx - half);
+    room.c1 = Math.ceil(rig.tx + half);
+    const want = active ? pickInsetRefuge(this.cands, rig.left, rig.right, room) : null;
+    d.project(pose.x, pose.y, 0);
+    const rect = insetRect(d.w, d.h, rig.uiScale, this.touch, d.v.x, this.rect);
+    const target = want !== null && rect.visible ? 1 : 0;
+    if (target === 1 && want !== null) this.id = want;
+    const fade = f.flags.reducedMotion ? 0.12 : INSET.FADE_S;
+    this.alpha = target ? Math.min(1, this.alpha + dt / fade) : Math.max(0, this.alpha - dt / fade);
+    let ref = this.id >= 0 && this.alpha > 0 && rect.visible ? (world.refuges.get(this.id) ?? null) : null;
+    const win = contentWindow(room.c0, room.c1, ref ? ref.def : null, GRID_COLS, this.win);
+    if (ref && !win.inset) {
+      // A fading-out refuge that no longer fits: cut it rather than show unbuilt sky.
+      ref = null;
+      this.alpha = 0;
+    }
+    this.framedLast = ref ? insetFramed(ref.def, win.c0, win.c1) : null;
+    f.c0 = win.c0;
+    f.c1 = win.c1;
+    this.ref = ref;
+  }
+
+  /** Draw the picked refuge into the inset and composite it, then restore the main view's light and sky. */
+  draw(f: Frame, dt: number): void {
+    const ref = this.ref;
+    if (!ref) {
+      this.n = 0;
+      return;
+    }
+    const { display: d, rect } = this;
+    const { insetView: view, rig, lighting, scenery } = this.p;
+    const gl = d.gl;
+    const tier = d.tier;
+    const def = ref.def;
+    const xc = (def.x0 + def.x1 + 1) / 2;
+    const ni = f.frontX === null ? 0 : nearness3d(xc - f.frontX);
+    this.n += (ni - this.n) * (1 - Math.exp(-dt / 0.6));
+    view.aim(xc, def.waterY, f.dt, f.flags.reducedMotion, rect.w / rect.h);
+    lighting.apply(this.n, false, f, scenery);
+    scenery.anchorSky(f, view.camera, xc, rect.w, rect.h, this.n, true, tier);
+    scenery.mainOnly(false);
+    const k = Math.min(d.dpr, 1.5);
+    view.renderScene(gl, this.p.scene, rect.w * k, rect.h * k);
+    scenery.mainOnly(true);
+    view.composite(gl, rect.x, rect.y, rect.w, rect.h, d.h, this.alpha, 10 * Math.min(1, rig.uiScale));
+    lighting.apply(f.n, true, f, scenery);
+    scenery.anchorSky(f, rig.camera, f.camX, d.w, d.h, f.n, false, tier);
   }
 }

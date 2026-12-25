@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RENDER3D } from '../config';
 import type { GameRenderer, RendererKind } from './types';
-import type { RendererOptions } from './createRenderer';
+import type { RendererOptions } from './types';
 
 const mocks = vi.hoisted(() => ({
   threeImported: 0,

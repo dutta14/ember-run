@@ -1,0 +1,76 @@
+import { type Camera, NeutralToneMapping, type Object3D, PCFShadowMap, type Scene, SRGBColorSpace, WebGLRenderer } from 'three';
+
+type Diagnostics = typeof import('./diagnostics');
+
+/** What `bootThree` needs from the renderer it builds: the scene and camera to precompile, the debug slot, teardown. */
+interface Bootable {
+  readonly scene: Scene;
+  readonly camera: Camera;
+  diag: Diagnostics | null;
+  destroy(): void;
+}
+
+/**
+ * WebGL setup, canvas attach, the abortable up-front compile and the debug-only diagnostics chunk.
+ * `signal` aborts a slow start (load timeout): the partial renderer is torn down and the promise rejects.
+ */
+export async function bootThree<R extends Bootable>(host: HTMLElement, debug: boolean | undefined, signal: AbortSignal | undefined, make: (gl: WebGLRenderer) => R): Promise<R> {
+  signal?.throwIfAborted();
+  // No default-framebuffer MSAA: anti-aliasing comes from the composer target per tier (Low: none).
+  const gl = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
+  gl.outputColorSpace = SRGBColorSpace;
+  gl.toneMapping = NeutralToneMapping;
+  gl.toneMappingExposure = 1;
+  gl.info.autoReset = false;
+  // ── M4.5 A2 (A8): actor materials carry a waterline clip plane (actors.ts `waterClip`). ──
+  gl.localClippingEnabled = true;
+  // ── M3.7 A: one sun shadow map (High). r187 folded PCFSoft into PCF (Vogel-disk soft taps, radius-driven). ──
+  gl.shadowMap.enabled = true;
+  gl.shadowMap.type = PCFShadowMap;
+  gl.shadowMap.autoUpdate = false;
+  gl.setClearColor(0x1d3b4a, 1);
+  const canvas = gl.domElement;
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.classList.add('stage-canvas');
+  host.appendChild(canvas);
+  let r: R | undefined;
+  let onAbort: (() => void) | undefined;
+  try {
+    r = make(gl);
+    // Compile every program up front so the first frames don't hitch. compileAsync can
+    // hang on some drivers, so an abort wins the race and we clean up below.
+    const aborted = new Promise<never>((_, reject) => {
+      onAbort = () => reject(signal?.reason ?? new Error('3D view start aborted'));
+      if (signal?.aborted) onAbort();
+      else signal?.addEventListener('abort', onAbort, { once: true });
+    });
+    // compileAsync skips invisible objects, and the fire/smoke batches hide while empty, so
+    // the first flame used to compile its programs mid-run (a ~1.3 s hitch, item 5). Show
+    // everything for the compile, then restore.
+    const hidden: Object3D[] = [];
+    r.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    try {
+      await Promise.race([gl.compileAsync(r.scene, r.camera), aborted]);
+    } finally {
+      for (const o of hidden) o.visible = false;
+    }
+    if (debug) r.diag = await import('./diagnostics');
+    return r;
+  } catch (err) {
+    // Leave no partial 3D state behind: the 2D fallback must be the only canvas.
+    if (r) r.destroy();
+    else {
+      gl.dispose();
+      gl.forceContextLoss();
+      canvas.remove();
+    }
+    throw err;
+  } finally {
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  }
+}

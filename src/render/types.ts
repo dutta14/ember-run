@@ -95,3 +95,12 @@ export interface GameRenderer {
   projectToScreen?(points: readonly (readonly [number, number, number])[]): ScreenPoint[];
   destroy(): void;
 }
+
+export interface RendererOptions {
+  quality: QualitySetting;
+  flags: RenderFlags;
+  autoFallback: boolean;
+  callbacks: RendererCallbacks;
+  /** `?debug=1`: also load the 3D diagnostics producer (debug-only code players never fetch). */
+  debug?: boolean;
+}

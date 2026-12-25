@@ -1,5 +1,7 @@
 import { AUDIO, MUSIC } from '../config';
-import type { QualitySetting, RendererKind } from '../render/types';
+import { COPY } from '../copy';
+import type { GameRenderer, QualitySetting, RendererKind } from '../render/types';
+import type { AppState, AppStore } from '../ui/store';
 import { parseRecord, type SafeStorage } from './storage';
 
 export const SETTINGS_KEY = 'emberrun.settings';
@@ -73,12 +75,81 @@ export function effectiveReducedMotion(s: Settings, osPrefersReduced: boolean): 
   return s.reducedMotion ?? osPrefersReduced;
 }
 
-export function osPrefersReducedMotion(): boolean {
+function osPrefersReducedMotion(): boolean {
   try {
     return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false;
   } catch {
     return false;
+  }
+}
+
+/** This session's settings: loaded once, saved on change, and projected onto the store and the renderer flags. */
+export class SettingsSession {
+  readonly settings: Settings;
+  /** The OS reduced-motion query (its `change` listener lives in `BrowserBindings`). */
+  readonly mql: MediaQueryList | null;
+
+  constructor(
+    private readonly storage: SafeStorage,
+    private readonly store: AppStore,
+  ) {
+    this.settings = loadSettings(storage);
+    this.mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  }
+
+  /** Save without the Settings note (changes the player didn't make on the Settings screen). */
+  persist(): void {
+    saveSettings(this.storage, this.settings);
+  }
+
+  /** Save and show the Settings note. */
+  save(): void {
+    saveSettings(this.storage, this.settings);
+    this.store[1]('settingsNote', this.storage.available ? COPY['settings.saved'] : COPY['settings.savedSession']);
+  }
+
+  reducedMotion(): boolean {
+    return effectiveReducedMotion(this.settings, this.mql?.matches ?? false);
+  }
+
+  applyFlags(renderer: GameRenderer | null): void {
+    const [, set] = this.store;
+    const rm = this.reducedMotion();
+    set('reducedMotion', rm);
+    set('reducedFlash', this.settings.reducedFlash);
+    renderer?.setFlags({ reducedMotion: rm, reducedFlash: this.settings.reducedFlash });
+  }
+
+  setReducedMotion(v: boolean, renderer: GameRenderer | null): void {
+    this.settings.reducedMotion = v;
+    this.store[1]('reducedMotionSetting', v);
+    this.save();
+    this.applyFlags(renderer);
+  }
+
+  setReducedFlash(v: boolean, renderer: GameRenderer | null): void {
+    this.settings.reducedFlash = v;
+    this.save();
+    this.applyFlags(renderer);
+  }
+
+  /** The settings half of the controller's first store write. */
+  projection(): Partial<AppState> {
+    const s = this.settings;
+    return {
+      reducedMotionSetting: s.reducedMotion,
+      reducedMotion: effectiveReducedMotion(s, osPrefersReducedMotion()),
+      reducedFlash: s.reducedFlash,
+      quality: s.quality,
+      view: s.view,
+      sound: s.sound,
+      volMaster: s.volMaster,
+      volEffects: s.volEffects,
+      volAmbience: s.volAmbience,
+      volMusic: s.volMusic,
+      vibration: s.vibration,
+    };
   }
 }
