@@ -116,6 +116,10 @@ Your process for each asset:
 4. **Pull request:** one asset per pull request. CI checks the contract and budgets and attaches previews.
 5. **Report:** add the asset to the milestone's `asset-report.md` (see [docs/README.md](docs/README.md)).
 
+## Polish days
+
+When the owner says it's a polish day, work the [polish roadmap](docs/POLISH_ROADMAP.md) instead of the next milestone: take the first open row whose **Waits for** is satisfied and follow "How a polish day works" in that file (light pipeline, `polish/<id>-<slug>` branch in its own worktree, about one day, render/audio/UI only, `docs/polish/<id>.md`). Polish never changes the milestone timeline and never edits files an in-flight milestone branch is changing.
+
 ## Rules both lanes follow
 
 - **E2E never runs locally.** Write specs and type-check them with `npm run typecheck:e2e`; Playwright runs only in GitHub-hosted CI.
