@@ -60,9 +60,12 @@ The boxes define ownership; the arrows show runtime data and control flow, not i
 | `src/render/` | Turning the current `World` into a frame; camera, composition, visual effects and tier-specific work | Mutating the world or deciding whether a gameplay event occurred |
 | `src/ui/` | Accessible DOM screens and controls, backed by `AppState` and `GameActions` | Direct access to `World`, Three.js, PixiJS or storage |
 | `src/audio/` | Web Audio graph, voices, ambience/music scheduling and scene response | Game progression or authoritative simulation state |
-| `src/config.ts`, rule tables and `src/copy.ts` | Shared tuning, rule data and player-facing copy | Hidden per-component copies of game rules or strings |
+| `src/config/*` (global tuning; `config/art/*` for renderer art), rule tables (`sim/species.ts`, `REFUGE_RULES`, …) and `src/copy.ts` | Shared tuning, rule data and player-facing copy | Hidden per-component copies of game rules or strings; per-biome values |
+| `src/biomes/*` | The biome registry: the schedule (which biome covers which x), the sampler and blend rules, and each biome's gameplay half (read by the sim), presentation half (read by renderers and audio) and fire table | Imports from `sim/`, `render/`, `audio/`, `game/`, `ui/`, `three` or PixiJS; the gameplay half never reads the presentation half |
 
 `GameController` (`src/game/loop.ts`) is the composition root at runtime. `main.tsx` creates the Solid store, renderer factory and controller, mounts `App`, then starts the controller. The `World` instance held by the controller's `RunState` is authoritative for a run; `AppState` and renderer output are projections of it.
+
+**Biomes (M7).** `World` holds an immutable `BiomeSchedule` (`world.biomes`, default `PINE_ONLY`) and builds a `BiomeSampler` over `BIOME_GAMEPLAY`; the 3D `fillFrame`, the Pixi renderer and `GameAudio` each hold their own sampler over `BIOME_PRESENTATION`, rebuilt only when `world.biomes` changes (a new run). At a pure position the sampler returns the registry object itself, so a pine-only run reads exactly the values the pre-M7 `config.ts` held; inside a transition it mixes into one reused scratch (no allocation, no `Rng`). The sim never imports the presentation half, `src/biomes/` imports none of the layers that read it, and `src/config/` imports only `src/config/`; `src/biomes/layering.guard.test.ts` scans the source and fails on any such import. Blend rules: [M7 architecture §5](../milestones/m7/architecture.md#5-blending).
 
 Since M6, both hub files are **composition roots**: `GameController` and `ThreeRenderer` build their owners, fix the order in which they're called, and delegate; they hold no behaviour. The "Controller" box above is the controller layer: `GameController` plus the owners it wires (`RendererHost`, `FrameClock`, `EventRouter`, `GameAudio`, `HudProjector`, `BrowserBindings`, `RunState`; §5.11.1). Owners import neither hub, and part-to-part imports are type-only and one-way.
 
@@ -104,6 +107,8 @@ The UI calls `GameActions`; it never invokes lifecycle internals or changes simu
 4. Once per frame (`GameController.onFrame`): `EventRouter.updateFeel` (feel, cues, audio), the run-over check and screen delay, `HudProjector.update` (fast fields, the 20 Hz snapshot), `Feedback.update`, then `RendererHost.draw` with the accumulator remainder as interpolation alpha, then the debug overlay.
 
 This separation keeps gameplay independent of refresh rate and makes sim-only behavior testable without graphics. In normal mode, catch-up is deliberately bounded. The debug-only `?debug=1&catchup=1` mode raises the frame catch-up budget for GitHub's slow software-WebGL E2E runner; it is test infrastructure, not a different rules engine. `__ember.advance()` is also debug-only: `FrameClock.advance` invokes the same frame body and simulation steps without rendering, advancing the debug frame clock (its skew) with simulated time. It is for test setup and is not part of player-facing controls.
+
+**Fire tables are read once per world (M7).** Fuel physics (`FireTable`: the fuel-physics part of `FIRE` and all of the former `FIRE_BEHAVIOUR`) lives in the biome registry (`PINE_FIRE`, `src/biomes/pine/fire.ts`). `World` resolves `def(0).fire` at construction and passes it to `FireGrid` and the pure `fireBehaviour.ts` functions; nothing in `fire.ts` looks up a biome per cell or per step, and `mixGameplay` never mixes fire tables. Fairness guarantees (`ROS_CAP`, spotting limits) stay global in `config/fire.ts`. M17 replaces "once per world" with a per-column table index ([M7 architecture §5.5](../milestones/m7/architecture.md#55-fire-tables-one-per-biome-shaped-now-filled-in-m17-owner-q1)).
 
 Determinism is defined by a seed and an ordered input sequence. Random choices use the simulation RNG derived from the run seed, not ambient randomness in render or UI code. The seeded regression suite protects representative world outcomes when rule ordering or tuning changes.
 
@@ -199,6 +204,8 @@ The debug hook is a test seam, not a public game API. It is installed only with 
 | `src/game/loop.trace.test.ts` | Every call the controller makes on a fake renderer, audio, haptics, store and storage, in order, over a seeded run with pause, hidden tab, context loss, restart, slow-device swap and quit |
 | `src/render/three/renderParity.test.ts` | The real `ThreeRenderer` against a recording fake `WebGLRenderer`: calls into the parts, GL calls and property writes, and a scene-graph digest (construction and `scene.add` order, transforms, uniforms, overlay DOM, `debugInfo`, `diagnostics()`) per phase, plus what `destroy` releases |
 
+**M7 pins config and biome parity the same way:** `src/sim/terrainParity.test.ts` (per-column terrain arrays, refuges, spawns, heights and director wind for four seeds) and `src/biomes/pine.parity.test.ts` (a hash of every moved config value, labelled `old path → new path`) were written against the pre-M7 `config.ts` before it was split and are never re-pinned. `src/biomes/registry.test.ts` proves the mixers are complete and exact at t = 0, and that every presentation number is classified as a colour or a scalar; a tests-only biome (`testBiome.fixture.ts`) proves blending in the sim (`sim/biome.test.ts`) and the 3D, 2D and audio paths (`render/three/biomeLook.test.ts`).
+
 **Leak tests prove §5.8:**
 - `src/game/loop.lifecycle.test.ts`: listener count flat over 20 restarts and a quit and zero after `destroy`; one `AudioContext` and stable node count over restarts (also while hidden, and none if sound was never unlocked), closed on `destroy`; a second `destroy` is a no-op.
 - `src/render/three/renderLeak.test.ts`: no new Object3D, material, geometry or texture ids across warm restarts (three's global id counters), and `destroy` releases every reachable GPU resource, the DOM and its listeners.
@@ -224,8 +231,10 @@ The boundaries above describe the shipped system. The roadmap contains intention
 
 - The simulation currently runs on the main thread, and both renderers receive the live `World`. M10 measures phone performance; M11 moves simulation to a worker only if those measurements justify the change. A worker boundary would replace live-world renderer reads with snapshots.
 - The asset registry/contract is planned for M8–M9. Today, renderer modules still construct their current procedural actors and scenery directly.
-- M6 split the two hubs (`game/loop.ts` 1,270 → 239 lines, `render/three/ThreeRenderer.ts` 1,162 → 198) into composition roots over single-purpose owners (§5.2, §5.5, §5.11.1). `render/three/actors.ts` (847 lines) is **still a hub** and was deliberately left whole: M9 rebuilds that layer around content IDs, so it is split then. Until M9 it must not grow; work around actors belongs in `actorStage.ts`.
+- M6 split the two hubs (`game/loop.ts` 1,270 → 239 lines, `render/three/ThreeRenderer.ts` 1,162 → 198) into composition roots over single-purpose owners (§5.2, §5.5, §5.11.1). `render/three/actors.ts` (850 lines since M7's import split, [M7 decision 24](../milestones/m7/decisions.md)) is **still a hub** and was deliberately left whole: M9 rebuilds that layer around content IDs, so it is split then. Until M9 it must not grow; work around actors belongs in `actorStage.ts`.
 - Final per-biome frame and content budgets are not yet established. M12 owns those budgets and blocking CI gates; until then, measure changes and record concrete performance impact rather than inventing hard limits.
+- **Bundle budgets are measured per load path ([M7 decision 23](../milestones/m7/decisions.md)).** Compare the gzip total of everything each backend's load path downloads (the 3D path: `index` + `ThreeRenderer` + every chunk it loads; the 2D path: `index` + the Pixi renderer + its chunks), not named chunks: Rollup re-homes shared code between chunks without the player downloading more. M12's gates use this method.
+- There is one biome today (`PINE_ONLY`). M17 adds the second as data (§5.11) and switches the production schedule.
 - There is one run mode today. Zen mode (M21, [modes.md](modes.md)) adds a `RUN_MODES` rules table that says which simulation systems step, a progress schema v2 with a lifetime record of saved animals, and an "after" scene preset in both renderers. Until then, don't add mode flags speculatively.
 
 These are staged migration points, not reasons to add speculative abstractions early. The roadmap's exit criteria define when each boundary changes.
@@ -245,7 +254,7 @@ Where new content goes, so neither hub is the file you edit:
 
 | Adding… | Files (M7–M9 turn the data parts into registry entries) | Touches `loop.ts` / `ThreeRenderer.ts`? |
 | --- | --- | --- |
-| **A biome** | Gameplay data: `config.ts`, then the M7 biome registry. 3D scenery: `scenery.ts` (layer set), `flora/` + `forest.ts` (vegetation), `terrain/` (ground), `ridges.ts` / `backdropRows.ts` (far layers); new drawables are built in `sceneGraph.ts` (a draw-order change). Palette and light: `lighting.ts`. Sound: `gameAudio.ts` scene input + `audio/` ambience. 2D: `render/pixi/` | No |
+| **A biome** | Data only, if it uses existing systems: `src/biomes/<id>/gameplay.ts` (`BiomeGameplay`: fuel loads, moisture, terrain shape, refuge mix, wildlife spacing, wind multiplier), `<id>/presentation.ts` (`BiomePresentation`: sky, light, fog, haze, ground colours, 2D atmosphere, vegetation shares, ambience) and `<id>/fire.ts` (`FireTable`), one row in `BIOME_GAMEPLAY` (`biomes/gameplay.ts`) and one in `BIOME_PRESENTATION` (`biomes/presentation.ts`), and the biome in the production schedule (`biomes/schedule.ts`). No sim or renderer edits: values mix by `t` (colours in linear light), terrain height blends two shapes, placed items pick a side ([M7 architecture §5](../milestones/m7/architecture.md#5-blending)). A new presentation field is added to the type and to `COLOURS` or `SCALARS` in `presentation.ts`. A new **system** (habitat, new scenery layers, a new drawable) is built once in its own milestone: 3D scenery in `scenery.ts`, `flora/` + `forest.ts`, `terrain/`, `ridges.ts` / `backdropRows.ts`, new drawables in `sceneGraph.ts` (a draw-order change); 2D in `render/pixi/`; sound in `audio/` | No |
 | **A species** | `sim/species.ts` (`SPECIES` row), `render/three/species/<id>.ts` + `ACTOR_BUILDERS`, `look/params.ts`, `render/pixi/` actor, `audio/scene` step profile. The router and HUD already read species flags | No. A species with a new motion mode (carried, swooping) still edits `actors.ts` until M9 |
 
 #### 5.11.1 Current module map
@@ -269,6 +278,9 @@ Where new content goes, so neither hub is the file you edit:
 | `src/game/debugHook.ts`, `src/game/debugInstall.ts`, `src/game/renderTiming.ts` | `?debug=1` hook types (`window.__ember`), its synchronous install with the FPS/overlay text (`DebugOverlay`), and the render-timing window behind `timeRender` |
 | `src/sim/world.ts` | Authoritative run state and deterministic step orchestration |
 | `src/sim/` | Rule systems: fire, terrain, fox, followers, refuges, weather, embers, scoring and RNG |
+| `src/config/` | Global tuning, one module per reader: `engine.ts` (`SIM`, layers, quality), `world.ts`, `fire.ts` (incl. `ROS_CAP`), `fox.ts`, `animals.ts`, `view.ts`, `ui.ts`, `audio.ts`. Imports only `src/config/` |
+| `src/config/art/` | Global renderer art, by the module that reads it: `sky.ts` (`SKY_ART`), `ground.ts` (`GROUND_ART`), `trees.ts` (`TREE_ART`), `fire.ts` (`FIRE_ART`), `actors.ts` (`ACTOR_ART`) |
+| `src/biomes/` | Biome registry: `schedule.ts` (`BiomeSchedule`, `PINE_ONLY`, `blendAt`, `pickSide`, `validateSchedule`), `sampler.ts` (`BiomeSampler`), `gameplay.ts` (`BiomeGameplay`, `FireTable`, `BIOME_GAMEPLAY`, `mixGameplay`), `presentation.ts` (`BiomePresentation`, `BIOME_PRESENTATION`, `mixPresentation`, `COLOURS`/`SCALARS`); `pine/{gameplay,presentation,fire}.ts`; the tests-only `testBiome.fixture.ts` |
 | `src/render/createRenderer.ts` | Renderer choice, dynamic loading, timeout and fallback |
 | `src/render/types.ts` | Renderer contract (`GameRenderer`, `RendererOptions`), render modes and callbacks |
 | `src/render/diagnostics.ts` | Typed, plain-JSON renderer diagnostics contract for tests and scripts (3D producer: `src/render/three/diagnostics.ts`, debug-only chunk; `debugInfo`: `src/render/three/debugInfo.ts`) |
@@ -283,7 +295,7 @@ Where new content goes, so neither hub is the file you edit:
 | `src/render/three/director.ts` | `CameraDirector`: fox pose, follow framing, spot and focus holds, trauma, speed-line latch |
 | `src/render/three/fx.ts` | `FireFx`: fire, smoke and juice passes, flags, speed lines |
 | `src/render/three/actorStage.ts` | `ActorStage`: fox, rabbits, refuges and title cast around `ActorsView`; contrast sensor, probe, screen boxes |
-| `src/render/three/actors.ts` | `ActorsView`: draws actors. Still a hub (847 lines) until M9; must not grow |
+| `src/render/three/actors.ts` | `ActorsView`: draws actors. Still a hub (850 lines) until M9; must not grow |
 | `src/render/three/reactions.ts` | `Reactions`: sim events and feel cues → rings, bursts, arcs, camera kicks, labels, near-miss |
 | `src/render/three/lightPass.ts` | `LightPass`: shadow fit or tree blobs, grade and vignette, god rays, screen overlay, heat shimmer |
 | `src/render/three/inset.ts` | `InsetView` and `InsetPass`: refuge picture-in-picture pick, fade, content window and draw |
@@ -292,4 +304,4 @@ Where new content goes, so neither hub is the file you edit:
 | `src/render/pixi/` | PixiJS 2D fallback renderer |
 | `src/ui/App.tsx`, `src/ui/store.ts` | UI composition and state/action boundary |
 | `src/audio/` | Web Audio engine, synthesis, ambience, music and scene mapping |
-| `src/config.ts`, `src/copy.ts` | Tunable values and player-facing copy |
+| `src/copy.ts` | Player-facing copy |
