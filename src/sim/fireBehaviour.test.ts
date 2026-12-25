@@ -1,8 +1,8 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
+import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { LAYERS } from '../config/engine';
 import { DIRECTOR, FIRE } from '../config/fire';
 import { FOX, MOVE } from '../config/fox';
-import { TERRAIN } from '../config/world';
 import { CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD, type FireKind } from './fire';
 import { backingRos, capArrival, moistureDamping, slopeFactor, spreadMult, windFactor } from './fireBehaviour';
 import { createRng } from './rng';
@@ -89,10 +89,10 @@ describe('fire behaviour calibration (M4.9, flat grass probe)', { timeout: 20_00
   // 24 m/s (grass 0.8 at dryness min) at wind 9. The 0.05 allows for the probe's whole-cell grain.
   const CORNERS: { name: string; fuel: Omit<Probe, 'wind'> }[] = [
     { name: 'flatTerrain default', fuel: { grass: 0.6, moisture: 0.1 } },
-    { name: 'GRASS_MAX, MOISTURE_MIN', fuel: { grass: TERRAIN.GRASS_MAX, moisture: TERRAIN.MOISTURE_MIN } },
-    { name: 'GRASS_MAX, MOISTURE_MIN, DRYNESS_MIN', fuel: { grass: TERRAIN.GRASS_MAX, moisture: TERRAIN.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN } },
+    { name: 'GRASS_MAX, MOISTURE_MIN', fuel: { grass: PINE_GAMEPLAY.fuel.GRASS_MAX, moisture: PINE_GAMEPLAY.moisture.MOISTURE_MIN } },
+    { name: 'GRASS_MAX, MOISTURE_MIN, DRYNESS_MIN', fuel: { grass: PINE_GAMEPLAY.fuel.GRASS_MAX, moisture: PINE_GAMEPLAY.moisture.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN } },
     { name: 'calibration grass at DRYNESS_MIN', fuel: { dryness: DIRECTOR.DRYNESS_MIN } },
-    { name: 'SHRUB_MAX under dry grass', fuel: { grass: TERRAIN.GRASS_MAX, moisture: TERRAIN.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN, shrub: TERRAIN.SHRUB_MAX } },
+    { name: 'SHRUB_MAX under dry grass', fuel: { grass: PINE_GAMEPLAY.fuel.GRASS_MAX, moisture: PINE_GAMEPLAY.moisture.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN, shrub: PINE_GAMEPLAY.fuel.SHRUB_MAX } },
   ];
   it.each(CORNERS.flatMap(({ name, fuel }) => [DIRECTOR.WIND_START, DIRECTOR.WIND_MAX, DIRECTOR.WIND_MAX * GUST].map((wind) => ({ name, fuel, wind }))))(
     'holds head ROS ≤ ROS_CAP and < MAX_SPEED − 1.5 on $name fuel at wind $wind',

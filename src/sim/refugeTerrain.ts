@@ -1,3 +1,4 @@
+import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { REFUGE_KINDS } from '../config/animals';
 import { TERRAIN } from '../config/world';
 import { hash01, type Rng } from './rng';
@@ -48,7 +49,7 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
     treeClearM: 1,
   },
   rock: {
-    placement: { fromX: R.FROM_X, chance: R.CHANCE },
+    placement: { fromX: R.FROM_X, chance: PINE_GAMEPLAY.refuges.ROCK_CHANCE },
     // A5: a granite outcrop (2–3 flat-topped boulders) with no fuel, no water and no trees.
     plan: ({ id, x0, kindRng, baseHeight }) => {
       const x1 = x0 + kindRng.int(R.W_MIN, R.W_MAX);

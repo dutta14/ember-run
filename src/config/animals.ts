@@ -35,9 +35,8 @@ export const REFUGE_KINDS = {
   rock: {
     CAPACITY: 4,
     SCORE_MULT: 1,
-    /** Rocks replace about 1 in 3 streams from this x on, never twice in a row. */
+    /** Rocks may replace streams from this x on, never twice in a row (how often: the biome's `refuges.ROCK_CHANCE`). */
     FROM_X: 600,
-    CHANCE: 1 / 3,
     W_MIN: 6,
     W_MAX: 9,
     /** Each boulder's top rises this far above the highest ground under it (hashed per boulder). */

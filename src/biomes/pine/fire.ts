@@ -1,10 +1,9 @@
-import type { FireTable } from '../gameplay';
-
 /**
  * Pine's fuel physics (was `FIRE` + `FIRE_BEHAVIOUR`, M4.9 Track F). Spread-rate shape: wind, slope, backing and
- * backburn multipliers on top of the heat model, read by the pure `sim/fireBehaviour.ts`.
+ * backburn multipliers on top of the heat model, read by the pure `sim/fireBehaviour.ts`. Typed as a `FireTable` by its
+ * `BIOME_GAMEPLAY` row: annotating it here would import `../gameplay`, which imports this file (a madge cycle).
  */
-export const PINE_FIRE: FireTable = {
+export const PINE_FIRE = {
   /** Fuel consumed per second, per layer (fuel is 0..1). */
   BURN_RATE: [0.26, 0.2, 0.16],
   /** Heat emitted per second per unit of (spread weight × initial fuel). */
@@ -47,4 +46,4 @@ export const PINE_FIRE: FireTable = {
   BACKING: { ROS_MAX: 0.6, PER_WIND: 0.08, ROS_MIN: 0.15, MOISTURE_REF: 0.19, MOISTURE_EXT: 0.45, DAMP_MAX: 1.3 },
   /** Backburn emission multiplier: ≈ 0.5 × wildfire head ROS at base wind (`ROS_RATIO`, the calibration target). */
   BACKBURN: { EMIT: 0.57, ROS_RATIO: 0.5 },
-};
+} as const;

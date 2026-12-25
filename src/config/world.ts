@@ -17,45 +17,18 @@ export const WORLD = {
 
 export const TERRAIN = {
   CHUNK: 256,
-  HILL_AMP: 6,
-  HILL_WAVELENGTH: 80,
-  HILL_OCTAVES: 3,
-  BUMP_AMP: 0.6,
-  BUMP_WAVELENGTH: 7,
   /** x ∈ [MIN_X, FLAT_END] is flat; heights blend in over FLAT_BLEND metres after it. */
   FLAT_END: 40,
   FLAT_BLEND: 40,
   FIRST_STREAM_X: 180,
-  STREAM_GAP_MIN: 220,
-  STREAM_GAP_MAX: 380,
-  STREAM_W_MIN: 5,
-  STREAM_W_MAX: 8,
   /** Stream bed sits this far below the lower bank. */
   STREAM_DIP: 1.2,
   /** Water surface height above the stream bed. */
   WATER_DEPTH: 0.55,
-  TREE_GAP_MIN: 3,
-  TREE_GAP_MAX: 9,
   BANK_ZONE: 12,
-  BANK_TREE_GAP_MIN: 2,
-  BANK_TREE_GAP_MAX: 4,
-  TREE_H_MIN: 5,
-  TREE_H_MAX: 11,
-  CANOPY_MIN: 0.6,
-  CANOPY_MAX: 1.0,
-  SHRUB_CHANCE: 0.35,
-  SHRUB_MIN: 0.2,
-  SHRUB_MAX: 0.8,
-  GRASS_MIN: 0.4,
-  GRASS_MAX: 0.7,
-  MOISTURE_MIN: 0.08,
-  MOISTURE_MAX: 0.3,
-  /** Columns this close to water are a little damper (riparian strip). */
+  /** Columns this close to water are a little damper (riparian strip; how damp is per biome). */
   RIPARIAN_ZONE: 3,
-  RIPARIAN_MOISTURE: 0.45,
   FIRST_RABBIT_X: 70,
-  RABBIT_GAP_MIN: 120,
-  RABBIT_GAP_MAX: 200,
   /** Dense stand behind the start so the opening fire is a proper crown fire. */
   START_STAND_TO: 0,
 } as const;

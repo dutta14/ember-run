@@ -1,3 +1,4 @@
+import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { REFUGE_KINDS } from '../config/animals';
 import { DEER, TERRAIN, WORLD } from '../config/world';
 import { Terrain, type RefugeDefOf } from './terrain';
@@ -26,8 +27,8 @@ describe('Terrain', () => {
     expect(Math.abs((first?.x0 ?? 0) - TERRAIN.FIRST_STREAM_X)).toBeLessThanOrEqual(4);
     for (let i = 1; i < t.refuges.length; i++) {
       const gap = (t.refuges[i]?.x0 ?? 0) - (t.refuges[i - 1]?.x1 ?? 0);
-      expect(gap).toBeGreaterThanOrEqual(TERRAIN.STREAM_GAP_MIN);
-      expect(gap).toBeLessThanOrEqual(TERRAIN.STREAM_GAP_MAX);
+      expect(gap).toBeGreaterThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_GAP_MIN);
+      expect(gap).toBeLessThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_GAP_MAX);
     }
   });
 
@@ -42,8 +43,8 @@ describe('Terrain', () => {
       expect(t.canopyFuel[t.idx(c)]).toBe(0);
     }
     expect(r.waterY).toBeLessThan(t.heightAt(r.x0 - 1));
-    expect(r.x1 - r.x0).toBeGreaterThanOrEqual(TERRAIN.STREAM_W_MIN);
-    expect(r.x1 - r.x0).toBeLessThanOrEqual(TERRAIN.STREAM_W_MAX);
+    expect(r.x1 - r.x0).toBeGreaterThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_W_MIN);
+    expect(r.x1 - r.x0).toBeLessThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_W_MAX);
   });
 
   it('never places a tree in the water', () => {
@@ -58,8 +59,8 @@ describe('Terrain', () => {
     expect(Math.floor(t.rabbitSpawns[0] ?? 0)).toBe(TERRAIN.FIRST_RABBIT_X);
     for (let i = 1; i < t.rabbitSpawns.length; i++) {
       const gap = (t.rabbitSpawns[i] ?? 0) - (t.rabbitSpawns[i - 1] ?? 0);
-      expect(gap).toBeGreaterThanOrEqual(TERRAIN.RABBIT_GAP_MIN);
-      expect(gap).toBeLessThanOrEqual(TERRAIN.RABBIT_GAP_MAX);
+      expect(gap).toBeGreaterThanOrEqual(PINE_GAMEPLAY.wildlife.RABBIT_GAP_MIN);
+      expect(gap).toBeLessThanOrEqual(PINE_GAMEPLAY.wildlife.RABBIT_GAP_MAX);
     }
   });
 
