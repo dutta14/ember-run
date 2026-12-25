@@ -1,4 +1,5 @@
-import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
+import type { BiomeGameplay } from '../biomes/gameplay';
+import type { BiomeSampler } from '../biomes/sampler';
 import { DEER, TERRAIN, WORLD } from '../config/world';
 import { fbm1D, valueNoise1D } from './noise';
 import { REFUGE_TERRAIN, TERRAIN_REFUGE_KINDS, pickTerrainKind, terrainRowOf, type RefugeSurface, type TerrainRefugeDef } from './refugeTerrain';
@@ -99,7 +100,11 @@ export class Terrain {
   private nextStream: TerrainRefugeDef;
   private lastTerrainKind: TerrainRefugeKind | null = null;
 
-  constructor(seed: number) {
+  /** `biome`: the world's gameplay sampler (architecture §4.3). Columns read it, never a config constant. */
+  constructor(
+    seed: number,
+    readonly biome: BiomeSampler<BiomeGameplay>,
+  ) {
     this.seed = seed >>> 0;
     this.rng = deriveRng(this.seed, 'terrain');
     // Separate streams (rng.ts RNG_STREAMS) keep the main terrain stream, and every seed's layout, unchanged.
@@ -121,12 +126,23 @@ export class Terrain {
     return col >= this.minCol && col < this.generatedTo;
   }
 
-  /** Deterministic base height before streams are carved. */
+  /**
+   * Deterministic base height before streams are carved. Across a transition the two biomes' heights blend, never
+   * their parameters (octaves are integers; architecture §5.1 rule 2); a pure position computes only biome a's.
+   */
   baseHeight(x: number): number {
-    const hills = fbm1D(x / PINE_GAMEPLAY.shape.HILL_WAVELENGTH, this.seed, PINE_GAMEPLAY.shape.HILL_OCTAVES, 0.5) * PINE_GAMEPLAY.shape.HILL_AMP;
-    const bumps = valueNoise1D(x / PINE_GAMEPLAY.shape.BUMP_WAVELENGTH, this.seed ^ 0x5bd1e995) * PINE_GAMEPLAY.shape.BUMP_AMP;
+    const b = this.biome.blendAt(x);
+    const hA = this.shapeHeight(x, this.biome.def(b.a).shape);
+    if (b.t === 0) return hA;
+    return hA * (1 - b.t) + this.shapeHeight(x, this.biome.def(b.b).shape) * b.t;
+  }
+
+  /** One biome's base height: the pre-M7 formula, operand order unchanged (P1/P3 pin it bit for bit). */
+  private shapeHeight(x: number, sh: BiomeGameplay['shape']): number {
+    const hills = fbm1D(x / sh.HILL_WAVELENGTH, this.seed, sh.HILL_OCTAVES, 0.5) * sh.HILL_AMP;
+    const bumps = valueNoise1D(x / sh.BUMP_WAVELENGTH, this.seed ^ 0x5bd1e995) * sh.BUMP_AMP;
     const raw = hills + bumps;
-    const anchor = fbm1D(TERRAIN.FLAT_END / PINE_GAMEPLAY.shape.HILL_WAVELENGTH, this.seed, PINE_GAMEPLAY.shape.HILL_OCTAVES, 0.5) * PINE_GAMEPLAY.shape.HILL_AMP;
+    const anchor = fbm1D(TERRAIN.FLAT_END / sh.HILL_WAVELENGTH, this.seed, sh.HILL_OCTAVES, 0.5) * sh.HILL_AMP;
     if (x <= TERRAIN.FLAT_END) return 0;
     const t = Math.min(1, (x - TERRAIN.FLAT_END) / TERRAIN.FLAT_BLEND);
     const s = t * t * (3 - 2 * t);
@@ -134,9 +150,10 @@ export class Terrain {
   }
 
   private planStream(x0: number): TerrainRefugeDef {
+    const r = this.biome.at(x0).refuges;
     // The main-stream width draw always happens, so the main RNG sequence doesn't depend on the kind.
-    const streamW = this.rng.int(PINE_GAMEPLAY.refuges.STREAM_W_MIN, PINE_GAMEPLAY.refuges.STREAM_W_MAX);
-    const kind = pickTerrainKind(x0, this.lastTerrainKind, this.kindRng);
+    const streamW = this.rng.int(r.STREAM_W_MIN, r.STREAM_W_MAX);
+    const kind = pickTerrainKind(x0, this.lastTerrainKind, this.kindRng, r);
     const def = REFUGE_TERRAIN[kind].plan({ id: this.refuges.length, x0, streamW, kindRng: this.kindRng, baseHeight: (x) => this.baseHeight(x) });
     this.lastTerrainKind = kind;
     this.refuges.push(def);
@@ -192,8 +209,15 @@ export class Terrain {
   private generateColumn(c: number): void {
     const i = this.idx(c);
     const rng = this.rng;
+    // The column's biome, read before any draw. A transition returns the sampler's scratch, valid until the next `at()`.
+    let g = this.biome.at(c);
     const s = this.nextStream;
-    if (c >= s.x1) this.nextStream = this.planStream(s.x1 + rng.int(PINE_GAMEPLAY.refuges.STREAM_GAP_MIN, PINE_GAMEPLAY.refuges.STREAM_GAP_MAX));
+    if (c >= s.x1) {
+      // c === s.x1 here: the gap after a stream is read where the stream ends.
+      this.nextStream = this.planStream(s.x1 + rng.int(g.refuges.STREAM_GAP_MIN, g.refuges.STREAM_GAP_MAX));
+      // planStream read the biome at the next stream's x0 (same scratch): read this column again (decision 13).
+      g = this.biome.at(c);
+    }
 
     if (c >= s.x0 && c < s.x1) {
       const row = terrainRowOf(s);
@@ -216,34 +240,34 @@ export class Terrain {
     this.water[i] = 0;
     const { dWet: dWater, treeOk } = this.nearRefuges(c);
     const riparian = dWater <= TERRAIN.RIPARIAN_ZONE;
-    this.moisture[i] = riparian ? PINE_GAMEPLAY.moisture.RIPARIAN_MOISTURE : rng.range(PINE_GAMEPLAY.moisture.MOISTURE_MIN, PINE_GAMEPLAY.moisture.MOISTURE_MAX);
-    this.groundFuel[i] = rng.range(PINE_GAMEPLAY.fuel.GRASS_MIN, PINE_GAMEPLAY.fuel.GRASS_MAX);
+    this.moisture[i] = riparian ? g.moisture.RIPARIAN_MOISTURE : rng.range(g.moisture.MOISTURE_MIN, g.moisture.MOISTURE_MAX);
+    this.groundFuel[i] = rng.range(g.fuel.GRASS_MIN, g.fuel.GRASS_MAX);
     const stand = c < TERRAIN.START_STAND_TO;
-    this.shrubFuel[i] = stand || rng.chance(PINE_GAMEPLAY.fuel.SHRUB_CHANCE) ? rng.range(PINE_GAMEPLAY.fuel.SHRUB_MIN, PINE_GAMEPLAY.fuel.SHRUB_MAX) : 0;
+    this.shrubFuel[i] = stand || rng.chance(g.fuel.SHRUB_CHANCE) ? rng.range(g.fuel.SHRUB_MIN, g.fuel.SHRUB_MAX) : 0;
     this.canopyFuel[i] = 0;
     this.treeAt[i] = 0;
 
     if (c >= this.nextTreeX && treeOk) {
-      const height = rng.range(PINE_GAMEPLAY.fuel.TREE_H_MIN, PINE_GAMEPLAY.fuel.TREE_H_MAX);
+      const height = rng.range(g.fuel.TREE_H_MIN, g.fuel.TREE_H_MAX);
       const tree: Tree = { x: c + 0.5, col: c, height, trunkW: 0.22 + height * 0.025 };
       this.trees.push(tree);
       this.treeAt[i] = this.trees.length;
-      this.canopyFuel[i] = rng.range(PINE_GAMEPLAY.fuel.CANOPY_MIN, PINE_GAMEPLAY.fuel.CANOPY_MAX);
+      this.canopyFuel[i] = rng.range(g.fuel.CANOPY_MIN, g.fuel.CANOPY_MAX);
       const nearBank = dWater <= TERRAIN.BANK_ZONE;
       this.nextTreeX =
         c +
         (stand
           ? rng.int(2, 3)
           : nearBank
-            ? rng.int(PINE_GAMEPLAY.fuel.BANK_TREE_GAP_MIN, PINE_GAMEPLAY.fuel.BANK_TREE_GAP_MAX)
-            : rng.int(PINE_GAMEPLAY.fuel.TREE_GAP_MIN, PINE_GAMEPLAY.fuel.TREE_GAP_MAX));
+            ? rng.int(g.fuel.BANK_TREE_GAP_MIN, g.fuel.BANK_TREE_GAP_MAX)
+            : rng.int(g.fuel.TREE_GAP_MIN, g.fuel.TREE_GAP_MAX));
     } else if (c >= this.nextTreeX) {
       this.nextTreeX = c + 1;
     }
 
     if (c >= this.nextRabbitX) {
       this.rabbitSpawns.push(c + 0.5);
-      this.nextRabbitX = c + rng.int(PINE_GAMEPLAY.wildlife.RABBIT_GAP_MIN, PINE_GAMEPLAY.wildlife.RABBIT_GAP_MAX);
+      this.nextRabbitX = c + rng.int(g.wildlife.RABBIT_GAP_MIN, g.wildlife.RABBIT_GAP_MAX);
     }
     if (c >= this.nextDeerX) {
       this.deerSpawns.push(c + 0.5);

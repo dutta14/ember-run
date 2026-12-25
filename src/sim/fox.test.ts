@@ -5,7 +5,7 @@ import { FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, exposeFox, landingImpact, moveFox, type FoxState } from './fox';
 import { createRng } from './rng';
 import { Terrain } from './terrain';
-import { flatTerrain, press, setColumn } from './testHelpers';
+import { flatTerrain, pineTerrain, press, setColumn } from './testHelpers';
 import { NO_INPUT, type GameEvent, type Input } from './types';
 
 const DT = 1 / 60;
@@ -165,7 +165,7 @@ describe('fox exposure', () => {
   });
 
   it('is soaked in stream water and takes no heat while soaked', () => {
-    const t = new Terrain(1);
+    const t = pineTerrain(1);
     const r = t.refuges[0];
     if (!r) throw new Error('missing refuge');
     const fire = new FireGrid(t, PINE_FIRE);

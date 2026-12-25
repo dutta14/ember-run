@@ -21,14 +21,14 @@ function setup() {
 describe('director', () => {
   it('raises wind and spotting and dries fuel as distance grows, within caps', () => {
     const d = createDirector(0, createRng(1));
-    updatePressure(d, 0);
+    updatePressure(d, 0, 1);
     expect(d.wind).toBe(DIRECTOR.WIND_START);
     expect(d.spotScale).toBe(0);
-    updatePressure(d, 1000);
+    updatePressure(d, 1000, 1);
     expect(d.wind).toBeGreaterThan(DIRECTOR.WIND_START);
     expect(d.spotScale).toBeGreaterThan(1);
     expect(d.dryness).toBeLessThan(1);
-    updatePressure(d, 100_000);
+    updatePressure(d, 100_000, 1);
     expect(d.wind).toBe(DIRECTOR.WIND_MAX);
     expect(d.dryness).toBe(DIRECTOR.DRYNESS_MIN);
   });

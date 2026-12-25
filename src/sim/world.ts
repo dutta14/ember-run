@@ -1,4 +1,6 @@
-import { PINE_FIRE } from '../biomes/pine/fire';
+import { BIOME_GAMEPLAY, mixGameplay } from '../biomes/gameplay';
+import { BiomeSampler } from '../biomes/sampler';
+import { PINE_ONLY, type BiomeSchedule } from '../biomes/schedule';
 import { SIM } from '../config/engine';
 import { FIRE } from '../config/fire';
 import { EMBER, MOVE, MOVE_M2, type MoveTuning } from '../config/fox';
@@ -38,11 +40,15 @@ interface WorldOptions {
   completedObjectives?: readonly ObjectiveId[];
   /** M3 movement tuning (default on). `false` = M2 movement, for the `?feel=0` A/B arm. */
   feel?: boolean;
+  /** Which biome covers which x (default `PINE_ONLY`). */
+  biomes?: BiomeSchedule;
 }
 
 /** Owns the whole simulation. `step` is deterministic for a given seed and input sequence. */
 export class World {
   readonly seed: number;
+  /** The schedule this run was built with; renderers rebuild their samplers only when it is a different object. */
+  readonly biomes: BiomeSchedule;
   readonly terrain: Terrain;
   readonly fire: FireGrid;
   readonly fox: FoxState;
@@ -72,8 +78,11 @@ export class World {
     this.rng = deriveRng(this.seed, 'runtime');
     this.weather = createWeather(this.seed);
     this.owlets = createOwletState(this.seed);
-    this.terrain = new Terrain(this.seed);
-    this.fire = new FireGrid(this.terrain, PINE_FIRE);
+    this.biomes = opts.biomes ?? PINE_ONLY;
+    const biome = new BiomeSampler(this.biomes, BIOME_GAMEPLAY, mixGameplay);
+    this.terrain = new Terrain(this.seed, biome);
+    // One fire table per world, from biome 0 (architecture §5.5): never looked up per cell or per step.
+    this.fire = new FireGrid(this.terrain, biome.def(0).fire);
     this.fox = createFox(this.terrain, WORLD.FOX_START_X);
     this.embers = createEmbers();
     this.followers = createFollowers();
@@ -147,7 +156,7 @@ export class World {
 
     moveFox(fox, input, this.terrain, dt, this.events, this.move, foxLoad(this.followers));
     this.score.distance = distanceFrom(fox.maxX, WORLD.FOX_START_X);
-    updatePressure(this.director, this.score.distance);
+    updatePressure(this.director, this.score.distance, this.terrain.biome.at(fox.x).wind.MULT);
     stepWeather(this.weather, this.score.distance, dt, this.events);
     const wind = this.wind;
 

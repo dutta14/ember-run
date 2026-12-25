@@ -1,5 +1,5 @@
 /**
- * Pine's fuel physics (was `FIRE` + `FIRE_BEHAVIOUR`, M4.9 Track F). Spread-rate shape: wind, slope, backing and
+ * Pine's fuel physics (the pre-M7 heat model and fire-behaviour tables, M4.9 Track F). Spread-rate shape: wind, slope, backing and
  * backburn multipliers on top of the heat model, read by the pure `sim/fireBehaviour.ts`. Typed as a `FireTable` by its
  * `BIOME_GAMEPLAY` row: annotating it here would import `../gameplay`, which imports this file (a madge cycle).
  */
@@ -35,7 +35,7 @@ export const PINE_FIRE = {
     /** Upwind emission: equal to the head in calm air, sub-threshold once there is wind (backing is the creep). */
     UPWIND: [[0, 0.62], [0.5, 0.45]],
   },
-  /** Ceiling on wind × slope emission (≈ 13.85 m/s head ROS). Global hard limit: `FIRE.ROS_CAP`. */
+  /** Ceiling on wind × slope emission (≈ 13.85 m/s head ROS). The global hard limit lives in `config/fire.ts`. */
   SPREAD_CAP: 3.35,
   /** slope s = rise/run: exp(K_UP·s) uphill (≈ 2× ROS at 10°), exp(K_DN·s) downhill, clamped to [MIN, MAX]. */
   SLOPE: { K_UP: 3.0, K_DN: 2.5, MIN: 0.3, MAX: 3 },

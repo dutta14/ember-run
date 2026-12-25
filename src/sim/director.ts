@@ -31,9 +31,9 @@ export function createDirector(startFrontX: number, rng: Rng): DirectorState {
   };
 }
 
-/** Escalation with distance: wind, dryness and crown spotting all rise. */
-export function updatePressure(d: DirectorState, distance: number): void {
-  d.wind = Math.min(DIRECTOR.WIND_MAX, DIRECTOR.WIND_START + distance * DIRECTOR.WIND_PER_M);
+/** Escalation with distance: wind, dryness and crown spotting all rise. `windMult`: the biome's `wind.MULT` at the fox. */
+export function updatePressure(d: DirectorState, distance: number, windMult: number): void {
+  d.wind = Math.min(DIRECTOR.WIND_MAX, DIRECTOR.WIND_START + distance * DIRECTOR.WIND_PER_M) * windMult;
   d.dryness = Math.max(DIRECTOR.DRYNESS_MIN, 1 - distance * DIRECTOR.DRYNESS_PER_M);
   d.spotScale = Math.min(1, distance / DIRECTOR.SPOT_RAMP_M) * (1 + distance * DIRECTOR.SPOT_ESCALATION_PER_M);
 }

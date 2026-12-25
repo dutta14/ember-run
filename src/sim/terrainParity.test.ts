@@ -1,3 +1,4 @@
+import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { createDirector, updatePressure } from './director';
 import { deriveRng } from './rng';
 import { World } from './world';
@@ -79,7 +80,7 @@ describe('M7 P3: terrain parity to 6 km', () => {
     const d = createDirector(0, deriveRng(1, 'runtime'));
     const out: string[] = [];
     for (const m of [0, 500, 1000, 3000]) {
-      updatePressure(d, m);
+      updatePressure(d, m, PINE_GAMEPLAY.wind.MULT);
       out.push(`${m}:${d.wind}:${d.dryness}:${d.spotScale}`);
     }
     expect(out).toEqual(['0:2.5:1:0', '500:3:0.875:1.3333333333333333', '1000:3.5:0.75:1.6666666666666665', '3000:5.5:0.4:3']);
