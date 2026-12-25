@@ -21,22 +21,21 @@ import {
   type TimelineRow,
 } from './helpers';
 
-/** One drawn frame of the Firebreak label, read with the Three renderer's own animation clock. */
+/** One drawn frame of the Firebreak label, aged on the Three renderer's own animation clock. */
 interface LabelRow {
   /** Sim time (s). */
   t: number;
-  /** The renderer's animation clock (s) and the clock reading when the label was triggered (-1 = not yet). */
-  clock: number;
-  fbT0: number;
+  /** Seconds since the label triggered on the renderer's animation clock (`labels.firebreakAgeS`); null = not yet. */
+  age: number | null;
   /** The label element is shown, and its opacity. */
   on: boolean;
   a: number;
 }
 
 /**
- * Record the Firebreak label every rAF against the renderer's animation clock (`clock`/`fbT0` are private fields
- * of ThreeRenderer, read through `__ember.renderer`, E2E only). The label's fade runs on that clock, so its age is
- * `clock - fbT0` exactly, however far the sim jumps per frame on CI.
+ * Record the Firebreak label every rAF with its age on the renderer's animation clock (`labels.firebreakAgeS` from
+ * the typed `__ember.diagnostics()`). The label's fade runs on that clock, so the age is exact however far the sim
+ * jumps per frame on CI. The opacity is read from the label element itself (what the player sees).
  */
 async function recordLabel(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -44,12 +43,10 @@ async function recordLabel(page: Page): Promise<void> {
     (window as unknown as { __fbRows: LabelRow[] }).__fbRows = out;
     const loop = (): void => {
       const e = window.__ember;
-      const r = e?.renderer as { clock?: number; fbT0?: number } | null | undefined;
+      const d = e?.diagnostics();
       const el = document.querySelector<HTMLElement>('.er3d-firebreak');
       const on = !!el && el.style.display !== 'none';
-      if (e && r && typeof r.clock === 'number' && typeof r.fbT0 === 'number') {
-        out.push({ t: e.world.time, clock: r.clock, fbT0: r.fbT0, on, a: on ? Number(el!.style.opacity || 1) : 0 });
-      }
+      if (e && d?.kind === '3d') out.push({ t: e.world.time, age: d.labels.firebreakAgeS, on, a: on ? Number(el!.style.opacity || 1) : 0 });
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -233,17 +230,18 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     // Its fade runs on the renderer's animation clock: in over 0.4 s, full until 7 s, out by 8 s. Each drawn frame
     // is checked at its age on that clock (CI draws a frame every 1–3 s, so there may be only a few).
     const shownRows = label.filter((r) => r.on);
-    const trace = shownRows.map((r) => `${r.t.toFixed(2)}/${(r.clock - r.fbT0).toFixed(2)}/${r.a}`).join(' ');
+    const trace = shownRows.map((r) => `${r.t.toFixed(2)}/${r.age?.toFixed(2) ?? 'null'}/${r.a}`).join(' ');
     expect(shownRows.length, 'the clock recorder saw the label').toBeGreaterThan(0);
     for (const r of shownRows) {
-      const age = r.clock - r.fbT0;
-      expect(r.fbT0, trace).toBeGreaterThanOrEqual(0);
+      expect(r.age, trace).not.toBeNull();
+      const age = r.age!;
+      expect(age, trace).toBeGreaterThanOrEqual(0);
       const want = age < 0.4 ? age / 0.4 : age < 7 ? 1 : 1 - (age - 7);
       expect(Math.abs(r.a - want), `it fades in to full opacity, then out at 7–8 s: ${trace}`).toBeLessThanOrEqual(0.002);
     }
     // World-anchored and alive for 8 s of its clock. In this run the fox runs on when the refuge banks, so the gap
     // scrolls out of view (and the label is culled) about 4.5 s in.
-    expect(shownRows[shownRows.length - 1]!.clock - shownRows[0]!.fbT0, trace).toBeLessThan(8);
+    expect(shownRows[shownRows.length - 1]!.age!, trace).toBeLessThan(8);
     const first = on[0]!;
     // Shown for more than 3 s: with frames this coarse, only the bracket from the last frame before it to the first
     // frame after it (sim time, which the scroll-out runs on) is known to contain the visible span.

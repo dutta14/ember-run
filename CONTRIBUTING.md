@@ -33,7 +33,13 @@ The hooks:
   - `world`: the live world.
   - `autopilot({ refuge, backburnOffset, mode: 'runOn' | 'stay', holdS })`: a deterministic scripted run. `autopilot(null)` hands control back.
   - `phase`: the autopilot's current phase.
-  - `info()`: returns `{ zoom, inset, particles, fps }`.
+  - `info()`: renderer counters such as `{ fps, zoom, tier, drawCalls, triangles, … }`.
+  - `diagnostics({ detail? })`: a typed, plain-JSON snapshot of the last drawn frame, either `{ kind: '2d' }` or the 3D facts (effects, layers, actors, sky, inset, labels). This is the only way specs and scripts read renderer state.
+  - `advance(seconds, { until, pause, settle })`: steps the sim without waiting for frames. `settle` snaps the camera afterwards.
+  - `snapCamera()`, `projectToScreen(points)`, `probeActors()` and `timeRender({ seconds })`: for review scripts. They cover camera snap, world-to-screen projection, the actor contrast probe and render timing.
+  - `restart()`, `onStep(fn)`, `cues`, `audio()`, `announceQueue()`: run control and feel/audio counters for tests.
+
+  The types are in `src/game/debugHook.ts`.
 
 ## Tests
 

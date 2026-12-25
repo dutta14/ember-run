@@ -54,6 +54,8 @@ export interface RendererOptions {
   flags: RenderFlags;
   autoFallback: boolean;
   callbacks: RendererCallbacks;
+  /** `?debug=1`: also load the 3D diagnostics producer (debug-only code players never fetch). */
+  debug?: boolean;
 }
 
 export interface LoadedRenderer {

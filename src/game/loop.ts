@@ -1,11 +1,10 @@
 import { batch } from 'solid-js';
-import { AudioEngine, renderSoundOffline, type AudioCounters, type AudioVolumes, type OfflineId, type OfflineLevel } from '../audio/AudioEngine';
+import { AudioEngine, renderSoundOffline, type AudioVolumes } from '../audio/AudioEngine';
 import { createScene, FollowerSteps, Footsteps, foxPan, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from '../audio/scene';
-import type { SoundParams } from '../audio/soundBank';
 import { RENDER, SIM, UI } from '../config';
 import { COPY, t } from '../copy';
 import type { LoadedRenderer, RendererChoice, RendererOptions } from '../render/createRenderer';
-import type { GameRenderer, QualitySetting, RendererCallbacks, RendererDebugInfo, RendererKind, RenderMode } from '../render/types';
+import type { GameRenderer, QualitySetting, RendererCallbacks, RendererKind, RenderMode } from '../render/types';
 import type { GameEvent, RefugeKind, Snapshot } from '../sim/types';
 import { World } from '../sim/world';
 import { windTrend } from '../sim/weather';
@@ -16,7 +15,9 @@ import { browserHapticsEnv, Haptics } from './haptics';
 import { Hints, nearestCaller, speciesHintFacts, type HintContext } from './hints';
 import { summarize } from '../sim/followers';
 import { SPECIES } from '../sim/species';
-import { Autopilot, type AutopilotPlan } from './autopilot';
+import { Autopilot } from './autopilot';
+import type { AdvanceOptions, AdvanceResult, EmberDebugHook } from './debugHook';
+import type { RenderTimer } from './renderTiming';
 import { InputController, isGameKey, isPauseKey, type InputMode } from './input';
 import { completedObjectives, completeObjective, loadProgress, markHintSeen, recordRunOver, type Progress } from './progress';
 import { effectiveReducedMotion, loadSettings, osPrefersReducedMotion, saveSettings, type Settings } from './settings';
@@ -74,53 +75,6 @@ const LOADING_SLOW_MS = 4000;
 const LOST_FINAL_MS = 5000;
 const RESTORED_SHOW_MS = 3000;
 
-/** `window.__ember`, installed only with `?debug=1` (visual checks / scripted play). */
-export interface EmberDebugHook {
-  readonly world: World;
-  /** Start a deterministic scripted run (or null to hand control back). Cleared on restart. */
-  autopilot(plan: AutopilotPlan | null): void;
-  readonly phase: string | null;
-  info(): (RendererDebugInfo & { fps: number }) | null;
-  /** Start a fresh run (scripted checks: memory stability over restarts). */
-  restart(): void;
-  /** M3 audio counters (live voices / nodes), or null with `?feel=0`. */
-  audio(): AudioCounters | null;
-  /** Feel cues seen this run, by type (scripted juice checks). */
-  readonly cues: Readonly<Partial<Record<FeelCueType, number>>>;
-  /** Offline render of one sound, a bed or the music through the real master chain (peak / RMS check). */
-  renderOffline(id: OfflineId, params?: SoundParams, seconds?: number): Promise<OfflineLevel>;
-  /** Fire one feel cue through renderer/audio/haptics (moments the autopilot can't reach, e.g. ember pickup). */
-  cue(c: FeelCue): void;
-  /** The live renderer, untyped (E2E only: reads scene internals such as shrub instances). */
-  readonly renderer: unknown;
-  /**
-   * Call `fn` after every fixed sim step (or null to stop). For E2E checks that measure or steer the
-   * sim: unlike rAF, it sees every step however slowly frames are drawn. Key events it dispatches
-   * reach the next step's input. Kept across restarts; `fn` gets the current world.
-   */
-  onStep(fn: ((world: World) => void) | null): void;
-  /** The screen-reader announcement queue (E2E diagnostics). */
-  announceQueue(): { queued: { type: string; text: string }[]; lastAnnounceMs: number };
-  /**
-   * Fast-forward a running game by up to `seconds` of sim time without drawing. The frame body runs as usual
-   * in catch-up-sized chunks (steps, onStep, autopilot, feel, HUD, toasts, announcements), and the frame clock
-   * moves on by the sim time run, so feedback timers see that time pass. Stops early when `until(world)` holds
-   * after a step, the run ends or the game is paused. `pause` pauses on the step it stopped at.
-   */
-  advance(seconds: number, opts?: AdvanceOptions): AdvanceResult;
-}
-
-export interface AdvanceOptions {
-  until?: (world: World) => boolean;
-  pause?: boolean;
-}
-
-export interface AdvanceResult {
-  steps: number;
-  /** `notRunning`: not on the playing screen with a view up, so nothing ran. */
-  reason: 'time' | 'until' | 'over' | 'paused' | 'notRunning';
-}
-
 const VOLUME_KEYS = { master: 'volMaster', effects: 'volEffects', ambience: 'volAmbience', music: 'volMusic' } as const satisfies Record<VolumeKind, keyof Settings>;
 
 /** Story beats (§4.1b, D6, D7) the renderers show even in the `?feel=0` arm: readability, not juice. */
@@ -131,12 +85,6 @@ function createAudioContext(): AudioContext | null {
   const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
   const Ctor = w.AudioContext ?? w.webkitAudioContext;
   return Ctor ? new Ctor({ latencyHint: 'interactive' }) : null;
-}
-
-declare global {
-  interface Window {
-    __ember?: EmberDebugHook;
-  }
 }
 
 /**
@@ -200,6 +148,8 @@ export class GameController implements GameActions {
   private restoredTimer: ReturnType<typeof setTimeout> | undefined;
   private autopilot: Autopilot | null = null;
   private stepTap: ((world: World) => void) | null = null;
+  /** `__ember.timeRender` window (debug hook only). */
+  private timer: RenderTimer | null = null;
   private host: HTMLElement | null = null;
   private world: World;
   private raf = 0;
@@ -284,6 +234,8 @@ export class GameController implements GameActions {
 
   private installDebugHook(): void {
     const self = this;
+    // The render timer is debug-only: loaded with the hook, kept out of the main chunk.
+    const timing = import('./renderTiming').then(({ RenderTimer }) => (self.timer = new RenderTimer()));
     window.__ember = {
       get world() {
         return self.world;
@@ -313,8 +265,28 @@ export class GameController implements GameActions {
       cue(c) {
         self.fanOut(c, self.world.fox.x, self.now());
       },
-      get renderer() {
-        return self.renderer;
+      diagnostics(opts) {
+        return self.renderer?.diagnostics(opts) ?? null;
+      },
+      probeActors() {
+        return self.renderer?.actorProbe?.() ?? null;
+      },
+      snapCamera() {
+        self.renderer?.snapCamera?.(self.world);
+        return !!self.renderer?.snapCamera;
+      },
+      projectToScreen(points) {
+        return self.renderer?.projectToScreen?.(points) ?? null;
+      },
+      timeRender(opts) {
+        const r = self.renderer;
+        if (!r) return null;
+        const run = (timer: RenderTimer) =>
+          timer.start(opts).then((s) => {
+            const i = self.renderer?.debugInfo;
+            return { ...s, gpuSynced: timer.gpuSync && !!r.syncGpu, tier: i?.tier ?? null, mode: timer.mode, drawCalls: i?.drawCalls ?? 0, triangles: i?.triangles ?? 0 };
+          });
+        return self.timer ? run(self.timer) : timing.then(run);
       },
       onStep(fn) {
         self.stepTap = fn;
@@ -325,7 +297,7 @@ export class GameController implements GameActions {
       advance(seconds, opts) {
         return self.advance(seconds, opts);
       },
-    };
+    } satisfies EmberDebugHook;
   }
 
   // ───────────────────────── lifecycle ─────────────────────────
@@ -378,6 +350,7 @@ export class GameController implements GameActions {
 
   destroy(): void {
     this.destroyed = true;
+    this.timer?.finish();
     cancelAnimationFrame(this.raf);
     for (const fn of this.cleanup) fn();
     this.renderer?.destroy();
@@ -464,6 +437,7 @@ export class GameController implements GameActions {
         flags: { reducedMotion: rm, reducedFlash: this.settings.reducedFlash },
         autoFallback: choice.autoFallback,
         callbacks: this.rendererCallbacks,
+        debug: this.url.debug,
       });
       if (this.destroyed || seq !== this.loadSeq) {
         r.destroy();
@@ -513,6 +487,7 @@ export class GameController implements GameActions {
 
   /** Tear down the current renderer and start the one the settings now call for. */
   private swapRenderer(): void {
+    this.timer?.finish();
     this.renderer?.destroy();
     this.renderer = null;
     this.store[1]('rendererKind', null);
@@ -720,6 +695,7 @@ export class GameController implements GameActions {
   }
 
   restart(): void {
+    this.timer?.finish();
     this.world = this.newWorld();
     this.autopilot = null;
     this.play();
@@ -927,7 +903,12 @@ export class GameController implements GameActions {
       const alpha = mode === 'play' ? Math.min(1, this.acc / SIM.DT) : 1;
       try {
         const animDt = catchup ? frameDt : Math.min(RENDER.MAX_ANIM_DT, frameDt);
+        const t0 = this.timer?.active ? performance.now() : 0;
         this.renderer.render(w, mode, alpha, mode === 'title' || mode === 'over' || mode === 'play' ? animDt : 0, frameMs);
+        if (this.timer?.active) {
+          if (this.timer.gpuSync) this.renderer.syncGpu?.();
+          this.timer.sample(performance.now() - t0, mode);
+        }
       } catch (err) {
         if (!this.recoverFromRenderFailure(err)) throw err;
       }
@@ -978,6 +959,7 @@ export class GameController implements GameActions {
       this.acc = 0;
     }
     if (opts.pause && (reason === 'time' || reason === 'until')) this.pause();
+    if (opts.settle) this.renderer?.snapCamera?.(this.world);
     return { steps: this.world.steps - start, reason };
   }
 
@@ -990,6 +972,7 @@ export class GameController implements GameActions {
     const r = this.renderer;
     if (!r || r.kind !== '3d' || !this.createRenderer || this.forced2d) return false;
     console.warn('The 3D view failed while drawing; switching to the 2D view:', err);
+    this.timer?.finish();
     this.renderer = null;
     try {
       r.destroy();

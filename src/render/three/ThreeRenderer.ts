@@ -11,7 +11,7 @@ import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
 import { TierManager } from '../shared/tierManager';
 import { applyWeather, createWeatherVisual } from '../shared/weather';
 import { createFoxPose, foxPose, nearness3d } from '../shared/view3d';
-import type { GameRenderer, QualitySetting, QualityTier, RenderFlags, RendererCallbacks, RendererDebugInfo, RenderMode } from '../types';
+import type { DiagnosticsOptions, GameRenderer, QualitySetting, QualityTier, RenderFlags, RendererCallbacks, RendererDebugInfo, RenderMode, ScreenPoint, ThreeDiagnostics } from '../types';
 import { ActorsView, type ActorInput } from './actors';
 import { ContrastSensor, setLookViewport, type SenseBox } from './look'; // ── M4.5 A1 ──
 import { probeActors } from './look/probe';
@@ -40,6 +40,7 @@ import { CELL_BURNT } from '../../sim/fire';
 import { gradeBlend, vignetteAlpha } from './grade';
 import { SunShadow, TreeBlobs } from './shadows';
 import { treeZ } from './trees';
+import { gpuFence, readThreeDebugInfo, type ThreeDiagSource } from './debugInfo';
 // ── M3.7 B: world detail ──
 import { PropsView } from './props';
 
@@ -329,6 +330,7 @@ export class ThreeRenderer implements GameRenderer {
       } finally {
         for (const o of hidden) o.visible = false;
       }
+      if (opts.debug) r.diag = await import('./diagnostics');
       return r;
     } catch (err) {
       // Leave no partial 3D state behind: the 2D fallback must be the only canvas.
@@ -423,6 +425,7 @@ export class ThreeRenderer implements GameRenderer {
     this.insetN = 0;
     this.insetA = 0;
     this.insetId = -1;
+    this.skyAnchor.insetSky.drawn = false;
     if (world.seed !== this.lastSeed) {
       this.lastSeed = world.seed;
       this.ridges.setSeed(world.seed);
@@ -982,8 +985,7 @@ export class ThreeRenderer implements GameRenderer {
     su.uHaloA.value = l3(S.haloA[0], S.haloA[1], S.haloA[2], n);
     su.uCloudA.value = l3(S.cloudA[0], S.cloudA[1], S.cloudA[2], n);
     su.uClouds.value = this.frame.art.clouds;
-    const drift = this.flags.reducedMotion ? 0 : this.clock * ART.SKY_ANCHOR.cloud.drift * Math.sign(this.frame.weather.windVis || 1);
-    su.uCloudX.value = ((this.frame.camX * 0.0005 + drift) % 64 + 64) % 64;
+    this.sky.setCloudX(this.frame.camX, this.clock, this.frame.weather.windVis, this.flags.reducedMotion);
     this.sky.haze.setHex(a.haze);
     this.sky.edge.setHex(FIXED.frontGlow);
     this.hemi.color.setHex(lerp3(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2], n));
@@ -1057,7 +1059,7 @@ export class ThreeRenderer implements GameRenderer {
     this.fire.streaks = art.streaks;
   }
 
-  // ── M4.5 A1: debug perimeter probe (scripts/m45-actor-shots.mjs via window.__ember.renderer) ──
+  // ── M4.5 A1: debug perimeter probe (scripts/m45-actor-shots.mjs via window.__ember.probeActors) ──
   private probeReq: ((r: ReturnType<typeof probeActors>) => void) | null = null;
   // ── M4.5 A1 fix: contrast sensor ──
   private sensor: ContrastSensor | null = null;
@@ -1086,28 +1088,27 @@ export class ThreeRenderer implements GameRenderer {
     });
   }
 
+  // ── M5: typed test diagnostics. The producer reads only `diagSource`; its chunk (`diag`) is loaded by `create` only with ?debug=1 ──
+  private diag: typeof import('./diagnostics') | null = null;
+  private diagSource(): ThreeDiagSource {
+    const { tier, lastMode: mode, n, clock, fbT0, insetFramedLast: insetFramed, drawCalls, triangles, foxPx, lastFrameMs: frameMs, gl, rig, post, sky, skyAnchor, sun, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop } = this;
+    return { tier, mode, n, clock, fbT0, insetId: this.insetA > 0 ? this.insetId : -1, insetFramed, drawCalls, triangles, foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => this.foxBox(), rabbitBoxes: () => this.rabbitBoxes() };
+  }
   get debugInfo(): RendererDebugInfo {
-    const mem = this.gl.info.memory;
-    return {
-      kind: '3d',
-      zoom: this.rig.zoomS.value,
-      inset: this.insetA > 0 ? this.insetId : -1,
-      insetFramed: this.insetFramedLast,
-      particles: this.fire.particles + this.smoke.batch.count,
-      tier: this.tier,
-      drawCalls: this.drawCalls,
-      triangles: this.triangles,
-      lights: this.fire.activeLights,
-      geometries: mem.geometries,
-      textures: mem.textures,
-      foxPx: Math.round(this.foxPx),
-      fgInnerNdc: this.backdrop.fgMinInnerNdc(this.rig.camera),
-      fgFloating: this.backdrop.fgFloating(this.rig.camera),
-      foxBox: this.foxBox(),
-      rabbitBoxes: this.rabbitBoxes(),
-      fireLeadX: this.fire.front.leadX,
-      frameMs: this.lastFrameMs,
-    };
+    return readThreeDebugInfo(this.diagSource());
+  }
+  diagnostics(opts?: DiagnosticsOptions): ThreeDiagnostics {
+    if (!this.diag) throw new Error('3D diagnostics are debug-only (?debug=1)');
+    return this.diag.readThreeDiagnostics(this.diagSource(), opts);
+  }
+  syncGpu(): void {
+    if (!this.lost) gpuFence(this.gl);
+  }
+  snapCamera(world: World): void {
+    this.rig.snap(world.fox.x, world.terrain);
+  }
+  projectToScreen(points: readonly (readonly [number, number, number])[]): ScreenPoint[] {
+    return this.rig.projectToScreen(points);
   }
 
   /** Fade the meadow label like the firebreak one (in 0.4 s, hold, out 1 s), projecting it into `this.v`. */

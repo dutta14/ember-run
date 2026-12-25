@@ -63,6 +63,8 @@ export interface LookParams {
   backdrop: number;
   /** R4 contact-shadow peak alpha. */
   shadowA: number;
+  /** Smoke-row weight 0..1 (the rims' blend toward ART.LOOK.smoke). */
+  smokeK: number;
 }
 
 /** Shader uniforms one family shares between its lit and contour materials. */
@@ -107,5 +109,7 @@ export interface ActorLook {
   backlit: number;
   /** Current R4 contact-shadow peak alpha. */
   shadowA: number;
+  /** M5 diagnostics record: the smoke-row weight as last applied (`LookParams.smokeK`). */
+  smokeK: number;
   dispose(): void;
 }

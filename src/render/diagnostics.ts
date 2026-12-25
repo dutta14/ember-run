@@ -1,0 +1,114 @@
+import type { Species } from '../sim/model';
+import type { QualityTier, RenderMode } from './types';
+
+/**
+ * M5 typed test diagnostics (architecture §3): the only seam E2E specs and dev scripts use to read renderer state.
+ * Types only, and never `three`: every field is plain data (numbers, booleans, string unions, small arrays and
+ * records of those), so a snapshot survives `JSON.stringify` and names no uniform, material, shader or program.
+ * The 3D producer is `render/three/diagnostics.ts`; the 2D renderer reports `{ kind: '2d' }` only.
+ */
+
+export type RenderDiagnostics = ThreeDiagnostics | { kind: '2d' };
+
+export interface DiagnosticsOptions {
+  /** Opt-in O(instances) arrays (`detail`): shrub and prop positions, ground vertices per surface. */
+  detail?: boolean;
+}
+
+export type ShadowMode = 'map' | 'blobs' | 'none';
+export type LayerId = 'ground' | 'water' | 'shrubs' | 'tufts' | 'props' | 'treeBlobs';
+/** Tree species (mirrors `render/three/treeKit` SPECIES; the producer checks they match). */
+export type TreeSpecies = 'pine' | 'fir' | 'aspen';
+export type ActorFamily = 'fox' | Species;
+
+export interface LayerStat {
+  /** In the scene graph. */
+  attached: boolean;
+  visible: boolean;
+  /** Instances drawn (1 for a plain mesh). */
+  count: number;
+  castShadow: boolean;
+}
+
+export interface ActorLayers {
+  /** Flat-lit body look. */
+  lit: boolean;
+  /** Screen-space contour (inverted hull). */
+  contour: boolean;
+  /** The pre-M4.5 cream halo (`?halo=1` only). */
+  legacyHalo: boolean;
+}
+
+export interface ForestMeshStat {
+  species: TreeSpecies;
+  lod: 0 | 1 | 2;
+  visible: boolean;
+  count: number;
+  /** Triangles per instance. */
+  triangles: number;
+  alphaToCoverage: boolean;
+}
+
+export interface ThreeDiagnostics {
+  kind: '3d';
+  tier: QualityTier;
+  /** The last drawn mode. */
+  mode: RenderMode;
+  /** Smoothed fire nearness 0..1. */
+  nearness: number;
+  effects: {
+    /** The composer runs (bloom/shimmer tiers). */
+    post: boolean;
+    /** `final`: the grade is the last on-screen pass. `lutSize`: LUT edge, -1 if the calm and fire LUTs differ. `blend`: calm→fire. */
+    grade: { final: boolean; lut: boolean; lutSize: number; blend: number };
+    /** `source` draws the vignette at `alpha`; `overlayAlpha` is the sky overlay's own vignette alpha (≈ 0 when the grade draws it, so no double vignette). */
+    vignette: { source: 'grade' | 'overlay'; alpha: number; overlayAlpha: number };
+    /** `on`: the pass runs; `composited`: the grade adds it; `source`: UV, y up. */
+    godRays: { on: boolean; composited: boolean; weight: number; source: [number, number] };
+    /** `mapSize` is 0 unless `mode` is `'map'`. */
+    shadows: { mode: ShadowMode; mapSize: number };
+    smokeFrozen: boolean;
+  };
+  layers: Record<LayerId, LayerStat>;
+  forest: {
+    meshes: ForestMeshStat[];
+    alphaToCoverage: boolean;
+    /** The wind-motion switches as applied. */
+    motion: { flutter: boolean; gusts: boolean; swayZ: boolean };
+  };
+  sky: {
+    horizonY: number;
+    cloudOctaves: number;
+    /** The time-driven cloud drift term, wrapped to 0..64 (0 under reduced motion). */
+    cloudDrift: number;
+    sun: { x: number; y: number; r: number; alpha: number };
+  };
+  /** Visible ridge count, and the haze weight of each drawn ridge. */
+  ridges: { drawn: number; haze: number[] };
+  /** The inset refuge (-1 = none) and its last anchored sky (null until the inset draws). */
+  inset: { id: number; sky: { horizonY: number; sunAlpha: number } | null };
+  actors: {
+    layers: Record<ActorFamily, ActorLayers>;
+    drawn: Record<ActorFamily, number>;
+    /** Drawn followers, in draw order. */
+    drawnKinds: Species[];
+    /** `smoke`: the smoke-rim weight 0..1 as applied; `backlit`: the backlit-edge fade. */
+    foxLook: { smoke: number; backlit: number };
+  };
+  /** Seconds since the Firebreak label triggered, on the render clock; null while it hasn't. */
+  labels: { firebreakAgeS: number | null };
+  /** Only with `{ detail: true }`. */
+  detail?: {
+    shrubX: number[];
+    propZ: number[];
+    /** Ground vertices per surface kind. */
+    groundSurface: { grass: number; ash: number; burning: number };
+  };
+}
+
+/** The perimeter-contrast probe of every drawn actor on one frame (`render/three/look/probe.ts`, plain data). */
+export interface ActorProbeResult {
+  w: number;
+  h: number;
+  actors: { who: string; result: { p3: number; median: number; minRun: number; pass: boolean; n: number; worst: number; medDe: number } }[];
+}

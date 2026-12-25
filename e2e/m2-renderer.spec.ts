@@ -201,13 +201,11 @@ test.describe('M2 graphics tiers and resources', () => {
           // after 180 frames, 600 compared shrubs or 90 s, whichever comes first. A bigger scroll between frames
           // still leaves an overlap whose shrubs must all stay put.
           const t0 = performance.now();
-          // Debug-only accessor (loop.ts installDebugHook): the Three renderer's shrub InstancedMesh.
-          type Shrubs = { count: number; instanceMatrix: { array: ArrayLike<number> } };
-          const shrubs = (window.__ember!.renderer as { terrain: { shrubs: Shrubs } }).terrain.shrubs;
+          // Every drawn shrub's x, from the typed diagnostics snapshot of the frame just drawn (`detail.shrubX`).
           const xs = (): number[] => {
-            const out: number[] = [];
-            for (let i = 0; i < shrubs.count; i++) out.push(shrubs.instanceMatrix.array[i * 16 + 12]!);
-            return out;
+            const d = window.__ember!.diagnostics({ detail: true });
+            if (d?.kind !== '3d') throw new Error(`expected 3D diagnostics, got ${d ? d.kind : 'null'}`);
+            return d.detail!.shrubX;
           };
           let prev: number[] | null = null;
           let frames = 0;

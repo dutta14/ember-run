@@ -31,5 +31,6 @@ export function applyMood(look: ActorLook, mood: LookMood): LookParams {
   look.backdropA = fade(look.backdropA, p.backdrop, mood.dt, B.backdrop.inS, B.backdrop.outS);
   if (look.backdropA < 0.002) look.backdropA = 0;
   look.shadowA = p.shadowA;
+  look.smokeK = p.smokeK;
   return p;
 }

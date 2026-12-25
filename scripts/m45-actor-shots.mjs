@@ -43,10 +43,10 @@ async function dress(page) {
   for (let i = 0; i < 5; i++) {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(400);
-    if (await page.evaluate(() => window.__ember.renderer.lastMode !== 'title')) break;
+    if (await page.evaluate(() => window.__ember.diagnostics()?.mode !== 'title')) break;
   }
   // The new title (U) can swallow Enter behind its flyout: start the run through the debug hook.
-  if (await page.evaluate(() => window.__ember.renderer.lastMode === 'title')) {
+  if (await page.evaluate(() => window.__ember.diagnostics()?.mode === 'title')) {
     await page.evaluate(() => window.__ember.restart());
     await page.waitForTimeout(400);
   }
@@ -71,9 +71,9 @@ async function dress(page) {
 
 async function measure(page, scene, tier, dpr) {
   // Under heavy load the controller can fall back to the 2D renderer: wait for 3D, else record the cell as skipped.
-  const ok = await page.waitForFunction(() => typeof window.__ember.renderer?.actorProbe === 'function', null, { timeout: 15000 }).then(() => true, () => false);
+  const ok = await page.waitForFunction(() => window.__ember.diagnostics()?.kind === '3d', null, { timeout: 15000 }).then(() => true, () => false);
   if (!ok) {
-    const kind = await page.evaluate(() => window.__ember.renderer?.kind ?? 'none');
+    const kind = await page.evaluate(() => window.__ember.diagnostics()?.kind ?? 'none');
     log.push(`SKIP ${scene}:${tier}:${dpr} renderer=${kind}`);
     console.log(log.at(-1));
     return;
@@ -85,7 +85,7 @@ async function measure(page, scene, tier, dpr) {
     await page.waitForTimeout(500);
     fps = await fpsNow();
   }
-  const res = await page.evaluate(() => window.__ember.renderer.actorProbe());
+  const res = await page.evaluate(() => window.__ember.probeActors());
   const info = await page.evaluate(() => window.__ember.info());
   const fpsAfter = await fpsNow();
   if (Math.min(fps, fpsAfter) < MIN_FPS) {
@@ -116,7 +116,7 @@ async function measure(page, scene, tier, dpr) {
   const kinds = res.actors.filter((a) => a.who !== 'fox').map((a) => a.who);
   const seen = new Set();
   const b = info.rabbitBoxes ?? [];
-  const names = await page.evaluate(() => window.__ember.renderer.actors.rabbitKinds.slice());
+  const names = await page.evaluate(() => window.__ember.diagnostics()?.actors?.drawnKinds ?? []);
   for (let i = 0; i + 2 < b.length; i += 3) {
     const k = names[i / 3] ?? 'animal';
     if (seen.has(k)) continue;

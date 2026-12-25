@@ -4,11 +4,13 @@ import { ConsoleWatch, STAY, fastForward, fastForwardUntil, nextFrames, open, st
 
 /**
  * M3.7 Visual fidelity II: browser-observable outcomes of the light/grade pass (grade.ts, post.ts,
- * shadows.ts) and world detail (props.ts, smoke roll). Everything is read from the live renderer
- * through `window.__ember.renderer` (untyped by design, E2E only); no behaviour is changed.
+ * shadows.ts) and world detail (props.ts, smoke roll). Renderer state is read through the typed
+ * `window.__ember.diagnostics()` snapshot (M5): `tier`, `nearness`, `effects` (post, grade, vignette, god rays,
+ * shadows, smokeFrozen), `layers.treeBlobs` / `layers.props`, `sky.sun` and, for the props, `detail.propZ`.
+ * The pixel-ratio cap is checked on the canvas backing store. No behaviour is changed.
  */
 
-/** One frame of M3.7 state, read in the page from the Three renderer internals. */
+/** One drawn frame of M3.7 state, from `__ember.diagnostics()`. */
 interface M37Row {
   /** rAF frame timestamp (s): the same clock the game loop derives its frame dt from. */
   wall: number;
@@ -21,14 +23,17 @@ interface M37Row {
   n: number;
   postOn: boolean;
   gradeIsFinal: boolean;
-  gradeMat: string;
-  lutOn: number;
-  lutSizes: number[];
+  lutOn: boolean;
+  /** LUT edge when the calm and fire LUTs are matching cubes, else -1. */
+  lutSize: number;
   uG: number;
-  uVigA: number;
+  /** Which pass draws the vignette, and its alpha there. */
+  vigSource: 'grade' | 'overlay';
+  vigA: number;
+  /** The sky overlay's own vignette alpha (a second, stacked vignette if non-zero while the grade draws one). */
   overlayVigA: number;
   raysOn: boolean;
-  uRaysOn: number;
+  raysComposited: boolean;
   rayW: number;
   src: [number, number];
   sunSrc: [number, number];
@@ -39,10 +44,9 @@ interface M37Row {
   props: number;
   propsInScene: boolean;
   propsCastShadow: boolean;
-  /** Instance centre z of every drawn prop. */
+  /** Instance centre z of every drawn prop (probe only; the per-frame recorder skips it). */
   propZ: number[];
-  smokeFrozen: number;
-  pixelRatio: number;
+  smokeFrozen: boolean;
 }
 
 declare global {
@@ -65,86 +69,49 @@ const RUN_BAND: [number, number] = [-1.5, 3.0];
 /** Install `window.__m37probe` and, if `record`, a per-frame recorder into `window.__m37rows`. */
 async function installProbe(page: Page, record = false): Promise<void> {
   await page.evaluate((rec) => {
-    type U<T> = { value: T };
-    interface R3 {
-      tier: string;
-      n: number;
-      dpr: number;
-      gl: { getPixelRatio(): number };
-      scene: { getObjectByName(n: string): unknown };
-      post: {
-        enabled: boolean;
-        composer: { passes: unknown[] };
-        grade: {
-          renderToScreen: boolean;
-          material: { name: string };
-          uniforms: {
-            uLutOn: U<number>;
-            uG: U<number>;
-            uVigA: U<number>;
-            uRaysOn: U<number>;
-            uLutA: U<{ image: { width: number; height: number; depth: number } }>;
-            uLutB: U<{ image: { width: number; height: number; depth: number } }>;
-          };
-        };
-        rays: { enabled: boolean; weight: number; src: { x: number; y: number } };
-      };
-      sky: { sun: { x: number; y: number }; overlayU: { uVignetteA: U<number> } };
-      sun: { castShadow: boolean; shadow: { mapSize: { x: number } } };
-      treeBlobs: { mesh: { count: number; visible: boolean } };
-      props: { mesh: { count: number; castShadow: boolean; instanceMatrix: { array: ArrayLike<number> } } };
-      smoke: { fx: { uFrozen: U<number> } };
-    }
-    const probe = (): M37Row => {
+    const read = (detail: boolean): M37Row => {
       const e = window.__ember!;
-      const r = e.renderer as R3;
-      const g = r.post.grade;
-      const u = g.uniforms;
-      const pm = r.props.mesh;
-      const propZ: number[] = [];
-      for (let i = 0; i < pm.count; i++) propZ.push(pm.instanceMatrix.array[i * 16 + 14]!);
-      const lut = (t: { image: { width: number; height: number; depth: number } }): number[] => [t.image.width, t.image.height, t.image.depth];
-      const passes = r.post.composer.passes;
+      const d = e.diagnostics({ detail });
+      if (d?.kind !== '3d') throw new Error(`m37 probe: expected 3D diagnostics, got ${d ? d.kind : 'null'}`);
+      const { effects: fx, layers } = d;
       return {
         wall: performance.now() / 1000,
         t: e.world.time,
         over: !!e.world.over,
         gap: e.world.snapshot().fireGap,
-        tier: r.tier,
-        n: r.n,
-        postOn: r.post.enabled,
-        gradeIsFinal: passes[passes.length - 1] === g && g.renderToScreen,
-        gradeMat: g.material.name,
-        lutOn: u.uLutOn.value,
-        lutSizes: [...lut(u.uLutA.value), ...lut(u.uLutB.value)],
-        uG: u.uG.value,
-        uVigA: u.uVigA.value,
-        overlayVigA: r.sky.overlayU.uVignetteA.value,
-        raysOn: r.post.rays.enabled,
-        uRaysOn: u.uRaysOn.value,
-        rayW: r.post.rays.weight,
-        src: [r.post.rays.src.x, r.post.rays.src.y],
-        sunSrc: [r.sky.sun.x, 1 - r.sky.sun.y],
-        castShadow: r.sun.castShadow,
-        shadowMap: r.sun.shadow.mapSize.x,
-        blobs: r.treeBlobs.mesh.count,
-        blobsVisible: r.treeBlobs.mesh.visible,
-        props: pm.count,
-        propsInScene: r.scene.getObjectByName('props') === pm,
-        propsCastShadow: pm.castShadow,
-        propZ,
-        smokeFrozen: r.smoke.fx.uFrozen.value,
-        pixelRatio: r.gl.getPixelRatio(),
+        tier: d.tier,
+        n: d.nearness,
+        postOn: fx.post,
+        gradeIsFinal: fx.grade.final,
+        lutOn: fx.grade.lut,
+        lutSize: fx.grade.lutSize,
+        uG: fx.grade.blend,
+        vigSource: fx.vignette.source,
+        vigA: fx.vignette.alpha,
+        overlayVigA: fx.vignette.overlayAlpha,
+        raysOn: fx.godRays.on,
+        raysComposited: fx.godRays.composited,
+        rayW: fx.godRays.weight,
+        src: fx.godRays.source,
+        sunSrc: [d.sky.sun.x, 1 - d.sky.sun.y],
+        castShadow: fx.shadows.mode === 'map',
+        shadowMap: fx.shadows.mapSize,
+        blobs: layers.treeBlobs.count,
+        blobsVisible: layers.treeBlobs.visible,
+        props: layers.props.count,
+        propsInScene: layers.props.attached,
+        propsCastShadow: layers.props.castShadow,
+        propZ: d.detail?.propZ ?? [],
+        smokeFrozen: fx.smokeFrozen,
       };
     };
-    window.__m37probe = probe;
+    window.__m37probe = () => read(true);
     if (!rec) return;
     const rows: M37Row[] = [];
     window.__m37rows = rows;
     const loop = (ts: number): void => {
-      const row = probe();
+      const row = read(false);
       row.wall = ts / 1000;
-      row.propZ = [];
       rows.push(row);
       requestAnimationFrame(loop);
     };
@@ -256,16 +223,16 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     expect(r.tier).toBe('high');
     expect(r.postOn, 'the composer runs').toBe(true);
     expect(r.gradeIsFinal, 'GradePass is the last, on-screen pass').toBe(true);
-    expect(r.gradeMat).toBe('ErGrade');
-    expect(r.lutOn).toBe(1);
-    expect(r.lutSizes).toEqual([32, 32, 32, 32, 32, 32]);
+    expect(r.lutOn).toBe(true);
+    expect(r.lutSize, 'calm and fire LUTs are both 32³').toBe(32);
     expect(r.castShadow, 'the sun casts a shadow map').toBe(true);
     expect(r.shadowMap).toBe(1024);
     expect(r.blobs, 'no Medium tree blobs on High').toBe(0);
+    expect(r.vigSource, 'the vignette moved into the grade pass').toBe('grade');
     expect(r.overlayVigA, 'the vignette moved into the grade pass').toBeLessThan(0.02);
-    expect(r.uVigA).toBeGreaterThanOrEqual(0.1 - 1e-6);
+    expect(r.vigA).toBeGreaterThanOrEqual(0.1 - 1e-6);
     const play = (await rows(page)).filter((x) => !x.over && x.wall > 0);
-    expect(play.some((x) => x.raysOn && x.uRaysOn === 1 && x.rayW > 0), 'god rays drew on some frame').toBe(true);
+    expect(play.some((x) => x.raysOn && x.raysComposited && x.rayW > 0), 'god rays drew on some frame').toBe(true);
     expect(watch.glErrors()).toEqual([]);
     watch.expectClean();
   });
@@ -283,10 +250,11 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     expect(r.tier).toBe('medium');
     expect(r.postOn).toBe(true);
     expect(r.gradeIsFinal).toBe(true);
-    expect(r.lutOn).toBe(1);
+    expect(r.lutOn).toBe(true);
+    expect(r.vigSource).toBe('grade');
     expect(r.castShadow, 'no shadow map on Medium').toBe(false);
     const all = await rows(page);
-    expect(all.some((x) => x.raysOn || x.uRaysOn !== 0), 'god rays never draw on Medium').toBe(false);
+    expect(all.some((x) => x.raysOn || x.raysComposited), 'god rays never draw on Medium').toBe(false);
     const blobMax = Math.max(...all.map((x) => x.blobs));
     expect(blobMax, 'tree blob shadows are drawn').toBeGreaterThan(0);
     expect(blobMax).toBeLessThanOrEqual(48);
@@ -307,13 +275,17 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
 
     expect(r.tier).toBe('low');
     expect(r.postOn, 'Low renders straight to the canvas').toBe(false);
-    expect(r.lutOn).toBe(0);
+    expect(r.lutOn).toBe(false);
+    expect(r.gradeIsFinal).toBe(false);
     expect(r.castShadow).toBe(false);
     const all = (await rows(page)).filter((x) => !x.over);
-    expect(all.some((x) => x.raysOn || x.uRaysOn !== 0)).toBe(false);
+    expect(all.some((x) => x.raysOn || x.raysComposited)).toBe(false);
     expect(Math.max(...all.map((x) => x.blobs))).toBe(0);
     // Without the grade pass the sky overlay carries the vignette (≥ α(n); a near-miss can add to it).
-    for (const x of all) expect(x.overlayVigA).toBeGreaterThanOrEqual(vignetteAlpha(x.n) - 0.01);
+    for (const x of all) {
+      expect(x.vigSource).toBe('overlay');
+      expect(x.overlayVigA).toBeGreaterThanOrEqual(vignetteAlpha(x.n) - 0.01);
+    }
     expect(watch.glErrors()).toEqual([]);
     watch.expectClean();
   });
@@ -327,7 +299,6 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
       await installProbe(page);
       const r = await probe(page);
       expect(r.tier).toBe('high');
-      expect(r.pixelRatio).toBe(1.25);
       const [cw, css] = await page.locator('canvas').evaluate((c: HTMLCanvasElement) => [c.width, c.clientWidth]);
       expect(Math.abs(cw! - css! * 1.25), `backing store ${cw} for ${css} CSS px`).toBeLessThanOrEqual(1);
       watch.expectClean();
@@ -347,7 +318,9 @@ test.describe('M3.7 grade blends calm → fire', () => {
     const title = await probe(page);
     expect(title.n, 'the title is calm').toBe(0);
     expect(title.uG, 'calm LUT on the title').toBe(0);
-    expect(title.uVigA).toBeCloseTo(0.1, 5);
+    expect(title.vigSource).toBe('grade');
+    expect(title.overlayVigA, 'no second vignette on the sky overlay').toBeLessThan(0.02);
+    expect(title.vigA).toBeCloseTo(0.1, 5);
     await attachShot(page, info, 'm37-grade-calm.png');
     await startRun(page, SHELTER_BY_FIRE);
     await shelterBesideFire(page);
@@ -358,12 +331,12 @@ test.describe('M3.7 grade blends calm → fire', () => {
 
     for (const x of play) {
       expect(x.uG).toBeCloseTo(gradeBlend(x.n), 3);
-      expect(x.uVigA).toBeCloseTo(vignetteAlpha(x.n), 3);
+      expect(x.vigA).toBeCloseTo(vignetteAlpha(x.n), 3);
     }
     const near = play.filter((x) => x.n > 0.9);
     expect(near.length).toBeGreaterThan(0);
     expect(Math.max(...near.map((x) => x.uG)), 'fire LUT dominates near the fire').toBeGreaterThan(0.95);
-    expect(Math.max(...near.map((x) => x.uVigA))).toBeGreaterThan(0.35);
+    expect(Math.max(...near.map((x) => x.vigA))).toBeGreaterThan(0.35);
     // Away from the fire the rays come from the sun; near it (n ≥ 0.85) they come from the projected front.
     for (const x of play.filter((y) => y.raysOn && y.n < 0.6)) {
       expect(x.src[0]).toBeCloseTo(x.sunSrc[0], 5);
@@ -426,7 +399,7 @@ test.describe('M3.7 grade blends calm → fire', () => {
       expect(x.src[0]).toBeCloseTo(x.sunSrc[0], 5);
       expect(x.src[1]).toBeCloseTo(x.sunSrc[1], 5);
     }
-    expect(play.filter((x) => x.t > 0.5).every((x) => x.smokeFrozen === 1), 'smoke roll frozen').toBe(true);
+    expect(play.filter((x) => x.t > 0.5).every((x) => x.smokeFrozen), 'smoke roll frozen').toBe(true);
     expect(watch.glErrors()).toEqual([]);
     watch.expectClean();
   });
@@ -458,7 +431,7 @@ test.describe('M3.7 world detail and scene health', () => {
       const r = await probe(page);
       expect(r.tier, 'the renderer is on the picked tier').toBe(quality);
       expect(await page.evaluate(() => window.__ember!.world.steps), 'still paused on the same step').toBe(at);
-      expect(r.propsInScene, `${quality}: the mesh named "props" is in the scene`).toBe(true);
+      expect(r.propsInScene, `${quality}: the props mesh is in the scene`).toBe(true);
       expect(r.propsCastShadow, `${quality}: props cast shadows`).toBe(true);
       expectPropsOutOfRunBand(r);
       counts[quality] = r.props;

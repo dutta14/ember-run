@@ -214,7 +214,7 @@ export class Post {
   private readonly shimmer: ShaderPass;
   /** M3.7: tone mapping + LUT grade + vignette (replaces OutputPass) and High-only god rays. */
   readonly grade: GradePass;
-  private readonly rays: RaysPass;
+  readonly rays: RaysPass;
   private raysTier = false;
   private readonly rt: WebGLRenderTarget;
   enabled = true;

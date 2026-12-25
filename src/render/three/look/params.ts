@@ -95,7 +95,7 @@ export function backdropWanted(c: number, wasOn: boolean): boolean {
 
 /** A fresh `LookParams` to use as `lookParams`' scratch output. */
 export function newLookParams(): LookParams {
-  return { contourPx: 0, contourAlpha: 0, warmCol: [0, 0, 0], warmPow: 1, warmI: 0, coolCol: [0, 0, 0], coolPow: 1, coolI: 0, lift: 0, contourK: 0, legI: 0, backlit: 0, backdrop: 0, shadowA: 0 };
+  return { contourPx: 0, contourAlpha: 0, warmCol: [0, 0, 0], warmPow: 1, warmI: 0, coolCol: [0, 0, 0], coolPow: 1, coolI: 0, lift: 0, contourK: 0, legI: 0, backlit: 0, backdrop: 0, shadowA: 0, smokeK: 0 };
 }
 
 /** Resolve the look for one mood into `out` (a fresh object by default). `backdropOn` is the previous hysteresis state. */
@@ -138,6 +138,7 @@ export function lookParams(spec: LookSpec, mood: LookMood, backdropOn = false, o
   out.backlit = backlit;
   out.backdrop = on ? mix(L.backdrop.a[0], L.backdrop.a[1], stakes) : 0;
   out.shadowA = mix(L.shadow.a[0], L.shadow.a[1], fireK);
+  out.smokeK = sk;
   return out;
 }
 

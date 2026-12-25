@@ -1,4 +1,4 @@
-// M4.95 frame-time probe: per-frame render cost (CPU submit + GPU, synced by a 1-px readPixels) on a held frame.
+// M4.95 frame-time probe: per-frame render cost (CPU submit + GPU, synced by the timeRender GPU fence) on a held frame.
 // Usage (same preview server as m495-shots.mjs):
 //   PREFIX=before node scripts/m495-perf.mjs docs/milestones/m4.95/screens http://127.0.0.1:4395/
 // Env: SECS (default 10), CASES (comma list of tier:size, size = 1|2|mobile; default high:1,high:2,medium:1,low:mobile),
@@ -42,26 +42,11 @@ for (const [tier, sz] of cases) {
     await page.evaluate((x) => window.__ember.advance(120, { until: (w) => w.fox.x >= x, pause: true }), sc.at);
     await page.addStyleTag({ content: '.pause,.hud-toasts,.app-debug{visibility:hidden !important}' });
     await page.waitForTimeout(1500);
+    // The loop's own render calls, timed with a GPU fence after each draw (M5 `timeRender`; was a wrapper around
+    // the private renderer). Same warm-up drop and p95 as before.
     const r = await page.evaluate(async (secs) => {
-      const rd = window.__ember.renderer;
-      const gl = rd.gl.getContext();
-      const px = new Uint8Array(4);
-      const times = [];
-      const orig = rd.render.bind(rd);
-      rd.render = (...a) => {
-        const t0 = performance.now();
-        orig(...a);
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        times.push(performance.now() - t0);
-      };
-      await new Promise((res) => setTimeout(res, secs * 1000));
-      rd.render = orig;
-      times.splice(0, Math.min(10, times.length >> 3));
-      times.sort((a, b) => a - b);
-      const mean = times.reduce((s, v) => s + v, 0) / Math.max(1, times.length);
-      const p95 = times[Math.floor(times.length * 0.95)] ?? 0;
-      const i = window.__ember.info();
-      return { n: times.length, mean, p95, draws: i.drawCalls, tris: i.triangles };
+      const t = await window.__ember.timeRender({ seconds: secs });
+      return { n: t.frames, mean: t.meanMs, p95: t.p95Ms, draws: t.drawCalls, tris: t.triangles };
     }, SECS);
     log(`${PREFIX} ${tier} ${sz} ${sc.name}: mean ${r.mean.toFixed(2)} ms, p95 ${r.p95.toFixed(2)} ms, n ${r.n}, draws ${r.draws}, tris ${r.tris}`);
     await page.close();

@@ -29,7 +29,7 @@ export class SmokeView {
   // ── M3.7 B: smoke volumes ──
   readonly sky = { value: new Color(ART.SMOKE.top[0]) };
   readonly roll = { value: ART.SMOKE2.roll };
-  private readonly fx = createFlameFx();
+  readonly fx = createFlameFx();
   /** Owner item 5: pre-ignition hot spots [x, y, k] from the fire view, and its creeping-front state. */
   preheat: readonly number[] = [];
   front: FlameFront | null = null;

@@ -176,7 +176,7 @@ export class SkyQuads {
   readonly skyU = { uHaloA: { value: 0.1 }, uCloudA: { value: 0.5 }, uClouds: { value: 2 }, uCloudX: { value: 0 } };
   /** M4.94: anchored band height (shared by reference with the ridge haze) and cloud octaves. */
   readonly anchorU = { uHorizonY: { value: 0.12 }, uCloudOct: { value: ART.SKY_ANCHOR.cloud.oct.high as number } };
-  private readonly overlayU: { uVignetteA: { value: number }; uHazeA: { value: number }; uEdgeA: { value: number } };
+  readonly overlayU: { uVignetteA: { value: number }; uHazeA: { value: number }; uEdgeA: { value: number } };
 
   constructor() {
     const skyMat = new ShaderMaterial({
@@ -222,6 +222,16 @@ export class SkyQuads {
     this.overlay = new Mesh(this.geo, overlayMat);
     this.overlay.frustumCulled = false;
     this.overlay.renderOrder = 10000;
+  }
+
+  /** M5 diagnostics record: the time-driven cloud drift term, wrapped to 0..64 (0 under reduced motion). */
+  cloudDrift = 0;
+
+  /** Cloud scroll: a slow pan with the camera plus the wind drift on the render clock (none under reduced motion). */
+  setCloudX(camX: number, clock: number, windVis: number, reducedMotion: boolean): void {
+    const drift = reducedMotion ? 0 : clock * ART.SKY_ANCHOR.cloud.drift * Math.sign(windVis || 1);
+    this.cloudDrift = ((drift % 64) + 64) % 64;
+    this.skyU.uCloudX.value = ((camX * 0.0005 + drift) % 64 + 64) % 64;
   }
 
   setOverlay(vignetteA: number, hazeA: number, edgeA: number): void {

@@ -1,36 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Mesh, ShaderMaterial } from 'three';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import { ART } from '../src/config';
-import { ConsoleWatch, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
+import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
 /**
  * M4.94 calm-scene fidelity: the sky gradient is anchored to the projected crest of the farthest drawn
  * ridge, the sun disc sits in the visible band above it, and the frame is fully drawn on every tier.
- * Anchor and sun values are read from `window.__ember.renderer` (the live ThreeRenderer; TS-private fields are
- * plain properties at runtime). The frame check reads the WebGL canvas right after the game's frame: an
- * all-transparent canvas (e.g. a NaN spread by bloom) shows only the page background.
- * High is asked for where the feature is High-only (5 cloud octaves, rim light); Low covers the fallback path.
- * Private reads (all documented here, until the M5 typed diagnostics): `sky.sun`, `sky.anchorU`, `sky.skyU.uCloudX`,
- * `ridges.meshes` (visibility and the `uN` haze uniform), `frame.camX` / `frame.n`, and the inset test wraps
- * `skyAnchor.apply` to see the inset's own sun (the main view re-anchors the shared sky right after the inset draw).
+ * Anchor and sun values are read from the typed `window.__ember.diagnostics()` snapshot (M5): `sky.horizonY`,
+ * `sky.cloudOctaves`, `sky.sun`, `sky.cloudDrift`, `ridges` (drawn count and haze), `nearness`, and `inset.sky` (the
+ * inset's own anchoring, recorded when it draws: the main view re-anchors the shared sky right after it). The frame
+ * check reads the WebGL canvas right after the game's frame: an all-transparent canvas (e.g. a NaN spread by bloom)
+ * shows only the page background. High is asked for where the feature is High-only (5 cloud octaves, rim light);
+ * Low covers the fallback path.
  */
 
 const A = ART.SKY_ANCHOR;
 /** Criterion 15 names the 390×844 phone (VIEWPORTS.portrait is 430×860). */
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 720 };
-
-interface R3 {
-  sky: {
-    sun: { x: number; y: number; z: number; w: number };
-    anchorU: { uHorizonY: { value: number }; uCloudOct: { value: number } };
-    skyU: { uCloudX: { value: number } };
-  };
-  ridges: { meshes: Mesh<never, ShaderMaterial>[] };
-  frame: { camX: number; n: number };
-  setFlags(f: { reducedMotion: boolean; reducedFlash: boolean }): void;
-}
 
 interface Anchor {
   hY: number;
@@ -39,17 +26,10 @@ interface Anchor {
   ridges: number;
 }
 
-const anchor = (page: Page): Promise<Anchor> =>
-  page.evaluate(() => {
-    const r = window.__ember!.renderer as R3;
-    const s = r.sky.sun;
-    return {
-      hY: r.sky.anchorU.uHorizonY.value,
-      oct: r.sky.anchorU.uCloudOct.value,
-      sun: [s.x, s.y, s.z, s.w] as [number, number, number, number],
-      ridges: r.ridges.meshes.filter((m) => m.visible).length,
-    };
-  });
+async function anchor(page: Page): Promise<Anchor> {
+  const { sky, ridges } = await diag3(page);
+  return { hY: sky.horizonY, oct: sky.cloudOctaves, sun: [sky.sun.x, sky.sun.y, sky.sun.r, sky.sun.alpha], ridges: ridges.drawn };
+}
 
 /** Mean alpha and brightness (0..255) of the lower half of the game canvas, sampled right after a frame. */
 const lowerHalf = (page: Page): Promise<{ a: number; l: number }> =>
@@ -145,13 +125,9 @@ test.describe('M4.94 calm-scene fidelity', () => {
 
   test('reduced motion: the clouds hold still while the run plays on, and drift again with it off', async ({ page }) => {
     // Unpaused, so the renderer clock runs: a paused frame freezes the drift with or without reduced motion.
-    // uCloudX = camX × 0.0005 + drift (mod 64); the camera's parallax share is taken out to leave the drift.
+    // `sky.cloudDrift` is the cloud scroll's wind drift alone (mod 64), without the camera's parallax share.
     await calmScene(page, 'low', true, false);
-    const drift = (): Promise<number> =>
-      page.evaluate(() => {
-        const r = window.__ember!.renderer as R3;
-        return (((r.sky.skyU.uCloudX.value - r.frame.camX * 0.0005) % 64) + 64) % 64;
-      });
+    const drift = async (): Promise<number> => (await diag3(page)).sky.cloudDrift;
     // Drift lives on a 64-unit circle: a value at 0 can read back as 63.999… after float error, so compare circularly.
     const gap = (x: number, y: number): number => {
       const d = Math.abs(x - y) % 64;
@@ -162,11 +138,19 @@ test.describe('M4.94 calm-scene fidelity', () => {
     await nextFrames(page, 6);
     expect(await page.evaluate(() => window.__ember!.world.time), 'the run played on').toBeGreaterThan(t0);
     expect(gap(await drift(), a), 'no cloud drift under reduced motion').toBeLessThan(5e-7);
-    // Control: the same run with the flag off drifts, so the check above can fail.
-    await page.evaluate(() => (window.__ember!.renderer as R3).setFlags({ reducedMotion: false, reducedFlash: false }));
+    // Control: the same run with the setting turned off in the pause menu drifts, so the check above can fail.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const rm = page.getByRole('checkbox', { name: 'Reduced motion', exact: true });
+    await rm.uncheck();
+    await expect(rm).not.toBeChecked();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    const t1 = await page.evaluate(() => window.__ember!.world.time);
     await nextFrames(page, 2);
     const b = await drift();
     await nextFrames(page, 6);
+    expect(await page.evaluate(() => window.__ember!.world.time), 'the run resumed').toBeGreaterThan(t1);
     expect(gap(await drift(), b), 'clouds drift with reduced motion off').toBeGreaterThan(1e-4);
   });
 });
@@ -230,18 +214,17 @@ test.describe('M4.94 fire-state sanity', () => {
     await open(page, { seed: 16, settings: { quality: 'low' } });
     await startRun(page, DROP_AND_GO);
     await fastForwardUntil(page, (w) => w.refuges.get(1)?.state === 'sheltering', { label: 'refuge 1 sheltering' });
-    // Record each inset anchoring (the main view re-anchors the shared sky straight after the inset draws).
+    // Record the inset's own sky anchoring on every drawn frame that shows the inset (`inset.sky` is the anchoring
+    // the inset draw used; the main view re-anchors the shared sky straight after it).
     await page.evaluate(() => {
-      type Sky = { sun: { w: number }; anchorU: { uHorizonY: { value: number } } };
-      const r = window.__ember!.renderer as { skyAnchor: { apply: (sky: Sky, ...rest: unknown[]) => void } };
       const log: { w: number; hY: number }[] = [];
       (window as unknown as { __m494Inset: typeof log }).__m494Inset = log;
-      const sa = r.skyAnchor;
-      const apply = sa.apply.bind(sa);
-      sa.apply = (sky: Sky, ...rest: unknown[]): void => {
-        apply(sky, ...rest);
-        if (rest[8] === true) log.push({ w: sky.sun.w, hY: sky.anchorU.uHorizonY.value });
+      const rec = (): void => {
+        const d = window.__ember!.diagnostics();
+        if (d?.kind === '3d' && d.inset.id >= 0 && d.inset.sky) log.push({ w: d.inset.sky.sunAlpha, hY: d.inset.sky.horizonY });
+        requestAnimationFrame(rec);
       };
+      requestAnimationFrame(rec);
     });
     await until(page, () => window.__ember!.info()!.inset >= 0, 60_000, 'the inset to show');
     await nextFrames(page, 3);
@@ -286,12 +269,20 @@ test.describe('M4.94 fire-state sanity', () => {
         hold(!Number.isFinite(gap) || gap > 12 ? 'ArrowLeft' : gap < 8 ? 'ArrowRight' : null);
       });
     });
-    await until(page, () => window.__ember!.renderer && (window.__ember!.renderer as { frame: { n: number } }).frame.n >= 0.55, 60_000, 'fire nearness ≥ 0.55');
+    await until(
+      page,
+      () => {
+        const d = window.__ember!.diagnostics();
+        return d?.kind === '3d' && d.nearness >= 0.55;
+      },
+      60_000,
+      'fire nearness ≥ 0.55',
+    );
     await nextFrames(page, 2);
     const s = await page.evaluate(() => {
-      const r = window.__ember!.renderer as R3;
-      const drawn = r.ridges.meshes.filter((m) => m.visible);
-      return { n: r.frame.n, uN: drawn.map((m) => m.material.uniforms.uN!.value as number), sunW: r.sky.sun.w, over: !!window.__ember!.world.over };
+      const d = window.__ember!.diagnostics();
+      if (d?.kind !== '3d') throw new Error(`expected 3D diagnostics, got ${d ? d.kind : 'null'}`);
+      return { n: d.nearness, uN: d.ridges.haze, sunW: d.sky.sun.alpha, over: !!window.__ember!.world.over };
     });
     await page.evaluate(() => window.__ember!.onStep(null));
     expect(s.over, 'the fox is still running').toBe(false);

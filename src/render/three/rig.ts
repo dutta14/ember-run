@@ -1,4 +1,5 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import type { ScreenPoint } from '../../game/debugHook';
 import { FRAMING, RENDER, RENDER3D } from '../../config';
 import { valueNoise1D } from '../../sim/noise';
 import type { Terrain } from '../../sim/terrain';
@@ -62,6 +63,17 @@ export class CameraRig {
   private yaw = 0;
   /** M2 calm drift amplitude 0..1 (eases in and out so the camera never pops). */
   drift = 0;
+
+  private readonly pv = new Vector3();
+
+  /** M5 debug hook: world points → CSS px and NDC depth through the current camera (depth > 1 = behind it). */
+  projectToScreen(points: readonly (readonly [number, number, number])[]): ScreenPoint[] {
+    this.camera.updateMatrixWorld();
+    return points.map(([x, y, z]) => {
+      const v = this.pv.set(x, y, z).project(this.camera);
+      return { x: (v.x * 0.5 + 0.5) * this.w, y: (0.5 - v.y * 0.5) * this.h, depth: v.z };
+    });
+  }
 
   resize(w: number, h: number): void {
     this.w = Math.max(1, w);

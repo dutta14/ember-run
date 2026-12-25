@@ -79,10 +79,7 @@ async function goTo(page, untilSrc, maxS = 200, settleMs = 1200) {
     },
     [untilSrc, maxS],
   );
-  await page.evaluate(() => {
-    const w = window.__ember.world;
-    window.__ember.renderer.rig.snap(w.fox.x, w.terrain);
-  });
+  await page.evaluate(() => window.__ember.snapCamera());
   await page.waitForTimeout(settleMs);
   await page.keyboard.press('Escape');
   await page.addStyleTag({ content: HIDE });
@@ -287,7 +284,7 @@ for (const tier of tiers) {
       const crops = async (scene) => {
         await page.waitForTimeout(1200);
         const info = await page.evaluate(() => window.__ember.info());
-        const names = await page.evaluate(() => window.__ember.renderer.actors.rabbitKinds.slice());
+        const names = await page.evaluate(() => window.__ember.diagnostics()?.actors?.drawnKinds ?? []);
         const pfx = `actor-${tier}-${scene}`;
         await shot(page, pfx);
         const crop = async (name, cx, top, feet, wk) => {
@@ -334,10 +331,7 @@ for (const tier of tiers) {
       const page = await open(tier, 1);
       await page.evaluate(() => window.__ember.autopilot({ refuge: 0, backburnOffset: null, mode: 'stay', holdS: 120 }));
       await page.evaluate(() => window.__ember.advance(3, {}));
-      await page.evaluate(() => {
-      const w = window.__ember.world;
-      window.__ember.renderer.rig?.snap(w.fox.x, w.terrain);
-    });
+      await page.evaluate(() => window.__ember.snapCamera());
     await page.waitForTimeout(1200);
       await page.addStyleTag({ content: '.hud-toasts,.app-debug{visibility:hidden !important}' });
       for (let i = 0; i < 4; i++) {
@@ -345,10 +339,7 @@ for (const tier of tiers) {
         await page.waitForTimeout(140);
       }
       await page.evaluate(() => window.__ember.advance(200, { until: (w) => (w.snapshot().fireGap ?? 99) < 7 }));
-      await page.evaluate(() => {
-      const w = window.__ember.world;
-      window.__ember.renderer.rig?.snap(w.fox.x, w.terrain);
-    });
+      await page.evaluate(() => window.__ember.snapCamera());
     await page.waitForTimeout(1200);
       for (let i = 0; i < 6; i++) {
         await shot(page, `motion-fire-${tier}-${i}`);
@@ -403,18 +394,12 @@ if (runs.has('ui'))
     await page.evaluate(() => window.__ember.restart());
     await page.evaluate(() => window.__ember.autopilot({ refuge: 0, backburnOffset: null, mode: 'stay', holdS: 1 }));
     await page.evaluate(() => window.__ember.advance(6, {}));
-    await page.evaluate(() => {
-      const w = window.__ember.world;
-      window.__ember.renderer.rig?.snap(w.fox.x, w.terrain);
-    });
+    await page.evaluate(() => window.__ember.snapCamera());
     await page.waitForTimeout(1200);
     await page.waitForTimeout(1500);
     await shot(page, 'ui-hud-calm');
     await page.evaluate(() => window.__ember.advance(200, { until: (w) => (w.snapshot().fireGap ?? 99) < 12 }));
-    await page.evaluate(() => {
-      const w = window.__ember.world;
-      window.__ember.renderer.rig?.snap(w.fox.x, w.terrain);
-    });
+    await page.evaluate(() => window.__ember.snapCamera());
     await page.waitForTimeout(1200);
     await page.waitForTimeout(1200);
     await shot(page, 'ui-hud-fire');
