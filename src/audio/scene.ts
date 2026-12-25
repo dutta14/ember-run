@@ -36,6 +36,9 @@ export interface SceneInput {
   heat: number;
   /** 0..1 speed level (feel). */
   speed: number;
+  /** Biome ambience at the fox (§4.2): resting wind bed level (dB) and band centre (Hz). */
+  windDb: number;
+  windHz: number;
 }
 
 export interface AudioScene {
@@ -115,8 +118,8 @@ export function updateScene(i: SceneInput, s: AudioScene): AudioScene {
 
   const v = Math.abs(i.foxVx);
   const sw = Math.max(-1, Math.min(1, i.windSwell));
-  s.wind = dbToGain(PINE_PRESENTATION.ambience.windDb + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10) + (sw > 0 ? 10 : 12) * sw);
-  s.windCenter = PINE_PRESENTATION.ambience.windHz + 55 * v + 140 * sw;
+  s.wind = dbToGain(i.windDb + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10) + (sw > 0 ? 10 : 12) * sw);
+  s.windCenter = i.windHz + 55 * v + 140 * sw;
   s.whistle = i.speed > 0 ? dbToGain(-48 + 14 * i.speed) : 0;
 
   if (i.waterX === null) {

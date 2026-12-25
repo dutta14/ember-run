@@ -1,5 +1,5 @@
 import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
-import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
+import { pickSide } from '../../biomes/schedule';
 import { TREE_ART } from '../../config/art/trees';
 import { LAYER } from '../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
@@ -101,7 +101,6 @@ export class Backdrop {
       // ROWS are far → near: 0 = B3, 1 = B2, 2 = B1.
       const b = 3 - ri;
       const lod = f.art.lod[b === 1 ? 0 : b === 2 ? 1 : 2];
-      const shares = PINE_PRESENTATION.vegetation.shares[b] ?? PINE_PRESENTATION.vegetation.shares[3];
       const half = halfWidthAt(f, row.z, 1.15);
       const m = meander(row.z);
       // M4.94 W16: clumped row (stable per run seed and row); the budget is the old even row's slot count.
@@ -115,7 +114,9 @@ export class Backdrop {
         if (t.isWater(col) || t.isWater(col - 1) || t.isWater(col + 1) || t.isWater(col + 2)) continue;
         const id = i * 7 + ri * 100003;
         const H = trees.h[k] ?? row.hMin;
-        const sp = rowSpecies(id, shares, H, row.hMax);
+        // §5.1 rule 3: each tree takes its own biome's row shares, picked by its id at its x.
+        const veg = f.biomes.def(pickSide(f.biomes.blendAt(x), id)).vegetation;
+        const sp = rowSpecies(id, veg.shares[b] ?? veg.shares[3], H, row.hMax);
         const spec = TREE_ART.TREE[sp];
         const it = fo.green();
         it.z = row.z + (h01(i, 1200 + ri) - 0.5) * 4;

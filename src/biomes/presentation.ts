@@ -5,6 +5,8 @@ type Rgb = number;
 type Ramp3 = readonly [Rgb, Rgb, Rgb];
 type Ramp2 = readonly [Rgb, Rgb];
 type Ramp3N = readonly [number, number, number];
+/** Species shares [pine, fir, aspen]. */
+type Shares = readonly [number, number, number];
 
 /**
  * A biome's presentation half (architecture §4.2): values the renderers and audio read per frame or per placed item
@@ -47,7 +49,8 @@ export interface BiomePresentation {
     /** The 3D crown ramp (`lighting.writeColors`). */
     foliage: Ramp3;
   };
-  vegetation: { readonly shares: readonly (readonly [number, number, number])[]; readonly aspenRefugeM: number };
+  /** `shares` rows: gameplay row, B1, B2, B3 (§B.1). */
+  vegetation: { readonly shares: readonly [Shares, Shares, Shares, Shares]; readonly aspenRefugeM: number };
   readonly ambience: { windDb: number; windHz: number };
 }
 

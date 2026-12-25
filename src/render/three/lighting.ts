@@ -48,7 +48,7 @@ export class SceneLighting {
     c.haze.setHex(a.haze);
     c.skyHorizon.setHex(a.skyHorizon);
     // Darker, cooler crowns near the fire so point-light pools (not a global tint) carry the orange.
-    const fo = PINE_PRESENTATION.ATMOS.foliage;
+    const fo = f.look.ATMOS.foliage;
     c.foliage.setHex(lerp3(fo[0], fo[1], fo[2], a.n));
     c.trunk.setHex(a.trunk);
     c.shrub.setHex(a.shrub);
@@ -58,14 +58,14 @@ export class SceneLighting {
     c.water.setHex(a.water);
   }
 
-  /** Fog, sky, hemisphere, sun and exposure for nearness `n` (main view or inset-local), from ART (§A.2). */
+  /** Fog, sky, hemisphere, sun and exposure for nearness `n` (main view or inset-local), from the frame's biome look (§A.2). */
   apply(n: number, main: boolean, f: Frame, s: Scenery): void {
-    const a = main ? f.atm : atmosphere(n, PINE_PRESENTATION.ATMOS, this.insetAtm);
+    const a = main ? f.atm : atmosphere(n, f.look.ATMOS, this.insetAtm);
     const fog = this.fog;
     const sky = s.sky;
-    const F = PINE_PRESENTATION.FOG;
-    const S = PINE_PRESENTATION.SKY;
-    const L = PINE_PRESENTATION.LIGHT;
+    const F = f.look.FOG;
+    const S = f.look.SKY;
+    const L = f.look.LIGHT;
     fog.uFogK.value = l3(F.k[0], F.k[1], F.k[2], n);
     fog.uFogMax.value = l3(F.max[0], F.max[1], F.max[2], n);
     fog.uFogH0.value = l3(F.h0[0], F.h0[1], F.h0[2], n);
@@ -82,7 +82,7 @@ export class SceneLighting {
     // M4.94 fix: the ridge haze target follows the live sky, so ridges never read paler than a plum fire sky.
     aerialAt(1, sky.top, sky.mid, sky.horizon, s.ridges.aerial);
     {
-      const H = PINE_PRESENTATION.HAZE;
+      const H = f.look.HAZE;
       const calm = Math.max(0, 1 - 2 * nw) * (1 - Math.min(1, Math.max(0, (sm - H.smokeKeep) / 0.15)));
       if (calm > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(H.calm), H.k * calm);
       // ── M4.94 W13: then toward the sky's aerial colour (smoke still wins below). ──

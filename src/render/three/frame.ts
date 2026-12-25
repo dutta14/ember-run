@@ -1,5 +1,7 @@
 import { Color } from 'three';
-import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
+import { BIOME_PRESENTATION, mixPresentation, type BiomePresentation } from '../../biomes/presentation';
+import { BiomeSampler } from '../../biomes/sampler';
+import { PINE_ONLY } from '../../biomes/schedule';
 import { SKY_ART } from '../../config/art/sky';
 import { QUALITY } from '../../config/engine';
 import { RENDER, RENDER3D } from '../../config/view';
@@ -24,6 +26,10 @@ export interface Frame {
   alpha: number;
   /** Smoothed fire nearness 0..1. */
   n: number;
+  /** The biome look at the fox's x (§4.3): a registry entry, or the sampler's mix scratch in a transition. Valid for this frame only. */
+  look: BiomePresentation;
+  /** Presentation sampler over `world.biomes`; rebuilt only when a run brings a different schedule. Placed items pick with `blendAt` + `pickSide`. */
+  biomes: BiomeSampler<BiomePresentation>;
   atm: Atmosphere;
   flags: RenderFlags;
   caps: TierCaps;
@@ -95,6 +101,8 @@ export function halfWidthAt(f: Pick<Frame, 'camDist' | 'aspect' | 'tanHalf'>, z:
 /** The one `Frame` the renderer fills each frame (`world` is set by the first `fillFrame`). */
 export function createFrame(tier: QualityTier, flags: RenderFlags): Frame {
   const c = (): Color => new Color();
+  const biomes = new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation);
+  const look = biomes.def(0);
   return {
     world: null as unknown as World,
     title: true,
@@ -102,7 +110,9 @@ export function createFrame(tier: QualityTier, flags: RenderFlags): Frame {
     dt: 0,
     alpha: 1,
     n: 0,
-    atm: atmosphere(0, PINE_PRESENTATION.ATMOS),
+    look,
+    biomes,
+    atm: atmosphere(0, look.ATMOS),
     flags,
     caps: QUALITY[tier],
     art: SKY_ART.TIER[tier],
@@ -124,13 +134,15 @@ export function createFrame(tier: QualityTier, flags: RenderFlags): Frame {
 
 type RigView = Pick<CameraRig, 'camX' | 'camY' | 'dist' | 'aspect' | 'left' | 'right'>;
 
-/** Per frame: nearness smoothing (`f.n`), atmosphere, weather and the main camera fields. The content window comes later (inset pick). */
+/** Per frame: nearness smoothing (`f.n`), the biome look, atmosphere, weather and the main camera fields. The content window comes later (inset pick). */
 export function fillFrame(f: Frame, world: World, title: boolean, time: number, dt: number, alpha: number, frontX: number | null, rig: RigView): void {
   const fire = world.fire;
   const nRaw = title ? 0 : nearness3d(world.fox.x - (fire.burningCount > 0 ? fire.frontX + 1 : world.director.lastFrontX));
   f.n += (nRaw - f.n) * (1 - Math.exp(-dt / RENDER.NEARNESS_TAU));
   if (title) f.n = 0;
-  atmosphere(f.n, PINE_PRESENTATION.ATMOS, f.atm);
+  if (f.biomes.schedule !== world.biomes) f.biomes = new BiomeSampler(world.biomes, BIOME_PRESENTATION, mixPresentation);
+  f.look = f.biomes.at(world.fox.x);
+  atmosphere(f.n, f.look.ATMOS, f.atm);
   f.world = world;
   f.title = title;
   f.time = time;

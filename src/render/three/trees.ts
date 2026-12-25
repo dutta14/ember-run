@@ -1,5 +1,7 @@
 import { Color } from 'three';
-import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
+import type { BiomePresentation } from '../../biomes/presentation';
+import type { BiomeSampler } from '../../biomes/sampler';
+import { pickSide } from '../../biomes/schedule';
 import { TREE_ART } from '../../config/art/trees';
 import { LAYER, LAYERS } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
@@ -41,11 +43,15 @@ function canopyHeat01(fire: FireGrid, col: number): number {
   return Math.min(1, ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / fire.table.IGNITION_HEAT);
 }
 
-/** Species of a sim tree (stable per column); aspen never stands within `aspenRefugeM` of a refuge (§B.1). */
-function gameplaySpecies(t: Pick<Terrain, 'refuges'>, col: number, x: number): Species {
-  const sp = pickSpecies(col, PINE_PRESENTATION.vegetation.shares[0]);
+/**
+ * Species of a sim tree (stable per column) from the biome picked for its column (§5.1 rule 3); aspen never stands
+ * within `aspenRefugeM` of a refuge (§B.1).
+ */
+function gameplaySpecies(t: Pick<Terrain, 'refuges'>, biomes: BiomeSampler<BiomePresentation>, col: number, x: number): Species {
+  const v = biomes.def(pickSide(biomes.blendAt(x), col)).vegetation;
+  const sp = pickSpecies(col, v.shares[0]);
   if (sp !== 'aspen') return sp;
-  const m = PINE_PRESENTATION.vegetation.aspenRefugeM;
+  const m = v.aspenRefugeM;
   for (const r of t.refuges) if (x > r.x0 - m && x < r.x1 + 1 + m) return 'fir';
   return sp;
 }
@@ -83,7 +89,7 @@ export class TreesView {
       if (tree.x < f.c0 - 4 || tree.x > f.c1 + 4) continue;
       const H = tree.height;
       const id = tree.col;
-      const sp = gameplaySpecies(t, id, tree.x);
+      const sp = gameplaySpecies(t, f.biomes, id, tree.x);
       const spec = TREE_ART.TREE[sp];
       const it = fo.green();
       it.x = tree.x;

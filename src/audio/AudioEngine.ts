@@ -1,3 +1,4 @@
+import { PINE_PRESENTATION } from '../biomes/pine/presentation';
 import { AUDIO, MUSIC } from '../config/audio';
 import { createRng } from '../sim/rng';
 import { Ambience } from './ambience';
@@ -635,7 +636,7 @@ export type OfflineId = SoundId | 'bed:fire' | 'bed:calm' | 'bed:music';
 const OFFLINE_SETTLE_S = 4;
 
 /** Scene inputs for the offline bed renders: right at the fire, and a calm run with the fire ~30 m behind. */
-const BED_FIRE: SceneInput = { foxX: 0, foxVx: 12, grounded: true, inWater: false, surface: 'grass', fireGap: 2, exposure: 1, wind: 2.5, windSwell: 0, waterX: null, carrying: true, emberLife: 20, heatHigh: false, heat: 0.5, speed: 1 };
+const BED_FIRE: SceneInput = { foxX: 0, foxVx: 12, grounded: true, inWater: false, surface: 'grass', fireGap: 2, exposure: 1, wind: 2.5, windSwell: 0, waterX: null, carrying: true, emberLife: 20, heatHigh: false, heat: 0.5, speed: 1, ...PINE_PRESENTATION.ambience };
 const BED_CALM: SceneInput = { ...BED_FIRE, foxVx: 8, fireGap: 30, exposure: 0, carrying: false, heat: 0, speed: 0.3 };
 
 /**

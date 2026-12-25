@@ -1,5 +1,4 @@
 import { Container, Graphics } from 'pixi.js';
-import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { LAYER } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
@@ -52,7 +51,8 @@ export class TerrainView {
     return Ground.Fuel;
   }
 
-  draw(cam: Camera, terrain: Terrain, refuges: Iterable<{ readonly def: RefugeDef }>, fire: FireGrid | null, atm: Atmosphere, time: number, wind: number, flags: ViewFlags): void {
+  /** `litter` is the biome's calm ground litter (trampled brush and the trample path tint toward it). */
+  draw(cam: Camera, terrain: Terrain, refuges: Iterable<{ readonly def: RefugeDef }>, fire: FireGrid | null, atm: Atmosphere, litter: number, time: number, wind: number, flags: ViewFlags): void {
     const c0 = Math.floor(cam.left) - 2;
     const c1 = Math.min(Math.ceil(cam.right) + 2, terrain.generatedTo - 1);
     const bottom = cam.h + 40;
@@ -110,7 +110,7 @@ export class TerrainView {
     }
     flush(runStart, c1, runKind);
 
-    this.drawDetail(cam, terrain, fire, atm, time, flags, c0, c1);
+    this.drawDetail(cam, terrain, fire, atm, litter, time, flags, c0, c1);
     this.drawRefuges(this.detail, 'over', cam, refuges, atm, time, flags, c0, c1);
   }
 
@@ -234,7 +234,7 @@ export class TerrainView {
     g.fill({ color, alpha });
   }
 
-  private drawDetail(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, time: number, flags: ViewFlags, c0: number, c1: number): void {
+  private drawDetail(cam: Camera, terrain: Terrain, fire: FireGrid | null, atm: Atmosphere, litter: number, time: number, flags: ViewFlags, c0: number, c1: number): void {
     const g = this.detail;
     g.clear();
     const swayAmt = flags.reducedMotion ? 0 : 0.02;
@@ -290,7 +290,7 @@ export class TerrainView {
       }
       // M4 A1: deer-trampled brush lies flat (design spec §1: ×0.35 height, tinted toward litter brown).
       const flat = fire?.isTrampled(c) ? TRAMPLE_FLAT : 1;
-      if (flat < 1) color = mix(color, PINE_PRESENTATION.GROUND.litter[0], TRAMPLE_TINT);
+      if (flat < 1) color = mix(color, litter, TRAMPLE_TINT);
       const ky = flat * cam.ppm;
       g.ellipse(cam.sx(x - 0.6 * r), cam.sy(gy + 0.55 * r * flat), r * 0.8 * cam.ppm, r * 0.8 * ky)
         .ellipse(cam.sx(x), cam.sy(gy + 0.8 * r * flat), r * cam.ppm, r * ky)
@@ -306,7 +306,7 @@ export class TerrainView {
       g.moveTo(cam.sx(c), cam.sy(terrain.heightAt(c) - 0.1)).lineTo(cam.sx(c + 1), cam.sy(terrain.heightAt(c + 1) - 0.1));
       path = true;
     }
-    if (path) g.stroke({ width: Math.max(3, 0.2 * cam.ppm), color: mix(atm.grass, PINE_PRESENTATION.GROUND.litter[0], 0.75), alpha: 0.9 });
+    if (path) g.stroke({ width: Math.max(3, 0.2 * cam.ppm), color: mix(atm.grass, litter, 0.75), alpha: 0.9 });
     // Ash speckles (flat + speckled = "already burnt, safe") and fresh smoulder dots.
     let specks = false;
     for (let c = c0; c <= c1; c++) {

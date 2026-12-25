@@ -10,7 +10,7 @@ import { LUMA_GLSL, smoothstep } from '../colorMath';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, NOISE_GLSL, type FogUniforms } from '../materials';
 import { farFogCut } from '../treeMaterial';
-import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, floorOffset, glf, GRID_COLS, meander, TRAMPLE_TINT, trampleK, type StreamSpan } from './shared';
+import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, floorOffset, setGroundLook, glf, GRID_COLS, meander, TRAMPLE_TINT, trampleK, type StreamSpan } from './shared';
 import { bankWeight, easeBank } from './water';
 
 /** Ground grid rows (z, m): back floor −70…−3, gameplay strip −3…+3, front apron +3…+24 (W fix3 P1-3: +4 m so no pale clear-colour sliver shows at the frame bottom;
@@ -173,6 +173,7 @@ function edgeJitter(z: number): number {
 /** Fire warms the grass this many columns either side of a burning column. */
 const WARM_R = 7;
 
+/** Starts as pine's calm horizon; `GroundView.update` sets the frame's biome each frame. */
 const C_HZ_CALM = new Color(PINE_PRESENTATION.SKY.horizon[0]);
 const C_HZ_FIRE = new Color(SKY_ART.SKY_FIRE.horizon);
 /** M96-6: the far floor's aerial tint at fire grade `n` (linear out): the sky horizon stop (calm → fire) × FLOOR_FAR.aerialK in sRGB (calm → #918977). */
@@ -281,6 +282,10 @@ export class GroundView {
   }
 
   update(f: Frame): void {
+    const G = f.look.GROUND;
+    setGroundLook(G);
+    C_BANK_DRY.setHex(G.litter[0]);
+    C_HZ_CALM.setHex(f.look.SKY.horizon[0]);
     const t = f.world.terrain;
     const fire = f.title ? null : f.world.fire;
     const c0 = f.c0;
@@ -503,8 +508,8 @@ export class GroundView {
     const gu = this.uniforms;
     gu.uGdDetail.value = f.art.litter;
     gu.uGdTime.value = f.flags.reducedMotion ? 0 : time;
-    gu.uGdLitter.value.setHex(PINE_PRESENTATION.GROUND.litter[0]).lerp(this.c.setHex(PINE_PRESENTATION.GROUND.litter[1]), f.n);
-    gu.uGdSoil.value.setHex(PINE_PRESENTATION.GROUND.soil[0]).lerp(this.c.setHex(PINE_PRESENTATION.GROUND.soil[1]), f.n);
+    gu.uGdLitter.value.setHex(G.litter[0]).lerp(this.c.setHex(G.litter[1]), f.n);
+    gu.uGdSoil.value.setHex(G.soil[0]).lerp(this.c.setHex(G.soil[1]), f.n);
     gu.uGdLane.value.x = f.title ? 0 : GROUND_ART.LANE.k * f.n;
     floorAerial(f.n, gu.uGdAerial.value);
     const g = this.mesh.geometry;

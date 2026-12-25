@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Color, Matrix4, Vector3 } from 'three';
 import { PINE_PRESENTATION } from '../../../biomes/pine/presentation';
+import { BIOME_PRESENTATION, mixPresentation } from '../../../biomes/presentation';
+import { BiomeSampler } from '../../../biomes/sampler';
+import { PINE_ONLY } from '../../../biomes/schedule';
 import { GROUND_ART } from '../../../config/art/ground';
 import { SKY_ART } from '../../../config/art/sky';
 import { QUALITY } from '../../../config/engine';
@@ -23,6 +26,8 @@ function frame(world: World, c0: number, c1: number): Frame {
     dt: 1 / 60,
     alpha: 1,
     n: 0,
+    look: PINE_PRESENTATION,
+    biomes: new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation),
     atm: atmosphere(0, PINE_PRESENTATION.ATMOS),
     flags: { reducedMotion: false, reducedFlash: false },
     caps: QUALITY.high,

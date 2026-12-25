@@ -991,6 +991,7 @@ const SCENES: SceneInput[] = [
     heatHigh: false,
     heat: 0,
     speed: 0,
+    ...PINE_PRESENTATION.ambience,
   },
   {
     foxX: 610,
@@ -1008,6 +1009,7 @@ const SCENES: SceneInput[] = [
     heatHigh: true,
     heat: 0.7,
     speed: 0.8,
+    ...PINE_PRESENTATION.ambience,
   },
   {
     foxX: 1800,
@@ -1025,6 +1027,7 @@ const SCENES: SceneInput[] = [
     heatHigh: true,
     heat: 0.95,
     speed: 0.3,
+    ...PINE_PRESENTATION.ambience,
   },
 ];
 
@@ -1059,7 +1062,7 @@ describe('M7 P4: config value parity', () => {
         groundBody: new Color(),
         water: new Color(),
       };
-      lighting.writeColors({ atm: atmosphere(n, PINE_PRESENTATION.ATMOS), colors } as unknown as Frame, 0);
+      lighting.writeColors({ atm: atmosphere(n, PINE_PRESENTATION.ATMOS), look: PINE_PRESENTATION, colors } as unknown as Frame, 0);
       out.push(colors.foliage.getHexString());
     }
     expect(out).toEqual(['2f5a40', '364d38', '3c4030', '342e24', '2c1c18']);
