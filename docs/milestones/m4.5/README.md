@@ -1,6 +1,6 @@
 # M4.5 Fidelity pass — summary
 
-**Status:** ✅ Shipped. Art-direction gate 3: **SHIP WITH NOTED P1s** (`art-review-2.md`). 856 unit tests passing, tsc is clean, and the build succeeds. E2E spec authored in `e2e/m45-fidelity.spec.ts`; TypeScript checked, verified green on GitHub-hosted CI in M4.92 ([CI run 51240380175](https://github.com/dutta14/ember-run/actions/runs/51240380175)). Owner review is pending.
+**Status:** ✅ Shipped. Art-direction gate 3: **SHIP WITH NOTED P1s** (`art-review-2.md`). 856 unit tests passing, tsc is clean, and the build succeeds. E2E spec authored in `e2e/m45-fidelity.spec.ts`; TypeScript checked, verified green on GitHub-hosted CI in M4.92 ([CI run 51240380175](https://github.com/dutta14/ember-run/actions/runs/51240380175)). Owner review closed 2026-12-25.
 
 **Why:** the owner said *"the whole design of this app needs to be high fidelity; that is the sole USP"*. M4.5 brings the whole app up to the actor standard (`../m4/actor-fidelity-spec.md`) and works through the top items of `../../fidelity-audit.md` before M17.
 
