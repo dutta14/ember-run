@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { TREE_ART } from '../../config/art/trees';
 import { FRAMING, RENDER3D } from '../../config/view';
 import { basePpmFor, dollyDistance, visibleWidth2d, visibleWidthAt } from '../shared/view3d';
@@ -17,7 +18,7 @@ const SEEDS = [1, 7, 16, 22, 4242];
 const rowKey = (seed: number, ri: number): number => (Math.imul(seed | 0, 7919) + ri * 1009) | 0;
 /** Row depths (z) and species-share rows for ROWS[ri] in `backdrop.ts` (far → near: B3, B2, B1). */
 const ROW_Z = [-60, -30, -12];
-const SHARES = [TREE_ART.TREE.shares[3], TREE_ART.TREE.shares[2], TREE_ART.TREE.shares[1]];
+const SHARES = [PINE_PRESENTATION.vegetation.shares[3], PINE_PRESENTATION.vegetation.shares[2], PINE_PRESENTATION.vegetation.shares[1]];
 /** Desktop 1280×720 at the calm zoom: the narrowest framing, so the least of each row is on screen. */
 const DESK_DIST = dollyDistance(visibleWidth2d(1280, basePpmFor(720), FRAMING.ZOOM_CALM), 1280 / 720);
 /** Frame half-width at a row's depth, with `backdrop.ts`'s 1.15 margin (halfWidthAt). */
@@ -223,9 +224,9 @@ describe('rowSpecies', () => {
     const hMax = 12;
     let aspens = 0;
     for (let id = 0; id < 5000; id++) {
-      const base = pickSpecies(id, TREE_ART.TREE.shares[1]);
-      expect(rowSpecies(id, TREE_ART.TREE.shares[1], hMax, hMax)).toBe(base);
-      const tall = rowSpecies(id, TREE_ART.TREE.shares[1], hMax * 1.35, hMax);
+      const base = pickSpecies(id, PINE_PRESENTATION.vegetation.shares[1]);
+      expect(rowSpecies(id, PINE_PRESENTATION.vegetation.shares[1], hMax, hMax)).toBe(base);
+      const tall = rowSpecies(id, PINE_PRESENTATION.vegetation.shares[1], hMax * 1.35, hMax);
       expect(tall).not.toBe('aspen');
       if (base === 'aspen') aspens++;
       else expect(tall).toBe(base);

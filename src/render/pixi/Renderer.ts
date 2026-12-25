@@ -1,4 +1,5 @@
 import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite } from 'pixi.js';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { FEEL } from '../../config/ui';
 import { FIRE_FX, FRAMING, RENDER } from '../../config/view';
 import type { FeelCue } from '../../game/feel';
@@ -84,7 +85,7 @@ export class Renderer implements GameRenderer {
 
   private constructor(private readonly app: Application) {
     this.tex = createTextures();
-    this.atm = atmosphere(0);
+    this.atm = atmosphere(0, PINE_PRESENTATION.ATMOS);
     this.sky = new Sprite(this.tex.sky);
     this.fire = new FireView(this.tex, {
       onCrownFlare: (x) => {
@@ -330,7 +331,7 @@ export class Renderer implements GameRenderer {
     if (title) this.n = 0;
     const n = this.n;
     if (Math.abs(n - this.lastN) > 0.002) {
-      atmosphere(n, this.atm);
+      atmosphere(n, PINE_PRESENTATION.ATMOS, this.atm);
       this.tex.paintSky(this.atm.skyTop, this.atm.skyMid, this.atm.skyHorizon);
       this.lastN = n;
     }

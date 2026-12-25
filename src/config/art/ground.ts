@@ -3,8 +3,6 @@
  * Render-side, never read by the sim. Colour triples are [calm, n = 0.5, n = 1] (§A.2).
  */
 export const GROUND_ART = {
-  /** §C.6 ground litter [calm, n = 1]. */
-  GROUND: { meadow: 0x6e6030, patch: 0x3c5a2c, grass: [0x3e5636, 0x3a2a22], litter: [0x4a3a26, 0x3e2a1e], soil: [0x2e241c, 0x241a14], body: 0x2a3c2c, ash: 0xc4beb4},
   /** §C.7 props (props.ts): deterministic per `chunkM` chunk, never inside `runBand` (z, m). */
   PROPS: {
     chunkM: 64,

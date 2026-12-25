@@ -1,4 +1,5 @@
 import { type Camera, Vector3 } from 'three';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { SKY_ART } from '../../config/art/sky';
 import type { QualityTier } from '../types';
 import type { Backdrop } from './backdrop';
@@ -73,7 +74,7 @@ export class Scenery {
 
   /** M4.94: anchor the sky band and sun to the far crest as seen by `cam` (main view, or the inset at `x`). */
   anchorSky(f: Frame, cam: Camera, x: number, w: number, h: number, n: number, inset: boolean, tier: QualityTier): void {
-    const S = SKY_ART.SKY;
+    const S = PINE_PRESENTATION.SKY;
     const rH = l3((S.sunR[0] * Math.min(w, h)) / h, S.sunR[1], S.sunR[2], n);
     const crest = this.ridges.farCrest(f.art.ridges, this.crestP);
     this.skyAnchor.apply(this.sky, cam, crest, x, w, h, rH, l3(S.sunDiscA[0], S.sunDiscA[1], S.sunDiscA[2], n), SKY_ART.SKY_ANCHOR.cloud.oct[tier], inset);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PINE_PRESENTATION } from '../src/biomes/pine/presentation';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import { SKY_ART } from '../src/config/art/sky';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
@@ -288,7 +289,7 @@ test.describe('M4.94 fire-state sanity', () => {
     expect(s.over, 'the fox is still running').toBe(false);
     expect(s.n, 'fixture: the drawn frame is a fire-near frame').toBeGreaterThanOrEqual(A.hazeN[1]);
     for (const u of s.uN) expect(u, 'ridge haze follows the pre-M4.94 fire path (factor n)').toBeCloseTo(s.n, 6);
-    expect(s.sunW, 'the disc fades under the fire deck as before').toBeLessThanOrEqual(SKY_ART.SKY.sunDiscA[1] + 1e-6);
+    expect(s.sunW, 'the disc fades under the fire deck as before').toBeLessThanOrEqual(PINE_PRESENTATION.SKY.sunDiscA[1] + 1e-6);
     expect((await lowerHalf(page)).a, 'the canvas is opaque (no NaN frame)').toBeGreaterThan(250);
     await test.info().attach('m494-fire-near-low', { body: await page.screenshot(), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);

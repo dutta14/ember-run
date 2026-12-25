@@ -55,7 +55,7 @@ export function createTreeShared(): TreeShared {
     uTime: { value: 0 },
     uWind: { value: 1 },
     uNear: { value: 0 },
-    uSunDir: { value: new Vector3(...SKY_ART.LIGHT.dir).normalize() },
+    uSunDir: { value: new Vector3(...SKY_ART.SUN.dir).normalize() },
     uSunK: { value: 1 },
     uRimK: { value: 0 },
     uBark: { value: 2 },

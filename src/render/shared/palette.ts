@@ -1,4 +1,5 @@
 /** Colour maths and the fire-nearness atmosphere (design spec §A2). Pure: no Pixi. */
+import type { BiomePresentation } from '../../biomes/presentation';
 
 export type RGB = number; // 0xRRGGBB
 
@@ -29,34 +30,7 @@ export function cssHex(c: RGB): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-const SKY = {
-  top: [0x1d3b4a, 0x3a2f3a, 0x2a0f12],
-  mid: [0x5f8a8b, 0xb0603a, 0x8a2a1c],
-  horizon: [0xf2c28b, 0xffb05a, 0xff7a2e],
-} as const;
-
-const PARALLAX = [
-  [0x6f8f95, 0xa06a55, 0x7a3a30],
-  [0x4f7076, 0x7d4a3c, 0x5e2a26],
-  [0x35555a, 0x55342f, 0x431e1d],
-  [0x24403f, 0x3a2622, 0x2e1414],
-] as const;
-
-const HAZE = [0xcfd8cf, 0xe0a070, 0xb8583a] as const;
 const DEPTH_WEIGHT = [1.0, 0.75, 0.5, 0.3] as const;
-
-/** Terrain colours: [calm, fire-near at nt = 0.6]. */
-const TERRAIN_COLORS = {
-  groundBody: [0x2f4a3a, 0x3a2a20],
-  groundTop: [0x5b7a4f, 0x7a5a36],
-  grass: [0x6f8f5c, 0x93703f],
-  water: [0x3f8fa0, 0x3f7f8f],
-  waterLine: [0xbfeaf0, 0xd8d0c0],
-  waterDash: [0xdff6f8, 0xffd9b0],
-  foliage: [0x2b4a3c, 0x33241e],
-  trunk: [0x3a2c22, 0x2a1c16],
-  shrub: [0x3d5a3f, 0x4a3324],
-} as const;
 
 export const FIXED = {
   ashBody: 0x1c1a1b,
@@ -132,20 +106,26 @@ export interface Atmosphere {
 
 const tc = (pair: readonly [number, number], nt: number): RGB => mix(pair[0], pair[1], nt / 0.6);
 
-/** All derived colours for a frame at nearness n (writes into `out` to avoid allocation). */
-export function atmosphere(n: number, out?: Atmosphere): Atmosphere {
-  const haze = lerp3(HAZE[0], HAZE[1], HAZE[2], n);
+/** The M1 palette tables of one biome (or the frame's mix). */
+type AtmosPalette = BiomePresentation['ATMOS'];
+
+/** All derived colours for a frame at nearness n from the biome palette `pal` (writes into `out` to avoid allocation). */
+export function atmosphere(n: number, pal: AtmosPalette, out?: Atmosphere): Atmosphere {
+  const H = pal.haze;
+  const haze = lerp3(H[0], H[1], H[2], n);
   const hazeAmount = 0.15 + 0.45 * n;
   const layer = (i: 0 | 1 | 2 | 3): RGB => {
-    const p = PARALLAX[i];
+    const p = pal.parallax[i];
     return mix(lerp3(p[0], p[1], p[2], n), haze, hazeAmount * DEPTH_WEIGHT[i]);
   };
   const nt = n * 0.6;
+  const S = pal.sky;
+  const T = pal.terrain;
   const a: Atmosphere = out ?? ({ layers: [0, 0, 0, 0] } as unknown as Atmosphere);
   a.n = n;
-  a.skyTop = lerp3(SKY.top[0], SKY.top[1], SKY.top[2], n);
-  a.skyMid = lerp3(SKY.mid[0], SKY.mid[1], SKY.mid[2], n);
-  a.skyHorizon = lerp3(SKY.horizon[0], SKY.horizon[1], SKY.horizon[2], n);
+  a.skyTop = lerp3(S.top[0], S.top[1], S.top[2], n);
+  a.skyMid = lerp3(S.mid[0], S.mid[1], S.mid[2], n);
+  a.skyHorizon = lerp3(S.horizon[0], S.horizon[1], S.horizon[2], n);
   a.layers[0] = layer(0);
   a.layers[1] = layer(1);
   a.layers[2] = layer(2);
@@ -155,16 +135,16 @@ export function atmosphere(n: number, out?: Atmosphere): Atmosphere {
   a.hazeBackAlpha = 0.04 + 0.18 * n;
   a.hazeFrontAlpha = 0.1 * n;
   a.vignetteAlpha = smoothstep(0.3, 1.0, n) * 0.45;
-  a.groundBody = tc(TERRAIN_COLORS.groundBody, nt);
-  a.groundTop = tc(TERRAIN_COLORS.groundTop, nt);
-  a.grass = tc(TERRAIN_COLORS.grass, nt);
-  a.water = tc(TERRAIN_COLORS.water, nt);
-  a.waterLine = tc(TERRAIN_COLORS.waterLine, nt);
-  a.waterDash = tc(TERRAIN_COLORS.waterDash, nt);
+  a.groundBody = tc(T.groundBody, nt);
+  a.groundTop = tc(T.groundTop, nt);
+  a.grass = tc(T.grass, nt);
+  a.water = tc(T.water, nt);
+  a.waterLine = tc(T.waterLine, nt);
+  a.waterDash = tc(T.waterDash, nt);
   a.waterDashAlpha = 0.8 - (0.2 * nt) / 0.6;
-  a.foliage = tc(TERRAIN_COLORS.foliage, nt);
-  a.trunk = tc(TERRAIN_COLORS.trunk, nt);
-  a.shrub = tc(TERRAIN_COLORS.shrub, nt);
+  a.foliage = tc(T.foliage, nt);
+  a.trunk = tc(T.trunk, nt);
+  a.shrub = tc(T.shrub, nt);
   return a;
 }
 

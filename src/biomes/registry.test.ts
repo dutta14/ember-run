@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BIOME_GAMEPLAY, mixGameplay, type BiomeGameplay } from './gameplay';
 import { PINE_FIRE } from './pine/fire';
 import { PINE_GAMEPLAY } from './pine/gameplay';
+import { PINE_PRESENTATION } from './pine/presentation';
+import { BIOME_PRESENTATION, mixPresentation, mixRgbLinear, type BiomePresentation } from './presentation';
 import { BiomeSampler } from './sampler';
 import { PINE_ONLY } from './schedule';
 
-/**
- * M7 P5 (architecture §6), gameplay half. The presentation half and the registry key-set check (P5a) join when
- * `presentation.ts` lands (WP-E).
- */
+/** M7 P5 (architecture §6): the registries' key sets (a), mixer completeness (b), exactness at t = 0 (c) and rounding (d). */
 
 type Leaf = readonly [path: string, value: number];
 
@@ -98,5 +97,95 @@ describe('mixGameplay', () => {
     expect(g).not.toBe(PINE_GAMEPLAY);
     expect(g.fire.BURN_RATE).toHaveLength(PINE_FIRE.BURN_RATE.length);
     expect(leaves(g).length).toBe(leaves(PINE_GAMEPLAY).length);
+  });
+});
+
+describe('registries (P5a)', () => {
+  it('have the same key set, pine only in production', () => {
+    expect(Object.keys(BIOME_PRESENTATION)).toEqual(Object.keys(BIOME_GAMEPLAY));
+    expect(BIOME_PRESENTATION.pine).toBe(PINE_PRESENTATION);
+  });
+});
+
+describe('presentation registry', () => {
+  it('gives pine exactly the per-biome presentation groups', () => {
+    expect(Object.keys(PINE_PRESENTATION).sort()).toEqual(['ATMOS', 'FOG', 'GROUND', 'HAZE', 'LIGHT', 'SKY', 'ambience', 'vegetation']);
+    expect(PINE_PRESENTATION.ambience).toEqual({ windDb: -40, windHz: 320 });
+  });
+
+  it('samples the pine registry object itself everywhere on the production schedule', () => {
+    const s = new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation);
+    for (const x of [-60, 0, 1500, 1620, 3000, 1e7]) expect(s.at(x)).toBe(PINE_PRESENTATION);
+  });
+});
+
+describe('mixRgbLinear', () => {
+  it('mixes in linear light and rounds to 8-bit sRGB', () => {
+    expect(mixRgbLinear(0x000000, 0xffffff, 0.5)).toBe(0xbcbcbc);
+  });
+
+  it('returns the inputs exactly at t = 0 and t = 1', () => {
+    expect(mixRgbLinear(0x6f9cc8, 0x123456, 0)).toBe(0x6f9cc8);
+    expect(mixRgbLinear(0x6f9cc8, 0x123456, 1)).toBe(0x123456);
+  });
+
+  it('keeps each channel between its ends', () => {
+    const c = mixRgbLinear(0x204060, 0xa0c0e0, 0.3);
+    for (const sh of [16, 8, 0]) {
+      const v = (c >> sh) & 255;
+      expect(v).toBeGreaterThan((0x204060 >> sh) & 255);
+      expect(v).toBeLessThan((0xa0c0e0 >> sh) & 255);
+    }
+  });
+});
+
+describe('mixPresentation', () => {
+  /** Colours (> 255) flip their channels' high bits, so every channel moves; small scalars scale. */
+  const other = ((): BiomePresentation => {
+    const walk = (v: unknown): unknown => {
+      if (typeof v === 'number') return Number.isInteger(v) && v > 255 ? v ^ 0x808080 : v * 2 + 10;
+      if (Array.isArray(v)) return v.map(walk);
+      if (v !== null && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      return v;
+    };
+    return walk(PINE_PRESENTATION) as BiomePresentation;
+  })();
+  /** Picked per tree, never mixed (§5.1 rule 3). */
+  const PICKED = ['vegetation'];
+  const mixedP = (t: number): BiomePresentation => {
+    const out = structuredClone(PINE_PRESENTATION) as BiomePresentation;
+    mixPresentation(PINE_PRESENTATION, other, t, out);
+    return out;
+  };
+
+  it('mixes every leaf except the picked group', () => {
+    const before = new Map(leaves(PINE_PRESENTATION));
+    const got = leaves(mixedP(0.5));
+    expect(got.length).toBe(before.size);
+    for (const [path, v] of got) {
+      if (PICKED.includes(path.split('.')[0] ?? '')) expect(v, path).toBe(before.get(path));
+      else expect(v, path).not.toBe(before.get(path));
+    }
+  });
+
+  it('copies vegetation from side a', () => {
+    expect(mixedP(0.5).vegetation).toBe(PINE_PRESENTATION.vegetation);
+  });
+
+  it('returns side a leaf by leaf at t = 0', () => {
+    const want = leaves(PINE_PRESENTATION);
+    const got = leaves(mixedP(0));
+    expect(got.length).toBe(want.length);
+    got.forEach(([path, v], i) => expect(Object.is(v, want[i]?.[1]), path).toBe(true));
+  });
+
+  it('reuses one scratch through a sampler transition, never a registry entry', () => {
+    const s = new BiomeSampler({ cycle: ['p', 'q'], lengthM: 1000, transitionM: 240 }, { p: PINE_PRESENTATION, q: other }, mixPresentation);
+    const first = s.at(1060);
+    expect(s.at(1180)).toBe(first);
+    expect(first).not.toBe(PINE_PRESENTATION);
+    expect(first).not.toBe(other);
+    expect(first.ATMOS.parallax).toHaveLength(4);
+    expect(leaves(first).length).toBe(leaves(PINE_PRESENTATION).length);
   });
 });

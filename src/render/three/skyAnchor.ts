@@ -1,4 +1,5 @@
 import { Color, Vector3, type Camera, type Vector2, type Vector4 } from 'three';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { SKY_ART } from '../../config/art/sky';
 
 /**
@@ -63,7 +64,7 @@ export function hazeW(n: number): number {
 
 /** The calm aerial colour (§4, about `#bacfd4`) from the calm sky stops, linear RGB. */
 export function calmAerial(out: Color): Color {
-  const S = SKY_ART.SKY;
+  const S = PINE_PRESENTATION.SKY;
   return aerialAt(1, new Color(S.top[0]), new Color(S.mid[0]), new Color(S.horizon[0]), out);
 }
 

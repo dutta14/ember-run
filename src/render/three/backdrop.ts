@@ -1,4 +1,5 @@
 import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { TREE_ART } from '../../config/art/trees';
 import { LAYER } from '../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
@@ -100,7 +101,7 @@ export class Backdrop {
       // ROWS are far → near: 0 = B3, 1 = B2, 2 = B1.
       const b = 3 - ri;
       const lod = f.art.lod[b === 1 ? 0 : b === 2 ? 1 : 2];
-      const shares = TREE_ART.TREE.shares[b] ?? TREE_ART.TREE.shares[3];
+      const shares = PINE_PRESENTATION.vegetation.shares[b] ?? PINE_PRESENTATION.vegetation.shares[3];
       const half = halfWidthAt(f, row.z, 1.15);
       const m = meander(row.z);
       // M4.94 W16: clumped row (stable per run seed and row); the budget is the old even row's slot count.

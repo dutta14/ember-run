@@ -8,15 +8,6 @@ export const TREE_ART = {
     pine: { base: 0x1e4a2c, inner: 0x10281a, tip: 0x2f5f35, sunlit: 0xb4bc5a, nearBase: 0x1e1a16, nearTip: 0x3a2a20, scorch0: 0x4a3c24, scorch1: 0x5e3a20, groove: 0x2a1c14, plate: 0x4a3326, litPlate: 0x6a4a36, sway: 0.03, freq: 0.32 },
     fir: { base: 0x1f3a2a, inner: 0x0f2219, tip: 0x2c4a30, sunlit: 0x9bb04a, nearBase: 0x191716, nearTip: 0x302622, scorch0: 0x423624, scorch1: 0x56341e, groove: 0x22191a, plate: 0x3a302c, litPlate: 0x56463e, sway: 0.022, freq: 0.38 },
     aspen: { base: 0x4f7f3a, inner: 0x34582a, tip: 0x6f9a4a, sunlit: 0xc8c870, nearBase: 0x2a2418, nearTip: 0x4a3a26, scorch0: 0x5e4a24, scorch1: 0x6a3e1e, groove: 0x2a2420, plate: 0xcfc8b8, litPlate: 0xe6e0d2, sway: 0.04, freq: 0.45 },
-    /** Species shares [pine, fir, aspen] for the gameplay row, B1, B2, B3 (§B.1). */
-    shares: [
-      [0.55, 0.3, 0.15],
-      [0.5, 0.35, 0.15],
-      [0.45, 0.45, 0.1],
-      [0.4, 0.6, 0],
-    ],
-    /** Aspen never within this many m of a refuge span (gameplay row). */
-    aspenRefugeM: 8,
     /** Scorch eases up with this time constant (s) and never decreases (§B.7). */
     scorchTau: 1.5,
     char: 0x1b1716,

@@ -2,6 +2,7 @@ import { Color, type WebGLRenderer } from 'three';
 import { createScene, updateScene, type SceneInput } from '../audio/scene';
 import { BIOME_GAMEPLAY } from './gameplay';
 import { PINE_FIRE } from './pine/fire';
+import { PINE_PRESENTATION } from './pine/presentation';
 import { ACTOR_ART } from '../config/art/actors';
 import { FIRE_ART } from '../config/art/fire';
 import { GROUND_ART } from '../config/art/ground';
@@ -53,50 +54,50 @@ function hash(v: unknown): string {
 }
 
 const VALUES: readonly (readonly [string, unknown, string])[] = [
-  ['ART.SKY.top', SKY_ART.SKY.top, '5914e341'],
-  ['ART.SKY.mid', SKY_ART.SKY.mid, '963df1b0'],
-  ['ART.SKY.horizon', SKY_ART.SKY.horizon, '6e30d254'],
-  ['ART.SKY.sunDisc', SKY_ART.SKY.sunDisc, '168f87de'],
-  ['ART.SKY.sunDiscA', SKY_ART.SKY.sunDiscA, '530ae3ce'],
-  ['ART.SKY.sunR', SKY_ART.SKY.sunR, 'b2326419'],
-  ['ART.SKY.haloCol', SKY_ART.SKY.haloCol, 'b9d21f47'],
-  ['ART.SKY.haloA', SKY_ART.SKY.haloA, '059a88e1'],
-  ['ART.SKY.cloudLit', SKY_ART.SKY.cloudLit, '97e921b7'],
-  ['ART.SKY.cloudShade', SKY_ART.SKY.cloudShade, '59c3a5c7'],
-  ['ART.SKY.cloudA', SKY_ART.SKY.cloudA, '0954d1fc'],
-  ['ART.LIGHT.sun', SKY_ART.LIGHT.sun, '9d994e21'],
-  ['ART.LIGHT.sunI', SKY_ART.LIGHT.sunI, '751b1d65'],
-  ['ART.LIGHT.hemiSky', SKY_ART.LIGHT.hemiSky, '3897c764'],
-  ['ART.LIGHT.hemiGround', SKY_ART.LIGHT.hemiGround, '1a3f685a'],
-  ['ART.LIGHT.hemiI', SKY_ART.LIGHT.hemiI, '1315d7af'],
-  ['ART.LIGHT.exposure', SKY_ART.LIGHT.exposure, 'b02885c2'],
-  ['ART.LIGHT.dir', SKY_ART.LIGHT.dir, '6fe32367'],
-  ['ART.LIGHT.treeSunRef', SKY_ART.LIGHT.treeSunRef, 'f342288a'],
-  ['ART.FOG.color', SKY_ART.FOG.color, 'a4963e22'],
-  ['ART.FOG.k', SKY_ART.FOG.k, 'ecd57057'],
-  ['ART.FOG.max', SKY_ART.FOG.max, '0ece0507'],
-  ['ART.FOG.h0', SKY_ART.FOG.h0, '0d4bcd6a'],
-  ['ART.FOG.inscatter', SKY_ART.FOG.inscatter, 'ad3a92ff'],
-  ['ART.FOG.smoke', SKY_ART.FOG.smoke, 'da982636'],
+  ['ART.SKY.top', PINE_PRESENTATION.SKY.top, '5914e341'],
+  ['ART.SKY.mid', PINE_PRESENTATION.SKY.mid, '963df1b0'],
+  ['ART.SKY.horizon', PINE_PRESENTATION.SKY.horizon, '6e30d254'],
+  ['ART.SKY.sunDisc', PINE_PRESENTATION.SKY.sunDisc, '168f87de'],
+  ['ART.SKY.sunDiscA', PINE_PRESENTATION.SKY.sunDiscA, '530ae3ce'],
+  ['ART.SKY.sunR', PINE_PRESENTATION.SKY.sunR, 'b2326419'],
+  ['ART.SKY.haloCol', PINE_PRESENTATION.SKY.haloCol, 'b9d21f47'],
+  ['ART.SKY.haloA', PINE_PRESENTATION.SKY.haloA, '059a88e1'],
+  ['ART.SKY.cloudLit', PINE_PRESENTATION.SKY.cloudLit, '97e921b7'],
+  ['ART.SKY.cloudShade', PINE_PRESENTATION.SKY.cloudShade, '59c3a5c7'],
+  ['ART.SKY.cloudA', PINE_PRESENTATION.SKY.cloudA, '0954d1fc'],
+  ['ART.LIGHT.sun', PINE_PRESENTATION.LIGHT.sun, '9d994e21'],
+  ['ART.LIGHT.sunI', PINE_PRESENTATION.LIGHT.sunI, '751b1d65'],
+  ['ART.LIGHT.hemiSky', PINE_PRESENTATION.LIGHT.hemiSky, '3897c764'],
+  ['ART.LIGHT.hemiGround', PINE_PRESENTATION.LIGHT.hemiGround, '1a3f685a'],
+  ['ART.LIGHT.hemiI', PINE_PRESENTATION.LIGHT.hemiI, '1315d7af'],
+  ['ART.LIGHT.exposure', PINE_PRESENTATION.LIGHT.exposure, 'b02885c2'],
+  ['ART.LIGHT.dir', SKY_ART.SUN.dir, '6fe32367'],
+  ['ART.LIGHT.treeSunRef', SKY_ART.SUN.treeSunRef, 'f342288a'],
+  ['ART.FOG.color', PINE_PRESENTATION.FOG.color, 'a4963e22'],
+  ['ART.FOG.k', PINE_PRESENTATION.FOG.k, 'ecd57057'],
+  ['ART.FOG.max', PINE_PRESENTATION.FOG.max, '0ece0507'],
+  ['ART.FOG.h0', PINE_PRESENTATION.FOG.h0, '0d4bcd6a'],
+  ['ART.FOG.inscatter', PINE_PRESENTATION.FOG.inscatter, 'ad3a92ff'],
+  ['ART.FOG.smoke', PINE_PRESENTATION.FOG.smoke, 'da982636'],
   ['ART.VIGNETTE.calm', SKY_ART.VIGNETTE.calm, 'd405ba65'],
   ['ART.VIGNETTE.fire', SKY_ART.VIGNETTE.fire, '7ced5038'],
   ['ART.VIGNETTE.a', SKY_ART.VIGNETTE.a, '48752dc8'],
   ['ART.TREE.pine', TREE_ART.TREE.pine, '0866f9ce'],
   ['ART.TREE.fir', TREE_ART.TREE.fir, '697b4504'],
   ['ART.TREE.aspen', TREE_ART.TREE.aspen, '0396ee64'],
-  ['ART.TREE.shares', TREE_ART.TREE.shares, '006cae1e'],
-  ['ART.TREE.aspenRefugeM', TREE_ART.TREE.aspenRefugeM, '3d0cb547'],
+  ['ART.TREE.shares', PINE_PRESENTATION.vegetation.shares, '006cae1e'],
+  ['ART.TREE.aspenRefugeM', PINE_PRESENTATION.vegetation.aspenRefugeM, '3d0cb547'],
   ['ART.TREE.scorchTau', TREE_ART.TREE.scorchTau, 'e8421739'],
   ['ART.TREE.char', TREE_ART.TREE.char, 'de0bd0f4'],
   ['ART.RIDGES', SKY_ART.RIDGES, 'e070110d'],
   ['ART.RIDGE_NEAR', SKY_ART.RIDGE_NEAR, 'c479ad07'],
-  ['ART.GROUND.meadow', GROUND_ART.GROUND.meadow, 'fc706351'],
-  ['ART.GROUND.patch', GROUND_ART.GROUND.patch, '424eec6b'],
-  ['ART.GROUND.grass', GROUND_ART.GROUND.grass, 'fc757dd3'],
-  ['ART.GROUND.litter', GROUND_ART.GROUND.litter, '3be3ae61'],
-  ['ART.GROUND.soil', GROUND_ART.GROUND.soil, 'a9a2b144'],
-  ['ART.GROUND.body', GROUND_ART.GROUND.body, '34ad2bab'],
-  ['ART.GROUND.ash', GROUND_ART.GROUND.ash, 'fc7268ff'],
+  ['ART.GROUND.meadow', PINE_PRESENTATION.GROUND.meadow, 'fc706351'],
+  ['ART.GROUND.patch', PINE_PRESENTATION.GROUND.patch, '424eec6b'],
+  ['ART.GROUND.grass', PINE_PRESENTATION.GROUND.grass, 'fc757dd3'],
+  ['ART.GROUND.litter', PINE_PRESENTATION.GROUND.litter, '3be3ae61'],
+  ['ART.GROUND.soil', PINE_PRESENTATION.GROUND.soil, 'a9a2b144'],
+  ['ART.GROUND.body', PINE_PRESENTATION.GROUND.body, '34ad2bab'],
+  ['ART.GROUND.ash', PINE_PRESENTATION.GROUND.ash, 'fc7268ff'],
   ['ART.FLAME.wild', FIRE_ART.FLAME.wild, '2f876255'],
   ['ART.FLAME.wildT', FIRE_ART.FLAME.wildT, '07008768'],
   ['ART.FLAME.wildA', FIRE_ART.FLAME.wildA, 'c66e4528'],
@@ -228,9 +229,9 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['ART.GRASS.blades', GROUND_ART.GRASS.blades, '3015a0c9'],
   ['ART.GRASS.h', GROUND_ART.GRASS.h, '573ccab2'],
   ['ART.GRASS.rmSway', GROUND_ART.GRASS.rmSway, '4e80ab60'],
-  ['ART.HAZE.calm', SKY_ART.HAZE.calm, '64422fba'],
-  ['ART.HAZE.k', SKY_ART.HAZE.k, '5280b1ac'],
-  ['ART.HAZE.smokeKeep', SKY_ART.HAZE.smokeKeep, '4f80acf3'],
+  ['ART.HAZE.calm', PINE_PRESENTATION.HAZE.calm, '64422fba'],
+  ['ART.HAZE.k', PINE_PRESENTATION.HAZE.k, '5280b1ac'],
+  ['ART.HAZE.smokeKeep', PINE_PRESENTATION.HAZE.smokeKeep, '4f80acf3'],
   ['ART.RAYS.below', SKY_ART.RAYS.below, '79955544'],
   ['ART.LANE.k', GROUND_ART.LANE.k, '6e9543f3'],
   ['ART.LANE.half', GROUND_ART.LANE.half, '799793db'],
@@ -1040,7 +1041,7 @@ describe('M7 P4: config value parity', () => {
   }
 
   it('the atmosphere ramp is unchanged', () => {
-    expect([0, 0.25, 0.5, 0.75, 1].map((n) => hash(atmosphere(n)))).toEqual(['c63e689b', '6b70137c', '3b68efe4', 'b8e5d39a', 'a5b44a36']);
+    expect([0, 0.25, 0.5, 0.75, 1].map((n) => hash(atmosphere(n, PINE_PRESENTATION.ATMOS)))).toEqual(['c63e689b', '6b70137c', '3b68efe4', 'b8e5d39a', 'a5b44a36']);
   });
 
   it('the foliage ramp is unchanged', () => {
@@ -1058,7 +1059,7 @@ describe('M7 P4: config value parity', () => {
         groundBody: new Color(),
         water: new Color(),
       };
-      lighting.writeColors({ atm: atmosphere(n), colors } as unknown as Frame, 0);
+      lighting.writeColors({ atm: atmosphere(n, PINE_PRESENTATION.ATMOS), colors } as unknown as Frame, 0);
       out.push(colors.foliage.getHexString());
     }
     expect(out).toEqual(['2f5a40', '364d38', '3c4030', '342e24', '2c1c18']);

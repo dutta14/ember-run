@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { TREE_ART } from '../../config/art/trees';
 import { LAYER, LAYERS } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
@@ -42,9 +43,9 @@ function canopyHeat01(fire: FireGrid, col: number): number {
 
 /** Species of a sim tree (stable per column); aspen never stands within `aspenRefugeM` of a refuge (§B.1). */
 function gameplaySpecies(t: Pick<Terrain, 'refuges'>, col: number, x: number): Species {
-  const sp = pickSpecies(col, TREE_ART.TREE.shares[0]);
+  const sp = pickSpecies(col, PINE_PRESENTATION.vegetation.shares[0]);
   if (sp !== 'aspen') return sp;
-  const m = TREE_ART.TREE.aspenRefugeM;
+  const m = PINE_PRESENTATION.vegetation.aspenRefugeM;
   for (const r of t.refuges) if (x > r.x0 - m && x < r.x1 + 1 + m) return 'fir';
   return sp;
 }

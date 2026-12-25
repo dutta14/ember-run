@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshLambertMaterial, Vector2, Vector3, Vector4 } from 'three';
+import { PINE_PRESENTATION } from '../../../biomes/pine/presentation';
 import { GROUND_ART } from '../../../config/art/ground';
 import { SKY_ART } from '../../../config/art/sky';
 import { LAYER } from '../../../config/engine';
@@ -29,7 +30,7 @@ const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
 const C_SCORCH = new Color(0x4a2c1c);
 // M4.5 W1: stream beds are wet mud; the bank above the wet band is dry dirt (ground litter), never near-black.
 const C_BANK = new Color(GROUND_ART.WATER.mud);
-const C_BANK_DRY = new Color(GROUND_ART.GROUND.litter[0]);
+const C_BANK_DRY = new Color(PINE_PRESENTATION.GROUND.litter[0]);
 const C_SMOLDER = new Color(FIXED.smolder);
 
 // ── M3.7 B: near-ground detail ──
@@ -172,7 +173,7 @@ function edgeJitter(z: number): number {
 /** Fire warms the grass this many columns either side of a burning column. */
 const WARM_R = 7;
 
-const C_HZ_CALM = new Color(SKY_ART.SKY.horizon[0]);
+const C_HZ_CALM = new Color(PINE_PRESENTATION.SKY.horizon[0]);
 const C_HZ_FIRE = new Color(SKY_ART.SKY_FIRE.horizon);
 /** M96-6: the far floor's aerial tint at fire grade `n` (linear out): the sky horizon stop (calm → fire) × FLOOR_FAR.aerialK in sRGB (calm → #918977). */
 export function floorAerial(n: number, out: Color): Color {
@@ -208,8 +209,8 @@ export class GroundView {
   private readonly uniforms = {
     uGdDetail: { value: 2 },
     uGdTime: { value: 0 },
-    uGdLitter: { value: new Color(GROUND_ART.GROUND.litter[0]) },
-    uGdSoil: { value: new Color(GROUND_ART.GROUND.soil[0]) },
+    uGdLitter: { value: new Color(PINE_PRESENTATION.GROUND.litter[0]) },
+    uGdSoil: { value: new Color(PINE_PRESENTATION.GROUND.soil[0]) },
     uGdMud: { value: new Color(GROUND_ART.WATER.mud) },
     uGdAshChar: { value: new Color(GROUND_ART.ASH.char) },
     uGdAshFleck: { value: new Color(GROUND_ART.ASH.fleck) },
@@ -502,8 +503,8 @@ export class GroundView {
     const gu = this.uniforms;
     gu.uGdDetail.value = f.art.litter;
     gu.uGdTime.value = f.flags.reducedMotion ? 0 : time;
-    gu.uGdLitter.value.setHex(GROUND_ART.GROUND.litter[0]).lerp(this.c.setHex(GROUND_ART.GROUND.litter[1]), f.n);
-    gu.uGdSoil.value.setHex(GROUND_ART.GROUND.soil[0]).lerp(this.c.setHex(GROUND_ART.GROUND.soil[1]), f.n);
+    gu.uGdLitter.value.setHex(PINE_PRESENTATION.GROUND.litter[0]).lerp(this.c.setHex(PINE_PRESENTATION.GROUND.litter[1]), f.n);
+    gu.uGdSoil.value.setHex(PINE_PRESENTATION.GROUND.soil[0]).lerp(this.c.setHex(PINE_PRESENTATION.GROUND.soil[1]), f.n);
     gu.uGdLane.value.x = f.title ? 0 : GROUND_ART.LANE.k * f.n;
     floorAerial(f.n, gu.uGdAerial.value);
     const g = this.mesh.geometry;

@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { SKY_ART } from '../../config/art/sky';
 import { QUALITY } from '../../config/engine';
 import { RENDER, RENDER3D } from '../../config/view';
@@ -101,7 +102,7 @@ export function createFrame(tier: QualityTier, flags: RenderFlags): Frame {
     dt: 0,
     alpha: 1,
     n: 0,
-    atm: atmosphere(0),
+    atm: atmosphere(0, PINE_PRESENTATION.ATMOS),
     flags,
     caps: QUALITY[tier],
     art: SKY_ART.TIER[tier],
@@ -129,7 +130,7 @@ export function fillFrame(f: Frame, world: World, title: boolean, time: number, 
   const nRaw = title ? 0 : nearness3d(world.fox.x - (fire.burningCount > 0 ? fire.frontX + 1 : world.director.lastFrontX));
   f.n += (nRaw - f.n) * (1 - Math.exp(-dt / RENDER.NEARNESS_TAU));
   if (title) f.n = 0;
-  atmosphere(f.n, f.atm);
+  atmosphere(f.n, PINE_PRESENTATION.ATMOS, f.atm);
   f.world = world;
   f.title = title;
   f.time = time;

@@ -1,5 +1,6 @@
 import { Color, PerspectiveCamera, Vector2, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
 import { SKY_ART } from '../../config/art/sky';
 import { SkyAnchor, aerialAt, calmAerial, hazeW, horizonFrac, skyAt, sunInBand, type SunPlace } from './skyAnchor';
 
@@ -77,7 +78,7 @@ describe('sunInBand', () => {
     [2560, 1080],
     [3840, 1080],
   ];
-  const rOf = (w: number, h: number): number => (SKY_ART.SKY.sunR[0] * Math.min(w, h)) / h;
+  const rOf = (w: number, h: number): number => (PINE_PRESENTATION.SKY.sunR[0] * Math.min(w, h)) / h;
 
   it.each(frames)('keeps the disc inside a %i×%i frame and above the crest whenever it shows, for every band height', (w, h) => {
     const rH = rOf(w, h);
@@ -149,7 +150,7 @@ describe('skyAt / aerialAt', () => {
   });
 
   it('tracks the live sky: equals calmAerial on the calm stops and darkens with the fire sky', () => {
-    const S = SKY_ART.SKY;
+    const S = PINE_PRESENTATION.SKY;
     const stops = (i: 0 | 1) => [new Color(S.top[i]), new Color(S.mid[i]), new Color(S.horizon[i])] as const;
     const calm = aerialAt(1, ...stops(0), new Color());
     const ref = calmAerial(new Color());
