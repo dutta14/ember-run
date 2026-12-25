@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { t } from '../copy';
-import { SettingsView, type DisplaySettings } from './Settings';
+import { SettingsView, type DisplaySettings, type SoundState } from './Settings';
 import { TitleScreen } from './TitleScreen';
 import { createAppStore, type AppState } from './store';
 
@@ -169,7 +169,7 @@ describe('TitleScreen: Play while the view loads', () => {
 });
 
 describe('Settings: Sound', () => {
-  function renderSound(state: Partial<import('./Settings').SoundState> = {}) {
+  function renderSound(state: Partial<SoundState> = {}) {
     const actions = { setSound: vi.fn(), setVolume: vi.fn(), volumeTick: vi.fn(), setVibration: vi.fn() };
     const s = {
       sound: true,

@@ -14,7 +14,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "knip": "knip --no-progress"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",
@@ -28,6 +29,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "jsdom": "^29.1.1",
+    "knip": "5.88.1",
     "playwright": "^1.66.1",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",

@@ -21,6 +21,7 @@ The hooks:
 | `npm run dev` | Dev server on http://localhost:5173 |
 | `npm run typecheck` | Type-checks the app and `scripts/` |
 | `npm run typecheck:e2e` | Type-checks the Playwright specs |
+| `npm run knip` | Fails on unused files, exports, types and dependencies (`knip.json`). CI runs it in the `build` job |
 | `npm run test:run` | Vitest unit tests: sim, game glue and Solid components. On a busy machine, add `-- --maxWorkers=3` |
 | `npm run build` | Typecheck plus production build to `dist/` |
 | `npm run preview` | Serves `dist/` on http://localhost:4173 |
@@ -83,6 +84,7 @@ The full set is in [tech.md §5.11](docs/design/tech.md#511-change-rules-and-ext
 
 - **`src/sim` is pure and deterministic.** It has no DOM, no graphics, no wall-clock time and no `Math.random`, and all randomness comes from seeded streams. The `GOLDEN` hash in `world.test.ts` is re-pinned only in its own commit, with the reason.
 - **Renderers read state and never write it.** The UI never imports a graphics library.
+- **No dead code.** Delete code nothing uses rather than keeping it with a warning, and don't export what only its own file uses. `npm run knip` enforces this for files, exports and dependencies; unused `config.ts` keys and CSS classes aren't covered, so remove those by hand. Record removals in [the decision log](docs/design/decisions.md).
 - **Numbers go in `src/config.ts`.** On-screen strings go in `src/copy.ts`.
 - **Accessibility is part of done.** That means keyboard and touch play, reduced motion and reduced flash, and screen reader announcements.
 
@@ -90,7 +92,7 @@ The full set is in [tech.md §5.11](docs/design/tech.md#511-change-rules-and-ext
 
 `main` is protected. Every change lands through a pull request, and these must pass first:
 
-- **`build`:** typecheck, unit tests and production build
+- **`build`:** typecheck, knip, unit tests and production build
 - **all eight `e2e` shards**
 
 The branch must also be up to date with `main`, and every review conversation must be resolved.
