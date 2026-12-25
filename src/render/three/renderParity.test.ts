@@ -128,10 +128,12 @@ const TRACED: Record<string, readonly string[]> = {
   ContrastSensor: ['tick', 'collect', 'reset', 'dispose'],
 };
 
-// V8's Math.sin/cos/exp can differ in the last bit between arm64 macOS and x64 Linux, so every decimal is hashed at
-// float32 precision (what the GPU receives). Integers and raw float32 buffer bits are hashed unchanged.
+// arm64 and x64 can disagree in the last bit of a float64 result, and an expression that cancels to 0 on one can leave
+// ~1e-17 on the other (seen in instance matrices). Every hashed float is therefore taken at float32 precision (what the
+// GPU receives), with |x| < 1e-9 flushed to 0. Integers are hashed unchanged.
+const flush0 = (x: number): number => (Math.abs(x) < 1e-9 ? 0 : Math.fround(x));
 const DECIMAL = /-?\d+\.\d+(?:e[-+]?\d+)?|-?\d+e-\d+/g;
-const f32 = (s: string): string => s.replace(DECIMAL, (m) => String(Math.fround(Number(m))));
+const f32 = (s: string): string => s.replace(DECIMAL, (m) => String(flush0(Number(m))));
 
 /** cyrb53-style 2×32-bit running hash over strings. */
 class Hasher {
@@ -159,7 +161,11 @@ class Hasher {
 
 function hashArray(a: ArrayLike<number> & { buffer?: ArrayBufferLike; byteOffset?: number; byteLength?: number }): string {
   const h = new Hasher();
-  if (a.buffer && a.byteLength !== undefined && a.byteLength % 4 === 0) {
+  if (a instanceof Float32Array || a instanceof Float64Array) {
+    const q = Float32Array.from(a, flush0);
+    const u = new Uint32Array(q.buffer);
+    for (let i = 0; i < u.length; i += 4096) h.add(Array.prototype.join.call(u.subarray(i, i + 4096)));
+  } else if (a.buffer && a.byteLength !== undefined && a.byteLength % 4 === 0) {
     const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength / 4);
     for (let i = 0; i < u.length; i += 4096) h.add(Array.prototype.join.call(u.subarray(i, i + 4096)));
   } else h.add(Array.prototype.join.call(a));
@@ -533,14 +539,14 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
   it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
     expect(phases).toMatchInlineSnapshot(`
       {
-        "build": "0b983767ef17e30f",
+        "build": "b954628964746060",
         "destroy": "3d1ffb20e9a75469",
-        "over": "0fd49ecb77316d9b",
-        "play": "64ce4ebaeae54ed9",
-        "reduced": "c12a035381343dcb",
-        "restart": "9541b75991ae09c7",
-        "tiers": "3e2f7b3ad8c38148",
-        "title": "55f61d94adf518ff",
+        "over": "c09d975a905360dd",
+        "play": "5cf50ad39ef16f30",
+        "reduced": "38e63d91148d0739",
+        "restart": "bcaaa74ac3f8caaf",
+        "tiers": "72a28273e89f9edd",
+        "title": "38b98e51e76f0906",
       }
     `);
   });
