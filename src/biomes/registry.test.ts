@@ -168,6 +168,19 @@ describe('mixPresentation', () => {
     }
   });
 
+  it('mixes colours in linear light and scalars linearly', () => {
+    const b = new Map(leaves(other));
+    const a = new Map(leaves(PINE_PRESENTATION));
+    for (const [path, v] of leaves(mixedP(0.3))) {
+      if (path.startsWith('vegetation.')) continue;
+      const av = a.get(path) ?? NaN;
+      const bv = b.get(path) ?? NaN;
+      // Colours are the integers above one byte; the wind bed's centre (320 Hz) is the one scalar that looks like one.
+      const colour = Number.isInteger(av) && av > 255 && path !== 'ambience.windHz';
+      expect(v, path).toBe(colour ? mixRgbLinear(av, bv, 0.3) : av * 0.7 + bv * 0.3);
+    }
+  });
+
   it('copies vegetation from side a', () => {
     expect(mixedP(0.5).vegetation).toBe(PINE_PRESENTATION.vegetation);
   });

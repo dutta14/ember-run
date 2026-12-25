@@ -83,94 +83,41 @@ export function mixRgbLinear(a: Rgb, b: Rgb, t: number): Rgb {
   return (mixByte(a >> 16, b >> 16, t) << 16) | (mixByte(a >> 8, b >> 8, t) << 8) | mixByte(a, b, t);
 }
 
-/** The scratch's tuples are plain arrays (structuredClone); the readonly types guard the registry, not the scratch. */
-type Writable = number[];
+/** Keys whose numbers (or tuples) are scalars, mixed linearly; every other numeric leaf is a 0xRRGGBB colour. */
+const SCALARS = new Set(['sunDiscA', 'sunR', 'haloA', 'cloudA', 'sunI', 'hemiI', 'exposure', 'k', 'max', 'h0', 'inscatter', 'smokeKeep', 'windDb', 'windHz']);
 
-function rgbs(out: readonly number[], a: readonly number[], b: readonly number[], t: number): void {
-  const o = out as Writable;
-  for (let i = 0; i < o.length; i++) o[i] = mixRgbLinear(a[i] ?? 0, b[i] ?? 0, t);
+/** A presentation group or tuple as the walker sees it. The scratch's tuples are plain arrays (structuredClone). */
+type Node = Record<string, unknown>;
+
+function mixLeaf(a: unknown, b: unknown, t: number, scalar: boolean): number {
+  return scalar ? lerp(a as number, b as number, t) : mixRgbLinear(a as Rgb, b as Rgb, t);
 }
 
-function nums(out: readonly number[], a: readonly number[], b: readonly number[], t: number): void {
-  const o = out as Writable;
-  for (let i = 0; i < o.length; i++) o[i] = lerp(a[i] ?? 0, b[i] ?? 0, t);
+function mixNode(out: Node, a: Node, b: Node, t: number, scalar: boolean): void {
+  if (Array.isArray(out)) {
+    for (let i = 0; i < out.length; i++) {
+      const v: unknown = out[i];
+      if (typeof v === 'number') out[i] = mixLeaf(a[i], b[i], t, scalar);
+      else mixNode(v as Node, a[i] as Node, b[i] as Node, t, scalar);
+    }
+    return;
+  }
+  for (const k in out) {
+    const s = scalar || SCALARS.has(k);
+    if (typeof out[k] === 'number') out[k] = mixLeaf(a[k], b[k], t, s);
+    else mixNode(out[k] as Node, a[k] as Node, b[k] as Node, t, s);
+  }
 }
 
 /**
- * Writes the a → b mix into `out`: colours in linear light, scalars linearly; `vegetation` is copied from a (trees
- * pick a side per tree, §5.1 rule 3). Field by field on purpose: a field added to the type but not here fails P5b.
+ * Writes the a → b mix into `out`: colours in linear light, scalars (`SCALARS`) linearly, by walking the scratch, so
+ * a new field is mixed without touching this; `vegetation` is copied from a (trees pick a side per tree, §5.1 rule 3).
+ * Runs only in a transition, once per frame; allocates nothing.
  */
 export function mixPresentation(a: BiomePresentation, b: BiomePresentation, t: number, out: BiomePresentation): void {
-  const s = out.SKY;
-  rgbs(s.top, a.SKY.top, b.SKY.top, t);
-  rgbs(s.mid, a.SKY.mid, b.SKY.mid, t);
-  rgbs(s.horizon, a.SKY.horizon, b.SKY.horizon, t);
-  rgbs(s.sunDisc, a.SKY.sunDisc, b.SKY.sunDisc, t);
-  nums(s.sunDiscA, a.SKY.sunDiscA, b.SKY.sunDiscA, t);
-  nums(s.sunR, a.SKY.sunR, b.SKY.sunR, t);
-  rgbs(s.haloCol, a.SKY.haloCol, b.SKY.haloCol, t);
-  nums(s.haloA, a.SKY.haloA, b.SKY.haloA, t);
-  rgbs(s.cloudLit, a.SKY.cloudLit, b.SKY.cloudLit, t);
-  rgbs(s.cloudShade, a.SKY.cloudShade, b.SKY.cloudShade, t);
-  nums(s.cloudA, a.SKY.cloudA, b.SKY.cloudA, t);
-
-  const l = out.LIGHT;
-  rgbs(l.sun, a.LIGHT.sun, b.LIGHT.sun, t);
-  nums(l.sunI, a.LIGHT.sunI, b.LIGHT.sunI, t);
-  rgbs(l.hemiSky, a.LIGHT.hemiSky, b.LIGHT.hemiSky, t);
-  rgbs(l.hemiGround, a.LIGHT.hemiGround, b.LIGHT.hemiGround, t);
-  nums(l.hemiI, a.LIGHT.hemiI, b.LIGHT.hemiI, t);
-  nums(l.exposure, a.LIGHT.exposure, b.LIGHT.exposure, t);
-
-  const f = out.FOG;
-  rgbs(f.color, a.FOG.color, b.FOG.color, t);
-  nums(f.k, a.FOG.k, b.FOG.k, t);
-  nums(f.max, a.FOG.max, b.FOG.max, t);
-  nums(f.h0, a.FOG.h0, b.FOG.h0, t);
-  nums(f.inscatter, a.FOG.inscatter, b.FOG.inscatter, t);
-  f.smoke = mixRgbLinear(a.FOG.smoke, b.FOG.smoke, t);
-
-  out.HAZE.calm = mixRgbLinear(a.HAZE.calm, b.HAZE.calm, t);
-  out.HAZE.k = lerp(a.HAZE.k, b.HAZE.k, t);
-  out.HAZE.smokeKeep = lerp(a.HAZE.smokeKeep, b.HAZE.smokeKeep, t);
-
-  const g = out.GROUND;
-  const ga = a.GROUND;
-  const gb = b.GROUND;
-  g.meadow = mixRgbLinear(ga.meadow, gb.meadow, t);
-  g.patch = mixRgbLinear(ga.patch, gb.patch, t);
-  rgbs(g.grass, ga.grass, gb.grass, t);
-  rgbs(g.litter, ga.litter, gb.litter, t);
-  rgbs(g.soil, ga.soil, gb.soil, t);
-  g.body = mixRgbLinear(ga.body, gb.body, t);
-  g.ash = mixRgbLinear(ga.ash, gb.ash, t);
-
-  const m = out.ATMOS;
-  const ma = a.ATMOS;
-  const mb = b.ATMOS;
-  rgbs(m.sky.top, ma.sky.top, mb.sky.top, t);
-  rgbs(m.sky.mid, ma.sky.mid, mb.sky.mid, t);
-  rgbs(m.sky.horizon, ma.sky.horizon, mb.sky.horizon, t);
-  for (let i = 0; i < 4; i++) {
-    const p = i as 0 | 1 | 2 | 3;
-    rgbs(m.parallax[p], ma.parallax[p], mb.parallax[p], t);
+  const o = out as unknown as Node;
+  for (const k in o) {
+    if (k !== 'vegetation') mixNode(o[k] as Node, (a as unknown as Node)[k] as Node, (b as unknown as Node)[k] as Node, t, false);
   }
-  rgbs(m.haze, ma.haze, mb.haze, t);
-  const r = m.terrain;
-  const ra = ma.terrain;
-  const rb = mb.terrain;
-  rgbs(r.groundBody, ra.groundBody, rb.groundBody, t);
-  rgbs(r.groundTop, ra.groundTop, rb.groundTop, t);
-  rgbs(r.grass, ra.grass, rb.grass, t);
-  rgbs(r.water, ra.water, rb.water, t);
-  rgbs(r.waterLine, ra.waterLine, rb.waterLine, t);
-  rgbs(r.waterDash, ra.waterDash, rb.waterDash, t);
-  rgbs(r.foliage, ra.foliage, rb.foliage, t);
-  rgbs(r.trunk, ra.trunk, rb.trunk, t);
-  rgbs(r.shrub, ra.shrub, rb.shrub, t);
-  rgbs(m.foliage, ma.foliage, mb.foliage, t);
-
   out.vegetation = a.vegetation;
-  out.ambience.windDb = lerp(a.ambience.windDb, b.ambience.windDb, t);
-  out.ambience.windHz = lerp(a.ambience.windHz, b.ambience.windHz, t);
 }
