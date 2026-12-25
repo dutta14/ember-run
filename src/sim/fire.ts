@@ -12,7 +12,7 @@ export const KIND_WILD = 0;
 export const KIND_BACKBURN = 1;
 export type FireKind = typeof KIND_WILD | typeof KIND_BACKBURN;
 
-export interface SpotThrow {
+interface SpotThrow {
   fromX: number;
   toX: number;
 }

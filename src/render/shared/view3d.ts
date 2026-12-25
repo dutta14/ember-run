@@ -80,14 +80,6 @@ export function haloAlpha(n: number): number {
   return smooth01(nearness3d(ART.HALO.rampM[0]), nearness3d(ART.HALO.rampM[1]), n);
 }
 
-/**
- * The dark inner line: 0 = thin, soft calm line → 1 = full fire-mood width and ink colour (lerp factor for
- * ART.OUTLINE). Reaches 1 where the halo does.
- */
-export function outlineK(n: number): number {
-  return smooth01(0, nearness3d(ART.HALO.rampM[1]), n);
-}
-
 // ───────────────────────────── fire lights ─────────────────────────────
 
 export interface LightSlot {

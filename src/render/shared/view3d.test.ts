@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ART, FRAMING, RENDER, RENDER3D } from '../../config';
-import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, nearness3d, outlineK, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
+import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, nearness3d, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
 
 describe('dollyDistance', () => {
   it.each([
@@ -120,12 +120,5 @@ describe('haloAlpha (M3.6 owner bug: no halo in calm)', () => {
       expect(a).toBeGreaterThanOrEqual(prev);
       prev = a;
     }
-  });
-});
-
-describe('outlineK', () => {
-  it('keeps the dark line at its thin calm setting with no fire and full by the time the halo is', () => {
-    expect(outlineK(0)).toBe(0);
-    expect(outlineK(nearness3d(ART.HALO.rampM[1]))).toBe(1);
   });
 });

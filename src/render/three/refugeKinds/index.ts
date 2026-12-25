@@ -5,11 +5,10 @@ import { rockView } from './rock';
 import { streamView } from './stream';
 import type { RefugeView } from './types';
 
-export type { RefugeAges, RefugeFx, RefugeView } from './types';
-export type { Perch } from './perch';
+export type { RefugeFx } from './types';
 
 /** The one place the 3D refuge layer looks up a kind. */
-export const REFUGE_VIEWS: { readonly [K in RefugeKind]: RefugeView<K> } = {
+const REFUGE_VIEWS: { readonly [K in RefugeKind]: RefugeView<K> } = {
   stream: streamView,
   rock: rockView,
   meadow: meadowView,

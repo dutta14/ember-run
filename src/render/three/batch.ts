@@ -28,8 +28,8 @@ import { NOISE_GLSL, type FogUniforms } from './materials';
  *  - smoke: a = underside glow 0..1
  *  - ring: a = ring width (fraction of radius), b = sweep 0..1 (1 = full circle), rotation = dash count (0 = solid)
  */
-export type Facing = 'cyl' | 'sph' | 'flat';
-export type Shape = 'flame' | 'soft' | 'smoke' | 'ring';
+type Facing = 'cyl' | 'sph' | 'flat';
+type Shape = 'flame' | 'soft' | 'smoke' | 'ring';
 
 /**
  * M4.5 T: flame-card mode packed into the last item float (`vMisc.w`) as
@@ -38,8 +38,8 @@ export type Shape = 'flame' | 'soft' | 'smoke' | 'ring';
  */
 export const FLAME_CARD_MODE = { tongue: 0, aloft: 1, sheet: 2, crown: 3 } as const;
 export type FlameCardMode = (typeof FLAME_CARD_MODE)[keyof typeof FLAME_CARD_MODE];
-export const CARD_MODE_STRIDE = 100;
-export const CARD_SEED_RANGE = 50;
+const CARD_MODE_STRIDE = 100;
+const CARD_SEED_RANGE = 50;
 export const encodeCardSeed = (seed: number, mode: FlameCardMode): number => seed + CARD_MODE_STRIDE * mode;
 const glf = (v: number): string => v.toFixed(1);
 const SB = FIRE_FX.SHEET_BASE;
@@ -256,7 +256,7 @@ void main() {
 
 const ITEM_SIZES = [3, 2, 4, 4] as const;
 
-export interface BatchOptions {
+interface BatchOptions {
   cap: number;
   facing: Facing;
   shape: Shape;

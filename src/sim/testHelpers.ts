@@ -1,4 +1,3 @@
-import { LAYER } from '../config';
 import { Terrain } from './terrain';
 import { World } from './world';
 import { NO_INPUT, type GameEvent, type Input } from './types';
@@ -37,9 +36,8 @@ export function setColumn(t: Terrain, col: number, patch: { ground?: number; shr
   if (patch.height !== undefined) t.height[i] = patch.height;
 }
 
-export { LAYER };
 
-export interface RefugeScenario {
+interface RefugeScenario {
   state: string;
   protected: boolean;
   sheltered: number;

@@ -28,7 +28,7 @@ void main() {
 `;
 
 /** One tree instance, filled by the writers (gameplay row and backdrop rows) and pushed with `add`. */
-export interface TreeInst {
+interface TreeInst {
   x: number;
   y: number;
   z: number;

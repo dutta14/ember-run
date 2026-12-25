@@ -8,7 +8,7 @@ export type TerrainRefugeDef = { [K in TerrainRefugeKind]: RefugeDefOf<K> }[Terr
 /** What a span's columns are made of; renderers pick ground by this, never by kind. */
 export type RefugeSurface = 'water' | 'slab';
 
-export interface RefugePlanCtx {
+interface RefugePlanCtx {
   readonly id: number;
   readonly x0: number;
   /** The main-stream width draw (always made, so the main RNG sequence doesn't depend on kind). */
@@ -22,7 +22,7 @@ export interface RefugePlanCtx {
  * Per-kind terrain generation (A5). The only place the generator differs by kind: an M5 pond is
  * one more row. `placement` null marks the default kind (the stream).
  */
-export interface RefugeTerrainRow<K extends TerrainRefugeKind = TerrainRefugeKind> {
+interface RefugeTerrainRow<K extends TerrainRefugeKind = TerrainRefugeKind> {
   readonly placement: { readonly fromX: number; readonly chance: number } | null;
   plan(ctx: RefugePlanCtx): RefugeDefOf<K>;
   /** Column height inside the span; `base` is column `col`'s base height. */
@@ -66,7 +66,7 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
  * is at least 2 columns, rises `RAISE_MIN…RAISE_MAX` over its highest ground, and steps at most
  * `MAX_STEP` from its neighbour.
  */
-export function planBoulders(id: number, x0: number, x1: number, baseHeight: (x: number) => number): RockBoulder[] {
+function planBoulders(id: number, x0: number, x1: number, baseHeight: (x: number) => number): RockBoulder[] {
   const n = x1 - x0 >= R.THREE_FROM_W ? 3 : 2;
   const out: RockBoulder[] = [];
   let a = x0;

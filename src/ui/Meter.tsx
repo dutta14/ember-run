@@ -1,9 +1,9 @@
 import { createMemo, Show, type JSX } from 'solid-js';
 import { Icon, type IconName } from './icons';
 
-export type MeterState = 'normal' | 'warn' | 'low' | 'fading';
+type MeterState = 'normal' | 'warn' | 'low' | 'fading';
 
-export interface MeterProps {
+interface MeterProps {
   /** Stable id prefix, e.g. `heat`. */
   id: string;
   label: string;

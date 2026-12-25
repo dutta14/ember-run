@@ -58,7 +58,7 @@ function hasFuel(fire: FireGrid, terrain: Terrain, c: number): boolean {
  * to the right; failing that, anywhere right up to `maxCol`, then anywhere left in the window.
  * Searching the whole window keeps the fire from staying extinct behind a burnt band.
  */
-export function nearestFuel(fire: FireGrid, col: number, terrain: Terrain, maxCol: number): number | null {
+function nearestFuel(fire: FireGrid, col: number, terrain: Terrain, maxCol: number): number | null {
   const lo = fire.activeMin;
   const start = Math.min(col, maxCol);
   for (let c = start; c >= Math.max(lo, start - DIRECTOR.FUEL_SEARCH); c--) if (hasFuel(fire, terrain, c)) return c;
@@ -67,7 +67,7 @@ export function nearestFuel(fire: FireGrid, col: number, terrain: Terrain, maxCo
   return null;
 }
 
-export interface DirectorContext {
+interface DirectorContext {
   foxX: number;
   fire: FireGrid;
   terrain: Terrain;

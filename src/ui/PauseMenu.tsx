@@ -6,7 +6,7 @@ import { SettingsView, type SoundActionName } from './Settings';
 import { useDialogKeys } from './dialog';
 import { ScrollCue } from './ScrollCue';
 
-export interface PauseMenuProps {
+interface PauseMenuProps {
   state: AppState;
   actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
 }

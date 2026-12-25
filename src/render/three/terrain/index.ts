@@ -5,10 +5,9 @@ import { GroundView } from './ground';
 import { Understorey } from './understorey';
 import { StreamWater, type WaterUniforms } from './water';
 
-export { floorOffset, floorY, GRID_COLS, meander, type HeightSource, type StreamSpan } from './shared';
-export { edgeJitter, ROWS_Z, SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, writeSurf, type SurfKind } from './ground';
-export { bankWeight, easeBank, streamWaterline, waterBodyColor, waterDepthK, type WaterUniforms } from './water';
-export { buildTuftGeometry } from './understorey';
+export { floorOffset, floorY, GRID_COLS, meander, type HeightSource } from './shared';
+export { SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, writeSurf, type SurfKind } from './ground';
+export { bankWeight, easeBank, waterDepthK } from './water';
 
 /**
  * The 3D floor: the ground grid (`ground.ts`), the stream ribbons (`water.ts`, one draw call for every

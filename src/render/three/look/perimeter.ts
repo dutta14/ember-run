@@ -27,9 +27,9 @@ export interface PerimeterResult {
 }
 
 /** Revised gate (art review 2 §2). */
-export const RULE = { lum: 3, de: 0.15, share: 0.9, median: 2.5, weakLum: 2, weakDe: 0.1, run: 6 } as const;
+const RULE = { lum: 3, de: 0.15, share: 0.9, median: 2.5, weakLum: 2, weakDe: 0.1, run: 6 } as const;
 
-export const contrastRatio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const contrastRatio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 const DIRS: readonly (readonly [number, number])[] = [
   [1, 0],
@@ -104,7 +104,7 @@ export function longestRun(flags: readonly boolean[]): number {
 }
 
 /** Linear sRGB → OKLab (Ottosson 2020). */
-export function oklab(r: number, g: number, b: number): [number, number, number] {
+function oklab(r: number, g: number, b: number): [number, number, number] {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -117,7 +117,7 @@ export function oklab(r: number, g: number, b: number): [number, number, number]
 
 
 /** Deuteranopia simulation on linear RGB (Machado, Oliveira & Fernandes 2009, severity 1.0). */
-export function deutan(r: number, g: number, b: number): [number, number, number] {
+function deutan(r: number, g: number, b: number): [number, number, number] {
   return [
     clamp01(0.367322 * r + 0.860646 * g - 0.227968 * b),
     clamp01(0.280085 * r + 0.672501 * g + 0.047413 * b),

@@ -11,7 +11,7 @@ export type SoundState = Pick<
 export type SoundActions = Pick<GameActions, 'setSound' | 'setVolume' | 'volumeTick' | 'setVibration'>;
 export type SoundActionName = keyof SoundActions;
 
-export interface SettingsViewProps {
+interface SettingsViewProps {
   headingId: string;
   reducedMotion: boolean;
   /** Stored choice; null = following the OS. */

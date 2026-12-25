@@ -77,7 +77,7 @@ export function fireHeld(def: RefugeDef, fire: FireGrid): boolean {
   return true;
 }
 
-export type RefugeOutcome = 'banked' | 'failed' | null;
+type RefugeOutcome = 'banked' | 'failed' | null;
 
 /** Points for `weight` animal-points banking here: the kind's score multiplier is applied here only. */
 export function refugeBankPoints(r: Refuge, weight: number, isProtected: boolean): number {

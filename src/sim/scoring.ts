@@ -32,7 +32,7 @@ export function totalScore(s: ScoreState): number {
   return s.distance + s.bankPoints + s.closeCallPoints;
 }
 
-export function objectiveMet(def: ObjectiveDef, s: ScoreState): boolean {
+function objectiveMet(def: ObjectiveDef, s: ScoreState): boolean {
   switch (def.kind) {
     case 'savedInRun':
       return s.saved >= def.target;

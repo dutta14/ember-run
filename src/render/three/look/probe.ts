@@ -8,13 +8,13 @@ import type { PerimeterResult } from './perimeter';
  * per actor. Debug draws do not count toward the budget; nothing here runs unless a script asks.
  */
 
-export interface ProbeActor {
+interface ProbeActor {
   who: string;
   /** `p3` is the passing share under the revised rule (art review 2 §2); `medDe` the median colour-blind-safe ΔE. */
   result: Omit<PerimeterResult, 'samples'> & { n: number; worst: number; medDe: number };
 }
 
-export interface ProbeTargets {
+interface ProbeTargets {
   fox: Object3D;
   followers: readonly Object3D[];
   /** Follower screen boxes [cx, top, feet] in CSS px (debugInfo.rabbitBoxes) and their names. */

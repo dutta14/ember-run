@@ -5,6 +5,7 @@
 ## How it was checked
 
 - [ ] `npm run typecheck` and `npm run typecheck:e2e`
+- [ ] `npm run knip` (no unused files, exports or dependencies)
 - [ ] `npm run test:run`
 - [ ] `npm run build`
 - [ ] Looked at it in the browser (1× and 2×, calm and fire light) if it changes what's on screen

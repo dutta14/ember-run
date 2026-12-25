@@ -21,7 +21,7 @@ export interface DrawPose {
   call: number;
 }
 
-export type SpeciesPainter = (g: Graphics, cam: Camera, p: DrawPose) => void;
+type SpeciesPainter = (g: Graphics, cam: Camera, p: DrawPose) => void;
 
 /** The M1–M3.7 rabbit, unchanged. */
 function rabbit(g: Graphics, cam: Camera, p: DrawPose): void {

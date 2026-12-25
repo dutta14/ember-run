@@ -19,7 +19,6 @@ import { createTextures, type Textures } from './textures';
 import { TerrainView, type ViewFlags } from './terrainView';
 import type { GameRenderer, RenderMode, RendererDebugInfo } from '../types';
 
-export type { RenderMode } from '../types';
 
 const TITLE_FOX_X = 14;
 const TITLE_RABBIT_X = 19;

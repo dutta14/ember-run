@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, type JSX } from 'solid-js';
 
-export interface AnnouncerProps {
+interface AnnouncerProps {
   announcement: { id: number; text: string };
 }
 

@@ -383,7 +383,7 @@ export type CopyKey = keyof Copy;
 export type TextKey = { [K in CopyKey]: Copy[K] extends string ? K : never }[CopyKey];
 export type VariantKey = { [K in CopyKey]: Copy[K] extends readonly string[] ? K : never }[CopyKey];
 
-export type FmtVars = Readonly<Record<string, string | number>>;
+type FmtVars = Readonly<Record<string, string | number>>;
 
 /** Replace `{name}` placeholders. Unknown placeholders are left untouched. */
 export function fmt(template: string, vars: FmtVars = {}): string {

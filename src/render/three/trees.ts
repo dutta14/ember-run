@@ -32,14 +32,14 @@ export function crackColor(cool: number, out: Color): Color {
 }
 
 /** Canopy heat of a column, 0..1 of the ignition threshold (render-only read of the sim). */
-export function canopyHeat01(fire: FireGrid, col: number): number {
+function canopyHeat01(fire: FireGrid, col: number): number {
   if (!fire.inGrid(col)) return 0;
   const k = (col - fire.minCol) * LAYERS + LAYER.CANOPY;
   return Math.min(1, ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / FIRE.IGNITION_HEAT);
 }
 
 /** Species of a sim tree (stable per column); aspen never stands within `aspenRefugeM` of a refuge (§B.1). */
-export function gameplaySpecies(t: Pick<Terrain, 'refuges'>, col: number, x: number): Species {
+function gameplaySpecies(t: Pick<Terrain, 'refuges'>, col: number, x: number): Species {
   const sp = pickSpecies(col, ART.TREE.shares[0]);
   if (sp !== 'aspen') return sp;
   const m = ART.TREE.aspenRefugeM;

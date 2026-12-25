@@ -17,7 +17,7 @@ export function occupancy(followers: Readonly<FollowerState>, id: number): numbe
  * Room left for animals from the line: the kind's capacity less the line animals present
  * (scattered ones free room). Carried animals that dismounted there need no room (A3).
  */
-export function capacityLeft(r: Refuge, followers: Readonly<FollowerState>): number {
+function capacityLeft(r: Refuge, followers: Readonly<FollowerState>): number {
   let used = 0;
   for (const a of followers.rabbits) {
     if (a.refugeId === r.def.id && (a.state === 'committed' || a.state === 'sheltered') && !SPECIES[a.kind].carried) used++;

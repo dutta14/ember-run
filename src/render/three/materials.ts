@@ -135,7 +135,7 @@ vec3 erSkyAt(float tb) {
  * - `crack`: cooling cracks, a noise mask on charcoal trunks and branches; `w` = crack strength.
  * - `plain`: rgb added as is (ground smoulder).
  */
-export type EmissiveMode = 'crown' | 'crack' | 'plain';
+type EmissiveMode = 'crown' | 'crack' | 'plain';
 
 const EM_VERT_DECL = /* glsl */ `
 attribute vec4 aEm;
@@ -189,15 +189,6 @@ export function emissiveLambert(fog: FogUniforms, params: MeshLambertMaterialPar
   return m;
 }
 
-/** Hex → linear-space components into a Float32Array slot (three's Color handles sRGB → linear). */
-const tmp = new Color();
-export function writeColor(arr: Float32Array, i: number, hex: number, k = 1): void {
-  tmp.setHex(hex);
-  arr[i] = tmp.r * k;
-  arr[i + 1] = tmp.g * k;
-  arr[i + 2] = tmp.b * k;
-}
-
 /** Shared per-actor-family uniforms for the rim light, soak tint and carried-ember glow. */
 export interface ActorUniforms {
   /** Rim strength 0..1 (0.15 + 0.85·n). */
@@ -209,45 +200,6 @@ export interface ActorUniforms {
   /** Ember glow: world-space position (xyz) and strength (w). */
   uEmber: { value: Vector4 };
   uEmberCol: { value: Color };
-}
-
-const ACTOR_FRAG_DECL = /* glsl */ `
-uniform float uRim;
-uniform float uLift;
-uniform float uSoak;
-uniform vec4 uEmber;
-uniform vec3 uEmberCol;
-`;
-const ACTOR_FRAG_BODY = /* glsl */ `
-#include <emissivemap_fragment>
-{
-  vec3 erV = normalize(vViewPosition);
-  float erFres = 1.0 - clamp(dot(normal, erV), 0.0, 1.0);
-  float erRim = pow(erFres, 2.5) * clamp(-normal.x * 0.8 + 0.4, 0.0, 1.0);
-  totalEmissiveRadiance += diffuseColor.rgb * uLift;
-  totalEmissiveRadiance += vec3(1.0, 0.43, 0.15) * erRim * uRim * 1.4;
-  totalEmissiveRadiance += vec3(0.27, 0.65, 0.71) * pow(erFres, 3.0) * 0.45 * uSoak;
-  float erD = length(-vViewPosition - (viewMatrix * vec4(uEmber.xyz, 1.0)).xyz);
-  float erE = 1.0 - clamp(erD / 0.6, 0.0, 1.0);
-  totalEmissiveRadiance += uEmberCol * 0.9 * erE * erE * uEmber.w;
-}
-`;
-
-/** Flat Lambert for actors: fog + fire-side rim + soak fresnel + carried-ember glow. */
-export function actorLambert(fog: FogUniforms, u: ActorUniforms, key: string): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
-  m.onBeforeCompile = (shader) => {
-    // Actors take a third of the depth/smoke fog so their silhouettes keep ≥ 3:1 (decision 6), and a quarter of the M4 veil.
-    applyDepthFog(shader, fog, 0.35, 0.25);
-    shader.uniforms.uRim = u.uRim;
-    shader.uniforms.uLift = u.uLift;
-    shader.uniforms.uSoak = u.uSoak;
-    shader.uniforms.uEmber = u.uEmber;
-    shader.uniforms.uEmberCol = u.uEmberCol;
-    shader.fragmentShader = ACTOR_FRAG_DECL + shader.fragmentShader.replace('#include <emissivemap_fragment>', ACTOR_FRAG_BODY).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - 0.28 * uSoak;');
-  };
-  m.customProgramCacheKey = () => `er-actor-${key}`;
-  return m;
 }
 
 /**

@@ -123,6 +123,7 @@ Your process for each asset:
 - **Keep specs current (owner rule, 2026-12-23):** later milestones are specified in detail so agents never have to guess, so those details must stay true.
   - **At kickoff,** the Architect checks the milestone's roadmap row and `docs/design/` specs against the decision log ([docs/design/decisions.md](docs/design/decisions.md)) and the latest playtest results, and lists every conflict for the owner to resolve before work starts. Agents never resolve a conflict by guessing.
   - **At the end of a milestone,** if a decision or playtest changed the plan, update the roadmap rows and design specs of every later milestone it affects, not just the current one, and record the change in the decision log.
+- **No dead code (owner rule, 2026-12-24):** delete unused code instead of keeping it with a warning, and export only what another file imports. `npm run knip` must pass (CI enforces it). Record each removal in the milestone's `decisions.md`, or in [docs/design/decisions.md](docs/design/decisions.md) outside a milestone.
 - **Determinism:** `src/sim` stays pure and seeded. GOLDEN in `world.test.ts` is re-pinned only in its own commit.
 - **Pushing (owner rule, 2026-12-22):** commit locally; **push to `origin` only when the owner says so.** Batch work, including CI fixes, into local commits until then.
 - **Commits:** stage specific paths, and add the `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.

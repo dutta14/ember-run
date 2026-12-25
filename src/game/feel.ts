@@ -67,7 +67,7 @@ export interface FeelWorld {
 }
 
 /** One frame of feel: the discrete cues plus continuous levels. Reused (no per-frame allocation). */
-export interface FeelFrame {
+interface FeelFrame {
   cues: FeelCue[];
   /** 0..1: 0 at FEEL.SPEED_MIN m/s, 1 at FEEL.SPEED_MAX or while dashing. */
   speed: number;
@@ -91,7 +91,7 @@ export function surfaceAt(world: FeelWorld, x: number): Surface {
   return 'grass';
 }
 
-export function speedLevel(fox: FoxState): number {
+function speedLevel(fox: FoxState): number {
   if (fox.dashT > 0) return 1;
   const v = Math.abs(fox.vx);
   return Math.max(0, Math.min(1, (v - FEEL.SPEED_MIN) / (FEEL.SPEED_MAX - FEEL.SPEED_MIN)));
@@ -283,7 +283,7 @@ export interface GapTerrain {
   isWater(col: number): boolean;
 }
 
-export interface Gap {
+interface Gap {
   /** First and one-past-last cleared column. */
   x0: number;
   x1: number;
@@ -299,7 +299,7 @@ export interface Gap {
  * check): a burning backburn column already stops the wildfire, which can't take it. M4.9 backing creep keeps a
  * backburn's upwind edge alight as it walks toward the wildfire, so the front often stalls against flames.
  */
-export type BackburnMode = 'burnt' | 'alight';
+type BackburnMode = 'burnt' | 'alight';
 
 /** Backburn ground or shrub in `col` that counts as a break under `mode`. */
 function isBackburnCell(fire: GapFire, col: number, l: number, mode: BackburnMode): boolean {
@@ -312,7 +312,7 @@ function isBackburnCell(fire: GapFire, col: number, l: number, mode: BackburnMod
  * A column ground fire can't cross: water, or ground and shrub layers spent and nothing burning (under `'alight'`,
  * burning backburn is allowed). Ground the wildfire itself burnt is not a gap (that's just the fire's wake).
  */
-export function isGapCol(fire: GapFire, terrain: GapTerrain, col: number, mode: BackburnMode = 'burnt'): boolean {
+function isGapCol(fire: GapFire, terrain: GapTerrain, col: number, mode: BackburnMode = 'burnt'): boolean {
   if (!fire.inGrid(col)) return false;
   if (terrain.isWater(col)) return true;
   if (mode === 'alight' ? isWildBurning(fire, col) : fire.isBurning(col)) return false;
@@ -328,7 +328,7 @@ function isBackburnt(fire: GapFire, col: number, mode: BackburnMode = 'burnt'): 
 }
 
 /** The gap run containing `col` (expanding both ways, at most `reach` columns each way), or null. */
-export function gapAround(fire: GapFire, terrain: GapTerrain, col: number, reach = 60, mode: BackburnMode = 'burnt'): Gap | null {
+function gapAround(fire: GapFire, terrain: GapTerrain, col: number, reach = 60, mode: BackburnMode = 'burnt'): Gap | null {
   if (!isGapCol(fire, terrain, col, mode)) return null;
   let x0 = col;
   while (x0 > col - reach && isGapCol(fire, terrain, x0 - 1, mode)) x0--;

@@ -1,9 +1,9 @@
 import { createUniqueId, type JSX } from 'solid-js';
 
 /** Shared with public/favicon.svg (flat fills there). Design spec §3.1. */
-export const EMBER_OUTER =
+const EMBER_OUTER =
   'M12 2.5c.6 2.9 2.6 4.6 4.3 6.5c1.6 1.8 2.7 3.8 2.7 6.2A7 7 0 0 1 12 22a7 7 0 0 1-7-6.8c0-2.2 1-4 2.5-5.3c.2 1.6.9 2.7 2 3.3c-.4-3.6.6-7.6 2.5-10.7Z';
-export const EMBER_CORE = 'M12 12.5c1.4 1.5 2.8 2.9 2.8 4.7A2.8 2.8 0 0 1 12 20a2.8 2.8 0 0 1-2.8-2.8c0-1.6 1.2-3.1 2.8-4.7Z';
+const EMBER_CORE = 'M12 12.5c1.4 1.5 2.8 2.9 2.8 4.7A2.8 2.8 0 0 1 12 20a2.8 2.8 0 0 1-2.8-2.8c0-1.6 1.2-3.1 2.8-4.7Z';
 
 /** The small ember mark above the wordmark. Decorative: the `<h1>` carries the name. */
 export function EmberLogo(props: { class?: string }): JSX.Element {

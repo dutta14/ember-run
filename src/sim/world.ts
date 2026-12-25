@@ -1,4 +1,4 @@
-import { EMBER, FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, REFUGE, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
+import { EMBER, FIRE, LEVEL_1_OBJECTIVES, MOVE, MOVE_M2, SIM, WORLD, type MoveTuning, type ObjectiveId } from '../config';
 import { wildFrontX } from './burnKind';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
 import { createEmbers, stepEmbers, type EmberState } from './embers';
@@ -28,7 +28,7 @@ import { stepTrample } from './trample';
 import type { GameEvent, Input, RefugeSnapshot, RunStats, Snapshot } from './types';
 import { createWeather, effectiveWind, stepWeather, windTrend, type WeatherState } from './weather';
 
-export interface WorldOptions {
+interface WorldOptions {
   seed: number;
   /** Objectives already completed in earlier runs (never re-announced). */
   completedObjectives?: readonly ObjectiveId[];
@@ -318,5 +318,3 @@ export class World {
     return r ? refugeCenter(r) : 0;
   }
 }
-
-export { REFUGE };

@@ -162,7 +162,7 @@ function patchNoise(x: number, seed: number): number {
 }
 
 /** M4.5 W fix3: depth-varying x offset (m) of the burnt/live boundary lookup, fbm along z. */
-export function edgeJitter(z: number): number {
+function edgeJitter(z: number): number {
   const n = 0.65 * patchNoise(z * 0.25, 977) + 0.35 * patchNoise(z * 0.6 + 3.7, 983);
   return ART.EDGE.jitter * (2 * n - 1);
 }

@@ -7,7 +7,7 @@ import { SOUNDS, type SoundId, type SoundParams } from './soundBank';
 import { dbToGain, gainToDb, NoiseBank, sliderGain, VoiceGraph } from './synth';
 
 /** Creates the real context; returns null when Web Audio is unavailable. Injected so tests can fake it. */
-export type AudioFactory = () => AudioContext | null;
+type AudioFactory = () => AudioContext | null;
 
 export interface AudioVolumes {
   master: number;
@@ -17,7 +17,7 @@ export interface AudioVolumes {
   music: number;
 }
 
-export type SliderKind = keyof AudioVolumes;
+type SliderKind = keyof AudioVolumes;
 
 export interface AudioCounters {
   /** Contexts ever created (must stay ≤ 1 per page). */

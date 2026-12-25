@@ -73,7 +73,7 @@ export function createFox(terrain: Terrain, x: number): FoxState {
 }
 
 /** Speed the fox auto-runs toward on the current slope (no push/brake). */
-export function slopeTargetSpeed(slope: number, tune: MoveTuning = MOVE): number {
+function slopeTargetSpeed(slope: number, tune: MoveTuning = MOVE): number {
   if (slope > 0) return FOX.RUN_SPEED * (1 - FOX.UPHILL_SLOW * Math.min(1, slope / FOX.MAX_SLOPE));
   return FOX.RUN_SPEED * (1 + tune.DOWNHILL_FAST * Math.min(1, -slope / FOX.MAX_SLOPE));
 }
@@ -86,7 +86,7 @@ export function wadingAt(terrain: Terrain, x: number, y: number): boolean {
 }
 
 /** Is the fox standing/wading in water (not leaping over it)? */
-export function foxInWater(fox: FoxState, terrain: Terrain): boolean {
+function foxInWater(fox: FoxState, terrain: Terrain): boolean {
   return wadingAt(terrain, fox.x, fox.y);
 }
 
@@ -114,7 +114,7 @@ export function landingImpact(vx: number, vy: number, s: number): number {
 }
 
 /** Nothing carried (A3). */
-export const UNLADEN: Readonly<FoxLoad> = Object.freeze({ speed: 1, jump: 1 });
+const UNLADEN: Readonly<FoxLoad> = Object.freeze({ speed: 1, jump: 1 });
 
 export function moveFox(
   fox: FoxState,

@@ -9,7 +9,7 @@ import { TouchControls } from './TouchControls';
 import { Announcer } from './Announcer';
 import { ErrorScreen, Rotate, ViewLostDialog, ViewStatus } from './Overlays';
 
-export interface AppProps {
+interface AppProps {
   state: AppState;
   actions: GameActions;
 }

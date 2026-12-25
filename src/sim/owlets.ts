@@ -16,7 +16,7 @@ export interface OwletState {
   nextAt: number | null;
 }
 
-export interface OwletContext {
+interface OwletContext {
   followers: FollowerState;
   terrain: Terrain;
   fire: FireGrid;

@@ -12,7 +12,7 @@ export interface Progress {
   hintsSeen: string[];
 }
 
-export function defaultProgress(): Progress {
+function defaultProgress(): Progress {
   return { v: 1, bestScore: 0, bestDistance: 0, objectives: {}, hintsSeen: [] };
 }
 
@@ -38,7 +38,7 @@ export function loadProgress(storage: SafeStorage): Progress {
   return out;
 }
 
-export function saveProgress(storage: SafeStorage, p: Progress): void {
+function saveProgress(storage: SafeStorage, p: Progress): void {
   storage.set(PROGRESS_KEY, JSON.stringify(p));
 }
 

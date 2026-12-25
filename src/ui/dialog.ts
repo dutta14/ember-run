@@ -3,7 +3,7 @@ import { onCleanup, onMount } from 'solid-js';
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** Tab / Shift+Tab cycle inside `panel`. */
-export function trapTab(panel: HTMLElement, e: KeyboardEvent): void {
+function trapTab(panel: HTMLElement, e: KeyboardEvent): void {
   if (e.key !== 'Tab') return;
   const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.closest('[hidden]'));
   if (items.length === 0) {
@@ -37,8 +37,4 @@ export function useDialogKeys(panel: () => HTMLElement | undefined, onKey?: (e: 
     window.addEventListener('keydown', handler, true);
     onCleanup(() => window.removeEventListener('keydown', handler, true));
   });
-}
-
-export function focusLater(el: () => HTMLElement | undefined | null): void {
-  queueMicrotask(() => el()?.focus());
 }

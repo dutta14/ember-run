@@ -59,7 +59,7 @@ export function createFollowers(): FollowerState {
   };
 }
 
-export function pushCrumb(f: FollowerState, x: number, y: number): void {
+function pushCrumb(f: FollowerState, x: number, y: number): void {
   f.crumbHead = (f.crumbHead + 1) % CRUMB_CAP;
   f.crumbX[f.crumbHead] = x;
   f.crumbY[f.crumbHead] = y;
@@ -71,17 +71,13 @@ function crumbIndex(f: FollowerState, stepsAgo: number): number {
   return (f.crumbHead - n + CRUMB_CAP) % CRUMB_CAP;
 }
 
-export function delayStepsForSlot(slot: number): number {
+function delayStepsForSlot(slot: number): number {
   return Math.round(((slot + 1) * FOLLOWER.DELAY_PER_SLOT) / SIM.DT);
 }
 
 function rabbitById(f: FollowerState, id: number): Rabbit | undefined {
   for (const r of f.rabbits) if (r.id === id) return r;
   return undefined;
-}
-
-export function followingCount(f: FollowerState): number {
-  return f.line.length;
 }
 
 /** Add an idle animal (spawn lists and the owlet scheduler). */
@@ -106,7 +102,7 @@ export function addAnimal(f: FollowerState, kind: Species, x: number, y: number,
 }
 
 /** Spawn idle animals for terrain spawn points within reach ahead of the fox. */
-export function spawnRabbits(f: FollowerState, terrain: Terrain, foxX: number, time: number): void {
+function spawnRabbits(f: FollowerState, terrain: Terrain, foxX: number, time: number): void {
   for (const kind of SPECIES_ORDER) {
     const rules: SpeciesRules = SPECIES[kind];
     const list = rules.spawns ? rules.spawns(terrain) : null;
@@ -160,11 +156,6 @@ function inDanger(r: Rabbit, fire: FireGrid, wind: number): boolean {
     fire.intensityAt(r.x) > SPECIES[r.kind].scareIntensity ||
     fire.exposureAt(r.x, FOLLOWER.SCARE_RADIUS, wind) > FOLLOWER.SCARE_EXPOSURE
   );
-}
-
-export interface ShelterArrival {
-  refugeId: number;
-  rabbit: Rabbit;
 }
 
 /**

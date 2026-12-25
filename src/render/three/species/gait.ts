@@ -18,7 +18,7 @@ export interface Cadence {
 }
 
 /** Smooth minimum of a and b with a knee of width k (exactly min(a, b) far from the knee). */
-export function smoothMin(a: number, b: number, k: number): number {
+function smoothMin(a: number, b: number, k: number): number {
   const d = a - b;
   return (a + b - Math.sqrt(d * d + k * k)) / 2;
 }
@@ -40,7 +40,7 @@ export function foxDuty(v: number): number {
 }
 
 /** 0 trot … 1 full gallop (the suspension phase blends in over ART.MOTION.fox.gallopV). */
-export function gallopK(v: number): number {
+function gallopK(v: number): number {
   const [a, b] = M.fox.gallopV;
   return smooth(a, b, Math.abs(v));
 }
@@ -50,7 +50,7 @@ export function gallopK(v: number): number {
  * Trot: low at the hind push (u ≈ 0.05). Gallop: highest in the gathered suspension (u ≈ 0.875, every paw
  * airborne), low in each mid-stance, so the body visibly flies between the fore lift-off and the hind strike.
  */
-export function gaitBob(u: number, g: number, trotAmp: number): number {
+function gaitBob(u: number, g: number, trotAmp: number): number {
   const F = M.fox;
   const trot = trotAmp * (1 - Math.cos(2 * Math.PI * (u - F.trotLowU)));
   const w = 2 * Math.PI * (u - F.suspensionU);
@@ -59,7 +59,7 @@ export function gaitBob(u: number, g: number, trotAmp: number): number {
 }
 
 /** Highest value `gaitBob` reaches for blend `g` (sizes the crouch). */
-export const gaitBobMax = (g: number, trotAmp: number): number => 2 * trotAmp * (1 - g) + M.fox.suspension * g;
+const gaitBobMax = (g: number, trotAmp: number): number => 2 * trotAmp * (1 - g) + M.fox.suspension * g;
 
 /**
  * How far the body must sink (local units) so a leg of maximum length `dMax` whose paw sits `x0` ahead of the hip at
@@ -165,7 +165,7 @@ export interface GaitFrame {
 }
 
 /** How far the body sinks (capped at MOTION.fox.crouchMax) so every stance paw of `legs` reaches the ground. */
-export function gaitCrouch(legs: readonly GaitLeg[], travel: number, bobMax: number): number {
+function gaitCrouch(legs: readonly GaitLeg[], travel: number, bobMax: number): number {
   let c = 0;
   for (const g of legs) c = Math.max(c, crouchFor(travel, g.x0, g.reach, g.l1 + g.l2, bobMax));
   return Math.min(M.fox.crouchMax, c);
@@ -273,7 +273,7 @@ export function airKey(k: Key3, j: number): number {
 }
 
 /** Jump phase target from vertical speed: rising fast → 0, apex → 0.5, falling fast → 1. */
-export function jumpPhase(vy: number): number {
+function jumpPhase(vy: number): number {
   return Math.max(0, Math.min(1, 0.5 - (0.5 * vy) / M.air.vRef));
 }
 

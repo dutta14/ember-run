@@ -51,7 +51,7 @@ interface LiveToast extends ToastItem {
   count: number;
 }
 
-export interface FeedbackSink {
+interface FeedbackSink {
   toasts(list: ToastItem[]): void;
   announce(text: string): void;
 }

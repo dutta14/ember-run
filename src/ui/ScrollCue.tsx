@@ -2,7 +2,7 @@ import { onCleanup, onMount, type JSX } from 'solid-js';
 import { Icon } from './icons';
 
 /** The cue hides once the panel is scrolled within this many px of its bottom (M96-11). */
-export const SCROLL_CUE_END_PX = 8;
+const SCROLL_CUE_END_PX = 8;
 
 /** True while more than `SCROLL_CUE_END_PX` of content sits below the visible part of a scroll box. */
 export function hasMoreBelow(scrollHeight: number, clientHeight: number, scrollTop: number): boolean {

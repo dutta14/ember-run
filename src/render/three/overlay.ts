@@ -19,7 +19,7 @@ const glyphPath = (name: IconName): string => ICONS[name].paths.join(' ');
 const ARC_R = 17.5;
 
 /** Shelter countdown 1 → 0: time left until the kind's safety valve resolves it (render-facing read only). */
-export function shelterLeft(r: Refuge): number {
+function shelterLeft(r: Refuge): number {
   const valve = rulesOf(r.def).valveS;
   return valve > 0 ? Math.max(0, Math.min(1, 1 - r.shelterT / valve)) : 0;
 }
@@ -38,7 +38,7 @@ interface Marker {
   hot: boolean;
 }
 
-export interface MarkerInput {
+interface MarkerInput {
   refuge: Refuge;
   /** Screen position (CSS px) of the anchor, or null when behind the camera. */
   x: number;

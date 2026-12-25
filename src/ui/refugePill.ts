@@ -2,7 +2,7 @@ import type { TextKey } from '../copy';
 import type { RefugeKind } from '../sim/types';
 import type { IconName } from './icons';
 
-export interface RefugePill {
+interface RefugePill {
   readonly kind: RefugeKind;
   readonly icon: IconName;
   readonly label: TextKey;

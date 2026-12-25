@@ -11,7 +11,7 @@ import { EmberLogo } from './EmberLogo';
 import { Flyout } from './Flyout';
 import { ScrollCue } from './ScrollCue';
 
-export interface TitleScreenProps {
+interface TitleScreenProps {
   state: AppState;
   actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
 }
@@ -19,7 +19,7 @@ export interface TitleScreenProps {
 type FlyoutId = 'howto' | 'goals';
 
 /** Flyouts become a bottom sheet below this width or height (design spec §4.2, decision 6). */
-export const SHEET_QUERY = '(max-width: 479px), (max-height: 479px)';
+const SHEET_QUERY = '(max-width: 479px), (max-height: 479px)';
 
 function useMedia(query: string): () => boolean {
   const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;

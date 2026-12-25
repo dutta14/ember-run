@@ -10,7 +10,7 @@ import type { ActorLook, LookSpec, LookUniforms } from './types';
  */
 
 /** Clip-space units per CSS px (2 / CSS size), shared by every contour; the renderer sets it on resize. */
-export const LOOK_VIEW = { uPxToClip: { value: new Vector2(2 / 1280, 2 / 720) } };
+const LOOK_VIEW = { uPxToClip: { value: new Vector2(2 / 1280, 2 / 720) } };
 export function setLookViewport(cssW: number, cssH: number): void {
   LOOK_VIEW.uPxToClip.value.set(2 / Math.max(1, cssW), 2 / Math.max(1, cssH));
 }

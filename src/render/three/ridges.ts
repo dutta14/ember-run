@@ -5,7 +5,7 @@ import { LUMA_GLSL } from './colorMath';
 import { COVERAGE_GLSL, NOISE_GLSL } from './materials';
 import { calmAerial, hazeW } from './skyAnchor';
 
-export type RidgeDef = (typeof ART.RIDGES)[number];
+type RidgeDef = (typeof ART.RIDGES)[number];
 
 /**
  * The camera here is a 30° side-on view, so the spec's "height above trend" (§C.1, written
@@ -46,7 +46,7 @@ function fbm(x: number, seed: number, oct: number, gain: number, lac: number): n
  * Crest height (m above the layer trend, unscaled) of a ridge at world x: §C.1 noise kinds.
  * Pure and deterministic for (def, x, seed); in [hMin, hMax].
  */
-export function ridgeHeight(def: RidgeDef, x: number, seed: number): number {
+function ridgeHeight(def: RidgeDef, x: number, seed: number): number {
   const u = x / def.lambda;
   const s = seed * 7 + Math.round(def.z);
   let k: number;

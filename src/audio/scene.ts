@@ -82,7 +82,7 @@ export function fireNearness(gap: number, exposure: number): number {
 }
 
 /** Screen x (0..1) of a world x given the fox at FOX_SX and a ~VIEW_M visible width. */
-export function screenX(x: number, foxX: number): number {
+function screenX(x: number, foxX: number): number {
   return SCENE.FOX_SX + (x - foxX) / SCENE.VIEW_M;
 }
 
@@ -164,7 +164,7 @@ export class Footsteps {
 }
 
 /** S2: per-species follower footfall voice (null = silent, e.g. owlets fly). `hz` scales the gait rate. */
-export const FOLLOWER_STEP = {
+const FOLLOWER_STEP = {
   rabbit: { id: 'stepThump', hz: 1.6, db: -2 },
   deer: { id: 'stepHoof', hz: 0.8, db: 0 },
   owlet: null,

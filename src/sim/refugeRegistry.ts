@@ -7,7 +7,7 @@ import type { RefugeDef, Terrain } from './terrain';
  * Iteration is in x0 order, so "leftmost sheltering" and "next ahead" scans stay simple.
  */
 /** A9: ids at and above this are runtime refuges (any kind), after every terrain id. */
-export const RUNTIME_ID_BASE = 100000;
+const RUNTIME_ID_BASE = 100000;
 
 export class RefugeRegistry implements Iterable<Refuge> {
   private readonly byId = new Map<number, Refuge>();
