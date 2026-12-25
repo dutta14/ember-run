@@ -29,7 +29,7 @@ const TWO_D = { query: 'renderer=2d' };
 const PICKED_TOASTS = ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'];
 const DROPPED_TOASTS = ['Backburn lit', 'Burn line started'];
 const NO_EMBER_TOAST = 'No ember yet. Run through one to carry it.';
-/** EMBER.REPICK_LOCK, EMBER.NO_EMBER_TOAST_EVERY and SIM.DT (src/config.ts). */
+/** EMBER.REPICK_LOCK, EMBER.NO_EMBER_TOAST_EVERY and SIM.DT (src/config/fox.ts, engine.ts). */
 const REPICK_LOCK_S = 1.5;
 const NO_EMBER_TOAST_EVERY_S = 2;
 const DT = 1 / 60;

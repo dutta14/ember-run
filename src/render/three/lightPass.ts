@@ -1,5 +1,5 @@
 import { Color, type WebGLRenderer } from 'three';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { LAYER } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
 import { CELL_BURNT } from '../../sim/fire';
@@ -100,7 +100,7 @@ export class LightPass {
     const gT = gradeBlend(n);
     this.gradeG = rf ? this.gradeG + Math.max(-0.5 * dt, Math.min(0.5 * dt, gT - this.gradeG)) : gT;
     if (f.title) this.gradeG = gT;
-    const V = ART.VIGNETTE;
+    const V = SKY_ART.VIGNETTE;
     const vigHex = lerp3(V.calm, V.calm, V.fire, Math.min(1, n));
     const vA = vignetteAlpha(n);
     post.setGrade(this.gradeG, vigHex, vA);

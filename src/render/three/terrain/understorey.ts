@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ART } from '../../../config';
+import { GROUND_ART } from '../../../config/art/ground';
 import { LAYER } from '../../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../../sim/fire';
 import { h01, type Frame } from '../frame';
@@ -21,20 +21,20 @@ import { emissiveLambert, lambert, type FogUniforms } from '../materials';
 import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_FLAT, TRAMPLE_TILT, TRAMPLE_TINT, trampleK } from './shared';
 
 // M96-1: low dark stubble (L* 16, ~9 L* under the ash), not black spikes.
-const C_STUBBLE = new Color(ART.ASH.stubble);
+const C_STUBBLE = new Color(GROUND_ART.ASH.stubble);
 
 // ── M4.5 W6 grass and understorey geometry ──
 /** Per-channel base/tip ratio (linear), so the vertex colour × the per-tuft tip colour gives the base colour. */
 function grassBaseRatio(): Color {
-  const b = new Color(ART.GRASS.base);
-  const t = new Color(ART.GRASS.tip);
+  const b = new Color(GROUND_ART.GRASS.base);
+  const t = new Color(GROUND_ART.GRASS.tip);
   return new Color(b.r / t.r, b.g / t.g, b.b / t.b);
 }
 
-/** One tuft: `ART.GRASS.blades[1]` tapered, outward-leaning blades (2 tris each), 0.15–0.45 m, base at y 0. */
+/** One tuft: `GROUND_ART.GRASS.blades[1]` tapered, outward-leaning blades (2 tris each), 0.15–0.45 m, base at y 0. */
 function buildTuftGeometry(): BufferGeometry {
-  const n = ART.GRASS.blades[1];
-  const [h0, h1] = ART.GRASS.h;
+  const n = GROUND_ART.GRASS.blades[1];
+  const [h0, h1] = GROUND_ART.GRASS.h;
   const pos = new Float32Array(n * 6 * 3);
   const col = new Float32Array(n * 6 * 3);
   const base = grassBaseRatio();
@@ -181,7 +181,7 @@ export class Understorey {
         k = 0.55 + 0.45 * left;
         col.copy(C_CHAR).lerp(this.tmp.setHex(0x3a2418), left);
         // M96-5: a charcoal mass with a low ember glow under the flame cards, not a salmon blob.
-        const e = ART.PROP_FIRE.shrubEm[0] + ART.PROP_FIRE.shrubEm[1] * I;
+        const e = GROUND_ART.PROP_FIRE.shrubEm[0] + GROUND_ART.PROP_FIRE.shrubEm[1] * I;
         er = C_EMBER.r * e;
         eg = C_EMBER.g * e;
         eb = C_EMBER.b * e;
@@ -218,7 +218,7 @@ export class Understorey {
     const fire = f.title ? null : f.world.fire;
     const rows = Math.min(Understorey.TUFT_Z.length, f.caps.tufts);
     const cap = this.tufts.instanceMatrix.count;
-    const sway = f.flags.reducedMotion ? ART.GRASS.rmSway : 1;
+    const sway = f.flags.reducedMotion ? GROUND_ART.GRASS.rmSway : 1;
     // M4 A10: tufts lean downwind ahead of and through a gust (shared/weather).
     const lean0 = sway * Math.sign(f.wind || 1) * f.weather.grassLean;
     let n = 0;
@@ -233,7 +233,7 @@ export class Understorey {
       const burnt = gs === CELL_BURNT;
       // M3.7 B: denser, more varied grass (a second tuft per row on tiers with litter detail).
       // M4.5 W8: charcoal stubble at 3× the old density, with height variation.
-      const per = burnt ? (f.art.litter >= 1 ? ART.ASH.stubblePer : 2) : f.art.litter >= 1 ? 2 : 1;
+      const per = burnt ? (f.art.litter >= 1 ? GROUND_ART.ASH.stubblePer : 2) : f.art.litter >= 1 ? 2 : 1;
       for (let q = 0; q < rows * per && n < cap; q++) {
         const r = q % rows;
         const j = Math.floor(q / rows) * 1000;
@@ -249,15 +249,15 @@ export class Understorey {
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (burnt ? ART.ASH.stubbleH[0] + ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
+        this.s.set(sc, sc * (burnt ? GROUND_ART.ASH.stubbleH[0] + GROUND_ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
         if (burnt) col.copy(C_STUBBLE).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
         else {
-          // W6: the instance colour is the blade tip (calm ART.GRASS.tip), the vertex ramp darkens the base.
+          // W6: the instance colour is the blade tip (calm GROUND_ART.GRASS.tip), the vertex ramp darkens the base.
           col
             .copy(f.colors.grass)
-            .lerp(this.tmp.setHex(ART.GRASS.tip), 0.7 * (1 - f.n))
+            .lerp(this.tmp.setHex(GROUND_ART.GRASS.tip), 0.7 * (1 - f.n))
             .offsetHSL((hs - 0.5) * 0.03, 0, (h01(c, 600 + r + j) - 0.5) * 0.1);
           // Calm meadow: some tufts are dry gold, some fresh green (fades with the fire mood).
           const dk = h01(c, 700 + r + j);

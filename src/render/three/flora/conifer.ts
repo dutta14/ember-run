@@ -1,4 +1,4 @@
-import { ART } from '../../../config';
+import { TREE_ART } from '../../../config/art/trees';
 import { add, at, Builder, CARD_CROWN, CARD_NEEDLE, mix3, norm, spineCard, stub, trunk, tube, TRUNK_W, type CardNormal, type Lod, type Rng, type TubePt, type V3 } from './builder';
 
 /**
@@ -8,7 +8,7 @@ import { add, at, Builder, CARD_CROWN, CARD_NEEDLE, mix3, norm, spineCard, stub,
  * is crown tiers only. Behind the sprays, camera-facing crown tiers (card kind 3, M4.95 art review 2) build the
  * dark conical layered mass up to the tip. Every LOD ends in a needled leader tuft (no smooth leader cone).
  */
-const TC = ART.TREE_CARDS;
+const TC = TREE_ART.TREE_CARDS;
 const CF = TC.conifer;
 const ASPECT = TC.needle.aspect;
 const DEG = Math.PI / 180;

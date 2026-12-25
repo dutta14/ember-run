@@ -9,7 +9,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { FIRE_FX } from '../../config/view';
 import { FLAME2_RAMP_GLSL, FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
 import { NOISE_GLSL, type FogUniforms } from './materials';
@@ -44,7 +44,7 @@ const CARD_SEED_RANGE = 50;
 export const encodeCardSeed = (seed: number, mode: FlameCardMode): number => seed + CARD_MODE_STRIDE * mode;
 const glf = (v: number): string => v.toFixed(1);
 const SB = FIRE_FX.SHEET_BASE;
-const CT = ART.CROWN_TONGUE;
+const CT = FIRE_ART.CROWN_TONGUE;
 
 const VERT = /* glsl */ `
 attribute vec3 iPos;
@@ -156,8 +156,8 @@ void main() {
   if (sheet + crownT > 0.5) {
     // F1/F2: a noise-eroded body whose top breaks into several merged tongues; two fbm octaves
     // scroll up at the FLAME2 rise speed so the fire licks upward instead of pulsing in place.
-    float rise = ${ART.FLAME2.rise.toFixed(2)};
-    float wl = crownT * pow(uv.y, 1.5) * ${ART.FLAME2.lean.toFixed(2)} * clamp(uWind * 0.25, -1.0, 1.0);
+    float rise = ${FIRE_ART.FLAME2.rise.toFixed(2)};
+    float wl = crownT * pow(uv.y, 1.5) * ${FIRE_ART.FLAME2.lean.toFixed(2)} * clamp(uWind * 0.25, -1.0, 1.0);
     float xs = uv.x - wl;
     float f2 = 0.65 * flameNoise(q2 * vec2(1.6, 0.9) + vec2(seed * 1.7, -t * rise)) + 0.35 * erNoise(q2 * vec2(3.4, 2.0) + vec2(seed, -t * rise * 1.6));
     float tops = mix(0.22, 0.45, crownT) + mix(0.78, 0.55, crownT) * smoothstep(0.15, 0.9, erNoise(vec2(q.x * mix(2.4, 1.3, crownT) + seed * 3.0, t * 0.35)));

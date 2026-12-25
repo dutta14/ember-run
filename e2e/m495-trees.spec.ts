@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ART } from '../src/config';
+import { SKY_ART } from '../src/config/art/sky';
 import { buildTree, SPECIES, type Lod } from '../src/render/three/treeKit';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun } from './helpers';
 
@@ -101,7 +101,7 @@ test.describe('M4.95 trees up close', () => {
     expect(f.tier).toBe('low');
     const drawn = expectTreeGeometry(f);
     expect(drawn.filter((m) => m.name.endsWith('-0')).map((m) => m.name), 'no LOD0 on Low').toEqual([]);
-    expect(drawn.some((m) => m.name.endsWith(`-${ART.TIER.low.lod[0]}`)), 'the gameplay row LOD is drawn').toBe(true);
+    expect(drawn.some((m) => m.name.endsWith(`-${SKY_ART.TIER.low.lod[0]}`)), 'the gameplay row LOD is drawn').toBe(true);
     for (const m of f.meshes) expect(m.a2c, `${m.name} alpha-to-coverage`).toBe(false);
     expect(f.u.a2c).toBe(false);
     expect(f.u.flutter, 'no flutter on Low').toBe(false);
@@ -152,9 +152,9 @@ test.describe('M4.95 trees up close', () => {
     });
     await nextFrames(page, 2);
     const { u } = await forest(page);
-    expect(u.flutter).toBe(!!ART.TIER.high.flutter);
-    expect(u.gust).toBe(!!ART.TIER.high.gusts);
-    expect(u.swayZ).toBe(!!ART.TIER.high.swayZ);
+    expect(u.flutter).toBe(!!SKY_ART.TIER.high.flutter);
+    expect(u.gust).toBe(!!SKY_ART.TIER.high.gusts);
+    expect(u.swayZ).toBe(!!SKY_ART.TIER.high.swayZ);
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });

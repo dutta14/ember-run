@@ -1,6 +1,6 @@
 import { ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ART } from '../../config';
+import { TREE_ART } from '../../config/art/trees';
 import { createFogUniforms } from './materials';
 import { ASPEN_SURVIVOR, buildTree, buildTreeUncached, GAP_WHORL, pickSpecies, SPECIES, TRI_BUDGET, type Lod, type TreeGeometryData } from './treeKit';
 import { createTreeShared, treeDepthMaterial, treeMaterial } from './treeMaterial';
@@ -225,7 +225,7 @@ describe('treeKit', () => {
             const bot = Math.min(...c.ys);
             const top = Math.max(...c.ys);
             const wAt = (y: number): number => Math.max(...c.xs.filter((_, k) => c.ys[k] === y).map(Math.abs));
-            expect(c.id).toBe(ART.TREE_CARDS.conifer.crown.id);
+            expect(c.id).toBe(TREE_ART.TREE_CARDS.conifer.crown.id);
             return { bot, top, wBot: wAt(bot), wTop: wAt(top) };
           });
           for (const t of spans) expect(t.wBot, `${s} LOD${lod}`).toBeGreaterThan(t.wTop * 3);
@@ -330,7 +330,7 @@ describe('treeKit', () => {
         expect(dsh.fragmentShader).toContain('discard');
         expect(dm.customProgramCacheKey()).toBe(`er-tree-depth-m495-${s}`);
       }
-      expect(ART.TREE_CARDS.backlight.k.low).toBe(0);
+      expect(TREE_ART.TREE_CARDS.backlight.k.low).toBe(0);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
-import { ART } from '../../../config';
+import { GROUND_ART } from '../../../config/art/ground';
 import type { RefugeDefOf, RockBoulder } from '../../../sim/terrain';
 import { h01 } from '../frame';
 
@@ -14,7 +14,7 @@ const C_LIP = new Color(0x5a5750);
 const C_SHOULDER = new Color(0x6a6760);
 const C_SIDE = new Color(0x4a4843);
 const C_FOOT = new Color(0x34322e);
-const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(ART.PROPS.colors.moss)] as const;
+const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(GROUND_ART.PROPS.colors.moss)] as const;
 const C_TUFT = [new Color(0x7a8a3a), new Color(0xa09050)] as const;
 /** Where the rock meets the ground: damp dark soil and a moss band (the skirt), and a crack colour for joints. */
 const C_SOIL = new Color(0x2e2a22);

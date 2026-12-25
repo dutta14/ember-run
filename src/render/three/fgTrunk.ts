@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, ConeGeometry, CylinderGeometry, type Camera, MeshLambertMaterial, Vector3 } from 'three';
-import { ART } from '../../config';
+import { TREE_ART } from '../../config/art/trees';
 import { mergeOwned } from './geometry';
 import { applyDepthFog, NOISE_GLSL, type FogUniforms } from './materials';
 
@@ -36,7 +36,7 @@ export function fgTrunkScreenScale(cx: number, hw: number, foxX: number): number
   return Math.min(band, fox);
 }
 
-const FT = ART.FG_TRUNK;
+const FT = TREE_ART.FG_TRUNK;
 /** M96-9: opacity by width scale, 0 at the cull scale → 1 at FG_TRUNK.fadeTo, so a thinning trunk is invisible before it is thin. */
 export function fgTrunkOpacity(scale: number): number {
   return smooth01(FT.cullScale, FT.fadeTo, scale);
@@ -109,7 +109,7 @@ export interface FgUniforms {
 }
 
 export function createFgUniforms(): FgUniforms {
-  return { uFgRim: { value: new Color(0, 0, 0) }, uFgHaze: { value: ART.FG.haze } };
+  return { uFgRim: { value: new Color(0, 0, 0) }, uFgHaze: { value: TREE_ART.FG.haze } };
 }
 
 const vec3 = (hex: number): string => {
@@ -142,8 +142,8 @@ const FRAG_BARK = /* glsl */ `
   vec2 bp = vec2(ang * 2.2, vFgP.y * 0.55);
   float plate = erNoise(bp + vec2(0.0, floor(vFgP.y / 2.5) * 3.7));
   float groove = smoothstep(0.32, 0.12, abs(erNoise(vec2(ang * 4.0, vFgP.y * 0.18)) - 0.5));
-  vec3 bark = mix(${vec3(ART.FG.plate)}, ${vec3(ART.FG.litPlate)}, smoothstep(0.35, 0.8, plate));
-  bark = mix(bark, ${vec3(ART.FG.groove)}, groove * 0.85);
+  vec3 bark = mix(${vec3(TREE_ART.FG.plate)}, ${vec3(TREE_ART.FG.litPlate)}, smoothstep(0.35, 0.8, plate));
+  bark = mix(bark, ${vec3(TREE_ART.FG.groove)}, groove * 0.85);
   bark *= 0.7 + 0.3 * smoothstep(0.0, 2.0, vFgP.y);
   diffuseColor.rgb = bark;
 }

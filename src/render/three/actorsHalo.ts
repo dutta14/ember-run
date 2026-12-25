@@ -1,5 +1,5 @@
 import type { MeshBasicMaterial } from 'three';
-import { ART } from '../../config';
+import { ACTOR_ART } from '../../config/art/actors';
 import { smokeHaloAlpha } from '../shared/weather';
 import { haloAlpha } from '../shared/view3d';
 import { haloMaterial } from './materials';
@@ -10,22 +10,22 @@ import { haloMaterial } from './materials';
  * (search "LegacyHalo") removes it completely. Constructed only while `?halo=1` is on.
  */
 export class LegacyHalo {
-  private readonly foxW: { value: number } = { value: ART.OUTLINE.fox[0] };
-  private readonly animalW: { value: number } = { value: ART.OUTLINE.rabbit[0] };
-  readonly fox: MeshBasicMaterial = haloMaterial(this.foxW, 'fox', ART.HALO.color);
-  readonly animal: MeshBasicMaterial = haloMaterial(this.animalW, 'rabbit', ART.HALO.color);
+  private readonly foxW: { value: number } = { value: ACTOR_ART.OUTLINE.fox[0] };
+  private readonly animalW: { value: number } = { value: ACTOR_ART.OUTLINE.rabbit[0] };
+  readonly fox: MeshBasicMaterial = haloMaterial(this.foxW, 'fox', ACTOR_ART.HALO.color);
+  readonly animal: MeshBasicMaterial = haloMaterial(this.animalW, 'rabbit', ACTOR_ART.HALO.color);
 
   /** On in fire (nearness `n`) and in thick smoke. */
   setFox(n: number, smoke: number): void {
     const a = Math.max(haloAlpha(n), smokeHaloAlpha(smoke));
-    this.foxW.value = ART.OUTLINE.fox[1] + ART.HALO.fox * a;
+    this.foxW.value = ACTOR_ART.OUTLINE.fox[1] + ACTOR_ART.HALO.fox * a;
     this.fox.opacity = a;
     this.fox.visible = a > 0.002;
   }
 
   setAnimals(n: number, smoke: number): void {
     const a = Math.max(haloAlpha(n), smokeHaloAlpha(smoke));
-    this.animalW.value = ART.OUTLINE.rabbit[1] + ART.HALO.rabbit * a;
+    this.animalW.value = ACTOR_ART.OUTLINE.rabbit[1] + ACTOR_ART.HALO.rabbit * a;
     this.animal.opacity = a;
     this.animal.visible = a > 0.002;
   }

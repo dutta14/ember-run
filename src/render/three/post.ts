@@ -4,7 +4,7 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { FIRE_FX } from '../../config/view';
 import type { TierCaps } from './frame';
 import { LUMA_GLSL, luminance, smoothstep } from './colorMath';
@@ -16,7 +16,7 @@ import { GradePass } from './grade';
  * trees, ridges and smoke stay dark and cut the shafts). One draw; composited in the grade pass.
  */
 /** M4.5 T-fix: assumed horizon (uv y) when none is known, and the mask's feather above horizon + below. */
-const RA = ART.RAY_AIR;
+const RA = SKY_ART.RAY_AIR;
 const RAY_HORIZON_FALLBACK = RA.horizonFallback;
 const RAY_FEATHER = RA.feather;
 const RAY_SRC_DROP = RA.srcDrop;
@@ -76,7 +76,7 @@ void main() {
  * feathered to 1 over RAY_FEATHER above it (or above `srcY` − RAY_SRC_DROP if higher). An unknown
  * horizon (< 0) uses RAY_HORIZON_FALLBACK.
  */
-export function rayVertMask(v: number, horizon: number, below: number = ART.RAYS.below, srcY = 0): number {
+export function rayVertMask(v: number, horizon: number, below: number = SKY_ART.RAYS.below, srcY = 0): number {
   const h = horizon < 0 ? RAY_HORIZON_FALLBACK : horizon;
   const f = Math.max(h + below, srcY - RAY_SRC_DROP);
   return smoothstep(f, f + RAY_FEATHER, v);
@@ -92,7 +92,7 @@ export function rayAirMask(r: number, g: number, b: number): number {
 }
 
 /** #8 ray mask: a shaft of strength `ray` at screen height `v` (uv, 0 bottom … 1 top). Zero on the ground. */
-export function rayGroundMask(ray: number, v: number, horizon: number, below: number = ART.RAYS.below): number {
+export function rayGroundMask(ray: number, v: number, horizon: number, below: number = SKY_ART.RAYS.below): number {
   return ray * rayVertMask(v, horizon, below);
 }
 
@@ -103,7 +103,7 @@ class RaysPass extends Pass {
   /** #8: screen horizon (uv y); −1 = none known (RAY_HORIZON_FALLBACK). */
   horizon = -1;
   private readonly mat = new ShaderMaterial({
-    uniforms: { tDiffuse: { value: null }, uSrc: { value: this.src }, uWeight: { value: 0 }, uHorizon: { value: -1 }, uBelow: { value: ART.RAYS.below } },
+    uniforms: { tDiffuse: { value: null }, uSrc: { value: this.src }, uWeight: { value: 0 }, uHorizon: { value: -1 }, uBelow: { value: SKY_ART.RAYS.below } },
     vertexShader: /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }

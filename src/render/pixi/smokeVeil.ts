@@ -1,5 +1,5 @@
 import { Graphics } from 'pixi.js';
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { smoothstep } from '../shared/palette';
 import type { Camera } from './camera';
 
@@ -21,7 +21,7 @@ export class SmokeVeil {
     if (k < 0.005) return;
     const near = 70 + (14 - 70) * smoke;
     const far = near + RAMP_M;
-    const color = ART.SMOKE.top[1];
+    const color = FIRE_ART.SMOKE.top[1];
     for (let i = 0; i < BANDS; i++) {
       const x0 = cam.sx(foxX + near + ((far - near) * i) / BANDS);
       const x1 = Math.min(cam.w, cam.sx(foxX + near + ((far - near) * (i + 1)) / BANDS));

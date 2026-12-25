@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, OctahedronGeometry } from 'three';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { airKey } from './gait';
 import { FIXED } from '../../shared/palette';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
@@ -49,7 +49,7 @@ const FORE_Y = 0.56;
 const SWING = 0.42;
 /** M4.9: ground a hoof covers per leg cycle at stride 1 (it sweeps 2·FORE_Y·sin SWING back in each half-cycle stance). */
 const DEER_STRIDE = 4 * FORE_Y * Math.sin(SWING);
-const AIR = ART.MOTION.air.deer.legs;
+const AIR = ACTOR_ART.MOTION.air.deer.legs;
 const HIND_Y = 0.535;
 /** Resting gaskin slope (backward) and the cannon's matching forward angle: the hock points back. */
 const HOCK = 25 * DEG;
@@ -225,14 +225,14 @@ export const deer: ActorBuilder = {
   body: deerBody,
   limbs: () => [legs(), neck()],
   scale: 1 / 1.5,
-  cadence: ART.MOTION.cadence.deer,
+  cadence: ACTOR_ART.MOTION.cadence.deer,
   strideM: DEER_STRIDE,
-  air: ART.MOTION.air.deer,
+  air: ACTOR_ART.MOTION.air.deer,
   hop: 0.025,
   squash: false,
   lanes: [-0.55, -0.75],
   top: NECK_BASE[1] + HEAD[1] + 0.14,
   foldDrop: 0.36,
   // M4.5 A2 fix: own look row (large contour, flank coat) instead of the default.
-  look: { contour: 'large', coat: 0xc9a27a, length: 0.9, lift: ART.LOOK.liftBy.deer, senseW: 0.6 },
+  look: { contour: 'large', coat: 0xc9a27a, length: 0.9, lift: ACTOR_ART.LOOK.liftBy.deer, senseW: 0.6 },
 };

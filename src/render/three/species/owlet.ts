@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, OctahedronGeometry, SphereGeometry, type BufferGeometry } from 'three';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';
@@ -11,8 +11,8 @@ import type { ActorBuilder, Limb } from './types';
  * catchlights, a small hooked beak whose lower half opens on a call, two soft ear tufts, folded wing
  * stubs and grey taloned feet. The head is its own limb so it can hold level and look around.
  */
-const OL = ART.OWLET_LOOK;
-const OW = ART.OWL_WING;
+const OL = ACTOR_ART.OWLET_LOOK;
+const OW = ACTOR_ART.OWL_WING;
 const C = {
   // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
   belly: lin(0x9a8a76),
@@ -124,15 +124,15 @@ const owletBase: ActorBuilder = {
   limbs: () => [headLimb(HEAD_S, 11, NECK)],
   // M96-10: rendered ×1.3 so the face reads at gameplay zoom (render only; the sim is untouched).
   scale: OL.scale / 1.5,
-  cadence: ART.MOTION.cadence.owlet,
-  air: ART.MOTION.air.owlet,
+  cadence: ACTOR_ART.MOTION.cadence.owlet,
+  air: ACTOR_ART.MOTION.air.owlet,
   hop: 0.02,
   squash: true,
   lanes: [0.3],
   top: 0.32,
   foldDrop: 0,
   // M4.5 A2 fix: own look row (small contour on the grey-brown down) instead of the default.
-  look: { contour: 'small', coat: 0x7a6a58, length: 0.22, lift: ART.LOOK.liftBy.owlet, senseW: 0.5 },
+  look: { contour: 'small', coat: 0x7a6a58, length: 0.22, lift: ACTOR_ART.LOOK.liftBy.owlet, senseW: 0.5 },
 };
 
 // ───────────────────────────── parent owl (P1–P3) ─────────────────────────────
@@ -212,7 +212,7 @@ export const parentOwl: ActorBuilder = {
   // M96-10: its absolute size is unchanged by the owlet's ×1.3 render scale.
   scale: (1 / 1.5) * 2.2,
   // Its own look (no rim lift: the swoop is airborne, the lower-leg rim has no ground to lift from).
-  look: { contour: 'large', coat: ART.LOOK.parentCoat, length: 1 },
+  look: { contour: 'large', coat: ACTOR_ART.LOOK.parentCoat, length: 1 },
 };
 
 export const owlet: ActorBuilder = { ...owletBase, parent: parentOwl };
@@ -312,7 +312,7 @@ const P = [
 const PICK_S = 0.5;
 /** P3: two 0.28 s wingbeats, after the M96-10 spread-wing hold at the pickup (± OWL_WING.holdS). */
 const BEAT_S = 0.28;
-const HOLD_S = ART.OWL_WING.holdS;
+const HOLD_S = ACTOR_ART.OWL_WING.holdS;
 const BEATS_AT = PICK_S + HOLD_S;
 /** Glide dihedral eases to flat over this long either side of the hold (no snap). */
 const HOLD_EASE_S = 0.1;

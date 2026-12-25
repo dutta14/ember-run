@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, CircleGeometry, Color, Euler, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { smoothstep } from '../colorMath';
 import { mergeOwned, withOutlineNormals } from '../geometry';
 
@@ -67,7 +67,7 @@ export interface Shape {
 export function shape(parts: BufferGeometry[]): Shape {
   const big = parts.filter((p) => {
     p.computeBoundingSphere();
-    return (p.boundingSphere?.radius ?? 0) >= ART.OUTLINE.minPart;
+    return (p.boundingSphere?.radius ?? 0) >= ACTOR_ART.OUTLINE.minPart;
   });
   const hull = withOutlineNormals(mergeOwned(big.map((p) => p.clone())));
   return { geo: mergeOwned(parts), hull };

@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { LAYER } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
 import { CELL_BURNT } from '../../sim/fire';
@@ -17,8 +17,8 @@ const C_WISP = new Color(FIXED.smolderSmoke);
 const C_TOP = new Color(0x4a4252);
 const COLUMN_PUFFS = 46;
 const COLUMN_Z = -66;
-const PL = ART.PLUME;
-/** Column rise curve: decelerating exponential (normaliser for ART.PLUME.riseK). */
+const PL = FIRE_ART.PLUME;
+/** Column rise curve: decelerating exponential (normaliser for FIRE_ART.PLUME.riseK). */
 const COLUMN_RISE_N = 1 - Math.exp(-PL.riseK);
 
 /**
@@ -29,8 +29,8 @@ export class SmokeView {
   readonly batch: Batch;
   readonly lit = { value: new Color(0xff8a3d) };
   // ── M3.7 B: smoke volumes ──
-  readonly sky = { value: new Color(ART.SMOKE.top[0]) };
-  readonly roll = { value: ART.SMOKE2.roll };
+  readonly sky = { value: new Color(FIRE_ART.SMOKE.top[0]) };
+  readonly roll = { value: FIRE_ART.SMOKE2.roll };
   readonly fx = createFlameFx();
   /** Owner item 5: pre-ignition hot spots [x, y, k] from the fire view, and its creeping-front state. */
   preheat: readonly number[] = [];
@@ -112,8 +112,8 @@ export class SmokeView {
     const time = f.time;
     // M3.7 B: two-tone volumes. Sky-lit tops follow the mood; reduced motion freezes the roll.
     this.fx.uFrozen.value = f.flags.reducedMotion ? 1 : 0;
-    this.sky.value.setHex(ART.SMOKE.top[0]).lerp(this.c.setHex(ART.SMOKE.top[1]), f.n);
-    this.lit.value.setHex(ART.SMOKE2.fire[0]).lerp(this.c.setHex(ART.SMOKE2.fire[1]), f.n);
+    this.sky.value.setHex(FIRE_ART.SMOKE.top[0]).lerp(this.c.setHex(FIRE_ART.SMOKE.top[1]), f.n);
+    this.lit.value.setHex(FIRE_ART.SMOKE2.fire[0]).lerp(this.c.setHex(FIRE_ART.SMOKE2.fire[1]), f.n);
     // Haze sheets far behind, thickening near the fire.
     if (f.n > 0.15) {
       for (let i = 0; i < 3; i++) {
@@ -162,7 +162,7 @@ export class SmokeView {
         const curl = Math.sin(ph * 7 + i * 1.7 + time * 0.25 * rmK) * (3 + 8 * ph);
         const x = this.cx + this.drift(ph * L, L, H, PL.riseK) + curl;
         const z = COLUMN_Z - 8 * h01(i, 5101);
-        const size = 14 * (1 + ART.SMOKE2.growth * Math.pow(ph, 0.6)) * (0.75 + 0.25 * S) * (0.85 + 0.3 * h01(i, 5102));
+        const size = 14 * (1 + FIRE_ART.SMOKE2.growth * Math.pow(ph, 0.6)) * (0.75 + 0.25 * S) * (0.85 + 0.3 * h01(i, 5102));
         const a = 0.95 * (0.6 + 0.4 * S) * Math.min(1, ph * 10) * (1 - Math.pow(ph, 4));
         const low = Math.max(0, 1 - rise / 28);
         this.c.copy(C_TOP).lerp(C_DARK, 0.4 * h01(i, 5103)).lerp(C_WARM, low * 0.6);
@@ -180,7 +180,7 @@ export class SmokeView {
         const q = -Math.log(1 - Math.min(0.99, (rise / H) * COLUMN_RISE_N)) / PL.riseK;
         const x = this.cx + this.drift(q * Lc, Lc, H, PL.riseK) + Math.sin(i * 2.3 + time * 0.2 * rmK) * (1.5 + 3 * ph);
         const z = -6 - 6 * h01(i, 5001);
-        const size = 6 * (1 + ART.SMOKE2.growth * Math.pow(ph, 0.6)) * (0.7 + 0.3 * S);
+        const size = 6 * (1 + FIRE_ART.SMOKE2.growth * Math.pow(ph, 0.6)) * (0.7 + 0.3 * S);
         const a = 0.85 * (0.5 + 0.5 * S) * Math.min(1, ph * 8) * (1 - ph * ph);
         this.c.copy(C_WARM).lerp(C_DARK, Math.min(1, 0.3 + ph * 1.2));
         b.pushC(x, baseY + 2 + rise, z, size, size, this.c, a, 0, Math.max(0, 1 - ph * 2.5) * 0.8 * S, 1, hs * 49);
@@ -201,7 +201,7 @@ export class SmokeView {
           const ph = (time / 3 + hs) % 1;
           const y = gy + Ht * 0.9 + ph * 14;
           const x = col + 0.5 + f.weather.smokeWind * PL.wispLean * Math.pow(ph, PL.bendExp);
-          const s = 2 * (1 + ART.SMOKE2.growth * Math.pow(ph, 0.6));
+          const s = 2 * (1 + FIRE_ART.SMOKE2.growth * Math.pow(ph, 0.6));
           this.c.copy(C_DARK).lerp(C_WARM, 0.5);
           b.pushC(x, y, treeZ(Ht) - 0.5, s, s, this.c, 0.55 * fv * Math.min(1, ph * 5) * (1 - ph), 0, 0.8 * (1 - ph), 0.8, hs * 49);
         }

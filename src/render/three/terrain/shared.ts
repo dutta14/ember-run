@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { ART } from '../../../config';
+import { GROUND_ART } from '../../../config/art/ground';
 import { FIXED } from '../../shared/palette';
 
 /** Max columns the ground grid covers (1 m each). */
@@ -47,10 +47,10 @@ export const glf = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n
 // Colours and trample constants shared by the ground and the understorey.
 export const C_CHAR = new Color(FIXED.charcoal);
 export const C_EMBER = new Color(0xff5a1e);
-export const C_MEADOW = new Color(ART.GROUND.meadow);
-export const C_PATCH = new Color(ART.GROUND.patch);
+export const C_MEADOW = new Color(GROUND_ART.GROUND.meadow);
+export const C_PATCH = new Color(GROUND_ART.GROUND.patch);
 // M4 A1 trample (design spec §1): darker, flattened brown, never ash-light.
-export const C_TRAMPLE = new Color(ART.GROUND.litter[0]);
+export const C_TRAMPLE = new Color(GROUND_ART.GROUND.litter[0]);
 export const TRAMPLE_TINT = 0.35;
 export const TRAMPLE_FLAT = 0.35;
 export const TRAMPLE_TILT = 55 * (Math.PI / 180);

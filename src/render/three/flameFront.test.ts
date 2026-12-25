@@ -1,13 +1,13 @@
 import { PINE_FIRE } from '../../biomes/pine/fire';
 import { describe, expect, it } from 'vitest';
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { LAYER } from '../../config/engine';
 import { FireGrid } from '../../sim/fire';
 import { createRng } from '../../sim/rng';
 import { flatTerrain } from '../../sim/testHelpers';
 import { FlameFront, creepRampS, fadeStep, frontSpan, growRampS, preheatK, rampProgress, smoothNoise1, spotRamp, tailK } from './flameFront';
 
-const F = ART.FLAME.front;
+const F = FIRE_ART.FLAME.front;
 
 describe('flame front ramps (M3.5 owner item 5: continuous front)', () => {
   it('ties the creep to the neighbour ignition interval, clamped', () => {
@@ -75,7 +75,7 @@ describe('flame front ramps (M3.5 owner item 5: continuous front)', () => {
 });
 
 describe('spot fires grow in (M3.7)', () => {
-  const S = ART.SPOT;
+  const S = FIRE_ART.SPOT;
   it('starts small, flares briefly, then ramps up to full instead of popping in', () => {
     expect(spotRamp(0, false)).toBe(0);
     expect(spotRamp(S.flareS, false)).toBeCloseTo(S.flare, 5);

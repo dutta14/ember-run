@@ -1,6 +1,7 @@
 import { Euler, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
+import { FIRE_ART } from '../../../config/art/fire';
 import { OWLET } from '../../../config/animals';
 import { SPECIES_ORDER } from '../../../sim/species';
 import { fox, FOX_HOCK, FOX_LIMB, FOX_REACH } from './fox';
@@ -77,7 +78,7 @@ describe('species render table', () => {
   });
 
   it('caps the gallop cadence so stride length carries top speed, and slows the cycle with the ground speed', () => {
-    expect(foxGaitHz(16)).toBeLessThanOrEqual(ART.MOTION.fox.hzMax);
+    expect(foxGaitHz(16)).toBeLessThanOrEqual(ACTOR_ART.MOTION.fox.hzMax);
     expect(foxGaitHz(16) - foxGaitHz(14)).toBeLessThan(0.05);
     expect(foxGaitHz(16 * 0.45)).toBeLessThan(foxGaitHz(16) - 0.5);
   });
@@ -209,8 +210,8 @@ describe('airborne state and bank pitch', () => {
 
   it('clamps the body pitch at a stream bank only once the bank blend is in', () => {
     expect(wadePitch(0.8, 0)).toBe(0.8);
-    expect(wadePitch(0.8, 1)).toBeCloseTo(ART.MOTION.wade.pitchMax);
-    expect(wadePitch(-0.8, 1)).toBeCloseTo(-ART.MOTION.wade.pitchMax);
+    expect(wadePitch(0.8, 1)).toBeCloseTo(ACTOR_ART.MOTION.wade.pitchMax);
+    expect(wadePitch(-0.8, 1)).toBeCloseTo(-ACTOR_ART.MOTION.wade.pitchMax);
   });
 });
 
@@ -219,7 +220,7 @@ describe('carried ember halo (M96-4: a glint at the mouth, not a ball on the fac
   const visible = (side: number, a: number): number => side * Math.sqrt(1 - Math.sqrt(0.05 / a));
 
   it('keeps the fresh halo smaller than the fox head', () => {
-    expect(visible(emberHaloSide(1, false), ART.EMBER_CARRY.haloA)).toBeLessThan(0.26);
+    expect(visible(emberHaloSide(1, false), FIRE_ART.EMBER_CARRY.haloA)).toBeLessThan(0.26);
   });
 
   it('shrinks the halo when the ember is fading so the two states read apart', () => {
@@ -229,7 +230,7 @@ describe('carried ember halo (M96-4: a glint at the mouth, not a ball on the fac
 
 describe('carried ember and owlet render limits (M4.96 QA: M96-4, M96-10)', () => {
   it('draws the carried-ember halo behind the head at about 0.8 r with alpha at most 0.45 in every state', () => {
-    const E = ART.EMBER_CARRY;
+    const E = FIRE_ART.EMBER_CARRY;
     expect(E.haloZ).toBeLessThan(0);
     expect(E.haloK).toBeCloseTo(0.8, 5);
     for (const a of [E.haloA, E.haloAFade, E.haloARfFade]) expect(a).toBeLessThanOrEqual(0.45);

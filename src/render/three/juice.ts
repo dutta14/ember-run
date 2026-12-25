@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import type { Surface } from '../../game/feel';
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { FIXED } from '../shared/palette';
 import { Batch } from './batch';
 import type { Frame } from './frame';
@@ -192,7 +192,7 @@ export class JuiceView {
 
   /** Refuge banked: a wide cool ring on the water and motes rising out of it. */
   bankedBurst(x: number, y: number, w: number): void {
-    const B = ART.BANK_BURST;
+    const B = FIRE_ART.BANK_BURST;
     const a = this.reducedFlash ? B.aReduced : B.a;
     this.emit(RING, x, y + 0.05, 0, 0, 0, 1.1, w * 0.5, w * 1.6, C_COOL, a, 0, 1, B.width);
     this.emit(RING, x, y + 0.05, 0, 0, 0, 1.4, w * 0.3, w * 1.1, C_MOTE, a * B.moteK, 0, 1, B.width * 0.6);
@@ -222,7 +222,7 @@ export class JuiceView {
         this.emit(PUFF, x, this.gutterY + 0.8 + this.rand(), -1 + 1.6 * this.rand(), 0.4 * f.wind, 1.2 + 0.8 * this.rand(), 3.2, 1.2, 4.2, C_PALE, 0.42 * left + 0.12, 0.15);
       }
     }
-    const ED = ART.EMBER_DRIFT;
+    const ED = FIRE_ART.EMBER_DRIFT;
     const gl = this.glows;
     const pf = this.puffs;
     const rg = this.rings;

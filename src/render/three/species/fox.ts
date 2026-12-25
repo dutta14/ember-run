@@ -1,5 +1,5 @@
 import { Bone, BufferAttribute, Color, ConeGeometry, Euler, IcosahedronGeometry, Matrix4, OctahedronGeometry, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { legRestX, type GaitLeg } from './gait';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned, withOutlineNormals } from '../geometry';
@@ -368,7 +368,7 @@ export const FOX_LIMB = {
 /** M4.9: the fox's four IK legs (LF, RF, LH, RH) for gait.ts `foxLegTarget`/`gaitCrouch`. */
 export const FOX_LEGS: readonly GaitLeg[] = [0, 1, 2, 3].map((i) => {
   const fore = i < 2;
-  const air = ART.MOTION.air.fox.legs;
+  const air = ACTOR_ART.MOTION.air.fox.legs;
   return {
     fore,
     ...(fore ? FOX_LIMB.fore : FOX_LIMB.hind),
@@ -389,12 +389,12 @@ export const fox: ActorBuilder = {
   },
   limbs: () => [],
   scale: 1,
-  // Unused for the fox (actors.ts drives its gallop with foxGaitHz); the same ART.MOTION.fox curve for the table.
-  air: ART.MOTION.air.fox,
+  // Unused for the fox (actors.ts drives its gallop with foxGaitHz); the same ACTOR_ART.MOTION.fox curve for the table.
+  air: ACTOR_ART.MOTION.air.fox,
   hop: 0,
   squash: true,
   lanes: [0],
   top: 0.77,
   foldDrop: 0,
-  look: { contour: 'large', coat: FIXED.fox, length: 0.8, lift: ART.LOOK.liftBy.fox, senseW: 0.9 },
+  look: { contour: 'large', coat: FIXED.fox, length: 0.8, lift: ACTOR_ART.LOOK.liftBy.fox, senseW: 0.9 },
 };

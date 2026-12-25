@@ -1,4 +1,4 @@
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { hexLin, luminance, smoothstep, type Rgb } from '../colorMath';
 import type { LookMood, LookParams, LookSpec } from './types';
 
@@ -8,7 +8,7 @@ import type { LookMood, LookParams, LookSpec } from './types';
  * and `lookParams` writes into a caller-owned scratch, so the steady state allocates nothing.
  */
 
-const L = ART.LOOK;
+const L = ACTOR_ART.LOOK;
 
 /** WCAG contrast ratio of two relative luminances. */
 const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

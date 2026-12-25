@@ -1,4 +1,4 @@
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { smooth01 } from '../colorMath';
 import { smooth } from './kit';
 
@@ -8,7 +8,7 @@ import { smooth } from './kit';
  * MOVE.MAX_SPEED) keeps its paws planted without retuning.
  */
 
-const M = ART.MOTION;
+const M = ACTOR_ART.MOTION;
 
 /** A follower's leg-cycle cadence (Hz) as a function of ground speed: hz0 + perV·|v|, capped at max. */
 export interface Cadence {
@@ -39,7 +39,7 @@ export function foxDuty(v: number): number {
   return d1 + (d2 - d1) * Math.min(1, (s - v1) / (v2 - v1));
 }
 
-/** 0 trot … 1 full gallop (the suspension phase blends in over ART.MOTION.fox.gallopV). */
+/** 0 trot … 1 full gallop (the suspension phase blends in over ACTOR_ART.MOTION.fox.gallopV). */
 function gallopK(v: number): number {
   const [a, b] = M.fox.gallopV;
   return smooth(a, b, Math.abs(v));
@@ -251,7 +251,7 @@ export function followerStride(v: number, hz: number, strideM: number | undefine
 
 export type Key3 = readonly [number, number, number];
 
-/** Jointed-leg airborne keys [take-off, apex, landing] (rad, bone-local; ART.MOTION.air.<species>.legs). */
+/** Jointed-leg airborne keys [take-off, apex, landing] (rad, bone-local; ACTOR_ART.MOTION.air.<species>.legs). */
 export interface AirLegs {
   readonly foreUp: Key3;
   readonly foreLo: Key3;

@@ -17,7 +17,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ART } from '../../config';
+import { GROUND_ART } from '../../config/art/ground';
 import { LAYER } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
@@ -31,7 +31,7 @@ import { floorY, meander } from './terrain';
  * chunk and never on the run line. All three shapes live in ONE instanced mesh (per-instance kind;
  * the other kinds' vertices collapse to a point), so props cost one draw (+1 shadow caster).
  */
-const P = ART.PROPS;
+const P = GROUND_ART.PROPS;
 const PROP_CHUNK_M = P.chunkM;
 export const PROP_BOULDER = 0;
 export const PROP_LOG = 1;
@@ -268,9 +268,9 @@ const CAP = P.cap;
 const C_CHAR = new Color(P.colors.char);
 const C_FIRE_TINT = new Color(P.colors.fireTint);
 const C_EMBER = new Color(0xff5a1e);
-const C_ROCK_FIRE = new Color(ART.ROCK_FIRE.tint);
-const C_ROCK_SOOT = new Color(ART.ROCK_FIRE.soot);
-const PF = ART.PROP_FIRE;
+const C_ROCK_FIRE = new Color(GROUND_ART.ROCK_FIRE.tint);
+const C_ROCK_SOOT = new Color(GROUND_ART.ROCK_FIRE.soot);
+const PF = GROUND_ART.PROP_FIRE;
 const pf = (v: number): string => v.toFixed(3);
 /**
  * M96-5: fire light on props is a rim, not a face: point-light diffuse × lightK × smoothstep(rimLo, rimHi, N·L),
@@ -414,13 +414,13 @@ export class PropsView {
         this.c.copy(WHITE).lerp(C_FIRE_TINT, n1);
         if (char > 0) this.c.copy(C_CHAR);
         // ── M4.5 W fix3 (P1-4): stone beside the fire reads as lit stone, not a salmon glow: the fire lights hit a
-        // darker, warm-brown albedo (blend capped at ART.ROCK_FIRE.k), soot-dark once the ground has burnt. ──
+        // darker, warm-brown albedo (blend capped at GROUND_ART.ROCK_FIRE.k), soot-dark once the ground has burnt. ──
         if (fire && p.kind !== PROP_LOG) {
           let heat = 0;
           for (let dc = -3; dc <= 3; dc++) heat = Math.max(heat, fire.layerIntensity(col + dc, LAYER.GROUND) * (1 - Math.abs(dc) / 4));
           const burnt = fire.cellState(col, LAYER.GROUND) === CELL_BURNT;
           if (burnt) heat = Math.max(heat, 0.6);
-          if (heat > 0) this.c.lerp(burnt ? C_ROCK_SOOT : C_ROCK_FIRE, Math.min(ART.ROCK_FIRE.k, heat) / ART.ROCK_FIRE.k * ART.ROCK_FIRE.mix);
+          if (heat > 0) this.c.lerp(burnt ? C_ROCK_SOOT : C_ROCK_FIRE, Math.min(GROUND_ART.ROCK_FIRE.k, heat) / GROUND_ART.ROCK_FIRE.k * GROUND_ART.ROCK_FIRE.mix);
         }
         this.c.multiplyScalar(0.9 + 0.2 * p.h);
         this.mesh.setColorAt(n, this.c);

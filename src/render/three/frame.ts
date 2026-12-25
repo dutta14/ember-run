@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { QUALITY } from '../../config/engine';
 import { RENDER, RENDER3D } from '../../config/view';
 import type { World } from '../../sim/world';
@@ -10,7 +10,7 @@ import type { QualityTier, RenderFlags } from '../types';
 import type { CameraRig } from './rig';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
-export type ArtTier = (typeof ART.TIER)['high' | 'medium' | 'low'];
+export type ArtTier = (typeof SKY_ART.TIER)['high' | 'medium' | 'low'];
 
 /** Everything a scene module needs for one frame. Mutated in place, never reallocated. */
 export interface Frame {
@@ -26,7 +26,7 @@ export interface Frame {
   atm: Atmosphere;
   flags: RenderFlags;
   caps: TierCaps;
-  /** M3.5 art features for the tier (ART.TIER). */
+  /** M3.5 art features for the tier (SKY_ART.TIER). */
   art: ArtTier;
   /** Content window (integer columns, inclusive) covering the main view and the inset. */
   c0: number;
@@ -104,7 +104,7 @@ export function createFrame(tier: QualityTier, flags: RenderFlags): Frame {
     atm: atmosphere(0),
     flags,
     caps: QUALITY[tier],
-    art: ART.TIER[tier],
+    art: SKY_ART.TIER[tier],
     c0: 0,
     c1: 1,
     viewL: 0,

@@ -17,7 +17,7 @@ import type { ActorUniforms, FogUniforms } from './materials';
 import { airborneShadow, applyMood, createActorLook, DEFAULT_LOOK_SPEC, type ActorLook } from './look';
 import { viewOf } from './refugeKinds';
 import { floorOffset, floorY, meander } from './terrain';
-import { ART } from '../../config';
+import { ACTOR_ART } from '../../config/art/actors';
 import { FOLLOWER, OWLET } from '../../config/animals';
 import { SIM } from '../../config/engine';
 import { TERRAIN } from '../../config/world';
@@ -28,8 +28,8 @@ import { ACTOR_BUILDERS, CALL_OPEN_S, callPose, lookYaw, restPose, RIDE_SEATS, R
 
 const MAX_RABBITS = 48;
 /** M4.9 airborne pose tuning, and the hardest landing's squash (normalises the follower touchdown dip). */
-const AIR = ART.MOTION.air;
-const LAND_MAX = ART.MOTION.land.base + ART.MOTION.land.perImpact;
+const AIR = ACTOR_ART.MOTION.air;
+const LAND_MAX = ACTOR_ART.MOTION.land.base + ACTOR_ART.MOTION.land.perImpact;
 /** Smoothing of the rabbits' fire nearness (s), like RENDER.NEARNESS_TAU, so the halo never pops. */
 const RABBIT_NEAR_TAU = 0.5;
 const HOP_IN_S = 0.45;
@@ -43,8 +43,8 @@ const FOX_Z = 0.15;
 const C = {
   splash: lin(0xdff6f8),
   streak: lin(0xfff3d6),
-  shadow: lin(ART.LOOK.shadow.col),
-  backdrop: lin(ART.LOOK.backdrop.col),
+  shadow: lin(ACTOR_ART.LOOK.shadow.col),
+  backdrop: lin(ACTOR_ART.LOOK.backdrop.col),
   sweep: lin(FIXED.sweep),
 };
 /** M4.5 A1/A2: the fox's look row lives on its builder (species/fox.ts). */
@@ -279,7 +279,7 @@ export class ActorsView {
 
   /** R5b: a soft dark sprite 0.6 m behind each exposed actor, only while its family's backdrop is fading in. */
   private pushBackdrops(): void {
-    const B = ART.LOOK.backdrop;
+    const B = ACTOR_ART.LOOK.backdrop;
     const fa = this.foxLook.backdropA;
     if (fa > 0 && this.foxRoot.visible) {
       const d = B.size * Math.hypot(this.foxTop.y - this.foxFeet.y, FOX_LOOK.length * this.foxRoot.scale.x);
@@ -346,7 +346,7 @@ export class ActorsView {
     if (p.grounded) pitch = Math.atan(p.slope * facingSign) * 0.8;
     else pitch = Math.max(-20 * DEG, Math.min(20 * DEG, Math.atan2(p.vy, Math.max(0.5, speed)) * 0.4));
     // Gate P1-2: at a stream bank the slope-follow pitch is clamped (eased), so the exit reads as a step, not a sit-up.
-    this.wadeK = ramp01(this.wadeK, this.water.nearStream(p.x, ART.MOTION.wade.margin), dt / ART.MOTION.wade.easeS);
+    this.wadeK = ramp01(this.wadeK, this.water.nearStream(p.x, ACTOR_ART.MOTION.wade.margin), dt / ACTOR_ART.MOTION.wade.easeS);
     pitch = wadePitch(pitch, this.wadeK);
     // ── M4.5 A2 (spec §3.4, §5.1): rotary gallop with spine flex, planted paws, head stabilisation, spring ears/tail ──
     const G = this.gaitFrame;
@@ -433,11 +433,11 @@ export class ActorsView {
     // R4 contact shadow: shrinks and fades with height above the ground (spec §2.3).
     const gy = f.world.terrain.heightAt(p.x);
     const air = airborneShadow(Math.max(0, p.y - gy) / S, this.air);
-    const SH = ART.LOOK.shadow;
+    const SH = ACTOR_ART.LOOK.shadow;
     const len = FOX_LOOK.length * S * air.scale;
     this.shadows.pushC(p.x, gy + 0.04, FOX_Z, SH.w * len, SH.h * len, C.shadow, this.foxLook.shadowA * air.alpha, 0, 1, 0, 0);
     // M4.5 A1 fix: contact-zone stage, a wide feathered ellipse darkening the ground ≈ 15% under the actor (art review §3.1).
-    const ST = ART.LOOK.stage;
+    const ST = ACTOR_ART.LOOK.stage;
     this.shadows.pushC(p.x, gy + 0.035, FOX_Z, ST.w * S, ST.h * S, C.shadow, ST.a, 0, 1, 0, 0);
 
     // Dash streaks.
@@ -712,11 +712,11 @@ export class ActorsView {
       if (!sink) {
         const gy = floorY(t, x, z);
         const air = airborneShadow(Math.max(0, y + hop - gy) / scale, this.air);
-        const SH = ART.LOOK.shadow;
+        const SH = ACTOR_ART.LOOK.shadow;
         const look = this.looks[r.kind];
         const len = look.spec.length * scale * air.scale;
         this.shadows.pushC(x, gy + 0.04, z, SH.w * len, SH.h * len, C.shadow, look.shadowA * air.alpha, 0, 1, 0, 0);
-        const ST = ART.LOOK.stage;
+        const ST = ACTOR_ART.LOOK.stage;
         const sw = Math.max(1.2, look.spec.length * 2.5) * scale;
         this.shadows.pushC(x, gy + 0.035, z, ST.w * sw * 0.5, ST.h * sw * 0.5, C.shadow, ST.a, 0, 1, 0, 0);
       }

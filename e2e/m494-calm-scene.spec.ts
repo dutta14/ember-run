@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { ART } from '../src/config';
+import { SKY_ART } from '../src/config/art/sky';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
 /**
@@ -14,7 +14,7 @@ import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, unti
  * Low covers the fallback path.
  */
 
-const A = ART.SKY_ANCHOR;
+const A = SKY_ART.SKY_ANCHOR;
 /** Criterion 15 names the 390×844 phone (VIEWPORTS.portrait is 430×860). */
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 720 };
@@ -98,7 +98,7 @@ test.describe('M4.94 calm-scene fidelity', () => {
     expect(x).toBeLessThan(1);
     expect(alpha, 'the calm sun is visible').toBeGreaterThan(0.3);
     expect(a.oct).toBe(A.cloud.oct.high);
-    expect(a.ridges).toBe(ART.TIER.high.ridges);
+    expect(a.ridges).toBe(SKY_ART.TIER.high.ridges);
     await expectSunClearOfHud(page, a.sun, DESKTOP.width, DESKTOP.height);
     const px = await lowerHalf(page);
     expect(px.a, 'the canvas is opaque (no NaN frame)').toBeGreaterThan(250);
@@ -113,7 +113,7 @@ test.describe('M4.94 calm-scene fidelity', () => {
     await calmScene(page, 'medium');
     const a = await anchor(page);
     expect(a.oct).toBe(A.cloud.oct.medium);
-    expect(a.ridges).toBe(ART.TIER.medium.ridges);
+    expect(a.ridges).toBe(SKY_ART.TIER.medium.ridges);
     expect(a.hY).toBeGreaterThanOrEqual(A.bandMin);
     expect(a.hY).toBeLessThanOrEqual(A.bandMax);
     expect(a.sun[3], 'the calm sun is visible').toBeGreaterThan(0.3);
@@ -174,7 +174,7 @@ test.describe.serial('M4.94 calm scene on Low, desktop then phone portrait (seed
   test('Low: the anchored sky uses the 3-octave cloud path, three ridges draw, and the frame is fully drawn with no errors', async () => {
     const a = await anchor(page);
     expect(a.oct).toBe(A.cloud.oct.low);
-    expect(a.ridges).toBe(ART.TIER.low.ridges);
+    expect(a.ridges).toBe(SKY_ART.TIER.low.ridges);
     expect(a.hY).toBeGreaterThanOrEqual(A.bandMin);
     expect(a.hY).toBeLessThanOrEqual(A.bandMax);
     expect(a.sun[3], 'the calm sun is visible').toBeGreaterThan(0.3);
@@ -288,7 +288,7 @@ test.describe('M4.94 fire-state sanity', () => {
     expect(s.over, 'the fox is still running').toBe(false);
     expect(s.n, 'fixture: the drawn frame is a fire-near frame').toBeGreaterThanOrEqual(A.hazeN[1]);
     for (const u of s.uN) expect(u, 'ridge haze follows the pre-M4.94 fire path (factor n)').toBeCloseTo(s.n, 6);
-    expect(s.sunW, 'the disc fades under the fire deck as before').toBeLessThanOrEqual(ART.SKY.sunDiscA[1] + 1e-6);
+    expect(s.sunW, 'the disc fades under the fire deck as before').toBeLessThanOrEqual(SKY_ART.SKY.sunDiscA[1] + 1e-6);
     expect((await lowerHalf(page)).a, 'the canvas is opaque (no NaN frame)').toBeGreaterThan(250);
     await test.info().attach('m494-fire-near-low', { body: await page.screenshot(), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);

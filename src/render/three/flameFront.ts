@@ -1,4 +1,4 @@
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { SIM } from '../../config/engine';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 
@@ -7,7 +7,7 @@ import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
  * per tick. This renderer-side tracker turns that into a continuous creeping front. It reads the
  * grid through read-only accessors only, and never writes to it.
  */
-const F = ART.FLAME.front;
+const F = FIRE_ART.FLAME.front;
 const LAYERS = 3;
 
 /** Side the fire entered a cell from: −1 left neighbour, +1 right, 0 none (spot / vertical), 2 both. */
@@ -39,7 +39,7 @@ export function rampProgress(now: number, start: number, ramp: number): number {
 }
 
 // ── M3.7 B: spot fires grow in ──
-const SP = ART.SPOT;
+const SP = FIRE_ART.SPOT;
 /**
  * Presence of a spot fire `age` s after it landed (visual only): a small flare to `flare`, a dip,
  * then a smoothstep ramp to 1 over `rampS`, so it catches instead of popping in. Under reduced

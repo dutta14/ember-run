@@ -1,9 +1,9 @@
 import { Color, Data3DTexture, LinearFilter, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { clamp01, LUMA_GLSL, luminance, smoothstep, type Rgb } from './colorMath';
 
-/** One grade's parameters (design spec §E.3; ART.GRADE.calm / .fire). */
+/** One grade's parameters (design spec §E.3; SKY_ART.GRADE.calm / .fire). */
 interface GradeParams {
   shadow: number;
   sStr: number;
@@ -151,7 +151,7 @@ function lutTexture(data: Uint8Array, size: number): Data3DTexture {
 
 /** Both LUT textures, baked once per renderer. */
 function createGradeLuts(): { calm: Data3DTexture; fire: Data3DTexture } {
-  const G = ART.GRADE;
+  const G = SKY_ART.GRADE;
   return {
     calm: lutTexture(buildLut(G.calm, G.size, G.hueProtect, false), G.size),
     fire: lutTexture(buildLut(G.fire, G.size, G.hueProtect, true), G.size),
@@ -261,11 +261,11 @@ export class GradePass extends Pass {
       uLutB: { value: this.luts.fire },
       uLutOn: { value: 1 },
       uG: { value: 0 },
-      uLutSize: { value: ART.GRADE.size },
+      uLutSize: { value: SKY_ART.GRADE.size },
       tRays: { value: null },
       uRaysOn: { value: 0 },
       uRayTint: { value: new Color(1, 1, 1) },
-      uVigColor: { value: new Color(ART.VIGNETTE.calm) },
+      uVigColor: { value: new Color(SKY_ART.VIGNETTE.calm) },
       uVigA: { value: 0 },
       uAspect: { value: new Vector2(1, 1) },
     };

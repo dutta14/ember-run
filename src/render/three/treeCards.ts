@@ -1,4 +1,4 @@
-import { ART } from '../../config';
+import { TREE_ART } from '../../config/art/trees';
 
 /**
  * M4.95 procedural needle, crown-tier and leaf patterns for tree cards (design spec §3, §5, §6.5), shared by the tree colour and
@@ -6,13 +6,13 @@ import { ART } from '../../config';
  * (no textures, no fbm). Callers compute the card footprint with `fwidth` *before* any branch (M4.94 decision 20)
  * and pass it in, then derive coverage with `erCoverageW`. Needs `NOISE_GLSL` (`erHash`).
  */
-const N = ART.TREE_CARDS.needle;
-const LF = ART.TREE_CARDS.leaf;
+const N = TREE_ART.TREE_CARDS.needle;
+const LF = TREE_ART.TREE_CARDS.leaf;
 const f = (x: number): string => x.toFixed(4);
 const A = (N.angle * Math.PI) / 180;
 const JA = (LF.jitA * Math.PI) / 180;
-const BURN = ART.TREE_CARDS.burn;
-const CR = ART.TREE_CARDS.conifer.crown;
+const BURN = TREE_ART.TREE_CARDS.burn;
+const CR = TREE_ART.TREE_CARDS.conifer.crown;
 
 /** Needle aspect (card width ÷ length) and rows per card length, for the callers' footprint terms. */
 const NEEDLE_GLSL_CONSTS = /* glsl */ `

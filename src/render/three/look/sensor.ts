@@ -1,9 +1,9 @@
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { bgFromStrips } from './sense';
 
 /**
  * R5 contrast sensor (spec §2.4, art review §3.5): the real background luminance behind each actor, from
- * the finished frame. Every `ART.LOOK.sensor.every` frames it queues async `readPixels` of four thin strips
+ * the finished frame. Every `ACTOR_ART.LOOK.sensor.every` frames it queues async `readPixels` of four thin strips
  * just outside each actor's screen box into a pixel-pack buffer and fences it; a later frame collects the
  * bytes once the fence has signalled, so the GPU never stalls. WebGL2 only; elsewhere `bgL` stays empty
  * and the looks fall back to `fallbackBgL`. A fence that has not signalled within `sensor.timeout` frames,
@@ -52,7 +52,7 @@ export class ContrastSensor {
     }
     this.lost = false;
     this.collect(gl);
-    if (this.pending || ++this.frame % ART.LOOK.sensor.every !== 0) return;
+    if (this.pending || ++this.frame % ACTOR_ART.LOOK.sensor.every !== 0) return;
     const boxes = getBoxes();
     const W = Math.round(cssW * k);
     const H = Math.round(cssH * k);
@@ -76,8 +76,8 @@ export class ContrastSensor {
       for (const [x, y, w, hh] of css) {
         const dx = Math.max(0, Math.round(x * k));
         const dy = Math.max(0, Math.round(y * k));
-        const dw = Math.min(W - dx, Math.round(w * k), ART.LOOK.sensor.cap);
-        const dh = Math.min(H - dy, Math.round(hh * k), ART.LOOK.sensor.cap);
+        const dw = Math.min(W - dx, Math.round(w * k), ACTOR_ART.LOOK.sensor.cap);
+        const dh = Math.min(H - dy, Math.round(hh * k), ACTOR_ART.LOOK.sensor.cap);
         if (dw <= 0 || dh <= 0) continue;
         strips.push([dx, H - dy - dh, dw, dh]);
         parts.push([0, dw * dh * 4]);
@@ -117,7 +117,7 @@ export class ContrastSensor {
     const p = this.pending;
     if (!p) return;
     if (gl.getSyncParameter(p.sync, gl.SYNC_STATUS) !== gl.SIGNALED) {
-      if (++p.age > ART.LOOK.sensor.timeout) {
+      if (++p.age > ACTOR_ART.LOOK.sensor.timeout) {
         gl.deleteSync(p.sync);
         this.pending = null;
         this.bgL.clear();
