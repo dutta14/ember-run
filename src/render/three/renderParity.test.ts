@@ -128,11 +128,17 @@ const TRACED: Record<string, readonly string[]> = {
   ContrastSensor: ['tick', 'collect', 'reset', 'dispose'],
 };
 
+// V8's Math.sin/cos/exp can differ in the last bit between arm64 macOS and x64 Linux, so every decimal is hashed at
+// float32 precision (what the GPU receives). Integers and raw float32 buffer bits are hashed unchanged.
+const DECIMAL = /-?\d+\.\d+(?:e[-+]?\d+)?|-?\d+e-\d+/g;
+const f32 = (s: string): string => s.replace(DECIMAL, (m) => String(Math.fround(Number(m))));
+
 /** cyrb53-style 2×32-bit running hash over strings. */
 class Hasher {
   private h1 = 0xdeadbeef;
   private h2 = 0x41c6ce57;
-  add(s: string): void {
+  add(raw: string): void {
+    const s = f32(raw);
     let { h1, h2 } = this;
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i);
@@ -527,14 +533,14 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
   it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
     expect(phases).toMatchInlineSnapshot(`
       {
-        "build": "4a46ce607d808927",
+        "build": "0b983767ef17e30f",
         "destroy": "3d1ffb20e9a75469",
-        "over": "4b1996e506513ff5",
-        "play": "e020ec41c89e01c6",
-        "reduced": "a974c50fd707c49e",
-        "restart": "4726cd98207b85dd",
-        "tiers": "a4bf4459c422bcd8",
-        "title": "6e708f5b434b6d16",
+        "over": "0fd49ecb77316d9b",
+        "play": "64ce4ebaeae54ed9",
+        "reduced": "c12a035381343dcb",
+        "restart": "9541b75991ae09c7",
+        "tiers": "3e2f7b3ad8c38148",
+        "title": "55f61d94adf518ff",
       }
     `);
   });
