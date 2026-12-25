@@ -6,6 +6,11 @@ import { insetLabel } from '../shared/refugeLabel';
 import { ICON_GRID, ICONS, type IconName } from '../../iconPaths';
 import { rulesOf } from '../../sim/refugeKinds';
 import type { RefugeKind } from '../../sim/types';
+import type { World } from '../../sim/world';
+import type { Display } from './display';
+import type { InsetPass } from './inset';
+import type { RefugeLayer } from './refuge';
+import type { CameraRig } from './rig';
 
 const NS = 'http://www.w3.org/2000/svg';
 const POOL = 6;
@@ -250,5 +255,102 @@ class FloatLabel {
     }
     el.style.opacity = a.toFixed(3);
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.85, uiScale).toFixed(3)})`;
+  }
+}
+
+/** Label fade: in 0.4 s, hold to 7 s, out over 1 s. */
+function labelAlpha(age: number): number {
+  return age < 0.4 ? age / 0.4 : age < 7 ? 1 : Math.max(0, 1 - (age - 7) / 1);
+}
+
+/**
+ * World-anchored DOM labels, placed each frame: the inset frame, refuge markers, the once-per-run
+ * Firebreak label (§4.1b) and the one-time "Burnt ground" meadow label (M4).
+ */
+export class WorldLabels {
+  /** Render time the Firebreak label appeared (-1 none). */
+  fbT0 = -1;
+  private fbX = 0;
+  private fbShown = false;
+  private meadowId = -1;
+  private meadowT0 = -1;
+
+  constructor(
+    private readonly overlay: Overlay,
+    private readonly refuge: RefugeLayer,
+    private readonly display: Display,
+    private readonly rig: CameraRig,
+  ) {}
+
+  reset(): void {
+    this.fbT0 = -1;
+    this.meadowId = -1;
+    this.meadowT0 = -1;
+    this.fbShown = false;
+  }
+
+  /** The first firebreak of the run labels the gap x0..x1. */
+  firebreak(x0: number, x1: number, clock: number): void {
+    if (this.fbShown) return;
+    this.fbShown = true;
+    this.fbX = (x0 + x1 + 1) / 2;
+    this.fbT0 = clock;
+  }
+
+  meadow(refugeId: number, clock: number): void {
+    this.meadowId = refugeId;
+    this.meadowT0 = clock;
+  }
+
+  update(world: World, title: boolean, rm: boolean, clock: number, inset: InsetPass): void {
+    const { overlay, refuge, display: d, rig } = this;
+    const ref = inset.ref;
+    const rect = inset.rect;
+    overlay.setInset(ref !== null, rect.x, rect.y, rect.w, rect.h, inset.alpha, ref, ref ? refuge.dangerOf(ref.def.id) : 0, rm);
+    // Markers above each visible refuge.
+    let mi = 0;
+    if (!title) {
+      for (const r of world.refuges) {
+        if (mi >= overlay.markerCap) break;
+        const def = r.def;
+        if (def.x1 < rig.left - 2 || def.x0 > rig.right + 2) continue;
+        const bob = rm ? 0 : 0.1 * Math.sin(clock * Math.PI + def.id);
+        d.project((def.x0 + def.x1 + 1) / 2, def.waterY + 3.2 * rig.actorScale * 0.6 + bob, 0);
+        if (d.v.z > 1) continue;
+        overlay.marker(mi++, { refuge: r, x: d.v.x, y: d.v.y, danger: refuge.dangerOf(def.id), bankAge: refuge.bankAge(def.id), failAge: refuge.failAge(def.id) }, rig.uiScale);
+      }
+    }
+    overlay.endMarkers(mi);
+    // Both labels read the shared projection scratch as it stands (a hidden label passes its stale value).
+    let fbA = 0;
+    if (!title && this.fbT0 >= 0) {
+      const age = clock - this.fbT0;
+      fbA = labelAlpha(age);
+      if (fbA > 0) {
+        const lift = rm ? 0 : 0.15 * Math.min(1, age / 0.4);
+        d.project(this.fbX, world.terrain.heightAt(this.fbX) + 2.4 + lift, 0);
+        if (this.offScreen()) fbA = 0;
+      }
+    }
+    overlay.firebreak(d.v.x, d.v.y, fbA, rig.uiScale);
+    overlay.meadowLabel(d.v.x, d.v.y, this.meadowAlpha(world, title, rm, clock), rig.uiScale);
+  }
+
+  /** Fade the meadow label like the firebreak one, projecting it into `display.v`. */
+  private meadowAlpha(world: World, title: boolean, rm: boolean, clock: number): number {
+    const ref = this.meadowId >= 0 ? world.refuges.get(this.meadowId) : undefined;
+    if (title || !ref || this.meadowT0 < 0) return 0;
+    const age = clock - this.meadowT0;
+    const a = labelAlpha(age);
+    if (a <= 0) return 0;
+    const def = ref.def;
+    const lift = rm ? 0 : 0.15 * Math.min(1, age / 0.4);
+    this.display.project((def.x0 + def.x1) / 2, def.waterY + 2.4 + lift, 0);
+    return this.offScreen() ? 0 : a;
+  }
+
+  private offScreen(): boolean {
+    const v = this.display.v;
+    return v.z > 1 || v.x < -40 || v.x > this.display.w + 40;
   }
 }

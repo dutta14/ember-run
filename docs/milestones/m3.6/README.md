@@ -1,6 +1,6 @@
 # M3.6: Minimal title screen
 
-**Status:** ✅ built 2026-12-20; typecheck and Vitest green. **E2E and screenshot baselines are pending** until the next owner-requested run (owner rule: run E2E only on a push to main or on request). Owner review pending.
+**Status:** ✅ built 2026-12-20; typecheck and Vitest green. `m36-title` E2E green on cloud CI in M4.92. Owner review closed 2026-12-25.
 **Scope:** a minimal, centred title. It has a small ember logo, the "Ember Run" wordmark with an ember → ash gradient, a tagline, a quiet "Press Enter to play" / "Tap to play" prompt, and one row of links: How to play · Settings · Goals n/3. The keys moved into the How to play flyout. Added mid-build:
 - the owner's typography reference (gradient wordmark and rule);
 - collision-aware flyouts (orchestrator review);

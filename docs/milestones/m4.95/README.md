@@ -1,6 +1,6 @@
 # M4.95 Trees up close: summary
 
-**Status:** ✅ Shipped; the owner's before/after review is pending.
+**Status:** ✅ Shipped; the owner's before/after review is closed by the owner 2026-12-25.
 - **Tests:** 1075 unit tests (+30). The `m495-trees` E2E (4 tests) is written and type-checked, and awaits CI.
 - **Code review:** 1 bug, fixed.
 - **QA:** 2 Minor bugs, both fixed.

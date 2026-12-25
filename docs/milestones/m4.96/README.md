@@ -1,6 +1,6 @@
 # M4.96 Everything else on screen: summary
 
-**Status:** ✅ Shipped; the owner's before/after review is pending.
+**Status:** ✅ Shipped; the owner's before/after review is closed by the owner 2026-12-25.
 - **Tests:** 1132 unit tests (+57 over M4.95). The `m496-ui` E2E (11 tests) is written and type-checked, and awaits CI.
 - **Code review:** 3 bugs (1 UI, 2 render), all fixed.
 - **QA:** 2 Minor findings: one bug, fixed; one budget overrun, accepted.
@@ -67,7 +67,9 @@
 
 ## Owner review items
 
+**Closed by the owner 2026-12-25.** The E2E specs for M4.94–M4.96 went green on cloud CI in PR #1.
+
+
 - The meadow's banked ring is quieter but still a large ellipse on the dark ash.
 - The riding owlet is about 13% larger than before; check that it doesn't hide the fox's head.
 - The heat shimmer has only been judged in still frames.
-- The E2E specs for M4.94, M4.95 and M4.96 all await their first CI run.

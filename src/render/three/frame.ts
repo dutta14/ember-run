@@ -1,9 +1,11 @@
-import type { Color } from 'three';
-import type { ART, QUALITY } from '../../config';
+import { Color } from 'three';
+import { ART, QUALITY, RENDER, RENDER3D } from '../../config';
 import type { World } from '../../sim/world';
-import type { Atmosphere } from '../shared/palette';
-import type { WeatherVisual } from '../shared/weather';
-import type { RenderFlags } from '../types';
+import { atmosphere, type Atmosphere } from '../shared/palette';
+import { applyWeather, createWeatherVisual, type WeatherVisual } from '../shared/weather';
+import { nearness3d } from '../shared/view3d';
+import type { QualityTier, RenderFlags } from '../types';
+import type { CameraRig } from './rig';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
 export type ArtTier = (typeof ART.TIER)['high' | 'medium' | 'low'];
@@ -85,4 +87,60 @@ export function fgTrunkScale(sx: number, foxX: number): number {
 /** Half the visible width (m) at world depth z, with margin, for the current main camera. */
 export function halfWidthAt(f: Pick<Frame, 'camDist' | 'aspect' | 'tanHalf'>, z: number, margin = 1.1): number {
   return (f.camDist + Math.max(0, -z)) * f.tanHalf * f.aspect * margin;
+}
+
+/** The one `Frame` the renderer fills each frame (`world` is set by the first `fillFrame`). */
+export function createFrame(tier: QualityTier, flags: RenderFlags): Frame {
+  const c = (): Color => new Color();
+  return {
+    world: null as unknown as World,
+    title: true,
+    time: 0,
+    dt: 0,
+    alpha: 1,
+    n: 0,
+    atm: atmosphere(0),
+    flags,
+    caps: QUALITY[tier],
+    art: ART.TIER[tier],
+    c0: 0,
+    c1: 1,
+    viewL: 0,
+    viewR: 1,
+    wind: 1,
+    weather: createWeatherVisual(),
+    frontX: null,
+    camY: 0,
+    camX: 0,
+    camDist: 30,
+    aspect: 1,
+    tanHalf: Math.tan((RENDER3D.FOV * Math.PI) / 360),
+    colors: { haze: c(), skyHorizon: c(), foliage: c(), trunk: c(), shrub: c(), grass: c(), groundBody: c(), water: c() },
+  };
+}
+
+type RigView = Pick<CameraRig, 'camX' | 'camY' | 'dist' | 'aspect' | 'left' | 'right'>;
+
+/** Per frame: nearness smoothing (`f.n`), atmosphere, weather and the main camera fields. The content window comes later (inset pick). */
+export function fillFrame(f: Frame, world: World, title: boolean, time: number, dt: number, alpha: number, frontX: number | null, rig: RigView): void {
+  const fire = world.fire;
+  const nRaw = title ? 0 : nearness3d(world.fox.x - (fire.burningCount > 0 ? fire.frontX + 1 : world.director.lastFrontX));
+  f.n += (nRaw - f.n) * (1 - Math.exp(-dt / RENDER.NEARNESS_TAU));
+  if (title) f.n = 0;
+  atmosphere(f.n, f.atm);
+  f.world = world;
+  f.title = title;
+  f.time = time;
+  f.dt = dt;
+  f.alpha = alpha;
+  f.wind = title ? 1 : world.wind;
+  if (title) Object.assign(f.weather, createWeatherVisual());
+  else applyWeather(f.weather, world.weather, world.director.wind, world.smoke.veil, dt, f.flags.reducedFlash);
+  f.frontX = frontX;
+  f.camX = rig.camX;
+  f.camY = rig.camY;
+  f.camDist = rig.dist;
+  f.aspect = rig.aspect;
+  f.viewL = rig.left;
+  f.viewR = rig.right;
 }

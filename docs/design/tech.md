@@ -62,35 +62,48 @@ The boxes define ownership; the arrows show runtime data and control flow, not i
 | `src/audio/` | Web Audio graph, voices, ambience/music scheduling and scene response | Game progression or authoritative simulation state |
 | `src/config.ts`, rule tables and `src/copy.ts` | Shared tuning, rule data and player-facing copy | Hidden per-component copies of game rules or strings |
 
-`GameController` is the composition root at runtime. `main.tsx` creates the Solid store, renderer factory and controller, mounts `App`, then starts the controller. The `World` instance held by the controller is authoritative for a run; `AppState` and renderer output are projections of it.
+`GameController` (`src/game/loop.ts`) is the composition root at runtime. `main.tsx` creates the Solid store, renderer factory and controller, mounts `App`, then starts the controller. The `World` instance held by the controller's `RunState` is authoritative for a run; `AppState` and renderer output are projections of it.
+
+Since M6, both hub files are **composition roots**: `GameController` and `ThreeRenderer` build their owners, fix the order in which they're called, and delegate; they hold no behaviour. The "Controller" box above is the controller layer: `GameController` plus the owners it wires (`RendererHost`, `FrameClock`, `EventRouter`, `GameAudio`, `HudProjector`, `BrowserBindings`, `RunState`; §5.11.1). Owners import neither hub, and part-to-part imports are type-only and one-way.
 
 ### 5.2 Run lifecycle and ownership
 
 The store's `screen` is the UI-level state machine: `title -> playing -> paused -> playing -> runOver`, with restart and quit returning to a new run or title. A `World` is created for a run, not for each rendered frame. Its seed and initial completed objectives are supplied by the controller. A fixed `?seed=` produces repeatable runs; without one, the browser creates a seed for the run.
 
-The controller owns lifecycle transitions and their cross-cutting consequences:
+The controller owns lifecycle transitions and their cross-cutting consequences. `GameController` keeps only the order of each transition; every step is one call into the owner of that consequence:
 
-- **Play:** clear input edges and run-scoped feedback, reset the renderer to the current world, start audio, initialize HUD state, and enter `playing`. If the view is still loading, Play is queued; simulation does not proceed without a view.
-- **Pause / resume:** clear held input and edges, publish a final HUD snapshot, pause game buses and stop haptics. Resume resets the frame clock so paused wall time is not simulated.
-- **Restart / run again:** construct a fresh world and reset run-owned systems while retaining settings and persisted progression.
-- **Run over:** persist best score/distance and completed objectives, publish run statistics, announce the result, then show the run-over screen after the configured UI delay.
-- **Quit to title:** create a fresh world and apply a pending renderer swap at the run boundary.
+- **Play:** apply a pending renderer swap and hold Play if the view is still loading (`RendererHost.holdPlay`; the run starts once the view is up, so the sim never proceeds without a view), then reset run facts, input edges, feedback, hints, router state, audio (`GameAudio.startRun`), the renderer and the HUD, and enter `playing`.
+- **Pause / resume:** clear held input and edges, freeze the HUD, pause game buses and stop haptics. Resume resyncs the `FrameClock` so paused wall time is not simulated.
+- **Restart / run again:** finish any render-timer window, construct a fresh world (`RunState.fresh`) and play; settings and persisted progression are retained.
+- **Run over:** persist best score/distance and completed objectives, announce the result, project run statistics (`HudProjector.runOver`), then show the run-over screen after the configured UI delay (`RunState.overDue`).
+- **Quit to title:** create a fresh world and hand it to `RendererHost.toTitle`, which applies a pending renderer swap at the run boundary.
 
-The UI calls `GameActions`; it never invokes lifecycle internals or changes simulation fields. Browser blur and hidden-tab transitions auto-pause and release transient input. `destroy()` cancels the animation frame, removes listeners, destroys the current renderer, disposes audio and clears outstanding timers.
+| Concern | Owner (`src/game/`) | Created / started by | Torn down by |
+| --- | --- | --- | --- |
+| Run world, seed, autopilot, per-run facts | `RunState` (`run.ts`) | constructor; `fresh()` per run | — |
+| Fixed-step clock, rAF handle | `FrameClock` (`frameClock.ts`) | `start()` | `stop()` in `destroy()` |
+| Renderer choice, loading, swap, fallback, draw, disposal | `RendererHost` (`rendererHost.ts`) with `ViewLoss` (`viewLoss.ts`) | `attachStage()` | `RendererHost.destroy()` |
+| Event and cue dispatch, feel, fire watch, haptics | `EventRouter` (`router.ts`) | constructor | `stopHaptics()` |
+| Audio engine and settings, footsteps, scene input, stingers | `GameAudio` (`gameAudio.ts`) | `unlock()` on the first gesture | `dispose()` |
+| HUD and progress projection, hint polling | `HudProjector`, `progressProjection` (`hud.ts`) | constructor | — |
+| Window, document and media-query listeners; key, touch and rotate routing | `BrowserBindings` (`browserBindings.ts`) | `bind()` in `start()` | `unbind()` in `destroy()` |
+| Settings load, save, flags and projection | `SettingsSession` (`settings.ts`) | constructor | — |
+| Debug hook (`window.__ember`), FPS and overlay text | `installDebugHook`, `DebugOverlay` (`debugInstall.ts`) | constructor, synchronously, only with `?debug=1` | — |
+
+The UI calls `GameActions`; it never invokes lifecycle internals or changes simulation fields. Browser blur and hidden-tab transitions auto-pause and release transient input. `destroy()` finishes the render timer, stops the clock, unbinds listeners, destroys the renderer host (renderer, loading-note and view-loss timers), disposes audio and stops haptics, in that order.
 
 ### 5.3 Simulation and frame scheduling
 
 `World.step(input)` is the sole authoritative gameplay transition. It advances by `SIM.DT` (1/60 second), updates the simulation systems in a defined order, mutates world state, and queues typed `GameEvent`s. `World.drainEvents()` transfers those events to the controller after each step. `World.snapshot()` derives the compact facts needed by the HUD and other consumers; presentation code should not reimplement those rules.
 
-The controller uses `requestAnimationFrame` as a scheduler, not as the simulation clock:
+`FrameClock` uses `requestAnimationFrame` as a scheduler, not as the simulation clock. It owns the rAF handle and its error trap, the accumulator, catch-up caps and the step loop; `GameController` constructs it with the per-step and per-frame hooks, so the order stays in the composition root:
 
-1. Convert elapsed frame time into accumulated simulation time.
+1. Convert elapsed frame time into accumulated simulation time (only while `playing`, not rotated, and a view is ready).
 2. Run zero or more fixed-size `World.step()` calls, bounded per frame to avoid a spiral of death after a long stall.
-3. After each step, run controller-side per-step observers, derive fire-story beats and dispatch the step's events.
-4. Update frame-level feel/audio and refresh fast HUD fields; publish the broader snapshot at the configured UI rate.
-5. Render once, using the accumulator remainder as interpolation alpha.
+3. After each step (and the debug step tap), `onStep` runs `EventRouter.stepped` (fire watch), `RunState.afterStep` (run facts), then `EventRouter.dispatch`, which delivers each drained event to the renderer, feedback, progress, HUD and run facts, in that order.
+4. Once per frame (`GameController.onFrame`): `EventRouter.updateFeel` (feel, cues, audio), the run-over check and screen delay, `HudProjector.update` (fast fields, the 20 Hz snapshot), `Feedback.update`, then `RendererHost.draw` with the accumulator remainder as interpolation alpha, then the debug overlay.
 
-This separation keeps gameplay independent of refresh rate and makes sim-only behavior testable without graphics. In normal mode, catch-up is deliberately bounded. The debug-only `?debug=1&catchup=1` mode raises the frame catch-up budget for GitHub's slow software-WebGL E2E runner; it is test infrastructure, not a different rules engine. `__ember.advance()` is also debug-only: it invokes the same controller frame body and simulation steps without rendering, advancing the debug frame clock with simulated time. It is for test setup and is not part of player-facing controls.
+This separation keeps gameplay independent of refresh rate and makes sim-only behavior testable without graphics. In normal mode, catch-up is deliberately bounded. The debug-only `?debug=1&catchup=1` mode raises the frame catch-up budget for GitHub's slow software-WebGL E2E runner; it is test infrastructure, not a different rules engine. `__ember.advance()` is also debug-only: `FrameClock.advance` invokes the same frame body and simulation steps without rendering, advancing the debug frame clock (its skew) with simulated time. It is for test setup and is not part of player-facing controls.
 
 Determinism is defined by a seed and an ordered input sequence. Random choices use the simulation RNG derived from the run seed, not ambient randomness in render or UI code. The seeded regression suite protects representative world outcomes when rule ordering or tuning changes.
 
@@ -115,6 +128,14 @@ The controller may own presentation policy derived from simulation facts: `Feel`
 
 `createRenderer.ts` selects the backend from capability, explicit URL override, saved preference and session fallback state. Renderer implementations are dynamically imported. Three.js load failure or timeout aborts and tears down the partial renderer before creating Pixi, so the stage owns one live canvas. A render-time Three.js failure also attempts a 2D recovery; a second context loss pauses and offers the player the explicit continue-in-2D path. Automatic slow-device fallback is applied at a run boundary to avoid swapping the view underneath an active run.
 
+On the controller side, `RendererHost` (`src/game/rendererHost.ts`) is the only owner of the live renderer. It calls the factory, drops stale loads by sequence number, queues Play while loading, applies swaps at run boundaries (`holdPlay`, `toTitle`, or immediately on the title), owns the slow-device, forced-2D and render-failure fallbacks and their once-per-install notices, the view and quality settings, `continueIn2d`, and the per-frame `draw()` (render mode, alpha, render-timer window). It hands the renderer's context-loss callbacks to `ViewLoss` (`src/game/viewLoss.ts`), which owns the lost → restored / 2D-offer state, its two timers and announcements.
+
+Inside the Three.js backend, `ThreeRenderer` is a composition root over parts:
+- `boot.ts` (`bootThree`): WebGL setup, canvas attach, the abortable up-front compile and the debug-only diagnostics chunk; on abort or failure it tears down the partial renderer and rejects.
+- `display.ts` (`Display`): owns the `WebGLRenderer` and canvas: size and DPR, the quality tier manager and its fan-out, context-loss listeners, screen projection and draw stats. It is released last.
+- `sceneGraph.ts` (`buildScene`, `disposeScene`): constructs every drawable and adds it to the scene in a fixed order, and releases them in a fixed order. **Construction and `scene.add` order are draw order** (`Object3D.id` breaks ties when transparent objects sort at equal depth), so any change to this file's order is a visual change.
+- The per-frame order lives in `ThreeRenderer.render`: `display.sample → director.update → fillFrame → lighting.writeColors → inset.pick → lighting.apply → forest.updateUniforms → fx.syncFlags → scenery.update → fx.update → stage.update → lightPass.run → post.render → inset.draw → stage.sense → labels.update → display.readStats → stage.measureFox`.
+
 A renderer must be disposable and reconstructible from the current `World` and settings. Resource ownership belongs to the renderer; `destroy()` must release its canvas, GPU resources and listeners. Rendering may interpolate or smooth presentation, but it must not change simulation outcomes.
 
 ### 5.6 UI and accessibility architecture
@@ -137,7 +158,23 @@ Keep text centralized in `src/copy.ts`. Add user-facing strings there, including
 
 Renderer loading is asynchronous and sequence-numbered: a stale load result is destroyed rather than installed after a newer choice. The controller holds the sim while no renderer is ready, queues Play during initial loading and reports errors through explicit loading/error UI. Recovery is deliberately finite: a 3D failure can fall back to 2D; repeated context loss does not retry forever. A 2D renderer failure is surfaced as an error instead of a success-shaped fallback.
 
-For every new long-lived resource (RAF loop, DOM listener, timeout, audio node, renderer context, observer), name its owner and teardown point. Runs may be restarted repeatedly without multiplying global listeners, canvases, audio contexts or GPU resources. Tests around renderer recovery and restart counts are part of this contract.
+For every new long-lived resource (RAF loop, DOM listener, timeout, audio node, renderer context, observer), name its owner and teardown point. Runs may be restarted repeatedly without multiplying global listeners, canvases, audio contexts or GPU resources. Current owners:
+
+| Resource | Owner | Released by | On restart | On 3D → 2D (swap, render failure, load timeout) |
+| --- | --- | --- | --- | --- |
+| rAF handle | `FrameClock` | `stop()` (destroy, frame error) | kept | kept |
+| Window, document and media-query listeners | `BrowserBindings` | `unbind()` in `destroy()` | kept, never re-added | kept |
+| Loading-note timers (show, slow) | `RendererHost` | the load's `finally`; `RendererHost.destroy()` if destroyed mid-load (M6 decision 9) | — | cleared |
+| Context lost / restored timers | `ViewLoss` | `accept2d()`, `dispose()` | kept | cleared on accepting 2D |
+| Render-timer window (debug) | `RendererHost.timer` | `finishTimer()` on restart, swap, failure, destroy | finished | finished |
+| `AudioContext` (exactly one) and mixer graph | `GameAudio` (created on first unlock) | `GameAudio.dispose()` closes it | kept; `startRun` reuses bed and voices | kept |
+| Haptics pattern | `EventRouter` | `stopHaptics()` on pause, hidden, quit, destroy | stopped | — |
+| Renderer instance | `RendererHost` | `destroy()` on swap, stale load, render failure and controller destroy | kept | destroyed before 2D starts |
+| `WebGLRenderer`, canvas, context-loss listeners | `Display` (created by `bootThree`) | `Display.dispose()`: listeners off, `gl.dispose`, `forceContextLoss`, canvas removed | kept | released (one canvas, ever) |
+| Geometries, materials, textures, render targets, sensor PBOs, overlay DOM | the parts built by `buildScene` | `disposeScene()`, one ordered teardown (M6 decision 10), then `Display.dispose()` | `reset()` reuses pools; counts stable | all disposed |
+| Boot abort listener | `bootThree` | its `finally` | — | removed |
+
+Tests around renderer recovery, restart counts and these teardown points are part of this contract (§5.9).
 
 ### 5.9 Testing architecture
 
@@ -153,7 +190,20 @@ Tests are layered by the boundary they need to prove:
 
 E2E uses fixed seeds and the debug hook to make scenarios repeatable. Use the fastest renderer and quality tier that still prove the assertion. Fast-forward only across intervals where no drawn-frame behavior is under test; retain real frames for camera easing, animation, rendered labels and renderer output. Move assertions that are purely deterministic sim facts to Vitest, but keep browser coverage for what the player sees and does. E2E must never run locally; use `npm run typecheck:e2e` locally and GitHub Actions for browser execution. The CI gate treats a retry-requiring test as flaky and fails the run.
 
-The debug hook is a test seam, not a public game API. It is installed only with `?debug=1`. Its types live in `src/game/debugHook.ts`; keep it deterministic, narrow and read-only where possible. Prefer player-visible evidence (roles, labels, visible text, pixels) first.
+The debug hook is a test seam, not a public game API. It is installed only with `?debug=1`. Its types live in `src/game/debugHook.ts` and its install (synchronous, from the controller constructor) in `src/game/debugInstall.ts`; keep it deterministic, narrow and read-only where possible. Prefer player-visible evidence (roles, labels, visible text, pixels) first.
+
+**Order is behaviour in both hubs, so two parity tests pin it (M6).** Both were written before any M6 move, and their pinned hashes are never re-pinned to make a refactor pass: a changed hash means a reordered fan-out, construction or draw, which is a behaviour change to justify on its own.
+
+| Test | Pins |
+| --- | --- |
+| `src/game/loop.trace.test.ts` | Every call the controller makes on a fake renderer, audio, haptics, store and storage, in order, over a seeded run with pause, hidden tab, context loss, restart, slow-device swap and quit |
+| `src/render/three/renderParity.test.ts` | The real `ThreeRenderer` against a recording fake `WebGLRenderer`: calls into the parts, GL calls and property writes, and a scene-graph digest (construction and `scene.add` order, transforms, uniforms, overlay DOM, `debugInfo`, `diagnostics()`) per phase, plus what `destroy` releases |
+
+**Leak tests prove §5.8:**
+- `src/game/loop.lifecycle.test.ts`: listener count flat over 20 restarts and a quit and zero after `destroy`; one `AudioContext` and stable node count over restarts (also while hidden, and none if sound was never unlocked), closed on `destroy`; a second `destroy` is a no-op.
+- `src/render/three/renderLeak.test.ts`: no new Object3D, material, geometry or texture ids across warm restarts (three's global id counters), and `destroy` releases every reachable GPU resource, the DOM and its listeners.
+- `src/game/loop.renderer.test.ts`: 3D↔2D swaps, stale loads and render-failure recovery destroy every renderer except the current one exactly once.
+- `e2e/m6-lifecycle.spec.ts` (CI): equal geometry and texture counts after 5 restarts on Low with a fixed seed; one canvas and the first load's geometry count after 3D → 2D → 3D × 3 on the title; at most one audio context and a stable node count over 5 restarts on the 2D view.
 
 Since M5, the hook has no renderer handle. Specs and dev scripts read renderer state only through `__ember.diagnostics(opts?)`:
 - It returns a typed, plain-JSON snapshot of the last drawn frame: `{ kind: '2d' }`, or the 3D facts (tier, mode, effects, layers, actor look layers and drawn counts, sky, inset, labels).
@@ -174,6 +224,7 @@ The boundaries above describe the shipped system. The roadmap contains intention
 
 - The simulation currently runs on the main thread, and both renderers receive the live `World`. M10 measures phone performance; M11 moves simulation to a worker only if those measurements justify the change. A worker boundary would replace live-world renderer reads with snapshots.
 - The asset registry/contract is planned for M8–M9. Today, renderer modules still construct their current procedural actors and scenery directly.
+- M6 split the two hubs (`game/loop.ts` 1,270 → 239 lines, `render/three/ThreeRenderer.ts` 1,162 → 198) into composition roots over single-purpose owners (§5.2, §5.5, §5.11.1). `render/three/actors.ts` (847 lines) is **still a hub** and was deliberately left whole: M9 rebuilds that layer around content IDs, so it is split then. Until M9 it must not grow; work around actors belongs in `actorStage.ts`.
 - Final per-biome frame and content budgets are not yet established. M12 owns those budgets and blocking CI gates; until then, measure changes and record concrete performance impact rather than inventing hard limits.
 - There is one run mode today. Zen mode (M21, [modes.md](modes.md)) adds a `RUN_MODES` rules table that says which simulation systems step, a progress schema v2 with a lifetime record of saved animals, and an "after" scene preset in both renderers. Until then, don't add mode flags speculatively.
 
@@ -188,22 +239,56 @@ These are staged migration points, not reasons to add speculative abstractions e
 - Add a game event when multiple consumers need to react to a simulation fact. Keep the event typed in `src/sim/types.ts`; do not make a renderer callback the only record of an event.
 - Tune shared numbers in their canonical source. Keep player-facing copy centralized. Record architectural decisions in `decisions.md` and milestone-level outcomes under `docs/milestones/<id>/`.
 - Keep dependency direction one-way: simulation does not import presentation; UI does not import simulation internals; renderers do not author gameplay state; the controller coordinates these boundaries.
+- **Hubs are composition roots (M6).** `game/loop.ts` and `render/three/ThreeRenderer.ts` construct owners, fix the per-step, per-event, per-frame, construction and teardown orders, and delegate; they stay at about 200 lines and hold no behaviour. Add behaviour to the owner whose reason to change it is (§5.11.1), or to a new flat sibling module, never to the hub. Owners never import a hub; imports between owners are type-only and one-way. A loop-side module must not import a `render/three/*` value (it would merge the lazy Three chunk). `actors.ts` is still a hub until M9 (§5.10).
+
+Where new content goes, so neither hub is the file you edit:
+
+| Adding… | Files (M7–M9 turn the data parts into registry entries) | Touches `loop.ts` / `ThreeRenderer.ts`? |
+| --- | --- | --- |
+| **A biome** | Gameplay data: `config.ts`, then the M7 biome registry. 3D scenery: `scenery.ts` (layer set), `flora/` + `forest.ts` (vegetation), `terrain/` (ground), `ridges.ts` / `backdropRows.ts` (far layers); new drawables are built in `sceneGraph.ts` (a draw-order change). Palette and light: `lighting.ts`. Sound: `gameAudio.ts` scene input + `audio/` ambience. 2D: `render/pixi/` | No |
+| **A species** | `sim/species.ts` (`SPECIES` row), `render/three/species/<id>.ts` + `ACTOR_BUILDERS`, `look/params.ts`, `render/pixi/` actor, `audio/scene` step profile. The router and HUD already read species flags | No. A species with a new motion mode (carried, swooping) still edits `actors.ts` until M9 |
 
 #### 5.11.1 Current module map
 
 | Path | Architectural role |
 | --- | --- |
 | `src/main.tsx` | Composition root: store, renderer factory, controller, Solid mount and hot-dispose |
-| `src/game/loop.ts` | Runtime coordinator: lifecycle, RAF/fixed-step clock, input, event dispatch, UI projection and effects |
+| `src/game/loop.ts` | Composition root (`GameController`): builds the owners below, implements `GameActions` as delegates, orders the run lifecycle and the per-step and per-frame hooks, `start` and `destroy` |
+| `src/game/run.ts` | `RunState`: the current `World`, seed, debug autopilot and per-run facts (run-over timing, hint facts) |
+| `src/game/frameClock.ts` | `FrameClock`: rAF and its error trap, accumulator, catch-up caps, step loop, debug `advance` and its clock skew |
+| `src/game/router.ts` | `EventRouter`: per-step `GameEvent` dispatch, feel and fire watch, cue fan-out (`STORY_CUES` survive `?feel=0`), haptics, cue counts |
+| `src/game/rendererHost.ts` | `RendererHost`, `RendererFactory`: renderer choice, sequence-numbered loading, queued Play, run-boundary swaps, slow/forced-2D/render-failure fallback and notices, view and quality settings, `draw()`, disposal |
+| `src/game/viewLoss.ts` | `ViewLoss`: context lost → restored / 2D-offer state, its two timers and announcements |
+| `src/game/gameAudio.ts` | `GameAudio`: `AudioEngine` lifecycle (null with `?feel=0`), sound and volume settings, footsteps, audio scene input, stingers |
+| `src/game/hud.ts` | `HudProjector`, `progressProjection`: fast HUD fields, 20 Hz snapshot, hint polling, run-over and progress store projection |
+| `src/game/browserBindings.ts` | `BrowserBindings`: window, document and media-query listeners and their teardown; key routing, touch detection, rotate prompt |
+| `src/game/settings.ts` | Settings records, load/save, and `SettingsSession` (save with note, renderer flags, store projection) |
+| `src/game/hints.ts` | Hint policy and the pure `hintContextOf()` |
+| `src/game/urlOptions.ts` | `parseUrlOptions`: `?seed=`, `?debug=1`, `?feel=0`, `?catchup=1` |
 | `src/game/input.ts` | Keyboard/pointer/touch normalization and edge consumption |
-| `src/game/debugHook.ts`, `src/game/renderTiming.ts` | `?debug=1` hook types (`window.__ember`) and the render-timing window behind `timeRender` |
+| `src/game/debugHook.ts`, `src/game/debugInstall.ts`, `src/game/renderTiming.ts` | `?debug=1` hook types (`window.__ember`), its synchronous install with the FPS/overlay text (`DebugOverlay`), and the render-timing window behind `timeRender` |
 | `src/sim/world.ts` | Authoritative run state and deterministic step orchestration |
 | `src/sim/` | Rule systems: fire, terrain, fox, followers, refuges, weather, embers, scoring and RNG |
 | `src/render/createRenderer.ts` | Renderer choice, dynamic loading, timeout and fallback |
-| `src/render/types.ts` | Renderer contract, render modes and callbacks |
+| `src/render/types.ts` | Renderer contract (`GameRenderer`, `RendererOptions`), render modes and callbacks |
 | `src/render/diagnostics.ts` | Typed, plain-JSON renderer diagnostics contract for tests and scripts (3D producer: `src/render/three/diagnostics.ts`, debug-only chunk; `debugInfo`: `src/render/three/debugInfo.ts`) |
 | `src/render/shared/` | Shared presentation math and decisions |
-| `src/render/three/` | Primary Three.js 2.5D renderer and owned scene resources |
+| `src/render/three/ThreeRenderer.ts` | Composition root: owns the parts, the `GameRenderer` surface, the per-frame order, `resetRun`/`destroy` order and `diagSource` |
+| `src/render/three/boot.ts` | `bootThree`: WebGL setup, canvas attach, abortable compile, debug chunk, teardown on failure |
+| `src/render/three/display.ts` | `Display`: the `WebGLRenderer` and canvas, size/DPR, quality tiers and fan-out, context-loss listeners, projection, draw stats; released last |
+| `src/render/three/sceneGraph.ts` | `buildScene`, `disposeScene`: every drawable, built and added in draw order, and the ordered teardown |
+| `src/render/three/frame.ts` | The per-frame `Frame` contract: `createFrame`, `fillFrame` (nearness smoothing) |
+| `src/render/three/scenery.ts` | `Scenery`: biome scenery (sky and anchor, ridges, forest and backdrop rows, terrain, water, props), reset and update |
+| `src/render/three/lighting.ts` | `SceneLighting`: biome palette and light (hemisphere, sun, fire point lights, fog, sky colours, exposure, water and ridge light) |
+| `src/render/three/director.ts` | `CameraDirector`: fox pose, follow framing, spot and focus holds, trauma, speed-line latch |
+| `src/render/three/fx.ts` | `FireFx`: fire, smoke and juice passes, flags, speed lines |
+| `src/render/three/actorStage.ts` | `ActorStage`: fox, rabbits, refuges and title cast around `ActorsView`; contrast sensor, probe, screen boxes |
+| `src/render/three/actors.ts` | `ActorsView`: draws actors. Still a hub (847 lines) until M9; must not grow |
+| `src/render/three/reactions.ts` | `Reactions`: sim events and feel cues → rings, bursts, arcs, camera kicks, labels, near-miss |
+| `src/render/three/lightPass.ts` | `LightPass`: shadow fit or tree blobs, grade and vignette, god rays, screen overlay, heat shimmer |
+| `src/render/three/inset.ts` | `InsetView` and `InsetPass`: refuge picture-in-picture pick, fade, content window and draw |
+| `src/render/three/overlay.ts` | `Overlay` (DOM overlay) and `WorldLabels`: inset frame, refuge markers, Firebreak and meadow labels |
+| `src/render/three/` (other) | Owned scene resources: forest, flora, terrain, species, look, post, rig |
 | `src/render/pixi/` | PixiJS 2D fallback renderer |
 | `src/ui/App.tsx`, `src/ui/store.ts` | UI composition and state/action boundary |
 | `src/audio/` | Web Audio engine, synthesis, ambience, music and scene mapping |

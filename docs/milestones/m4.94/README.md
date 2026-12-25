@@ -1,6 +1,6 @@
 # M4.94 Calm-scene fidelity: summary
 
-**Status:** ✅ Shipped, owner before/after review pending. 1045 unit tests (+108). The `m494-calm-scene` E2E (7 tests) is written and type-checked and awaits CI. Code review: 3 bugs, all fixed. QA: 2 bugs, both fixed. Render only: `src/sim` is unchanged and GOLDEN wasn't re-pinned.
+**Status:** ✅ Shipped; owner before/after review closed by the owner 2026-12-25. 1045 unit tests (+108). The `m494-calm-scene` E2E (7 tests) is written and type-checked, green on cloud CI in PR #1. Code review: 3 bugs, all fixed. QA: 2 bugs, both fixed. Render only: `src/sim` is unchanged and GOLDEN wasn't re-pinned.
 
 **Owner ask:** "Improve the UI of current stuff before extracting them into glb's or adding more UI." The wide calm view on High failed the fidelity bar ([fidelity-audit.md, findings after M4.93](../../fidelity-audit.md#findings-after-m493-owner-2026-12-23)).
 

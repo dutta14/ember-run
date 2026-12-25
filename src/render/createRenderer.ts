@@ -1,5 +1,5 @@
 import { RENDER3D } from '../config';
-import type { GameRenderer, QualitySetting, RenderFlags, RendererCallbacks, RendererKind } from './types';
+import type { GameRenderer, RendererKind, RendererOptions } from './types';
 
 /** `?renderer=2d|3d` (case-insensitive); anything else is treated as absent. */
 export type RendererParam = RendererKind | null;
@@ -47,15 +47,6 @@ export function probeWebGL2(): boolean {
   } catch {
     return false;
   }
-}
-
-export interface RendererOptions {
-  quality: QualitySetting;
-  flags: RenderFlags;
-  autoFallback: boolean;
-  callbacks: RendererCallbacks;
-  /** `?debug=1`: also load the 3D diagnostics producer (debug-only code players never fetch). */
-  debug?: boolean;
 }
 
 export interface LoadedRenderer {

@@ -1,4 +1,7 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial, type PointLight } from 'three';
+import { ART, RENDER3D } from '../../config';
+import type { QualityTier } from '../types';
+import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { buildTree, SPECIES, type Lod, type Species } from './treeKit';
 import { createTreeShared, treeDepthMaterial, treeMaterial, type TreeShared } from './treeMaterial';
@@ -233,6 +236,37 @@ export class Forest {
       m.alphaToCoverage = on;
       m.needsUpdate = true;
     }
+  }
+
+  /** Per-frame tree uniforms: time, wind, nearness, tier/reduced-motion switches, the two strongest fire lights. */
+  updateUniforms(f: Frame, tier: QualityTier, lights: readonly PointLight[]): void {
+    const u = this.shared;
+    const art = f.art;
+    const rm = f.flags.reducedMotion;
+    u.uTime.value = f.time;
+    u.uWind.value = f.weather.windVis;
+    u.uNear.value = f.n;
+    u.uBark.value = art.bark;
+    u.uTrans.value = art.translucency > 0 ? 1 : 0;
+    u.uRimK.value = ART.SKY_ANCHOR.rim.k[tier];
+    u.uAspTrans.value = ART.TREE_CARDS.backlight.k[tier];
+    u.uGust.value = art.gusts && !rm ? 1 : 0;
+    u.uSwayZ.value = art.swayZ && !rm ? 1 : 0;
+    u.uFlutter.value = art.flutter && !rm ? 1 : 0;
+    let a: PointLight | null = null;
+    let b: PointLight | null = null;
+    for (const l of lights) {
+      if (l.intensity <= 0) continue;
+      if (!a || l.intensity > a.intensity) {
+        b = a;
+        a = l;
+      } else if (!b || l.intensity > b.intensity) b = l;
+    }
+    const k = 1 / Math.max(1, RENDER3D.LIGHT_DISTANCE);
+    if (a) u.uFireL0.value.set(a.position.x, a.position.y, a.position.z, Math.min(1.5, a.intensity * k));
+    else u.uFireL0.value.w = 0;
+    if (b && art.translucency > 1) u.uFireL1.value.set(b.position.x, b.position.y, b.position.z, Math.min(1.5, b.intensity * k));
+    else u.uFireL1.value.w = 0;
   }
 
   dispose(): void {
