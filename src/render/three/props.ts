@@ -30,10 +30,10 @@ import { floorY, meander } from './terrain';
  * the other kinds' vertices collapse to a point), so props cost one draw (+1 shadow caster).
  */
 const P = ART.PROPS;
-export const PROP_CHUNK_M = P.chunkM;
+const PROP_CHUNK_M = P.chunkM;
 export const PROP_BOULDER = 0;
 export const PROP_LOG = 1;
-export const PROP_STUMP = 2;
+const PROP_STUMP = 2;
 export type PropKind = typeof PROP_BOULDER | typeof PROP_LOG | typeof PROP_STUMP;
 
 export interface PropSpec {
@@ -135,10 +135,10 @@ export function propAllowed(p: PropSpec, t: PropTerrain): boolean {
 const KIND_ATTR = 'aKind';
 
 /** M4.5 W7: render-only boulder shape variants (the spec kind stays PROP_BOULDER; `iKind` picks the mesh). */
-export const PROP_BOULDER_B = 3;
-export const PROP_BOULDER_C = 4;
+const PROP_BOULDER_B = 3;
+const PROP_BOULDER_C = 4;
 /** Boulder variant mesh kind for a spec hash (deterministic). */
-export function boulderVariant(h: number): number {
+function boulderVariant(h: number): number {
   const k = Math.floor(h * 997) % 3;
   return k === 0 ? PROP_BOULDER : k === 1 ? PROP_BOULDER_B : PROP_BOULDER_C;
 }
@@ -231,7 +231,7 @@ function boulderShape(seed: number, squash: number): BufferGeometry {
 }
 
 /** The merged prop geometry: unit boulders (3 variants), log (length 1 along x, radius 1), stump (height 1, radius 1). */
-export function buildPropGeometry(): BufferGeometry {
+function buildPropGeometry(): BufferGeometry {
   const log = new CylinderGeometry(1, 1, 1, 8, 2);
   log.rotateZ(Math.PI / 2);
   // W7: a broken, jagged end on +x (the cap centre and rim splinter out).

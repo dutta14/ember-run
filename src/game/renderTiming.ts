@@ -8,14 +8,14 @@ import type { RenderTimingOptions } from './debugHook';
  * adds the extra facts (tier, draw calls).
  */
 
-export interface TimingStats {
+interface TimingStats {
   frames: number;
   meanMs: number;
   p95Ms: number;
   maxMs: number;
 }
 
-export const TIMING_SECONDS = { min: 0.5, max: 30 } as const;
+const TIMING_SECONDS = { min: 0.5, max: 30 } as const;
 
 /** Drop the warm-up samples (default min(10, n >> 3)), then mean, p95 (index floor(n × 0.95)) and max. */
 export function reduceTimings(samples: readonly number[], warmupFrames?: number): TimingStats {

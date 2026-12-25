@@ -11,7 +11,7 @@ const DEG = Math.PI / 180;
 const DRIFT = { DEG: 0.04, HZ: 0.15, FADE_S: 1.2 } as const;
 
 /** Inputs for one framing update (play mode). */
-export interface RigTargets {
+interface RigTargets {
   frontX: number | null;
   spotX: number | null;
   focusX: number | null;

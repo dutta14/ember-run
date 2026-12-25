@@ -4,7 +4,7 @@ import { t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Icon, type IconName } from './icons';
 
-export interface TouchControlsProps {
+interface TouchControlsProps {
   state: AppState;
   actions: Pick<GameActions, 'touchBrake' | 'touchPress'>;
 }

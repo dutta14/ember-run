@@ -28,7 +28,7 @@ class FakeParam {
   }
 }
 
-export class FakeNode {
+class FakeNode {
   readonly gain = new FakeParam(1);
   readonly frequency = new FakeParam(350);
   readonly Q = new FakeParam(1);

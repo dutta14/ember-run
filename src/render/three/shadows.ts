@@ -2,8 +2,6 @@ import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Pla
 import { ART } from '../../config';
 import type { QualityTier } from '../types';
 
-/** Shadow method per tier (§E.2 / ART.TIER.*.shadows). */
-export type ShadowMode = 'map' | 'blob' | 'actors';
 
 /** Max tree blob decals per tier: High uses the shadow map, Low blobs only the fox and rabbits. */
 export const TREE_BLOB_CAP: Record<QualityTier, number> = { high: 0, medium: 48, low: 0 };

@@ -222,7 +222,7 @@ export class VoiceGraph {
   }
 }
 
-export interface FdnReverb {
+interface FdnReverb {
   /** Send into this node. */
   readonly input: GainNode;
   readonly nodes: AudioNode[];

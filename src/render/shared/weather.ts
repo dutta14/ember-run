@@ -46,7 +46,7 @@ const easeInOutSine = (x: number): number => 0.5 - 0.5 * Math.cos(Math.PI * Math
  * Anticipation weight 0..1 of the current shift: rises over the warning, then fades over the sim ramp so the
  * effective wind takes over without a dip (the ramp-out and settle come from the sim envelope itself).
  */
-export function anticipationW(w: WeatherState): number {
+function anticipationW(w: WeatherState): number {
   const tr = windTrend(w);
   if (!tr) return 0;
   if (tr.phase === 'warning') return easeInOutSine(tr.t / WEATHER.WARN_S);

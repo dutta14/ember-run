@@ -22,7 +22,7 @@ export interface RowParams {
   tallH: number;
 }
 
-export interface RowTrees {
+interface RowTrees {
   n: number;
   x: Float64Array;
   h: Float64Array;
@@ -63,7 +63,7 @@ function vnoise(x: number, key: number): number {
 }
 
 /** 2-octave clump field 0..1 at world x. */
-export function clumpField(p: RowParams, key: number, x: number): number {
+function clumpField(p: RowParams, key: number, x: number): number {
   const u = x / p.wave;
   return (vnoise(u, key + 11) * 2 + vnoise(u * 2.03 + 7.3, key + 13)) / 3;
 }

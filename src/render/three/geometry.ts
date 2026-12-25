@@ -1,18 +1,5 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry } from 'three';
+import { BufferAttribute, BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-
-/** Paint a flat vertex colour (linear rgb) onto a non-indexed geometry. */
-export function paint(g: BufferGeometry, r: number, gr: number, b: number): BufferGeometry {
-  const n = g.getAttribute('position').count;
-  const c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    c[i * 3] = r;
-    c[i * 3 + 1] = gr;
-    c[i * 3 + 2] = b;
-  }
-  g.setAttribute('color', new BufferAttribute(c, 3));
-  return g;
-}
 
 /** Merge and dispose the parts. All parts must share the same attribute set. */
 export function mergeOwned(parts: BufferGeometry[]): BufferGeometry {
@@ -66,27 +53,3 @@ export function withOutlineNormals(g: BufferGeometry): BufferGeometry {
   g.setAttribute('outlineNormal', new BufferAttribute(out, 3));
   return g;
 }
-
-/** Charcoal skeleton of a burnt tree (unit height): narrowed trunk + three pairs of bare branches. */
-export function skeleton(): BufferGeometry {
-  const parts: BufferGeometry[] = [];
-  const trunk = new CylinderGeometry(0.012, 0.03, 0.92, 5, 1, true);
-  trunk.translate(0, 0.46, 0);
-  parts.push(trunk);
-  const levels = [0.45, 0.62, 0.78];
-  for (let i = 0; i < levels.length; i++) {
-    const y = levels[i] ?? 0.5;
-    const len = 0.18 * (1 - i * 0.15);
-    for (const side of [-1, 1]) {
-      const b = new BoxGeometry(len, 0.012, 0.012);
-      b.translate(len / 2, 0, 0);
-      b.rotateZ((35 * Math.PI) / 180);
-      if (side < 0) b.rotateY(Math.PI);
-      b.rotateY(i * 1.1);
-      b.translate(0, y, 0);
-      parts.push(b);
-    }
-  }
-  return mergeOwned(parts);
-}
-

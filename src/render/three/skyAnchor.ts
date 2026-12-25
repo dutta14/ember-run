@@ -67,7 +67,7 @@ export function calmAerial(out: Color): Color {
   return aerialAt(1, new Color(S.top[0]), new Color(S.mid[0]), new Color(S.horizon[0]), out);
 }
 
-export interface SkyTarget {
+interface SkyTarget {
   readonly top: Color;
   readonly mid: Color;
   readonly horizon: Color;

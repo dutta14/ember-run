@@ -43,7 +43,7 @@ export type RefugeDef = { [K in RefugeKind]: RefugeDefOf<K> }[RefugeKind];
 /** Refuge kinds the terrain generator places. */
 export type TerrainRefugeKind = Exclude<RefugeKind, 'meadow'>;
 
-export interface Tree {
+interface Tree {
   x: number;
   col: number;
   height: number;

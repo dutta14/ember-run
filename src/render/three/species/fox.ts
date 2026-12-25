@@ -55,9 +55,9 @@ export const FOX_BONE = {
   tail: 13,
 } as const;
 export const FOX_TAIL_N = 10;
-export const FOX_TAIL_SEG = 0.042;
+const FOX_TAIL_SEG = 0.042;
 /** Upper / lower leg lengths: fore (shoulder → carpus → paw) and hind (hip → hock → paw). */
-export const FOX_LEG = { foreUp: 0.17, foreLo: 0.15, hindUp: 0.21, hindLo: 0.17 } as const;
+const FOX_LEG = { foreUp: 0.17, foreLo: 0.15, hindUp: 0.21, hindLo: 0.17 } as const;
 /** Hind rest angles: the femur back, the hock forward again (a backward hock, spec §3.1). */
 export const FOX_HOCK = { up: -0.32, lo: 0.52 } as const;
 
@@ -217,7 +217,7 @@ function lowerLeg(hind: boolean): BufferGeometry[] {
 }
 
 /** Tail segment `i` of 10 (0.42 u brush, thickest at 40%, white tip 18%, dark dorsal line on the first half). */
-export const tailRadius = (u: number): number => 0.075 * Math.sin(Math.PI * Math.min(1, Math.max(0, u)) ** 0.75) * (u < 0.4 ? 0.55 + 0.45 * (u / 0.4) : 1) + 0.012;
+const tailRadius = (u: number): number => 0.075 * Math.sin(Math.PI * Math.min(1, Math.max(0, u)) ** 0.75) * (u < 0.4 ? 0.55 + 0.45 * (u / 0.4) : 1) + 0.012;
 
 function tailPart(i: number): BufferGeometry {
   const L = FOX_TAIL_SEG;
@@ -338,7 +338,7 @@ export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Mat
 // ───────────── motion helpers (pure; actors.ts drives the bones with them) ─────────────
 
 /** Rotary gallop footfalls (spec §5.1): LH 0, RH 0.10, LF 0.45, RF 0.55, in FOX_BONE.leg order (LF, RF, LH, RH). */
-export const FOX_FOOTFALL = [0.45, 0.55, 0, 0.1] as const;
+const FOX_FOOTFALL = [0.45, 0.55, 0, 0.1] as const;
 
 const ROT = new Euler();
 const QT = new Quaternion();

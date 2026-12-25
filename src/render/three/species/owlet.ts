@@ -290,7 +290,7 @@ export function callPose(age: number, out: CallPose): CallPose {
   return out;
 }
 
-export interface SwoopPose {
+interface SwoopPose {
   /** Parent offset from the owlet's ground spot (m), and its opacity 0..1 (a dithered fade). */
   px: number;
   py: number;
@@ -323,7 +323,7 @@ const bez = (u: number, i: 0 | 1 | 2): number => {
 };
 
 /** Wing stroke at swoop time `t`: glide at a 5° dihedral, two full beats, then a shallow climb-out beat. */
-export function swoopFlap(t: number): number {
+function swoopFlap(t: number): number {
   const b = t - BEATS_AT;
   // M96-10: wings fully spread (flap 0) through the pickup, so the dark leading edge and the fingers read.
   const hold = Math.abs(t - PICK_S);
@@ -350,4 +350,3 @@ export function swoopPose(t: number, total: number, reducedMotion: boolean): Swo
   const tail = Math.min(1, Math.max(0, (total - t) / 0.25));
   return { px: bez(e, 0), py: bez(e, 1), pz: bez(e, 2), parent: tail, flap: swoopFlap(t), pick: Math.min(1, Math.max(0, (t - PICK_S) / 0.1)), owlet: tail };
 }
-

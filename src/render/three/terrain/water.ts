@@ -15,12 +15,6 @@ const FO = ART.WATER_FOAM;
 export function waterDepthK(distM: number, deepM: number = ART.WATER.deepM): number {
   return smoothstep(0, deepM, distM);
 }
-const C_W_SHALLOW = new Color(ART.WATER.shallow);
-const C_W_DEEP = new Color(ART.WATER.deep);
-/** W1 body colour (linear) at `distM` from the waterline, before reflections. */
-export function waterBodyColor(distM: number, out: Color = new Color()): Color {
-  return out.copy(C_W_SHALLOW).lerp(C_W_DEEP, waterDepthK(distM));
-}
 /**
  * Off-lane weight (0..1) of a stream bank at sim x: 1 on the bank top, easing (smoothstep) to 0
  * `bankEaseM` m outward, and 0 on the run lane so actors (on the sim height) never float.
@@ -55,7 +49,7 @@ export function easeBank(y: number, sx: number, z: number, off: number, streams:
  * Where a stream's water plane meets its banks (sim x): the bank columns slope linearly from the
  * dry neighbour's height to the bed, so the waterline is where that slope crosses `waterY`.
  */
-export function streamWaterline(t: HeightSource, x0: number, x1: number, bedY: number, waterY: number): [number, number] {
+function streamWaterline(t: HeightSource, x0: number, x1: number, bedY: number, waterY: number): [number, number] {
   const hl = t.heightAt(x0 - 1);
   const hr = t.heightAt(x1);
   const xl = hl > waterY ? x0 - 1 + (hl - waterY) / Math.max(1e-3, hl - bedY) : x0 - 1;

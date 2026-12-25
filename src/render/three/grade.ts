@@ -4,7 +4,7 @@ import { ART } from '../../config';
 import { clamp01, LUMA_GLSL, luminance, smoothstep, type Rgb } from './colorMath';
 
 /** One grade's parameters (design spec §E.3; ART.GRADE.calm / .fire). */
-export interface GradeParams {
+interface GradeParams {
   shadow: number;
   sStr: number;
   mid: number;
@@ -44,7 +44,7 @@ function hueSat(r: number, g: number, b: number): [number, number] {
 }
 
 /** 1 at hue 175–205°, feathered 20° either side; scaled by saturation so greys aren't "teal". */
-export function cyanTeal(r: number, g: number, b: number): number {
+function cyanTeal(r: number, g: number, b: number): number {
   const [h, s] = hueSat(r, g, b);
   const k = h < 175 ? smoothstep(155, 175, h) : 1 - smoothstep(205, 225, h);
   return k * smoothstep(0.05, 0.2, s);
@@ -150,7 +150,7 @@ function lutTexture(data: Uint8Array, size: number): Data3DTexture {
 }
 
 /** Both LUT textures, baked once per renderer. */
-export function createGradeLuts(): { calm: Data3DTexture; fire: Data3DTexture } {
+function createGradeLuts(): { calm: Data3DTexture; fire: Data3DTexture } {
   const G = ART.GRADE;
   return {
     calm: lutTexture(buildLut(G.calm, G.size, G.hueProtect, false), G.size),
@@ -231,7 +231,7 @@ void main() {
 }
 `;
 
-export interface GradeUniforms {
+interface GradeUniforms {
   tDiffuse: { value: Texture | null };
   uLutA: { value: Data3DTexture };
   uLutB: { value: Data3DTexture };

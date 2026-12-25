@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { Objectives } from './Objectives';
 import { useDialogKeys } from './dialog';
 
-export interface RunOverProps {
+interface RunOverProps {
   state: AppState;
   actions: Pick<GameActions, 'runAgain' | 'quitToTitle' | 'heldKeys'>;
 }

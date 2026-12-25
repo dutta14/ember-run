@@ -25,14 +25,14 @@ export type Rng = (k: number) => number;
 export type Lod = 0 | 1 | 2;
 /** Trunk diameter as a fraction of tree height (sim trunkW ≈ 0.22 + 0.025·H → ≈ 0.047 at 10 m). */
 export const TRUNK_W = 0.05;
-export interface VAttr {
+interface VAttr {
   part: number;
   rimK: number;
   id: number;
   anchor: V3;
 }
 /** Card kinds written to `aCard.z`. */
-export const CARD_SOLID = 0;
+const CARD_SOLID = 0;
 export const CARD_NEEDLE = 1;
 export const CARD_LEAF = 2;
 /** M4.95 art review 2: camera-facing conifer crown tier (position.x = signed lateral offset). */
@@ -123,16 +123,6 @@ export class Builder {
   }
 }
 
-export function ring(n: number, r: number, y: number, yaw: number, jr: (i: number) => number = () => 1, jy: (i: number) => number = () => 0, cx = 0, cz = 0): V3[] {
-  const out: V3[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = yaw + (i / n) * Math.PI * 2;
-    const rr = r * jr(i);
-    out.push([cx + Math.cos(a) * rr, y + jy(i), cz + Math.sin(a) * rr]);
-  }
-  return out;
-}
-
 /** A tube control point: centre, radius and (optional) rimK, default 0. */
 export interface TubePt {
   p: V3;
@@ -181,18 +171,6 @@ export function tube(b: Builder, pts: readonly TubePt[], sides: number, part: nu
       const nr = smooth ? ([norm(sub(p00, c0.p)), norm(sub(p01, c0.p)), norm(sub(p11, c1.p)), norm(sub(p10, c1.p))] as const) : undefined;
       b.quad(p00, p01, p11, p10, a0, a0, a1, a1, out, nr);
     }
-  }
-}
-
-/** Closed cone (base ring + apex), `capped` adds the base fan. */
-export function cone(b: Builder, base: V3[], apex: V3, centre: V3, a: VAttr, rim: VAttr, capped: boolean): void {
-  const n = base.length;
-  for (let i = 0; i < n; i++) {
-    const p = base[i] as V3;
-    const q = base[(i + 1) % n] as V3;
-    const out: V3 = [(p[0] + q[0]) / 2 - centre[0], 0.3, (p[2] + q[2]) / 2 - centre[2]];
-    b.tri(p, q, apex, rim, rim, a, out);
-    if (capped) b.tri(p, q, centre, rim, rim, a, [0, -1, 0]);
   }
 }
 

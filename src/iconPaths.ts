@@ -6,7 +6,7 @@
  */
 export const ICON_GRID = { size: 20, stroke: 1.75, inset: 2 } as const;
 
-export interface IconDef {
+interface IconDef {
   /** Stroked paths. */
   paths: readonly string[];
   /** Filled paths (drawn with currentColor). */

@@ -134,7 +134,7 @@ const HINT_DEER_NEAR_M = 30;
 const HINT_TRAMPLE_AFTER_S = 3;
 
 /** In priority order: earlier entries win when several are eligible. */
-export const HINTS: readonly HintDef[] = [
+const HINTS: readonly HintDef[] = [
   { id: 'followersDanger', key: 'hint.followersDanger', when: (c) => c.followerInDanger && c.following > 0 },
   { id: 'windShift', key: 'hint.wind', when: (c) => c.windPhase === 'warning', done: (c) => c.windPhase !== 'warning' },
   { id: 'jump', key: byMode('hint.jump.kbd', 'hint.jump.touch'), when: (c) => c.runTime >= 0.6, done: (c) => c.jumped },
@@ -192,7 +192,7 @@ export const HINTS: readonly HintDef[] = [
   },
 ];
 
-export interface ActiveHint {
+interface ActiveHint {
   id: string;
   text: string;
 }

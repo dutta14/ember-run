@@ -105,7 +105,7 @@ function kindOf(herd: Herd, id: number): Species | undefined {
   return undefined;
 }
 
-export type JoinVerdict = 'ok' | 'lineFull' | 'speciesFull';
+type JoinVerdict = 'ok' | 'lineFull' | 'speciesFull';
 
 function countOf(ids: readonly number[], herd: Herd, species: Species): number {
   let n = 0;

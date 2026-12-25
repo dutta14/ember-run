@@ -14,7 +14,7 @@ const ASPECT = TC.needle.aspect;
 const DEG = Math.PI / 180;
 
 /** Crown form: `spire` (tall slender spruce, sparser see-through top, ref #2) or `skirt` (broad dense fir skirt, ref #1). */
-export interface SpruceForm {
+interface SpruceForm {
   /** Max crown radius (unit height) and the height of the widest point. */
   rMax: number;
   yWide: number;
@@ -35,10 +35,10 @@ export interface SpruceForm {
   stubs: readonly number[];
 }
 
-export const SPIRE: SpruceForm = { rMax: 0.115, yWide: 0.2, y0: 0.09, yLeader: 0.9, taper: 0.9, w0: 12, w1: 7, bias: 0.85, droopLo: 0.55, droopHi: 0.2, trunkTop: 0.82, stubs: [0.4, 0.55, 0.7] };
-export const SKIRT: SpruceForm = { rMax: 0.145, yWide: 0.16, y0: 0.095, yLeader: 0.9, taper: 0.85, w0: 12, w1: 7, bias: 0.9, droopLo: 0.7, droopHi: 0.25, trunkTop: 0.8, stubs: [0.3, 0.48, 0.66] };
+const SPIRE: SpruceForm = { rMax: 0.115, yWide: 0.2, y0: 0.09, yLeader: 0.9, taper: 0.9, w0: 12, w1: 7, bias: 0.85, droopLo: 0.55, droopHi: 0.2, trunkTop: 0.82, stubs: [0.4, 0.55, 0.7] };
+const SKIRT: SpruceForm = { rMax: 0.145, yWide: 0.16, y0: 0.095, yLeader: 0.9, taper: 0.85, w0: 12, w1: 7, bias: 0.9, droopLo: 0.7, droopHi: 0.25, trunkTop: 0.8, stubs: [0.3, 0.48, 0.66] };
 
-export function spruceR(f: SpruceForm, y: number): number {
+function spruceR(f: SpruceForm, y: number): number {
   if (y <= f.yWide) return f.rMax * (0.78 + 0.22 * (y / f.yWide));
   const t = (y - f.yWide) / (1 - f.yWide);
   return f.rMax * Math.max(0.06, Math.pow(Math.max(0, 1 - t), f.taper));
@@ -51,7 +51,7 @@ const crownNormal =
     norm([p[0], (p[1] - cy) * 0.6 + up, p[2]]);
 
 /** Fox-band soft floor (§2.6): C1-smooth, identity above floorY + 0.03, never below floorY. */
-export function softFloor(y: number): number {
+function softFloor(y: number): number {
   const k = CF.floorY + 0.03;
   return y >= k ? y : CF.floorY + 0.03 * Math.exp((y - k) / 0.03);
 }

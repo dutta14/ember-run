@@ -20,7 +20,6 @@ export const SIM = {
 } as const;
 
 export const LAYER = { GROUND: 0, SHRUB: 1, CANOPY: 2 } as const;
-export type Layer = (typeof LAYER)[keyof typeof LAYER];
 export const LAYERS = 3;
 
 export const WORLD = {

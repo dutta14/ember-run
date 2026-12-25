@@ -3,7 +3,7 @@ import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
 import { t } from '../copy';
 import { Icon } from './icons';
 
-export interface ObjectivesProps {
+interface ObjectivesProps {
   objectives: Record<ObjectiveId, boolean>;
   /** Ids completed during the run that just ended (Run Over only). */
   fresh?: readonly ObjectiveId[];

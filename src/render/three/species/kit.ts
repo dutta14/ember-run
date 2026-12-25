@@ -85,7 +85,7 @@ export type LoftPainter = (px: number, py: number, pz: number, nx: number, ny: n
 export type Ring = readonly [x: number, y: number, z: number, ry: number, rz: number];
 
 /** Fur faceting (spec §3.2): ±`v` value jitter from a hash of the rest position (shared vertices agree, no cracks). */
-export function furJitter(c: Color, x: number, y: number, z: number, v = 0.04): Color {
+function furJitter(c: Color, x: number, y: number, z: number, v = 0.04): Color {
   return c.multiplyScalar(1 + (hash3(x, y, z, 7) - 0.5) * 2 * v);
 }
 
@@ -175,7 +175,7 @@ export function loft(rings: readonly Ring[], sides: number, paint: Color | LoftP
 }
 
 /** Catchlight colour (spec §3.3, `#fff8ec`). */
-export const GLINT = 0xfff8ec;
+const GLINT = 0xfff8ec;
 
 /**
  * An eye on the side of a head (spec §3.3): a dark almond disc (`len` × `h`), an optional ring and iris, and a

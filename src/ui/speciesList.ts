@@ -1,7 +1,7 @@
 import { plural } from '../copy';
 import { SPECIES_ORDER, type Species } from '../sim/species';
 
-export type SpeciesCounts = Readonly<Record<Species, number>>;
+type SpeciesCounts = Readonly<Record<Species, number>>;
 
 /** Species with a non-zero count, in species-table order. */
 export function speciesGroups(counts: SpeciesCounts): { species: Species; n: number }[] {

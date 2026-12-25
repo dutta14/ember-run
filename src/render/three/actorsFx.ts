@@ -25,7 +25,7 @@ const C = {
   ring: lin(FIXED.rabbitTail),
 };
 
-export type FxKind = 'ring' | 'drop' | 'splash' | 'droplet';
+type FxKind = 'ring' | 'drop' | 'splash' | 'droplet';
 
 interface Fx {
   active: boolean;

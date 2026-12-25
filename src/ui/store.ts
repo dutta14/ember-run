@@ -149,7 +149,7 @@ export function noObjectives(): Record<ObjectiveId, boolean> {
   return o;
 }
 
-export function initialAppState(overrides: Partial<AppState> = {}): AppState {
+function initialAppState(overrides: Partial<AppState> = {}): AppState {
   return {
     screen: 'title',
     autoPaused: false,

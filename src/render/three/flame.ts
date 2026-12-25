@@ -6,9 +6,9 @@ import { hexLin, type Rgb } from './colorMath';
  * Stops come from ART.FLAME (sRGB hex); the GLSL and the TS evaluator share them, so the
  * ramp the shader draws is the one the tests check.
  */
-export type FlameKind = 'wild' | 'back';
+type FlameKind = 'wild' | 'back';
 
-export interface RampSample {
+interface RampSample {
   r: number;
   g: number;
   b: number;

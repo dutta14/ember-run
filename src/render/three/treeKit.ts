@@ -1,7 +1,7 @@
 import { h01 } from './frame';
 import { aspen, ASPEN_SURVIVOR } from './flora/aspen';
-import { Builder, TRUNK_W, type Lod, type Rng, type TreeGeometryData } from './flora/builder';
-import { fir, pine, spruceR } from './flora/conifer';
+import { Builder, type Lod, type Rng, type TreeGeometryData } from './flora/builder';
+import { fir, pine } from './flora/conifer';
 
 /**
  * Procedural tree kit (M3.5 design spec §B.2; M4.95 needle sprays and leaf cards): unit-height,
@@ -13,7 +13,7 @@ import { fir, pine, spruceR } from './flora/conifer';
 export const SPECIES = ['pine', 'fir', 'aspen'] as const;
 export type Species = (typeof SPECIES)[number];
 export type { Lod, TreeGeometryData };
-export { ASPEN_SURVIVOR, spruceR, TRUNK_W };
+export { ASPEN_SURVIVOR };
 
 /** Triangle ceilings per species [LOD0, LOD1, LOD2] (M4.95 architecture §5). */
 export const TRI_BUDGET: Record<Species, readonly [number, number, number]> = {

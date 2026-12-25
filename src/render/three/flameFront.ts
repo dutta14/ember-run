@@ -12,11 +12,11 @@ const LAYERS = 3;
 /** Side the fire entered a cell from: −1 left neighbour, +1 right, 0 none (spot / vertical), 2 both. */
 export type EntrySide = -1 | 0 | 1 | 2;
 
-export function clamp01(x: number): number {
+function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
 
-export function smoothstep01(x: number): number {
+function smoothstep01(x: number): number {
   const t = clamp01(x);
   return t * t * (3 - 2 * t);
 }

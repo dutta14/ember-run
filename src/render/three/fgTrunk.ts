@@ -14,10 +14,10 @@ import { applyDepthFog, NOISE_GLSL, type FogUniforms } from './materials';
 /** Inner edge of the central keep-out band in NDC (|x| < 0.64 = the central 64% of the width). */
 export const FG_BAND = 0.66;
 /** NDC over which a trunk grows from nothing to full width outside the band. */
-export const FG_BAND_RAMP = 0.12;
+const FG_BAND_RAMP = 0.12;
 /** Fox keep-out (NDC from the fox's screen x to the trunk's near edge) and its ramp. */
-export const FG_FOX_NDC = 0.14;
-export const FG_FOX_NDC_RAMP = 0.1;
+const FG_FOX_NDC = 0.14;
+const FG_FOX_NDC_RAMP = 0.1;
 
 function smooth01(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -51,8 +51,8 @@ export function fgTrunkAlpha(scale: number, px: number): number {
 }
 
 /** Narrow/portrait frames (aspect < 1) have no room for edge framing: trunks fade out by aspect 1.0. */
-export const FG_ASPECT_OFF = 1.0;
-export const FG_ASPECT_FULL = 1.15;
+const FG_ASPECT_OFF = 1.0;
+const FG_ASPECT_FULL = 1.15;
 export function fgAspectScale(aspect: number): number {
   return smooth01(FG_ASPECT_OFF, FG_ASPECT_FULL, aspect);
 }
@@ -61,8 +61,8 @@ export function fgAspectScale(aspect: number): number {
  * Trunk height above its ground point (m) and the root run below it (m). The root run sinks far below
  * any pulled-back frame bottom, so a trunk never ends in mid-air over lower visible ground (owner bug).
  */
-export const FG_TRUNK_H = 70;
-export const FG_TRUNK_ROOT = 45;
+const FG_TRUNK_H = 70;
+const FG_TRUNK_ROOT = 45;
 export function fgTrunkRadius(y: number): number {
   const yy = Math.max(0, y);
   const t = Math.min(1, yy / FG_TRUNK_H);
@@ -189,7 +189,7 @@ const P = new Vector3();
 /** Trunk anchors sit this far below the floor; the visible base is where the floor (drawn nearer) covers it. */
 export const FG_SINK = 0.5;
 /** The ground contact must project at least this far below the frame bottom (NDC). */
-export const FG_BASE_MARGIN = 0.04;
+const FG_BASE_MARGIN = 0.04;
 
 /**
  * Owner rule (no floating trunk): the depth at which a trunk at world x meets the floor BELOW the frame.

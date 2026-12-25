@@ -18,7 +18,7 @@ const CALLER_MARKER_M = 10;
 const FIRE_NEAR_GAP = 20;
 const STREAM_NEAR = 40;
 
-export interface HudProps {
+interface HudProps {
   state: AppState;
   actions: Pick<GameActions, 'pause'>;
 }

@@ -56,9 +56,9 @@ export interface SoundParams {
   db?: number;
 }
 
-export type Bus = 'sfx' | 'ui';
+type Bus = 'sfx' | 'ui';
 
-export interface SoundDef {
+interface SoundDef {
   prio: number;
   max: number;
   bus: Bus;

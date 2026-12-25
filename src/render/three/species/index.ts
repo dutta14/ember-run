@@ -8,5 +8,5 @@ import type { ActorBuilder } from './types';
 export const ACTOR_BUILDERS: Readonly<Record<Species, ActorBuilder>> = { rabbit, deer, owlet };
 
 export { CALL_OPEN_S, callPose, lookYaw, parentOwl, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from './owlet';
-export { SpeciesInstances, type ActorMaterials } from './instances';
-export { restPose, type ActorBuilder, type LimbPose } from './types';
+export { SpeciesInstances } from './instances';
+export { restPose, type LimbPose } from './types';

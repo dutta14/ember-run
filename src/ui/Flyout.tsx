@@ -2,7 +2,7 @@ import { createEffect, onCleanup, Show, type JSX } from 'solid-js';
 import { Icon } from './icons';
 import { ScrollCue } from './ScrollCue';
 
-export interface FlyoutProps {
+interface FlyoutProps {
   id: string;
   open: boolean;
   /** Bottom-sheet layout (narrow or short viewport) instead of a popover under the trigger. */

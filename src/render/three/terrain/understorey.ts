@@ -31,7 +31,7 @@ function grassBaseRatio(): Color {
 }
 
 /** One tuft: `ART.GRASS.blades[1]` tapered, outward-leaning blades (2 tris each), 0.15–0.45 m, base at y 0. */
-export function buildTuftGeometry(): BufferGeometry {
+function buildTuftGeometry(): BufferGeometry {
   const n = ART.GRASS.blades[1];
   const [h0, h1] = ART.GRASS.h;
   const pos = new Float32Array(n * 6 * 3);

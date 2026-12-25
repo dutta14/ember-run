@@ -2,7 +2,7 @@ import { LAYER, LAYERS } from '../config';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD, type FireGrid } from './fire';
 
 /** Who burnt a column's ground (A6). The grid keeps each cell's `kind` after it burns out. */
-export type BurntBy = 'wild' | 'backburn';
+type BurntBy = 'wild' | 'backburn';
 
 /** `'wild' | 'backburn'` once the column's ground layer has burnt out, else null. */
 export function burntBy(fire: FireGrid, col: number): BurntBy | null {

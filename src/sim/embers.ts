@@ -46,7 +46,7 @@ const FOX_MOUTH_Y = 0.45;
  * Index of a drift the fox is touching, or −1. The reach is a column: up to DRIFT_REACH_ABOVE over the
  * fox's mouth, and DRIFT_REACH_BELOW under it, so jumping over a landed drift still takes it (M4.9).
  */
-export function touchingDrift(state: EmberState, fox: FoxState): number {
+function touchingDrift(state: EmberState, fox: FoxState): number {
   for (let i = 0; i < state.drifts.length; i++) {
     const d = state.drifts[i];
     if (!d) continue;
@@ -57,7 +57,7 @@ export function touchingDrift(state: EmberState, fox: FoxState): number {
 }
 
 /** What the fox would pick up right now on contact, if anything. Pickup is automatic (M4.9); E only drops. */
-export function emberSource(state: EmberState, fox: FoxState, terrain: Terrain, fire: FireGrid): 'fire' | 'drift' | null {
+function emberSource(state: EmberState, fox: FoxState, terrain: Terrain, fire: FireGrid): 'fire' | 'drift' | null {
   if (state.carried || terrain.isWater(Math.floor(fox.x))) return null;
   if (touchingDrift(state, fox) >= 0) return 'drift';
   if (fire.burningWithin(fox.x, EMBER.PICKUP_RADIUS)) return 'fire';
@@ -71,7 +71,7 @@ function removeDrift(state: EmberState, i: number): void {
 }
 
 /** Lowest layer at `col` that is unburned and has fuel, or −1. */
-export function lowestFuelLayer(fire: FireGrid, col: number): number {
+function lowestFuelLayer(fire: FireGrid, col: number): number {
   for (let l = 0; l < LAYERS; l++) {
     if (fire.cellState(col, l) === CELL_UNBURNED && fire.cellFuel(col, l) > 0) return l;
   }

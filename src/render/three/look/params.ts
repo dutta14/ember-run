@@ -11,7 +11,7 @@ import type { LookMood, LookParams, LookSpec } from './types';
 const L = ART.LOOK;
 
 /** WCAG contrast ratio of two relative luminances. */
-export const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 function mixRgbTo(out: Rgb, a: Readonly<Rgb>, b: Readonly<Rgb>, t: number): Rgb {
@@ -73,13 +73,13 @@ function specLums(spec: LookSpec): SpecLums {
 }
 
 /** Background luminance with no sensor reading (Low tier): the measured-curve fallback by n and s. */
-export function fallbackBgL(n: number, s: number): number {
+function fallbackBgL(n: number, s: number): number {
   const [calm, fire, smoke] = L.fireBgL;
   return mix(mix(calm, fire, smoothstep(0.2, 0.9, n)), smoke, smoothstep(L.smoke.s[0], L.smoke.s[1], s) * 0.6);
 }
 
 /** Best predicted contrast of body, contour and backlit edge against `bgL` (R5b trigger). */
-export function predictedContrast(spec: LookSpec, n: number, bgL: number, backlit: number, lift = 0): number {
+function predictedContrast(spec: LookSpec, n: number, bgL: number, backlit: number, lift = 0): number {
   const { coatL, lineL } = specLums(spec);
   const bodyL = coatL * (mix(L.bodyLight[0], L.bodyLight[1], smoothstep(0.2, 0.9, n)) + lift);
   const edgeL = Math.min(1, BACKLIT_L * (backlit / L.backlit.max) * 0.6);

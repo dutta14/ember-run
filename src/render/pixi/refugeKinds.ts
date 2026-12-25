@@ -19,7 +19,7 @@ type DrawFn<K extends RefugeKind> = (ctx: RefugeDrawCtx, def: RefugeDefOf<K>) =>
 type PerchFn<K extends RefugeKind> = (def: RefugeDefOf<K>, k: number, total: number, terrain: Terrain, foxX: number | null) => { x: number; y: number };
 
 /** Pixi fallback (design-spec §8: simple versions): `under` draws behind the ground body, `over` on top of it. */
-export interface RefugeDraw<K extends RefugeKind = RefugeKind> {
+interface RefugeDraw<K extends RefugeKind = RefugeKind> {
   readonly under: DrawFn<K> | null;
   readonly over: DrawFn<K> | null;
   readonly perch: PerchFn<K> | null;
@@ -95,7 +95,7 @@ function drawMeadow({ g, cam }: RefugeDrawCtx, r: RefugeDefOf<'meadow'>): void {
   }
 }
 
-export const REFUGE_DRAW: { readonly [K in RefugeKind]: RefugeDraw<K> } = {
+const REFUGE_DRAW: { readonly [K in RefugeKind]: RefugeDraw<K> } = {
   stream: { under: drawStream, over: null, perch: null },
   rock: {
     under: null,

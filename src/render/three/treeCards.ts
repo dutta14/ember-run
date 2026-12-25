@@ -15,7 +15,7 @@ const BURN = ART.TREE_CARDS.burn;
 const CR = ART.TREE_CARDS.conifer.crown;
 
 /** Needle aspect (card width ÷ length) and rows per card length, for the callers' footprint terms. */
-export const NEEDLE_GLSL_CONSTS = /* glsl */ `
+const NEEDLE_GLSL_CONSTS = /* glsl */ `
 const float ER_NA = ${f(N.aspect)};
 const float ER_NR = ${f(N.rows)};
 `;

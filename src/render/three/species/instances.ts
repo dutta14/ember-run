@@ -1,7 +1,7 @@
 import { Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { ActorBuilder, Limb, LimbPose } from './types';
 
-export interface ActorMaterials {
+interface ActorMaterials {
   lit: Material;
   /** Null: no outline or halo (the decorative parent owl). */
   outline: Material | null;

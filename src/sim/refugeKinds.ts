@@ -12,7 +12,7 @@ import type { RefugeKind } from './types';
  * Def-taking rules get their kind's own def type (`RefugeDefOf<K>`), so a row reads its kind's
  * fields (the meadow's `burntAt`) without narrowing; callers go through `rulesOf(def)`.
  */
-export interface RefugeRules<K extends RefugeKind = RefugeKind> {
+interface RefugeRules<K extends RefugeKind = RefugeKind> {
   /** Animals the refuge takes from the line; the rest keep following (`refugeFull`). */
   capacity: number;
   /** The fox's stance that commits the line, checked while the fox is over the span. */

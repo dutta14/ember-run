@@ -1268,4 +1268,3 @@ export class GameController implements GameActions {
     return this.world;
   }
 }
-

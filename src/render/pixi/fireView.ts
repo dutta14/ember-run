@@ -98,7 +98,7 @@ function visIntensity(fire: FireGrid, col: number, layer: number): number {
 
 const GLOW_SLOTS = 64;
 
-export interface FireViewOptions {
+interface FireViewOptions {
   onCrownFlare(x: number): void;
   /** Particle-cap multiplier (the picture-in-picture inset uses a smaller budget). */
   budget?: number;

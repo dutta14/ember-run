@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
 });
 
 /** A whole-number volume in 0..100, or null when the stored value is unusable. */
-export function readVolume(v: unknown): number | null {
+function readVolume(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : null;
 }
 

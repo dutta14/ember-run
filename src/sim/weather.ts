@@ -29,7 +29,7 @@ const CHANNELS = ['wind', 'fuelDry', 'visibility'] as const satisfies readonly E
 /** The current blended effect (every channel set). Mutated in place by `stepWeather`. */
 export type CurrentEffect = { -readonly [K in EffectChannel]: number };
 
-export interface ShiftRules {
+interface ShiftRules {
   /** The effect at full strength. */
   readonly peak: WeatherEffect;
   /** Ramp in (s). */
@@ -127,7 +127,7 @@ const smooth = (x: number): number => {
 };
 
 /** 0..1 strength of a shift: 0 while warning, ramps in, holds at 1, ramps out. */
-export function shiftEnvelope(kind: WindShiftKind, phase: WindPhase, t: number, holdS: number): number {
+function shiftEnvelope(kind: WindShiftKind, phase: WindPhase, t: number, holdS: number): number {
   if (phase === 'warning') return 0;
   const { rampS, rampOutS } = SHIFT_RULES[kind];
   return Math.min(smooth(t / rampS), smooth((rampS + holdS + rampOutS - t) / rampOutS));

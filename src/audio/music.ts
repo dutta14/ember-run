@@ -10,11 +10,11 @@ import { dbToGain, fdnReverb, type NoiseBank, VoiceGraph } from './synth';
  * leaks when the scheduler stops, and at most MUSIC.MAX_VOICES are ever alive.
  */
 
-export const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
+const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 
 export type ChordName = 'Dmaj9' | 'E/D' | 'Aadd9' | 'F#m7/D' | 'Bm9' | 'Gmaj7/D';
 
-export interface ChordDef {
+interface ChordDef {
   readonly name: ChordName;
   readonly weight: number;
   /** MIDI notes, D2–A4, no thirds below D3. */

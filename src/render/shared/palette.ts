@@ -29,24 +29,24 @@ export function cssHex(c: RGB): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-export const SKY = {
+const SKY = {
   top: [0x1d3b4a, 0x3a2f3a, 0x2a0f12],
   mid: [0x5f8a8b, 0xb0603a, 0x8a2a1c],
   horizon: [0xf2c28b, 0xffb05a, 0xff7a2e],
 } as const;
 
-export const PARALLAX = [
+const PARALLAX = [
   [0x6f8f95, 0xa06a55, 0x7a3a30],
   [0x4f7076, 0x7d4a3c, 0x5e2a26],
   [0x35555a, 0x55342f, 0x431e1d],
   [0x24403f, 0x3a2622, 0x2e1414],
 ] as const;
 
-export const HAZE = [0xcfd8cf, 0xe0a070, 0xb8583a] as const;
-export const DEPTH_WEIGHT = [1.0, 0.75, 0.5, 0.3] as const;
+const HAZE = [0xcfd8cf, 0xe0a070, 0xb8583a] as const;
+const DEPTH_WEIGHT = [1.0, 0.75, 0.5, 0.3] as const;
 
 /** Terrain colours: [calm, fire-near at nt = 0.6]. */
-export const TERRAIN_COLORS = {
+const TERRAIN_COLORS = {
   groundBody: [0x2f4a3a, 0x3a2a20],
   groundTop: [0x5b7a4f, 0x7a5a36],
   grass: [0x6f8f5c, 0x93703f],

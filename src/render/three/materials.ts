@@ -135,7 +135,7 @@ vec3 erSkyAt(float tb) {
  * - `crack`: cooling cracks, a noise mask on charcoal trunks and branches; `w` = crack strength.
  * - `plain`: rgb added as is (ground smoulder).
  */
-export type EmissiveMode = 'crown' | 'crack' | 'plain';
+type EmissiveMode = 'crown' | 'crack' | 'plain';
 
 const EM_VERT_DECL = /* glsl */ `
 attribute vec4 aEm;
