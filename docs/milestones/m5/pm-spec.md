@@ -28,7 +28,7 @@ Engineers can refactor the renderer (M6–M10) without breaking E2E: specs read 
 2. As a **game QA agent writing a spec**, I want a typed `diagnostics()` with stable, named facts (tier, effects, layer counts, actor looks), so I can assert renderer behaviour without knowing shader or uniform names.
 3. As a **QA agent**, I want a guard that fails the moment anyone adds `__ember.renderer`, a `three` import or an `as` cast on the hook in `e2e/`, so the seam can't silently erode.
 4. As **the owner running `m495-perf`, `m496-shots`, `m495-shots` or `m45-actor-shots`**, I want them to keep working through typed hook calls (`timeRender`, `snapCamera`, `advance({ settle })`, `projectToScreen`, `probeActors`) with the same output format, so before/after comparisons across M10–M12 stay valid.
-5. As **the owner looking at an old one-off script**, I want a header telling me it's pre-M5 and how to port it, so I don't waste a run discovering it's broken.
+5. *(Superseded by [decision 7](decisions.md): the scripts are deleted.)* As **the owner looking at an old one-off script**, I want a header telling me it's pre-M5 and how to port it, so I don't waste a run discovering it's broken.
 6. As a **player**, I want no change at all: same look, same frame rate, same download size within a tiny budget, and no debug code running unless `?debug=1`.
 
 ## 3. Acceptance criteria
@@ -98,7 +98,7 @@ Each spec keeps every behaviour in the architecture's §2 table for it; only the
 38. `m495-shots` uses `projectToScreen()`; no private camera or `Vector3`. **[Script]**
 39. `m45-actor-shots` uses `diagnostics().mode`, `diagnostics()?.kind`, `probeActors()`, `actors.drawnKinds`. **[Script]**
 40. `m495-perf` uses `timeRender({ seconds })` and `info()`; the log line format is unchanged. **Parity:** old and new script run once each on the M4.95 scenes at High/1×, both recorded in qa-report.md; any p95 gap beyond run-to-run noise is a bug. **[Script]**
-41. The other 5 (`m45-gate-shots`, `m49-gate-shots`, `m35-pacing`, `w-shots`, `w-fix2-shots`) gain exactly the header `// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.` and nothing else. `grep -l '__ember.renderer' scripts/` lists exactly those 5. **[Review]** (grep)
+41. *(Superseded by [decision 7](decisions.md): the 5 scripts are deleted instead.)* The other 5 (`m45-gate-shots`, `m49-gate-shots`, `m35-pacing`, `w-shots`, `w-fix2-shots`) gain exactly the header `// Pre-M5 one-off: reads __ember.renderer, removed in M5. Port to __ember.diagnostics() before rerunning.` and nothing else. `grep -l '__ember.renderer' scripts/` lists exactly those 5. **[Review]** (grep)
 
 ### 3.H Zero player impact
 

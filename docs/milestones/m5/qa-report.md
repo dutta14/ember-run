@@ -143,7 +143,7 @@ Tags: U = unit, T = type, G = guard, E = E2E (authored and type-checked; **pendi
 | 38 | m495-shots uses `projectToScreen` (reviewed) | ⚠️ S: engineer-run |
 | 39 | m45-actor-shots ported (reviewed) | ⚠️ S: engineer-run |
 | 40 | Perf parity (above) | ✅ S |
-| 41 | `grep -l '__ember.renderer' scripts/` lists exactly the 5 one-offs, each with the header | ✅ R |
+| 41 | Superseded by decision 7: the 5 one-offs are deleted; `grep -rl '__ember.renderer' scripts/` lists nothing | ✅ R |
 | 42 | loop.renderer.test "without ?debug=1 no hook is installed…" (proven by mutation); timer null by construction | ✅ U/R. Per-frame allocation fixed (B5) |
 | 43 | Bundle table | ✅ B |
 | 44 | `git diff --stat src/sim` empty; full suite green | ✅ U |

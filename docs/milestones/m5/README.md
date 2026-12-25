@@ -11,7 +11,7 @@
 - **Typed snapshot.** `__ember.diagnostics()` returns plain data (tier, effects, layer counts, forest LODs and alpha-to-coverage, sky, ridges, inset, actor looks, labels, and an opt-in `detail` block). No Three.js objects or shader names cross the boundary. Contract: `src/render/diagnostics.ts`; producers: `src/render/three/diagnostics.ts` and the Pixi renderer.
 - **Typed hook.** `src/game/debugHook.ts` declares the hook once for the app, specs and scripts. `renderer` is gone, `phase` is `AutopilotPhase | null`, and there are new `timeRender`, `snapCamera`, `projectToScreen` and `advance({ settle })` calls (M96-16 camera snap, [decision 2](decisions.md)).
 - **Specs.** m2-renderer, m3-feel, m37-visual, m4-weather, m45-fidelity, m494-calm-scene and m495-trees read only the snapshot. State changes go through the Settings UI.
-- **Scripts.** m496-shots, m495-shots, m45-actor-shots and m495-perf are migrated ([decision 1](decisions.md)). The other 5 are marked pre-M5 one-offs.
+- **Scripts.** m496-shots, m495-shots, m45-actor-shots and m495-perf are migrated ([decision 1](decisions.md)). The other 5 old one-off scripts, which read `__ember.renderer`, are deleted ([decision 7](decisions.md)); they're in git history up to `2774389`.
 - **Docs.** tech.md §5.9, §5.10 and the module map; AGENTS.md; CONTRIBUTING.md's hook list.
 
 ## Budgets

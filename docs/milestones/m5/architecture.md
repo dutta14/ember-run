@@ -327,7 +327,7 @@ The engineer reports the before and after counts at handoff.
 
 Both questions are closed. The decisions are recorded here so the body reads on its own.
 
-1. **Q1. Dev scripts (K2) → B.** Migrate `m496-shots`, `m495-shots`, `m45-actor-shots` and `m495-perf`. `m495-perf` uses the typed render-timing probe (§3.2). Perf comparisons are needed through M10–M12. The other 5 (`m45-gate-shots`, `m49-gate-shots`, `m35-pacing`, `w-shots`, `w-fix2-shots`) get a "pre-M5 one-off" header comment. Work: WP-E.
+1. *(The "mark the other 5" part is superseded by [decision 7](decisions.md): they are deleted.)* **Q1. Dev scripts (K2) → B.** Migrate `m496-shots`, `m495-shots`, `m45-actor-shots` and `m495-perf`. `m495-perf` uses the typed render-timing probe (§3.2). Perf comparisons are needed through M10–M12. The other 5 (`m45-gate-shots`, `m49-gate-shots`, `m35-pacing`, `w-shots`, `w-fix2-shots`) get a "pre-M5 one-off" header comment. Work: WP-E.
 2. **Q2. M96-16 (K1) → yes.** The camera snap lands in M5 as the opt-in `advance({ settle: true })`, off by default (§3.1).
 3. **CI mutation run → no throwaway push.** Producer unit tests prove the "effect off fails a test" half of the exit test. The CI run is an optional owner step in the README (WP-D).
 
