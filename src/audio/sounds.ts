@@ -26,7 +26,8 @@ export function resolveSounds(manifest: Manifest): SoundTable {
   for (const id of registry.ids('audio')) {
     const name = id.slice(PREFIX.length);
     if (id.startsWith(PREFIX) && isSoundId(name)) recipes.set(name, SOUNDS[name]);
-    else errors.push(`Audio entry "${id}" names no sound recipe (audio ids are ${PREFIX}<SoundId>)`);
+    // pm-spec §4: `<json>: sound "<id>" names no recipe`. The schema makes an entry's id its file name.
+    else errors.push(`content/audio/${id}.json: sound "${id}" names no recipe`);
   }
   return { recipes, errors };
 }

@@ -42,10 +42,8 @@ describe('audio/sounds.ts', () => {
   it('reports one error for an entry that names no recipe, keeps the rest, and never throws', () => {
     const table = resolveSounds(manifest('sfx-jump', 'sfx-howl', 'jump'));
     expect([...table.recipes.keys()]).toEqual(['jump']);
-    expect(table.errors).toEqual([
-      'Audio entry "jump" names no sound recipe (audio ids are sfx-<SoundId>)',
-      'Audio entry "sfx-howl" names no sound recipe (audio ids are sfx-<SoundId>)',
-    ]);
+    // The pm-spec §4 template: `<json>: sound "sfx-nope" names no recipe`.
+    expect(table.errors).toEqual(['content/audio/jump.json: sound "jump" names no recipe', 'content/audio/sfx-howl.json: sound "sfx-howl" names no recipe']);
   });
 
   it('has no recipe for a SoundId without an entry, and carries the manifest problems', () => {
@@ -69,6 +67,20 @@ describe('audio/sounds.ts', () => {
     await renderSoundOffline('dash', {}, 0.2);
     expect(build).toHaveBeenCalledTimes(1);
     expect(build.mock.calls[0]?.[2]).toBe(0.05);
+  });
+
+  it.each(Object.keys(SOUNDS) as SoundId[])('plays %s live and offline from the recipe the resolver returns, with the same build arguments', async (id) => {
+    vi.stubGlobal('OfflineAudioContext', FakeOffline);
+    const build = vi.spyOn(SOUNDS[id] as SoundDef, 'build');
+    await renderSoundOffline(id, { i: 1 }, 0.2);
+    const ctx = new FakeAudioContext();
+    const engine = new AudioEngine(() => ctx.asContext());
+    engine.unlock();
+    expect(engine.play(id, { i: 1 }), 'live play reaches the recipe').toBe(true);
+    expect(build).toHaveBeenCalledTimes(2);
+    const [offline, live] = build.mock.calls;
+    expect([offline?.[1], offline?.[2]]).toEqual([{ i: 1 }, 0.05]);
+    expect(live?.[1]).toEqual({ i: 1 });
   });
 
   it('drops a live sound and renders offline without throwing for a SoundId the resolver has no recipe for', async () => {
