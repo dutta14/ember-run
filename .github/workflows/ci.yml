@@ -73,9 +73,13 @@ jobs:
   # Asset previews (M8 decision 1): only when a push or PR changes assets/** or content/**; otherwise the filter step
   # finds nothing and every later step is skipped, so the job ends green in seconds. Read-only token, no PR comment,
   # nothing committed: the shots are one workflow artifact for the reviewer.
-  asset-preview:
+  # Asset PRs only (M8 decision 1): which entries changed, then one preview job per (entry, tier) in parallel. A tier
+  # costs about 5 minutes of drawn frames on software WebGL, so one sequential job outgrew its timeout (decision 40).
+  asset-plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.changed.outputs.ids }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -84,10 +88,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
       # Changed files map to entry ids through the manifests' source.tiers (any file layout), not a path regex; a
       # changed .glb or entry that maps to no valid entry fails the job instead of ending green with no preview.
-      # changed-ids.ts imports no dependency, so it runs before npm ci; it prints only [a-z0-9_-] ids.
+      # changed-ids.ts imports no dependency, so it runs without npm ci; it prints only [a-z0-9_-] ids, and the
+      # output is a JSON array for the preview matrix.
       - name: Changed content entries
         id: changed
         shell: bash
@@ -98,25 +102,43 @@ jobs:
           if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             ids=$(git diff --name-only -z --diff-filter=d "$BASE" HEAD -- assets content | node scripts/assets/changed-ids.ts)
           fi
-          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          json=$(printf '%s' "$ids" | node -e 'process.stdout.write(JSON.stringify(require("fs").readFileSync(0, "utf8").split(",").filter(Boolean)))')
+          echo "ids=$json" >> "$GITHUB_OUTPUT"
           echo "Changed entries: ${ids:-none}"
-      - if: steps.changed.outputs.ids != ''
-        run: npm ci
-      - if: steps.changed.outputs.ids != ''
-        run: npx playwright install --with-deps chromium
+
+  asset-preview:
+    needs: asset-plan
+    if: needs.asset-plan.outputs.ids != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.asset-plan.outputs.ids) }}
+        tier: [high, medium, low]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: Shots
-        if: steps.changed.outputs.ids != ''
         env:
-          IDS: ${{ steps.changed.outputs.ids }}
+          IDS: ${{ matrix.id }}
+          TIERS: ${{ matrix.tier }}
           OUT: ${{ runner.temp }}/asset-preview
         run: |
           npx vite --config e2e/vite.e2e.config.ts --port 4398 --strictPort --host 127.0.0.1 &
           for i in $(seq 60); do curl -sf http://127.0.0.1:4398/ >/dev/null && break; sleep 1; done
           node scripts/asset-shots.mjs "$OUT" http://127.0.0.1:4398/
-      - if: always() && steps.changed.outputs.ids != ''
+      - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: asset-preview
+          name: asset-preview-${{ matrix.id }}-${{ matrix.tier }}
           path: ${{ runner.temp }}/asset-preview
           if-no-files-found: warn
           retention-days: 14

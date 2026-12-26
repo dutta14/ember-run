@@ -113,7 +113,7 @@ Your process for each asset:
 1. **Reference board:** collect photo references and the art-direction notes (links only).
 2. **Build:** use scripted Blender (repeatable; best for props and variants), AI 3D generation plus scripted cleanup (most realistic; check topology and licence), or a licensed model plus cleanup.
 3. **Conform:** rig to the standard skeleton, then add the sockets and clips. Export High, Medium and Low as lighter versions of the same design, and write the manifest entry.
-4. **Pull request:** one asset per pull request. CI checks the contract and budgets (`npm run assets:check`) and uploads the `asset-preview` artifact.
+4. **Pull request:** one asset per pull request. CI checks the contract and budgets (`npm run assets:check`) and uploads the `asset-preview-<id>-<tier>` artifacts.
 5. **Report:** add the asset to the milestone's `asset-report.md` (see [docs/README.md](docs/README.md)).
 
 ## Polish days

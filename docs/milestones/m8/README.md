@@ -153,7 +153,7 @@ Same machine and method as the baselines, at the end of WP-H.
 3. **Add the manifest:** `content/<type>/<id>.json` (copy `content/fixtures/species/test-quadruped.json` or `content/fixtures/props/test-crate.json`): id, type, size class, height, motion, skeleton, sockets, the three tier files, licence.
 4. **Check it:** `npm run assets:check`. Each problem is one line naming the entry or file and what is wrong.
 5. **Look at it:** `npm run dev`, then `?debug=1&asset=<id>` (add `&count=15` for a crowd, `&turn=45` to see it from several sides), or `IDS=<id> node scripts/asset-shots.mjs <gitignored screens dir> <dev server URL>` for the turntable and calm and fire shots at every tier. Never commit the images.
-6. **Open one pull request per asset.** CI runs `assets:check` and uploads the `asset-preview` artifact for the reviewer.
+6. **Open one pull request per asset.** CI runs `assets:check` and uploads the `asset-preview-<id>-<tier>` artifacts for the reviewer.
 7. **Until M9** nothing but the debug placement draws a new entry. From M9 a `static` or `skinned` swap is a manifest edit; `parts` waits for its first crowd consumer.
 
 ## Pipeline
@@ -167,7 +167,7 @@ Same machine and method as the baselines, at the end of WP-H.
 
 ## Still weak
 
-- **E2E hasn't run.** `m8-assets` is type-checked only. Least certain on CI's software WebGL: (f) the calm-to-fire colour change at High with the fox held near the fire (it needs the fire close and the fox alive), and (g) the tier switch at High, where the Settings radio took up to 34 s locally.
+- **E2E passed in CI** (PR #10, run 51986592116, all 8 shards). The first run failed on a stale assertion in (f), `world.over` `toBe(false)` where a live run is `null` (the colour change itself had passed); fixed in `372de90`. The `asset-preview` job outgrew its timeout on a three-entry PR and became a per-(entry, tier) matrix (decision 40).
 - **The `asset-preview` job hasn't run** on a real asset PR; its runtime on a hosted runner is unknown.
 - **The fox manifest lists no sockets**, so socket checks only bite on `test-quadruped`.
 - **Preview crops at DPR 1** are small for fine detail.

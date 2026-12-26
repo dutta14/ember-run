@@ -20,7 +20,7 @@ An asset is done when all of these are true. Only then does it replace the proce
 5. **No gameplay change:** hitboxes, speeds and fuel values live in rules tables, never in the asset. The seeded golden tests and E2E pass unchanged.
 6. **Licence recorded:** the repo is public, so every asset's source and licence go in its manifest entry (authored here, generated and by which tool, or licensed and under what terms). No asset without a licence that allows public redistribution.
 
-Review happens on the pull request. CI's `asset-preview` job renders a turntable and calm and fire-lit in-game shots of each changed entry at every tier and uploads them as a workflow artifact (no PR comment, read-only token; [M8 decision 1](milestones/m8/decisions.md)). The reviewer opens the artifact for gates 2–4; previews are never committed.
+Review happens on the pull request. CI's `asset-preview` job renders a turntable and calm and fire-lit in-game shots of each changed entry at every tier (one parallel job per entry and tier) and uploads them as workflow artifacts (no PR comment, read-only token; [M8 decision 1](milestones/m8/decisions.md)). The reviewer opens the artifacts for gates 2–4; previews are never committed.
 
 ## How the asset agent works
 
@@ -44,7 +44,7 @@ Every asset follows the same pipeline:
    - **Style anchor:** review every generated asset side by side with the accepted fox, so detail level and saturation don't drift between generations.
    - **Trees and foliage are not expected to come from image-to-3D:** it produces solid, blob-like crowns and can't express burn stages. Use a branch-and-leaf-card generator, scripted Blender or a licensed set.
 3. **Conform:** rig to the standard skeleton, add sockets and clips, export High, Medium and Low, and write the manifest entry.
-4. **Pull request:** CI checks the contract and budgets and uploads the previews as the `asset-preview` artifact. The art director role reviews against the gate.
+4. **Pull request:** CI checks the contract and budgets and uploads the previews as `asset-preview-<id>-<tier>` artifacts. The art director role reviews against the gate.
 5. **Swap and delete:** merge, confirm in play, then delete the procedural version and its tests in a follow-up the game agent reviews.
 
 ## Milestones
