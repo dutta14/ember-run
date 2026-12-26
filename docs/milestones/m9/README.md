@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** In progress. WP-0 (baseline), WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order) and WP-2 (species) on `game/m9`; WP-3 onwards not started. Open for the owner: the yardstick overruns (decision 32).
+**Status:** In progress. WP-0 (baseline), WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order), WP-2 (species) and WP-3 (trees, props, rock, scenery) on `game/m9`; WP-4 onwards not started. Open for the owner: the yardstick overruns (decisions 32, 43).
 
 ## Baselines (WP-0)
 
@@ -107,3 +107,29 @@ The 2D load path's +8 B is chunk-hash noise: `index`, `Renderer` and `weather` a
 | Unit tests | — | 2,382 (107 files) | — |
 
 `git diff b631926 -- src/sim src/render/pixi` is empty. Pins unchanged (R5 log in [decisions](decisions.md)).
+
+### WP-3 (trees, props, rock, scenery)
+
+- **Entries.** Ten procedural manifests, all critical: `pine`, `fir`, `aspen` (trees), `boulder`, `log`, `stump` (props), `refuge-rock` (refuges), `shrub`, `tuft`, `trunk` (scenery); generators in `generators/{trees,props,rock,scenery}.ts`.
+- **Kits.** The `kit` form (geometry pieces; the view keeps materials, burn, wind and the matched depth material: decision 34). `Forest` (three distance LODs per tree), `PropsView` (one packed mesh, a slot per id: decision 37), the understorey and the backdrop trunks claim kits at boot in the pre-M9 order.
+- **Rock.** `refuge-rock` is a model built per placement; an authored rock is fitted to the def's span, height and depth (`fitRock`, decision 35).
+- **Swaps.** `?debug=1&swap=` takes trees (`pine:test-tree`, through the tree conform: decision 38), props (`log:test-crate`) and the rock (`refuge-rock:test-rock`); the loader's `ACCEPTS` table refuses the wrong form or motion (decision 39). `content.drawn` counts every scenery id (decision 40). New fixtures: `test-tree`, `test-rock` (decision 41).
+- **Tiers.** `ContentTiers` (from `SpeciesTiers`) serves actors and scenery; authored kits and models swap atomically, procedural kits record the tier (decision 36).
+- **Biome.** `biomes/pine/content.ts` names the pine biome's ids; the 3D views read species and prop ids from it (criterion 17, decision 42).
+- **Guard.** Every WP-3 allow-list row is gone; only WP-4's `audio/AudioEngine.ts → audio/soundBank.ts` (`SOUNDS`) remains.
+- **E2E.** `e2e/m9-registry.spec.ts` covers every visual id (preload, procedural kind and form, tier) and the static swaps (kind authored, copies drawn, no errors, same seeded outcome). Type-checked here; runs on CI.
+
+### Yardstick after WP-3
+
+| Measure | WP-0 | After WP-3 | Goal |
+| --- | --- | --- | --- |
+| Production `src/**` lines | 36,878 | 38,399 (+1,521, +4.12%) | ≤ 37,615 (**over by 784**, decision 43) |
+| `loop.ts` / `ThreeRenderer.ts` / `actorStage.ts` | 239 / 198 / 166 | 239 / 198 / 161 | ≤ WP-0 / ≤ WP-0 / ≤ 250 |
+| `actors/` modules | — | `view` 248, `fox` 248, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 125, `parts` 97, `foxTrail` 66, `foxSwap` 37, `backdrops` 30 (`speciesTiers` moved to `content/tiers.ts`) | each ≤ 250 |
+| 3D load path | 352,631 B | 359,583 B (`index` 88,390 + `ThreeRenderer` 267,080 + `weather` 4,113; +6,952) | ≤ 355,631 (**over by 3,952**, decision 43) |
+| 2D load path | 204,974 B | 204,980 B (`index`, `Renderer` and `weather` byte-identical to WP-0 with hashed chunk names masked) | unchanged |
+| Lazy chunks | `gltf` 14,227 B | `gltf` 14,834 B (tree conform), `diagnostics` 3,287 B | off both load paths |
+| Import cycles | 3 | 3 | — |
+| Unit tests | — | 2,398 (110 files) | — |
+
+`git diff b631926 -- src/sim src/render/pixi` is empty. `dist/` holds no `.glb` and no fixture id. Pins unchanged (R5 log in [decisions](decisions.md)).
