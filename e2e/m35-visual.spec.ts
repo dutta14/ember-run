@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { ConsoleWatch, FREEZE_CSS, RUN_ON, STAY, VIEWPORTS, fastForward, fastForwardUntil, hideOverlays, nextFrames, open, startRun } from './helpers';
+import { ConsoleWatch, RUN_ON, STAY, VIEWPORTS, fastForward, fastForwardUntil, nextFrames, open, startRun } from './helpers';
 
 /** Owner bug (M3.5 decisions #9): no foreground trunk may enter the central 64% of the screen. */
 const FG_BAND = 0.64;
@@ -169,11 +169,11 @@ test.describe('M3.5 shaders compile cleanly on every tier', () => {
 });
 
 /**
- * Key-scene screenshots are review attachments, never pass/fail (docs/README.md "Definition of done
- * (tests)": screenshots are attachments; baselines are never committed, owner rule 2026-12-22).
+ * Key scenes are checked by game state and drawn frames, never by screenshots (docs/README.md "Definition of done
+ * (tests)"; visual review uses the local `scripts/*-shots.mjs`).
  * The run is fast-forwarded to just short of each scene, then plays on in drawn frames (so the camera has
  * caught up with the fox) and pauses on the first step the scene's game-state condition holds, so the asserted
- * state is the frame that gets attached, whatever step the retuned sim (M4.9) reaches it at.
+ * state is the frame that gets drawn, whatever step the retuned sim (M4.9) reaches it at.
  */
 interface SceneGate {
   minGap?: number;
@@ -230,24 +230,20 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
   test.describe(`M3.5 key scenes at ${name}`, () => {
     test.use({ viewport });
 
-    test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, attaching each frame (${name})`, async ({ page }, info) => {
+    test(`a stay run reaches calm forest, fire approaching and firebreak scenes with no console errors, drawing each one (${name})`, async ({ page }, info) => {
       test.setTimeout(240_000);
       const watch = new ConsoleWatch(page);
-      // Reduced motion stops tree sway and flame/smoke scrolling (AC 31) so the attached frames are stable to review.
+      // Reduced motion stops tree sway and flame/smoke scrolling (AC 31).
       await open(page, { settings: { quality: SCENE_QUALITY[name] ?? 'low', reducedMotion: true } });
-      await page.addStyleTag({ content: FREEZE_CSS });
       await startRun(page, STAY);
 
       const resume = page.getByRole('button', { name: 'Resume', exact: true });
-      const shoot = async (file: string): Promise<void> => {
-        await hideOverlays(page, true);
+      const drawn = async (): Promise<void> => {
         // Two drawn frames of the paused scene.
         await nextFrames(page, 2);
         const i = await page.evaluate(() => window.__ember!.info()!);
         expect(i.kind, 'the 3D renderer drew the paused frame').toBe('3d');
         expect(i.drawCalls).toBeGreaterThan(0);
-        await info.attach(file, { body: await page.screenshot(), contentType: 'image/png' });
-        await hideOverlays(page, false);
         // Escape resumes from the pause menu (a click waits on several slow frames).
         await page.keyboard.press('Escape');
         await expect(resume).toBeHidden();
@@ -266,14 +262,14 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       await pauseWhen(page, { minGap: 50, minTime: 3 }, 'calm forest', 0);
       await pace('calm forest');
       expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'calm: fire more than 50 m behind').toBeGreaterThan(50);
-      await shoot(`calm-${name}.png`);
+      await drawn();
 
       // Stop a few metres short of the scene so drawn frames carry the camera into it.
       await fastForwardUntil(page, (w) => w.snapshot().fireGap < 52, { label: 'the fire 52 m behind' });
       await pauseWhen(page, { maxGap: 45 }, 'fire approaching');
       await pace('fire approaching');
       expect(await page.evaluate(() => window.__ember!.world.snapshot().fireGap), 'fire inside the 45 m pull-back').toBeLessThan(45);
-      await shoot(`fire-approaching-${name}.png`);
+      await drawn();
 
       // The firebreak cue is counted per frame (a fast-forward chunk), so this stops within one chunk of it.
       await fastForwardUntil(page, () => (window.__ember!.cues.firebreak ?? 0) >= 1, { label: 'the firebreak' });
@@ -282,7 +278,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
       expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the firebreak has formed once').toBe(1);
       // `world.over` is the run-over record, null while the run is alive.
       expect(await page.evaluate(() => window.__ember!.world.over), 'the fox is still alive at the firebreak').toBeNull();
-      await shoot(`firebreak-${name}.png`);
+      await drawn();
 
       watch.expectClean();
     });

@@ -104,7 +104,6 @@ test.describe('M4.94 calm-scene fidelity', () => {
     const px = await lowerHalf(page);
     expect(px.a, 'the canvas is opaque (no NaN frame)').toBeGreaterThan(250);
     expect(px.l, 'the forest and ground are drawn, not just sky').toBeLessThan(160);
-    await test.info().attach('m494-calm-high-wide', { body: await page.screenshot(), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });
@@ -182,7 +181,6 @@ test.describe.serial('M4.94 calm scene on Low, desktop then phone portrait (seed
     expect(a.sun[1] + a.sun[2] * (1 - 2 * A.sunCover)).toBeLessThan(a.hY);
     await expectSunClearOfHud(page, a.sun, DESKTOP.width, DESKTOP.height);
     expect((await lowerHalf(page)).a, 'the canvas is opaque (no NaN frame)').toBeGreaterThan(250);
-    await test.info().attach('m494-calm-low-wide', { body: await page.screenshot(), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });
@@ -199,7 +197,6 @@ test.describe.serial('M4.94 calm scene on Low, desktop then phone portrait (seed
     expect(x + (r * H) / W).toBeLessThan(1);
     expect(y + r * (1 - 2 * A.sunCover), 'the disc sits in the band above the crest').toBeLessThan(a.hY);
     await expectSunClearOfHud(page, a.sun, W, H);
-    await test.info().attach('m494-calm-low-portrait', { body: await page.screenshot(), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });
@@ -229,7 +226,6 @@ test.describe('M4.94 fire-state sanity', () => {
     });
     await until(page, () => window.__ember!.info()!.inset >= 0, 60_000, 'the inset to show');
     await nextFrames(page, 3);
-    await test.info().attach('m494-inset-low', { body: await page.screenshot(), contentType: 'image/png' });
     const log = await page.evaluate(() => (window as unknown as { __m494Inset: { w: number; hY: number }[] }).__m494Inset);
     expect(log.length, 'the inset was drawn').toBeGreaterThan(0);
     for (const s of log) {
@@ -291,7 +287,6 @@ test.describe('M4.94 fire-state sanity', () => {
     for (const u of s.uN) expect(u, 'ridge haze follows the pre-M4.94 fire path (factor n)').toBeCloseTo(s.n, 6);
     expect(s.sunW, 'the disc fades under the fire deck as before').toBeLessThanOrEqual(PINE_PRESENTATION.SKY.sunDiscA[1] + 1e-6);
     expect((await lowerHalf(page)).a, 'the canvas is opaque (no NaN frame)').toBeGreaterThan(250);
-    await test.info().attach('m494-fire-near-low', { body: await page.screenshot(), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });

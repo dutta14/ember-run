@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import { ConsoleWatch, STAY, fastForward, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
@@ -121,10 +121,6 @@ async function installProbe(page: Page, record = false): Promise<void> {
 
 const probe = (page: Page): Promise<M37Row> => page.evaluate(() => window.__m37probe!());
 const rows = (page: Page): Promise<M37Row[]> => page.evaluate(() => window.__m37rows ?? []);
-async function attachShot(page: Page, info: TestInfo, name: string): Promise<void> {
-  await info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-}
-
 /** Shelter in the first stream (seed 1, refuge 0, no backburn) and stay in the water. */
 const SHELTER_BY_FIRE: AutopilotPlan = { refuge: 0, backburnOffset: null, mode: 'stay', holdS: 1e6 };
 /** Sim time to fast-forward to before drawing: in the water (~16 s), before the fire reaches the bank (~21 s). */
@@ -210,7 +206,7 @@ function expectPropsOutOfRunBand(r: M37Row): void {
 }
 
 test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
-  test('on High the frame ends in the LUT grade pass with two 32³ LUTs, god rays, a 1024² sun shadow map and no tree blobs', async ({ page }, info) => {
+  test('on High the frame ends in the LUT grade pass with two 32³ LUTs, god rays, a 1024² sun shadow map and no tree blobs', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'high' } });
     await installProbe(page, true);
@@ -218,7 +214,6 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     await fastForward(page, 6);
     await nextFrames(page, 2);
     const r = await probe(page);
-    await attachShot(page, info, 'm37-high-run.png');
 
     expect(r.tier).toBe('high');
     expect(r.postOn, 'the composer runs').toBe(true);
@@ -237,7 +232,7 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     watch.expectClean();
   });
 
-  test('on Medium the LUT grade runs without god rays or a shadow map, and up to 48 blob shadows sit under near trees', async ({ page }, info) => {
+  test('on Medium the LUT grade runs without god rays or a shadow map, and up to 48 blob shadows sit under near trees', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'medium' } });
     await installProbe(page, true);
@@ -245,7 +240,6 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     await fastForward(page, 6);
     await nextFrames(page, 2);
     const r = await probe(page);
-    await attachShot(page, info, 'm37-medium-run.png');
 
     expect(r.tier).toBe('medium');
     expect(r.postOn).toBe(true);
@@ -263,7 +257,7 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     watch.expectClean();
   });
 
-  test('on Low there is no composer or LUT, the overlay draws the vignette, and there are no rays, shadow map or tree blobs', async ({ page }, info) => {
+  test('on Low there is no composer or LUT, the overlay draws the vignette, and there are no rays, shadow map or tree blobs', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page, { settings: { quality: 'low' } });
     await installProbe(page, true);
@@ -271,7 +265,6 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
     await fastForward(page, 6);
     await nextFrames(page, 2);
     const r = await probe(page);
-    await attachShot(page, info, 'm37-low-run.png');
 
     expect(r.tier).toBe('low');
     expect(r.postOn, 'Low renders straight to the canvas').toBe(false);
@@ -309,7 +302,7 @@ test.describe('M3.7 grade, god rays and shadows per quality tier', () => {
 });
 
 test.describe('M3.7 grade blends calm → fire', () => {
-  test('as the fox walks into the fire the grade tracks smoothstep(0.1, 0.9, n), the vignette darkens and the god-ray source moves to the fire', async ({ page }, info) => {
+  test('as the fox walks into the fire the grade tracks smoothstep(0.1, 0.9, n), the vignette darkens and the god-ray source moves to the fire', async ({ page }) => {
     // Drawn from just before the fire reaches the bank until it is out, then the last of the walk into it.
     test.setTimeout(240_000);
     const watch = new ConsoleWatch(page);
@@ -321,11 +314,9 @@ test.describe('M3.7 grade blends calm → fire', () => {
     expect(title.vigSource).toBe('grade');
     expect(title.overlayVigA, 'no second vignette on the sky overlay').toBeLessThan(0.02);
     expect(title.vigA).toBeCloseTo(0.1, 5);
-    await attachShot(page, info, 'm37-grade-calm.png');
     await startRun(page, SHELTER_BY_FIRE);
     await shelterBesideFire(page);
     await walkIntoFireFast(page);
-    await attachShot(page, info, 'm37-grade-fire.png');
     const play = (await rows(page)).filter((x) => !x.over);
     expect(Math.max(...play.map((x) => x.n)), 'the fox got right up to the fire').toBeGreaterThan(0.85);
 
@@ -441,7 +432,7 @@ test.describe('M3.7 world detail and scene health', () => {
     watch.expectClean();
   });
 
-  test('a stay run renders calm, fire-approaching and firebreak scenes on High with no console or WebGL errors, graded by nearness', async ({ page }, info) => {
+  test('a stay run renders calm, fire-approaching and firebreak scenes on High with no console or WebGL errors, graded by nearness', async ({ page }) => {
     // Fast-forwarded to each scene, then two drawn frames there (camera and nearness catch up) before probing.
     test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
@@ -454,11 +445,9 @@ test.describe('M3.7 world detail and scene health', () => {
     const calm = await probe(page);
     expect(calm.uG).toBeCloseTo(gradeBlend(calm.n), 3);
     expectPropsOutOfRunBand(calm);
-    await attachShot(page, info, 'm37-stay-calm.png');
 
     await fastForwardUntil(page, (w) => w.snapshot().fireGap < 45, { label: 'fire approaching' });
     await nextFrames(page, 2);
-    await attachShot(page, info, 'm37-stay-approach.png');
 
     // The firebreak cue is counted per frame (a fast-forward chunk), so this stops within one chunk of it.
     await fastForwardUntil(page, () => (window.__ember!.cues.firebreak ?? 0) >= 1, { label: 'firebreak' });
@@ -466,7 +455,6 @@ test.describe('M3.7 world detail and scene health', () => {
     const fb = await probe(page);
     expect(fb.gradeIsFinal).toBe(true);
     expect(fb.uG).toBeCloseTo(gradeBlend(fb.n), 3);
-    await attachShot(page, info, 'm37-stay-firebreak.png');
 
     const play = await rows(page);
     expect(Math.max(...play.map((x) => x.n)), 'nearness rose as the fire closed in').toBeGreaterThan(Math.max(0.01, calm.n));

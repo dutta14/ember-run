@@ -88,8 +88,6 @@ test.describe('M4.95 trees up close', () => {
     for (const m of f.meshes) expect(m.a2c, `${m.name} alpha-to-coverage`).toBe(true);
     expect(f.u.a2c).toBe(true);
     expect(f.u.flutter, 'flutter is on at High').toBe(true);
-    await test.info().attach('m495-trees-high-wide', { body: await page.screenshot(), contentType: 'image/png' });
-    await test.info().attach('m495-trees-high-close', { body: await page.screenshot({ clip: { x: 320, y: 140, width: 640, height: 440 } }), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });
@@ -105,8 +103,6 @@ test.describe('M4.95 trees up close', () => {
     for (const m of f.meshes) expect(m.a2c, `${m.name} alpha-to-coverage`).toBe(false);
     expect(f.u.a2c).toBe(false);
     expect(f.u.flutter, 'no flutter on Low').toBe(false);
-    await test.info().attach('m495-trees-low-wide', { body: await page.screenshot(), contentType: 'image/png' });
-    await test.info().attach('m495-trees-low-close', { body: await page.screenshot({ clip: { x: 320, y: 140, width: 640, height: 440 } }), contentType: 'image/png' });
     expect(watch.glErrors(), 'no WebGL or shader errors').toEqual([]);
     watch.expectClean();
   });

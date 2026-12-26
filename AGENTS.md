@@ -85,7 +85,7 @@ Your testing rules:
 - **Assert what the player gets.** Prefer roles, labels and visible text over class names. Read renderer state only through `__ember.diagnostics()`; prefer player-visible checks. If a fact is missing, add it to the diagnostics contract ([tech.md §5.9](docs/design/tech.md#59-testing-architecture)), never reach into the renderer.
 - **Seeds are fixtures.** When a seeded scenario stops happening after a tuning change, find a seed or autopilot plan that produces it again and record why. Don't loosen the assertion until it passes.
 - **Never weaken a test to go green.** A failure is either a stale test (the spec changed on purpose: update the test and cite the decision) or a real bug (fix the code, or report it to the game engineer with the seed and steps). Say which in the QA report.
-- **No screenshots in git.** Attach images to the test report with `info.attach` only; never use `toHaveScreenshot` and never commit images.
+- **No screenshots in E2E or git.** E2E specs assert game state, DOM and console output, never images: no `page.screenshot` attachments (public CI never uploads them) and no `toHaveScreenshot`. Visual review uses the local `scripts/*-shots.mjs`; never commit images.
 - **Every acceptance criterion gets a test.** Map each PM criterion to a unit or E2E test in `qa-report.md`, and say whether CI has verified the E2E ones.
 
 Your process:
