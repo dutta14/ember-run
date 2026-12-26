@@ -3,7 +3,7 @@
 **Running a milestone?** Start with [AGENTS.md](../AGENTS.md): it says which agents a milestone needs (the game lane, the asset agent, or both) and how they hand off.
 
 - **[GAME_DESIGN.md](GAME_DESIGN.md)** is the living source of truth, kept short: the idea, north star, pillars and core loop, plus an index of the topic files.
-  - **[`design/`](design/)** holds the detail: [systems](design/systems.md), [animals](design/animals.md), [refuges](design/refuges.md), [world, biomes and wildlife](design/world.md), [presentation](design/presentation.md), [modes: normal, Zen and the ending](design/modes.md), [tech](design/tech.md), and [decisions and the decision log](design/decisions.md).
+  - **[`design/`](design/)** holds the detail: [systems](design/systems.md), [animals](design/animals.md), [refuges](design/refuges.md), [world, biomes and wildlife](design/world.md), [genre kernel](design/kernel.md), [presentation](design/presentation.md), [modes: normal, Zen and the ending](design/modes.md), [tech](design/tech.md), and [decisions and the decision log](design/decisions.md).
   - **[ROADMAP.md](ROADMAP.md)** is the phase-grouped milestone roadmap. It ends at M30 — Ship the playable game.
   - **[POLISH_ROADMAP.md](POLISH_ROADMAP.md)** is a parallel track of small, player-facing polish items, picked up on the owner's polish days without changing the milestone timeline.
   - **[ASSET_ROADMAP.md](ASSET_ROADMAP.md)** is the asset agent's parallel roadmap (models, textures, sounds), starting with the fox in M16 — Authored core content.
