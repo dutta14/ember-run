@@ -145,6 +145,12 @@ export class Forest {
     }
   }
 
+  /** Trees of `sp` drawn this frame over its three LODs (debug `content.drawn`). */
+  drawnOf(sp: Species): number {
+    const i = SPECIES.indexOf(sp) * 3;
+    return this.slots.slice(i, i + 3).reduce((n, s) => n + (s.mesh.visible ? s.mesh.count : 0), 0);
+  }
+
   begin(): void {
     for (const s of this.slots) s.n = 0;
     this.contactN = 0;

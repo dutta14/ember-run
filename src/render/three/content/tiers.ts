@@ -12,6 +12,15 @@ interface Drawn {
   readonly claimed: ContentHandle;
   /** An authored entry's swap slot (it owns the claim); null for a procedural entry. */
   readonly slot: ContentSlot | null;
+  readonly count: (() => number) | undefined;
+}
+
+/** How a consumer draws one content id. */
+export interface ContentUse<F extends Form> {
+  /** Moves the consumer onto a new tier's handle of an authored entry (one id's tiers share a form). */
+  readonly rebuild?: (next: HandleOf<F>) => void;
+  /** Copies the consumer drew this frame (debug `content.drawn`). */
+  readonly count?: () => number;
 }
 
 /**
@@ -27,18 +36,18 @@ export class ContentTiers {
   constructor(private readonly loader: ContentLoader) {}
 
   /** Claim content id `id` as one of `forms` and track it (`add`). */
-  claim<F extends Form>(id: string, rebuild: ((next: HandleOf<F>) => void) | null, ...forms: F[]): HandleOf<F> {
+  claim<F extends Form>(id: string, forms: readonly F[], use: ContentUse<F> = {}): HandleOf<F> {
     const h = ofForm(this.loader.claim(id), ...forms);
-    this.add(id, h, rebuild);
+    this.add(id, h, use);
     return h;
   }
 
-  /** Track content id `id`, drawn from its claimed `handle`; `rebuild` moves an authored entry's consumer to a new tier's handle (its form: one id's tiers share one). */
-  add<F extends Form>(id: string, handle: HandleOf<F>, rebuild: ((next: HandleOf<F>) => void) | null): void {
+  /** Track content id `id`, drawn from its claimed `handle`. */
+  add<F extends Form>(id: string, handle: HandleOf<F>, { rebuild, count }: ContentUse<F> = {}): void {
     const form = handle.form as F;
     const slot = handle.kind !== 'procedural' && rebuild ? new ContentSlot(this.loader, handle.id, (next) => this.swap(id, next, () => rebuild(ofForm(next, form)))) : null;
     if (slot) slot.current = handle;
-    this.drawn.set(id, { tier: handle.tier, claimed: handle, slot });
+    this.drawn.set(id, { tier: handle.tier, claimed: handle, slot, count });
   }
 
   request(tier: Tier): void {
@@ -51,6 +60,12 @@ export class ContentTiers {
   /** The tier `id` draws now (debug `content.drawn`). */
   tierOf(id: string): Tier | undefined {
     return this.drawn.get(id)?.tier;
+  }
+
+  /** `id`'s copies this frame and its tier, when its consumer counts them here (debug `content.drawn`). */
+  drawnOf(id: string): { instances: number; tier: Tier } | undefined {
+    const d = this.drawn.get(id);
+    return d?.count ? { instances: d.count(), tier: d.tier } : undefined;
   }
 
   /** Releases every claim (an authored entry's current handle, a procedural entry's claimed one). */

@@ -56,6 +56,11 @@ export class RefugeGround {
     applyMood(this.rock.look, this.mood);
   }
 
+  /** Rocks placed now (debug `content.drawn`). */
+  get count(): number {
+    return this.placed.size;
+  }
+
   /** An authored rock's tier swap: every copy is dropped and the next update places the new tier's. */
   redraw(h: HandleOf<'model'>): void {
     this.reset();

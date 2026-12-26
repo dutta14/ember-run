@@ -23,6 +23,7 @@ function makeSource() {
   const drawnHandles = new Map([
     ['fox', { form: 'model' as const, kind: 'procedural' as const, tier: 'high' as const }],
     ['rabbit', { form: 'batch' as const, kind: 'procedural' as const, tier: 'high' as const }],
+    ['pine', { form: 'kit' as const, kind: 'authored' as const, tier: 'high' as const }],
   ]);
   const camera = new PerspectiveCamera();
   const grade = { renderToScreen: true, uniforms: { uLutOn: u(1), uLutA: u(lut(32)), uLutB: u(lut(32)), uG: u(0.4), uVigA: u(0.3), uRaysOn: u(1) } };
@@ -102,6 +103,7 @@ function makeSource() {
       place: null as { facts(): ContentFacts } | null,
       actors: { drawnOf: (id: string) => ({ instances: id === 'fox' ? 1 : id === 'rabbit' ? 3 : 0 }) },
     },
+    tiers: { drawnOf: (id: string) => (id === 'pine' ? { instances: 7, tier: 'low' as const } : undefined) },
   };
   return src satisfies ThreeDiagSource as typeof src & ThreeDiagSource;
 }
@@ -279,6 +281,7 @@ describe('readThreeDiagnostics', () => {
       drawn: {
         fox: { form: 'model', kind: 'procedural', tier: 'high', instances: 1, missingFrames: 0 },
         rabbit: { form: 'batch', kind: 'procedural', tier: 'high', instances: 3, missingFrames: 0 },
+        pine: { form: 'kit', kind: 'authored', tier: 'low', instances: 7, missingFrames: 0 },
       },
     });
     const facts: ContentFacts = { preloaded: ['fox'], gltfLoaded: false, errors: [], placed: null };

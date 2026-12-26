@@ -127,20 +127,24 @@ export class ActorsView {
     // An authored entry's tier swap: the consumer moves to the new handle, whose look the water clips too.
     const clip = (look: ActorLook): void => this.water.clipMaterials([look.lit, look.contour]);
     const tiers = (this.tiers = new ContentTiers(loader));
-    tiers.add('fox', foxHandle, (h) => {
-      this.fox.retarget(h);
-      clip(h.look);
+    tiers.add('fox', foxHandle, {
+      rebuild: (h) => {
+        this.fox.retarget(h);
+        clip(h.look);
+      },
     });
     for (const k of SPECIES_ORDER) {
       const draw = this.species[k];
-      if (!(draw instanceof SkinnedFollowers) || sp[k].form !== 'model') tiers.add(k, sp[k], null);
+      if (!(draw instanceof SkinnedFollowers) || sp[k].form !== 'model') tiers.add(k, sp[k]);
       else
-        tiers.add(k, sp[k], (h) => {
-          draw.retarget(h);
-          clip((this.looks[k] = h.look));
+        tiers.add(k, sp[k], {
+          rebuild: (h) => {
+            draw.retarget(h);
+            clip((this.looks[k] = h.look));
+          },
         });
     }
-    for (const [id, h] of parentHandles) tiers.add(id, h, null);
+    for (const [id, h] of parentHandles) tiers.add(id, h);
   }
 
   get foxRoot(): Object3D {

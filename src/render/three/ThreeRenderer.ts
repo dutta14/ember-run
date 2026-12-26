@@ -167,10 +167,10 @@ export class ThreeRenderer implements GameRenderer {
     const { lastMode: mode, clock, lastFrameMs: frameMs, gl, inset, stage } = this;
     const { tier, drawCalls, triangles } = this.display;
     const { rig, post, treeBlobs, smoke, actors, fire } = this.p;
-    const { sky, skyAnchor, terrain, props, forest, ridges, backdrop } = this.p.scenery;
+    const { sky, skyAnchor, terrain, props, forest, ridges, backdrop, tiers } = this.p.scenery;
     const sun = this.p.lighting.sun;
     const insetId = inset.alpha > 0 ? inset.id : -1;
-    return { tier, mode, n: this.frame.n, clock, fbT0: this.labels.fbT0, insetId, insetFramed: inset.framedLast, drawCalls, triangles, foxPx: stage.foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => stage.foxBox(), rabbitBoxes: () => stage.rabbitBoxes(), stage };
+    return { tier, mode, n: this.frame.n, clock, fbT0: this.labels.fbT0, insetId, insetFramed: inset.framedLast, drawCalls, triangles, foxPx: stage.foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => stage.foxBox(), rabbitBoxes: () => stage.rabbitBoxes(), stage, tiers };
   }
   get debugInfo(): RendererDebugInfo {
     return readThreeDebugInfo(this.diagSource());

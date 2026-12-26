@@ -20,7 +20,7 @@ import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { LUMA_GLSL, luminance } from './colorMath';
 import { h01, halfWidthAt, type Frame } from './frame';
 import { emissiveLambert, type FogUniforms } from './materials';
-import { packProps, type PropHandle, type PropId } from './propPack';
+import { packProps, PROP_IDS, type PropHandle, type PropId } from './propPack';
 import { boulderVariant, KIND_ATTR, PROP_BOULDER, PROP_LOG, PROP_STUMP, type PropKind } from './propKinds';
 import { floorY, meander } from './terrain';
 
@@ -231,6 +231,17 @@ export class PropsView {
     const old = this.mesh.geometry;
     this.mesh.geometry = this.pack();
     old.dispose();
+  }
+
+  /** Copies of `id` drawn this frame; a boulder counts each variant (debug `content.drawn`). */
+  drawnOf(id: PropId): number {
+    const kind = PROP_IDS.indexOf(id);
+    let n = 0;
+    for (let i = 0; i < this.mesh.count; i++) {
+      const k = this.kindArr[i];
+      if (k === kind || (kind === PROP_BOULDER && k !== PROP_LOG && k !== PROP_STUMP)) n++;
+    }
+    return n;
   }
 
   /** Cached chunk candidates; far chunks are evicted so memory stays flat over long runs. */

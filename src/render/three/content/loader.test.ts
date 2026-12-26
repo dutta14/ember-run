@@ -187,6 +187,55 @@ describe('ContentLoader', () => {
     });
   });
 
+  describe('static swaps: trees, props and the rock (architecture §3.4)', () => {
+    const at = (type: string, id: string, critical: boolean, source: Record<string, unknown>): [string, Record<string, unknown>] => [
+      `/content/${critical ? '' : 'fixtures/'}${type}/${id}.json`,
+      { ...entry(id, critical), type, sizeClass: type === 'trees' ? 'tree' : 'refuge', heightM: 2, motion: 'static', skeleton: undefined, proceduralMotion: undefined, source },
+    ];
+    const authored = (dir: string): Record<string, unknown> => ({ kind: 'authored', tiers: { high: `${dir}/high.glb`, medium: `${dir}/medium.glb`, low: `${dir}/low.glb` } });
+    const files = Object.fromEntries(['trees/t', 'refuges/r'].flatMap((d) => ['high', 'medium', 'low'].map((t) => [`/assets/fixtures/${d}/${t}.glb`, `${t}.glb`])));
+    const reg = new ContentRegistry(
+      parseManifest(
+        Object.fromEntries([
+          ...(['pine', 'log', 'boulder', 'stump', 'refuge-rock'] as const).map((id) => at(id === 'pine' ? 'trees' : id === 'refuge-rock' ? 'refuges' : 'props', id, true, { kind: 'procedural', generator: id, params: {} })),
+          at('trees', 't', false, authored('t')),
+          at('refuges', 'r', false, authored('r')),
+        ]),
+        files,
+        validateEntry,
+      ),
+    );
+    const kit = (): ContentModel => ({ form: 'kit', kind: 'authored', stats: { triangles: 1, bones: 0, bytes: 0 }, pieces: [], dispose: () => undefined });
+    // As the glTF path builds them: a tree's file conforms to a kit, any other static file is a model.
+    const build: BuildModel = async (e) => (e.source.kind === 'procedural' ? model() : e.type === 'trees' ? kit() : { ...model(), kind: 'authored' });
+
+    it('draws a static tree as pine, and a static model as log, boulder, stump or refuge-rock', async () => {
+      const loader = new ContentLoader(reg, build);
+      await loader.preload('low', [
+        { id: 'pine', fixture: 't' },
+        ...(['log', 'boulder', 'stump', 'refuge-rock'] as const).map((id) => ({ id, fixture: 'r' })),
+      ]);
+      expect(loader.errors).toEqual([]);
+      expect([...loader.drawnHandles()].map(([id, h]) => [id, h.id, h.form])).toEqual([
+        ['pine', 't', 'kit'],
+        ['boulder', 'r', 'model'],
+        ['log', 'r', 'model'],
+        ['stump', 'r', 'model'],
+        ['refuge-rock', 'r', 'model'],
+      ]);
+    });
+
+    it('refuses a static model as a tree and a tree as a prop, keeping the procedural entries', async () => {
+      const loader = new ContentLoader(reg, build);
+      await loader.preload('low', [
+        { id: 'pine', fixture: 'r' },
+        { id: 'log', fixture: 't' },
+      ]);
+      expect([...loader.errors].sort()).toEqual(['Swap "log:t": log accepts a static model, got a kit', 'Swap "pine:r": pine accepts a static tree, got a model']);
+      expect([loader.claim('pine').id, loader.claim('log').id]).toEqual(['pine', 'log']);
+    });
+  });
+
   it('swaps tiers in one step once the new handle has loaded, then releases the old one, so the slot is never empty', async () => {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', false]), build);
@@ -351,7 +400,7 @@ describe('species tier swaps (ContentTiers, M9 decision 31)', () => {
     await ready;
     const tiers = new ContentTiers(loader);
     const rebuilt: string[] = [];
-    tiers.claim('a', (h) => rebuilt.push(h.tier), 'model');
+    tiers.claim('a', ['model'], { rebuild: (h) => rebuilt.push(h.tier) });
     return { loader, tiers, calls, rebuilt };
   }
   const authored = (): ReturnType<typeof model> => Object.assign(model(), { kind: 'authored' as const });

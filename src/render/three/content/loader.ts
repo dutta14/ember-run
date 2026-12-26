@@ -169,14 +169,29 @@ export class ContentLoader {
   }
 }
 
-/** Ids a skinned quadruped may stand in for (architecture §3.4); owls wait for the bird binding (M16 A2). */
-const SKINNED_QUADRUPEDS: ReadonlySet<string> = new Set(['fox', 'rabbit', 'deer']);
+/** The fixture each id's consumer accepts (architecture §3.4): motion, then form. Owls wait for the bird binding (M16 A2). */
+const ACCEPTS: Readonly<Record<string, readonly ['skinned' | 'static', 'model' | 'kit']>> = {
+  fox: ['skinned', 'model'],
+  rabbit: ['skinned', 'model'],
+  deer: ['skinned', 'model'],
+  pine: ['static', 'kit'],
+  fir: ['static', 'kit'],
+  aspen: ['static', 'kit'],
+  boulder: ['static', 'model'],
+  log: ['static', 'model'],
+  stump: ['static', 'model'],
+  'refuge-rock': ['static', 'model'],
+};
 
-/** Why `id` can't draw `fixture` (pm-spec §4 message after the prefix), or null when it can. */
+/** Why `id` can't draw `fixture` (pm-spec §4 message after the prefix), or null when it can. A static tree conforms to a kit. */
 function swapRejection(id: string, fixture: ContentEntry | undefined, h: ContentHandle): string | null {
-  if (!SKINNED_QUADRUPEDS.has(id)) return `${id} accepts no authored model`;
-  const ok = h.form === 'model' && h.kind === 'authored' && fixture?.motion === 'skinned' && fixture.skeleton === 'quadruped';
-  return ok ? null : `${id} accepts a skinned model, got ${fixture?.motion ?? 'unknown'}`;
+  const want = ACCEPTS[id];
+  if (!want) return `${id} accepts no authored model`;
+  const [motion, form] = want;
+  const ok = h.kind === 'authored' && h.form === form && fixture?.motion === motion && (motion === 'static' || fixture.skeleton === 'quadruped');
+  if (ok) return null;
+  const got = fixture?.motion === motion && h.form !== form ? `a ${h.form}` : (fixture?.motion ?? 'unknown');
+  return `${id} accepts a ${motion} ${form === 'kit' ? 'tree' : 'model'}, got ${got}`;
 }
 
 /** The game's loader: procedural entries from the generator table, authored files through the lazy glTF chunk. */

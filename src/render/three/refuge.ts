@@ -167,6 +167,11 @@ export class RefugeLayer {
     this.glows.end();
   }
 
+  /** Rock refuges drawn now (debug `content.drawn`). */
+  get rocks(): number {
+    return this.ground.count;
+  }
+
   /** An authored rock's tier swap (`RefugeGround.redraw`). */
   redraw(rock: HandleOf<'model'>): void {
     this.ground.redraw(rock);

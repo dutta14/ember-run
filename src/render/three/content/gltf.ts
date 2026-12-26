@@ -5,7 +5,8 @@ import type { ContentEntry } from '../../../content/schema';
 import { withOutlineNormals } from '../geometry';
 import { createActorLook, DEFAULT_LOOK_SPEC } from '../look';
 import { MaterialAdapter } from './adaptMaterial';
-import type { ContentInstance, LookContext, ModelContent } from './types';
+import { parseTree } from './treeConform';
+import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
 
 /**
  * The authored path (architecture §5), its own lazy chunk with `GLTFLoader` and `SkeletonUtils`: the loader imports
@@ -111,9 +112,10 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
   };
 }
 
-/** Fetch and parse an authored entry's file for one tier. */
-export async function loadAuthored(url: string, entry: ContentEntry, ctx: LookContext): Promise<ModelContent> {
+/** Fetch and parse an authored entry's file for one tier: a tree through the tree conform, anything else as a model. */
+export async function loadAuthored(url: string, entry: ContentEntry, ctx: LookContext): Promise<ModelContent | KitContent> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return parseAuthored(await res.arrayBuffer(), entry, ctx);
+  const bytes = await res.arrayBuffer();
+  return entry.type === 'trees' ? parseTree(bytes, url) : parseAuthored(bytes, entry, ctx);
 }

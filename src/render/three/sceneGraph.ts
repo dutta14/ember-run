@@ -67,22 +67,22 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
   for (const l of lights) scene.add(l);
   // M9 WP-3: scenery draws content kits; an authored tree or prop moves to a new tier's handle through `tiers`.
   const tiers = new ContentTiers(content.loader);
-  const tree = (sp: Species): HandleOf<'kit'> => tiers.claim(sp, (h) => forest.redraw(sp, h), 'kit');
+  const tree = (sp: Species): HandleOf<'kit'> => tiers.claim(sp, ['kit'], { rebuild: (h) => forest.redraw(sp, h), count: () => forest.drawnOf(sp) });
   const forest = new Forest(fog, { pine: tree('pine'), fir: tree('fir'), aspen: tree('aspen') });
-  const backdrop = new Backdrop(fog, forest, tiers.claim('trunk', null, 'kit'));
-  const terrain = new TerrainView(fog, { shrub: tiers.claim('shrub', null, 'kit'), tuft: tiers.claim('tuft', null, 'kit') });
+  const backdrop = new Backdrop(fog, forest, tiers.claim('trunk', ['kit'], { count: (): number => backdrop.fg.count }));
+  const terrain = new TerrainView(fog, { shrub: tiers.claim('shrub', ['kit'], { count: (): number => terrain.shrubs.count }), tuft: tiers.claim('tuft', ['kit'], { count: (): number => terrain.tufts.count }) });
   const trees = new TreesView(forest);
   const fire = new FireView(fog, time, lights);
   const smoke = new SmokeView(fog, time);
   smoke.preheat = fire.preheat;
   smoke.front = fire.front;
   // ── M3.7 B: world detail ──
-  const prop = (id: PropId): PropHandle => tiers.claim(id, (h) => props.redraw(id, h), 'kit', 'model');
+  const prop = (id: PropId): PropHandle => tiers.claim(id, ['kit', 'model'], { rebuild: (h) => props.redraw(id, h), count: () => props.drawnOf(id) });
   const props = new PropsView(fog, { boulder: prop('boulder'), log: prop('log'), stump: prop('stump') });
   // ── M4.5 A1: the legacy halo is off by default (art review §3); `?halo=1` brings it back for comparison ──
   const haloOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('halo') === '1';
   const actors = new ActorsView(fog, time, haloOn, content.loader, content.ember);
-  const refuge = new RefugeLayer(fog, time, tiers.claim('refuge-rock', (h) => refuge.redraw(h), 'model'));
+  const refuge = new RefugeLayer(fog, time, tiers.claim('refuge-rock', ['model'], { rebuild: (h) => refuge.redraw(h), count: (): number => refuge.rocks }));
   const juice = new JuiceView(fog, time);
   scene.add(sky.sky, sky.overlay);
   for (const r of ridges.meshes) scene.add(r);

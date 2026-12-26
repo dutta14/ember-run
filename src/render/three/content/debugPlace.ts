@@ -11,6 +11,7 @@ import { FOX_BONE } from '../species/foxSkeleton';
 import { createPose, QuadrupedBinding, type QuadrupedPose } from './bindQuadruped';
 import type { ContentLoader } from './loader';
 import { ContentSlot } from './slot';
+import type { ContentTiers } from './tiers';
 import type { ContentHandle, ContentInstance } from './types';
 
 /** Placement (pm-spec 22, 22a): the first instance this far ahead of the fox, then one every `STEP` m. */
@@ -41,18 +42,21 @@ export interface ContentStage {
   readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'copies'> & { tier?: Tier | undefined } };
 }
 
+/** What scenery's consumers drew of an id (`ContentTiers.drawnOf`); undefined for an id scenery doesn't draw. */
+export type SceneryDrawn = Pick<ContentTiers, 'drawnOf'>;
+
 /**
  * The debug hook's `content` block (pm-spec §4): with `?asset=` or on request; `drawn` (what each gameplay view draws)
  * only on request (`diagnostics({ content: true })`, M9 decision 21), so the default snapshot keeps its shape.
  */
-export function contentFacts(s: ContentStage, withDrawn: boolean): ContentFacts | undefined {
+export function contentFacts(s: ContentStage, withDrawn: boolean, scenery: SceneryDrawn): ContentFacts | undefined {
   const { content: loader, place } = s;
   if (!place && !withDrawn) return undefined;
   const facts = place?.facts() ?? { preloaded: [...loader.preloaded], gltfLoaded: loader.gltfLoaded, errors: [...loader.errors], placed: null };
   if (!withDrawn) return facts;
   const drawn: Record<string, ContentDrawn> = {};
   for (const [id, h] of loader.drawnHandles()) {
-    const d = s.actors.drawnOf(id);
+    const d = scenery.drawnOf(id) ?? s.actors.drawnOf(id);
     drawn[id] = { form: h.form, kind: h.kind, missingFrames: 0, ...d, tier: d.tier ?? h.tier };
   }
   return { ...facts, drawn };

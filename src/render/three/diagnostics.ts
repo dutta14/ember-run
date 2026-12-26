@@ -15,7 +15,7 @@ import type { Species as KitSpecies } from './treeSpecies';
  * only with `?debug=1` (RendererOptions.debug), so players never download it.
  */
 
-import { contentFacts, type ContentStage } from './content/debugPlace';
+import { contentFacts, type ContentStage, type SceneryDrawn } from './content/debugPlace';
 
 export { DebugPlace } from './content/debugPlace';
 
@@ -76,6 +76,8 @@ export interface ThreeDiagSource {
   rabbitBoxes(): number[];
   /** The content loader, debug placement and drawn counts behind the `content` block (`contentFacts`). */
   stage: ContentStage;
+  /** Scenery's content (trees, props, rock, understorey, trunks) behind `content.drawn`. */
+  tiers: SceneryDrawn;
 }
 
 // Compile-time checks: the tree species union mirrors treeKit, and the probe's result is the hook's plain type.
@@ -212,7 +214,7 @@ export function readThreeDiagnostics(src: ThreeDiagSource, opts: DiagnosticsOpti
     labels: { firebreakAgeS: src.fbT0 < 0 ? null : src.clock - src.fbT0 },
   };
   if (opts.detail) d.detail = detailFacts(src);
-  const content = contentFacts(src.stage, opts.content === true);
+  const content = contentFacts(src.stage, opts.content === true, src.tiers);
   if (content) d.content = content;
   return d;
 }
