@@ -23,6 +23,7 @@ The title screen lists the controls. The full keyboard and touch table is in [do
 | [docs/design/tech.md](docs/design/tech.md) | Technical architecture: layers, runtime flow, renderer fallback, testing, module map |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestone roadmap through M30 |
 | [docs/ASSET_ROADMAP.md](docs/ASSET_ROADMAP.md) | Asset roadmap: models, textures and sounds |
+| [docs/POLISH_ROADMAP.md](docs/POLISH_ROADMAP.md) | Polish track: small player-facing fixes, worked on polish days |
 | [docs/README.md](docs/README.md) | Docs index, milestone log and how each milestone is documented |
 | [docs/milestones/](docs/milestones/) | Per-milestone architecture, specs, decisions and QA reports |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, commands, debugging, tests and pull requests |
