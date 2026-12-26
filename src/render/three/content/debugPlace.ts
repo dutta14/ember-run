@@ -38,7 +38,7 @@ export interface FoxPoseSource {
 export interface ContentStage {
   readonly content: Pick<ContentLoader, 'preloaded' | 'gltfLoaded' | 'errors' | 'drawnHandles'>;
   readonly place: Pick<DebugPlace, 'facts'> | null;
-  readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'copies'> };
+  readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'copies'> & { tier?: Tier | undefined } };
 }
 
 /**
@@ -51,7 +51,10 @@ export function contentFacts(s: ContentStage, withDrawn: boolean): ContentFacts 
   const facts = place?.facts() ?? { preloaded: [...loader.preloaded], gltfLoaded: loader.gltfLoaded, errors: [...loader.errors], placed: null };
   if (!withDrawn) return facts;
   const drawn: Record<string, ContentDrawn> = {};
-  for (const [id, h] of loader.drawnHandles()) drawn[id] = { form: h.form, kind: h.kind, tier: h.tier, missingFrames: 0, ...s.actors.drawnOf(id) };
+  for (const [id, h] of loader.drawnHandles()) {
+    const d = s.actors.drawnOf(id);
+    drawn[id] = { form: h.form, kind: h.kind, missingFrames: 0, ...d, tier: d.tier ?? h.tier };
+  }
   return { ...facts, drawn };
 }
 

@@ -88,9 +88,17 @@ export class ContentLoader {
   claim(id: string): ContentHandle {
     const h = this.drawn.get(id);
     if (!h) throw new Error(`Content id "${id}" was not preloaded`);
-    const key = keyOf(h.id, h.tier);
-    this.refs.set(key, (this.refs.get(key) ?? 0) + 1);
+    this.hold(h);
     return h;
+  }
+
+  /** `id`'s consumer moved to `h` (a species tier swap, M9 decision 31): the life-long hold moves with it, so the old handle frees once its consumer releases it. */
+  redraw(id: string, h: ContentHandle): void {
+    const prev = this.drawn.get(id);
+    if (prev === h) return;
+    this.hold(h);
+    this.drawn.set(id, h);
+    if (prev) this.release(prev);
   }
 
   /** Every preloaded id and the handle it draws (debug: `content.drawn`). */
@@ -118,6 +126,11 @@ export class ContentLoader {
       this.note(`Swap "${id}:${fixture}": ${why}`);
       this.release(h);
     }
+  }
+
+  private hold(h: ContentHandle): void {
+    const key = keyOf(h.id, h.tier);
+    this.refs.set(key, (this.refs.get(key) ?? 0) + 1);
   }
 
   private unref(key: string): number {

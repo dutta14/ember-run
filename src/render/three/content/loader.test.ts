@@ -4,6 +4,7 @@ import { ContentRegistry } from '../../../content/registry';
 import { validateEntry } from '../../../content/schema';
 import { createFogUniforms } from '../materials';
 import { ContentLoader, createContentLoader, type BuildModel } from './loader';
+import { SpeciesTiers } from '../actors/speciesTiers';
 import { ContentSlot } from './slot';
 import type { ContentHandle, ContentModel, ModelContent } from './types';
 
@@ -336,5 +337,80 @@ describe('ContentLoader', () => {
     geo?.addEventListener('dispose', freed);
     loader.destroy();
     expect(freed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('species tier swaps (SpeciesTiers, M9 decision 31)', () => {
+  /** `a` preloaded at High from `first` (its kind decides the path) and claimed by a tracked consumer. */
+  async function consumer(first: ContentModel): Promise<{ loader: ContentLoader; tiers: SpeciesTiers; calls: ReturnType<typeof deferredBuild>['calls']; rebuilt: string[] }> {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', true]), build);
+    const ready = loader.preload('high');
+    await flush();
+    calls[0]?.resolve(first);
+    await ready;
+    const tiers = new SpeciesTiers(loader);
+    const rebuilt: string[] = [];
+    tiers.add('a', loader.claim('a'), (h) => rebuilt.push(h.tier));
+    return { loader, tiers, calls, rebuilt };
+  }
+  const authored = (): ReturnType<typeof model> => Object.assign(model(), { kind: 'authored' as const });
+
+  it('a procedural entry records the new tier at once: nothing is built, rebuilt or freed', async () => {
+    const high = model();
+    const { loader, tiers, calls, rebuilt } = await consumer(high);
+    tiers.request('low');
+    await flush();
+    expect(tiers.tierOf('a')).toBe('low');
+    expect(calls).toHaveLength(1);
+    expect(rebuilt).toEqual([]);
+    expect(loader.drawnHandles().get('a')).toBe(high);
+    expect(high.disposed).toBe(0);
+  });
+
+  it('an authored entry rebuilds from the new tier once it loads, moves the life-long hold to it, then frees the old one', async () => {
+    const high = authored();
+    const { loader, tiers, calls, rebuilt } = await consumer(high);
+    tiers.request('low');
+    await flush();
+    expect(tiers.tierOf('a')).toBe('high');
+    const low = authored();
+    calls[1]?.resolve(low);
+    await flush();
+    expect(rebuilt).toEqual(['low']);
+    expect(tiers.tierOf('a')).toBe('low');
+    expect(loader.drawnHandles().get('a')).toBe(low);
+    expect(high.disposed).toBe(1);
+    tiers.dispose();
+    expect(low.disposed).toBe(0);
+  });
+
+  it('stepped down twice mid-load, an authored entry ends on the last tier; the middle one is never drawn and is freed', async () => {
+    const high = authored();
+    const { tiers, calls, rebuilt } = await consumer(high);
+    tiers.request('medium');
+    tiers.request('low');
+    await flush();
+    const medium = authored();
+    calls.find((c) => c.tier === 'low')?.resolve(authored());
+    calls.find((c) => c.tier === 'medium')?.resolve(medium);
+    await flush();
+    expect(rebuilt).toEqual(['low']);
+    expect(tiers.tierOf('a')).toBe('low');
+    expect(medium.disposed).toBe(1);
+    expect(high.disposed).toBe(1);
+  });
+
+  it('a failed load keeps the authored entry drawing its old tier', async () => {
+    const high = authored();
+    const { loader, tiers, calls, rebuilt } = await consumer(high);
+    tiers.request('low');
+    await flush();
+    calls[1]?.reject(new Error('boom'));
+    await flush();
+    expect(rebuilt).toEqual([]);
+    expect(tiers.tierOf('a')).toBe('high');
+    expect(loader.drawnHandles().get('a')).toBe(high);
+    expect(high.disposed).toBe(0);
   });
 });

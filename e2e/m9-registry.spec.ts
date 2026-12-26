@@ -212,9 +212,8 @@ test.describe.serial('M9 species across a quality change (criterion 39f)', () =>
     for (const id of SPECIES) expect(d[id]?.missingFrames, id).toBe(0);
   });
 
-  // Decision 31: the species views keep the boot tier's handle for the renderer's life (procedural species are the same
-  // at every tier), so `tier` stays at the boot tier. Per-view tier swaps for species are with the Architect.
-  test.fixme('Quality → Low: every drawn species reports tier low', async () => {
+  // Decision 31: each species view moves to the new tier (a procedural entry records it; an authored one rebuilds).
+  test('Quality → Low: every drawn species reports tier low', async () => {
     const d = await drawn(page);
     for (const id of SPECIES) expect(d[id]?.tier, id).toBe('low');
   });

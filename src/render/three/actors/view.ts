@@ -1,5 +1,4 @@
 import { Color, Group, Vector4, type MeshLambertMaterial, type Object3D, type Vector3 } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
 import type { Drift } from '../../../sim/embers';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
@@ -13,15 +12,17 @@ import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
 import { applyMood, createActorLook, DEFAULT_LOOK_SPEC, type ActorLook, type Ember } from '../look';
 import type { ActorUniforms, FogUniforms } from '../materials';
-import { FOLLOWER_MOTION, FOX_LOOK, type FollowerId } from '../species/motion';
+import { FOLLOWER_MOTION, type FollowerId } from '../species/motion';
 import { restPose } from '../species/types';
 import { RIDE_SEATS } from '../species/owlMotion';
 import { SpeciesInstances } from '../species/instances';
 import { SkinnedFollowers, type DrawnOf, type FollowerDraw } from './followerDraw';
 import { FollowerMotion } from './followers';
 import { FoxActor } from './fox';
-import { ACTOR_C, FOX_Z, MAX_RABBITS, RABBIT_NEAR_TAU, uniformsOf, type ActorInput, type ActorParts } from './parts';
+import { FOX_Z, MAX_RABBITS, RABBIT_NEAR_TAU, uniformsOf, type ActorInput, type ActorParts } from './parts';
+import { pushBackdrops } from './backdrops';
 import { Riders } from './riders';
+import { SpeciesTiers } from './speciesTiers';
 
 /**
  * Every actor's view (architecture §3.5): the fox (`FoxActor`), the followers (`FollowerMotion` over one `FollowerDraw`
@@ -42,7 +43,8 @@ export class ActorsView {
   /** M4.5 A1: sensed background luminance per actor key (ContrastSensor), set by the renderer; null → fallback curve. */
   sensedBgL: ReadonlyMap<string, number> | null = null;
   readonly fox: FoxActor;
-  readonly looks: Readonly<Record<Species, ActorLook>>;
+  /** Each follower family's look (a `model` handle's own; an authored tier swap replaces it). */
+  readonly looks: Record<Species, ActorLook>;
   /** One draw per species (instanced batch, or skinned copies for a `model` handle). */
   readonly species: Readonly<Record<Species, FollowerDraw>>;
   private readonly parentLook: ActorLook;
@@ -53,8 +55,9 @@ export class ActorsView {
   /** The four effect batches, in begin/end order. */
   private readonly batches: readonly Batch[];
   private readonly followers: FollowerMotion;
-  private readonly handles = new Map<FollowerId, ContentHandle>();
-  /** Every follower id's draw (species and parent owl), for `instancesOf`. */
+  /** Each drawn content id's tier, and an authored entry's tier swap (M9 decision 31). */
+  readonly tiers: SpeciesTiers;
+  /** Every follower id's draw (species and parent owl), for `drawnOf`. */
   private readonly draws = new Map<string, FollowerDraw>();
   private time = 0;
   /** Smoothed fire nearness of the most exposed drawn follower (drives the follower look and halo). */
@@ -64,7 +67,7 @@ export class ActorsView {
     fog: FogUniforms,
     time: { value: number },
     haloOn: boolean,
-    private readonly loader: ContentLoader,
+    loader: ContentLoader,
     ember: Ember,
   ) {
     this.uniforms = uniformsOf(ember);
@@ -72,14 +75,10 @@ export class ActorsView {
     const halo = (this.halo = haloOn ? new LegacyHalo() : null);
     const foxHandle = loader.claim('fox');
     if (foxHandle.form !== 'model') throw new Error(`Content id "fox" is a ${foxHandle.form}; the fox draws a model`);
-    this.fox = new FoxActor(loader, foxHandle, halo?.fox ?? null, this.uniforms);
+    this.fox = new FoxActor(loader.registry, foxHandle, halo?.fox ?? null, this.uniforms);
     // One program for every follower family ('animal' key); each family keeps its own uniforms and look row.
-    const handleOf = (id: FollowerId): ContentHandle => {
-      const h = loader.claim(id);
-      this.handles.set(id, h);
-      return h;
-    };
-    const sp = mapSpecies((k) => handleOf(k));
+    const sp = mapSpecies((k) => loader.claim(k));
+    const parentHandles: [FollowerId, ContentHandle][] = [];
     this.looks = mapSpecies((k) => {
       const h = sp[k];
       return h.form === 'model' ? h.look : createActorLook(fog, FOLLOWER_MOTION[k].look ?? DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'animal');
@@ -99,7 +98,8 @@ export class ActorsView {
     const parents = mapSpecies((k) => {
       const id = FOLLOWER_MOTION[k].parent;
       if (!id) return null;
-      const h = handleOf(id);
+      const h = loader.claim(id);
+      parentHandles.push([id, h]);
       if (h.form !== 'batch') return null;
       const draw = new SpeciesInstances(h.parts, { lit: parentMat, outline: null, halo: null }, 4);
       this.draws.set(id, draw);
@@ -124,6 +124,23 @@ export class ActorsView {
     const limbPose = restPose();
     const riders = new Riders(this.fox, this.species, parents, parts, limbPose);
     this.followers = new FollowerMotion(this.species, this.extras, parentMat, this.looks, parts, riders, limbPose);
+    // An authored entry's tier swap: the consumer moves to the new handle, whose look the water clips too.
+    const clip = (look: ActorLook): void => this.water.clipMaterials([look.lit, look.contour]);
+    const tiers = (this.tiers = new SpeciesTiers(loader));
+    tiers.add('fox', foxHandle, (h) => {
+      this.fox.retarget(h);
+      clip(h.look);
+    });
+    for (const k of SPECIES_ORDER) {
+      const draw = this.species[k];
+      if (!(draw instanceof SkinnedFollowers)) tiers.add(k, sp[k], null);
+      else
+        tiers.add(k, sp[k], (h) => {
+          draw.retarget(h);
+          clip((this.looks[k] = h.look));
+        });
+    }
+    for (const [id, h] of parentHandles) tiers.add(id, h, null);
   }
 
   get foxRoot(): Object3D {
@@ -155,8 +172,9 @@ export class ActorsView {
 
   /** Copies of content id `id` drawn this frame, and each skinned follower copy (debug `content.drawn`). */
   drawnOf(id: string): DrawnOf {
-    if (id === 'fox') return { instances: this.fox.root.visible ? 1 : 0 };
-    return { instances: this.draws.get(id)?.count ?? 0, copies: this.draws.get(id)?.copies?.() };
+    const tier = this.tiers.tierOf(id);
+    if (id === 'fox') return { instances: this.fox.root.visible ? 1 : 0, tier };
+    return { instances: this.draws.get(id)?.count ?? 0, copies: this.draws.get(id)?.copies?.(), tier };
   }
 
   reset(): void {
@@ -210,31 +228,13 @@ export class ActorsView {
     return { fox: this.fox.root, followers: SPECIES_ORDER.flatMap((k) => this.species[k].meshes) };
   }
 
-  /** R5b: a soft dark sprite 0.6 m behind each exposed actor, only while its family's backdrop is fading in. */
   private pushBackdrops(): void {
-    const B = ACTOR_ART.LOOK.backdrop;
-    const { feet, top, root, look: foxLook } = this.fox;
-    const fa = foxLook.backdropA;
-    if (fa > 0 && root.visible) {
-      const d = B.size * Math.hypot(top.y - feet.y, FOX_LOOK.length * root.scale.x);
-      this.backdrops.pushC(feet.x, (feet.y + top.y) / 2, feet.z - B.push, d, d, ACTOR_C.backdrop, fa, 0, 1, 0, 0);
-    }
-    const p = this.followers.pts;
-    const kinds = this.followers.kinds;
-    for (let i = 0; i + 3 < p.length; i += 4) {
-      const kind = kinds[i / 4];
-      const look = kind ? this.looks[kind] : undefined;
-      if (!look || look.backdropA <= 0) continue;
-      const y0 = p[i + 1] ?? 0;
-      const y1 = p[i + 3] ?? 0;
-      const d = B.size * 1.5 * (y1 - y0);
-      this.backdrops.pushC(p[i] ?? 0, (y0 + y1) / 2, (p[i + 2] ?? 0) - B.push, d, d, ACTOR_C.backdrop, look.backdropA, 0, 1, 0, 0);
-    }
+    pushBackdrops(this.backdrops, this.fox, this.followers, this.looks);
   }
 
   /** The view's own looks, halo, water and meshes, then its content claims (the handles' shared resources go with the loader). */
   dispose(): void {
-    for (const k of SPECIES_ORDER) if (this.handles.get(k)?.form === 'batch') this.looks[k].dispose();
+    for (const k of SPECIES_ORDER) if (this.species[k] instanceof SpeciesInstances) this.looks[k].dispose();
     this.parentLook.dispose();
     this.halo?.dispose();
     this.water.dispose();
@@ -244,7 +244,7 @@ export class ActorsView {
     this.glows.dispose();
     this.shadows.dispose();
     this.rings.dispose();
-    this.fox.dispose(this.loader);
-    for (const h of this.handles.values()) this.loader.release(h);
+    this.fox.dispose();
+    this.tiers.dispose();
   }
 }

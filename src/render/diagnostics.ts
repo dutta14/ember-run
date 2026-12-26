@@ -143,7 +143,7 @@ export interface ContentDrawn {
   kind: 'authored' | 'procedural';
   tier: QualityTier;
   instances: number;
-  /** Play frames this view drew none of a handle it had drawn (gameplay views keep one handle for the renderer's life). */
+  /** Play frames this view drew none of a handle it had drawn (a tier swap moves the view to the new handle in one step). */
   missingFrames: number;
   /** Followers drawn from a skinned `model` handle only (M9 decision 30): each copy drawn this frame. */
   copies?: SkinnedCopy[];
