@@ -14,7 +14,8 @@ export class FoxTrail {
   private readonly airShadow = { scale: 1, alpha: 1 };
 
   constructor(
-    private readonly look: ActorLook,
+    /** The fox: its look is read each frame (an authored tier swap replaces it). */
+    private readonly fox: { readonly look: ActorLook },
     private readonly uniforms: ActorUniforms,
     private readonly root: Object3D,
     private readonly snout: Object3D,
@@ -42,7 +43,7 @@ export class FoxTrail {
     const air = airborneShadow(Math.max(0, p.y - gy) / S, this.airShadow);
     const SH = ACTOR_ART.LOOK.shadow;
     const len = FOX_LOOK.length * S * air.scale;
-    shadows.pushC(p.x, gy + 0.04, FOX_Z, SH.w * len, SH.h * len, ACTOR_C.shadow, this.look.shadowA * air.alpha, 0, 1, 0, 0);
+    shadows.pushC(p.x, gy + 0.04, FOX_Z, SH.w * len, SH.h * len, ACTOR_C.shadow, this.fox.look.shadowA * air.alpha, 0, 1, 0, 0);
     // M4.5 A1 fix: contact-zone stage, a wide feathered ellipse darkening the ground ≈ 15% under the actor (art review §3.1).
     const ST = ACTOR_ART.LOOK.stage;
     shadows.pushC(p.x, gy + 0.035, FOX_Z, ST.w * S, ST.h * S, ACTOR_C.shadow, ST.a, 0, 1, 0, 0);

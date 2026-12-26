@@ -171,6 +171,27 @@ describe('SkinnedFollowers: a follower species drawn from a skinned model', () =
     expect(parent.children).toHaveLength(0);
   });
 
+  it('a tier swap drops the old copies at once and draws the next frame from the new handle', async () => {
+    const parent = new Group();
+    const draw = new SkinnedFollowers(Object.assign(await fixture(), { id: 'test-quadruped', tier: 'high' as const }), FOLLOWER_MOTION.rabbit, 2, parent, entry.heightM ?? 1);
+    draw.begin();
+    draw.push(world(1, 2), restPose());
+    draw.push(world(3, 2), restPose());
+    draw.end();
+    const old = [...parent.children];
+    const low = await fixture();
+    const made = vi.spyOn(low, 'instantiate');
+    draw.retarget(Object.assign(low, { id: 'test-quadruped', tier: 'low' as const }));
+    expect(parent.children).toHaveLength(0);
+    draw.begin();
+    draw.push(world(1, 2), restPose());
+    draw.end();
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(parent.children).toHaveLength(1);
+    expect(old.some((c) => parent.children.includes(c))).toBe(false);
+    expect(draw.meshes.every((m) => parent.children[0]?.getObjectById(m.id) !== undefined)).toBe(true);
+  });
+
   it('poses each copy from its own pushed LimbPose', async () => {
     const parent = new Group();
     const draw = new SkinnedFollowers(Object.assign(await fixture(), { id: 'test-quadruped', tier: 'high' as const }), FOLLOWER_MOTION.deer, 2, parent, 1);

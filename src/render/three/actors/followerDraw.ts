@@ -1,4 +1,5 @@
 import { Mesh, Vector3, type Matrix4, type Object3D } from 'three';
+import type { Tier } from '../../../content/contract';
 import type { ContentDrawn, SkinnedCopy } from '../../diagnostics';
 import { bindJoints, poseQuadruped, type QuadrupedJoints } from '../content/poseQuadruped';
 import type { ContentHandle, ContentInstance } from '../content/types';
@@ -7,8 +8,8 @@ import type { LimbPose } from '../species/types';
 
 type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
 
-/** What one content id's gameplay view drew this frame (debug `content.drawn`). */
-export type DrawnOf = Pick<ContentDrawn, 'instances' | 'copies'>;
+/** What one content id's gameplay view drew this frame, and the tier it draws (debug `content.drawn`). */
+export type DrawnOf = Pick<ContentDrawn, 'instances' | 'copies'> & { tier?: Tier | undefined };
 
 /**
  * How one follower species is drawn (architecture §3.5): the instanced `batch` path (`SpeciesInstances`) or a pool of
@@ -39,7 +40,8 @@ interface Copy {
 /**
  * A follower drawn from a skinned `model` handle (a `?swap=` fixture today, authored art later): one instance per drawn
  * animal, made on first need up to `cap` and hidden when unused, each posed by `poseQuadruped` from the same
- * `LimbPose` the batch path reads. The copy is scaled so its height is the motion spec's `top` (animal units).
+ * `LimbPose` the batch path reads. The copy is scaled so its height is the motion spec's `top` (animal units). A tier
+ * swap (`retarget`) drops the pool; the next frame's pushes grow it again from the new handle.
  */
 export class SkinnedFollowers implements FollowerDraw {
   readonly meshes: Mesh[] = [];
@@ -48,7 +50,7 @@ export class SkinnedFollowers implements FollowerDraw {
   private n = 0;
 
   constructor(
-    private readonly handle: ModelHandle,
+    private handle: ModelHandle,
     private readonly spec: FollowerMotionSpec,
     private readonly cap: number,
     private readonly parent: Object3D,
@@ -91,6 +93,14 @@ export class SkinnedFollowers implements FollowerDraw {
       const twinX = this.parent.localToWorld(twin.clone()).x;
       return { x: inst.root.getWorldPosition(new Vector3()).x, twinX, sampleBone: leg ? leg.bone.quaternion.angleTo(leg.rest) : null };
     });
+  }
+
+  /** Draw from `next` (the same entry at a new tier, so the same fit) from the next frame on (M9 decision 31). */
+  retarget(next: ModelHandle): void {
+    this.dispose();
+    this.pool.length = 0;
+    this.meshes.length = 0;
+    this.handle = next;
   }
 
   dispose(): void {

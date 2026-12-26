@@ -2,8 +2,8 @@ import { Bone, Group, Matrix4, Object3D, SkinnedMesh, Vector3, type Material } f
 import { ACTOR_ART } from '../../../config/art/actors';
 import { springStep, tailDroop, type SpringState } from '../../shared/view3d';
 import { smooth01 } from '../colorMath';
-import { createPose, foxBoneName, QuadrupedBinding, type QuadrupedPose } from '../content/bindQuadruped';
-import type { ContentLoader } from '../content/loader';
+import type { ContentRegistry } from '../../../content/registry';
+import { foxBoneName, type QuadrupedPose } from '../content/bindQuadruped';
 import type { ContentHandle, ContentInstance } from '../content/types';
 import { h01, type Frame } from '../frame';
 import type { ActorUniforms } from '../materials';
@@ -12,6 +12,7 @@ import { foxGait, foxGaitHz, foxLegTarget, landEnvelope, landSquash, ramp01, ste
 import { FOX_BONE, FOX_LEGS, FOX_TAIL_N } from '../species/foxSkeleton';
 import { DEG } from '../species/kit';
 import { RIDE_SEATS } from '../species/owlMotion';
+import { AuthoredFox } from './foxSwap';
 import { FoxTrail } from './foxTrail';
 import { FOX_Z, type ActorInput, type ActorParts } from './parts';
 
@@ -22,17 +23,18 @@ type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
  * The gameplay fox (architecture §3.5): its pose (gait, springs, air, squash, wade) written on the fox handle's
  * skeleton, plus its attachments (the snout the carried ember rides on). The procedural fox's rig is built into
  * `body`, where it always was, so the scene graph and pixels are unchanged; an authored swap (`?swap=fox:<id>`) is
- * driven through `QuadrupedBinding` from the same pose on stand-in bones.
+ * driven from the same pose on stand-in bones (`AuthoredFox`), and rebuilt from a new tier's handle by `retarget`.
  */
 export class FoxActor {
   readonly root = new Group();
   /** The pitched, squashed body frame (riders sit on it). */
   readonly body = new Group();
   private readonly snout = new Object3D();
-  readonly look: ActorLook;
+  /** The drawn handle's look (the view's mood drives it); a tier swap of an authored fox replaces it. */
+  look: ActorLook;
   private readonly bones: Bone[];
-  /** An authored swap's rig, driven from the stand-in bones each frame; null for the procedural fox. */
-  private readonly authored: { rig: QuadrupedBinding; pose: QuadrupedPose } | null = null;
+  /** An authored swap, driven from the stand-in bones each frame; null for the procedural fox. */
+  private authored: AuthoredFox | null = null;
   private readonly tailSprings: SpringState[] = [];
   private readonly earSprings: SpringState[] = [{ value: 0, vel: 0 }, { value: 0, vel: 0 }];
   private readonly paw: PawPath = { x: 0, lift: 0, swing: 0, stance: true };
@@ -52,17 +54,18 @@ export class FoxActor {
   /** World-space feet and ear tip (for the foxPx measurement). */
   readonly feet = new Vector3();
   readonly top = new Vector3();
-  private readonly inst: ContentInstance;
+  /** The procedural fox's instance (built into `body`); null for an authored swap. */
+  private readonly inst: ContentInstance | null = null;
   private readonly trail: FoxTrail;
 
   constructor(
-    loader: ContentLoader,
-    private readonly handle: ModelHandle,
+    private readonly registry: ContentRegistry,
+    handle: ModelHandle,
     halo: Material | null,
     private readonly uniforms: ActorUniforms,
   ) {
     this.look = handle.look;
-    this.trail = new FoxTrail(this.look, uniforms, this.root, this.snout);
+    this.trail = new FoxTrail(this, uniforms, this.root, this.snout);
     this.root.add(this.body);
     if (handle.kind === 'procedural') {
       const inst = (this.inst = handle.instantiate(this.body));
@@ -73,12 +76,7 @@ export class FoxActor {
       this.bone(FOX_BONE.head).add(this.snout);
     } else {
       this.bones = Array.from({ length: N_BONES }, () => new Bone());
-      const inst = (this.inst = handle.instantiate(this.root));
-      const reg = loader.registry;
-      inst.root.scale.setScalar((reg.get('fox')?.heightM ?? 1) / (reg.get(handle.id)?.heightM ?? 1));
-      const rig = new QuadrupedBinding(inst);
-      this.authored = rig.ok ? { rig, pose: createPose() } : null;
-      (inst.socket('socket_mouth') ?? inst.bone('head') ?? inst.root).add(this.snout);
+      this.authored = new AuthoredFox(registry, handle, this.root, this.snout);
     }
     for (let i = 0; i < FOX_TAIL_N; i++) this.tailSprings.push({ value: 0, vel: 0 });
   }
@@ -216,10 +214,7 @@ export class FoxActor {
       const val = reduced ? (s.value = target) : springStep(s, target, 300, 0.6, dt);
       this.bone(j === 0 ? FOX_BONE.earN : FOX_BONE.earF).rotation.set((j === 0 ? 1 : -1) * 0.12, 0, val);
     }
-    if (this.authored) {
-      this.sample(this.authored.pose);
-      this.authored.rig.apply(this.authored.pose);
-    }
+    this.authored?.apply((out) => this.sample(out));
 
     // Feet / ear tip for the on-screen size check.
     this.feet.set(p.x, p.y, FOX_Z);
@@ -227,10 +222,19 @@ export class FoxActor {
     this.trail.update(f, input, dt, parts, speed, facingSign);
   }
 
-  /** Frees this fox's instance; the handle (geometry, look) goes with the loader. */
-  dispose(loader: ContentLoader): void {
-    this.inst.dispose();
-    loader.release(this.handle);
+  /** An authored fox moves to a new tier's handle: the new instance is built, then the old one disposed (M9 decision 31). */
+  retarget(next: ModelHandle): void {
+    const prev = this.authored;
+    if (!prev) throw new Error('Only an authored fox changes handle; the procedural fox is the same at every tier');
+    this.authored = new AuthoredFox(this.registry, next, this.root, this.snout);
+    this.look = next.look;
+    prev.dispose();
+  }
+
+  /** Frees this fox's instance; its claim and the handle (geometry, look) go with the view and the loader. */
+  dispose(): void {
+    this.inst?.dispose();
+    this.authored?.dispose();
   }
 }
 
