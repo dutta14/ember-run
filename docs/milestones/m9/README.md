@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** In progress. WP-0 (baseline) and WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order) on `game/m9`; WP-2 onwards not started.
+**Status:** In progress. WP-0 (baseline), WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order) and WP-2 (species) on `game/m9`; WP-3 onwards not started. Open for the Architect and owner: species tier swaps (decision 31) and the yardstick overruns (decision 32).
 
 ## Baselines (WP-0)
 
@@ -81,3 +81,28 @@ Measured from today's builders in a throwaway Vitest file (not committed): trian
 | Unit tests | — | 2,355 (105 files) | — |
 
 The 2D load path's +8 B is chunk-hash noise: `index`, `Renderer` and `weather` are byte-identical to WP-0 once the hashed chunk names inside them are normalised; only the embedded `ThreeRenderer-<hash>` and `index-<hash>` names changed. `git diff b631926 -- src/sim src/render/pixi` is empty. Pins unchanged (R5 log in [decisions](decisions.md)).
+
+### WP-2 (species)
+
+- **Entries.** Five procedural species manifests (`fox`, `rabbit`, `deer`, `owlet`, `parent-owl`), all critical and `motion: skinned` (owls on `bird`). `generators/followers.ts` returns the new **`batch`** form (geometry only); motion metadata lives in `species/motion.ts` and `species/owlMotion.ts`, values unchanged.
+- **Actors.** `actors.ts` (850 lines) is gone: `actors/view.ts`, `fox.ts`, `followers.ts`, `followerDraw.ts`, `riders.ts`, plus `parts.ts`, `foxTrail.ts` and `followerStates.ts` (decision 23). The fox draws from the fox handle; `ContentInstance` names bones and sockets by lookup (decision 20).
+- **Skinned followers.** `SkinnedFollowers` and `poseQuadruped` draw a skinned `model` handle per animal; the batch path stays for procedural entries and owls (decisions 2, 25–27).
+- **Boot.** `stage.ready` (critical species at `startTier`), then the views attach in today's order, then `compileAsync`, under one abort race (decision 22).
+- **Debug.** `?debug=1&swap=<id>:<fixture>` (dev and test builds only; `dist/` holds no fixture ID); `diagnostics({ content: true })` adds `content.drawn` (decisions 21, 30). `DebugPlace` places models only and follows the gameplay fox's pose; `FoxGaitDriver` is deleted (decision 28).
+- **Guard.** WP-2's allow-list rows are removed; WP-3's eight rows and WP-4's `AudioEngine.ts` row remain.
+- **E2E.** `e2e/m9-registry.spec.ts` (type-checked here; runs on CI). The 39f tier check is `fixme` pending decision 31.
+
+### Yardstick after WP-2
+
+| Measure | WP-0 | After WP-2 | Goal |
+| --- | --- | --- | --- |
+| Production `src/**` lines | 36,878 | 37,719 (+841, +2.28%) | ≤ 37,615 (**over by 104**, decision 32) |
+| `loop.ts` / `ThreeRenderer.ts` / `actorStage.ts` | 239 / 198 / 166 | 239 / 198 / 160 | ≤ WP-0 / ≤ WP-0 / ≤ 250 |
+| `actors.ts` | 850 | deleted | shrinks |
+| `actors/` modules | — | `view` 250, `fox` 244, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 115, `parts` 97, `foxTrail` 65 | each ≤ 250 |
+| 3D load path | 352,631 B | 356,284 B (`index` 88,417 + `ThreeRenderer` 263,754 + `weather` 4,113; +3,653) | ≤ 355,631 (**over by 653**, decision 32) |
+| 2D load path | 204,974 B | 205,016 B (+42: `index` passes the swaps to the renderer) | unchanged (decision 32) |
+| Import cycles | 3 | 3 | — |
+| Unit tests | — | 2,376 (107 files) | — |
+
+`git diff b631926 -- src/sim src/render/pixi` is empty. Pins unchanged (R5 log in [decisions](decisions.md)).
