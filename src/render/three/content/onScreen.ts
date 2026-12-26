@@ -29,3 +29,8 @@ function hasVisibleMesh(o: Object3D): boolean {
 export function onScreen(o: Object3D): boolean {
   return reached(o) && hasVisibleMesh(o);
 }
+
+/** One copy at `root` (`ContentUse`): drawn when on screen, wanted while visible (the fox leaves at a run's end). */
+export function rootUse(root: Object3D): { count: () => number; wanted: () => number } {
+  return { count: () => (onScreen(root) ? 1 : 0), wanted: () => (root.visible ? 1 : 0) };
+}

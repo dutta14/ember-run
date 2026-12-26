@@ -9,7 +9,7 @@ import { ActorWater } from '../actorsWater';
 import { Batch } from '../batch';
 import { ofForm } from '../content/kit';
 import type { ContentLoader } from '../content/loader';
-import { onScreen } from '../content/onScreen';
+import { rootUse } from '../content/onScreen';
 import { ContentTiers } from '../content/tiers';
 import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
@@ -127,9 +127,7 @@ export class ActorsView {
         this.fox.retarget(h);
         clip(h.look);
       },
-      // The fox leaves at a run's end (hidden): no copy is wanted then.
-      count: () => (onScreen(this.fox.root) ? 1 : 0),
-      wanted: () => (this.fox.root.visible ? 1 : 0),
+      ...rootUse(this.fox.root),
     });
     for (const k of SPECIES_ORDER) {
       const draw = this.species[k];
@@ -219,7 +217,7 @@ export class ActorsView {
     foxLook.uniforms.uErFeet.value.set(this.fox.feet.y, this.fox.root.scale.x);
     for (const k of SPECIES_ORDER) applyMood(this.looks[k], { n: this.rabbitN, s, soak: this.water.soakBy[k], bgL: bg?.get(k) ?? null, dt });
     applyMood(this.parentLook, { n: this.rabbitN, s, soak: 0, bgL: null, dt });
-    pushBackdrops(this.backdrops, this.fox, this.followers, this.looks);
+    this.pushBackdrops();
     this.fxs.drifts(f, drifts, input.scale, this.time);
     this.fxs.update(dt);
     for (const b of this.batches) b.end();
@@ -228,6 +226,10 @@ export class ActorsView {
   /** Debug perimeter probe: the fox root and every follower family's meshes (not the parent owls). */
   probeTargets(): { fox: Object3D; followers: Object3D[] } {
     return { fox: this.fox.root, followers: SPECIES_ORDER.flatMap((k) => this.species[k].meshes) };
+  }
+
+  private pushBackdrops(): void {
+    pushBackdrops(this.backdrops, this.fox, this.followers, this.looks);
   }
 
   /** The view's own looks, halo, water and meshes, then its content claims (the handles' shared resources go with the loader). */
