@@ -12,9 +12,10 @@ interface Bootable {
 }
 
 /**
- * WebGL setup, canvas attach, the abortable up-front compile (alongside the M8 critical-content preload) and the
- * debug-only diagnostics chunk. `signal` aborts a slow start (load timeout), and a failed critical entry fails the start
- * (`createRenderer` falls back to 2D): either way the partial renderer is torn down and the promise rejects.
+ * WebGL setup, canvas attach, then in order (M9 decision 10): the critical-content preload (`stage.ready`), the
+ * up-front compile, and the debug-only diagnostics chunk. `signal` aborts a slow start at either step (load timeout),
+ * and a failed critical entry fails the start (`createRenderer` falls back to 2D): either way the partial renderer is
+ * torn down and the promise rejects.
  */
 export async function bootThree<R extends Bootable>(host: HTMLElement, debug: boolean | undefined, signal: AbortSignal | undefined, make: (gl: WebGLRenderer) => R): Promise<R> {
   signal?.throwIfAborted();
@@ -39,13 +40,14 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
   let onAbort: (() => void) | undefined;
   try {
     r = make(gl);
-    // Compile every program up front so the first frames don't hitch. compileAsync can
-    // hang on some drivers, so an abort wins the race and we clean up below.
+    // Preload and compile can hang (slow network, some drivers), so an abort wins each race and we clean up below.
     const aborted = new Promise<never>((_, reject) => {
       onAbort = () => reject(signal?.reason ?? new Error('3D view start aborted'));
       if (signal?.aborted) onAbort();
       else signal?.addEventListener('abort', onAbort, { once: true });
     });
+    await Promise.race([r.stage.ready, aborted]);
+    // Compile every program up front so the first frames don't hitch.
     // compileAsync skips invisible objects, and the fire/smoke batches hide while empty, so
     // the first flame used to compile its programs mid-run (a ~1.3 s hitch, item 5). Show
     // everything for the compile, then restore.
@@ -57,7 +59,7 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
       }
     });
     try {
-      await Promise.race([Promise.all([gl.compileAsync(r.scene, r.camera), r.stage.ready]), aborted]);
+      await Promise.race([gl.compileAsync(r.scene, r.camera), aborted]);
     } finally {
       for (const o of hidden) o.visible = false;
     }
