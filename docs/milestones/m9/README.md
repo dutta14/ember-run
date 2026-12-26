@@ -58,3 +58,26 @@ Measured from today's builders in a throwaway Vitest file (not committed): trian
 | `shrub` | 320 | 1 (instanced) |
 | `tuft` | 18 | 1 (instanced) |
 | `trunk` (foreground trunk) | 298 | 1 (instanced) |
+
+## Progress
+
+### WP-1 (handles, generators, guard, boot order)
+
+- **Handles.** `ContentModel` is discriminated on `form` (`model` today; `batch` with WP-2, `kit` with WP-3: decision 13). `ContentLoader.acquire`/`release` count references and free at zero; `ContentSlot` swaps each consumer in one step and then releases the old tier (decisions 14, 15).
+- **Generators.** `render/three/content/generators/` (`fox.ts`, `index.ts`) with `(ctx, tier, params)`. Prop and understorey builders moved into builder-only modules (`propKinds.ts`, `propGeometry.ts`, `terrain/understoreyGeometry.ts`).
+- **Guard.** `content/generators.guard.test.ts`: builders only from `generators/*` (direct or through a barrel), `SOUNDS` only from `audio/sounds.ts`; today's importers sit on a commented allow-list that WP-2, WP-3 and WP-4 shrink to empty (decision 19).
+- **Boot.** `stage.ready`, then `compileAsync`, under one abort race (decision 17; the attach step lands with WP-2).
+- **Deferred to WP-2:** `DebugPlace` narrowing by form and the fox's real pose (decision 16).
+
+### Yardstick after WP-1
+
+| Measure | WP-0 | After WP-1 | Goal |
+| --- | --- | --- | --- |
+| Production `src/**` lines | 36,878 | 36,937 (+59, +0.16%) | ≤ 37,615 |
+| `loop.ts` / `ThreeRenderer.ts` / `actors.ts` / `actorStage.ts` | 239 / 198 / 850 / 166 | unchanged | — |
+| 3D load path | 352,631 B | 352,703 B (+72) | ≤ 355,631 |
+| 2D load path | 204,974 B | 204,982 B (+8) | unchanged |
+| Import cycles | 3 | 3 | — |
+| Unit tests | — | 2,355 (105 files) | — |
+
+The 2D load path's +8 B is chunk-hash noise: `index`, `Renderer` and `weather` are byte-identical to WP-0 once the hashed chunk names inside them are normalised; only the embedded `ThreeRenderer-<hash>` and `index-<hash>` names changed. `git diff b631926 -- src/sim src/render/pixi` is empty. Pins unchanged (R5 log in [decisions](decisions.md)).
