@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** Built; QA and code review done, and every finding fixed in one engineer fix pass ([qa-report.md](qa-report.md) R2 ledger, decisions 51–55). WP-0 to WP-5 on `game/m9` (not pushed). Open for the owner: the yardstick overruns (decisions 32, 43, 49, 55) and the 2D load path's growth from the sound entries (K9, decision 48).
+**Status:** Built; QA and code review done, and every finding fixed in one engineer fix pass ([qa-report.md](qa-report.md) R2 ledger, decisions 51–55). WP-0 to WP-5 on `game/m9` (not pushed). The yardstick overruns and K9 are accepted provisionally by the Architect (decision 56) pending the owner's confirmation; E2E runs on CI when the owner says to push.
 
 ## Baselines (WP-0)
 
