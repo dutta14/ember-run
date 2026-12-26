@@ -103,3 +103,53 @@ test('parseDecisions reads bold bullets, numbered per section, and ignores plain
     ],
   );
 });
+
+test('parseDecisions keeps a Value column, and any unrecognised column under extra', () => {
+  const md = ['| # | Decision | Value | Why | Owner note |', '|---|---|---|---|---|', '| M-2 | Accel | 95% in 0.71 s | Feel | ok |'].join('\n');
+  const [unit] = parseDecisions(md, 'm4.9');
+  assert.equal(unit.value, '95% in 0.71 s');
+  assert.deepEqual(unit.extra, { 'Owner note': 'ok' });
+});
+
+test('an orphan row takes the most recent decision header with the same column count (the m4.5 U-13 case)', () => {
+  const md = [
+    '| # | Decision | Options considered | Why | Raised by |',
+    '|---|---|---|---|---|',
+    '| U-1 | A | B | C | QA |',
+    '| # | Decision | Why | Raised by |',
+    '|---|---|---|---|',
+    '| W-1 | D | E | Art |',
+    '',
+    'Prose.',
+    '| U-13 | Fix focus | Remove hiding | One CTA | Tracks A/W/T |',
+  ].join('\n');
+  const orphan = parseDecisions(md, 'm4.5').at(-1);
+  assert.equal(orphan.format, 'table-orphan');
+  assert.equal(orphan.options, 'Remove hiding');
+  assert.equal(orphan.why, 'One CTA');
+  assert.equal(orphan.attributionRaw, 'Tracks A/W/T');
+});
+
+test('a row with more cells than its header keeps its raw line and is flagged, not mapped by position (the m3 #7 case)', () => {
+  const md = ['| # | Decision | Why |', '|---|---|---|', '| 7 | Apex hang (|vy| < 1.5) | Feel |'].join('\n');
+  const [unit] = parseDecisions(md, 'm3');
+  assert.equal(unit.cellMismatch, true);
+  assert.equal(unit.raw, '| 7 | Apex hang (|vy| < 1.5) | Feel |');
+  assert.equal(unit.decision, undefined);
+});
+
+test('a header separated from its separator by a blank line is still a header, and separators are never units', () => {
+  const md = [
+    '| # | Decision | Why |',
+    '|---|---|---|',
+    '| 1 | A | B |',
+    '',
+    '| ID | Decision | Options considered | Why | Ref |',
+    '',
+    '|---|---|---|---|---|',
+    '| X-1 | C | D | E | F |',
+  ].join('\n');
+  const units = parseDecisions(md, 'm9');
+  assert.equal(units.length, 2);
+  assert.deepEqual([units[1].localId, units[1].options, units[1].why, units[1].ref], ['X-1', 'D', 'E', 'F']);
+});

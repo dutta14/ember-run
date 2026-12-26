@@ -13,6 +13,7 @@ const HEADER_KEYS = {
   decision: 'decision',
   'options considered': 'options',
   options: 'options',
+  value: 'value',
   why: 'why',
   source: 'attributionRaw',
   by: 'attributionRaw',
@@ -48,11 +49,21 @@ const isTableLine = (line) => line.trim().startsWith('|');
 const isSeparator = (line) => /^\s*\|?\s*:?-{3,}/.test(line) && /^[\s|:-]+$/.test(line);
 const LIST_ITEM = /^(\d+)\.\s+\*\*(.+?)\*\*\s*(.*)$/;
 const BOLD_BULLET = /^-\s+\*\*(.+?)\*\*\s*(.*)$/;
+const normalize = (header) => header.toLowerCase().replace(/\*/g, '').trim();
+const isDecisionHeader = (headers) => headers.some((h) => normalize(h) === 'decision');
 
-function rowUnit(cells, keys, base) {
+/**
+ * Maps a row onto its header. Unrecognised columns are kept under `extra`, so no cell is ever lost. A row with more cells
+ * than its header (an unescaped `|` in the text) can't be mapped safely: it keeps the raw line and is flagged `cellMismatch`.
+ */
+function rowUnit(cells, headers, base, rawLine) {
+  if (cells.length > headers.length) return { ...base, localId: cells[0], cellMismatch: true, raw: rawLine.trim() };
   const unit = { ...base };
-  keys.forEach((key, k) => {
-    if (key) unit[key] = cells[k] ?? '';
+  headers.forEach((header, k) => {
+    const key = HEADER_KEYS[normalize(header)];
+    const value = cells[k] ?? '';
+    if (key) unit[key] = value;
+    else (unit.extra ??= {})[header] = value;
   });
   return unit;
 }
@@ -64,16 +75,24 @@ function continuation(lines, from) {
   return { rest, next: j };
 }
 
+function nextNonBlank(lines, from) {
+  let k = from;
+  while (k < lines.length && lines[k].trim() === '') k++;
+  return k;
+}
+
 /**
- * Parses one decisions.md into decision units. Formats: tables with a "Decision" header column; numbered bold list items
- * (`1. **Title.** text`); bold bullets (`- **Title.** text`); and orphan table rows with no header of their own, which take
- * the file's previous decision-table header and are flagged `table-orphan`.
+ * Parses one decisions.md into decision units. Formats: tables with a "Decision" header column (a blank line may sit
+ * between the header and its separator); numbered bold list items (`1. **Title.** text`); bold bullets (`- **Title.** text`);
+ * and orphan rows with no header of their own after prose, mapped to the most recent decision header in the file with the
+ * same column count and flagged `table-orphan` (or kept raw with `cellMismatch` if no header fits). Separator lines are
+ * never units.
  */
 export function parseDecisions(markdown, milestone) {
   const lines = markdown.split('\n');
   const units = [];
+  const decisionHeaders = [];
   let section = '';
-  let lastKeys = null;
   let bullet = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -83,22 +102,33 @@ export function parseDecisions(markdown, milestone) {
       bullet = 0;
       continue;
     }
-    if (isTableLine(line) && i + 1 < lines.length && isSeparator(lines[i + 1])) {
-      const keys = splitRow(line).map((h) => HEADER_KEYS[h.toLowerCase().replace(/\*/g, '').trim()] ?? null);
-      let j = i + 2;
-      if (keys.includes('decision')) {
-        lastKeys = keys;
-        for (; j < lines.length && isTableLine(lines[j]); j++) {
-          units.push(rowUnit(splitRow(lines[j]), keys, { milestone, section, format: 'table', line: j + 1 }));
+    if (isTableLine(line)) {
+      if (isSeparator(line)) continue;
+      const cells = splitRow(line);
+      const sep = nextNonBlank(lines, i + 1);
+      if (sep < lines.length && isSeparator(lines[sep])) {
+        let j = sep + 1;
+        if (isDecisionHeader(cells)) {
+          decisionHeaders.push(cells);
+          for (; j < lines.length && isTableLine(lines[j]); j++) {
+            if (isSeparator(lines[j])) continue;
+            units.push(rowUnit(splitRow(lines[j]), cells, { milestone, section, format: 'table', line: j + 1 }, lines[j]));
+          }
+        } else {
+          while (j < lines.length && isTableLine(lines[j])) j++;
         }
-      } else {
-        while (j < lines.length && isTableLine(lines[j])) j++;
+        i = j - 1;
+        continue;
       }
-      i = j - 1;
-      continue;
-    }
-    if (isTableLine(line) && lastKeys) {
-      units.push(rowUnit(splitRow(line), lastKeys, { milestone, section, format: 'table-orphan', line: i + 1 }));
+      if (isDecisionHeader(cells)) {
+        decisionHeaders.push(cells);
+        continue;
+      }
+      if (decisionHeaders.length > 0) {
+        const fit = [...decisionHeaders].reverse().find((h) => h.length === cells.length);
+        const base = { milestone, section, format: 'table-orphan', line: i + 1 };
+        units.push(fit ? rowUnit(cells, fit, base, line) : { ...base, localId: cells[0], cellMismatch: true, raw: line.trim() });
+      }
       continue;
     }
     const bold = BOLD_BULLET.exec(line);
@@ -184,11 +214,12 @@ function main() {
   writeFileSync(join(out, 'pilot-sample.json'), JSON.stringify({ seed: PILOT_SEED, size: PILOT_SIZE, ids: pilot }, null, 2) + '\n');
   const byMilestone = {};
   for (const u of units) {
-    byMilestone[u.milestone] ??= { units: 0, table: 0, 'table-orphan': 0, list: 0, bullet: 0, attributed: 0 };
+    byMilestone[u.milestone] ??= { units: 0, table: 0, 'table-orphan': 0, list: 0, bullet: 0, attributed: 0, cellMismatch: 0 };
     const row = byMilestone[u.milestone];
     row.units++;
     row[u.format]++;
     if (u.attributionRaw) row.attributed++;
+    if (u.cellMismatch) row.cellMismatch++;
   }
   console.log(JSON.stringify({ total: units.length, byMilestone }, null, 2));
 }

@@ -25,7 +25,7 @@ When one person directs a team of AI agents to build a real product over many mi
 
 | Source | Status |
 | --- | --- |
-| Decision units M1–M8 | Extracted: 565 units; 400 with attribution text |
+| Decision units M1–M8 | Extracted: 565 units; 399 with attribution text; 1 kept raw (`cellMismatch`) |
 | Codebook | v1 committed (`fdf4a82`) before any coding |
 | Pilot sample | Drawn: 30 units, seed 20261226 |
 | Owner rules | Present in AGENTS.md and docs/README.md, dated; to be extracted into a table |
