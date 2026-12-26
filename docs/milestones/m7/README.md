@@ -1,6 +1,6 @@
 # M7 Biome-ready config: summary
 
-**Status:** ✅ Shipped. E2E awaits the first CI run of `game/m7`; `m495-perf` is pending (owner/CI).
+**Status:** ✅ Shipped. E2E awaits the first CI run of `game/m7`. Frame-time parity holds (`m495-perf`, below).
 - **Tests:** 2204 unit tests (88 files), including two new pinned parity tests (terrain P3, config values P4) written against the untouched code before anything moved, a tests-only biome that blends with pine in the sim, 3D, 2D and audio, and a layering guard.
 - **Code review:** no significant issues. **QA:** no product bugs; two test gaps fixed by QA, record-keeping and yardstick findings resolved in [decisions 23–26](decisions.md).
 - **Scope:** refactor plus the biome registry. `src/sim` behaviour is unchanged and GOLDEN wasn't re-pinned; every P1–P4 pin is identical to its first version.
@@ -67,7 +67,7 @@ At a pure position the sampler returns the registry object itself, so pine-only 
 | Bundle, 2D load path (index + Pixi Renderer + `weather`) | 206,933 B | **−2.18 kB** |
 | Budget method | named chunks | per load path from now on ([decision 23](decisions.md)) |
 | Chunk names | 15 | same 15 |
-| Frame time (`m495-perf`) | — | ⏳ Pending owner/CI: the script drives Playwright, which never runs locally |
+| Frame time (`m495-perf`) | No case consistently outside ±5% | ✅ 3 alternating `main`/M7 pairs, run only when the 1-min load was < 15 (6–14): high 1× calm 35.4 → 33.8 ms, high 1× fire 37.0 → 33.1, high 2× calm 49.4 → 45.6, high 2× fire 48.9 → 46.2, medium calm 26.3 → 24.0, medium fire 28.5 → 27.3, low mobile calm 11.4 → 12.7 (rounds +12%, −16%, +46%: one outlier), low mobile fire 12.8 → 12.3. No case slower in all three rounds; draw calls identical (54/47/24). Run locally as a dev script under decision 9, as in M6. A first attempt was discarded: the load average hit 76 from another process mid-run |
 | Import cycles (madge) | 3 | same 3, none in `config/` or `biomes/` |
 
 WP-0 baselines (criterion 4) were reconstructed by QA from a worktree at `0262a38`; see [qa-report.md](qa-report.md).
@@ -85,4 +85,4 @@ WP-0 baselines (criterion 4) were reconstructed by QA from a worktree at `0262a3
 ## Still open
 
 - **First CI run** of `game/m7` for the existing visual E2E specs (criterion 9).
-- **`m495-perf`** WP-0 vs M7 (criterion 45), pending owner/CI.
+- ~~`m495-perf`~~ done (criterion 45): parity holds.

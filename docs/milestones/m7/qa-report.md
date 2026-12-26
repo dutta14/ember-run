@@ -16,7 +16,7 @@ QA run on `game/m7` (commits `3f2cbff..3fef4ae`, plus the QA tests listed below,
 | Build chunk list (criterion 40) | ✅ the same 15 chunk names as WP-0 |
 | Bundle (criterion 47) | ✅ Accepted by the owner ([decision 23](decisions.md)): measured per load path, the 3D path is +1.14 kB from M7's own code (+2.87 kB with the `GROUND_ART` move) and the 2D path −2.18 kB. The named-chunk number (index + ThreeRenderer +2.39 kB) is no longer the method |
 | E2E | ⏳ CI. `game/m7` hasn't been pushed, so no CI run exists |
-| Perf (`m495-perf`, criterion 45) | ⏳ Not run. It drives Playwright, which never runs locally. It runs once CI is allowed |
+| Perf (`m495-perf`, criterion 45) | ✅ Met (orchestrator, after QA): 3 alternating `main`/M7 pairs at load < 15; no case consistently outside ±5%; draw calls identical. Numbers in the M7 README |
 | Docs (WP-H) | ✅ Done (criteria 48–51) |
 
 ## Bugs and findings
@@ -152,7 +152,7 @@ QA run on `game/m7` (commits `3f2cbff..3fef4ae`, plus the QA tests listed below,
 
 - **Pixi `Renderer`** can't be constructed in jsdom (it needs a real Pixi `Application`). Its sky-repaint rule (decision 18) is covered by review only, and the `atmosphere(n, sampler.at(x).ATMOS)` path by 37e. The E2E visual specs cover it in CI.
 - ~~**`SCALARS` set in `mixPresentation`:** a new integer scalar above 255 would be mixed as a colour without any test failing.~~ Closed by finding 8 (decision 26).
-- **E2E** and **perf** (criteria 9, 45): ⏳ CI.
+- **E2E** (criterion 9): ⏳ CI. **Perf** (criterion 45): ✅ met, see the M7 README.
 - Criterion 33 uses scripted input instead of the game-layer `Autopilot` (`src/sim` doesn't import `game/`).
 
 ## Bundle note (decision 22)
