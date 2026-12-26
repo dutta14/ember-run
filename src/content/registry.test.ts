@@ -1,5 +1,6 @@
 import { parseManifest } from './manifest';
 import { ContentRegistry } from './registry';
+import { validateEntry } from './schema';
 
 const entry = (id: string, type: string, sizeClass: string): Record<string, unknown> => ({
   contract: 1,
@@ -21,6 +22,7 @@ const registry = new ContentRegistry(
       '/content/trees/broken.json': { ...entry('broken', 'trees', 'tree'), fuel: 3 },
     },
     {},
+    validateEntry,
   ),
 );
 

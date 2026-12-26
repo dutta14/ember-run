@@ -1,13 +1,17 @@
 import type { WebGLRenderer, Camera, Scene } from 'three';
 import { RENDER3D } from '../../config/view';
+import { loadManifest } from '../../content/manifest';
+import { ContentRegistry } from '../../content/registry';
 import type { Rabbit } from '../../sim/followers';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import type { World } from '../../sim/world';
 import type { FoxPose } from '../shared/view3d';
 import type { ActorInput, ActorsView } from './actors';
+import { createContentLoader, type ContentLoader } from './content/loader';
 import type { Display } from './display';
 import type { Frame } from './frame';
 import { ContrastSensor, type SenseBox } from './look';
+import type { FogUniforms } from './materials';
 import { probeActors } from './look/probe';
 import type { RefugeLayer } from './refuge';
 import type { CameraRig } from './rig';
@@ -26,6 +30,9 @@ export class ActorStage {
   sensor: ContrastSensor | null = null;
   /** Fox height in CSS px on the last frame. */
   foxPx = 0;
+  /** M8: content entries (manifest → handles); `ready` settles once the critical ones for the starting tier are loaded. */
+  readonly content: ContentLoader;
+  readonly ready: Promise<void>;
   private readonly input: ActorInput;
   private readonly titleRabbit: Rabbit[] = [
     { id: 9999, kind: 'rabbit', x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
@@ -38,8 +45,11 @@ export class ActorStage {
     readonly refuge: RefugeLayer,
     private readonly display: Display,
     pose: FoxPose,
+    fog: FogUniforms,
   ) {
     this.input = { pose, foxVisible: true, carried: -1, scale: RENDER3D.ACTOR_SCALE };
+    this.content = createContentLoader(new ContentRegistry(loadManifest()), { fog, ember: actors.uniforms });
+    this.ready = this.content.preload(display.tier);
   }
 
   reset(): void {
@@ -80,6 +90,12 @@ export class ActorStage {
     }
     const d = this.display;
     if (!title) this.sensor.tick(() => this.senseBoxes(), d.w, d.h, gl.domElement.width / Math.max(1, d.w));
+  }
+
+  /** The contrast sensor's PBOs, then every content handle. */
+  dispose(): void {
+    this.sensor?.dispose();
+    this.content.destroy();
   }
 
   /** Record the fox's on-screen height (feet to top). */

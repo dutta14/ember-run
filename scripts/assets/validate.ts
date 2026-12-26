@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTRACT_VERSION, TIERS } from '../../src/content/contract.ts';
 import { parseManifest } from '../../src/content/manifest.ts';
+import { validateEntry } from '../../src/content/schema.ts';
 import { checkGlb } from './checks.ts';
 
 interface RepoReport {
@@ -28,7 +29,7 @@ export async function validateRepo(json: Readonly<Record<string, string>>, glbs:
   }
   const files = Object.keys(glbs).filter((p) => !p.endsWith('/.gitkeep'));
   for (const p of files) if (!p.endsWith('.glb')) problems.push(`${p}: not a .glb; every asset is one self-contained .glb`);
-  const m = parseManifest(parsed, Object.fromEntries(files.map((p) => [`/${p}`, p])));
+  const m = parseManifest(parsed, Object.fromEntries(files.map((p) => [`/${p}`, p])), validateEntry);
   problems.push(...m.errors);
   const referenced = new Set(m.urls.values());
   for (const p of files) if (p.endsWith('.glb') && !referenced.has(p)) problems.push(`${p}: not referenced by any content entry`);

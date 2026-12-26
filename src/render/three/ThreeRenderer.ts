@@ -37,7 +37,7 @@ export class ThreeRenderer implements GameRenderer {
   private readonly flags: RenderFlags = { reducedMotion: false, reducedFlash: false };
   private readonly director: CameraDirector;
   private readonly fx: FireFx;
-  private readonly stage: ActorStage;
+  readonly stage: ActorStage;
   private readonly inset: InsetPass;
   private readonly light: LightPass;
   private readonly labels: WorldLabels;
@@ -62,7 +62,7 @@ export class ThreeRenderer implements GameRenderer {
     this.frame = createFrame(display.tier, this.flags);
     const director = (this.director = new CameraDirector(rig));
     this.fx = new FireFx(p.fire, p.smoke, p.juice);
-    this.stage = new ActorStage(p.actors, p.refuge, display, director.pose);
+    this.stage = new ActorStage(p.actors, p.refuge, display, director.pose, p.fog);
     this.inset = new InsetPass(p, display);
     this.light = new LightPass(gl, display, { post: p.post, rig, sky: scenery.sky, smoke: p.smoke, sunShadow: p.sunShadow, treeBlobs: p.treeBlobs });
     this.labels = new WorldLabels(p.overlay, p.refuge, display, rig);
@@ -192,7 +192,7 @@ export class ThreeRenderer implements GameRenderer {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    disposeScene(this.p, this.stage.sensor);
+    disposeScene(this.p, this.stage);
     this.display.dispose();
   }
 }

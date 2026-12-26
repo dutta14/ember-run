@@ -271,7 +271,8 @@ function bindMatrices(): Matrix4[] {
 }
 
 /** The whole fox in bind pose, merged, with a `skinIndex`/`skinWeight` per vertex (rigid: one bone each). */
-function skinned(withHull: boolean): { geo: BufferGeometry; hull: BufferGeometry | null } {
+/** The fox's bind-pose body geometry and (with `withHull`) its contour hull, in bone-weighted local units. */
+export function foxGeometry(withHull: boolean): { geo: BufferGeometry; hull: BufferGeometry | null } {
   const binds = bindMatrices();
   const all: BufferGeometry[] = [];
   const hulls: BufferGeometry[] = [];
@@ -304,9 +305,12 @@ export interface FoxRig {
   geos: BufferGeometry[];
 }
 
-/** Build the skeleton and one skinned mesh per layer: `lit` on the body geometry, every `hulls` material on the hull. */
-export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Material[]): FoxRig {
-  const { geo, hull } = skinned(hulls.length > 0);
+/**
+ * Build the skeleton and one skinned mesh per layer: `lit` on the body geometry, every `hulls` material on the hull.
+ * `shape` shares one `foxGeometry` between rigs (M8 content instances); the rig's `geos` then lists only what it built.
+ */
+export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Material[], shape?: ReturnType<typeof foxGeometry>): FoxRig {
+  const { geo, hull } = shape ?? foxGeometry(hulls.length > 0);
   const bones = BONES.map(([, p]) => {
     const b = new Bone();
     b.position.set(p[0], p[1], p[2]);
@@ -332,7 +336,7 @@ export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Mat
   };
   mk(geo, lit);
   if (hull) for (const m of hulls) mk(hull, m);
-  return { bones, meshes, geos: hull ? [geo, hull] : [geo] };
+  return { bones, meshes, geos: shape ? [] : hull ? [geo, hull] : [geo] };
 }
 
 // ───────────── motion helpers (pure; actors.ts drives the bones with them) ─────────────
@@ -384,7 +388,7 @@ export const FOX_LEGS: readonly GaitLeg[] = [0, 1, 2, 3].map((i) => {
 /** The fox's ActorBuilder (table metadata and the bind-pose mesh for budgets); the rig itself is skinned. */
 export const fox: ActorBuilder = {
   body: () => {
-    const { geo, hull } = skinned(true);
+    const { geo, hull } = foxGeometry(true);
     return { geo, hull: hull ?? geo };
   },
   limbs: () => [],
