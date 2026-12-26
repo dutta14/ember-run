@@ -53,16 +53,19 @@ export function parseManifest(files: Readonly<Record<string, unknown>>, glbs: Re
   return { entries, errors, urls };
 }
 
-/*
- * Vite emits every file a glob matches, so the globs name exactly what may ship (architecture §5): fixtures only in the
- * DEV branch, which the production build eliminates, and `?url&no-inline` so no model is inlined as base64.
+/**
+ * The shipped content; `withFixtures` (dev and test builds only) adds `content/fixtures/`. Vite emits every file a glob
+ * matches, so the globs name exactly what may ship (architecture §5): fixtures only in the DEV branch, which the
+ * production build eliminates, and `?url&no-inline` so no model is inlined as base64. The globs sit in the function so
+ * Node (the `assets:check` script) can import `parseManifest`.
  */
-const FILES = import.meta.glob<unknown>(['/content/**/*.json', '!/content/fixtures/**'], { eager: true, import: 'default' });
-const GLBS = import.meta.glob<string>('/assets/{species,trees,props,refuges,scenery}/**/*.glb', { eager: true, query: '?url&no-inline', import: 'default' });
-const DEV_FILES = import.meta.env.DEV ? import.meta.glob<unknown>('/content/fixtures/**/*.json', { eager: true, import: 'default' }) : {};
-const DEV_GLBS = import.meta.env.DEV ? import.meta.glob<string>('/assets/fixtures/**/*.glb', { eager: true, query: '?url&no-inline', import: 'default' }) : {};
-
-/** The shipped content; `withFixtures` (dev and test builds only) adds `content/fixtures/`. */
 export function loadManifest(withFixtures = import.meta.env.DEV): Manifest {
-  return withFixtures ? parseManifest({ ...FILES, ...DEV_FILES }, { ...GLBS, ...DEV_GLBS }) : parseManifest(FILES, GLBS);
+  const files = import.meta.glob<unknown>(['/content/**/*.json', '!/content/fixtures/**'], { eager: true, import: 'default' });
+  const glbs = import.meta.glob<string>('/assets/{species,trees,props,refuges,scenery}/**/*.glb', { eager: true, query: '?url&no-inline', import: 'default' });
+  if (import.meta.env.DEV && withFixtures) {
+    const devFiles = import.meta.glob<unknown>('/content/fixtures/**/*.json', { eager: true, import: 'default' });
+    const devGlbs = import.meta.glob<string>('/assets/fixtures/**/*.glb', { eager: true, query: '?url&no-inline', import: 'default' });
+    return parseManifest({ ...files, ...devFiles }, { ...glbs, ...devGlbs });
+  }
+  return parseManifest(files, glbs);
 }

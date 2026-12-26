@@ -15,7 +15,8 @@
     "test:run": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "e2e": "playwright test",
-    "knip": "knip --no-progress"
+    "knip": "knip --no-progress",
+    "assets:check": "node scripts/assets/validate.ts"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",
@@ -23,11 +24,13 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
     "@playwright/test": "^1.66.1",
     "@solidjs/testing-library": "^0.8.10",
     "@testing-library/jest-dom": "^7.0.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
+    "gltf-validator": "2.0.0-dev.3.10",
     "jsdom": "^29.1.1",
     "knip": "5.88.1",
     "playwright": "^1.66.1",
