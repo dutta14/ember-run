@@ -1,6 +1,6 @@
 # M8 Asset pipeline + asset contract: summary
 
-**Status:** 🚧 In progress (WP-0 baselines recorded). The rest of this summary is written as the work packages land.
+**Status:** 🚧 In progress (WP-0 to WP-D landed; WP-E to WP-H to come). The rest of this summary is written as the work packages land.
 
 ## Baselines (WP-0)
 
@@ -65,3 +65,24 @@ Triangles and bones are measured × 1.5. Procedural content has no textures or f
 | refuge | 950 / 950 / 950 | 0 | 1024 / 512 / 256 | 1,151,122 / 364,690 / 168,082 |
 
 Bones for both animal classes are the quadruped skeleton's 23 × 1.5 (no large animal is skinned today; decision 10 makes them skinned on the same skeleton). M12 replaces every number here with final budgets as a contract version bump.
+
+## After WP-D (engine side)
+
+Same machine and method as the baselines.
+
+| Measure | WP-0 | After WP-D | Note |
+| --- | --- | --- | --- |
+| Production `src/**` | 35,633 | 36,816 (+1,183, +3.3%) | Over the ≤ 36,345 goal: [decision 28](decisions.md) |
+| Test lines | 16,283 | 17,086 | Plus 676 in `scripts/assets/` |
+| `game/loop.ts` | 239 | 239 | |
+| `render/three/ThreeRenderer.ts` | 198 | 198 | |
+| `render/three/actors.ts` | 850 | 850 | |
+| `render/three/actorStage.ts` | 140 | 166 | |
+| 3D load path (gzip -9) | 341,980 B | 352,649 B (+10,669) | [Decision 23](decisions.md): +8,270 is three.js classes GLTFLoader needs, hoisted into `ThreeRenderer` |
+| 2D load path (gzip -9) | 204,751 B | 204,936 B (+185) | `?asset=`/`?count=` parsing in `index` |
+| `gltf` chunk (lazy, authored entries only) | — | 14,146 B | Not modulepreloaded; the only chunk with `GLTFLoader` |
+| `diagnostics` chunk (`?debug=1` only) | — | 3,910 B | Holds `DebugPlace` and the quadruped binding |
+| JS chunks | 15 | 16 | + `gltf` |
+| Fixture bytes in `dist/` | — | none | No `.glb`, no fixture JSON (decision 22) |
+| Import cycles (madge) | 3 | 3 | Unchanged |
+| Vitest | — | 2,318 tests in 99 files | Parity pins untouched |

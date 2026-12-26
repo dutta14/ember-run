@@ -1,0 +1,103 @@
+import { Color, Scene, Vector4 } from 'three';
+import { parseManifest } from '../../../content/manifest';
+import { ContentRegistry } from '../../../content/registry';
+import { validateEntry } from '../../../content/schema';
+import { DebugPlace } from '../diagnostics';
+import type { Frame } from '../frame';
+import { createFogUniforms } from '../materials';
+import { createContentLoader } from './loader';
+
+const ctx = { fog: createFogUniforms(), ember: { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } } };
+const json = (id: string): Record<string, unknown> => ({
+  contract: 1,
+  id,
+  type: 'species',
+  sizeClass: 'small-animal',
+  heightM: 0.77,
+  motion: 'skinned',
+  skeleton: 'quadruped',
+  sockets: ['socket_mouth', 'socket_back', 'socket_head'],
+  proceduralMotion: true,
+  critical: false,
+  source: { kind: 'procedural', generator: 'fox', params: {} },
+  licence: { origin: 'authored', spdx: 'MIT', author: 'Ember Run' },
+});
+const loader = () => createContentLoader(new ContentRegistry(parseManifest({ '/content/species/fox.json': json('fox') }, {}, validateEntry)), ctx);
+const frame = (title = false): Frame => ({ title, n: 0, dt: 1 / 60, flags: { reducedMotion: false, reducedFlash: false }, weather: { smoke: 0 } }) as unknown as Frame;
+const ground = { heightAt: (x: number) => x / 10 };
+const LANE = 0.15;
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+
+/** Run `n` play frames with the fox at x = 10, then return the content block. */
+async function run(place: DebugPlace, n = 2, tier: 'high' | 'medium' | 'low' = 'high', title = false) {
+  for (let i = 0; i < n; i++) {
+    place.update(frame(title), 10, 0, LANE, 1, ground, tier);
+    await flush();
+  }
+  return place.facts();
+}
+
+describe('DebugPlace (?debug=1&asset=)', () => {
+  it('places two instances 3 m and 4.5 m ahead of the fox, on the ground in its lane, half a gait cycle apart', async () => {
+    const scene = new Scene();
+    const place = new DebugPlace(loader(), { id: 'fox' }, scene);
+    const placed = (await run(place, 3)).placed;
+    expect(placed).toMatchObject({ id: 'fox', kind: 'procedural', tier: 'high', bones: 23, missingFrames: 0 });
+    expect(placed?.sockets).toEqual({ socket_mouth: true, socket_back: true, socket_head: true });
+    expect(placed?.instances.map((i) => [i.x, i.visible])).toEqual([
+      [13, true],
+      [14.5, true],
+    ]);
+    const roots = scene.children;
+    expect(roots.map((r) => [r.position.y, r.position.z])).toEqual([
+      [1.3, LANE],
+      [1.45, LANE],
+    ]);
+    const [a, b] = placed?.instances.map((i) => i.sampleBoneZ) ?? [];
+    expect(a).toEqual(expect.any(Number));
+    expect(a).not.toBeCloseTo(b ?? NaN, 3);
+  });
+
+  it('?count= places n instances 1.5 m apart, alternating lanes, each with its own skeleton', async () => {
+    const scene = new Scene();
+    const place = new DebugPlace(loader(), { id: 'fox', count: 15 }, scene);
+    const placed = (await run(place)).placed;
+    expect(placed?.instances).toHaveLength(15);
+    expect(placed?.instances[14]?.x).toBeCloseTo(10 + 3 + 14 * 1.5, 6);
+    expect(scene.children[0]?.position.z).toBe(LANE);
+    expect(scene.children[1]?.position.z).toBeLessThan(LANE);
+    expect(new Set(placed?.instances.map((i) => i.sampleBoneZ)).size).toBe(15);
+  });
+
+  it('an unknown id places nothing and reports its error once', async () => {
+    const place = new DebugPlace(loader(), { id: 'nope' }, new Scene());
+    const c = await run(place, 5);
+    expect(c.placed).toBeNull();
+    expect(c.errors).toEqual(['Unknown content id "nope"']);
+  });
+
+  it('a tier change swaps every instance on one frame and frees the old handle, never drawing an empty frame', async () => {
+    const scene = new Scene();
+    const l = loader();
+    const place = new DebugPlace(l, { id: 'fox' }, scene);
+    await run(place, 2, 'high');
+    const high = await l.handle('fox', 'high');
+    const dispose = vi.spyOn(high, 'dispose');
+    const c = await run(place, 3, 'low');
+    expect(c.placed).toMatchObject({ tier: 'low', missingFrames: 0 });
+    expect(scene.children).toHaveLength(2);
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it('hides its instances on the title screen and leaves the scene on dispose', async () => {
+    const scene = new Scene();
+    const place = new DebugPlace(loader(), { id: 'fox' }, scene);
+    const c = await run(place, 2, 'high', true);
+    expect(c.placed?.instances.every((i) => !i.visible)).toBe(true);
+    expect(c.placed?.missingFrames).toBe(0);
+    place.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+});

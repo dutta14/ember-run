@@ -1,7 +1,7 @@
 import type { BufferGeometry, Camera, InstancedMesh, Material, Mesh, Object3D } from 'three';
 import type { Species } from '../../sim/model';
 import { SPECIES_ORDER } from '../../sim/species';
-import type { ActorFamily, ActorLayers, ActorProbeResult, DiagnosticsOptions, ForestMeshStat, LayerStat, ShadowMode, ThreeDiagnostics, TreeSpecies } from '../diagnostics';
+import type { ActorFamily, ActorLayers, ActorProbeResult, ContentFacts, DiagnosticsOptions, ForestMeshStat, LayerStat, ShadowMode, ThreeDiagnostics, TreeSpecies } from '../diagnostics';
 import type { QualityTier, RenderMode } from '../types';
 import type { ActorLook } from './look/types';
 import type { probeActors } from './look/probe';
@@ -14,6 +14,8 @@ import type { Species as KitSpecies } from './treeKit';
  * E2E spec. It reads and never writes, and runs on demand only. Debug-only: `ThreeRenderer.create` loads this module
  * only with `?debug=1` (RendererOptions.debug), so players never download it.
  */
+
+export { DebugPlace } from './content/debugPlace';
 
 type U<T> = { value: T };
 type LutImage = { image: { width: number; height: number; depth: number } };
@@ -70,6 +72,8 @@ export interface ThreeDiagSource {
   backdrop: { fgMinInnerNdc(c: Camera): number; fgFloating(c: Camera): number };
   foxBox(): [number, number, number];
   rabbitBoxes(): number[];
+  /** `?asset=` only (pm-spec §4); undefined otherwise, so the snapshot keeps its shape. */
+  content(): ContentFacts | undefined;
 }
 
 // Compile-time checks: the tree species union mirrors treeKit, and the probe's result is the hook's plain type.
@@ -206,5 +210,7 @@ export function readThreeDiagnostics(src: ThreeDiagSource, opts: DiagnosticsOpti
     labels: { firebreakAgeS: src.fbT0 < 0 ? null : src.clock - src.fbT0 },
   };
   if (opts.detail) d.detail = detailFacts(src);
+  const content = src.content();
+  if (content) d.content = content;
   return d;
 }

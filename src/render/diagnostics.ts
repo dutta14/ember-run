@@ -104,6 +104,33 @@ export interface ThreeDiagnostics {
     /** Ground vertices per surface kind. */
     groundSurface: { grass: number; ash: number; burning: number };
   };
+  /** M8 content pipeline: only with `?asset=<id>` (pm-spec §4), so a plain debug snapshot stays byte-identical. */
+  content?: ContentFacts;
+}
+
+/** The content loader and the `?asset=` placement, as plain data (pm-spec §4). */
+export interface ContentFacts {
+  /** Every critical entry id the boot preload finished. */
+  preloaded: string[];
+  /** The lazy glTF chunk has loaded. */
+  gltfLoaded: boolean;
+  errors: string[];
+  /** The placed entry; null while loading, or when the id is unknown or failed. */
+  placed: null | {
+    id: string;
+    kind: 'authored' | 'procedural';
+    tier: QualityTier;
+    triangles: number;
+    bones: number;
+    /** Each declared socket: found on the first instance and in the scene. */
+    sockets: Record<string, boolean>;
+    /** Mean drawn colour (0..255) of a box in the middle of the first instance; zeros until sampled (WebGL2 only). */
+    rgb: [number, number, number];
+    /** Play frames drawn with no instance after the first one showed (a tier swap must keep this 0). */
+    missingFrames: number;
+    /** `sampleBoneZ`: the bend of `fore_upper_r` (rad) on skinned quadrupeds, else null. */
+    instances: { x: number; visible: boolean; sampleBoneZ: number | null }[];
+  };
 }
 
 /** The perimeter-contrast probe of every drawn actor on one frame (`render/three/look/probe.ts`, plain data). */

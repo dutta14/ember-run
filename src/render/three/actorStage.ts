@@ -5,10 +5,12 @@ import { ContentRegistry } from '../../content/registry';
 import type { Rabbit } from '../../sim/followers';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import type { World } from '../../sim/world';
+import type { DebugAsset } from '../types';
 import type { FoxPose } from '../shared/view3d';
 import type { ActorInput, ActorsView } from './actors';
 import { createContentLoader, type ContentLoader } from './content/loader';
 import type { Display } from './display';
+import type { DebugPlace } from './content/debugPlace';
 import type { Frame } from './frame';
 import { ContrastSensor, type SenseBox } from './look';
 import type { FogUniforms } from './materials';
@@ -33,6 +35,8 @@ export class ActorStage {
   /** M8: content entries (manifest → handles); `ready` settles once the critical ones for the starting tier are loaded. */
   readonly content: ContentLoader;
   readonly ready: Promise<void>;
+  /** `?debug=1&asset=<id>`: the placed entry, made on the first frame after the diagnostics chunk loads. */
+  place: DebugPlace | null = null;
   private readonly input: ActorInput;
   private readonly titleRabbit: Rabbit[] = [
     { id: 9999, kind: 'rabbit', x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
@@ -46,6 +50,7 @@ export class ActorStage {
     private readonly display: Display,
     pose: FoxPose,
     fog: FogUniforms,
+    private readonly asset?: DebugAsset,
   ) {
     this.input = { pose, foxVisible: true, carried: -1, scale: RENDER3D.ACTOR_SCALE };
     this.content = createContentLoader(new ContentRegistry(loadManifest()), { fog, ember: actors.uniforms });
@@ -55,9 +60,10 @@ export class ActorStage {
   reset(): void {
     this.actors.reset();
     this.refuge.reset();
+    this.place?.reset();
   }
 
-  update(f: Frame, world: World, pose: FoxPose, rig: CameraRig): void {
+  update(f: Frame, world: World, pose: FoxPose, rig: CameraRig, diag: typeof import('./diagnostics') | null): void {
     const title = f.title;
     const input = this.input;
     input.pose = pose;
@@ -73,6 +79,8 @@ export class ActorStage {
       this.actors.update(f, input, world.followers.rabbits, world.refuges, world.embers.drifts);
       this.refuge.update(f, world.refuges.all(), rig.left, rig.right);
     }
+    if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group);
+    this.place?.update(f, pose.x, pose.vx, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
   }
 
   /** On the finished frame: answer a pending debug probe, then tick the contrast sensor (play only). */
@@ -90,11 +98,13 @@ export class ActorStage {
     }
     const d = this.display;
     if (!title) this.sensor.tick(() => this.senseBoxes(), d.w, d.h, gl.domElement.width / Math.max(1, d.w));
+    this.place?.sense(gl, d);
   }
 
-  /** The contrast sensor's PBOs, then every content handle. */
+  /** The contrast sensor's PBOs, the placed entry, then every content handle. */
   dispose(): void {
     this.sensor?.dispose();
+    this.place?.dispose();
     this.content.destroy();
   }
 

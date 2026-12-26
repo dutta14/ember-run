@@ -62,7 +62,7 @@ export class ThreeRenderer implements GameRenderer {
     this.frame = createFrame(display.tier, this.flags);
     const director = (this.director = new CameraDirector(rig));
     this.fx = new FireFx(p.fire, p.smoke, p.juice);
-    this.stage = new ActorStage(p.actors, p.refuge, display, director.pose, p.fog);
+    this.stage = new ActorStage(p.actors, p.refuge, display, director.pose, p.fog, opts.asset);
     this.inset = new InsetPass(p, display);
     this.light = new LightPass(gl, display, { post: p.post, rig, sky: scenery.sky, smoke: p.smoke, sunShadow: p.sunShadow, treeBlobs: p.treeBlobs });
     this.labels = new WorldLabels(p.overlay, p.refuge, display, rig);
@@ -147,7 +147,7 @@ export class ThreeRenderer implements GameRenderer {
     this.fx.syncFlags(f.art, this.flags);
     scenery.update(f, rig.camera, display.w, display.h, lighting.ridgeLight, tier);
     this.fx.update(f, director);
-    this.stage.update(f, world, director.pose, rig);
+    this.stage.update(f, world, director.pose, rig, this.diag);
     this.light.run(f, this.reactions.near(this.clock, this.flags.reducedFlash));
     this.gl.info.reset();
     p.post.render(p.scene, rig.camera);
@@ -170,7 +170,7 @@ export class ThreeRenderer implements GameRenderer {
     const { sky, skyAnchor, terrain, props, forest, ridges, backdrop } = this.p.scenery;
     const sun = this.p.lighting.sun;
     const insetId = inset.alpha > 0 ? inset.id : -1;
-    return { tier, mode, n: this.frame.n, clock, fbT0: this.labels.fbT0, insetId, insetFramed: inset.framedLast, drawCalls, triangles, foxPx: stage.foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => stage.foxBox(), rabbitBoxes: () => stage.rabbitBoxes() };
+    return { tier, mode, n: this.frame.n, clock, fbT0: this.labels.fbT0, insetId, insetFramed: inset.framedLast, drawCalls, triangles, foxPx: stage.foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => stage.foxBox(), rabbitBoxes: () => stage.rabbitBoxes(), content: () => stage.place?.facts() };
   }
   get debugInfo(): RendererDebugInfo {
     return readThreeDebugInfo(this.diagSource());
