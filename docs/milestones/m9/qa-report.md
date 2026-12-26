@@ -17,15 +17,16 @@ QA run on `game/m9` (commits `b631926..430f1f5`), plus the QA tests and fix list
 | Parity pins | ✅ All pass. No digest or pin value in `renderParity.test.ts`, `pine.parity.test.ts` or `terrainParity.test.ts` changed since `b631926`. `renderParity.test.ts` changed only in its trace harness (decision 23). `git diff b631926 -- src/sim` is empty |
 | Untouched areas | ✅ `git diff b631926 -- src/sim src/render/pixi src/copy.ts` is empty |
 | E2E (`e2e/m9-registry.spec.ts`) | ⏳ CI. `game/m9` hasn't been pushed. Type-checked only |
+| Engineer fix pass (`818c0f1..3b73b17`) | ✅ Findings 1, 3 and 4 and both code-review findings fixed. Every check above re-run: 112 files, **2,472 tests**, all pass, none skipped; pins unchanged (R5 "M9 fix" row) |
 
 ## Bugs and findings
 
 | # | Severity | Finding | Where / repro | Status |
 | --- | --- | --- | --- | --- |
-| 1 | **Major** (criteria 5, 39f) | **`content.drawn[*].missingFrames` is hard-coded to `0`.** `contentFacts` writes `missingFrames: 0` for every id. Neither `ActorsView.drawnOf` nor `ContentTiers.drawnOf` supplies a count. So E2E 39f's "`missingFrames` stays 0 for every visual" **can't fail**: it is vacuous, the same class as M8 finding 11. Atomicity is proven at unit level: `ContentSlot`, `ContentTiers` and `SkinnedFollowers` swap in one synchronous `rebuild`. The CI-visible check is still empty | `src/render/three/content/debugPlace.ts` `contentFacts` (`drawn[id] = { form, kind, missingFrames: 0, ...d, … }`) | ❌ **Open, for the engineer.** It needs a per-consumer counter design, because an id with no copy on screen (a deer off-camera) isn't a missing frame. Possible designs: count frames where a consumer's slot draws neither the old nor the new handle, or count frames between `request` and `rebuild` where `count()` drops to 0 while it was > 0. The E2E assertion stays as written so it bites once the counter is real |
+| 1 | **Major** (criteria 5, 39f) | **`content.drawn[*].missingFrames` is hard-coded to `0`.** `contentFacts` writes `missingFrames: 0` for every id. Neither `ActorsView.drawnOf` nor `ContentTiers.drawnOf` supplies a count. So E2E 39f's "`missingFrames` stays 0 for every visual" **can't fail**: it is vacuous, the same class as M8 finding 11. Atomicity is proven at unit level: `ContentSlot`, `ContentTiers` and `SkinnedFollowers` swap in one synchronous `rebuild`. The CI-visible check is still empty | `src/render/three/content/debugPlace.ts` `contentFacts` (`drawn[id] = { form, kind, missingFrames: 0, ...d, … }`) | ✅ Fixed (`e281524`, `c92f453`, `3b73b17`; decision 52): `ContentTiers.sense()` runs on every finished play frame and counts, per id, a frame that drew no copy the renderer reached after the id had drawn once, while its consumer wanted copies. `instances` is that reached count. Unit tests in `loader.test.ts` "missing frames" (a tier swap records 0, a forced empty frame records 1); E2E 39f also asserts pine, fir, shrub, tuft and trunk draw after the switch |
 | 2 | Minor (§4, criterion 42) | An audio entry that names no recipe printed `Audio entry "sfx-nope" names no sound recipe (audio ids are sfx-<SoundId>)`. The §4 template is `<json>: sound "sfx-nope" names no recipe` | `src/audio/sounds.ts` `resolveSounds` | ✅ Fixed (`6088e8a`): it now prints `content/audio/<id>.json: sound "<id>" names no recipe`. The schema makes an entry's id its file name, so the path can be derived. `sounds.test.ts` was updated to the §4 text, an intentional change |
-| 3 | Minor (criterion 42) | The resolver's load problems for the **shipped** manifest (`SHIPPED.errors` in `sounds.ts`) are never surfaced: not logged, not in diagnostics. A future bad audio entry would make its sound silent (`play` returns `false`) with no error shown. Mitigated: `manifest.test.ts` asserts the audio id set equals `SoundId` both ways, and `schema.ts` rejects a bad entry at `assets:check` | `src/audio/sounds.ts` | ❌ Open, for the engineer: surface it through `console.warn` in dev builds or a diagnostics field. Low risk today |
-| 4 | Minor (§4 consistency) | An unknown swap **fixture** (`swap=fox:nope`) records `Unknown content id "nope"`, which doesn't say which swap pair caused it. An unknown swap **id** records `Swap "nope:q": unknown content id "nope"`. §4 has no template for the fixture case, so this isn't a spec breach | `src/render/three/content/loader.ts` `swap()` (the `acquire` rejection is noted by `acquire`, not by `swap`) | Open, an engineer or PM call. The behaviour is correct (one error, fox stays procedural) and the current text is now pinned by a unit test and an E2E test |
+| 3 | Minor (criterion 42) | The resolver's load problems for the **shipped** manifest (`SHIPPED.errors` in `sounds.ts`) are never surfaced: not logged, not in diagnostics. A future bad audio entry would make its sound silent (`play` returns `false`) with no error shown. Mitigated: `manifest.test.ts` asserts the audio id set equals `SoundId` both ways, and `schema.ts` rejects a bad entry at `assets:check` | `src/audio/sounds.ts` | ✅ Fixed (`e43ab0d`; decision 53): `soundErrors()` is noted into the 3D content loader at boot, so a bad entry is in `content.errors` (which every M9 E2E asserts empty). Never thrown. `prelude.test.ts` |
+| 4 | Minor (§4 consistency) | An unknown swap **fixture** (`swap=fox:nope`) records `Unknown content id "nope"`, which doesn't say which swap pair caused it. An unknown swap **id** records `Swap "nope:q": unknown content id "nope"`. §4 has no template for the fixture case, so this isn't a spec breach | `src/render/three/content/loader.ts` `swap()` (the `acquire` rejection is noted by `acquire`, not by `swap`) | ✅ Fixed (`818c0f1`; decision 54): the Architect set the template `Unknown swap fixture "<fixture>" for "<id>"` (now in pm-spec §4); `swap()` checks the fixture before acquiring. Unit and E2E tests updated to it |
 
 No production bug in the loader, slot, tiers, boot or swap paths was found by the new error-path tests. Every new case passed on the first correct run. One test of mine was wrong: it expected no Medium build after an explicit Medium request. I fixed the test, not the code.
 
@@ -80,11 +81,11 @@ All three guard rules failed together in one run of `generators.guard.test.ts` (
 | 32 | ✅ Measure | `assets:fixtures` re-run leaves `git status` clean. `dist/` has no `.glb` and no fixture id |
 | 33 | ⏳ E2E, ✅ Unit | E2E "(33, c) the fox and the rabbits draw the authored fixture…" and "(33, c) each fixture draws in its gameplay view…". `loader.test.ts` "debug swaps" and "static swaps" |
 | 34 | ✅ Unit, ⏳ E2E | `actors/fox.test.ts` "rides the snout on the handle's mouth socket…" and "a tier swap rebuilds it from the new handle…" |
-| 35 | ⏳ E2E | "(35, d) every skinned rabbit stays within 0.05 m of its batch twin over 60 drawn frames, and its legs move" |
+| 35 | ✅ Unit, ⏳ E2E | "(35, d) every skinned rabbit stays within 0.05 m of its batch twin over 60 drawn frames, and its legs move": `x` is the drawn `body` bone's world x, `twinX` the batch matrix applied to its rest point (decision 51), so the check can fail. `poseQuadruped.test.ts` proves an offset copy root and a shifted body bone are both detected |
 | 36 | ⚠️ Measure, ⏳ E2E | No headless unit replay exists (gap). Structural evidence: `git diff b631926 -- src/sim` is empty and swaps live in `render/three` only. E2E "the same seed and autopilot give the same outcome with and without the swap" |
 | 37 | ✅ Unit, Review | `validate.test.ts` "rejects an authored bird and authored scenery (contract v1.1 exceptions)" with the exact §4 texts. `schema.ts`. The contract, README and ROADMAP M9 row state both exceptions |
 | 38 | ✅ Unit | `loader.test.ts` "puts an authored skinned quadruped in place of the deer, and refuses it for the parent owl" (QA). "draws a static tree as pine, and a static model as log, boulder, stump or refuge-rock" |
-| 39 | ⏳ E2E | (a, b, g) plain run. (c, d, g) quadruped swaps. (c, g) static swaps. (e) outcome. (f) High → Low, where `missingFrames` is vacuous (finding 1). QA added "authored swaps across a quality change", which uses every swap at once: each authored entry reaches `tier: low` and stays `authored`, with no error |
+| 39 | ✅ Unit, ⏳ E2E | (a, b, g) plain run. (c, d, g) quadruped swaps. (c, g) static swaps. (e) outcome. (f) High → Low: `missingFrames` is a real per-id count (decision 52, `loader.test.ts` "missing frames"), and pine, fir, shrub, tuft and trunk must still draw after the switch. QA added "authored swaps across a quality change", which uses every swap at once: each authored entry reaches `tier: low` and stays `authored`, with no error |
 | 40 | ⏳ CI | The only change to an existing spec is `m495-trees.spec.ts`'s `SPECIES` import path (no behaviour change) |
 | 41 | ✅ Unit | `manifest.test.ts` "ships one procedural, non-critical sfx-<SoundId> audio entry per sound bank recipe…" (both ways) |
 | 42 | ✅ Unit | `sounds.test.ts` "reports one error for an entry that names no recipe, keeps the rest, and never throws" (now on the §4 text, finding 2) and "has no recipe for a SoundId without an entry…" |
@@ -112,7 +113,7 @@ All three guard rules failed together in one run of `generators.guard.test.ts` (
 **Coverage (62 criteria):**
 - **50** are verified here by unit tests, measurements or review. Criteria 12, 19, 33, 34 and 43 also have an E2E half that only CI runs.
 - **3** can be verified by CI E2E only: 35, 39 and 40.
-- **5** are partial: 5 (the E2E half is vacuous, finding 1), 25, 26, 36 (no unit test; review, structure or E2E cover them) and 51 (K9 is with the owner).
+- **5** are partial: 5 (unit-verified; its E2E half, 39f, is real since the fix pass but runs on CI only), 25, 26, 36 (no unit test; review, structure or E2E cover them) and 51 (K9 is with the owner).
 - **2** are not met (❌): the yardstick overruns 48 and 50, with the owner.
 - **2** need the owner: 53 and 54 (the E2E half of 54 runs on CI).
 
@@ -123,11 +124,15 @@ One row per defect found in M9. `Stage found` is where it was caught. `Escaped-t
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | M9 | unit (`renderParity.test.ts`) | WP-2 (tier swaps), engineer dev loop | Minor (harness, not pixels) | tests | none (caught before commit) | `54c8ae3` (`ActorsView.pushBackdrops` stays the traced method; R5 row) |
-| 2 | M9 | qa | QA | Major | render (debug diagnostics) / tests | e2e: 39f's `missingFrames` assertion is vacuous | open, for the engineer (finding 1) |
+| 2 | M9 | qa | QA | Major | render (debug diagnostics) / tests | e2e: 39f's `missingFrames` assertion is vacuous | `e281524`, `c92f453`, `3b73b17` |
 | 3 | M9 | qa | QA | Minor | audio | qa (no player impact; dev-facing message) | `6088e8a` |
-| 4 | M9 | qa | QA | Minor | audio | qa (latent: no shipped entry fails today) | open, for the engineer (finding 3) |
+| 4 | M9 | qa | QA | Minor | audio | qa (latent: no shipped entry fails today) | `e43ab0d` |
+| 5 | M9 | qa | QA | Minor | render (content loader) | qa (dev-facing message) | `818c0f1` (finding 4; a defect once the Architect set the §4 template) |
+| 6 | M9 | code-review | code review | Major | render (debug diagnostics) / tests | e2e: 35d's twin check compared a copy root with the matrix just decomposed into it, so it could not fail | `d643d57` |
+| 7 | M9 | code-review | code review | Major | render (debug diagnostics) / tests | e2e: 39f `missingFrames` hard-coded 0 (duplicates row 2; counted once in totals) | `e281524`, `c92f453`, `3b73b17` |
+| 8 | M9 | unit (`renderParity.test.ts`) | engineer fix pass | Minor (harness, not pixels) | tests | none (fixed before the docs commit; never pushed) | `c92f453` (the `e281524` inline of `ActorsView.pushBackdrops` is undone; R5 row) |
 
-Not counted as defects: finding 4 (no spec template, a judgement call), and the yardstick overruns (decisions 32, 43, 48, 49), which are measured outcomes taken to the owner. No commit message between `b631926` and `430f1f5` records any other defect fix. The concurrent code review's findings aren't in this ledger. Add a row per accepted review finding when its fix lands.
+Not counted as defects: the yardstick overruns (decisions 32, 43, 48, 49, 55), which are measured outcomes taken to the owner. Row 7 is the code review's report of row 2 and is not counted twice. No commit message between `b631926` and `3b73b17` records any other defect fix.
 
 ## Tests added by QA (57 unit tests, 5 E2E tests)
 
@@ -138,7 +143,7 @@ Not counted as defects: finding 4 (no spec template, a judgement call), and the 
 | same | "torn down mid-load (loader first, then the views), every handle is freed exactly once…" (model, kit) | 8 |
 | same | "two consumers of one authored entry: the first stepping down never frees the tier the second still draws" (model, kit) | 4, §5 |
 | same | "puts an authored skinned quadruped in place of the deer, and refuses it for the parent owl" | 38, 37 |
-| same | "records one error for a fixture id the manifest lacks and keeps the fox procedural" | §4 |
+| same | "records one error naming the swap pair for a fixture id the manifest lacks, and keeps the fox procedural" (renamed in the fix pass) | §4 |
 | `src/render/three/content/debugPlace.test.ts` | "a kit id (a tree) places nothing and reports once that it is not placeable" | 12, §4 |
 | `src/render/three/species/species.test.ts` | "keeps the %s motion values" (rabbit, deer, owlet, parent-owl) and "keeps each follower look row and its config references" | 22 |
 | `src/audio/sounds.test.ts` | "plays %s live and offline from the recipe the resolver returns, with the same build arguments" (×41 SoundIds) | 42, 43 |
@@ -150,7 +155,8 @@ Not counted as defects: finding 4 (no spec template, a judgement call), and the 
 ## Stale or weak tests updated
 
 - `sounds.test.ts` "reports one error for an entry that names no recipe…" now asserts the §4 template (finding 2). This is an intentional behaviour change.
-- No passing test was weakened. The vacuous 39f `missingFrames` assertion is left as written (finding 1).
+- No passing test was weakened. The 39f `missingFrames` assertion was left as written and became real in the engineer fix pass (finding 1).
+- Fix pass: the unknown-fixture unit and E2E tests now expect `Unknown swap fixture "nope" for "fox"` (finding 4), and the 35d unit test reads the drawn body bone, so its expected x is the fitted body point, not the copy root (decision 51). Both are intentional changes.
 
 ## E2E flake assessment (QA additions)
 
@@ -170,14 +176,13 @@ Not counted as defects: finding 4 (no spec template, a judgement call), and the 
 | `npm run knip` | ✅ |
 | `npm run assets:check` | ✅ 60 entries, 12 files |
 | `npm run build` | ✅. No `.glb` or fixture id in `dist/` |
-| `npx vitest run --maxWorkers=3` | ✅ 111 files, 2,463 tests |
+| `npx vitest run --maxWorkers=3` | ✅ 111 files, 2,463 tests (QA); 112 files, 2,472 tests after the engineer fix pass |
 | `npx madge --circular …` | ✅ 3 baseline cycles |
 | `git diff b631926 -- src/sim src/render/pixi src/copy.ts` | ✅ empty |
 
 ## Coverage gaps (only CI or the owner can close)
 
 - **CI E2E:** criteria 12 (E2E half), 19, 33–36, 39 (a–g), 40, 43 (real render) and 54. None of `e2e/m9-registry.spec.ts` has run, so the first push is the first run.
-- **Finding 1:** until `missingFrames` is real, nothing in CI can see a dropped frame during a tier swap. Unit tests carry criterion 5.
 - **Unit gaps** (review, structure or E2E cover them today):
   - Criterion 25: no allocation-after-warm-up measurement for `SkinnedFollowers`.
   - Criterion 26: no `ActorsView` unit test with a skinned model rabbit.

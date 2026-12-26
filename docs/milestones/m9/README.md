@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** Built; QA done ([qa-report.md](qa-report.md): 2 open findings for the engineer, `missingFrames` is the major one); review pending. WP-0 to WP-5 on `game/m9` (not pushed). Open for the owner: the yardstick overruns (decisions 32, 43, 49) and the 2D load path's growth from the sound entries (K9, decision 48).
+**Status:** Built; QA and code review done, and every finding fixed in one engineer fix pass ([qa-report.md](qa-report.md) R2 ledger, decisions 51–55). WP-0 to WP-5 on `game/m9` (not pushed). Open for the owner: the yardstick overruns (decisions 32, 43, 49, 55) and the 2D load path's growth from the sound entries (K9, decision 48).
 
 ## Baselines (WP-0)
 
@@ -125,10 +125,10 @@ The 2D load path's +8 B is chunk-hash noise: `index`, `Renderer` and `weather` a
 | --- | --- | --- | --- |
 | Production `src/**` lines | 36,878 | 38,399 (+1,521, +4.12%) | ≤ 37,615 (**over by 784**, decision 43) |
 | `loop.ts` / `ThreeRenderer.ts` / `actorStage.ts` | 239 / 198 / 166 | 239 / 198 / 161 | ≤ WP-0 / ≤ WP-0 / ≤ 250 |
-| `actors/` modules | — | `view` 248, `fox` 248, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 125, `parts` 97, `foxTrail` 66, `foxSwap` 37, `backdrops` 30 (`speciesTiers` moved to `content/tiers.ts`) | each ≤ 250 |
+| `actors/` modules | — | `view` 250, `fox` 248, `followerStates` 220, `followers` 201, `followerDraw` 150, `riders` 145, `parts` 97, `foxTrail` 66, `foxSwap` 37, `backdrops` 30 (`speciesTiers` moved to `content/tiers.ts`) | each ≤ 250 |
 | 3D load path | 352,631 B | 359,583 B (`index` 88,390 + `ThreeRenderer` 267,080 + `weather` 4,113; +6,952) | ≤ 355,631 (**over by 3,952**, decision 43) |
 | 2D load path | 204,974 B | 204,980 B (`index`, `Renderer` and `weather` byte-identical to WP-0 with hashed chunk names masked) | unchanged |
-| Lazy chunks | `gltf` 14,227 B | `gltf` 14,834 B (tree conform), `diagnostics` 3,287 B | off both load paths |
+| Lazy chunks | `gltf` 14,227 B | `gltf` 14,773 B (tree conform), `diagnostics` 3,219 B | off both load paths |
 | Import cycles | 3 | 3 | — |
 | Unit tests | — | 2,398 (110 files) | — |
 
@@ -147,19 +147,19 @@ tech.md §5.10, §5.11 and §5.11.1 describe the shipped registry (3D and audio 
 
 ## Final measures
 
-Same methods and machine as WP-0. Unit tests 2,406 in 111 files (2,355 in 105 after WP-1); production lines exclude `*.test.*` and `*.fixture.*`.
+Same methods and machine as WP-0, re-measured after the fix pass. Unit tests 2,472 in 112 files (2,406 in 111 after WP-5, 2,463 after QA; 2,355 in 105 after WP-1); production lines exclude `*.test.*` and `*.fixture.*`.
 
 | Measure | WP-0 | Final | Goal |
 | --- | --- | --- | --- |
-| Production `src/**` lines | 36,878 | 38,462 (+1,584, +4.30%) | ≤ 37,615 (**over by 847**, decision 49) |
-| Test lines (no goal) | 17,316 | 18,475 | — |
+| Production `src/**` lines | 36,878 | 38,599 (+1,721, +4.67%) | ≤ 37,615 (**over by 984**, decisions 49, 55) |
+| Test lines (no goal) | 17,316 | 18,748 | — |
 | `game/loop.ts` (hub) | 239 | 239 | ≤ WP-0 |
 | `render/three/ThreeRenderer.ts` (hub) | 198 | 198 | ≤ WP-0 |
 | `render/three/actors.ts` | 850 | deleted | shrinks |
 | `render/three/actors/` | — | `view` 248, `fox` 248, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 125, `parts` 97, `foxTrail` 66, `foxSwap` 37, `backdrops` 30 | each ≤ 250 |
-| `render/three/actorStage.ts` | 166 | 161 | ≤ 250 |
-| 3D load path | 352,631 B | 361,003 B (`index` 89,874 + `ThreeRenderer` 267,014 + `weather` 4,115; +8,372) | ≤ 355,631 (**over by 5,372**, decision 49) |
-| 2D load path | 204,974 B | 206,398 B (`index` 89,874 + `Renderer` 112,409 + `weather` 4,115; +1,424) | unchanged (**+1,424**, K9, decision 48) |
+| `render/three/actorStage.ts` | 166 | 170 | ≤ 250 |
+| 3D load path | 352,631 B | 361,572 B (`index` 89,852 + `ThreeRenderer` 267,599 + `weather` 4,121; +8,941; 361,003 before the fix pass) | ≤ 355,631 (**over by 5,941**, decisions 49, 55) |
+| 2D load path | 204,974 B | 206,384 B (`index` 89,852 + `Renderer` 112,411 + `weather` 4,121; +1,410; 206,398 before the fix pass) | unchanged (**+1,410**, K9, decision 48) |
 | Lazy chunks | `gltf` 14,227 B | `gltf` 14,834 B (tree conform), `diagnostics` 3,287 B | off both load paths |
 | JS chunks | 16 | 16 | — |
 | Import cycles | 3 | 3 | — |
@@ -191,4 +191,4 @@ Each swap is a manifest edit: replace the entry's `source` with `{ "kind": "auth
 | Owner hours | Owner answers at kickoff (K1–K8, research requests); not estimated further here |
 | Agent sessions | One orchestrated session: the Architect (GitHub Copilot CLI in Auto mode, model chosen per turn) wrote the architecture and ran the pipeline; the PM spec, and each work package (WP-0 to WP-5), were done by Copilot general-purpose sub-agents. WP-4 and WP-5 were one engineer session |
 | Models | Auto mode does not record which model served each turn, so no per-role model is claimed here |
-| Review/fix loops | Architecture: one design-review revision before the PM spec. Code: none yet; QA and code review are pending |
+| Review/fix loops | Architecture: one design-review revision before the PM spec. Code: one loop. QA (4 findings, 1 fixed in QA) and code review (2 findings) ran in parallel; one engineer fix pass fixed the remaining 3 QA findings and both review findings (`818c0f1..3b73b17`) |
