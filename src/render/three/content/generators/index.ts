@@ -3,6 +3,10 @@ import type { ProceduralSource } from '../../../../content/schema';
 import type { ContentModel, LookContext } from '../types';
 import { followerBatch } from './followers';
 import { foxModel } from './fox';
+import { boulderKit, logKit, stumpKit } from './props';
+import { rockModel } from './rock';
+import { shrubKit, trunkKit, tuftKit } from './scenery';
+import { treeKit } from './trees';
 
 /** A generator builds one entry's shared resources for a tier, from the manifest's `source.params`. */
 type Generator = (ctx: LookContext, tier: Tier, params: ProceduralSource['params']) => ContentModel;
@@ -19,4 +23,14 @@ export const GENERATORS: Readonly<Record<GeneratorName, Generator>> = {
   deer: () => followerBatch('deer'),
   owlet: () => followerBatch('owlet'),
   'parent-owl': () => followerBatch('parent-owl'),
+  pine: () => treeKit('pine'),
+  fir: () => treeKit('fir'),
+  aspen: () => treeKit('aspen'),
+  boulder: boulderKit,
+  log: logKit,
+  stump: stumpKit,
+  'refuge-rock': rockModel,
+  shrub: shrubKit,
+  tuft: tuftKit,
+  trunk: trunkKit,
 };

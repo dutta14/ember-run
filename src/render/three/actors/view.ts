@@ -7,7 +7,9 @@ import { ActorFx, MAX_FX } from '../actorsFx';
 import { LegacyHalo } from '../actorsHalo';
 import { ActorWater } from '../actorsWater';
 import { Batch } from '../batch';
+import { ofForm } from '../content/kit';
 import type { ContentLoader } from '../content/loader';
+import { ContentTiers } from '../content/tiers';
 import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
 import { applyMood, createActorLook, DEFAULT_LOOK_SPEC, type ActorLook, type Ember } from '../look';
@@ -22,7 +24,6 @@ import { FoxActor } from './fox';
 import { FOX_Z, MAX_RABBITS, RABBIT_NEAR_TAU, uniformsOf, type ActorInput, type ActorParts } from './parts';
 import { pushBackdrops } from './backdrops';
 import { Riders } from './riders';
-import { SpeciesTiers } from './speciesTiers';
 
 /**
  * Every actor's view (architecture §3.5): the fox (`FoxActor`), the followers (`FollowerMotion` over one `FollowerDraw`
@@ -56,7 +57,7 @@ export class ActorsView {
   private readonly batches: readonly Batch[];
   private readonly followers: FollowerMotion;
   /** Each drawn content id's tier, and an authored entry's tier swap (M9 decision 31). */
-  readonly tiers: SpeciesTiers;
+  readonly tiers: ContentTiers;
   /** Every follower id's draw (species and parent owl), for `drawnOf`. */
   private readonly draws = new Map<string, FollowerDraw>();
   private time = 0;
@@ -73,11 +74,10 @@ export class ActorsView {
     this.uniforms = uniformsOf(ember);
     // ── LegacyHalo (delete with actorsHalo.ts) ──
     const halo = (this.halo = haloOn ? new LegacyHalo() : null);
-    const foxHandle = loader.claim('fox');
-    if (foxHandle.form !== 'model') throw new Error(`Content id "fox" is a ${foxHandle.form}; the fox draws a model`);
+    const foxHandle = ofForm(loader.claim('fox'), 'model');
     this.fox = new FoxActor(loader.registry, foxHandle, halo?.fox ?? null, this.uniforms);
     // One program for every follower family ('animal' key); each family keeps its own uniforms and look row.
-    const sp = mapSpecies((k) => loader.claim(k));
+    const sp = mapSpecies((k) => ofForm(loader.claim(k), 'model', 'batch'));
     const parentHandles: [FollowerId, ContentHandle][] = [];
     this.looks = mapSpecies((k) => {
       const h = sp[k];
@@ -126,14 +126,14 @@ export class ActorsView {
     this.followers = new FollowerMotion(this.species, this.extras, parentMat, this.looks, parts, riders, limbPose);
     // An authored entry's tier swap: the consumer moves to the new handle, whose look the water clips too.
     const clip = (look: ActorLook): void => this.water.clipMaterials([look.lit, look.contour]);
-    const tiers = (this.tiers = new SpeciesTiers(loader));
+    const tiers = (this.tiers = new ContentTiers(loader));
     tiers.add('fox', foxHandle, (h) => {
       this.fox.retarget(h);
       clip(h.look);
     });
     for (const k of SPECIES_ORDER) {
       const draw = this.species[k];
-      if (!(draw instanceof SkinnedFollowers)) tiers.add(k, sp[k], null);
+      if (!(draw instanceof SkinnedFollowers) || sp[k].form !== 'model') tiers.add(k, sp[k], null);
       else
         tiers.add(k, sp[k], (h) => {
           draw.retarget(h);

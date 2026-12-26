@@ -1,9 +1,10 @@
 import type { Tier } from '../../../content/contract';
-import type { ContentLoader } from '../content/loader';
-import { ContentSlot } from '../content/slot';
-import type { ContentHandle } from '../content/types';
+import { type HandleOf, ofForm } from './kit';
+import type { ContentLoader } from './loader';
+import { ContentSlot } from './slot';
+import type { ContentHandle } from './types';
 
-type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
+type Form = ContentHandle['form'];
 
 interface Drawn {
   tier: Tier;
@@ -14,20 +15,28 @@ interface Drawn {
 }
 
 /**
- * Each species consumer's drawn tier (M9 decision 31). On a tier change, an authored entry (a `?swap=` fixture today,
+ * Each consumer's drawn tier (M9 decisions 31, 36). On a tier change, an authored entry (a `?swap=` fixture today,
  * authored art from M16) re-acquires its handle through a `ContentSlot`: the new tier loads while the old one keeps
  * drawing, `rebuild` moves the consumer onto it in one go, the loader's hold moves with it, and the old tier is
  * released; a failure keeps the old. A procedural entry's generator output is the same at every tier (WP-0 stats), so
  * it only records the tier: no build, nothing added to the scene.
  */
-export class SpeciesTiers {
+export class ContentTiers {
   private readonly drawn = new Map<string, Drawn>();
 
   constructor(private readonly loader: ContentLoader) {}
 
-  /** Track content id `id`, drawn from its claimed `handle`; `rebuild` moves an authored model consumer to a new tier. */
-  add(id: string, handle: ContentHandle, rebuild: ((next: ModelHandle) => void) | null): void {
-    const slot = handle.kind !== 'procedural' && rebuild ? new ContentSlot(this.loader, handle.id, (next) => this.swap(id, next, rebuild)) : null;
+  /** Claim content id `id` as one of `forms` and track it (`add`). */
+  claim<F extends Form>(id: string, rebuild: ((next: HandleOf<F>) => void) | null, ...forms: F[]): HandleOf<F> {
+    const h = ofForm(this.loader.claim(id), ...forms);
+    this.add(id, h, rebuild);
+    return h;
+  }
+
+  /** Track content id `id`, drawn from its claimed `handle`; `rebuild` moves an authored entry's consumer to a new tier's handle (its form: one id's tiers share one). */
+  add<F extends Form>(id: string, handle: HandleOf<F>, rebuild: ((next: HandleOf<F>) => void) | null): void {
+    const form = handle.form as F;
+    const slot = handle.kind !== 'procedural' && rebuild ? new ContentSlot(this.loader, handle.id, (next) => this.swap(id, next, () => rebuild(ofForm(next, form)))) : null;
     if (slot) slot.current = handle;
     this.drawn.set(id, { tier: handle.tier, claimed: handle, slot });
   }
@@ -53,10 +62,8 @@ export class SpeciesTiers {
     this.drawn.clear();
   }
 
-  private swap(id: string, next: ContentHandle, rebuild: (next: ModelHandle) => void): void {
-    // One id's tiers share a form (one manifest entry), so a model consumer's next handle is a model.
-    if (next.form !== 'model') throw new Error(`Content id "${next.id}" ${next.tier} is a ${next.form}; its consumer draws a model`);
-    rebuild(next);
+  private swap(id: string, next: ContentHandle, rebuild: () => void): void {
+    rebuild();
     this.loader.redraw(id, next);
     const d = this.drawn.get(id);
     if (d) d.tier = next.tier;

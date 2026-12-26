@@ -2,7 +2,7 @@ import type { BufferGeometry, InstancedMesh, Mesh, MeshLambertMaterial, ShaderMa
 import type { Frame } from '../frame';
 import type { FogUniforms } from '../materials';
 import { GroundView } from './ground';
-import { Understorey } from './understorey';
+import { Understorey, type UnderstoreyKits } from './understorey';
 import { StreamWater, type WaterUniforms } from './water';
 
 export { floorOffset, floorY, GRID_COLS, meander, type HeightSource } from './shared';
@@ -18,10 +18,10 @@ export class TerrainView {
   private readonly streamWater: StreamWater;
   private readonly understorey: Understorey;
 
-  constructor(fog: FogUniforms) {
+  constructor(fog: FogUniforms, understorey: UnderstoreyKits) {
     this.groundView = new GroundView(fog);
     this.streamWater = new StreamWater(fog);
-    this.understorey = new Understorey(fog);
+    this.understorey = new Understorey(fog, understorey);
   }
 
   get ground(): Mesh<BufferGeometry, MeshLambertMaterial> {

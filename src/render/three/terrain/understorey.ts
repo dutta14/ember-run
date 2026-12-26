@@ -12,10 +12,16 @@ import {
 import { GROUND_ART } from '../../../config/art/ground';
 import { LAYER } from '../../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../../sim/fire';
+import { type HandleOf, kitGeometry } from '../content/kit';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, lambert, type FogUniforms } from '../materials';
 import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_FLAT, TRAMPLE_TILT, TRAMPLE_TINT, trampleK } from './shared';
-import { buildShrubGeometry, buildTuftGeometry } from './understoreyGeometry';
+
+/** The understorey's content: the `shrub` and `tuft` scenery kits. */
+export interface UnderstoreyKits {
+  readonly shrub: HandleOf<'kit'>;
+  readonly tuft: HandleOf<'kit'>;
+}
 
 // M96-1: low dark stubble (L* 16, ~9 L* under the ash), not black spikes.
 const C_STUBBLE = new Color(GROUND_ART.ASH.stubble);
@@ -35,9 +41,9 @@ export class Understorey {
   private readonly c = new Color();
   private readonly tmp = new Color();
 
-  constructor(fog: FogUniforms) {
+  constructor(fog: FogUniforms, kits: UnderstoreyKits) {
     // ── shrubs: M4.5 W6 leaf-mass lobes (ico(1)), value-jittered faces, darker underneath ──
-    const sg = buildShrubGeometry();
+    const sg = kitGeometry(kits.shrub);
     this.shrubEm = new Float32Array(GRID_COLS * 4);
     this.shrubEmAttr = new InstancedBufferAttribute(this.shrubEm, 4).setUsage(DynamicDrawUsage);
     sg.setAttribute('aEm', this.shrubEmAttr);
@@ -47,7 +53,7 @@ export class Understorey {
     this.shrubs.count = 0;
 
     // ── tufts: M4.5 W6 clusters of tapered blades (2 tris each), dark base → light tip ──
-    this.tufts = new InstancedMesh(buildTuftGeometry(), lambert(fog, { vertexColors: true, side: DoubleSide }, 'er-fog-tuft-w6'), GRID_COLS * 10);
+    this.tufts = new InstancedMesh(kitGeometry(kits.tuft), lambert(fog, { vertexColors: true, side: DoubleSide }, 'er-fog-tuft-w6'), GRID_COLS * 10);
     this.tufts.instanceMatrix.setUsage(DynamicDrawUsage);
     this.tufts.frustumCulled = false;
     this.tufts.count = 0;

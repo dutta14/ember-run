@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "trunk",
+  "type": "scenery",
+  "sizeClass": "tree",
+  "heightM": 70,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "trunk", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/fgTrunkGeometry.ts)" }
+}

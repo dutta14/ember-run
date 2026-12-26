@@ -3,9 +3,9 @@ import { pickSide } from '../../biomes/schedule';
 import { TREE_ART } from '../../config/art/trees';
 import { LAYER } from '../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
+import { type HandleOf, kitGeometry } from './content/kit';
 import type { Forest } from './forest';
 import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
-import { fgTrunkGeometry } from './fgTrunkGeometry';
 import { createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import type { FogUniforms } from './materials';
@@ -51,8 +51,10 @@ export class Backdrop {
   constructor(
     fog: FogUniforms,
     private readonly forest: Forest,
+    /** The foreground trunk's content (the `trunk` scenery kit). */
+    trunk: HandleOf<'kit'>,
   ) {
-    const fgGeo = fgTrunkGeometry();
+    const fgGeo = kitGeometry(trunk);
     fgGeo.setAttribute('aFgA', this.fgAAttr);
     this.fg = new InstancedMesh(fgGeo, fgTrunkMaterial(fog, this.fgU), FG_CAP);
     // After the actor glows (30), so a fading trunk's depth write can't cut holes in them (M96-9 review).

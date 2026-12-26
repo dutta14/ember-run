@@ -38,12 +38,8 @@ const SOUNDS_RESOLVER = 'audio/sounds.ts';
  * the species views onto `fox`/`rabbit`/`deer`/`owlet`/`parent-owl` handles; WP-3 shrinks the builder rows to empty, WP-4 the `SOUNDS` row; a row that no longer matches fails the last test.
  */
 const ALLOWED = [
-  // WP-3: trees, props, rock and scenery read `pine`/`fir`/`aspen`, `boulder`/`log`/`stump`, `refuge-rock`, `shrub`/`tuft`/`trunk` kits.
-  'render/three/forest.ts → render/three/treeKit.ts',
-  'render/three/backdrop.ts → render/three/fgTrunkGeometry.ts',
-  'render/three/props.ts → render/three/propGeometry.ts',
+  // WP-3: the rock refuge draws the `refuge-rock` model.
   'render/three/refugeKinds/rock.ts → render/three/refugeKinds/rockOutcrop.ts',
-  'render/three/terrain/understorey.ts → render/three/terrain/understoreyGeometry.ts',
   // WP-4: `audio/sounds.ts` becomes the one resolver.
   'audio/AudioEngine.ts → audio/soundBank.ts (SOUNDS)',
 ];

@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   Color,
   DynamicDrawUsage,
   InstancedBufferAttribute,
@@ -19,7 +20,7 @@ import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { LUMA_GLSL, luminance } from './colorMath';
 import { h01, halfWidthAt, type Frame } from './frame';
 import { emissiveLambert, type FogUniforms } from './materials';
-import { buildPropGeometry } from './propGeometry';
+import { packProps, type PropHandle, type PropId } from './propPack';
 import { boulderVariant, KIND_ATTR, PROP_BOULDER, PROP_LOG, PROP_STUMP, type PropKind } from './propKinds';
 import { floorY, meander } from './terrain';
 
@@ -183,14 +184,15 @@ export class PropsView {
   private readonly up = new Vector3(0, 1, 0);
   private readonly c = new Color();
 
-  constructor(fog: FogUniforms) {
-    const g = buildPropGeometry();
+  constructor(
+    fog: FogUniforms,
+    private handles: Readonly<Record<PropId, PropHandle>>,
+  ) {
     this.kindArr = new Float32Array(CAP);
     this.kindAttr = new InstancedBufferAttribute(this.kindArr, 1).setUsage(DynamicDrawUsage);
-    g.setAttribute('iKind', this.kindAttr);
     this.em = new Float32Array(CAP * 4);
     this.emAttr = new InstancedBufferAttribute(this.em, 4).setUsage(DynamicDrawUsage);
-    g.setAttribute('aEm', this.emAttr);
+    const g = this.pack();
     // 'crack' emissive: burning/cooling logs show the M2 glowing cracks; rocks never do.
     const mat = emissiveLambert(fog, { vertexColors: true }, 'crack');
     const base = mat.onBeforeCompile.bind(mat);
@@ -213,6 +215,22 @@ export class PropsView {
     depth.onBeforeCompile = patchKind;
     depth.customProgramCacheKey = () => 'er-props-depth';
     this.mesh.customDepthMaterial = depth;
+  }
+
+  /** The packed pieces with the per-instance kind and emissive attributes. */
+  private pack(): BufferGeometry {
+    const g = packProps(this.handles);
+    g.setAttribute('iKind', this.kindAttr);
+    g.setAttribute('aEm', this.emAttr);
+    return g;
+  }
+
+  /** An authored prop's tier swap: the pack is rebuilt with `id` drawing `h`, then the old geometry freed. */
+  redraw(id: PropId, h: PropHandle): void {
+    this.handles = { ...this.handles, [id]: h };
+    const old = this.mesh.geometry;
+    this.mesh.geometry = this.pack();
+    old.dispose();
   }
 
   /** Cached chunk candidates; far chunks are evicted so memory stays flat over long runs. */

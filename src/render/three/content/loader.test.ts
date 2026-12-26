@@ -4,7 +4,7 @@ import { ContentRegistry } from '../../../content/registry';
 import { validateEntry } from '../../../content/schema';
 import { createFogUniforms } from '../materials';
 import { ContentLoader, createContentLoader, type BuildModel } from './loader';
-import { SpeciesTiers } from '../actors/speciesTiers';
+import { ContentTiers } from './tiers';
 import { ContentSlot } from './slot';
 import type { ContentHandle, ContentModel, ModelContent } from './types';
 
@@ -340,18 +340,18 @@ describe('ContentLoader', () => {
   });
 });
 
-describe('species tier swaps (SpeciesTiers, M9 decision 31)', () => {
+describe('species tier swaps (ContentTiers, M9 decision 31)', () => {
   /** `a` preloaded at High from `first` (its kind decides the path) and claimed by a tracked consumer. */
-  async function consumer(first: ContentModel): Promise<{ loader: ContentLoader; tiers: SpeciesTiers; calls: ReturnType<typeof deferredBuild>['calls']; rebuilt: string[] }> {
+  async function consumer(first: ContentModel): Promise<{ loader: ContentLoader; tiers: ContentTiers; calls: ReturnType<typeof deferredBuild>['calls']; rebuilt: string[] }> {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', true]), build);
     const ready = loader.preload('high');
     await flush();
     calls[0]?.resolve(first);
     await ready;
-    const tiers = new SpeciesTiers(loader);
+    const tiers = new ContentTiers(loader);
     const rebuilt: string[] = [];
-    tiers.add('a', loader.claim('a'), (h) => rebuilt.push(h.tier));
+    tiers.claim('a', (h) => rebuilt.push(h.tier), 'model');
     return { loader, tiers, calls, rebuilt };
   }
   const authored = (): ReturnType<typeof model> => Object.assign(model(), { kind: 'authored' as const });

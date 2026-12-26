@@ -1,11 +1,15 @@
 import type { BufferAttribute, Material, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
+import type { HandleOf } from './content/kit';
+import { treeKit } from './content/generators/trees';
 import { Forest } from './forest';
 import { createFogUniforms } from './materials';
 import { buildTree } from './treeKit';
-import { SPECIES } from './treeSpecies';
+import { SPECIES, type Species } from './treeSpecies';
 
 const LODS = [0, 1, 2] as const;
+const kit = (sp: Species): HandleOf<'kit'> => ({ ...treeKit(sp), id: sp, tier: 'high' });
+const forest = (): Forest => new Forest(createFogUniforms(), { pine: kit('pine'), fir: kit('fir'), aspen: kit('aspen') });
 
 function treeMats(f: Forest): MeshLambertMaterial[] {
   return [...new Set(f.meshes.map((m) => m.material as MeshLambertMaterial))];
@@ -13,7 +17,7 @@ function treeMats(f: Forest): MeshLambertMaterial[] {
 
 describe('Forest (M4.95 cards)', () => {
   it('keeps one instanced mesh per species x LOD, each uploading the generator card attribute and triangle count', () => {
-    const f = new Forest(createFogUniforms());
+    const f = forest();
     expect(f.meshes.map((m) => m.name)).toEqual(SPECIES.flatMap((s) => LODS.map((l) => `tree-${s}-${l}`)));
     for (const s of SPECIES) {
       for (const lod of LODS) {
@@ -28,7 +32,7 @@ describe('Forest (M4.95 cards)', () => {
   });
 
   it('casts card shadows from LOD0 only, with an alpha-tested depth material on every tree mesh', () => {
-    const f = new Forest(createFogUniforms());
+    const f = forest();
     for (const m of f.meshes) {
       expect(m.castShadow, m.name).toBe(m.name.endsWith('-0'));
       expect(m.customDepthMaterial, m.name).toBeDefined();
@@ -36,14 +40,14 @@ describe('Forest (M4.95 cards)', () => {
   });
 
   it('turns alpha-to-coverage on for every tree material and raises uA2C when the target is multisampled', () => {
-    const f = new Forest(createFogUniforms());
+    const f = forest();
     f.setAlphaToCoverage(true);
     for (const m of treeMats(f)) expect(m.alphaToCoverage).toBe(true);
     expect(f.shared.uA2C.value).toBe(1);
   });
 
   it('switches back to the hard alpha test (flag off, uA2C 0) when the target stops being multisampled', () => {
-    const f = new Forest(createFogUniforms());
+    const f = forest();
     f.setAlphaToCoverage(true);
     f.setAlphaToCoverage(false);
     for (const m of treeMats(f)) expect(m.alphaToCoverage).toBe(false);
@@ -51,7 +55,7 @@ describe('Forest (M4.95 cards)', () => {
   });
 
   it('recompiles the tree programs only when the alpha-to-coverage state actually changes', () => {
-    const f = new Forest(createFogUniforms());
+    const f = forest();
     const mats = treeMats(f);
     const v0 = mats.map((m) => m.version);
     f.setAlphaToCoverage(false);
@@ -64,7 +68,7 @@ describe('Forest (M4.95 cards)', () => {
   });
 
   it('leaves the shadow depth materials on their own alpha test whatever the colour pass uses', () => {
-    const f = new Forest(createFogUniforms());
+    const f = forest();
     const depth = (): Material[] => f.meshes.map((m) => m.customDepthMaterial as Material);
     const before = depth().map((m) => [m.alphaToCoverage, m.version]);
     f.setAlphaToCoverage(true);

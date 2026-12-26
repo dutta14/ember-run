@@ -68,7 +68,7 @@ const opts: RendererOptions = {
 };
 
 describe('critical content at 3D boot (M8 criteria 13, 14)', () => {
-  it('waits for every critical species preload (fox and the four followers) before the 3D renderer resolves', async () => {
+  it('waits for every critical preload (actors, trees, props, the rock refuge, scenery) before the 3D renderer resolves', async () => {
     ctl.foxFails = false;
     const { ContentLoader } = await import('./loader');
     const real = ContentLoader.prototype.preload;
@@ -86,7 +86,7 @@ describe('critical content at 3D boot (M8 criteria 13, 14)', () => {
     expect(done).toBe(false);
     open();
     const r = await p;
-    expect(r.stage.content.preloaded).toEqual(['deer', 'fox', 'owlet', 'parent-owl', 'rabbit']);
+    expect(r.stage.content.preloaded).toEqual(['deer', 'fox', 'owlet', 'parent-owl', 'rabbit', 'aspen', 'fir', 'pine', 'boulder', 'log', 'stump', 'refuge-rock', 'shrub', 'trunk', 'tuft']);
     expect(r.stage.content.errors).toEqual([]);
     r.destroy();
     spy.mockRestore();

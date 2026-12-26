@@ -1,5 +1,6 @@
-import type { Bone, Object3D, Skeleton } from 'three';
+import type { Bone, BufferGeometry, Object3D, Skeleton } from 'three';
 import type { SocketName } from '../../../content/contract';
+import type { RefugeDefOf } from '../../../sim/terrain';
 import type { QualityTier } from '../../types';
 import type { FogUniforms } from '../materials';
 import type { ActorLook, Ember } from '../look';
@@ -33,9 +34,10 @@ export interface ModelContent {
   /**
    * A new copy with its own root, placed by the consumer. With `slot`, a procedural rig is built into `slot`
    * itself (its root, so the fox keeps the node and allocation order it always had; decision 20), an authored copy's
-   * root is added to `slot`.
+   * root is added to `slot`. `placement` is the refuge a per-placement shape is built for: the procedural rock builds
+   * that refuge's outcrop into its `Mesh` slot; an authored copy ignores it (its consumer fits it, `rockFit`).
    */
-  instantiate(slot?: Object3D): ContentInstance;
+  instantiate(slot?: Object3D, placement?: RefugeDefOf<'rock'>): ContentInstance;
   /** Frees the shared geometry, materials and textures; instances never free them. */
   dispose(): void;
 }
@@ -51,11 +53,21 @@ interface BatchContent {
 }
 
 /**
- * What a generator or the glTF path builds: the shared resources one handle owns, discriminated on `form`. Consumers
- * pick their path by `form`, never by `motion`. `kit` (trees, props, rock, scenery) lands with WP-3, with its first
- * consumer.
+ * The `kit` form: geometry an instanced view draws with its own materials, burn colouring and wind (trees, props,
+ * scenery; architecture §3.2). `pieces` are a tree's three distance LODs, the boulder's three variants, or one piece.
+ * A view shares their attributes in geometry of its own and never changes them.
  */
-export type ContentModel = ModelContent | BatchContent;
+export interface KitContent {
+  readonly form: 'kit';
+  readonly kind: 'authored' | 'procedural';
+  readonly stats: { readonly triangles: number; readonly bones: number; readonly bytes: number };
+  readonly pieces: readonly BufferGeometry[];
+  /** Frees the pieces. */
+  dispose(): void;
+}
+
+/** What a generator or the glTF path builds: the shared resources one handle owns, discriminated on `form`. Consumers pick their path by `form`, never by `motion`. */
+export type ContentModel = ModelContent | BatchContent | KitContent;
 
 /** One loaded (id, tier). */
 export type ContentHandle = ContentModel & {

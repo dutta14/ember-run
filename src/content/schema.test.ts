@@ -107,7 +107,7 @@ describe('validateEntry: conditional keys', () => {
       `${path}: missing required key "source.params"`,
     ]);
     expect(validateEntry(with_(FOX, { source: { kind: 'procedural', generator: 'wolf', params: [] } }), path)).toEqual([
-      `${path}: "source.generator" must be one of fox, rabbit, deer, owlet, parent-owl (got "wolf")`,
+      `${path}: "source.generator" must be one of fox, rabbit, deer, owlet, parent-owl, pine, fir, aspen, boulder, log, stump, refuge-rock, shrub, tuft, trunk (got "wolf")`,
       `${path}: "source.params" must be an object (got [])`,
     ]);
   });

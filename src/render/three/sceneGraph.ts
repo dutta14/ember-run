@@ -6,11 +6,14 @@ import { Forest } from './forest';
 import { InsetView } from './inset';
 import { JuiceView } from './juice';
 import { SceneLighting, SUN_DIR } from './lighting';
+import type { HandleOf } from './content/kit';
 import type { ContentPrelude } from './content/prelude';
+import { ContentTiers } from './content/tiers';
 import type { FogUniforms } from './materials';
 import { Overlay } from './overlay';
 import { Post } from './post';
 import { PropsView } from './props';
+import type { PropHandle, PropId } from './propPack';
 import { RefugeLayer } from './refuge';
 import { Ridges } from './ridges';
 import { CameraRig } from './rig';
@@ -21,6 +24,7 @@ import { SkyAnchor } from './skyAnchor';
 import { SmokeView } from './smoke';
 import { TerrainView } from './terrain';
 import { TreesView } from './trees';
+import type { Species } from './treeSpecies';
 
 /** Every drawable and its scene, built once. The owners that wrap them take over their disposal. */
 export interface SceneViews {
@@ -61,16 +65,20 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
   const { hemi, sun, lights } = lighting;
   scene.add(hemi, sun, sun.target);
   for (const l of lights) scene.add(l);
-  const forest = new Forest(fog);
-  const backdrop = new Backdrop(fog, forest);
-  const terrain = new TerrainView(fog);
+  // M9 WP-3: scenery draws content kits; an authored tree or prop moves to a new tier's handle through `tiers`.
+  const tiers = new ContentTiers(content.loader);
+  const tree = (sp: Species): HandleOf<'kit'> => tiers.claim(sp, (h) => forest.redraw(sp, h), 'kit');
+  const forest = new Forest(fog, { pine: tree('pine'), fir: tree('fir'), aspen: tree('aspen') });
+  const backdrop = new Backdrop(fog, forest, tiers.claim('trunk', null, 'kit'));
+  const terrain = new TerrainView(fog, { shrub: tiers.claim('shrub', null, 'kit'), tuft: tiers.claim('tuft', null, 'kit') });
   const trees = new TreesView(forest);
   const fire = new FireView(fog, time, lights);
   const smoke = new SmokeView(fog, time);
   smoke.preheat = fire.preheat;
   smoke.front = fire.front;
   // ── M3.7 B: world detail ──
-  const props = new PropsView(fog);
+  const prop = (id: PropId): PropHandle => tiers.claim(id, (h) => props.redraw(id, h), 'kit', 'model');
+  const props = new PropsView(fog, { boulder: prop('boulder'), log: prop('log'), stump: prop('stump') });
   // ── M4.5 A1: the legacy halo is off by default (art review §3); `?halo=1` brings it back for comparison ──
   const haloOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('halo') === '1';
   const actors = new ActorsView(fog, time, haloOn, content.loader, content.ember);
@@ -105,7 +113,7 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
     if (inst && !rabbitCast) rabbitCast = o.castShadow = true;
     else if (!inst && !foxCast) foxCast = o.castShadow = true;
   });
-  const scenery = new Scenery({ sky, ridges, skyAnchor, forest, backdrop, terrain, trees, props });
+  const scenery = new Scenery({ sky, ridges, skyAnchor, forest, backdrop, terrain, trees, props, tiers });
   return { scene, rig, fog, time, scenery, lighting, treeBlobs, insetView, fire, smoke, actors, refuge, juice, overlay, post, sunShadow };
 }
 
@@ -113,6 +121,7 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
 export function disposeScene(v: SceneViews, stage: { dispose(): void }): void {
   const s = v.scenery;
   s.backdrop.dispose();
+  s.tiers.dispose();
   stage.dispose(); // ── M4.5 A1: the sensor; M8: content handles ──
   s.ridges.dispose();
   s.forest.dispose();

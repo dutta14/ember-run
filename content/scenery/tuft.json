@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "tuft",
+  "type": "scenery",
+  "sizeClass": "prop-small",
+  "heightM": 0.3,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "tuft", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/terrain/understoreyGeometry.ts)" }
+}

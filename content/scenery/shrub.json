@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "shrub",
+  "type": "scenery",
+  "sizeClass": "prop-small",
+  "heightM": 0.8,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "shrub", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/terrain/understoreyGeometry.ts)" }
+}

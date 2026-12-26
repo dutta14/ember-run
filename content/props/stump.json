@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "stump",
+  "type": "props",
+  "sizeClass": "prop-small",
+  "heightM": 0.6,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "stump", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/propGeometry.ts)" }
+}

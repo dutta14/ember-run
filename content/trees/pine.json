@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "pine",
+  "type": "trees",
+  "sizeClass": "tree",
+  "heightM": 18,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "pine", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/treeKit.ts)" }
+}

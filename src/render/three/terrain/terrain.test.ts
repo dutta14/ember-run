@@ -10,12 +10,15 @@ import { QUALITY } from '../../../config/engine';
 import { World } from '../../../sim/world';
 import { atmosphere } from '../../shared/palette';
 import type { Frame } from '../frame';
+import { shrubKit, tuftKit } from '../content/generators/scenery';
 import { createFogUniforms } from '../materials';
 import { createWeatherVisual } from '../../shared/weather';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { hexLin, luminance } from '../colorMath';
 import { ashWarmth, floorAerial, ROWS_Z } from './ground';
 import { bankWeight, easeBank, SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, TerrainView, waterDepthK, writeSurf, type SurfKind } from '.';
+
+const terrainView = (): TerrainView => new TerrainView(createFogUniforms(), { shrub: { ...shrubKit(), id: 'shrub', tier: 'high' }, tuft: { ...tuftKit(), id: 'tuft', tier: 'high' } });
 
 function frame(world: World, c0: number, c1: number): Frame {
   const c = (): Color => new Color(0x445544);
@@ -73,7 +76,7 @@ describe('TerrainView shrubs', () => {
   it('keeps the same shrubs in place when the visible range scrolls by one column', () => {
     const world = new World({ seed: 12345 });
     world.terrain.ensure(400);
-    const view = new TerrainView(createFogUniforms());
+    const view = terrainView();
 
     view.update(frame(world, 100, 220));
     const even = shrubColumns(view);
@@ -118,7 +121,7 @@ describe('stream water (M4.5 W1)', () => {
     const stream = [...world.refuges].map((r) => r.def).find((d) => REFUGE_RULES[d.kind].soaks && d.x0 > 20 && d.x1 < 380);
     expect(stream).toBeDefined();
     if (!stream) return;
-    const view = new TerrainView(createFogUniforms());
+    const view = terrainView();
     view.update(frame(world, stream.x0 - 40, stream.x1 + 40));
     const pos = view.water.geometry.getAttribute('position');
     let near = 0;

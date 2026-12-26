@@ -1,10 +1,9 @@
 import { BufferAttribute, type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GROUND_ART } from '../../config/art/ground';
 import { h01 } from './frame';
 import { KIND_ATTR, PROP_BOULDER, PROP_BOULDER_B, PROP_BOULDER_C, PROP_LOG, PROP_STUMP } from './propKinds';
 
-/** §C.7 prop builder: the merged boulder, log and stump geometry the props view instances. */
+/** §C.7 prop builder: the boulder (three variants), log and stump pieces the props view packs into one mesh. */
 const P = GROUND_ART.PROPS;
 
 /** Per-vertex colour for one prop shape (calm palette; the instance colour carries the fire mood). */
@@ -94,27 +93,35 @@ function boulderShape(seed: number, squash: number): BufferGeometry {
   return b;
 }
 
-/** The merged prop geometry: unit boulders (3 variants), log (length 1 along x, radius 1), stump (height 1, radius 1). */
-export function buildPropGeometry(): BufferGeometry {
+/** The log: length 1 along x, radius 1, a broken jagged end on +x (W7). */
+function logShape(): BufferGeometry {
   const log = new CylinderGeometry(1, 1, 1, 8, 2);
   log.rotateZ(Math.PI / 2);
-  // W7: a broken, jagged end on +x (the cap centre and rim splinter out).
   const lp = log.getAttribute('position');
   for (let i = 0; i < lp.count; i++) {
     if (lp.getX(i) > 0.49) lp.setX(i, 0.5 + 0.12 * h01(Math.round(lp.getY(i) * 100) + 7, Math.round(lp.getZ(i) * 100) + 11));
   }
+  return log;
+}
+
+/** The stump: height 1, radius 1, flat base at y 0. */
+function stumpShape(): BufferGeometry {
   const st = new CylinderGeometry(0.82, 1, 1, 8, 1);
   st.translate(0, 0.5, 0);
-  const parts = [
-    colorize(boulderShape(1, 1), PROP_BOULDER),
-    colorize(log, PROP_LOG),
-    colorize(st, PROP_STUMP),
-    colorize(boulderShape(2.3, 0.8), PROP_BOULDER_B),
-    colorize(boulderShape(4.1, 1.15), PROP_BOULDER_C),
-  ];
-  const g = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  if (!g) throw new Error('props: merge failed');
-  g.computeVertexNormals();
-  return g;
+  return st;
+}
+
+const SHAPES: Readonly<Record<number, () => BufferGeometry>> = {
+  [PROP_BOULDER]: () => boulderShape(1, 1),
+  [PROP_LOG]: logShape,
+  [PROP_STUMP]: stumpShape,
+  [PROP_BOULDER_B]: () => boulderShape(2.3, 0.8),
+  [PROP_BOULDER_C]: () => boulderShape(4.1, 1.15),
+};
+
+/** One prop kind's piece (non-indexed, `color` and `aKind` per vertex); the props view packs the pieces in kind order. */
+export function propPiece(kind: number): BufferGeometry {
+  const shape = SHAPES[kind];
+  if (!shape) throw new Error(`props: no shape for kind ${kind}`);
+  return colorize(shape(), kind);
 }

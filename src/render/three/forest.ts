@@ -1,11 +1,11 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial, type PointLight } from 'three';
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial, type PointLight } from 'three';
 import { SKY_ART } from '../../config/art/sky';
 import { TREE_ART } from '../../config/art/trees';
 import { RENDER3D } from '../../config/view';
 import type { QualityTier } from '../types';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
-import { buildTree } from './treeKit';
+import { type HandleOf, kitGeometry } from './content/kit';
 import { SPECIES, type Lod, type Species } from './treeSpecies';
 import { createTreeShared, treeDepthMaterial, treeMaterial, type TreeShared } from './treeMaterial';
 
@@ -57,13 +57,21 @@ interface TreeInst {
   wipe: number;
 }
 
+/** A LOD slot's per-instance attributes: `aT0`, `aT1`, `aEm`. */
+type TreeAttrs = readonly [InstancedBufferAttribute, InstancedBufferAttribute, InstancedBufferAttribute];
+
 interface Slot {
   mesh: InstancedMesh;
   t0: Float32Array;
   t1: Float32Array;
   em: Float32Array;
-  attrs: InstancedBufferAttribute[];
+  attrs: TreeAttrs;
   n: number;
+}
+
+/** One LOD's draw geometry: the kit's piece with the slot's per-instance attributes (`aT0`, `aT1`, `aEm`). */
+function treeGeometry(kit: HandleOf<'kit'>, lod: Lod, [a0, a1, a2]: TreeAttrs): InstancedMesh['geometry'] {
+  return kitGeometry(kit, lod).setAttribute('aT0', a0).setAttribute('aT1', a1).setAttribute('aEm', a2);
 }
 
 /**
@@ -85,7 +93,8 @@ export class Forest {
   private readonly up = new Vector3(0, 1, 0);
   readonly tmp: TreeInst = { x: 0, y: 0, z: 0, H: 1, yaw: 0, sxz: 1, value: 1, scorch: 0, burn: 0, collapse: 0, crack: 0, swayA: 0, swayF: 0.3, phase: 0, gap: -1, er: 0, eg: 0, eb: 0, wipe: 0 };
 
-  constructor(fog: FogUniforms) {
+  /** `kits`: each species' content (three distance LODs), drawn in geometry of the forest's own. */
+  constructor(fog: FogUniforms, kits: Readonly<Record<Species, HandleOf<'kit'>>>) {
     const cg = new PlaneGeometry(2, 2);
     cg.rotateX(-Math.PI / 2);
     const cm = new ShaderMaterial({ vertexShader: CONTACT_VERT, fragmentShader: CONTACT_FRAG, uniforms: { uA: { value: 0.5 } }, transparent: true, depthWrite: false, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -100,13 +109,6 @@ export class Forest {
       const depth = treeDepthMaterial(sp, this.shared);
       this.mats.push(mat);
       for (const lod of [0, 1, 2] as const) {
-        const d = buildTree(sp, lod);
-        const g = new BufferGeometry();
-        g.setAttribute('position', new BufferAttribute(d.position, 3));
-        g.setAttribute('normal', new BufferAttribute(d.normal, 3));
-        g.setAttribute('aPart', new BufferAttribute(d.part, 4));
-        g.setAttribute('aAnchor', new BufferAttribute(d.anchor, 3));
-        g.setAttribute('aCard', new BufferAttribute(d.card, 4));
         const cap = CAP[lod];
         const mk = (n: number): [Float32Array, InstancedBufferAttribute] => {
           const arr = new Float32Array(cap * n);
@@ -115,10 +117,8 @@ export class Forest {
         const [t0, a0] = mk(4);
         const [t1, a1] = mk(4);
         const [em, a2] = mk(4);
-        g.setAttribute('aT0', a0);
-        g.setAttribute('aT1', a1);
-        g.setAttribute('aEm', a2);
-        const im = new InstancedMesh(g, mat, cap);
+        const attrs: TreeAttrs = [a0, a1, a2];
+        const im = new InstancedMesh(treeGeometry(kits[sp], lod, attrs), mat, cap);
         im.instanceMatrix.setUsage(DynamicDrawUsage);
         im.instanceColor = new InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3).setUsage(DynamicDrawUsage);
         im.frustumCulled = false;
@@ -128,8 +128,20 @@ export class Forest {
         im.castShadow = lod === 0;
         im.name = `tree-${sp}-${lod}`;
         this.meshes.push(im);
-        this.slots.push({ mesh: im, t0, t1, em, attrs: [a0, a1, a2], n: 0 });
+        this.slots.push({ mesh: im, t0, t1, em, attrs, n: 0 });
       }
+    }
+  }
+
+  /** An authored species' tier swap: its three LOD meshes move to `kit`'s pieces, then the old geometry is freed. */
+  redraw(sp: Species, kit: HandleOf<'kit'>): void {
+    const i = SPECIES.indexOf(sp) * 3;
+    for (const lod of [0, 1, 2] as const) {
+      const s = this.slots[i + lod];
+      if (!s) continue;
+      const old = s.mesh.geometry;
+      s.mesh.geometry = treeGeometry(kit, lod, s.attrs);
+      old.dispose();
     }
   }
 
