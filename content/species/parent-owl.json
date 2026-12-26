@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "id": "parent-owl",
+  "type": "species",
+  "sizeClass": "small-animal",
+  "heightM": 0.7,
+  "motion": "skinned",
+  "skeleton": "bird",
+  "proceduralMotion": true,
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "parent-owl", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/species/owlet.ts)" }
+}

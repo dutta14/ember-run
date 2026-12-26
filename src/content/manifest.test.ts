@@ -19,11 +19,14 @@ const GLBS = {
 };
 
 describe('manifest', () => {
-  it('ships exactly one production entry: the procedural, critical fox', () => {
+  it('ships the five procedural, critical, skinned species: quadruped fox, rabbit and deer, bird owls (M9 WP-2)', () => {
     const m = loadManifest(false);
     expect(m.errors).toEqual([]);
-    expect(m.entries.map((e) => e.id)).toEqual(['fox']);
-    expect(m.entries[0]).toMatchObject({ critical: true, motion: 'skinned', skeleton: 'quadruped', source: { kind: 'procedural', generator: 'fox' }, licence: { origin: 'authored' } });
+    expect(m.entries.map((e) => e.id).sort()).toEqual(['deer', 'fox', 'owlet', 'parent-owl', 'rabbit']);
+    for (const e of m.entries) {
+      const skeleton = e.id === 'owlet' || e.id === 'parent-owl' ? 'bird' : 'quadruped';
+      expect(e, e.id).toMatchObject({ type: 'species', critical: true, motion: 'skinned', skeleton, source: { kind: 'procedural', generator: e.id }, licence: { origin: 'authored' } });
+    }
   });
 
   it('resolves an authored fixture entry to its emitted file URLs under assets/fixtures/', () => {
@@ -33,7 +36,7 @@ describe('manifest', () => {
   });
 
   it('drops an invalid entry with its problem lines instead of throwing', () => {
-    const m = parseManifest({ '/content/props/bad.json': { ...crate('bad'), speed: 9 }, '/content/species/fox.json': loadManifest(false).entries[0] }, {}, validateEntry);
+    const m = parseManifest({ '/content/props/bad.json': { ...crate('bad'), speed: 9 }, '/content/species/fox.json': loadManifest(false).entries.find((e) => e.id === 'fox') }, {}, validateEntry);
     expect(m.entries.map((e) => e.id)).toEqual(['fox']);
     expect(m.errors).toEqual(['content/props/bad.json: unknown key "speed" (manifests are closed; gameplay values belong in rules tables)']);
   });

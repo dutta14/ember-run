@@ -1,6 +1,7 @@
 import type { GeneratorName, Tier } from '../../../../content/contract';
 import type { ProceduralSource } from '../../../../content/schema';
 import type { ContentModel, LookContext } from '../types';
+import { followerBatch } from './followers';
 import { foxModel } from './fox';
 
 /** A generator builds one entry's shared resources for a tier, from the manifest's `source.params`. */
@@ -12,4 +13,10 @@ type Generator = (ctx: LookContext, tier: Tier, params: ProceduralSource['params
  * modules in this folder may import a builder (`generators.guard.test.ts`). Typed against the contract's list, so a
  * name with no generator (or the reverse) is a type error (decision 15).
  */
-export const GENERATORS: Readonly<Record<GeneratorName, Generator>> = { fox: foxModel };
+export const GENERATORS: Readonly<Record<GeneratorName, Generator>> = {
+  fox: foxModel,
+  rabbit: () => followerBatch('rabbit'),
+  deer: () => followerBatch('deer'),
+  owlet: () => followerBatch('owlet'),
+  'parent-owl': () => followerBatch('parent-owl'),
+};

@@ -1,9 +1,8 @@
 import { Color, OctahedronGeometry, type BufferGeometry } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, eye, ico, lin, loft, part, shape, smooth, type LoftPainter, type Shape } from './kit';
-import type { ActorBuilder, Limb } from './types';
+import type { FollowerParts, Limb } from './types';
 
 /**
  * M4.5 A7: the cottontail (actor-fidelity-spec §5.2), rabbit-local units (feet y 0, facing +x).
@@ -116,16 +115,4 @@ const ears = (): Limb => ({
   },
 });
 
-export const rabbit: ActorBuilder = {
-  body: rabbitBody,
-  limbs: () => [ears()],
-  scale: 1,
-  cadence: ACTOR_ART.MOTION.cadence.rabbit,
-  air: ACTOR_ART.MOTION.air.rabbit,
-  hop: 0.12,
-  squash: true,
-  lanes: [0.3, -0.3, 0.5, -0.1, 0.2, -0.4],
-  top: 0.3,
-  foldDrop: 0,
-  look: { contour: 'small', coat: FIXED.rabbit, length: 0.38, lift: ACTOR_ART.LOOK.liftBy.rabbit, senseW: 0.6 },
-};
+export const rabbit: FollowerParts = { body: rabbitBody, limbs: () => [ears()] };
