@@ -3,15 +3,21 @@ import type { ContentDrawn, ContentFacts, SkinnedCopy, ThreeDiagnostics } from '
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, RUN_ON, startRun, until } from './helpers';
 
 /**
- * M9 "Content registry for every visual", species (WP-2; pm-spec §3.F, §3.H, §3.I criterion 39). Every gameplay
- * view draws through a content handle, read through `__ember.diagnostics({ content: true }).content.drawn` (decision
- * 21): the procedural species on a plain seeded run, and the M8 `test-quadruped` fixture in place of the fox and the
- * rabbits with `?debug=1&swap=` (dev and test builds only). Low unless the tier is under test, seed 1, no screenshots.
+ * M9 "Content registry for every visual" (WP-2 species, WP-3 trees, props, rock and scenery; pm-spec §3.F–§3.I,
+ * criterion 39). Every gameplay view draws through a content handle, read through
+ * `__ember.diagnostics({ content: true }).content.drawn` (decision 21): the procedural entries on a plain seeded run,
+ * and the fixtures in place of the fox, the rabbits, pine, log and the rock refuge with `?debug=1&swap=` (dev and test
+ * builds only). Low unless the tier is under test, seed 1, no screenshots.
  */
 
-/** Every species id the scene draws (criterion 14); trees, props, rock and scenery join with WP-3. */
 const SPECIES = ['deer', 'fox', 'owlet', 'parent-owl', 'rabbit'];
+/** WP-3's ids: trees, props and scenery draw kits; the rock refuge a model fitted per placement. */
+const SCENERY = ['aspen', 'boulder', 'fir', 'log', 'pine', 'refuge-rock', 'shrub', 'stump', 'trunk', 'tuft'];
+/** Every visual id (criterion 14). */
+const VISUAL = [...SPECIES, ...SCENERY].sort();
 const SWAP = 'swap=fox:test-quadruped,rabbit:test-quadruped';
+/** WP-3's swaps (criterion 33): the static tree as pine, the crate as log, the static rock as the rock refuge. */
+const STATIC_SWAP = 'swap=pine:test-tree,log:test-crate,refuge-rock:test-rock';
 /** The sim step every outcome is compared at (60 s of sim at the fixed step), and its fast-forward cap. */
 const OUTCOME_STEP = 3600;
 
@@ -49,7 +55,7 @@ async function outcome(page: Page): Promise<Outcome> {
   });
 }
 
-test.describe.serial('M9 species on a plain seeded run (criteria 19, 39a, 39b, 39g)', () => {
+test.describe.serial('M9 every visual on a plain seeded run (criteria 19, 39a, 39b, 39g)', () => {
   let page: Page;
   let watch: ConsoleWatch;
 
@@ -65,15 +71,17 @@ test.describe.serial('M9 species on a plain seeded run (criteria 19, 39a, 39b, 3
     await page.close();
   });
 
-  test('(19) every critical species is preloaded by the first drawn frame', async () => {
-    expect([...(await content(page)).preloaded].sort()).toEqual(SPECIES);
+  test('(19) every critical visual is preloaded by the first drawn frame', async () => {
+    expect([...(await content(page)).preloaded].sort()).toEqual(VISUAL);
   });
 
-  test('(a, b) every species draws a procedural handle: the fox a model, the followers batches', async () => {
+  test('(a, b) every visual draws a procedural handle: the fox a model, the followers batches, the scenery kits', async () => {
     await untilDrawn(page, 'rabbit');
     const d = await drawn(page);
-    expect(Object.keys(d).sort()).toEqual(SPECIES);
-    for (const id of SPECIES) expect(d[id]?.kind, id).toBe('procedural');
+    expect(Object.keys(d).sort()).toEqual(VISUAL);
+    for (const id of VISUAL) expect(d[id]?.kind, id).toBe('procedural');
+    for (const id of SCENERY) expect(d[id]?.form, id).toBe(id === 'refuge-rock' ? 'model' : 'kit');
+    for (const id of ['pine', 'fir', 'shrub', 'tuft']) expect(d[id]?.instances, id).toBeGreaterThan(0);
     expect(d.fox?.form).toBe('model');
     expect(d.fox?.instances).toBe(1);
     for (const id of SPECIES.filter((s) => s !== 'fox')) expect(d[id]?.form, id).toBe('batch');
@@ -147,20 +155,57 @@ test.describe.serial('M9 test-quadruped swapped in as the fox and the rabbits (c
   });
 });
 
+test.describe.serial('M9 the static tree, crate and rock swapped in as pine, log and the rock refuge (criteria 33, 39c)', () => {
+  let page: Page;
+  let watch: ConsoleWatch;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    watch = new ConsoleWatch(page);
+    await open(page, { query: STATIC_SWAP });
+    await startRun(page, RUN_ON);
+  });
+
+  test.afterAll(async () => {
+    await page.close();
+  });
+
+  test('(33, c) each fixture draws in its gameplay view with copies on screen and no error', async () => {
+    test.setTimeout(240_000);
+    for (const id of ['pine', 'log', 'refuge-rock']) await untilDrawn(page, id);
+    const d = await drawn(page);
+    expect(d.pine).toMatchObject({ form: 'kit', kind: 'authored' });
+    expect(d.log).toMatchObject({ form: 'model', kind: 'authored' });
+    expect(d['refuge-rock']).toMatchObject({ form: 'model', kind: 'authored' });
+    expect(d.fir?.kind, 'an id without a swap keeps its procedural entry').toBe('procedural');
+    const c = await content(page);
+    expect(c.placed, 'no debug placement: the swap draws in gameplay').toBeNull();
+    expect(c.errors).toEqual([]);
+  });
+
+  test('(g) no content error, console error or WebGL error', async () => {
+    expect((await content(page)).errors).toEqual([]);
+    expect(watch.glErrors()).toEqual([]);
+    watch.expectClean();
+  });
+});
+
 test.describe.serial('M9 a swap changes nothing the sim decides (criteria 36, 39e)', () => {
   test('the same seed and autopilot give the same outcome with and without the swap', async ({ browser }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     const results: Outcome[] = [];
-    for (const query of ['', SWAP]) {
+    for (const query of ['', SWAP, STATIC_SWAP]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
       await open(page, { query });
       await startRun(page, RUN_ON);
       results.push(await outcome(page));
       await page.close();
     }
-    const [plain, swapped] = results;
+    const [plain, swapped, statics] = results;
     expect(plain?.steps).toBe(OUTCOME_STEP);
     expect(swapped).toEqual(plain);
+    expect(statics).toEqual(plain);
   });
 });
 
@@ -179,7 +224,7 @@ test.describe.serial('M9 a refused swap (pm-spec §4 errors)', () => {
   });
 });
 
-test.describe.serial('M9 species across a quality change (criterion 39f)', () => {
+test.describe.serial('M9 every visual across a quality change (criterion 39f)', () => {
   let page: Page;
 
   test.beforeAll(async ({ browser }) => {
@@ -194,7 +239,7 @@ test.describe.serial('M9 species across a quality change (criterion 39f)', () =>
     await page.close();
   });
 
-  test('Quality → Low via the settings UI mid-run: every species keeps drawing with no missing frame', async () => {
+  test('Quality → Low via the settings UI mid-run: every visual keeps drawing with no missing frame', async () => {
     // The same keyboard path as M8's (g): each paused High frame takes seconds on software WebGL.
     test.setTimeout(240_000);
     await page.keyboard.press('Escape');
@@ -209,12 +254,12 @@ test.describe.serial('M9 species across a quality change (criterion 39f)', () =>
     await nextFrames(page, 3);
     const d = await drawn(page);
     expect(d.fox?.instances).toBe(1);
-    for (const id of SPECIES) expect(d[id]?.missingFrames, id).toBe(0);
+    for (const id of VISUAL) expect(d[id]?.missingFrames, id).toBe(0);
   });
 
-  // Decision 31: each species view moves to the new tier (a procedural entry records it; an authored one rebuilds).
-  test('Quality → Low: every drawn species reports tier low', async () => {
+  // Decision 31: each view moves to the new tier (a procedural entry records it; an authored one rebuilds).
+  test('Quality → Low: every drawn visual reports tier low', async () => {
     const d = await drawn(page);
-    for (const id of SPECIES) expect(d[id]?.tier, id).toBe('low');
+    for (const id of VISUAL) expect(d[id]?.tier, id).toBe('low');
   });
 });
