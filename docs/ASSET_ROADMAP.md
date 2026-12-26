@@ -13,14 +13,14 @@
 
 An asset is done when all of these are true. Only then does it replace the procedural version, which is then **deleted**:
 
-1. **Contract:** it passes the CI contract check in [design/asset-contract.md](design/asset-contract.md) (contract v1, M8): scale, axes, origin, standard skeleton, sockets, animation clips, per-tier budgets, PBR materials.
+1. **Contract:** it passes the CI contract check in [design/asset-contract.md](design/asset-contract.md) (contract v1, M8): scale, axes, origin, standard skeleton, sockets, animation clips, per-tier budgets, PBR materials (exported as-is; the game draws their base colour and normal map in its own look, [M8 decision 9](milestones/m8/decisions.md)).
 2. **Fidelity:** it passes the M4.5 art-direction gate at 1× and 2×, calm and fire-lit, at High, Medium and Low. Low is a lighter version of the same asset, not a second design.
 3. **Consistency:** it reads as the same world as the assets around it: grounded stylized (D8), the shared palette, and matching detail levels.
 4. **Readability:** the player can still read it in play: silhouette against smoke and fire, size at gameplay zoom, and the state it shows (following, carried, sheltering, fleeing).
 5. **No gameplay change:** hitboxes, speeds and fuel values live in rules tables, never in the asset. The seeded golden tests and E2E pass unchanged.
 6. **Licence recorded:** the repo is public, so every asset's source and licence go in its manifest entry (authored here, generated and by which tool, or licensed and under what terms). No asset without a licence that allows public redistribution.
 
-Review happens on the pull request. CI attaches a turntable preview and an in-game preview; previews are never committed.
+Review happens on the pull request. CI's `asset-preview` job renders a turntable and calm and fire-lit in-game shots of each changed entry at every tier and uploads them as a workflow artifact (no PR comment, read-only token; [M8 decision 1](milestones/m8/decisions.md)). The reviewer opens the artifact for gates 2–4; previews are never committed.
 
 ## How the asset agent works
 
@@ -44,7 +44,7 @@ Every asset follows the same pipeline:
    - **Style anchor:** review every generated asset side by side with the accepted fox, so detail level and saturation don't drift between generations.
    - **Trees and foliage are not expected to come from image-to-3D:** it produces solid, blob-like crowns and can't express burn stages. Use a branch-and-leaf-card generator, scripted Blender or a licensed set.
 3. **Conform:** rig to the standard skeleton, add sockets and clips, export High, Medium and Low, and write the manifest entry.
-4. **Pull request:** CI checks the contract and budgets and attaches previews. The art director role reviews against the gate.
+4. **Pull request:** CI checks the contract and budgets and uploads the previews as the `asset-preview` artifact. The art director role reviews against the gate.
 5. **Swap and delete:** merge, confirm in play, then delete the procedural version and its tests in a follow-up the game agent reviews.
 
 ## Milestones
@@ -52,7 +52,7 @@ Every asset follows the same pipeline:
 | # | Assets | Needed by | Scope | Gate notes |
 | --- | --- | --- | --- | --- |
 | **A1** | Fox | M16 (first) | The hero, in two separately gated steps. **(a) Mesh:** form, markings and textures at three quality tiers, judged first as a static model. **(b) Rig and motion:** rig on the quadruped skeleton, gait-ready legs, `socket_mouth` for the ember, `socket_back` for a carried owlet, run, jump, land, idle and carry poses. Choose the rigging route (auto-rig plus manual fix, or manual) before generating the mesh: auto-riggers handle four-legged animals poorly, and most of A1's effort is expected in (b). **Fallback:** if (a) passes and (b) doesn't, the authored mesh ships driven by today's code gait, and that is recorded | The fox must stay readable at the smallest phone zoom and inside the refuge inset. The ember in its mouth reads at a glance |
-| **A2** | Core animals: rabbit, deer, owlet, parent owl | M16 | The current followers, replaced one at a time. Follower states (joining, following, sheltering, fleeing, carried) must each read from the model. The rabbit also needs a **frozen crouch** (low body, ears flat, still) for the M15 opening | Each animal stays distinct in silhouette from the fox and from each other in smoke |
+| **A2** | Core animals: rabbit, deer, owlet, parent owl | M16 | The current followers, replaced one at a time, each **skinned** on the standard skeletons (quadruped; bird for the owls), driven by the game's gaits ([M8 decision 10](milestones/m8/decisions.md)); `parts` is for crowds and background wildlife (A8–A10). Follower states (joining, following, sheltering, fleeing, carried) must each read from the model. The rabbit also needs a **frozen crouch** (low body, ears flat, still) for the M15 opening | Each animal stays distinct in silhouette from the fox and from each other in smoke |
 | **A3** | Refuges and props | M16 | Rock outcrop, burnt meadow and stream set pieces; rocks, logs, stumps and other ground props from M3.7 | Refuge shapes must still say "safe here" before the marker appears |
 | **A4** | Pine forest trees (trial) | M16 | **Trial first:** one pine species with green, scorched and charred burn stages driven through materials, wind sway and batched drawing. Only if the trial passes does the rest of the pine set follow. The trial is judged against the improved procedural conifer from M4.95 | Trees are drawn in large batches and burn in stages. If an authored tree can't match the procedural one's cost or burn read, trees stay procedural and that decision is recorded here |
 | **A4.1** | Forest floor and foreground (pine) | M16.1 | Ferns, saplings, moss, mushrooms, berry bushes, needle litter; foreground branch and fern cards; old-giant, young, dead-standing and beetle-killed pine variants. Later biomes add their own sets in A5–A7 | Undergrowth is drawn in large batches, so cost per instance matters most. Foreground pieces must thin cleanly without popping |
