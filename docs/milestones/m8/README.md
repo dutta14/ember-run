@@ -1,6 +1,6 @@
 # M8 Asset pipeline + asset contract: summary
 
-**Status:** ✅ Shipped on `game/m8` (not pushed). `e2e/m8-assets.spec.ts` is type-checked and awaits its first CI run; the `asset-preview` job has not run yet either. The skinned stress measurement (criterion 48) is below.
+**Status:** ✅ Shipped and merged to `main` (PR #10, `5066904`). CI passed on the PR's final commit (`9668e5f`) and on `main` after the merge: build, all 8 E2E shards (including `e2e/m8-assets.spec.ts`) and all 9 `asset-preview` jobs. The skinned stress measurement (criterion 48) is below. *(Status line corrected 2026-12-26 at the owner's request; it previously said the work wasn't pushed and CI hadn't run.)*
 - **Tests:** 2,326 unit tests (100 files), including the closed-schema, validator negative-case, loader cache and tier-swap, fixture determinism and contract-doc tests. Parity pins (GOLDEN, `loop.trace` `9975fc25`, render parity, terrain parity, P4, `pine.parity`) unchanged; nothing re-pinned.
 - **Scope:** the content pipeline (manifests, registry, loader, contract, validator, fixtures, previews) proved with two fixtures and the debug placement. No player-visible change: production registers only the procedural `fox`, and no actor reads through the registry until M9.
 - **Skipped files:** no design spec or copy (no UI or strings); no `asset-report.md` (no real asset landed; the fixtures are engine test data).
