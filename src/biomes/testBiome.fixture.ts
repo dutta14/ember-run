@@ -110,6 +110,9 @@ export const TEST_PRESENTATION: BiomePresentation = {
   },
   // All aspen in every row; no refuge clearance, so every gameplay-row tree in a pure test stretch is aspen.
   vegetation: {
+    trees: ['pine', 'fir', 'aspen'],
+    props: ['boulder', 'log', 'stump'],
+    scenery: ['shrub', 'tuft', 'trunk'],
     shares: [
       [0, 0, 1],
       [0, 0, 1],

@@ -49,8 +49,14 @@ export interface BiomePresentation {
     /** The 3D crown ramp (`lighting.writeColors`). */
     foliage: Ramp3;
   };
-  /** `shares` rows: gameplay row, B1, B2, B3 (§B.1). */
-  vegetation: { readonly shares: readonly [Shares, Shares, Shares, Shares]; readonly aspenRefugeM: number };
+  /** Content ids by kind (`trees` in `shares` order); `shares` rows: gameplay row, B1, B2, B3 (§B.1). */
+  vegetation: {
+    readonly trees: readonly [string, string, string];
+    readonly props: readonly string[];
+    readonly scenery: readonly string[];
+    readonly shares: readonly [Shares, Shares, Shares, Shares];
+    readonly aspenRefugeM: number;
+  };
   readonly ambience: { windDb: number; windHz: number };
 }
 
