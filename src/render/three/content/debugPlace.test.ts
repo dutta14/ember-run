@@ -101,6 +101,17 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     expect(c.errors).toEqual(['Content id "rabbit" is a batch; only models can be placed']);
   });
 
+  it('a kit id (a tree) places nothing and reports once that it is not placeable', async () => {
+    const pine = { contract: 1, id: 'pine', type: 'trees', sizeClass: 'tree', heightM: 18, motion: 'static', critical: false, source: { kind: 'procedural', generator: 'pine', params: {} }, licence: { origin: 'authored', spdx: 'MIT', author: 'Ember Run' } };
+    const reg = new ContentRegistry(parseManifest({ '/content/trees/pine.json': pine }, {}, validateEntry));
+    expect(reg.errors).toEqual([]);
+    const scene = new Scene();
+    const c = await run(new DebugPlace(createContentLoader(reg, ctx), { id: 'pine' }, scene), 4);
+    expect(c.placed).toBeNull();
+    expect(scene.children).toHaveLength(0);
+    expect(c.errors).toEqual(['Content id "pine" is a kit; only models can be placed']);
+  });
+
   it('?count= places n instances 1.5 m apart, alternating lanes, each with its own skeleton in the fox pose', async () => {
     const scene = new Scene();
     const place = new DebugPlace(loader(), { id: 'fox', count: 15 }, scene);

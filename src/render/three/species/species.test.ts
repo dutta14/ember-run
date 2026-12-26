@@ -252,3 +252,35 @@ describe('carried ember and owlet render limits (M4.96 QA: M96-4, M96-10)', () =
     expect(FOLLOWER_MOTION['parent-owl'].scale).toBeCloseTo((1 / 1.5) * 2.2, 6);
   });
 });
+
+// pm-spec criterion 22: the ActorBuilder motion fields as they were at b631926 (literals, not the config they read).
+// Cadence, air pose and rim lift are references to ACTOR_ART, whose file is unchanged since b631926.
+describe('FOLLOWER_MOTION equals the pre-M9 ActorBuilder snapshot (b631926)', () => {
+  const owletRow = { scale: 1.3 / 1.5, hop: 0.02, squash: true, lanes: [0.3], top: 0.32, foldDrop: 0 };
+  it.each([
+    ['rabbit', { scale: 1, hop: 0.12, squash: true, lanes: [0.3, -0.3, 0.5, -0.1, 0.2, -0.4], top: 0.3, foldDrop: 0 }],
+    ['deer', { scale: 1 / 1.5, hop: 0.025, squash: false, lanes: [-0.55, -0.75], top: 1.2121286541724774, foldDrop: 0.36, strideM: 0.9133834148534372 }],
+    ['owlet', owletRow],
+    ['parent-owl', { ...owletRow, scale: (1 / 1.5) * 2.2 }],
+  ] as const)('keeps the %s motion values', (id, want) => {
+    const spec = FOLLOWER_MOTION[id];
+    for (const [k, v] of Object.entries(want)) {
+      if (typeof v === 'number') expect(spec[k as keyof typeof spec], k).toBeCloseTo(v, 12);
+      else expect(spec[k as keyof typeof spec], k).toEqual(v);
+    }
+    if (id !== 'deer') expect(spec.strideM, 'hoppers and owls have no stride').toBeUndefined();
+  });
+
+  it('keeps each follower look row and its config references', () => {
+    const { rabbit, deer, owlet, 'parent-owl': parent } = FOLLOWER_MOTION;
+    expect(rabbit.look).toEqual({ contour: 'small', coat: 0xd8c8b0, length: 0.38, lift: ACTOR_ART.LOOK.liftBy.rabbit, senseW: 0.6 });
+    expect(deer.look).toEqual({ contour: 'large', coat: 0xc9a27a, length: 0.9, lift: ACTOR_ART.LOOK.liftBy.deer, senseW: 0.6 });
+    expect(owlet.look).toEqual({ contour: 'small', coat: 0x7a6a58, length: 0.22, lift: ACTOR_ART.LOOK.liftBy.owlet, senseW: 0.5 });
+    expect(parent.look).toEqual({ contour: 'large', coat: ACTOR_ART.LOOK.parentCoat, length: 1 });
+    for (const id of ['rabbit', 'deer', 'owlet'] as const) {
+      expect(FOLLOWER_MOTION[id].cadence, id).toBe(ACTOR_ART.MOTION.cadence[id]);
+      expect(FOLLOWER_MOTION[id].air, id).toBe(ACTOR_ART.MOTION.air[id]);
+    }
+    expect([owlet.parent, rabbit.parent, deer.parent, parent.parent]).toEqual(['parent-owl', undefined, undefined, undefined]);
+  });
+});
