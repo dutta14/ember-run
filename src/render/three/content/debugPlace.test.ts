@@ -71,6 +71,12 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     expect(new Set(placed?.instances.map((i) => i.sampleBoneZ)).size).toBe(15);
   });
 
+  it('?turn= yaws instance i by i × turn degrees (a turntable in one frame)', async () => {
+    const scene = new Scene();
+    await run(new DebugPlace(loader(), { id: 'fox', count: 3, turn: 90 }, scene));
+    expect(scene.children.map((c) => c.rotation.y)).toEqual([0, Math.PI / 2, Math.PI]);
+  });
+
   it('an unknown id places nothing and reports its error once', async () => {
     const place = new DebugPlace(loader(), { id: 'nope' }, new Scene());
     const c = await run(place, 5);

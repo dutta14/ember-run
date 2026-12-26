@@ -63,3 +63,52 @@ jobs:
         env:
           E2E_GREP: ${{ inputs.grep }}
         run: npm run e2e -- --shard=${{ matrix.shard }}/8 --workers=1 ${E2E_GREP:+--grep "$E2E_GREP"} --pass-with-no-tests
+
+  # Asset previews (M8 decision 1): only when a push or PR changes assets/** or content/**; otherwise the filter step
+  # finds nothing and every later step is skipped, so the job ends green in seconds. Read-only token, no PR comment,
+  # nothing committed: the shots are one workflow artifact for the reviewer.
+  asset-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Changed content entries
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          ids=""
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            ids=$(git diff --name-only --diff-filter=d "$BASE" HEAD -- assets content \
+              | sed -nE 's#^(content|assets)/(fixtures/)?[a-z]+/([a-z0-9_-]+)(\.json|/[a-z]+\.glb)$#\3#p' | sort -u | paste -sd, -)
+          fi
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "Changed entries: ${ids:-none}"
+      - if: steps.changed.outputs.ids != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.changed.outputs.ids != ''
+        run: npm ci
+      - if: steps.changed.outputs.ids != ''
+        run: npx playwright install --with-deps chromium
+      - name: Shots
+        if: steps.changed.outputs.ids != ''
+        env:
+          IDS: ${{ steps.changed.outputs.ids }}
+          OUT: ${{ runner.temp }}/asset-preview
+        run: |
+          npx vite --config e2e/vite.e2e.config.ts --port 4398 --strictPort --host 127.0.0.1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4398/ >/dev/null && break; sleep 1; done
+          node scripts/asset-shots.mjs "$OUT" http://127.0.0.1:4398/
+      - if: always() && steps.changed.outputs.ids != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: asset-preview
+          path: ${{ runner.temp }}/asset-preview
+          if-no-files-found: warn
+          retention-days: 14

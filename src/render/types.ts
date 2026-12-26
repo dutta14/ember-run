@@ -107,9 +107,11 @@ export interface RendererOptions {
   asset?: DebugAsset;
 }
 
-/** `?asset=<id>[&count=n]` (pm-spec 22, 22a). */
+/** `?asset=<id>[&count=n][&turn=deg]` (pm-spec 22, 22a; decision 29). */
 export interface DebugAsset {
   id: string;
   /** Instances to place; undefined without `?count=` (two, in the fox's lane). */
   count?: number;
+  /** Instance `i` is yawed `i × turn` degrees (a turntable in one frame for `asset-shots.mjs`); undefined = none. */
+  turn?: number;
 }

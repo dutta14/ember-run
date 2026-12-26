@@ -10,6 +10,13 @@ import { BIRD_BONES, QUADRUPED_BONES } from '../../src/content/contract.ts';
  */
 
 type V3 = [number, number, number];
+/** One box of a fixture model: centre and half-size in glTF space, the bone it rides (skinned) and a vertex colour. */
+export interface Piece {
+  at: V3;
+  half: V3;
+  bone?: string;
+  rgb?: V3;
+}
 /** Today's fox bone offsets (game frame: +X forward, +Z the animal's right) turned into glTF space: x = −z, z = x. */
 const g = (x: number, y: number, z: number): V3 => [-z, y, x];
 const QUAD_AT: Record<string, V3> = {
@@ -57,16 +64,27 @@ interface Model {
   /** Boxes in the mesh (12 triangles each). */
   boxes?: number;
   texture?: [number, number, boolean?];
+  /** Paint the texture as horizontal planks instead of flat grey. */
+  planks?: boolean;
+  /** Fixture geometry (replaces `boxes`): flat-shaded boxes with normals, 0..1 UVs per face and vertex colours. */
+  pieces?: Piece[];
+  /** Socket offsets in their bone's frame (default: at the bone). */
+  socketAt?: Record<string, V3>;
   /** Identity inverse bind matrices instead of the rest pose's. */
   staleIbm?: boolean;
   parts?: [name: string, parent: string | null][];
 }
 
-/** A tiny PNG: solid grey, or incompressible noise (stored, not deflated) to make a big file. */
-function png(w: number, h: number, noise = false): Uint8Array {
+/** A tiny PNG: solid grey, wooden planks, or incompressible noise (stored, not deflated) to make a big file. */
+function png(w: number, h: number, noise = false, planks = false): Uint8Array {
   const raw = Buffer.alloc((w * 3 + 1) * h, 0x80);
   let s = 1;
   if (noise) for (let i = 0; i < raw.length; i++) raw[i] = (s = (s * 1103515245 + 12345) >>> 0) >>> 24;
+  if (planks)
+    for (let y = 0; y < h; y++) {
+      const seam = y % Math.max(2, h >> 2) === 0;
+      for (let x = 0; x < w; x++) raw.set(seam ? [0x4a, 0x30, 0x1c] : (x + (y >> 2)) % 7 === 0 ? [0x8a, 0x5e, 0x36] : [0xa8, 0x76, 0x46], y * (w * 3 + 1) + 1 + x * 3);
+    }
   for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0;
   const chunk = (type: string, data: Buffer): Buffer => {
     const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
@@ -103,20 +121,56 @@ function boxes(n: number, m: Model): { pos: Float32Array<ArrayBuffer>; idx: Uint
   return { pos: new Float32Array(pos), idx: new Uint16Array(idx) };
 }
 
+/** Flat-shaded boxes, 4 vertices per face so each face has its own normal and a 0..1 UV square. */
+function pieceBoxes(pieces: Piece[]): { pos: Float32Array<ArrayBuffer>; idx: Uint16Array<ArrayBuffer>; nrm: Float32Array<ArrayBuffer>; uv: Float32Array<ArrayBuffer>; rgb: Float32Array<ArrayBuffer> } {
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const uv: number[] = [];
+  const rgb: number[] = [];
+  const idx: number[] = [];
+  for (const { at, half, rgb: c = [1, 1, 1] } of pieces)
+    for (let axis = 0; axis < 3; axis++)
+      for (const sign of [1, -1]) {
+        const u = (axis + 1) % 3;
+        const v = (axis + 2) % 3;
+        const base = pos.length / 3;
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+          const p: V3 = [0, 0, 0];
+          p[axis] = sign;
+          p[u] = a * sign;
+          p[v] = b;
+          pos.push(at[0] + p[0] * half[0], at[1] + p[1] * half[1], at[2] + p[2] * half[2]);
+          const n: V3 = [0, 0, 0];
+          n[axis] = sign;
+          nrm.push(...n);
+          uv.push((a + 1) / 2, (1 - b) / 2);
+          rgb.push(...c);
+        }
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+  return { pos: new Float32Array(pos), idx: new Uint16Array(idx), nrm: new Float32Array(nrm), uv: new Float32Array(uv), rgb: new Float32Array(rgb) };
+}
+
 export async function buildModel(m: Model = {}): Promise<Uint8Array> {
   const doc = new Document();
   const buf = doc.createBuffer();
   const scene = doc.createScene();
-  const { pos, idx } = boxes(m.boxes ?? 1, m);
+  const pieces = m.pieces ? pieceBoxes(m.pieces) : null;
+  const { pos, idx } = pieces ?? boxes(m.boxes ?? 1, m);
   const prim = doc
     .createPrimitive()
     .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(pos).setBuffer(buf))
     .setIndices(doc.createAccessor().setType('SCALAR').setArray(idx).setBuffer(buf));
+  if (pieces) {
+    prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(pieces.nrm).setBuffer(buf));
+    prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(pieces.rgb).setBuffer(buf));
+    prim.setMaterial(doc.createMaterial('body').setRoughnessFactor(1).setMetallicFactor(0));
+  }
   if (m.texture) {
     const [w, h, noise] = m.texture;
-    const tex = doc.createTexture().setImage(png(w, h, noise)).setMimeType('image/png');
-    prim.setMaterial(doc.createMaterial().setBaseColorTexture(tex));
-    const uv = new Float32Array((pos.length / 3) * 2);
+    const tex = doc.createTexture().setImage(png(w, h, noise, m.planks)).setMimeType('image/png');
+    prim.setMaterial((prim.getMaterial() ?? doc.createMaterial()).setBaseColorTexture(tex));
+    const uv = pieces?.uv ?? new Float32Array((pos.length / 3) * 2);
     prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(uv).setBuffer(buf));
   }
   const meshNode = doc.createNode('mesh').setMesh(doc.createMesh().addPrimitive(prim));
@@ -150,11 +204,17 @@ export async function buildModel(m: Model = {}): Promise<Uint8Array> {
     const skin = doc.createSkin().setInverseBindMatrices(doc.createAccessor().setType('MAT4').setArray(ibm).setBuffer(buf));
     for (const j of joints) skin.addJoint(j);
     const count = pos.length / 3;
-    prim.setAttribute('JOINTS_0', doc.createAccessor().setType('VEC4').setArray(new Uint8Array(count * 4)).setBuffer(buf));
+    const ji = new Uint8Array(count * 4);
+    let vi = 0;
+    for (const p of m.pieces ?? []) {
+      const j = Math.max(0, table.findIndex(([n]) => n === p.bone));
+      for (let k = 0; k < 24; k++, vi++) ji[vi * 4] = j;
+    }
+    prim.setAttribute('JOINTS_0', doc.createAccessor().setType('VEC4').setArray(ji).setBuffer(buf));
     prim.setAttribute('WEIGHTS_0', doc.createAccessor().setType('VEC4').setArray(new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 1 : 0))).setBuffer(buf));
     meshNode.setSkin(skin);
     const at: Record<string, string> = { socket_mouth: 'head', socket_back: 'body', socket_head: 'head' };
-    for (const s of m.sockets ?? (bird ? [] : ['socket_mouth', 'socket_back', 'socket_head'])) named.get(at[s] ?? 'body')?.addChild(doc.createNode(s));
+    for (const s of m.sockets ?? (bird ? [] : ['socket_mouth', 'socket_back', 'socket_head'])) named.get(at[s] ?? 'body')?.addChild(doc.createNode(s).setTranslation(m.socketAt?.[s] ?? [0, 0, 0]));
   }
   return new WebIO().writeBinary(doc);
 }

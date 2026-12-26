@@ -53,4 +53,10 @@ describe('parseUrlOptions', () => {
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('reads ?turn= in degrees only with ?debug=1&asset=, ignoring a non-number', () => {
+    expect(parseUrlOptions('?debug=1&asset=fox&count=8&turn=45').asset).toEqual({ id: 'fox', count: 8, turn: 45 });
+    expect(parseUrlOptions('?debug=1&asset=fox&turn=x').asset).toEqual({ id: 'fox' });
+    expect(parseUrlOptions('?debug=1&turn=45').asset).toBeUndefined();
+  });
 });

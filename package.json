@@ -16,7 +16,8 @@
     "smoke": "node scripts/smoke.mjs",
     "e2e": "playwright test",
     "knip": "knip --no-progress",
-    "assets:check": "node scripts/assets/validate.ts"
+    "assets:check": "node scripts/assets/validate.ts",
+    "assets:fixtures": "node scripts/assets/make-fixtures.ts"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",

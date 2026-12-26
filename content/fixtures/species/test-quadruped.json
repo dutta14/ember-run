@@ -1,0 +1,29 @@
+{
+  "contract": 1,
+  "id": "test-quadruped",
+  "type": "species",
+  "sizeClass": "small-animal",
+  "heightM": 0.7,
+  "motion": "skinned",
+  "skeleton": "quadruped",
+  "sockets": [
+    "socket_mouth",
+    "socket_back",
+    "socket_head"
+  ],
+  "proceduralMotion": true,
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "test-quadruped/high.glb",
+      "medium": "test-quadruped/medium.glb",
+      "low": "test-quadruped/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (scripts/assets/make-fixtures.ts)"
+  }
+}

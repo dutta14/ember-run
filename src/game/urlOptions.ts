@@ -12,7 +12,7 @@ export interface UrlOptions {
   feel?: boolean;
   /** `?debug=1&catchup=1`: the sim keeps real time at very low frame rates (E2E on software WebGL). */
   catchup?: boolean;
-  /** `?debug=1&asset=<id>[&count=n]`: place a content entry ahead of the fox (pm-spec 21, 22a). */
+  /** `?debug=1&asset=<id>[&count=n][&turn=deg]`: place a content entry ahead of the fox (pm-spec 21, 22a). */
   asset?: DebugAsset;
 }
 
@@ -25,7 +25,13 @@ function parseCount(raw: string | null): number | undefined {
   return n;
 }
 
-/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1`, `?feel=0`, and (debug only) `?catchup=1`, `?asset=` and `?count=`. */
+/** `?turn=` with `?asset=`: a finite yaw step in degrees; anything else is ignored. */
+function parseTurn(raw: string | null): number | undefined {
+  const v = raw === null || raw.trim() === '' ? NaN : Number(raw);
+  return Number.isFinite(v) ? v : undefined;
+}
+
+/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1`, `?feel=0`, and (debug only) `?catchup=1`, `?asset=`, `?count=` and `?turn=`. */
 export function parseUrlOptions(search: string): UrlOptions {
   const p = new URLSearchParams(search);
   const raw = p.get('seed');
@@ -37,11 +43,12 @@ export function parseUrlOptions(search: string): UrlOptions {
   const debug = p.get('debug') === '1';
   const id = debug ? p.get('asset') : null;
   const count = id ? parseCount(p.get('count')) : undefined;
+  const turn = id ? parseTurn(p.get('turn')) : undefined;
   return {
     seed,
     debug,
     ...(p.get('feel') === '0' ? { feel: false } : {}),
     ...(debug && p.get('catchup') === '1' ? { catchup: true } : {}),
-    ...(id ? { asset: count === undefined ? { id } : { id, count } } : {}),
+    ...(id ? { asset: { id, ...(count === undefined ? {} : { count }), ...(turn === undefined ? {} : { turn }) } } : {}),
   };
 }

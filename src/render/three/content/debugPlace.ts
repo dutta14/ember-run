@@ -23,6 +23,7 @@ const PREVIEW_V = 2.5;
 const RGB_EVERY = 10;
 const RGB_CAP = 16;
 const DEFAULT_HEIGHT = 0.77;
+const DEG = Math.PI / 180;
 
 interface Placed {
   readonly inst: ContentInstance;
@@ -84,6 +85,7 @@ export class DebugPlace {
       p.inst.root.visible = !f.title;
       p.inst.root.position.set(x, y, laneZ - (lanes && i % 2 === 1 ? LANE_BACK : 0));
       p.inst.root.scale.setScalar(scale);
+      p.inst.root.rotation.y = i * (this.asset.turn ?? 0) * DEG;
       if (!p.rig) continue;
       p.gait.sample(this.pose, v, scale, f.dt, calm);
       p.rig.apply(this.pose);
