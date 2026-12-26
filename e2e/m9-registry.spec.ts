@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SOUNDS, type SoundId } from '../src/audio/soundBank';
 import type { ContentDrawn, ContentFacts, SkinnedCopy, ThreeDiagnostics } from '../src/render/diagnostics';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, RUN_ON, startRun, until } from './helpers';
 
@@ -224,6 +225,41 @@ test.describe.serial('M9 a refused swap (pm-spec §4 errors)', () => {
   });
 });
 
+test.describe.serial('M9 ids that cannot be placed or swapped (criterion 12, pm-spec §4 errors)', () => {
+  for (const [id, form] of [
+    ['pine', 'kit'],
+    ['rabbit', 'batch'],
+  ] as const) {
+    test(`?asset=${id} places nothing, keeps playing and reports once that a ${form} is not placeable`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const watch = new ConsoleWatch(page);
+      await open(page, { query: `asset=${id}` });
+      await startRun(page);
+      await until(page, () => ((window.__ember!.diagnostics() as ThreeDiagnostics | null)?.content?.errors.length ?? 0) > 0, 30_000, 'the not-placeable error');
+      const t0 = await page.evaluate(() => window.__ember!.world.time);
+      await nextFrames(page, 5);
+      const c = await content(page);
+      expect(c.placed).toBeNull();
+      expect(c.errors).toEqual([`Content id "${id}" is a ${form}; only models can be placed`]);
+      expect(await page.evaluate(() => window.__ember!.world.time)).toBeGreaterThan(t0);
+      watch.expectClean();
+    });
+  }
+
+  test('an unknown swap id or fixture records one error each and every entry keeps drawing procedurally', async ({ page }) => {
+    test.setTimeout(120_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { query: 'swap=fox:nope,nope:test-quadruped' });
+    await startRun(page, RUN_ON);
+    await untilDrawn(page, 'fox');
+    const c = await content(page);
+    expect([...c.errors].sort()).toEqual(['Swap "nope:test-quadruped": unknown content id "nope"', 'Unknown content id "nope"']);
+    expect(c.drawn?.fox).toMatchObject({ form: 'model', kind: 'procedural', instances: 1 });
+    expect(watch.glErrors()).toEqual([]);
+    watch.expectClean();
+  });
+});
+
 test.describe.serial('M9 every visual across a quality change (criterion 39f)', () => {
   let page: Page;
 
@@ -261,5 +297,69 @@ test.describe.serial('M9 every visual across a quality change (criterion 39f)', 
   test('Quality → Low: every drawn visual reports tier low', async () => {
     const d = await drawn(page);
     for (const id of VISUAL) expect(d[id]?.tier, id).toBe('low');
+  });
+});
+
+test.describe.serial('M9 authored swaps across a quality change (criterion 39f, decision 31)', () => {
+  /** Every M9 swap at once: each authored entry rebuilds from its Low file when the tier drops. */
+  const AUTHORED = ['fox', 'rabbit', 'pine', 'log', 'refuge-rock'];
+  let page: Page;
+  let watch: ConsoleWatch;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(180_000);
+    page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    watch = new ConsoleWatch(page);
+    await open(page, { query: `${SWAP},${STATIC_SWAP.slice('swap='.length)}`, settings: { quality: 'high' } });
+    await startRun(page, RUN_ON);
+    for (const id of ['fox', 'rabbit', 'pine']) await untilDrawn(page, id);
+  });
+
+  test.afterAll(async () => {
+    await page.close();
+  });
+
+  test('Quality → Low mid-run: each authored entry moves to its Low tier, still authored and drawing, with no error', async () => {
+    test.setTimeout(300_000);
+    const before = await drawn(page);
+    for (const id of AUTHORED) expect(before[id], id).toMatchObject({ kind: 'authored', tier: 'high' });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
+    const low = page.getByRole('radio', { name: 'Low', exact: true });
+    await low.press('Space', { timeout: 60_000 });
+    await expect(low).toBeChecked({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Back', exact: true }).press('Enter', { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Resume', exact: true }).press('Enter', { timeout: 60_000 });
+    await expect(page.locator('.pause[role="dialog"]')).toHaveCount(0, { timeout: 60_000 });
+    // An authored entry's Low file loads while its High keeps drawing (decision 31), so poll until every rebuild lands.
+    await expect
+      .poll(async () => {
+        const d = await drawn(page);
+        return AUTHORED.filter((id) => d[id]?.tier !== 'low');
+      }, { timeout: 90_000 })
+      .toEqual([]);
+    await nextFrames(page, 3);
+    const d = await drawn(page);
+    for (const id of AUTHORED) expect(d[id], id).toMatchObject({ kind: 'authored', tier: 'low' });
+    expect(d.fox?.instances).toBe(1);
+    expect(d.pine?.instances).toBeGreaterThan(0);
+    const c = await content(page);
+    expect(c.errors).toEqual([]);
+    expect(watch.glErrors()).toEqual([]);
+    watch.expectClean();
+  });
+});
+
+test.describe.serial('M9 every sound effect renders offline through the resolver (criteria 42, 43)', () => {
+  test('each SoundId renders an audible, unclipped one-shot from its audio entry', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    for (const id of Object.keys(SOUNDS) as SoundId[]) {
+      // A SoundId the resolver had no recipe for would render silence (−∞ dBFS).
+      const r = await page.evaluate((i) => window.__ember!.renderOffline(i, {}, 1), id);
+      expect(r.id, id).toBe(id);
+      expect(r.peakDb, id).toBeGreaterThan(-100);
+      expect(r.peakDb, id).toBeLessThan(0);
+    }
   });
 });
