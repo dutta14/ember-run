@@ -84,6 +84,7 @@ export interface RenderTiming {
   /** Kept samples. */
   frames: number;
   meanMs: number;
+  p50Ms: number;
   p95Ms: number;
   maxMs: number;
   /** False if the renderer has no GPU fence (2D path). */

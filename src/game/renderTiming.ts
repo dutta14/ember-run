@@ -11,19 +11,20 @@ import type { RenderTimingOptions } from './debugHook';
 interface TimingStats {
   frames: number;
   meanMs: number;
+  p50Ms: number;
   p95Ms: number;
   maxMs: number;
 }
 
 const TIMING_SECONDS = { min: 0.5, max: 30 } as const;
 
-/** Drop the warm-up samples (default min(10, n >> 3)), then mean, p95 (index floor(n × 0.95)) and max. */
+/** Drop the warm-up samples (default min(10, n >> 3)), then mean, p50 (index floor(n × 0.5)), p95 (index floor(n × 0.95)) and max. */
 export function reduceTimings(samples: readonly number[], warmupFrames?: number): TimingStats {
   const drop = Math.max(0, Math.min(samples.length, warmupFrames ?? Math.min(10, samples.length >> 3)));
   const kept = samples.slice(drop).sort((a, b) => a - b);
   const n = kept.length;
-  if (n === 0) return { frames: 0, meanMs: 0, p95Ms: 0, maxMs: 0 };
-  return { frames: n, meanMs: kept.reduce((s, v) => s + v, 0) / n, p95Ms: kept[Math.floor(n * 0.95)] ?? 0, maxMs: kept[n - 1] ?? 0 };
+  if (n === 0) return { frames: 0, meanMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0 };
+  return { frames: n, meanMs: kept.reduce((s, v) => s + v, 0) / n, p50Ms: kept[Math.floor(n * 0.5)] ?? 0, p95Ms: kept[Math.floor(n * 0.95)] ?? 0, maxMs: kept[n - 1] ?? 0 };
 }
 
 export class RenderTimer {
