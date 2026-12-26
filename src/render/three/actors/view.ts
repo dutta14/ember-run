@@ -64,13 +64,7 @@ export class ActorsView {
   /** Smoothed fire nearness of the most exposed drawn follower (drives the follower look and halo). */
   private rabbitN = 0;
 
-  constructor(
-    fog: FogUniforms,
-    time: { value: number },
-    haloOn: boolean,
-    loader: ContentLoader,
-    ember: Ember,
-  ) {
+  constructor(fog: FogUniforms, time: { value: number }, haloOn: boolean, loader: ContentLoader, ember: Ember) {
     this.uniforms = uniformsOf(ember);
     // ── LegacyHalo (delete with actorsHalo.ts) ──
     const halo = (this.halo = haloOn ? new LegacyHalo() : null);
