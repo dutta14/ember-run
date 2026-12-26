@@ -1,0 +1,209 @@
+import { Bone, Color, SkinnedMesh, Vector4 } from 'three';
+import { parseManifest } from '../../../content/manifest';
+import { ContentRegistry } from '../../../content/registry';
+import { validateEntry } from '../../../content/schema';
+import { createFogUniforms } from '../materials';
+import { ContentLoader, createContentLoader, type BuildModel } from './loader';
+import { ContentSlot } from './slot';
+import type { ContentModel } from './types';
+
+const entry = (id: string, critical: boolean): Record<string, unknown> => ({
+  contract: 1,
+  id,
+  type: 'species',
+  sizeClass: 'small-animal',
+  heightM: 0.77,
+  motion: 'skinned',
+  skeleton: 'quadruped',
+  proceduralMotion: true,
+  critical,
+  source: { kind: 'procedural', generator: 'fox', params: {} },
+  licence: { origin: 'authored', spdx: 'MIT', author: 'Ember Run' },
+});
+const registry = (...ids: [string, boolean][]): ContentRegistry => new ContentRegistry(parseManifest(Object.fromEntries(ids.map(([id, c]) => [`/content/species/${id}.json`, entry(id, c)])), {}, validateEntry));
+
+/** A model stub that counts its disposals. */
+function model(): ContentModel & { disposed: number } {
+  const m = {
+    kind: 'procedural' as const,
+    stats: { triangles: 1, bones: 0, bytes: 0 },
+    look: null as unknown as ContentModel['look'],
+    instantiate: () => ({ root: new Bone(), sockets: new Map(), dispose: () => undefined }),
+    disposed: 0,
+    dispose: () => void m.disposed++,
+  };
+  return m;
+}
+
+/** A build whose results the test resolves (or rejects) by hand, in any order. */
+function deferredBuild(): { build: BuildModel; calls: { tier: string; resolve: (m: ContentModel) => void; reject: (e: Error) => void }[] } {
+  const calls: { tier: string; resolve: (m: ContentModel) => void; reject: (e: Error) => void }[] = [];
+  const build: BuildModel = (_e, tier) => new Promise((resolve, reject) => calls.push({ tier, resolve, reject }));
+  return { build, calls };
+}
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+
+describe('ContentLoader', () => {
+  it('builds each (id, tier) once and gives both callers the same handle; tiers are separate handles', async () => {
+    const build = vi.fn<BuildModel>(async () => model());
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const [h1, h2, low] = await Promise.all([loader.handle('a', 'high'), loader.handle('a', 'high'), loader.handle('a', 'low')]);
+    expect(h1).toBe(h2);
+    expect(low).not.toBe(h1);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect([h1.id, h1.tier, low.tier]).toEqual(['a', 'high', 'low']);
+  });
+
+  it('starts its error list with the manifest problems so diagnostics show them', () => {
+    const bad = new ContentRegistry(parseManifest({ '/content/species/x.json': { id: 'x' } }, {}, validateEntry));
+    expect(bad.errors.length).toBeGreaterThan(0);
+    expect(new ContentLoader(bad, async () => model()).errors).toEqual(bad.errors);
+  });
+
+  it('rejects an unknown id with the spec message and records it once', async () => {
+    const loader = new ContentLoader(registry(), async () => model());
+    await expect(loader.handle('nope', 'high')).rejects.toThrow('Unknown content id "nope"');
+    await expect(loader.handle('nope', 'low')).rejects.toThrow();
+    expect(loader.errors).toEqual(['Unknown content id "nope"']);
+  });
+
+  it('retries a failing non-critical entry once, then records exactly one error and the slot draws nothing', async () => {
+    const build = vi.fn<BuildModel>(async () => Promise.reject(new Error('HTTP 404')));
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const slot = new ContentSlot(loader, 'a');
+    slot.request('high');
+    await flush();
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(slot.current).toBeNull();
+    expect(slot.failed).toBe(true);
+    expect(loader.errors).toEqual(['a High: HTTP 404']);
+  });
+
+  it('keeps the last good handle when a later tier fails', async () => {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const slot = new ContentSlot(loader, 'a');
+    slot.request('high');
+    await flush();
+    calls[0]?.resolve(model());
+    await flush();
+    const high = slot.current;
+    slot.request('low');
+    await flush();
+    calls[1]?.reject(new Error('x'));
+    await flush();
+    calls[2]?.reject(new Error('x'));
+    await flush();
+    expect(slot.current).toBe(high);
+    expect(slot.failed).toBe(false);
+    expect(loader.errors).toEqual(['a Low: x']);
+  });
+
+  it('preloads every critical entry, holds it, and rejects the start (no retry) when one fails', async () => {
+    const ok = new ContentLoader(registry(['fox', true], ['extra', false]), async () => model());
+    await ok.preload('medium');
+    expect(ok.preloaded).toEqual(['fox']);
+    const fox = await ok.handle('fox', 'medium');
+    ok.drop(fox);
+    expect(await ok.handle('fox', 'medium')).toBe(fox);
+
+    const build = vi.fn<BuildModel>(async () => Promise.reject(new Error('boom')));
+    const bad = new ContentLoader(registry(['fox', true]), build);
+    await expect(bad.preload('high')).rejects.toThrow('fox High: boom');
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('swaps tiers only once the new handle has loaded, so the slot is never empty', async () => {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const slot = new ContentSlot(loader, 'a');
+    slot.request('high');
+    await flush();
+    calls[0]?.resolve(model());
+    await flush();
+    const high = slot.current;
+    slot.request('low');
+    await flush();
+    expect(slot.current).toBe(high);
+    calls[1]?.resolve(model());
+    await flush();
+    expect(slot.current?.tier).toBe('low');
+  });
+
+  it('disposes a tier result that arrives after a newer request and never installs it', async () => {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const slot = new ContentSlot(loader, 'a');
+    slot.request('high');
+    slot.request('low');
+    await flush();
+    const high = model();
+    calls.find((c) => c.tier === 'low')?.resolve(model());
+    await flush();
+    calls.find((c) => c.tier === 'high')?.resolve(high);
+    await flush();
+    expect(slot.current?.tier).toBe('low');
+    expect(high.disposed).toBe(1);
+  });
+
+  it('never installs a result that arrives after a restart', async () => {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const slot = new ContentSlot(loader, 'a');
+    slot.request('high');
+    await flush();
+    slot.reset();
+    const m = model();
+    calls[0]?.resolve(m);
+    await flush();
+    expect(slot.current).toBeNull();
+    expect(m.disposed).toBe(1);
+  });
+
+  it('disposes a result that arrives after destroy, and destroy frees every loaded handle', async () => {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', false], ['b', false]), build);
+    const slot = new ContentSlot(loader, 'a');
+    slot.request('high');
+    const b = model();
+    const pb = loader.handle('b', 'high');
+    await flush();
+    calls[1]?.resolve(b);
+    await pb;
+    loader.destroy();
+    expect(b.disposed).toBe(1);
+    const late = model();
+    calls[0]?.resolve(late);
+    await flush();
+    expect(late.disposed).toBe(1);
+    expect(slot.current).toBeNull();
+    expect(loader.errors).toEqual([]);
+  });
+
+  it('builds the procedural fox through the same call: independent instances with contract bones, sockets and skeletons', async () => {
+    const ember = { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } };
+    const loader = createContentLoader(registry(['fox', true]), { fog: createFogUniforms(), ember });
+    const h = await loader.handle('fox', 'high');
+    expect([h.kind, h.stats.bones, h.stats.triangles > 0, loader.gltfLoaded]).toEqual(['procedural', 23, true, false]);
+    const a = h.instantiate();
+    const b = h.instantiate();
+    expect(a.root).not.toBe(b.root);
+    expect(a.skeleton).toBeDefined();
+    expect(a.skeleton).not.toBe(b.skeleton);
+    expect(a.skeleton?.bones.map((x) => x.name).slice(0, 15)).toEqual(['body', 'hind', 'head', 'ear_r', 'ear_l', 'fore_upper_r', 'fore_upper_l', 'hind_upper_r', 'hind_upper_l', 'fore_lower_r', 'fore_lower_l', 'hind_lower_r', 'hind_lower_l', 'tail_0', 'tail_1']);
+    expect([...a.sockets.keys()].sort()).toEqual(['socket_back', 'socket_head', 'socket_mouth']);
+    expect(a.sockets.get('socket_mouth')).not.toBe(b.sockets.get('socket_mouth'));
+    expect(a.sockets.get('socket_mouth')?.parent?.name).toBe('head');
+    // Instances share the handle's geometry and look; only the handle frees them.
+    const meshes = (i: typeof a): SkinnedMesh[] => i.root.children.filter((o): o is SkinnedMesh => o instanceof SkinnedMesh);
+    expect(meshes(a)[0]?.geometry).toBe(meshes(b)[0]?.geometry);
+    expect(meshes(a)[0]?.material).toBe(h.look.lit);
+    const geo = meshes(a)[0]?.geometry;
+    const freed = vi.fn();
+    geo?.addEventListener('dispose', freed);
+    loader.destroy();
+    expect(freed).toHaveBeenCalledTimes(1);
+  });
+});

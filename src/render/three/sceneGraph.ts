@@ -107,11 +107,11 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement): SceneViews {
   return { scene, rig, fog, time, scenery, lighting, treeBlobs, insetView, fire, smoke, actors, refuge, juice, overlay, post, sunShadow };
 }
 
-/** Releases every view in the M5 order (backdrop first, the contrast sensor's PBOs next, lights last); the GL context goes after. */
-export function disposeScene(v: SceneViews, sensor: { dispose(): void } | null): void {
+/** Releases every view in the M5 order (backdrop first, the actor stage's sensor PBOs and content next, lights last); the GL context goes after. */
+export function disposeScene(v: SceneViews, stage: { dispose(): void }): void {
   const s = v.scenery;
   s.backdrop.dispose();
-  sensor?.dispose(); // ── M4.5 A1 ──
+  stage.dispose(); // ── M4.5 A1: the sensor; M8: content handles ──
   s.ridges.dispose();
   s.forest.dispose();
   s.terrain.dispose();

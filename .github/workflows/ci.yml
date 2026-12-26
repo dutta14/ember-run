@@ -37,8 +37,15 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run knip
+      - run: npm run assets:check
       - run: npm run test:run
       - run: npm run build
+      # M8 criterion 17: fixtures are dev-only, so the production build carries no fixture file, URL or name.
+      - name: No fixtures in dist
+        run: |
+          if find dist -name '*.glb' | grep . || grep -rlE 'test-crate|test-quadruped|fixtures' dist/; then
+            echo "::error::fixture content reached dist/ (M8 criterion 17)"; exit 1
+          fi
 
   e2e:
     runs-on: ubuntu-latest
@@ -62,3 +69,76 @@ jobs:
         env:
           E2E_GREP: ${{ inputs.grep }}
         run: npm run e2e -- --shard=${{ matrix.shard }}/8 --workers=1 ${E2E_GREP:+--grep "$E2E_GREP"} --pass-with-no-tests
+
+  # Asset previews (M8 decision 1): only when a push or PR changes assets/** or content/**; otherwise the filter step
+  # finds nothing and every later step is skipped, so the job ends green in seconds. Read-only token, no PR comment,
+  # nothing committed: the shots are one workflow artifact for the reviewer.
+  # Asset PRs only (M8 decision 1): which entries changed, then one preview job per (entry, tier) in parallel. A tier
+  # costs about 5 minutes of drawn frames on software WebGL, so one sequential job outgrew its timeout (decision 40).
+  asset-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.changed.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Changed files map to entry ids through the manifests' source.tiers (any file layout), not a path regex; a
+      # changed .glb or entry that maps to no valid entry fails the job instead of ending green with no preview.
+      # changed-ids.ts imports no dependency, so it runs without npm ci; it prints only [a-z0-9_-] ids, and the
+      # output is a JSON array for the preview matrix.
+      - name: Changed content entries
+        id: changed
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          ids=""
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            ids=$(git diff --name-only -z --diff-filter=d "$BASE" HEAD -- assets content | node scripts/assets/changed-ids.ts)
+          fi
+          json=$(printf '%s' "$ids" | node -e 'process.stdout.write(JSON.stringify(require("fs").readFileSync(0, "utf8").split(",").filter(Boolean)))')
+          echo "ids=$json" >> "$GITHUB_OUTPUT"
+          echo "Changed entries: ${ids:-none}"
+
+  asset-preview:
+    needs: asset-plan
+    if: needs.asset-plan.outputs.ids != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.asset-plan.outputs.ids) }}
+        tier: [high, medium, low]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Shots
+        env:
+          IDS: ${{ matrix.id }}
+          TIERS: ${{ matrix.tier }}
+          OUT: ${{ runner.temp }}/asset-preview
+        run: |
+          npx vite --config e2e/vite.e2e.config.ts --port 4398 --strictPort --host 127.0.0.1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4398/ >/dev/null && break; sleep 1; done
+          node scripts/asset-shots.mjs "$OUT" http://127.0.0.1:4398/
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: asset-preview-${{ matrix.id }}-${{ matrix.tier }}
+          path: ${{ runner.temp }}/asset-preview
+          if-no-files-found: warn
+          retention-days: 14

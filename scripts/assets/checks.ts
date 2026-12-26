@@ -1,0 +1,221 @@
+import { ImageUtils, WebIO, type Document, type Node } from '@gltf-transform/core';
+import { validateBytes } from 'gltf-validator';
+import { Matrix4, Vector3 } from 'three';
+import { BIRD_BONES, BUDGETS, PART_NAME, QUADRUPED_BONES, QUADRUPED_MIN_TAIL, REST_EPS, SPACE, type Tier } from '../../src/content/contract.ts';
+import type { ContentEntry } from '../../src/content/schema.ts';
+
+/** One authored tier file to check: its repo-relative path, bytes, entry and tier. */
+export interface GlbInput {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+  readonly entry: ContentEntry;
+  readonly tier: Tier;
+}
+
+const CAP: Record<Tier, string> = { high: 'High', medium: 'Medium', low: 'Low' };
+const num = (n: number): string => n.toLocaleString('en-US');
+const m2 = (n: number): string => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+
+/** The GLB's JSON chunk, or null when the header or chunk is unreadable (gltf-validator then reports why). */
+function glbJson(bytes: Uint8Array): Record<string, unknown> | null {
+  if (bytes.byteLength < 20) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(16, true) !== 0x4e4f534a) return null;
+  const len = dv.getUint32(12, true);
+  if (20 + len > bytes.byteLength) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + len))) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+/** Every problem with one tier file: embedding, spec validity (gltf-validator), then the contract. */
+export async function checkGlb(g: GlbInput): Promise<string[]> {
+  const out: string[] = [];
+  const say = (m: string): number => out.push(`${g.path}: ${m}`);
+  const json = glbJson(g.bytes);
+  for (const kind of ['buffer', 'image'] as const) {
+    const list = json?.[`${kind}s`];
+    if (!Array.isArray(list)) continue;
+    list.forEach((b: { uri?: unknown }, i) => {
+      if (typeof b.uri === 'string' && !b.uri.startsWith('data:')) say(`${kind} ${i} has an external uri; every buffer and image must be embedded`);
+    });
+  }
+  if (out.length > 0) return out;
+  // gltf-validator rejects (rather than reports) an empty or headerless file, and accepts glTF JSON bytes that the
+  // GLB reader then throws on: both must be a problem line, never a crash (criterion 26).
+  if (g.bytes.byteLength < 12) {
+    say('not valid glTF: 1 errors, first: GLB_UNEXPECTED_END_OF_HEADER Unexpected end of header. at byte 0');
+    return out;
+  }
+  const magic = new DataView(g.bytes.buffer, g.bytes.byteOffset, 4).getUint32(0, true);
+  if (magic !== 0x46546c67) {
+    say(`not valid glTF: 1 errors, first: GLB_INVALID_MAGIC Invalid GLB magic value (0x${magic.toString(16).padStart(8, '0')}). at byte 0`);
+    return out;
+  }
+  const report = await validateBytes(g.bytes, { maxIssues: 50 });
+  if (report.issues.numErrors > 0) {
+    const first = report.issues.messages.find((m) => m.severity === 0);
+    const at = first?.pointer ?? (first?.offset !== undefined ? `byte ${first.offset}` : '');
+    say(`not valid glTF: ${num(report.issues.numErrors)} errors, first: ${first?.code ?? '?'} ${first?.message ?? ''}${at ? ` at ${at}` : ''}`);
+    return out;
+  }
+  const used = json?.extensionsUsed;
+  if (Array.isArray(used)) for (const x of used) say(`uses glTF extension "${String(x)}"; contract v1 allows none`);
+  const doc = await new WebIO().readBinary(g.bytes);
+  checkSpace(doc, g, say);
+  checkBudget(doc, g, say);
+  if (g.entry.motion === 'skinned') checkSkeleton(doc, g.entry.skeleton === 'bird' ? 'bird' : 'quadruped', say);
+  if (g.entry.motion === 'parts') checkParts(doc, say);
+  if (g.entry.motion === 'clips') {
+    const clips = new Set(doc.getRoot().listAnimations().map((a) => a.getName()));
+    for (const c of g.entry.clips ?? []) if (!clips.has(c)) say(`missing clip "${c}"`);
+  }
+  checkSockets(doc, g.entry, say);
+  return out;
+}
+
+type Say = (m: string) => number;
+const nodes = (doc: Document): Node[] => doc.getRoot().listNodes();
+const byName = (doc: Document, name: string): Node | undefined => nodes(doc).find((n) => n.getName() === name);
+
+/** Bounding box of every drawn vertex in glTF scene space (skinned positions are already in bind pose). */
+function bounds(doc: Document): { min: Vector3; max: Vector3 } {
+  const min = new Vector3(Infinity, Infinity, Infinity);
+  const max = new Vector3(-Infinity, -Infinity, -Infinity);
+  const v = new Vector3();
+  const m = new Matrix4();
+  for (const n of nodes(doc)) {
+    const mesh = n.getMesh();
+    if (!mesh) continue;
+    if (n.getSkin()) m.identity();
+    else m.fromArray(n.getWorldMatrix());
+    for (const p of mesh.listPrimitives()) {
+      const pos = p.getAttribute('POSITION');
+      for (let i = 0; pos && i < pos.getCount(); i++) {
+        const [x = 0, y = 0, z = 0] = pos.getElement(i, []);
+        v.set(x, y, z).applyMatrix4(m);
+        min.min(v);
+        max.max(v);
+      }
+    }
+  }
+  return { min, max };
+}
+
+function checkSpace(doc: Document, g: GlbInput, say: Say): void {
+  const { min, max } = bounds(doc);
+  if (!Number.isFinite(min.y)) return void say('has no mesh');
+  const h = max.y - min.y;
+  const want = g.entry.heightM ?? h;
+  const lo = want * (1 - SPACE.heightFrac);
+  const hi = want * (1 + SPACE.heightFrac);
+  if (h < lo || h > hi) say(`${m2(h)} m tall, entry says heightM ${want} (allowed ${m2(lo)}–${m2(hi)} m)`);
+  if (Math.abs(min.y) > SPACE.footY) say(`origin not at the feet: bounding-box bottom at y = ${m2(min.y)} m (allowed 0 ± ${m2(SPACE.footY)} m)`);
+  const cx = (min.x + max.x) / 2;
+  const cz = (min.z + max.z) / 2;
+  const tol = SPACE.centreFrac * Math.max(max.x - min.x, max.z - min.z);
+  if (Math.abs(cx) > tol || Math.abs(cz) > tol) say(`origin not centred: bounding-box centre at x = ${m2(cx)} m, z = ${m2(cz)} m (allowed ± ${m2(tol)} m)`);
+}
+
+function triangles(doc: Document): number {
+  let t = 0;
+  for (const n of nodes(doc)) {
+    for (const p of n.getMesh()?.listPrimitives() ?? []) {
+      const count = p.getIndices()?.getCount() ?? p.getAttribute('POSITION')?.getCount() ?? 0;
+      const mode = p.getMode();
+      t += mode === 4 ? Math.floor(count / 3) : mode === 5 || mode === 6 ? Math.max(0, count - 2) : 0;
+    }
+  }
+  return t;
+}
+
+function checkBudget(doc: Document, g: GlbInput, say: Say): void {
+  const size = g.entry.sizeClass;
+  if (!size) return;
+  const b = BUDGETS[size][g.tier];
+  const over = (what: string, budget: string): number => say(`${what}, budget for "${size}" at ${CAP[g.tier]} is ${budget}`);
+  const tris = triangles(doc);
+  if (tris > b.triangles) over(`${num(tris)} triangles`, num(b.triangles));
+  const bones = new Set(doc.getRoot().listSkins().flatMap((s) => s.listJoints())).size;
+  if (bones > b.bones) over(`${num(bones)} bones`, num(b.bones));
+  doc.getRoot().listTextures().forEach((t, i) => {
+    const img = t.getImage();
+    const [w, h] = (img && ImageUtils.getSize(img, t.getMimeType())) ?? [0, 0];
+    const pow2 = (n: number): boolean => n > 0 && (n & (n - 1)) === 0;
+    if (!pow2(w) || !pow2(h)) say(`texture ${i} is ${w}×${h}; sizes must be powers of two`);
+    if (w > b.texture || h > b.texture) over(`texture ${w}×${h}`, `${b.texture}×${b.texture}`);
+  });
+  if (g.bytes.byteLength > b.bytes) over(`${num(g.bytes.byteLength)} bytes`, num(b.bytes));
+}
+
+const deg = (q: readonly number[]): string => ((2 * Math.acos(Math.min(1, Math.abs(q[3] ?? 1))) * 180) / Math.PI).toFixed(1);
+
+/** Names, parent table, sides, facing, identity rest and inverse bind matrices (contract §5, §6). */
+function checkSkeleton(doc: Document, kind: 'quadruped' | 'bird', say: Say): void {
+  const joints = doc.getRoot().listSkins().flatMap((s) => s.listJoints());
+  const joint = new Map(joints.map((j) => [j.getName(), j]));
+  const table: (readonly [string, string | null])[] = [...(kind === 'quadruped' ? QUADRUPED_BONES : BIRD_BONES)];
+  if (kind === 'quadruped') {
+    for (let k = 1; k < QUADRUPED_MIN_TAIL || joint.has(`tail_${k}`); k++) table.push([`tail_${k}`, `tail_${k - 1}`]);
+  }
+  for (const [name, parent] of table) {
+    const j = joint.get(name);
+    if (!j) {
+      say(`${kind} skeleton is missing bone "${name}"`);
+      continue;
+    }
+    const got = j.getParentNode()?.getName() ?? null;
+    if (parent !== null && got !== parent) say(`bone "${name}" has parent "${got ?? '(none)'}", expected "${parent}"`);
+  }
+  for (const j of joints) {
+    const q = j.getRotation();
+    if (Math.max(Math.abs(q[0]), Math.abs(q[1]), Math.abs(q[2]), 1 - Math.abs(q[3])) > REST_EPS) {
+      say(`bone "${j.getName()}" rest rotation is ${deg(q)}° from identity; contract v1 does not retarget`);
+    }
+  }
+  const tail = kind === 'quadruped' ? 'tail_0' : 'tail';
+  const head = joint.get('head')?.getWorldTranslation();
+  const back = joint.get(tail)?.getWorldTranslation();
+  if (head && back && head[2] <= back[2]) say(`faces −Z: head is behind ${tail} along +Z (models face +Z)`);
+  const left = table.map(([n]) => n).find((n) => n.endsWith('_l') && (joint.get(n)?.getWorldTranslation()[0] ?? 1) <= 0);
+  if (left) say(`bone "${left}" is at x = ${m2(joint.get(left)?.getWorldTranslation()[0] ?? 0)} m; _l bones are on the animal's left (+X)`);
+  const w = new Matrix4();
+  const ibm = new Matrix4();
+  for (const skin of doc.getRoot().listSkins()) {
+    // glTF: a skin without `inverseBindMatrices` binds every joint with the identity, so it is checked as identity.
+    const acc = skin.getInverseBindMatrices();
+    const what = acc ? 'inverse bind matrix' : 'inverse bind matrix (identity: the skin has none)';
+    skin.listJoints().forEach((j, i) => {
+      if (acc) ibm.fromArray(acc.getElement(i, []));
+      else ibm.identity();
+      ibm.multiply(w.fromArray(j.getWorldMatrix()));
+      if (ibm.elements.some((e, k) => Math.abs(e - (k % 5 === 0 ? 1 : 0)) > 1e-3)) say(`bone "${j.getName()}" ${what} does not match its rest pose`);
+    });
+  }
+}
+
+/** `parts` naming (decision 2): a `body`, limbs by name, each `_lower` under its upper. */
+function checkParts(doc: Document, say: Say): void {
+  const parts = nodes(doc).filter((n) => n.getMesh());
+  if (!parts.some((n) => n.getName() === 'body')) say('parts model has no node "body"');
+  for (const n of parts) {
+    const name = n.getName();
+    if (!PART_NAME.test(name)) say(`node "${name}" is not a part name (body, limb_<group>_<i>, limb_<group>_<i>_lower)`);
+    else if (name.endsWith('_lower')) {
+      const want = name.slice(0, -'_lower'.length);
+      const got = n.getParentNode()?.getName() ?? '(none)';
+      if (got !== want) say(`part "${name}" has parent "${got}", expected "${want}"`);
+    }
+  }
+}
+
+function checkSockets(doc: Document, entry: ContentEntry, say: Say): void {
+  const bones = new Set(doc.getRoot().listSkins().flatMap((s) => s.listJoints()));
+  for (const s of entry.sockets ?? []) {
+    const n = byName(doc, s);
+    if (!n) say(`missing socket "${s}"`);
+    else if (entry.motion === 'skinned' && !bones.has(n.getParentNode() as Node)) say(`socket "${s}" must be a child of the bone it rides on`);
+  }
+}

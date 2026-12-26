@@ -3,9 +3,20 @@ import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import solid from 'vite-plugin-solid';
 
+/**
+ * Production builds never emit a fixture: Vite emits a glob's `?url` files before the dead `import.meta.env.DEV`
+ * branch around them is removed, so every `content/fixtures` or `assets/fixtures` import becomes an empty module here.
+ */
+const noFixtures = {
+  name: 'ember-run:no-fixtures',
+  apply: 'build' as const,
+  enforce: 'pre' as const,
+  load: (id: string) => (/\/(content|assets)\/fixtures\//.test(id) ? (id.includes('?url') ? 'export default ""' : 'null') : undefined),
+};
+
 export default defineConfig({
   base: './',
-  plugins: [solid()],
+  plugins: [noFixtures, solid()],
   test: {
     environment: 'jsdom',
     globals: true,

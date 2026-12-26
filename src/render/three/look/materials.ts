@@ -112,10 +112,10 @@ const LIT_BODY = /* glsl */ `
 }
 `;
 
-type Ember = Pick<ActorUniforms, 'uEmber' | 'uEmberCol'>;
+export type Ember = Pick<ActorUniforms, 'uEmber' | 'uEmberCol'>;
 
-function litMaterial(fog: FogUniforms, u: LookUniforms, ember: Ember, key: string): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
+/** Give `m` the actor lit patch (fog, rims, lift, soak, ember, leg rim) on `u`; also used for adapted authored materials. */
+export function patchLit(m: MeshLambertMaterial, fog: FogUniforms, u: LookUniforms, ember: Ember, key: string): MeshLambertMaterial {
   const backlitCol = { value: lin(ACTOR_ART.LOOK.backlit.col) };
   const soakCol = { value: lin(ACTOR_ART.LOOK.soak.cool) };
   m.onBeforeCompile = (shader) => {
@@ -132,6 +132,10 @@ function litMaterial(fog: FogUniforms, u: LookUniforms, ember: Ember, key: strin
   };
   m.customProgramCacheKey = () => `er-actor2-${key}`;
   return m;
+}
+
+function litMaterial(fog: FogUniforms, u: LookUniforms, ember: Ember, key: string): MeshLambertMaterial {
+  return patchLit(new MeshLambertMaterial({ flatShading: true, vertexColors: true }), fog, u, ember, key);
 }
 
 // R1: offset the projected hull by `uContourPx` CSS px along the clip-space smoothed normal (DPR built in).
@@ -168,8 +172,8 @@ const CONTOUR_FRAG = /* glsl */ `
 }
 `;
 
-function contourMaterial(u: LookUniforms, key: string): MeshBasicMaterial {
-  const m = new MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: BackSide, fog: false });
+/** Give `m` (a back-face basic material) the screen-px contour patch on `u`; also used for adapted authored materials. */
+export function patchContour(m: MeshBasicMaterial, u: LookUniforms, key: string): MeshBasicMaterial {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uContourPx = u.uContourPx;
     shader.uniforms.uContourA = u.uContourA;
@@ -180,6 +184,10 @@ function contourMaterial(u: LookUniforms, key: string): MeshBasicMaterial {
   };
   m.customProgramCacheKey = () => `er-contour-${key}`;
   return m;
+}
+
+function contourMaterial(u: LookUniforms, key: string): MeshBasicMaterial {
+  return patchContour(new MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: BackSide, fog: false }), u, key);
 }
 
 /** The default for a builder that declares no `look` (a small, tan animal). */

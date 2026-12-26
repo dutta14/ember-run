@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { reduceTimings, RenderTimer } from './renderTiming';
 
 describe('reduceTimings', () => {
-  it('drops min(10, n >> 3) warm-up samples by default, then reports mean, p95 at floor(n × 0.95) and max', () => {
+  it('drops min(10, n >> 3) warm-up samples by default, then reports mean, p50 at floor(n × 0.5), p95 at floor(n × 0.95) and max', () => {
     const samples = [100, 100, 100, 100, 100, 100, 100, 100, ...Array.from({ length: 56 }, (_, i) => i + 1)];
     const r = reduceTimings(samples);
     expect(r.frames).toBe(56);
     expect(r.meanMs).toBeCloseTo(28.5);
+    expect(r.p50Ms).toBe(29);
     expect(r.p95Ms).toBe(54);
     expect(r.maxMs).toBe(56);
   });
@@ -16,12 +17,12 @@ describe('reduceTimings', () => {
   });
 
   it('honours an explicit warm-up count', () => {
-    expect(reduceTimings([50, 1, 2, 3], 1)).toEqual({ frames: 3, meanMs: 2, p95Ms: 3, maxMs: 3 });
+    expect(reduceTimings([50, 1, 2, 3], 1)).toEqual({ frames: 3, meanMs: 2, p50Ms: 2, p95Ms: 3, maxMs: 3 });
   });
 
   it('returns zeros, never NaN, when no samples are left', () => {
-    expect(reduceTimings([])).toEqual({ frames: 0, meanMs: 0, p95Ms: 0, maxMs: 0 });
-    expect(reduceTimings([4, 5], 5)).toEqual({ frames: 0, meanMs: 0, p95Ms: 0, maxMs: 0 });
+    expect(reduceTimings([])).toEqual({ frames: 0, meanMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0 });
+    expect(reduceTimings([4, 5], 5)).toEqual({ frames: 0, meanMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0 });
   });
 });
 
@@ -36,7 +37,7 @@ describe('RenderTimer', () => {
     t.sample(4, 'paused');
     t.finish();
     t.sample(100, 'play');
-    expect(await p).toEqual({ frames: 2, meanMs: 3, p95Ms: 4, maxMs: 4 });
+    expect(await p).toEqual({ frames: 2, meanMs: 3, p50Ms: 4, p95Ms: 4, maxMs: 4 });
     expect(t.mode).toBe('paused');
     expect(t.active).toBe(false);
   });

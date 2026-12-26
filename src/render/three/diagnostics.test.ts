@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, Mat
 import { describe, expect, it } from 'vitest';
 import type { Species } from '../../sim/model';
 import { SPECIES_ORDER } from '../../sim/species';
-import type { ThreeDiagnostics } from '../diagnostics';
+import type { ContentFacts, ThreeDiagnostics } from '../diagnostics';
 import { parseTreeMesh, readThreeDiagnostics, triangleCount, type ThreeDiagSource } from './diagnostics';
 
 const u = <T>(value: T): { value: T } => ({ value });
@@ -92,6 +92,7 @@ function makeSource() {
     backdrop: { fgMinInnerNdc: () => 0, fgFloating: () => 0 },
     foxBox: () => [0, 0, 0] as [number, number, number],
     rabbitBoxes: () => [],
+    content: (): ContentFacts | undefined => undefined,
   };
   return src satisfies ThreeDiagSource as typeof src & ThreeDiagSource;
 }
@@ -256,6 +257,14 @@ describe('readThreeDiagnostics', () => {
     const s = makeSource();
     expect(read(s).detail).toBeUndefined();
     expect(read(s, true).detail).toEqual({ shrubX: [3, 7], propZ: [-4], groundSurface: { grass: 2, ash: 2, burning: 1 } });
+  });
+
+  it('adds the content block only when the source has one (?asset=)', () => {
+    const src = makeSource();
+    expect('content' in read(src)).toBe(false);
+    const facts: ContentFacts = { preloaded: ['fox'], gltfLoaded: false, errors: [], placed: null };
+    src.content = () => facts;
+    expect(read(src).content).toEqual(facts);
   });
 
   it('is plain JSON data, with and without detail, and stable across two calls', () => {

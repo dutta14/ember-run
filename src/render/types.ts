@@ -103,4 +103,15 @@ export interface RendererOptions {
   callbacks: RendererCallbacks;
   /** `?debug=1`: also load the 3D diagnostics producer (debug-only code players never fetch). */
   debug?: boolean;
+  /** `?debug=1&asset=<id>`: place this content entry ahead of the fox and report it in the diagnostics (3D only). */
+  asset?: DebugAsset;
+}
+
+/** `?asset=<id>[&count=n][&turn=deg]` (pm-spec 22, 22a; decision 29). */
+export interface DebugAsset {
+  id: string;
+  /** Instances to place; undefined without `?count=` (two, in the fox's lane). */
+  count?: number;
+  /** Instance `i` is yawed `i × turn` degrees (a turntable in one frame for `asset-shots.mjs`); undefined = none. */
+  turn?: number;
 }

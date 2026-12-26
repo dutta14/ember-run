@@ -1,3 +1,4 @@
+import type { ContentFacts } from '../render/diagnostics';
 import type { Renderer as PixiRenderer } from '../render/pixi/Renderer';
 import type { EmberDebugHook } from './debugHook';
 
@@ -7,7 +8,7 @@ import type { EmberDebugHook } from './debugHook';
  */
 const SOURCES = {
   ...import.meta.glob<string>('../../e2e/*.ts', { query: '?raw', import: 'default', eager: true }),
-  ...import.meta.glob<string>('../../scripts/{m496-shots,m495-shots,m45-actor-shots,m495-perf}.mjs', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob<string>('../../scripts/{m496-shots,m495-shots,m45-actor-shots,m495-perf,asset-shots}.mjs', { query: '?raw', import: 'default', eager: true }),
 };
 
 const BANNED: readonly [RegExp, string][] = [
@@ -31,15 +32,17 @@ export function violations(files: Record<string, string>): string[] {
 type NoUnknown<T> = { [K in keyof T]: unknown extends T[K] ? K : never }[keyof T];
 type Assert<T extends true> = T;
 export type HookFullyTyped = Assert<[NoUnknown<EmberDebugHook>] extends [never] ? true : false>;
+// M8: the `content` block (and its `placed` record) is plain typed data too.
+export type ContentFullyTyped = Assert<[NoUnknown<ContentFacts> | NoUnknown<NonNullable<ContentFacts['placed']>>] extends [never] ? true : false>;
 export type HookHasNoRenderer = Assert<'renderer' extends keyof EmberDebugHook ? false : true>;
 // The 2D renderer has no camera to snap, no GPU fence and no 3D projection (they're optional on GameRenderer).
 export type PixiHasNo3dDebug = Assert<Extract<'snapCamera' | 'syncGpu' | 'projectToScreen', keyof PixiRenderer> extends never ? true : false>;
 
 describe('debug hook guard (M5)', () => {
-  it('scans every E2E spec and the 4 migrated dev scripts', () => {
+  it('scans every E2E spec and the 5 migrated dev scripts', () => {
     const files = Object.keys(SOURCES);
     expect(files.filter((f) => f.includes('/e2e/')).length).toBeGreaterThanOrEqual(8);
-    expect(files.filter((f) => f.includes('/scripts/'))).toHaveLength(4);
+    expect(files.filter((f) => f.includes('/scripts/'))).toHaveLength(5);
   });
 
   it('no spec or migrated script reads renderer internals, imports three or casts the hook', () => {

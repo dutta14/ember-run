@@ -2,17 +2,19 @@ import { type Camera, NeutralToneMapping, type Object3D, PCFShadowMap, type Scen
 
 type Diagnostics = typeof import('./diagnostics');
 
-/** What `bootThree` needs from the renderer it builds: the scene and camera to precompile, the debug slot, teardown. */
+/** What `bootThree` needs from the renderer it builds: the scene and camera to precompile, the critical-content preload, the debug slot, teardown. */
 interface Bootable {
   readonly scene: Scene;
   readonly camera: Camera;
+  readonly stage: { readonly ready: Promise<void> };
   diag: Diagnostics | null;
   destroy(): void;
 }
 
 /**
- * WebGL setup, canvas attach, the abortable up-front compile and the debug-only diagnostics chunk.
- * `signal` aborts a slow start (load timeout): the partial renderer is torn down and the promise rejects.
+ * WebGL setup, canvas attach, the abortable up-front compile (alongside the M8 critical-content preload) and the
+ * debug-only diagnostics chunk. `signal` aborts a slow start (load timeout), and a failed critical entry fails the start
+ * (`createRenderer` falls back to 2D): either way the partial renderer is torn down and the promise rejects.
  */
 export async function bootThree<R extends Bootable>(host: HTMLElement, debug: boolean | undefined, signal: AbortSignal | undefined, make: (gl: WebGLRenderer) => R): Promise<R> {
   signal?.throwIfAborted();
@@ -55,7 +57,7 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
       }
     });
     try {
-      await Promise.race([gl.compileAsync(r.scene, r.camera), aborted]);
+      await Promise.race([Promise.all([gl.compileAsync(r.scene, r.camera), r.stage.ready]), aborted]);
     } finally {
       for (const o of hidden) o.visible = false;
     }
