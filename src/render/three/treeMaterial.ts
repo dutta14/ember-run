@@ -5,7 +5,7 @@ import { TREE_ART } from '../../config/art/trees';
 import { LUMA_GLSL } from './colorMath';
 import { applyDepthFog, COVERAGE_GLSL, NOISE_GLSL, type FogUniforms } from './materials';
 import { CARD_GLSL } from './treeCards';
-import type { Species } from './treeKit';
+import type { Species } from './treeSpecies';
 
 /**
  * Tree shading (M3.5 design spec §B.3–§B.7): one MeshLambert per species, patched for

@@ -10,7 +10,7 @@ import type { Terrain } from '../../sim/terrain';
 import type { Forest } from './forest';
 import { smooth01 } from './colorMath';
 import type { Frame } from './frame';
-import { GAP_WHORL, pickSpecies, treeHash, type Species } from './treeKit';
+import { GAP_WHORL, pickSpecies, treeHash, type Species } from './treeSpecies';
 
 const IGNITE_S = 1.2;
 const COLLAPSE_S = 0.9;

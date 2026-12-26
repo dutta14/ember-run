@@ -27,7 +27,7 @@ const BUILDERS = [
   'render/three/refugeKinds/rockOutcrop.ts',
   'render/three/propGeometry.ts',
   'render/three/terrain/understoreyGeometry.ts',
-  'render/three/fgTrunk.ts',
+  'render/three/fgTrunkGeometry.ts',
 ];
 
 const SOUNDS_HOME = 'audio/soundBank.ts';
@@ -40,10 +40,7 @@ const SOUNDS_RESOLVER = 'audio/sounds.ts';
 const ALLOWED = [
   // WP-3: trees, props, rock and scenery read `pine`/`fir`/`aspen`, `boulder`/`log`/`stump`, `refuge-rock`, `shrub`/`tuft`/`trunk` kits.
   'render/three/forest.ts → render/three/treeKit.ts',
-  'render/three/trees.ts → render/three/treeKit.ts',
-  'render/three/backdropRows.ts → render/three/treeKit.ts',
-  'render/three/backdrop.ts → render/three/treeKit.ts',
-  'render/three/backdrop.ts → render/three/fgTrunk.ts',
+  'render/three/backdrop.ts → render/three/fgTrunkGeometry.ts',
   'render/three/props.ts → render/three/propGeometry.ts',
   'render/three/refugeKinds/rock.ts → render/three/refugeKinds/rockOutcrop.ts',
   'render/three/terrain/understorey.ts → render/three/terrain/understoreyGeometry.ts',

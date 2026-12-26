@@ -2,7 +2,8 @@ import type { BufferAttribute, Material, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Forest } from './forest';
 import { createFogUniforms } from './materials';
-import { buildTree, SPECIES } from './treeKit';
+import { buildTree } from './treeKit';
+import { SPECIES } from './treeSpecies';
 
 const LODS = [0, 1, 2] as const;
 

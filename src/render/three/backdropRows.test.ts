@@ -4,7 +4,7 @@ import { TREE_ART } from '../../config/art/trees';
 import { FRAMING, RENDER3D } from '../../config/view';
 import { basePpmFor, dollyDistance, visibleWidth2d, visibleWidthAt } from '../shared/view3d';
 import { clearingAt, createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
-import { pickSpecies } from './treeKit';
+import { pickSpecies } from './treeSpecies';
 
 const rows: RowParams[] = [
   { spacing: 2.6, hMin: 7, hMax: 12, ...TREE_ART.BACKDROP[0] },

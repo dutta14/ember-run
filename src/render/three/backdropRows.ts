@@ -1,5 +1,5 @@
 import { h01 } from './frame';
-import { pickSpecies, treeHash, type Species } from './treeKit';
+import { pickSpecies, treeHash, type Species } from './treeSpecies';
 
 /**
  * M4.94 W16 (design spec §6): clumped backdrop rows. A 2-octave clump field on world x sets dense stands

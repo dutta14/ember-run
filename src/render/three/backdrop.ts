@@ -4,12 +4,13 @@ import { TREE_ART } from '../../config/art/trees';
 import { LAYER } from '../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import type { Forest } from './forest';
-import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkGeometry, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { fgTrunkGeometry } from './fgTrunkGeometry';
 import { createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
-import { GAP_WHORL, treeHash } from './treeKit';
+import { GAP_WHORL, treeHash } from './treeSpecies';
 import { crackColor, easeInOutSine } from './trees';
 
 interface PineRow extends RowParams {

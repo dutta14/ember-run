@@ -5,7 +5,7 @@ import type { ActorFamily, ActorLayers, ActorProbeResult, DiagnosticsOptions, Fo
 import type { QualityTier, RenderMode } from '../types';
 import type { ActorLook } from './look/types';
 import type { probeActors } from './look/probe';
-import type { Species as KitSpecies } from './treeKit';
+import type { Species as KitSpecies } from './treeSpecies';
 
 /**
  * M5 typed test diagnostics, 3D producer (architecture §3): a pure mapper from the renderer's parts to the plain

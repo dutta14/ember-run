@@ -5,7 +5,8 @@ import { RENDER3D } from '../../config/view';
 import type { QualityTier } from '../types';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
-import { buildTree, SPECIES, type Lod, type Species } from './treeKit';
+import { buildTree } from './treeKit';
+import { SPECIES, type Lod, type Species } from './treeSpecies';
 import { createTreeShared, treeDepthMaterial, treeMaterial, type TreeShared } from './treeMaterial';
 
 /** Instance caps per LOD (gameplay row + B1 / B2 / B3; Low puts the gameplay row on LOD1). */

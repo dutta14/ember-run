@@ -2,7 +2,8 @@ import { ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer 
 import { describe, expect, it } from 'vitest';
 import { TREE_ART } from '../../config/art/trees';
 import { createFogUniforms } from './materials';
-import { ASPEN_SURVIVOR, buildTree, buildTreeUncached, GAP_WHORL, pickSpecies, SPECIES, TRI_BUDGET, type Lod, type TreeGeometryData } from './treeKit';
+import { ASPEN_SURVIVOR, buildTree, buildTreeUncached, TRI_BUDGET, type Lod, type TreeGeometryData } from './treeKit';
+import { GAP_WHORL, pickSpecies, SPECIES } from './treeSpecies';
 import { createTreeShared, treeDepthMaterial, treeMaterial } from './treeMaterial';
 
 const LODS: Lod[] = [0, 1, 2];

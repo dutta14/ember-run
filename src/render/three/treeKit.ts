@@ -2,16 +2,15 @@ import { h01 } from './frame';
 import { aspen, ASPEN_SURVIVOR } from './flora/aspen';
 import { Builder, type Lod, type Rng, type TreeGeometryData } from './flora/builder';
 import { fir, pine } from './flora/conifer';
+import type { Species } from './treeSpecies';
 
 /**
  * Procedural tree kit (M3.5 design spec §B.2; M4.95 needle sprays and leaf cards): unit-height,
  * non-indexed trees for three species at three LODs. Pure (no three.js objects) so the triangle
  * budgets and determinism are unit-testable. Charred branch stubs are built into the same geometry
  * and scaled by `branchK` in the shader, so live and charred trees share one instanced draw.
- * The species builders live in `./flora/`; this module is the public face.
+ * The species builders live in `./flora/`; this module is their public face (species picks: `treeSpecies.ts`).
  */
-export const SPECIES = ['pine', 'fir', 'aspen'] as const;
-export type Species = (typeof SPECIES)[number];
 export type { Lod, TreeGeometryData };
 export { ASPEN_SURVIVOR };
 
@@ -21,9 +20,6 @@ export const TRI_BUDGET: Record<Species, readonly [number, number, number]> = {
   fir: [1800, 600, 160],
   aspen: [2000, 600, 160],
 };
-
-/** Crown band (id = floor(y·7)) that "gap" pines (1 in 3) hide, so sky shows through (§B.2). */
-export const GAP_WHORL = 4;
 
 const SEED: Record<Species, number> = { pine: 11, fir: 23, aspen: 37 };
 
@@ -48,19 +44,4 @@ export function buildTree(species: Species, lod: Lod): TreeGeometryData {
   const d = buildTreeUncached(species, lod);
   CACHE.set(key, d);
   return d;
-}
-
-/** Per-tree hash `j(id, k)` (§B.1): species, value jitter, sway phase, gap. Render-only. */
-export function treeHash(id: number, k: number): number {
-  return h01(id * 31 + k, 4099);
-}
-
-/** Species for a tree from its id and its row's [pine, fir, aspen] shares. */
-export function pickSpecies(id: number, shares: readonly [number, number, number] | readonly number[]): Species {
-  const j = treeHash(id, 0);
-  const p = shares[0] ?? 1;
-  const f = shares[1] ?? 0;
-  if (j < p) return 'pine';
-  if (j < p + f) return 'fir';
-  return (shares[2] ?? 0) > 0 ? 'aspen' : 'fir';
 }
