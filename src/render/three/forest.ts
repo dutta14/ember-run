@@ -6,6 +6,7 @@ import type { QualityTier } from '../types';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { type HandleOf, kitGeometry } from './content/kit';
+import { onScreen } from './content/onScreen';
 import { SPECIES, type Lod, type Species } from './treeSpecies';
 import { createTreeShared, treeDepthMaterial, treeMaterial, type TreeShared } from './treeMaterial';
 
@@ -145,10 +146,21 @@ export class Forest {
     }
   }
 
-  /** Trees of `sp` drawn this frame over its three LODs (debug `content.drawn`). */
+  /** Trees of `sp` the renderer drew this frame over its three LODs (debug `content.drawn`). */
   drawnOf(sp: Species): number {
-    const i = SPECIES.indexOf(sp) * 3;
-    return this.slots.slice(i, i + 3).reduce((n, s) => n + (s.mesh.visible ? s.mesh.count : 0), 0);
+    let n = 0;
+    for (let i = SPECIES.indexOf(sp) * 3, e = i + 3; i < e; i++) {
+      const s = this.slots[i];
+      if (s && onScreen(s.mesh)) n += s.mesh.count;
+    }
+    return n;
+  }
+
+  /** Trees of `sp` pushed this frame over its three LODs (none when the view holds no tree of it). */
+  pushedOf(sp: Species): number {
+    let n = 0;
+    for (let i = SPECIES.indexOf(sp) * 3, e = i + 3; i < e; i++) n += this.slots[i]?.n ?? 0;
+    return n;
   }
 
   begin(): void {

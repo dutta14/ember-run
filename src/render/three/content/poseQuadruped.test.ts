@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { Color, Group, Matrix4, Quaternion, Vector3, Vector4 } from 'three';
+import { Color, Group, Matrix4, Quaternion, Scene, Vector3, Vector4 } from 'three';
 import { buildModel } from '../../../../scripts/assets/models';
 import type { ContentEntry } from '../../../content/schema';
 import { SkinnedFollowers } from '../actors/followerDraw';
@@ -237,6 +237,16 @@ describe('SkinnedFollowers: a follower species drawn from a skinned model', () =
     const after = draw.copies()[1];
     expect(after?.twinX).toBe(before.twinX);
     expect(Math.abs((after?.x ?? 0) - (after?.twinX ?? 0))).toBeCloseTo(0.3, 6);
+  });
+
+  it('shows only the pushed copies the renderer reaches: none off the scene, one fewer for a hidden copy', async () => {
+    const { draw, parent } = await drawnPair();
+    expect([draw.count, draw.shown]).toEqual([2, 0]);
+    new Scene().add(parent);
+    expect(draw.shown).toBe(2);
+    const root = parent.children[0];
+    if (root) root.visible = false;
+    expect(draw.shown).toBe(1);
   });
 
   it('measures the drawn body, not the copy root: a body bone shifted inside the rig is detected too', async () => {

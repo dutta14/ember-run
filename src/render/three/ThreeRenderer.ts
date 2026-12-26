@@ -152,7 +152,8 @@ export class ThreeRenderer implements GameRenderer {
     this.gl.info.reset();
     p.post.render(p.scene, rig.camera);
     this.inset.draw(f, dt);
-    this.stage.sense(this.gl, p.scene, rig.camera, title);
+    this.stage.sense(this.gl, p.scene, rig.camera, mode);
+    if (mode === 'play') scenery.tiers.sense();
     this.labels.update(world, title, this.flags.reducedMotion, this.clock, this.inset);
     display.readStats();
     this.stage.measureFox();

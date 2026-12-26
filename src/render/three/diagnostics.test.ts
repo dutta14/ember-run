@@ -101,9 +101,9 @@ function makeSource() {
     stage: {
       content: { preloaded: ['fox', 'rabbit'], gltfLoaded: false, errors: [] as string[], drawnHandles: () => drawnHandles as unknown as ReadonlyMap<string, ContentHandle> },
       place: null as { facts(): ContentFacts } | null,
-      actors: { drawnOf: (id: string) => ({ instances: id === 'fox' ? 1 : id === 'rabbit' ? 3 : 0 }) },
+      actors: { drawnOf: (id: string) => ({ instances: id === 'fox' ? 1 : id === 'rabbit' ? 3 : 0, missingFrames: id === 'rabbit' ? 2 : 0 }) },
     },
-    tiers: { drawnOf: (id: string) => (id === 'pine' ? { instances: 7, tier: 'low' as const } : undefined) },
+    tiers: { drawnOf: (id: string) => (id === 'pine' ? { instances: 7, missingFrames: 1, tier: 'low' as const } : undefined) },
   };
   return src satisfies ThreeDiagSource as typeof src & ThreeDiagSource;
 }
@@ -280,8 +280,8 @@ describe('readThreeDiagnostics', () => {
       placed: null,
       drawn: {
         fox: { form: 'model', kind: 'procedural', tier: 'high', instances: 1, missingFrames: 0 },
-        rabbit: { form: 'batch', kind: 'procedural', tier: 'high', instances: 3, missingFrames: 0 },
-        pine: { form: 'kit', kind: 'authored', tier: 'low', instances: 7, missingFrames: 0 },
+        rabbit: { form: 'batch', kind: 'procedural', tier: 'high', instances: 3, missingFrames: 2 },
+        pine: { form: 'kit', kind: 'authored', tier: 'low', instances: 7, missingFrames: 1 },
       },
     });
     const facts: ContentFacts = { preloaded: ['fox'], gltfLoaded: false, errors: [], placed: null };

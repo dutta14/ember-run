@@ -9,6 +9,7 @@ import { ActorWater } from '../actorsWater';
 import { Batch } from '../batch';
 import { ofForm } from '../content/kit';
 import type { ContentLoader } from '../content/loader';
+import { onScreen } from '../content/onScreen';
 import { ContentTiers } from '../content/tiers';
 import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
@@ -18,7 +19,7 @@ import { FOLLOWER_MOTION, type FollowerId } from '../species/motion';
 import { restPose } from '../species/types';
 import { RIDE_SEATS } from '../species/owlMotion';
 import { SpeciesInstances } from '../species/instances';
-import { SkinnedFollowers, type DrawnOf, type FollowerDraw } from './followerDraw';
+import { drawnUse, SkinnedFollowers, type DrawnOf, type FollowerDraw } from './followerDraw';
 import { FollowerMotion } from './followers';
 import { FoxActor } from './fox';
 import { FOX_Z, MAX_RABBITS, RABBIT_NEAR_TAU, uniformsOf, type ActorInput, type ActorParts } from './parts';
@@ -126,19 +127,23 @@ export class ActorsView {
         this.fox.retarget(h);
         clip(h.look);
       },
+      // The fox leaves at a run's end (hidden): no copy is wanted then.
+      count: () => (onScreen(this.fox.root) ? 1 : 0),
+      wanted: () => (this.fox.root.visible ? 1 : 0),
     });
     for (const k of SPECIES_ORDER) {
       const draw = this.species[k];
-      if (!(draw instanceof SkinnedFollowers) || sp[k].form !== 'model') tiers.add(k, sp[k]);
+      if (!(draw instanceof SkinnedFollowers) || sp[k].form !== 'model') tiers.add(k, sp[k], drawnUse(draw));
       else
         tiers.add(k, sp[k], {
+          ...drawnUse(draw),
           rebuild: (h) => {
             draw.retarget(h);
             clip((this.looks[k] = h.look));
           },
         });
     }
-    for (const [id, h] of parentHandles) tiers.add(id, h);
+    for (const [id, h] of parentHandles) tiers.add(id, h, drawnUse(this.draws.get(id)));
   }
 
   get foxRoot(): Object3D {
@@ -168,11 +173,10 @@ export class ActorsView {
     return this.followers.kinds;
   }
 
-  /** Copies of content id `id` drawn this frame, and each skinned follower copy (debug `content.drawn`). */
+  /** Copies of content id `id` drawn this frame, its missing frames, and each skinned follower copy (debug `content.drawn`). */
   drawnOf(id: string): DrawnOf {
-    const tier = this.tiers.tierOf(id);
-    if (id === 'fox') return { instances: this.fox.root.visible ? 1 : 0, tier };
-    return { instances: this.draws.get(id)?.count ?? 0, copies: this.draws.get(id)?.copies?.(), tier };
+    const d = this.tiers.drawnOf(id);
+    return { instances: d?.instances ?? 0, missingFrames: d?.missingFrames ?? 0, copies: this.draws.get(id)?.copies?.(), tier: this.tiers.tierOf(id) };
   }
 
   reset(): void {
@@ -215,7 +219,7 @@ export class ActorsView {
     foxLook.uniforms.uErFeet.value.set(this.fox.feet.y, this.fox.root.scale.x);
     for (const k of SPECIES_ORDER) applyMood(this.looks[k], { n: this.rabbitN, s, soak: this.water.soakBy[k], bgL: bg?.get(k) ?? null, dt });
     applyMood(this.parentLook, { n: this.rabbitN, s, soak: 0, bgL: null, dt });
-    this.pushBackdrops();
+    pushBackdrops(this.backdrops, this.fox, this.followers, this.looks);
     this.fxs.drifts(f, drifts, input.scale, this.time);
     this.fxs.update(dt);
     for (const b of this.batches) b.end();
@@ -224,10 +228,6 @@ export class ActorsView {
   /** Debug perimeter probe: the fox root and every follower family's meshes (not the parent owls). */
   probeTargets(): { fox: Object3D; followers: Object3D[] } {
     return { fox: this.fox.root, followers: SPECIES_ORDER.flatMap((k) => this.species[k].meshes) };
-  }
-
-  private pushBackdrops(): void {
-    pushBackdrops(this.backdrops, this.fox, this.followers, this.looks);
   }
 
   /** The view's own looks, halo, water and meshes, then its content claims (the handles' shared resources go with the loader). */

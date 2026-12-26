@@ -564,3 +564,64 @@ describe.each([
     expect(low.disposed).toBe(1);
   });
 });
+
+describe('missing frames (ContentTiers.sense, M9 criterion 39f)', () => {
+  /** An authored kit `a` preloaded at High, claimed by a consumer that draws `drawn.n` of the `drawn.want` it pushes. */
+  async function counted(): Promise<{ tiers: ContentTiers; calls: ReturnType<typeof deferredBuild>['calls']; drawn: { n: number; want: number } }> {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', true]), build);
+    const ready = loader.preload('high');
+    await flush();
+    calls[0]?.resolve(Object.assign(kit(), { kind: 'authored' as const }));
+    await ready;
+    const tiers = new ContentTiers(loader);
+    const drawn = { n: 3, want: 3 };
+    tiers.claim('a', ['kit'], { rebuild: () => undefined, count: () => drawn.n, wanted: () => drawn.want });
+    return { tiers, calls, drawn };
+  }
+  const frames = (tiers: ContentTiers, n: number): void => {
+    for (let i = 0; i < n; i++) tiers.sense();
+  };
+
+  it('a tier swap that keeps the old tier drawing until the new one replaces it records none', async () => {
+    const { tiers, calls } = await counted();
+    frames(tiers, 2);
+    tiers.request('low');
+    await flush();
+    frames(tiers, 3);
+    calls[1]?.resolve(Object.assign(kit(), { kind: 'authored' as const }));
+    await flush();
+    frames(tiers, 2);
+    expect(tiers.drawnOf('a')).toEqual({ instances: 3, missingFrames: 0, tier: 'low' });
+  });
+
+  it('one forced empty frame after the id has drawn records exactly one', async () => {
+    const { tiers, drawn } = await counted();
+    frames(tiers, 2);
+    drawn.n = 0;
+    tiers.sense();
+    drawn.n = 3;
+    frames(tiers, 2);
+    expect(tiers.drawnOf('a')?.missingFrames).toBe(1);
+  });
+
+  it('records none while the consumer wants no copy (every animal off screen, the fox gone)', async () => {
+    const { tiers, drawn } = await counted();
+    tiers.sense();
+    drawn.n = drawn.want = 0;
+    frames(tiers, 4);
+    expect(tiers.drawnOf('a')?.missingFrames).toBe(0);
+  });
+
+  it('records none before the id has drawn once, then counts each empty frame after', async () => {
+    const { tiers, drawn } = await counted();
+    drawn.n = 0;
+    frames(tiers, 3);
+    expect(tiers.drawnOf('a')?.missingFrames).toBe(0);
+    drawn.n = 1;
+    tiers.sense();
+    drawn.n = 0;
+    frames(tiers, 2);
+    expect(tiers.drawnOf('a')?.missingFrames).toBe(2);
+  });
+});

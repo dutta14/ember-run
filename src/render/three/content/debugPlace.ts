@@ -1,4 +1,4 @@
-import type { Mesh, Object3D, WebGLRenderer } from 'three';
+import type { Object3D, WebGLRenderer } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
 import type { ContentDrawn, ContentFacts } from '../../diagnostics';
@@ -10,6 +10,7 @@ import type { LookMood } from '../look/types';
 import { FOX_BONE } from '../species/foxSkeleton';
 import { createPose, QuadrupedBinding, type QuadrupedPose } from './bindQuadruped';
 import type { ContentLoader } from './loader';
+import { inScene, onScreen } from './onScreen';
 import { ContentSlot } from './slot';
 import type { ContentTiers } from './tiers';
 import type { ContentHandle, ContentInstance } from './types';
@@ -39,7 +40,7 @@ export interface FoxPoseSource {
 export interface ContentStage {
   readonly content: Pick<ContentLoader, 'preloaded' | 'gltfLoaded' | 'errors' | 'drawnHandles'>;
   readonly place: Pick<DebugPlace, 'facts'> | null;
-  readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'copies'> & { tier?: Tier | undefined } };
+  readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'missingFrames' | 'copies'> & { tier?: Tier | undefined } };
 }
 
 /** What scenery's consumers drew of an id (`ContentTiers.drawnOf`); undefined for an id scenery doesn't draw. */
@@ -57,32 +58,12 @@ export function contentFacts(s: ContentStage, withDrawn: boolean, scenery: Scene
   const drawn: Record<string, ContentDrawn> = {};
   for (const [id, h] of loader.drawnHandles()) {
     const d = scenery.drawnOf(id) ?? s.actors.drawnOf(id);
-    drawn[id] = { form: h.form, kind: h.kind, missingFrames: 0, ...d, tier: d.tier ?? h.tier };
+    drawn[id] = { form: h.form, kind: h.kind, ...d, tier: d.tier ?? h.tier };
   }
   return { ...facts, drawn };
 }
 
-function inScene(o: Object3D): boolean {
-  let p: Object3D | null = o;
-  while (p.parent) p = p.parent;
-  return (p as Object3D & { isScene?: boolean }).isScene === true;
-}
-
-/** `o` and every ancestor are visible, up to a scene: what the renderer's visible traversal reaches. */
-function reached(o: Object3D): boolean {
-  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
-  return inScene(o);
-}
-
-/** A visible mesh at or under `o` (visibility inherited), so a reached root actually puts triangles on screen. */
-function hasVisibleMesh(o: Object3D): boolean {
-  if (!o.visible) return false;
-  if ((o as Mesh).isMesh) return true;
-  for (const c of o.children) if (hasVisibleMesh(c)) return true;
-  return false;
-}
-
-const drawn = (p: Placed): boolean => reached(p.inst.root) && hasVisibleMesh(p.inst.root);
+const drawn = (p: Placed): boolean => onScreen(p.inst.root);
 
 /**
  * `?debug=1&asset=<id>` (architecture K6): draws a `model` entry's instances on the ground ahead of the fox, lit by the

@@ -142,8 +142,12 @@ export interface ContentDrawn {
   form: 'model' | 'batch' | 'kit';
   kind: 'authored' | 'procedural';
   tier: QualityTier;
+  /** Copies the renderer reached on the last frame (under the scene, visible, with a visible mesh). */
   instances: number;
-  /** Play frames this view drew none of a handle it had drawn (a tier swap moves the view to the new handle in one step). */
+  /**
+   * Play frames on which this view drew no copy after drawing one, while it wanted copies (pushed, placed or shown;
+   * M9 decision 52). A tier swap moves the view to the new handle in one step, so a correct swap adds none.
+   */
   missingFrames: number;
   /** Followers drawn from a skinned `model` handle only (M9 decision 30): each copy drawn this frame. */
   copies?: SkinnedCopy[];

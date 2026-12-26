@@ -1,6 +1,7 @@
 import { Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentDrawn, SkinnedCopy } from '../../diagnostics';
+import { onScreen } from '../content/onScreen';
 import { bindJoints, poseQuadruped, type QuadrupedJoints } from '../content/poseQuadruped';
 import type { ContentHandle, ContentInstance } from '../content/types';
 import type { FollowerMotionSpec } from '../species/motion';
@@ -9,7 +10,7 @@ import type { LimbPose } from '../species/types';
 type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
 
 /** What one content id's gameplay view drew this frame, and the tier it draws (debug `content.drawn`). */
-export type DrawnOf = Pick<ContentDrawn, 'instances' | 'copies'> & { tier?: Tier | undefined };
+export type DrawnOf = Pick<ContentDrawn, 'instances' | 'missingFrames' | 'copies'> & { tier?: Tier | undefined };
 
 /**
  * How one follower species is drawn (architecture §3.5): the instanced `batch` path (`SpeciesInstances`) or a pool of
@@ -21,6 +22,8 @@ export interface FollowerDraw {
   readonly meshes: readonly Mesh[];
   /** Animals pushed since `begin`. */
   readonly count: number;
+  /** Of those, the animals the renderer drew (reached from the scene with a visible mesh; debug `content.drawn`). */
+  readonly shown: number;
   begin(): void;
   /** Add one animal at `world` (its feet; scale and yaw included). False when the species is at its cap. */
   push(world: Matrix4, pose: LimbPose): boolean;
@@ -28,6 +31,11 @@ export interface FollowerDraw {
   dispose(): void;
   /** The copies drawn this frame (skinned draws only; debug `content.drawn`). */
   copies?(): SkinnedCopy[];
+}
+
+/** A follower draw's `content.drawn` counts (`ContentUse`): the animals drawn, of those pushed; none without a draw. */
+export function drawnUse(draw: FollowerDraw | undefined): { count: () => number; wanted: () => number } | undefined {
+  return draw && { count: () => draw.shown, wanted: () => draw.count };
 }
 
 interface Copy {
@@ -67,6 +75,12 @@ export class SkinnedFollowers implements FollowerDraw {
     return this.n;
   }
 
+  get shown(): number {
+    let k = 0;
+    for (let i = 0; i < this.n; i++) if (onScreen((this.pool[i] as Copy).inst.root)) k++;
+    return k;
+  }
+
   begin(): void {
     this.n = 0;
   }
@@ -92,7 +106,7 @@ export class SkinnedFollowers implements FollowerDraw {
   }
 
   /**
-   * Each copy drawn this frame (M9 decision 30): `x` is where the scene graph put its `body` bone (the drawn result),
+   * Each copy drawn this frame (M9 decisions 30, 51): `x` is where the scene graph put its `body` bone (the drawn result),
    * `twinX` where the batch path's matrix puts the same rest point, fitted (`at` · fit · rest), never read back from
    * the copy's own transform.
    */

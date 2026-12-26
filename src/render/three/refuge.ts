@@ -167,9 +167,14 @@ export class RefugeLayer {
     this.glows.end();
   }
 
-  /** Rock refuges drawn now (debug `content.drawn`). */
+  /** Rock refuges placed now: the copies the layer means to draw (debug `content.drawn`). */
   get rocks(): number {
     return this.ground.count;
+  }
+
+  /** Placed rocks the renderer drew this frame (debug `content.drawn`). */
+  get rocksShown(): number {
+    return this.ground.shown;
   }
 
   /** An authored rock's tier swap (`RefugeGround.redraw`). */

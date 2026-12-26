@@ -1,6 +1,7 @@
 import { DoubleSide, Group, Mesh, type MeshLambertMaterial, type Object3D } from 'three';
 import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
 import type { HandleOf } from './content/kit';
+import { onScreen } from './content/onScreen';
 import type { ContentInstance } from './content/types';
 import type { Frame } from './frame';
 import { applyMood } from './look';
@@ -27,6 +28,10 @@ export class RefugeGround {
   private readonly mat: MeshLambertMaterial;
   private readonly placed = new Map<number, Placed>();
   private readonly mood: LookMood = { n: 0, s: 0, soak: 0, bgL: null, dt: 0 };
+  private nShown = 0;
+  private readonly tally = (p: Placed): void => {
+    if (onScreen(p.node)) this.nShown++;
+  };
 
   constructor(
     fog: FogUniforms,
@@ -59,6 +64,13 @@ export class RefugeGround {
   /** Rocks placed now (debug `content.drawn`). */
   get count(): number {
     return this.placed.size;
+  }
+
+  /** Placed rocks the renderer reaches with a visible mesh (no allocation: it runs every play frame). */
+  get shown(): number {
+    this.nShown = 0;
+    this.placed.forEach(this.tally);
+    return this.nShown;
   }
 
   /** An authored rock's tier swap: every copy is dropped and the next update places the new tier's. */

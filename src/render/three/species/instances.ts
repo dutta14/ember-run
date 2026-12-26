@@ -1,4 +1,5 @@
 import { Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { onScreen } from '../content/onScreen';
 import type { FollowerGeometry, Limb, LimbPose } from './types';
 
 interface ActorMaterials {
@@ -108,6 +109,11 @@ export class SpeciesInstances {
   /** Animals pushed since `begin`. */
   get count(): number {
     return this.n;
+  }
+
+  /** Animals drawn: all of them when the body batch is on screen. */
+  get shown(): number {
+    return onScreen(this.body.lit) ? this.n : 0;
   }
 
   begin(): void {

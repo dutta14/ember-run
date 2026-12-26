@@ -291,6 +291,9 @@ test.describe.serial('M9 every visual across a quality change (criterion 39f)', 
     await nextFrames(page, 3);
     const d = await drawn(page);
     expect(d.fox?.instances).toBe(1);
+    // Copies the renderer reached this frame; these line every play frame.
+    for (const id of ['pine', 'fir', 'shrub', 'tuft', 'trunk']) expect(d[id]?.instances, id).toBeGreaterThan(0);
+    // Each id counts play frames on which it drew nothing after drawing once, while its view wanted copies.
     for (const id of VISUAL) expect(d[id]?.missingFrames, id).toBe(0);
   });
 
