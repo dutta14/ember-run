@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** In progress. WP-0 (baseline), WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order) and WP-2 (species) on `game/m9`; WP-3 onwards not started. Open for the Architect and owner: species tier swaps (decision 31) and the yardstick overruns (decision 32).
+**Status:** In progress. WP-0 (baseline), WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order) and WP-2 (species) on `game/m9`; WP-3 onwards not started. Open for the owner: the yardstick overruns (decision 32).
 
 ## Baselines (WP-0)
 
@@ -89,20 +89,21 @@ The 2D load path's +8 B is chunk-hash noise: `index`, `Renderer` and `weather` a
 - **Skinned followers.** `SkinnedFollowers` and `poseQuadruped` draw a skinned `model` handle per animal; the batch path stays for procedural entries and owls (decisions 2, 25–27).
 - **Boot.** `stage.ready` (critical species at `startTier`), then the views attach in today's order, then `compileAsync`, under one abort race (decision 22).
 - **Debug.** `?debug=1&swap=<id>:<fixture>` (dev and test builds only; `dist/` holds no fixture ID); `diagnostics({ content: true })` adds `content.drawn` (decisions 21, 30). `DebugPlace` places models only and follows the gameplay fox's pose; `FoxGaitDriver` is deleted (decision 28).
+- **Tiers.** Species follow the quality tier: an authored entry rebuilds from the new tier's handle through the atomic swap; a procedural entry records the tier (decision 31).
 - **Guard.** WP-2's allow-list rows are removed; WP-3's eight rows and WP-4's `AudioEngine.ts` row remain.
-- **E2E.** `e2e/m9-registry.spec.ts` (type-checked here; runs on CI). The 39f tier check is `fixme` pending decision 31.
+- **E2E.** `e2e/m9-registry.spec.ts` (type-checked here; runs on CI). Every check is live, including 39f's tier.
 
 ### Yardstick after WP-2
 
 | Measure | WP-0 | After WP-2 | Goal |
 | --- | --- | --- | --- |
-| Production `src/**` lines | 36,878 | 37,719 (+841, +2.28%) | ≤ 37,615 (**over by 104**, decision 32) |
-| `loop.ts` / `ThreeRenderer.ts` / `actorStage.ts` | 239 / 198 / 166 | 239 / 198 / 160 | ≤ WP-0 / ≤ WP-0 / ≤ 250 |
+| Production `src/**` lines | 36,878 | 37,880 (+1,002, +2.72%) | ≤ 37,615 (**over by 265**, decision 32) |
+| `loop.ts` / `ThreeRenderer.ts` / `actorStage.ts` | 239 / 198 / 166 | 239 / 198 / 161 | ≤ WP-0 / ≤ WP-0 / ≤ 250 |
 | `actors.ts` | 850 | deleted | shrinks |
-| `actors/` modules | — | `view` 250, `fox` 244, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 115, `parts` 97, `foxTrail` 65 | each ≤ 250 |
-| 3D load path | 352,631 B | 356,284 B (`index` 88,417 + `ThreeRenderer` 263,754 + `weather` 4,113; +3,653) | ≤ 355,631 (**over by 653**, decision 32) |
-| 2D load path | 204,974 B | 205,016 B (+42: `index` passes the swaps to the renderer) | unchanged (decision 32) |
+| `actors/` modules | — | `view` 250, `fox` 248, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 125, `parts` 97, `foxTrail` 66, `speciesTiers` 64, `foxSwap` 37, `backdrops` 30 | each ≤ 250 |
+| 3D load path | 352,631 B | 356,934 B (`index` 88,386 + `ThreeRenderer` 264,435 + `weather` 4,113; +4,303) | ≤ 355,631 (**over by 1,303**, decision 32) |
+| 2D load path | 204,974 B | 204,978 B (`index`, `Renderer` and `weather` byte-identical to WP-0 with hashed chunk names masked; +4 is name entropy) | unchanged |
 | Import cycles | 3 | 3 | — |
-| Unit tests | — | 2,376 (107 files) | — |
+| Unit tests | — | 2,382 (107 files) | — |
 
 `git diff b631926 -- src/sim src/render/pixi` is empty. Pins unchanged (R5 log in [decisions](decisions.md)).
