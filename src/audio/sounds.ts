@@ -38,3 +38,8 @@ const SHIPPED = resolveSounds(loadAudioManifest());
 export function sound(id: SoundId): SoundDef | undefined {
   return SHIPPED.recipes.get(id);
 }
+
+/** The shipped audio entries' load problems; the 3D content loader reports them with its own (`content.errors`). */
+export function soundErrors(): readonly string[] {
+  return SHIPPED.errors;
+}

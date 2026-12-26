@@ -3,7 +3,7 @@ import { validateEntry } from '../content/schema';
 import { AudioEngine, renderSoundOffline } from './AudioEngine';
 import { FakeAudioContext } from './fakeAudio';
 import { SOUNDS, type SoundDef, type SoundId } from './soundBank';
-import { resolveSounds, sound } from './sounds';
+import { resolveSounds, sound, soundErrors } from './sounds';
 
 const entry = (id: string): Record<string, unknown> => ({
   contract: 1,
@@ -35,8 +35,9 @@ describe('audio/sounds.ts', () => {
     vi.unstubAllGlobals();
   });
 
-  it('resolves every SoundId to its sound bank recipe through the shipped audio entries', () => {
+  it('resolves every SoundId to its sound bank recipe through the shipped audio entries, with no load problem', () => {
     for (const id of Object.keys(SOUNDS) as SoundId[]) expect(sound(id), id).toBe(SOUNDS[id]);
+    expect(soundErrors()).toEqual([]);
   });
 
   it('reports one error for an entry that names no recipe, keeps the rest, and never throws', () => {
