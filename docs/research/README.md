@@ -1,0 +1,33 @@
+# Research lane
+
+[← Docs](../README.md) · [Game design](../GAME_DESIGN.md) · **Owner:** Principal Researcher. **Status:** active (owner, 2026-12-26). Rules and role preambles: [AGENTS.md § Research lane](../../AGENTS.md#research-lane).
+
+Ember Run is a calm browser game built by a team of AI agents directed by one owner (D9). That makes it two research objects at once:
+
+1. **A game** with a readable wildfire model, a hazard director, procedural nature, and a seeded, deterministic simulation that an autopilot can play.
+2. **A process**: a fully documented record of a human directing an AI engineering team on a real, long-horizon project. Through the M8 merge (`5066904`, 2026-12-19 to 2026-12-26): 161 commits, 19 milestone folders, 14 QA reports, about 37k production lines with 99 unit-test files and 20 E2E specs. Decision counts come from the extracted dataset ([research/data/](../../research/data/README.md)).
+
+The research lane turns both into papers without slowing the game, and gives the portfolio case study (MARKETING.md) evidence that holds up to scrutiny.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| [audit.md](audit.md) | Ember Run assessed as a research instrument: what's strong, what's missing |
+| [landscape.md](landscape.md) | Research threads this project touches; what can be used and what can't |
+| [papers.md](papers.md) | The eight papers, their gates, data and venues; 1–4 committed |
+| [papers/](papers/) | Living drafts of papers 1–4 |
+| [codebook.md](codebook.md) | The coding scheme for decisions and defects, committed before any coding |
+| [instrumentation.md](instrumentation.md) | Research requests R1–R8, considered at each milestone's kickoff |
+| [decisions.md](decisions.md) | Research decisions and their log |
+| [../../research/](../../research/README.md) | Extraction tools and coded data |
+
+## How the lane runs
+
+- **Never blocks the game.** Like the polish track, it fits around the roadmap and never edits files an in-flight milestone branch is changing.
+- **Asks through the Architect.** From M9, each kickoff's `architecture.md` has a Research requests table; accepted requests are built by the game lane.
+- **Argues in writing.** Disagreements about a request are recorded as numbered threads in the milestone's `decisions.md`.
+- **Codes, never edits, the record.** Milestone docs are frozen; research extracts and codes them into `research/data/`.
+- **Two coders.** The Principal Researcher codes first; a research coder persona on one fixed model codes blind; agreement is reported.
+- **Transcripts stay out of the repo.** The owner redacts agent session transcripts; they're kept outside the repo, in a folder the owner chooses, and papers quote short excerpts only.
+- **The researcher is part of the system it studies.** Every process paper says so.

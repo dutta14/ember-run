@@ -1,0 +1,32 @@
+# Research decisions
+
+[← Research lane](README.md)
+
+## Decisions
+
+| ID | Question | Decision |
+| --- | --- | --- |
+| RD1 | Does Ember Run get a research lane? | **Decided (owner, 2026-12-26):** yes, alongside the game and asset lanes, never blocking them. Activated in [AGENTS.md](../../AGENTS.md#research-lane) |
+| RD2 | Where does research work happen? | **Decided (owner, 2026-12-26):** in the main `ember-run` folder, no separate worktree or branch. Research commits touch only `docs/research/` and `research/`. (The lane was first drafted in a separate worktree, `../ember-run-research`; it was fast-forwarded into local `main` and removed.) |
+| RD3 | Which papers are committed? | **Decided (owner, 2026-12-26):** 1–4; 5–8 stretch ([papers](papers.md)) |
+| RD4 | How are research needs built into the game? | **Decided (owner, 2026-12-26):** as requests R1–R8, considered in a Research requests table at each kickoff from M9 ([instrumentation](instrumentation.md)) |
+| RD5 | May agent session transcripts be used? | **Decided (owner, 2026-12-26):** yes. The owner redacts them first; they're kept outside the repo; papers quote short excerpts only |
+| RD6 | Who second-codes decisions and defects? | **Decided (owner, 2026-12-26):** a research coder persona on one fixed model, coding blind. No human second coder. **Threat:** agreement between a researcher agent and a coder agent may be inflated if both share a model's biases. **Mitigation:** the two coders run on different models where possible; agreement is reported per dimension with examples of disagreements; the limitation is stated in papers 1 and 2 |
+| RD7 | Player studies? | **Decided (owner, 2026-12-26):** owner playtests (fixed protocol, R6) and autopilot runs only for now; look for a university collaborator before M30's cold playtests |
+| RD8 | Authorship and naming the AI | **Decided (owner, 2026-12-26):** the owner is sole author; the AI agents are acknowledged; methods name the models; milestone READMEs record models used from now on |
+| RD9 | Timing | **Decided (owner, 2026-12-26):** living drafts from today; each paper is published (preprint, then venue) when its gate's data is ready |
+| RD10 | Public or private | **Decided (owner, 2026-12-26):** drafts and coded data are public in the repo; transcripts and playtest notes never are |
+| RD11 | Who codes first? | **Decided (Principal Researcher, 2026-12-26):** the Principal Researcher, not the owner, because most decisions being coded are the owner's |
+
+## Open questions
+
+None.
+
+## Decision log
+
+| Date | Change | Source |
+| --- | --- | --- |
+| 2026-12-25 | Research lane drafted: audit, landscape, eight papers, instrumentation requests | Owner: "become the Principal Researcher in the ember-run project, and do the same activity" |
+| 2026-12-25 | No research milestone started; context only | Owner |
+| 2026-12-26 | Lane activated; RD1–RD11; branch rebased on `main` after the M8 merge; AGENTS.md, docs/README.md and the design decision log updated | Owner: "bring it in, activate the agent, and start compiling the research papers" |
+| 2026-12-26 | Lane fast-forwarded into local `main`; separate worktree removed; research now works in the one `ember-run` folder (RD2) | Owner: "we'll try to work on this one folder" |

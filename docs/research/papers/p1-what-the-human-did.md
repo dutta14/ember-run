@@ -1,0 +1,63 @@
+# Paper 1: What the human did
+
+**Working title:** *What the human did: directing an AI engineering team through a 30-milestone game*
+**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** coding of M1–M8 now; final analysis at M30. **Status:** data extracted; codebook v1 committed; pilot next.
+
+## Question
+
+When one person directs a team of AI agents to build a real product over many milestones, what does the person actually contribute? Which decisions stay with the human, which move to the agents, and how does that division change as the human's rules accumulate?
+
+## Contribution (intended)
+
+1. A coded, public dataset of every recorded decision in a long-horizon, human-directed, multi-agent software project (565 units for M1–M8 so far), with origin, trigger, kind and authority.
+2. A descriptive account of the human's role: where owner decisions concentrate, what triggers them, and how they change over time.
+3. Evidence on **owner rules as a mechanism**: whether written rules in AGENTS.md and docs/README.md replace repeated interventions.
+4. A reflexive account of directing the team, from the owner's own perspective (autoethnography), alongside the coded record.
+
+## Method
+
+- **Data:** `research/data/decisions.raw.jsonl` (565 units, M1–M8); owner rules (dated, quoted) in AGENTS.md and docs/README.md; redacted agent session transcripts kept outside the repo (RD5); milestone READMEs.
+- **Coding:** [codebook v1](../codebook.md) Part A (origin, trigger, kind, authority, flags). Primary coder: Principal Researcher; blind second coder: research coder persona (RD6). Pilot of 30, then a full pass.
+- **Analysis:** distributions of origin × kind and trigger × kind; owner-origin share by milestone, compared with the dated introduction of each owner rule; qualitative reading of the transcripts for decisions the record attributes to the owner.
+- **Pre-registered expectations:** E1–E3 ([codebook](../codebook.md#pre-registered-expectations)).
+
+## Data status
+
+| Source | Status |
+| --- | --- |
+| Decision units M1–M8 | Extracted: 565 units; 399 with attribution text; 1 kept raw (`cellMismatch`) |
+| Codebook | v1 committed (`fdf4a82`) before any coding |
+| Pilot sample | Drawn: 30 units, seed 20261226 |
+| Owner rules | Present in AGENTS.md and docs/README.md, dated; to be extracted into a table |
+| Transcripts | Not collected yet; owner to redact |
+| M9–M30 | Will be recorded in the R1 schema if the Architect accepts it at M9's kickoff |
+
+## Results
+
+*Empty until the coding passes run.*
+
+## Planned figures
+
+1. Origin × kind heat map, all milestones.
+2. Owner-origin share by milestone, with owner-rule introduction dates marked.
+3. Trigger mix by phase (core game, fidelity passes, architecture milestones).
+4. Two or three annotated decision threads, from trigger to outcome, with transcript excerpts.
+
+## Threats to validity
+
+- **Self-study:** the owner is the subject and the author; the researcher agent is part of the pipeline. Mitigations: autoethnography framing, codebook committed before coding, blind second coder, pre-registered expectations.
+- **Second coder is an AI (RD6):** agreement between two models may be inflated by shared biases. Use different models where possible; report κ per dimension before adjudication; show disagreements.
+- **Survivorship in the record:** only decisions someone wrote down are counted. Transcripts help estimate what's missing.
+- **Format drift:** M3.7, M4 and M4.9 carry no attribution text; their origin codes rely on context and will be lower-confidence. Report results with and without them.
+- **One project, one owner, one agent stack:** descriptive only.
+
+## Related work (verify every entry before citing)
+
+ChatDev (Qian et al., ACL 2024); MetaGPT (Hong et al., ICLR 2024); SWE-bench (Jimenez et al., ICLR 2024); SWE-agent (Yang et al., NeurIPS 2024); Peng et al. 2023; Becker et al. 2025 (METR); Barke, James & Polikarpova, OOPSLA 2023; Nygard 2011 (ADRs); Rapp 2018 (autoethnography in HCI).
+
+## Next steps
+
+1. Run the pilot: both coders code the 30 pilot units; revise the codebook to v1.1 if needed.
+2. Extract the owner rules into a dated table (`research/data/owner-rules.csv`).
+3. Owner: start redacting transcripts for M1–M8, kept outside the repo.
+4. Offer R1 (decision schema) at the M9 kickoff.
