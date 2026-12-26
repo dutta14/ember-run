@@ -1,12 +1,13 @@
 import { InstancedMesh, Mesh, MeshLambertMaterial, Scene, type WebGLRenderer } from 'three';
-import { ActorsView } from './actors';
+import { ActorsView } from './actors/view';
 import { Backdrop } from './backdrop';
 import { FireView } from './fire';
 import { Forest } from './forest';
 import { InsetView } from './inset';
 import { JuiceView } from './juice';
 import { SceneLighting, SUN_DIR } from './lighting';
-import { createFogUniforms, type FogUniforms } from './materials';
+import type { ContentPrelude } from './content/prelude';
+import type { FogUniforms } from './materials';
 import { Overlay } from './overlay';
 import { Post } from './post';
 import { PropsView } from './props';
@@ -42,13 +43,14 @@ export interface SceneViews {
 }
 
 /**
- * Builds the scene in the M5 order. The order is the draw order (`scene.add`), and Object3D / material ids follow
- * construction, so keep both exactly; `renderParity.test.ts` pins them.
+ * Builds the scene in the M5 order, once the critical content is loaded (the actors draw its handles). The order is
+ * the draw order (`scene.add`), and Object3D / material ids follow construction, so keep both exactly;
+ * `renderParity.test.ts` pins them.
  */
-export function buildScene(gl: WebGLRenderer, host: HTMLElement): SceneViews {
+export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: ContentPrelude): SceneViews {
   const scene = new Scene();
   const rig = new CameraRig();
-  const fog = createFogUniforms();
+  const { fog } = content;
   const time = { value: 0 };
   const sky = new SkyQuads();
   const ridges = new Ridges();
@@ -71,7 +73,7 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement): SceneViews {
   const props = new PropsView(fog);
   // ── M4.5 A1: the legacy halo is off by default (art review §3); `?halo=1` brings it back for comparison ──
   const haloOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('halo') === '1';
-  const actors = new ActorsView(fog, time, haloOn);
+  const actors = new ActorsView(fog, time, haloOn, content.loader, content.ember);
   const refuge = new RefugeLayer(fog, time);
   const juice = new JuiceView(fog, time);
   scene.add(sky.sky, sky.overlay);

@@ -105,6 +105,14 @@ export interface RendererOptions {
   debug?: boolean;
   /** `?debug=1&asset=<id>`: place this content entry ahead of the fox and report it in the diagnostics (3D only). */
   asset?: DebugAsset;
+  /** `?debug=1&swap=<id>:<fixture-id>[,…]` (dev and test builds): draw each fixture in its id's gameplay view (3D only). */
+  swaps?: readonly ContentSwap[];
+}
+
+/** One `swap=` pair (pm-spec §4): content id `id` draws fixture entry `fixture` in its gameplay view. */
+export interface ContentSwap {
+  id: string;
+  fixture: string;
 }
 
 /** `?asset=<id>[&count=n][&turn=deg]` (pm-spec 22, 22a; decision 29). */

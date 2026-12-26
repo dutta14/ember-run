@@ -1,19 +1,17 @@
 import type { WebGLRenderer, Camera, Scene } from 'three';
 import { RENDER3D } from '../../config/view';
-import { loadManifest } from '../../content/manifest';
-import { ContentRegistry } from '../../content/registry';
 import type { Rabbit } from '../../sim/followers';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import type { World } from '../../sim/world';
 import type { DebugAsset } from '../types';
 import type { FoxPose } from '../shared/view3d';
-import type { ActorInput, ActorsView } from './actors';
-import { createContentLoader, type ContentLoader } from './content/loader';
+import type { ActorInput } from './actors/parts';
+import type { ActorsView } from './actors/view';
+import type { ContentLoader } from './content/loader';
 import type { Display } from './display';
 import type { DebugPlace } from './content/debugPlace';
 import type { Frame } from './frame';
 import { ContrastSensor, type SenseBox } from './look';
-import type { FogUniforms } from './materials';
 import { probeActors } from './look/probe';
 import type { RefugeLayer } from './refuge';
 import type { CameraRig } from './rig';
@@ -32,9 +30,6 @@ export class ActorStage {
   sensor: ContrastSensor | null = null;
   /** Fox height in CSS px on the last frame. */
   foxPx = 0;
-  /** M8: content entries (manifest → handles); `ready` settles once the critical ones for the starting tier are loaded. */
-  readonly content: ContentLoader;
-  readonly ready: Promise<void>;
   /** `?debug=1&asset=<id>`: the placed entry, made on the first frame after the diagnostics chunk loads. */
   place: DebugPlace | null = null;
   private readonly input: ActorInput;
@@ -49,12 +44,11 @@ export class ActorStage {
     readonly refuge: RefugeLayer,
     private readonly display: Display,
     pose: FoxPose,
-    fog: FogUniforms,
+    /** M8: content entries (manifest → handles), preloaded before the scene was built (`contentPrelude`). */
+    readonly content: ContentLoader,
     private readonly asset?: DebugAsset,
   ) {
     this.input = { pose, foxVisible: true, carried: -1, scale: RENDER3D.ACTOR_SCALE };
-    this.content = createContentLoader(new ContentRegistry(loadManifest()), { fog, ember: actors.uniforms });
-    this.ready = this.content.preload(display.tier);
   }
 
   reset(): void {
@@ -80,7 +74,7 @@ export class ActorStage {
       this.refuge.update(f, world.refuges.all(), rig.left, rig.right);
     }
     if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group);
-    this.place?.update(f, pose.x, pose.vx, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
+    this.place?.update(f, this.actors.fox, pose.x, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
   }
 
   /** On the finished frame: answer a pending debug probe, then tick the contrast sensor (play only). */

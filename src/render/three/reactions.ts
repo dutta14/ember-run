@@ -3,7 +3,7 @@ import { FRAMING } from '../../config/view';
 import type { FeelCue } from '../../game/feel';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';
-import type { ActorsView } from './actors';
+import type { ActorsView } from './actors/view';
 import type { CameraDirector } from './director';
 import type { FireView } from './fire';
 import type { JuiceView } from './juice';

@@ -1,10 +1,10 @@
 /**
- * M9 boot order (decision 10, PM criterion 18): `stage.ready`, then the compile, then the debug chunk, under one abort
- * race; an abort at either step stops the rest and tears the renderer down.
+ * M9 boot order (decision 10, PM criterion 18; architecture §3.1): the critical preload (`ready`), then the views attach,
+ * then the compile, then the debug chunk, under one abort race; an abort at any step stops the rest and tears down.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { Mesh, PerspectiveCamera, Scene } from 'three';
-import { bootThree } from './boot';
+import { bootThree, type Staged } from './boot';
 
 const log = vi.hoisted(() => ({ steps: [] as string[], compile: (): Promise<void> => Promise.resolve() }));
 
@@ -31,17 +31,31 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve };
 }
 
-function bootable(ready: Promise<void>): { scene: Scene; camera: PerspectiveCamera; stage: { ready: Promise<void> }; diag: null; destroy: () => void } {
+interface Fake {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  diag: null;
+  destroy: () => void;
+}
+
+function bootable(): Fake {
   const scene = new Scene();
   const hidden = new Mesh();
   hidden.visible = false;
   scene.add(hidden);
+  return { scene, camera: new PerspectiveCamera(), diag: null, destroy: () => void log.steps.push('destroy') };
+}
+
+function staged(ready: Promise<void>, made: (r: Fake) => void = () => undefined, attach: () => Fake = bootable): Staged<Fake> {
   return {
-    scene,
-    camera: new PerspectiveCamera(),
-    stage: { ready: ready.then(() => void log.steps.push('ready')) },
-    diag: null,
-    destroy: () => void log.steps.push('destroy'),
+    ready: ready.then(() => void log.steps.push('ready')),
+    attach: () => {
+      log.steps.push('attach');
+      const r = attach();
+      made(r);
+      return r;
+    },
+    abandon: () => void log.steps.push('abandon'),
   };
 }
 
@@ -54,36 +68,51 @@ describe('bootThree order (M9 decision 10)', () => {
     log.steps = [];
     log.compile = () => Promise.resolve();
     const gate = deferred();
-    let r: ReturnType<typeof bootable> | undefined;
-    const p = bootThree(document.createElement('div'), false, undefined, () => (r = bootable(gate.promise)));
+    let r: Fake | undefined;
+    const p = bootThree(document.createElement('div'), false, undefined, () => staged(gate.promise, (x) => (r = x)));
     await settle();
     expect(log.steps).toEqual([]);
     gate.resolve();
     await p;
-    expect(log.steps).toEqual(['ready', 'compile (hidden mesh visible: true)']);
+    expect(log.steps).toEqual(['ready', 'attach', 'compile (hidden mesh visible: true)']);
     expect(r?.scene.children[0]?.visible).toBe(false);
   });
 
-  it('an abort while waiting for the preload stops the start before the compile and tears down', async () => {
+  it('an abort while waiting for the preload stops the start before the views attach and frees the staged loader', async () => {
     log.steps = [];
     const ac = new AbortController();
-    const p = bootThree(document.createElement('div'), true, ac.signal, () => bootable(new Promise<void>(() => undefined)));
+    const host = document.createElement('div');
+    const p = bootThree(host, true, ac.signal, () => staged(new Promise<void>(() => undefined)));
     await settle();
     ac.abort(new Error('load timeout'));
     await expect(p).rejects.toThrow('load timeout');
-    expect(log.steps).toEqual(['destroy']);
+    expect(log.steps).toEqual(['abandon']);
+    expect(host.children).toHaveLength(0);
+  });
+
+  it('a views attach that throws frees the staged loader and leaves no canvas', async () => {
+    log.steps = [];
+    const host = document.createElement('div');
+    const p = bootThree(host, false, undefined, () =>
+      staged(Promise.resolve(), undefined, () => {
+        throw new Error('attach failed');
+      }),
+    );
+    await expect(p).rejects.toThrow('attach failed');
+    expect(log.steps).toEqual(['ready', 'attach', 'abandon']);
+    expect(host.children).toHaveLength(0);
   });
 
   it('an abort during the compile stops the start before the debug chunk and tears down', async () => {
     log.steps = [];
     log.compile = () => new Promise<void>(() => undefined);
     const ac = new AbortController();
-    let r: ReturnType<typeof bootable> | undefined;
-    const p = bootThree(document.createElement('div'), true, ac.signal, () => (r = bootable(Promise.resolve())));
+    let r: Fake | undefined;
+    const p = bootThree(document.createElement('div'), true, ac.signal, () => staged(Promise.resolve(), (x) => (r = x)));
     await settle();
     ac.abort(new Error('load timeout'));
     await expect(p).rejects.toThrow('load timeout');
-    expect(log.steps).toEqual(['ready', 'compile (hidden mesh visible: true)', 'destroy']);
+    expect(log.steps).toEqual(['ready', 'attach', 'compile (hidden mesh visible: true)', 'destroy']);
     expect(r?.diag).toBeNull();
     expect(r?.scene.children[0]?.visible).toBe(false);
   });

@@ -2,22 +2,29 @@ import { type Camera, NeutralToneMapping, type Object3D, PCFShadowMap, type Scen
 
 type Diagnostics = typeof import('./diagnostics');
 
-/** What `bootThree` needs from the renderer it builds: the scene and camera to precompile, the critical-content preload, the debug slot, teardown. */
+/** What `bootThree` needs from the renderer it builds: the scene and camera to precompile, the debug slot, teardown. */
 interface Bootable {
   readonly scene: Scene;
   readonly camera: Camera;
-  readonly stage: { readonly ready: Promise<void> };
   diag: Diagnostics | null;
   destroy(): void;
 }
 
+/** The renderer before its views exist: the critical-content preload, the views built on it, or its loader freed. */
+export interface Staged<R> {
+  readonly ready: Promise<void>;
+  attach(): R;
+  abandon(): void;
+}
+
 /**
- * WebGL setup, canvas attach, then in order (M9 decision 10): the critical-content preload (`stage.ready`), the
- * up-front compile, and the debug-only diagnostics chunk. `signal` aborts a slow start at either step (load timeout),
- * and a failed critical entry fails the start (`createRenderer` falls back to 2D): either way the partial renderer is
- * torn down and the promise rejects.
+ * WebGL setup, canvas attach, then in order (architecture §3.1): the critical-content preload (`ready`), the views
+ * attach (built from the loaded handles, in the pre-M9 allocation and add order; the title screen waits behind it),
+ * the up-front compile, and the debug-only diagnostics chunk. `signal` aborts a slow start at any step (load timeout),
+ * and a failed critical entry fails the start (`createRenderer` falls back to 2D): either way the partial renderer
+ * (or the staged loader) is torn down and the promise rejects.
  */
-export async function bootThree<R extends Bootable>(host: HTMLElement, debug: boolean | undefined, signal: AbortSignal | undefined, make: (gl: WebGLRenderer) => R): Promise<R> {
+export async function bootThree<R extends Bootable>(host: HTMLElement, debug: boolean | undefined, signal: AbortSignal | undefined, make: (gl: WebGLRenderer) => Staged<R>): Promise<R> {
   signal?.throwIfAborted();
   // No default-framebuffer MSAA: anti-aliasing comes from the composer target per tier (Low: none).
   const gl = new WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
@@ -36,17 +43,20 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
   canvas.setAttribute('aria-hidden', 'true');
   canvas.classList.add('stage-canvas');
   host.appendChild(canvas);
+  let staged: Staged<R> | undefined;
   let r: R | undefined;
   let onAbort: (() => void) | undefined;
   try {
-    r = make(gl);
+    staged = make(gl);
     // Preload and compile can hang (slow network, some drivers), so an abort wins each race and we clean up below.
     const aborted = new Promise<never>((_, reject) => {
       onAbort = () => reject(signal?.reason ?? new Error('3D view start aborted'));
       if (signal?.aborted) onAbort();
       else signal?.addEventListener('abort', onAbort, { once: true });
     });
-    await Promise.race([r.stage.ready, aborted]);
+    await Promise.race([staged.ready, aborted]);
+    signal?.throwIfAborted();
+    r = staged.attach();
     // Compile every program up front so the first frames don't hitch.
     // compileAsync skips invisible objects, and the fire/smoke batches hide while empty, so
     // the first flame used to compile its programs mid-run (a ~1.3 s hitch, item 5). Show
@@ -69,6 +79,7 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
     // Leave no partial 3D state behind: the 2D fallback must be the only canvas.
     if (r) r.destroy();
     else {
+      staged?.abandon();
       gl.dispose();
       gl.forceContextLoss();
       canvas.remove();

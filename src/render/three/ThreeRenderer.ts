@@ -4,10 +4,10 @@ import { buildScene, disposeScene, type SceneViews } from './sceneGraph';
 import type { FeelCue } from '../../game/feel';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';
-import type { RendererOptions } from '../types';
-import type { DiagnosticsOptions, GameRenderer, QualitySetting, RenderFlags, RendererDebugInfo, RenderMode, ScreenPoint, ThreeDiagnostics } from '../types';
+import type { DiagnosticsOptions, GameRenderer, RendererOptions, QualitySetting, RenderFlags, RendererDebugInfo, RenderMode, ScreenPoint, ThreeDiagnostics } from '../types';
 import { ActorStage } from './actorStage';
 import { bootThree } from './boot';
+import { stageContent, type ContentPrelude } from './content/prelude';
 import { gpuFence, readThreeDebugInfo, type ThreeDiagSource } from './debugInfo';
 import { CameraDirector } from './director';
 import { Display } from './display';
@@ -19,9 +19,8 @@ import { WorldLabels } from './overlay';
 import { Reactions } from './reactions';
 
 /**
- * The 2.5D renderer (M2): the same sim, framing and story beats as the Pixi view, drawn as
- * a low-poly side-on diorama with real depth, fire light, volumetric-looking smoke, bloom
- * and a three-quarter picture-in-picture of the sheltered refuge.
+ * The 2.5D renderer (M2): the same sim, framing and story beats as the Pixi view, drawn as a low-poly side-on diorama
+ * with real depth, fire light, volumetric-looking smoke, bloom and a three-quarter picture-in-picture of the refuge.
  *
  * M6: a hub that owns the parts (sceneGraph) and calls them in one fixed per-frame order.
  */
@@ -52,8 +51,9 @@ export class ThreeRenderer implements GameRenderer {
     private readonly gl: WebGLRenderer,
     host: HTMLElement,
     opts: RendererOptions,
+    content: ContentPrelude,
   ) {
-    const p = (this.p = buildScene(gl, host));
+    const p = (this.p = buildScene(gl, host, content));
     const { scenery, lighting, rig } = p;
     this.scene = p.scene;
     this.camera = rig.camera;
@@ -62,7 +62,7 @@ export class ThreeRenderer implements GameRenderer {
     this.frame = createFrame(display.tier, this.flags);
     const director = (this.director = new CameraDirector(rig));
     this.fx = new FireFx(p.fire, p.smoke, p.juice);
-    this.stage = new ActorStage(p.actors, p.refuge, display, director.pose, p.fog, opts.asset);
+    this.stage = new ActorStage(p.actors, p.refuge, display, director.pose, content.loader, opts.asset);
     this.inset = new InsetPass(p, display);
     this.light = new LightPass(gl, display, { post: p.post, rig, sky: scenery.sky, smoke: p.smoke, sunShadow: p.sunShadow, treeBlobs: p.treeBlobs });
     this.labels = new WorldLabels(p.overlay, p.refuge, display, rig);
@@ -74,7 +74,7 @@ export class ThreeRenderer implements GameRenderer {
   }
 
   static create(host: HTMLElement, opts: RendererOptions, signal?: AbortSignal): Promise<ThreeRenderer> {
-    return bootThree(host, opts.debug, signal, (gl) => new ThreeRenderer(gl, host, opts));
+    return bootThree(host, opts.debug, signal, (gl) => stageContent(opts, (content) => new ThreeRenderer(gl, host, opts, content)));
   }
 
   setFlags(f: RenderFlags): void {
@@ -170,7 +170,7 @@ export class ThreeRenderer implements GameRenderer {
     const { sky, skyAnchor, terrain, props, forest, ridges, backdrop } = this.p.scenery;
     const sun = this.p.lighting.sun;
     const insetId = inset.alpha > 0 ? inset.id : -1;
-    return { tier, mode, n: this.frame.n, clock, fbT0: this.labels.fbT0, insetId, insetFramed: inset.framedLast, drawCalls, triangles, foxPx: stage.foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => stage.foxBox(), rabbitBoxes: () => stage.rabbitBoxes(), content: () => stage.place?.facts() };
+    return { tier, mode, n: this.frame.n, clock, fbT0: this.labels.fbT0, insetId, insetFramed: inset.framedLast, drawCalls, triangles, foxPx: stage.foxPx, frameMs, gl, rig, post, sky, skyAnchor, sun, art: this.frame.art, terrain, props, treeBlobs, smoke, forest, ridges, actors, fire, backdrop, foxBox: () => stage.foxBox(), rabbitBoxes: () => stage.rabbitBoxes(), stage };
   }
   get debugInfo(): RendererDebugInfo {
     return readThreeDebugInfo(this.diagSource());
