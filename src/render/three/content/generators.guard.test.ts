@@ -34,15 +34,10 @@ const SOUNDS_HOME = 'audio/soundBank.ts';
 const SOUNDS_RESOLVER = 'audio/sounds.ts';
 
 /**
- * Imports that still break a rule today, each removed by the WP that moves its consumer onto the registry. WP-2 and
- * WP-3 shrink the builder rows to empty, WP-4 the `SOUNDS` row; a row that no longer matches fails the last test.
+ * Imports that still break a rule today, each removed by the WP that moves its consumer onto the registry. WP-2 moved
+ * the species views onto `fox`/`rabbit`/`deer`/`owlet`/`parent-owl` handles; WP-3 shrinks the builder rows to empty, WP-4 the `SOUNDS` row; a row that no longer matches fails the last test.
  */
 const ALLOWED = [
-  // WP-2: species views and the debug placement read `rabbit`, `deer`, `owlet`, `parent-owl` and `fox` handles.
-  'render/three/actors.ts → render/three/species/index.ts',
-  'render/three/actors.ts → render/three/species/fox.ts',
-  'render/three/content/bindQuadruped.ts → render/three/species/fox.ts',
-  'render/three/content/debugPlace.ts → render/three/species/fox.ts',
   // WP-3: trees, props, rock and scenery read `pine`/`fir`/`aspen`, `boulder`/`log`/`stump`, `refuge-rock`, `shrub`/`tuft`/`trunk` kits.
   'render/three/forest.ts → render/three/treeKit.ts',
   'render/three/trees.ts → render/three/treeKit.ts',
@@ -95,7 +90,7 @@ function violations(files: Record<string, string>): string[] {
 
 describe('M9 generator guard', () => {
   it('scans every production module and no test', () => {
-    expect(Object.keys(SOURCES)).toEqual(expect.arrayContaining(['render/three/actors.ts', 'render/three/content/generators/index.ts', 'audio/AudioEngine.ts', 'render/three/species/index.ts']));
+    expect(Object.keys(SOURCES)).toEqual(expect.arrayContaining(['render/three/actors/view.ts', 'render/three/content/generators/index.ts', 'audio/AudioEngine.ts', 'render/three/species/motion.ts']));
     expect(Object.keys(SOURCES).filter((k) => /\.test\.ts$/.test(k))).toEqual([]);
     for (const b of [...BUILDERS, SOUNDS_HOME]) expect(Object.keys(SOURCES)).toContain(b);
   });

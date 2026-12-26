@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Species } from '../../sim/model';
 import { SPECIES_ORDER } from '../../sim/species';
 import type { ContentFacts, ThreeDiagnostics } from '../diagnostics';
+import type { ContentHandle } from './content/types';
 import { parseTreeMesh, readThreeDiagnostics, triangleCount, type ThreeDiagSource } from './diagnostics';
 
 const u = <T>(value: T): { value: T } => ({ value });
@@ -19,6 +20,10 @@ function inst(name: string, count: number, scene: Scene | null, mat: Material = 
 /** A fake renderer source with every effect on: real meshes in a real scene, plain uniforms elsewhere. */
 function makeSource() {
   const scene = new Scene();
+  const drawnHandles = new Map([
+    ['fox', { form: 'model' as const, kind: 'procedural' as const, tier: 'high' as const }],
+    ['rabbit', { form: 'batch' as const, kind: 'procedural' as const, tier: 'high' as const }],
+  ]);
   const camera = new PerspectiveCamera();
   const grade = { renderToScreen: true, uniforms: { uLutOn: u(1), uLutA: u(lut(32)), uLutB: u(lut(32)), uG: u(0.4), uVigA: u(0.3), uRaysOn: u(1) } };
   const ground = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
@@ -41,13 +46,13 @@ function makeSource() {
   foxRoot.add(new Mesh(new BoxGeometry(), foxLit), new Mesh(new BoxGeometry(), foxContour));
   actorGroup.add(foxRoot);
   const looks = {} as Record<Species, { lit: MeshBasicMaterial; contour: MeshBasicMaterial }>;
-  const species = {} as Record<Species, { meshes: InstancedMesh[] }>;
+  const species = {} as Record<Species, { meshes: InstancedMesh[]; count: number }>;
   for (const sp of SPECIES_ORDER) {
     looks[sp] = { lit: new MeshBasicMaterial(), contour: new MeshBasicMaterial() };
     const body = inst(`${sp}-body`, sp === 'rabbit' ? 3 : 0, null, looks[sp].lit);
     const rim = inst(`${sp}-rim`, sp === 'rabbit' ? 3 : 0, null, looks[sp].contour);
     actorGroup.add(body, rim);
-    species[sp] = { meshes: [body, rim] };
+    species[sp] = { meshes: [body, rim], count: body.count };
   }
   const src = {
     tier: 'high' as const,
@@ -92,12 +97,16 @@ function makeSource() {
     backdrop: { fgMinInnerNdc: () => 0, fgFloating: () => 0 },
     foxBox: () => [0, 0, 0] as [number, number, number],
     rabbitBoxes: () => [],
-    content: (): ContentFacts | undefined => undefined,
+    stage: {
+      content: { preloaded: ['fox', 'rabbit'], gltfLoaded: false, errors: [] as string[], drawnHandles: () => drawnHandles as unknown as ReadonlyMap<string, ContentHandle> },
+      place: null as { facts(): ContentFacts } | null,
+      actors: { drawnOf: (id: string) => ({ instances: id === 'fox' ? 1 : id === 'rabbit' ? 3 : 0 }) },
+    },
   };
   return src satisfies ThreeDiagSource as typeof src & ThreeDiagSource;
 }
 
-const read = (src: ThreeDiagSource, detail = false): ThreeDiagnostics => readThreeDiagnostics(src, { detail });
+const read = (src: ThreeDiagSource, detail = false, content = false): ThreeDiagnostics => readThreeDiagnostics(src, { detail, content });
 
 describe('readThreeDiagnostics', () => {
   it('reports every effect on for the fully-on source', () => {
@@ -259,12 +268,23 @@ describe('readThreeDiagnostics', () => {
     expect(read(s, true).detail).toEqual({ shrubX: [3, 7], propZ: [-4], groundSurface: { grass: 2, ash: 2, burning: 1 } });
   });
 
-  it('adds the content block only when the source has one (?asset=)', () => {
+  it('adds the content block only with ?asset= or on request, and what each view draws only on request (decision 21)', () => {
     const src = makeSource();
     expect('content' in read(src)).toBe(false);
+    expect(read(src, false, true).content).toEqual({
+      preloaded: ['fox', 'rabbit'],
+      gltfLoaded: false,
+      errors: [],
+      placed: null,
+      drawn: {
+        fox: { form: 'model', kind: 'procedural', tier: 'high', instances: 1, missingFrames: 0 },
+        rabbit: { form: 'batch', kind: 'procedural', tier: 'high', instances: 3, missingFrames: 0 },
+      },
+    });
     const facts: ContentFacts = { preloaded: ['fox'], gltfLoaded: false, errors: [], placed: null };
-    src.content = () => facts;
+    src.stage.place = { facts: () => facts };
     expect(read(src).content).toEqual(facts);
+    expect(read(src, false, true).content?.drawn?.rabbit?.instances).toBe(3);
   });
 
   it('is plain JSON data, with and without detail, and stable across two calls', () => {

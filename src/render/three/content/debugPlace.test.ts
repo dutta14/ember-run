@@ -6,6 +6,8 @@ import { DebugPlace } from '../diagnostics';
 import type { Display } from '../display';
 import type { Frame } from '../frame';
 import { createFogUniforms } from '../materials';
+import { FOX_BONE } from '../species/foxSkeleton';
+import type { FoxPoseSource } from './debugPlace';
 import { GENERATORS } from './generators';
 import { ContentLoader, createContentLoader } from './loader';
 
@@ -35,10 +37,24 @@ const flush = async (): Promise<void> => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 };
 
+/** The gameplay fox's pose: a leg bend that grows each frame, so a placed rig is seen to follow it frame by frame. */
+const LEG = 0.1;
+function foxPose(): FoxPoseSource & { calls: number } {
+  return {
+    calls: 0,
+    sample(out) {
+      this.calls++;
+      out.bend.fill(0);
+      out.bend[FOX_BONE.leg] = LEG * this.calls;
+      out.lift = 0;
+    },
+  };
+}
+
 /** Run `n` play frames with the fox at x = 10, then return the content block. */
-async function run(place: DebugPlace, n = 2, tier: 'high' | 'medium' | 'low' = 'high', title = false) {
+async function run(place: DebugPlace, n = 2, tier: 'high' | 'medium' | 'low' = 'high', title = false, fox: FoxPoseSource = foxPose()) {
   for (let i = 0; i < n; i++) {
-    place.update(frame(title), 10, 0, LANE, 1, ground, tier);
+    place.update(frame(title), fox, 10, LANE, 1, ground, tier);
     place.sense(gl, display);
     await flush();
   }
@@ -46,10 +62,11 @@ async function run(place: DebugPlace, n = 2, tier: 'high' | 'medium' | 'low' = '
 }
 
 describe('DebugPlace (?debug=1&asset=)', () => {
-  it('places two instances 3 m and 4.5 m ahead of the fox, on the ground in its lane, half a gait cycle apart', async () => {
+  it('places two instances 3 m and 4.5 m ahead of the fox, on the ground in its lane, each in the gameplay fox pose', async () => {
     const scene = new Scene();
     const place = new DebugPlace(loader(), { id: 'fox' }, scene);
-    const placed = (await run(place, 3)).placed;
+    const fox = foxPose();
+    const placed = (await run(place, 3, 'high', false, fox)).placed;
     expect(placed).toMatchObject({ id: 'fox', kind: 'procedural', tier: 'high', bones: 23, missingFrames: 0 });
     expect(placed?.sockets).toEqual({ socket_mouth: true, socket_back: true, socket_head: true });
     expect(placed?.instances.map((i) => [i.x, i.visible])).toEqual([
@@ -61,12 +78,30 @@ describe('DebugPlace (?debug=1&asset=)', () => {
       [1.3, LANE],
       [1.45, LANE],
     ]);
-    const [a, b] = placed?.instances.map((i) => i.sampleBoneZ) ?? [];
-    expect(a).toEqual(expect.any(Number));
-    expect(a).not.toBeCloseTo(b ?? NaN, 3);
+    for (const i of placed?.instances ?? []) expect(i.sampleBoneZ).toBeCloseTo(fox.calls * LEG, 6);
   });
 
-  it('?count= places n instances 1.5 m apart, alternating lanes, each with its own skeleton', async () => {
+  it('samples the gameplay fox pose once per frame and follows it as it changes (criterion 13)', async () => {
+    const fox = foxPose();
+    const place = new DebugPlace(loader(), { id: 'fox' }, new Scene());
+    await run(place, 2, 'high', false, fox);
+    const calls = fox.calls;
+    const c = await run(place, 1, 'high', false, fox);
+    expect(fox.calls).toBe(calls + 1);
+    expect(c.placed?.instances[0]?.sampleBoneZ).toBeCloseTo(fox.calls * LEG, 6);
+  });
+
+  it('a batch (non-model) id places nothing and reports it is not placeable', async () => {
+    const reg = new ContentRegistry(parseManifest({ '/content/species/rabbit.json': { ...json('rabbit'), heightM: 0.45, sockets: undefined, source: { kind: 'procedural', generator: 'rabbit', params: {} } } }, {}, validateEntry));
+    const scene = new Scene();
+    const place = new DebugPlace(createContentLoader(reg, ctx), { id: 'rabbit' }, scene);
+    const c = await run(place, 3);
+    expect(c.placed).toBeNull();
+    expect(scene.children).toHaveLength(0);
+    expect(c.errors).toEqual(['Content id "rabbit" is a batch; only models can be placed']);
+  });
+
+  it('?count= places n instances 1.5 m apart, alternating lanes, each with its own skeleton in the fox pose', async () => {
     const scene = new Scene();
     const place = new DebugPlace(loader(), { id: 'fox', count: 15 }, scene);
     const placed = (await run(place)).placed;
@@ -74,7 +109,8 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     expect(placed?.instances[14]?.x).toBeCloseTo(10 + 3 + 14 * 1.5, 6);
     expect(scene.children[0]?.position.z).toBe(LANE);
     expect(scene.children[1]?.position.z).toBeLessThan(LANE);
-    expect(new Set(placed?.instances.map((i) => i.sampleBoneZ)).size).toBe(15);
+    expect(new Set(placed?.instances.map((i) => i.sampleBoneZ?.toFixed(6))).size).toBe(1);
+    expect(new Set(scene.children).size).toBe(15);
   });
 
   it('?turn= yaws instance i by i × turn degrees (a turntable in one frame)', async () => {
