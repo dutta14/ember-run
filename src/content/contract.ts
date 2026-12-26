@@ -10,7 +10,7 @@ export const TIERS = ['high', 'medium', 'low'] as const;
 export type Tier = (typeof TIERS)[number];
 
 /** Procedural generators the runtime registers (`render/three/content/generators/index.ts` is typed against this list). */
-export const GENERATORS = ['fox'] as const;
+export const GENERATORS = ['fox', 'rabbit', 'deer', 'owlet', 'parent-owl'] as const;
 export type GeneratorName = (typeof GENERATORS)[number];
 
 export const SOCKETS = ['socket_mouth', 'socket_back', 'socket_head'] as const;

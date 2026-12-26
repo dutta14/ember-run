@@ -5,7 +5,7 @@ import { validateEntry } from '../../../content/schema';
 import { createFogUniforms } from '../materials';
 import { ContentLoader, createContentLoader, type BuildModel } from './loader';
 import { ContentSlot } from './slot';
-import type { ContentHandle, ContentModel } from './types';
+import type { ContentHandle, ContentModel, ModelContent } from './types';
 
 const entry = (id: string, critical: boolean): Record<string, unknown> => ({
   contract: 1,
@@ -23,13 +23,13 @@ const entry = (id: string, critical: boolean): Record<string, unknown> => ({
 const registry = (...ids: [string, boolean][]): ContentRegistry => new ContentRegistry(parseManifest(Object.fromEntries(ids.map(([id, c]) => [`/content/species/${id}.json`, entry(id, c)])), {}, validateEntry));
 
 /** A model stub that counts its disposals. */
-function model(): ContentModel & { disposed: number } {
+function model(): ModelContent & { disposed: number } {
   const m = {
     form: 'model' as const,
     kind: 'procedural' as const,
     stats: { triangles: 1, bones: 0, bytes: 0 },
-    look: null as unknown as ContentModel['look'],
-    instantiate: () => ({ root: new Bone(), sockets: new Map(), dispose: () => undefined }),
+    look: null as unknown as ModelContent['look'],
+    instantiate: () => ({ root: new Bone(), bone: () => undefined, socket: () => undefined, dispose: () => undefined }),
     disposed: 0,
     dispose: () => void m.disposed++,
   };
@@ -120,6 +120,70 @@ describe('ContentLoader', () => {
     const bad = new ContentLoader(registry(['fox', true]), build);
     await expect(bad.preload('high')).rejects.toThrow('fox High: boom');
     expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('claims what each preloaded id draws, counting it until release, and throws for an id not preloaded', async () => {
+    const loader = new ContentLoader(registry(['fox', true], ['extra', false]), async () => model());
+    await loader.preload('high');
+    const fox = loader.claim('fox');
+    expect(fox.id).toBe('fox');
+    expect(() => loader.claim('extra')).toThrow('Content id "extra" was not preloaded');
+    loader.release(fox);
+    expect(loader.claim('fox')).toBe(fox);
+  });
+
+  describe('debug swaps (?swap=<id>:<fixture>)', () => {
+    const fixture = { ...entry('q', false), source: { kind: 'authored', tiers: { high: 'q/high.glb', medium: 'q/medium.glb', low: 'q/low.glb' } } };
+    const swapRegistry = (fixtureEntry: Record<string, unknown> = fixture): ContentRegistry =>
+      new ContentRegistry(
+        parseManifest(
+          {
+            '/content/species/fox.json': entry('fox', true),
+            '/content/species/rabbit.json': entry('rabbit', true),
+            '/content/species/owlet.json': entry('owlet', true),
+            '/content/fixtures/species/q.json': fixtureEntry,
+          },
+          Object.fromEntries(['high', 'medium', 'low'].map((t) => [`/assets/fixtures/species/q/${t}.glb`, `${t}.glb`])),
+          validateEntry,
+        ),
+      );
+    const authored = (): ContentModel => ({ ...model(), kind: 'authored' });
+    const build: BuildModel = async (e) => (e.source.kind === 'authored' ? authored() : model());
+
+    it('puts an authored skinned quadruped in place of the fox and the rabbit, and lists what each id draws', async () => {
+      const loader = new ContentLoader(swapRegistry(), build);
+      await loader.preload('high', [
+        { id: 'fox', fixture: 'q' },
+        { id: 'rabbit', fixture: 'q' },
+      ]);
+      expect(loader.claim('fox').id).toBe('q');
+      expect(loader.claim('rabbit').id).toBe('q');
+      expect([...loader.drawnHandles()].map(([id, h]) => [id, h.id, h.kind])).toEqual([
+        ['fox', 'q', 'authored'],
+        ['owlet', 'owlet', 'procedural'],
+        ['rabbit', 'q', 'authored'],
+      ]);
+      expect(loader.errors).toEqual([]);
+    });
+
+    it('refuses a swap an id cannot take, records one error and keeps drawing the entry', async () => {
+      const loader = new ContentLoader(swapRegistry(), build);
+      await loader.preload('high', [
+        { id: 'owlet', fixture: 'q' },
+        { id: 'nope', fixture: 'q' },
+      ]);
+      expect(loader.claim('owlet').id).toBe('owlet');
+      expect([...loader.errors].sort()).toEqual(['Swap "nope:q": unknown content id "nope"', 'Swap "owlet:q": owlet accepts no authored model']);
+    });
+
+    it('refuses a fixture that is not a skinned quadruped and frees it', async () => {
+      const q = model();
+      const loader = new ContentLoader(swapRegistry({ ...fixture, motion: 'static', skeleton: undefined }), async (e) => (e.id === 'q' ? Object.assign(q, { kind: 'authored' as const }) : model()));
+      await loader.preload('high', [{ id: 'rabbit', fixture: 'q' }]);
+      expect(loader.claim('rabbit').id).toBe('rabbit');
+      expect(loader.errors).toEqual(['Swap "rabbit:q": rabbit accepts a skinned model, got static']);
+      expect(q.disposed).toBe(1);
+    });
   });
 
   it('swaps tiers in one step once the new handle has loaded, then releases the old one, so the slot is never empty', async () => {
@@ -240,20 +304,29 @@ describe('ContentLoader', () => {
     expect(loader.errors).toEqual([]);
   });
 
-  it('builds the procedural fox through the same call: independent instances with contract bones, sockets and skeletons', async () => {
+  it('builds the procedural fox through the same call: independent instances with contract bone and socket lookups', async () => {
     const ember = { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } };
     const loader = createContentLoader(registry(['fox', true]), { fog: createFogUniforms(), ember });
     const h = await loader.acquire('fox', 'high');
+    if (h.form !== 'model') throw new Error('the fox is a model');
     expect([h.kind, h.stats.bones, h.stats.triangles > 0, loader.gltfLoaded]).toEqual(['procedural', 23, true, false]);
     const a = h.instantiate();
     const b = h.instantiate();
     expect(a.root).not.toBe(b.root);
     expect(a.skeleton).toBeDefined();
     expect(a.skeleton).not.toBe(b.skeleton);
-    expect(a.skeleton?.bones.map((x) => x.name).slice(0, 15)).toEqual(['body', 'hind', 'head', 'ear_r', 'ear_l', 'fore_upper_r', 'fore_upper_l', 'hind_upper_r', 'hind_upper_l', 'fore_lower_r', 'fore_lower_l', 'hind_lower_r', 'hind_lower_l', 'tail_0', 'tail_1']);
-    expect([...a.sockets.keys()].sort()).toEqual(['socket_back', 'socket_head', 'socket_mouth']);
-    expect(a.sockets.get('socket_mouth')).not.toBe(b.sockets.get('socket_mouth'));
-    expect(a.sockets.get('socket_mouth')?.parent?.name).toBe('head');
+    // Bones stay unnamed (the gameplay fox's scene graph is unchanged); the contract names are lookups by index.
+    const names = ['body', 'hind', 'head', 'ear_r', 'ear_l', 'fore_upper_r', 'fore_upper_l', 'hind_upper_r', 'hind_upper_l', 'fore_lower_r', 'fore_lower_l', 'hind_lower_r', 'hind_lower_l', 'tail_0', 'tail_1'];
+    expect(names.map((n) => a.bone(n))).toEqual(a.skeleton?.bones.slice(0, 15));
+    expect(a.skeleton?.bones.every((x) => x.name === '')).toBe(true);
+    expect(a.bone('tail_10')).toBeUndefined();
+    // A socket is made on the first call, then the same node, parented on its bone.
+    expect(a.root.getObjectByName('socket_mouth')).toBeUndefined();
+    const mouth = a.socket('socket_mouth');
+    expect(a.socket('socket_mouth')).toBe(mouth);
+    expect(mouth?.parent).toBe(a.bone('head'));
+    expect(b.socket('socket_mouth')).not.toBe(mouth);
+    expect(a.socket('socket_back')?.parent).toBe(a.bone('body'));
     // Instances share the handle's geometry and look; only the handle frees them.
     const meshes = (i: typeof a): SkinnedMesh[] => i.root.children.filter((o): o is SkinnedMesh => o instanceof SkinnedMesh);
     expect(meshes(a)[0]?.geometry).toBe(meshes(b)[0]?.geometry);

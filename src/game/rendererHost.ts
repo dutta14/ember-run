@@ -68,7 +68,7 @@ export class RendererHost {
     private readonly storage: SafeStorage,
     private readonly feedback: Feedback,
     private readonly factory: RendererFactory | null,
-    private readonly url: Pick<UrlOptions, 'debug' | 'catchup' | 'asset'>,
+    private readonly url: Pick<UrlOptions, 'debug' | 'catchup' | 'asset' | 'swaps'>,
     private readonly hooks: HostHooks,
   ) {
     this.viewLoss = new ViewLoss(store);
@@ -139,6 +139,7 @@ export class RendererHost {
         callbacks: this.callbacks,
         debug: this.url.debug,
         ...(this.url.asset ? { asset: this.url.asset } : {}),
+        ...(this.url.swaps ? { swaps: this.url.swaps } : {}),
       });
       if (this.destroyed || seq !== this.loadSeq) {
         r.destroy();

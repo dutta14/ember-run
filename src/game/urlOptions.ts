@@ -1,4 +1,4 @@
-import type { DebugAsset } from '../render/types';
+import type { ContentSwap, DebugAsset } from '../render/types';
 
 /** `?count=` bounds (pm-spec 22a). */
 const COUNT_MIN = 1;
@@ -14,6 +14,19 @@ export interface UrlOptions {
   catchup?: boolean;
   /** `?debug=1&asset=<id>[&count=n][&turn=deg]`: place a content entry ahead of the fox (pm-spec 21, 22a). */
   asset?: DebugAsset;
+  /** `?debug=1&swap=<id>:<fixture-id>[,…]`, dev and test builds only (pm-spec §4): fixtures drawn in gameplay views. */
+  swaps?: ContentSwap[];
+}
+
+/** `?swap=` pairs; a malformed one is skipped with a warning. Empty when absent. */
+function parseSwaps(raw: string | null): ContentSwap[] {
+  const out: ContentSwap[] = [];
+  for (const pair of raw?.split(',') ?? []) {
+    const [id, fixture, extra] = pair.split(':').map((s) => s.trim());
+    if (id && fixture && extra === undefined) out.push({ id, fixture });
+    else console.warn(`?swap=${pair} is not <id>:<fixture-id>; ignored`);
+  }
+  return out;
 }
 
 /** `?count=` with `?asset=`: an integer clamped to 1..24 (one warning when it had to change); undefined when absent. */
@@ -31,7 +44,7 @@ function parseTurn(raw: string | null): number | undefined {
   return Number.isFinite(v) ? v : undefined;
 }
 
-/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1`, `?feel=0`, and (debug only) `?catchup=1`, `?asset=`, `?count=` and `?turn=`. */
+/** Parse `?seed=` (coerced to uint32; NaN → random), `?debug=1`, `?feel=0`, and (debug only) `?catchup=1`, `?asset=`, `?count=`, `?turn=` and (dev and test builds) `?swap=`. */
 export function parseUrlOptions(search: string): UrlOptions {
   const p = new URLSearchParams(search);
   const raw = p.get('seed');
@@ -44,11 +57,14 @@ export function parseUrlOptions(search: string): UrlOptions {
   const id = debug ? p.get('asset') : null;
   const count = id ? parseCount(p.get('count')) : undefined;
   const turn = id ? parseTurn(p.get('turn')) : undefined;
+  // The fixture manifests exist only in dev and test builds, so a production build never reads `swap=`.
+  const swaps = debug && import.meta.env.DEV ? parseSwaps(p.get('swap')) : [];
   return {
     seed,
     debug,
     ...(p.get('feel') === '0' ? { feel: false } : {}),
     ...(debug && p.get('catchup') === '1' ? { catchup: true } : {}),
     ...(id ? { asset: { id, ...(count === undefined ? {} : { count }), ...(turn === undefined ? {} : { turn }) } } : {}),
+    ...(swaps.length ? { swaps } : {}),
   };
 }

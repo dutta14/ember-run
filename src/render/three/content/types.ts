@@ -1,39 +1,61 @@
-import type { Object3D, Skeleton } from 'three';
+import type { Bone, Object3D, Skeleton } from 'three';
 import type { SocketName } from '../../../content/contract';
 import type { QualityTier } from '../../types';
 import type { FogUniforms } from '../materials';
 import type { ActorLook, Ember } from '../look';
+import type { FollowerGeometry } from '../species/types';
 
-/** One drawable copy of a content entry: its own root, sockets and (skinned) skeleton (architecture §5). */
+/**
+ * One drawable copy of a content entry: its own root and (skinned) skeleton (architecture §5). Bones and sockets are
+ * lookups, not scene nodes the copy must carry: a procedural rig keeps its bones unnamed and makes a socket only when
+ * asked, so the gameplay fox's scene graph is the one it always drew (M9 decision 20).
+ */
 export interface ContentInstance {
   /** Conformed to game axes (faces +X, near side +Z), origin at the feet. */
   readonly root: Object3D;
-  /** Looked up on this copy, never shared. */
-  readonly sockets: ReadonlyMap<SocketName, Object3D>;
   /** Skinned entries only: this copy's own bones (every skinned mesh in the copy is bound to it), so instances animate independently. */
   readonly skeleton?: Skeleton;
+  /** This copy's bone with contract name `name` (`body`, `fore_upper_r`, `tail_3`…), or undefined when the rig lacks it. */
+  bone(name: string): Bone | undefined;
+  /** This copy's socket: made and parented on the first call (procedural) or found by name (authored), then the same node; undefined when an authored file lacks it. */
+  socket(name: SocketName): Object3D | undefined;
   /** Frees this copy's own GPU state (every skeleton's bone texture); the handle's shared resources stay. */
   dispose(): void;
 }
 
 /** The `model` form: whole objects the consumer instantiates (today's fox, authored glTF; architecture §3.2). */
-interface ModelContent {
+export interface ModelContent {
   readonly form: 'model';
   readonly kind: 'authored' | 'procedural';
   readonly stats: { readonly triangles: number; readonly bones: number; readonly bytes: number };
   /** The handle's own look; every material it draws is patched on these uniforms, which its user drives per frame. */
   readonly look: ActorLook;
-  instantiate(): ContentInstance;
+  /**
+   * A new copy with its own root, placed by the consumer. With `slot`, a procedural rig is built into `slot`
+   * itself (its root, so the fox keeps the node and allocation order it always had; decision 20), an authored copy's
+   * root is added to `slot`.
+   */
+  instantiate(slot?: Object3D): ContentInstance;
   /** Frees the shared geometry, materials and textures; instances never free them. */
+  dispose(): void;
+}
+
+/** The `batch` form: follower geometry only (body and limb shapes) for `SpeciesInstances`; motion is `FollowerMotionSpec`. */
+interface BatchContent {
+  readonly form: 'batch';
+  readonly kind: 'procedural';
+  readonly stats: { readonly triangles: number; readonly bones: number; readonly bytes: number };
+  readonly parts: FollowerGeometry;
+  /** Frees the shared geometry. */
   dispose(): void;
 }
 
 /**
  * What a generator or the glTF path builds: the shared resources one handle owns, discriminated on `form`. Consumers
- * pick their path by `form`, never by `motion`. `batch` (follower parts) lands with WP-2 and `kit` (trees, props,
- * rock, scenery) with WP-3, each with its first consumer.
+ * pick their path by `form`, never by `motion`. `kit` (trees, props, rock, scenery) lands with WP-3, with its first
+ * consumer.
  */
-export type ContentModel = ModelContent;
+export type ContentModel = ModelContent | BatchContent;
 
 /** One loaded (id, tier). */
 export type ContentHandle = ContentModel & {

@@ -1,12 +1,14 @@
 import { Group, Object3D } from 'three';
-import { QUADRUPED_BONES, type SocketName } from '../../../../content/contract';
-import { createActorLook, DEFAULT_LOOK_SPEC } from '../../look';
-import { buildFoxRig, fox, FOX_BONE, FOX_TAIL_N, foxGeometry } from '../../species/fox';
+import type { SocketName } from '../../../../content/contract';
+import { foxBoneName } from '../bindQuadruped';
+import { createActorLook, type ActorLook } from '../../look';
+import { buildFoxRig, foxGeometry } from '../../species/fox';
+import { FOX_BONE, FOX_TAIL_N } from '../../species/foxSkeleton';
+import { FOX_LOOK } from '../../species/motion';
 import type { ContentInstance, ContentModel, LookContext } from '../types';
 
-
-/** Contract name of fox bone `i` (FOX_BONE order; the tail continues `tail_1…`). */
-const boneName = (i: number): string => QUADRUPED_BONES[i]?.[0] ?? `tail_${i - FOX_BONE.tail}`;
+/** Fox bone index by contract name (FOX_BONE order; the tail continues `tail_1…`). */
+const BONE_INDEX: ReadonlyMap<string, number> = new Map(Array.from({ length: FOX_BONE.tail + FOX_TAIL_N }, (_, i) => [foxBoneName(i), i]));
 
 /** Where the fox's sockets ride: bone and position in that bone's frame (fox-local metres). */
 const FOX_SOCKETS: Readonly<Record<SocketName, readonly [bone: number, x: number, y: number, z: number]>> = {
@@ -15,37 +17,56 @@ const FOX_SOCKETS: Readonly<Record<SocketName, readonly [bone: number, x: number
   socket_head: [FOX_BONE.head, 0, 0.07, 0],
 };
 
-/** The fox (`model` form): the same skinned rig at every tier. */
+/**
+ * The fox (`model` form): the same skinned rig at every tier. The look is made on first read, where the gameplay
+ * fox's look always was (after the scene's first actor objects, before the followers'), so material ids keep their
+ * order (M9 decision 20); the geometry has no id the scene digest sees.
+ */
 export function foxModel(ctx: LookContext): ContentModel {
-  const look = createActorLook(ctx.fog, fox.look ?? DEFAULT_LOOK_SPEC, ctx.ember, 'fox');
-  const hulls = look.contour ? [look.contour] : [];
-  const shape = foxGeometry(hulls.length > 0);
-  const instantiate = (): ContentInstance => {
-    const root = new Group();
-    const rig = buildFoxRig(root, look.lit, hulls, shape);
-    rig.bones.forEach((b, i) => (b.name = boneName(i)));
+  let look: ActorLook | null = null;
+  const lookOf = (): ActorLook => (look ??= createActorLook(ctx.fog, FOX_LOOK, ctx.ember, 'fox'));
+  const shape = foxGeometry(true);
+  const instantiate = (parent?: Object3D): ContentInstance => {
+    const root = parent ?? new Group();
+    const l = lookOf();
+    const rig = buildFoxRig(root, l.lit, l.contour ? [l.contour] : [], shape);
     const sockets = new Map<SocketName, Object3D>();
-    for (const [name, [bone, x, y, z]] of Object.entries(FOX_SOCKETS) as [SocketName, (typeof FOX_SOCKETS)[SocketName]][]) {
-      const s = new Object3D();
-      s.name = name;
-      s.position.set(x, y, z);
-      rig.bones[bone]?.add(s);
-      sockets.set(name, s);
-    }
     const skeleton = rig.meshes[0]?.skeleton;
-    return { root, sockets, skeleton, dispose: () => skeleton?.dispose() };
+    return {
+      root,
+      skeleton,
+      bone: (name) => {
+        const i = BONE_INDEX.get(name);
+        return i === undefined ? undefined : rig.bones[i];
+      },
+      socket: (name) => {
+        let s = sockets.get(name);
+        if (!s) {
+          const [bone, x, y, z] = FOX_SOCKETS[name];
+          s = new Object3D();
+          s.name = name;
+          s.position.set(x, y, z);
+          rig.bones[bone]?.add(s);
+          sockets.set(name, s);
+        }
+        return s;
+      },
+      dispose: () => skeleton?.dispose(),
+    };
   };
   const triangles = (shape.geo.index?.count ?? shape.geo.getAttribute('position').count) / 3;
   return {
     form: 'model',
     kind: 'procedural',
     stats: { triangles, bones: FOX_BONE.tail + FOX_TAIL_N, bytes: 0 },
-    look,
+    get look() {
+      return lookOf();
+    },
     instantiate,
     dispose() {
       shape.geo.dispose();
       shape.hull?.dispose();
-      look.dispose();
+      look?.dispose();
     },
   };
 }

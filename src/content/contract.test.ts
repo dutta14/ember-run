@@ -1,10 +1,10 @@
 import { Group, MeshBasicMaterial } from 'three';
-import { buildFoxRig } from '../render/three/species/fox';
+import { buildFoxRig, foxGeometry } from '../render/three/species/fox';
 import doc from '../../docs/design/asset-contract.md?raw';
 import { BIRD_BONES, BUDGETS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS } from './contract';
 
 describe('contract v1 quadruped skeleton', () => {
-  const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), []);
+  const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), [], foxGeometry(false));
   const named = QUADRUPED_BONES.map(([name]) => name);
 
   it('is the fox rig parent table, bone for bone, up to tail_0', () => {

@@ -48,8 +48,11 @@ describe('gltf.ts: the authored path', () => {
     const a = h.instantiate();
     const b = h.instantiate();
     expect(a.root).not.toBe(b.root);
-    expect([...a.sockets.keys()].sort()).toEqual(['socket_back', 'socket_head', 'socket_mouth']);
-    expect(a.sockets.get('socket_mouth')).not.toBe(b.sockets.get('socket_mouth'));
+    for (const s of ['socket_back', 'socket_head', 'socket_mouth'] as const) expect(a.socket(s)?.name).toBe(s);
+    expect(a.socket('socket_mouth')).not.toBe(b.socket('socket_mouth'));
+    expect(a.bone('fore_upper_r')?.isBone).toBe(true);
+    expect(a.bone('fore_upper_r')).not.toBe(b.bone('fore_upper_r'));
+    expect(a.bone('socket_mouth')).toBeUndefined();
     expect(a.skeleton && b.skeleton && a.skeleton.bones[0] !== b.skeleton.bones[0]).toBe(true);
     a.skeleton?.bones[5]?.rotation.set(0, 0, 0.5);
     expect(b.skeleton?.bones[5]?.rotation.z).toBeCloseTo(0, 9);

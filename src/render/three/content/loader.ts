@@ -1,6 +1,7 @@
 import type { Tier } from '../../../content/contract';
 import { CONTENT_TYPES, type ContentEntry } from '../../../content/schema';
 import type { ContentRegistry } from '../../../content/registry';
+import type { ContentSwap } from '../../types';
 import { GENERATORS } from './generators';
 import type { ContentHandle, ContentModel, LookContext } from './types';
 
@@ -14,8 +15,8 @@ const keyOf = (id: string, tier: Tier): string => `${id}/${tier}`;
  * Loads content entries into handles (architecture §3.2): one per (id, tier), cached and ref-counted, so two requests
  * fetch or generate once and a handle shared by two consumers stays drawable until both release it. A non-critical
  * entry that fails retries once, then records one error; a critical one rejects (3D boot falls back to 2D). `preload`
- * acquires every critical entry for the starting tier for the renderer's life. After `destroy` nothing is installed:
- * late results are disposed.
+ * acquires every critical entry for the starting tier for the renderer's life, and the debug swaps' fixtures; views
+ * then `claim` what each id draws. After `destroy` nothing is installed: late results are disposed.
  */
 export class ContentLoader {
   /** Manifest problems, then one line per failed (id, tier) or unknown id, in order. */
@@ -28,6 +29,8 @@ export class ContentLoader {
   /** Outstanding `acquire`s per (id, tier), counted when made so a release can't free a handle another acquire awaits. */
   private readonly refs = new Map<string, number>();
   private readonly live = new Set<ContentHandle>();
+  /** What each preloaded id draws: its own entry, or the fixture a debug swap put in its place. */
+  private readonly drawn = new Map<string, ContentHandle>();
   private destroyed = false;
 
   constructor(
@@ -63,25 +66,58 @@ export class ContentLoader {
     h.dispose();
   }
 
-  /** Every critical model entry for `tier`, held for the renderer's life. Rejects if any fails. */
-  async preload(tier: Tier): Promise<void> {
+  /**
+   * Every critical model entry for `tier`, held for the renderer's life, then each debug swap's fixture (architecture
+   * §3.4). Rejects if a critical entry fails; a swap that fails or that its id can't accept records one error and
+   * leaves the entry drawing.
+   */
+  async preload(tier: Tier, swaps: readonly ContentSwap[] = []): Promise<void> {
     const ids = CONTENT_TYPES.filter((t) => t !== 'audio').flatMap((t) => this.registry.ids(t));
     await Promise.all(
       ids
         .filter((id) => this.registry.get(id)?.critical === true)
         .map(async (id) => {
-          await this.acquire(id, tier);
+          this.drawn.set(id, await this.acquire(id, tier));
           this.preloaded.push(id);
         }),
     );
+    await Promise.all(swaps.map((s) => this.swap(s, tier)));
+  }
+
+  /** The handle `id` draws (its preloaded entry or its swap), counted until `release`. Throws for an id not preloaded. */
+  claim(id: string): ContentHandle {
+    const h = this.drawn.get(id);
+    if (!h) throw new Error(`Content id "${id}" was not preloaded`);
+    const key = keyOf(h.id, h.tier);
+    this.refs.set(key, (this.refs.get(key) ?? 0) + 1);
+    return h;
+  }
+
+  /** Every preloaded id and the handle it draws (debug: `content.drawn`). */
+  drawnHandles(): ReadonlyMap<string, ContentHandle> {
+    return this.drawn;
   }
 
   destroy(): void {
     this.destroyed = true;
+    this.drawn.clear();
     for (const h of this.live) h.dispose();
     this.live.clear();
     this.refs.clear();
     this.cache.clear();
+  }
+
+  private async swap({ id, fixture }: ContentSwap, tier: Tier): Promise<void> {
+    const target = this.drawn.get(id);
+    if (!target) return this.note(`Swap "${id}:${fixture}": unknown content id "${id}"`);
+    const h = await this.acquire(fixture, tier).catch(() => null);
+    if (!h) return;
+    const why = swapRejection(id, this.registry.get(fixture), h);
+    if (why === null) this.drawn.set(id, h);
+    else {
+      this.note(`Swap "${id}:${fixture}": ${why}`);
+      this.release(h);
+    }
   }
 
   private unref(key: string): number {
@@ -108,14 +144,26 @@ export class ContentLoader {
       model.dispose();
       throw fail('loaded after the renderer was destroyed');
     }
-    const h: ContentHandle = { ...model, id: entry.id, tier };
+    // Assigned, not spread: a model's lazy getters (the fox look) run where its consumer first reads them.
+    const h: ContentHandle = Object.assign(model, { id: entry.id, tier });
     this.live.add(h);
     return h;
   }
 
-  private note(msg: string): void {
+  /** Record one error (once per message); nothing after `destroy`. */
+  note(msg: string): void {
     if (!this.destroyed && !this.errors.includes(msg)) this.errors.push(msg);
   }
+}
+
+/** Ids a skinned quadruped may stand in for (architecture §3.4); owls wait for the bird binding (M16 A2). */
+const SKINNED_QUADRUPEDS: ReadonlySet<string> = new Set(['fox', 'rabbit', 'deer']);
+
+/** Why `id` can't draw `fixture` (pm-spec §4 message after the prefix), or null when it can. */
+function swapRejection(id: string, fixture: ContentEntry | undefined, h: ContentHandle): string | null {
+  if (!SKINNED_QUADRUPEDS.has(id)) return `${id} accepts no authored model`;
+  const ok = h.form === 'model' && h.kind === 'authored' && fixture?.motion === 'skinned' && fixture.skeleton === 'quadruped';
+  return ok ? null : `${id} accepts a skinned model, got ${fixture?.motion ?? 'unknown'}`;
 }
 
 /** The game's loader: procedural entries from the generator table, authored files through the lazy glTF chunk. */

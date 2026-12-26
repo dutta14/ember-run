@@ -29,6 +29,18 @@ describe('parseUrlOptions', () => {
     expect(parseUrlOptions('?debug=1&asset=').asset).toBeUndefined();
   });
 
+  it('reads ?swap= pairs only together with ?debug=1, skipping a malformed pair with one warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(parseUrlOptions('?debug=1&swap=fox:test-quadruped,rabbit:test-quadruped').swaps).toEqual([
+      { id: 'fox', fixture: 'test-quadruped' },
+      { id: 'rabbit', fixture: 'test-quadruped' },
+    ]);
+    expect(parseUrlOptions('?swap=fox:test-quadruped').swaps).toBeUndefined();
+    expect(parseUrlOptions('?debug=1&swap=fox,deer:test-quadruped').swaps).toEqual([{ id: 'deer', fixture: 'test-quadruped' }]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   it('reads ?count= only with ?debug=1&asset=', () => {
     expect(parseUrlOptions('?debug=1&asset=fox&count=15').asset).toEqual({ id: 'fox', count: 15 });
     expect(parseUrlOptions('?debug=1&count=15').asset).toBeUndefined();
