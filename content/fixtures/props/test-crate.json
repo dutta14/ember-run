@@ -1,0 +1,22 @@
+{
+  "contract": 1,
+  "id": "test-crate",
+  "type": "props",
+  "sizeClass": "prop-small",
+  "heightM": 0.5,
+  "motion": "static",
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "test-crate/high.glb",
+      "medium": "test-crate/medium.glb",
+      "low": "test-crate/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (scripts/assets/make-fixtures.ts)"
+  }
+}
