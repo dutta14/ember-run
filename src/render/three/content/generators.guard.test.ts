@@ -38,8 +38,6 @@ const SOUNDS_RESOLVER = 'audio/sounds.ts';
  * the species views onto `fox`/`rabbit`/`deer`/`owlet`/`parent-owl` handles; WP-3 shrinks the builder rows to empty, WP-4 the `SOUNDS` row; a row that no longer matches fails the last test.
  */
 const ALLOWED = [
-  // WP-3: the rock refuge draws the `refuge-rock` model.
-  'render/three/refugeKinds/rock.ts → render/three/refugeKinds/rockOutcrop.ts',
   // WP-4: `audio/sounds.ts` becomes the one resolver.
   'audio/AudioEngine.ts → audio/soundBank.ts (SOUNDS)',
 ];

@@ -1,0 +1,45 @@
+import { Box3, BoxGeometry, Mesh, Object3D } from 'three';
+import { describe, expect, it } from 'vitest';
+import type { RefugeDefOf } from '../../../sim/terrain';
+import { fitRock, Z_HALF, Z_MID } from './rockFit';
+
+function rock(x0: number, x1: number, foot: number, top: number): RefugeDefOf<'rock'> {
+  const mid = (x0 + x1) / 2;
+  return { id: 1, kind: 'rock', x0, x1, bedY: foot, waterY: top, boulders: [{ x0, x1: mid, foot, top: top - 0.3 }, { x0: mid, x1, foot: foot + 0.2, top }] };
+}
+
+function fitted(def: RefugeDefOf<'rock'>): { root: Object3D; box: Box3 } {
+  const root = new Object3D().add(new Mesh(new BoxGeometry(2, 1, 3).translate(5, 0.5, -1)));
+  fitRock(root, def);
+  root.updateMatrixWorld(true);
+  return { root, box: new Box3().setFromObject(root) };
+}
+
+describe('fitRock (M9 WP-3: an authored rock refuge fitted per placement)', () => {
+  it('stretches the model over the boulders span and height, seated on the lowest foot at the outcrop depth', () => {
+    const { box } = fitted(rock(10, 16, 2, 4.5));
+    expect(box.min.x).toBeCloseTo(10);
+    expect(box.max.x).toBeCloseTo(16);
+    expect(box.min.y).toBeCloseTo(2);
+    expect(box.max.y).toBeCloseTo(4.5);
+    expect(box.min.z).toBeCloseTo(Z_MID - Z_HALF);
+    expect(box.max.z).toBeCloseTo(Z_MID + Z_HALF);
+  });
+
+  it('gives two refuges of different size two different scales', () => {
+    const a = fitted(rock(0, 6, 0, 2)).root.scale;
+    const b = fitted(rock(0, 9, 0, 3)).root.scale;
+    expect(b.x).toBeGreaterThan(a.x);
+    expect(b.y).toBeGreaterThan(a.y);
+  });
+
+  it('fits again from scratch when the same root is placed for another refuge', () => {
+    const def = rock(3, 8, 1, 2);
+    const { root } = fitted(rock(0, 20, 0, 9));
+    fitRock(root, def);
+    root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(root);
+    expect(box.min.x).toBeCloseTo(3);
+    expect(box.max.y).toBeCloseTo(2);
+  });
+});

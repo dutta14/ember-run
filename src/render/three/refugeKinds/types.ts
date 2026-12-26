@@ -1,7 +1,6 @@
 import type { Refuge } from '../../../sim/refuges';
 import type { RefugeDefOf } from '../../../sim/terrain';
 import type { RefugeKind } from '../../../sim/types';
-import type { BufferGeometry } from 'three';
 import type { Batch } from '../batch';
 import type { HeightSource } from '../terrain';
 import type { Perch } from './perch';
@@ -43,6 +42,4 @@ export interface RefugeView<K extends RefugeKind = RefugeKind> {
   readonly ring: boolean;
   /** Sheltered animal `k` of `total` (scale `size`): where it rests on this kind's surface, clear of the fox at `foxX`. */
   perch(def: RefugeDefOf<K>, k: number, total: number, size: number, ground: HeightSource, foxX: number): Perch;
-  /** Static solid dressing built once per refuge (`RefugeGround`), e.g. the rock outcrop. */
-  ground?(def: RefugeDefOf<K>): BufferGeometry;
 }

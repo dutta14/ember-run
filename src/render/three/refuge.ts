@@ -3,6 +3,7 @@ import { REFUGE } from '../../config/animals';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import { FIXED, lerp3 } from '../shared/palette';
 import { Batch } from './batch';
+import type { HandleOf } from './content/kit';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
@@ -36,10 +37,11 @@ export class RefugeLayer {
   private readonly c = new Color();
   private time = 0;
 
-  constructor(fog: FogUniforms, time: { value: number }) {
+  /** `rock`: the `refuge-rock` content the rock refuges draw. */
+  constructor(fog: FogUniforms, time: { value: number }, rock: HandleOf<'model'>) {
     this.rings = new Batch({ cap: 40, facing: 'flat', shape: 'ring', additive: true, fog, time, renderOrder: 26 });
     this.glows = new Batch({ cap: 120, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 27 });
-    this.ground = new RefugeGround(fog);
+    this.ground = new RefugeGround(fog, rock);
     this.group.add(this.rings.mesh, this.glows.mesh, this.ground.group);
   }
 
@@ -87,6 +89,7 @@ export class RefugeLayer {
     this.glows.begin();
     const kd = 1 - Math.exp(-f.dt / 0.3);
     this.ground.update(
+      f,
       refuges.map((r) => r.def),
       left,
       right,
@@ -162,6 +165,11 @@ export class RefugeLayer {
     }
     this.rings.end();
     this.glows.end();
+  }
+
+  /** An authored rock's tier swap (`RefugeGround.redraw`). */
+  redraw(rock: HandleOf<'model'>): void {
+    this.ground.redraw(rock);
   }
 
   dispose(): void {
