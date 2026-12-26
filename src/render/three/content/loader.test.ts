@@ -6,7 +6,7 @@ import { createFogUniforms } from '../materials';
 import { ContentLoader, createContentLoader, type BuildModel } from './loader';
 import { ContentTiers } from './tiers';
 import { ContentSlot } from './slot';
-import type { ContentHandle, ContentModel, ModelContent } from './types';
+import type { ContentHandle, ContentModel, KitContent, ModelContent } from './types';
 
 const entry = (id: string, critical: boolean): Record<string, unknown> => ({
   contract: 1,
@@ -389,7 +389,16 @@ describe('ContentLoader', () => {
   });
 });
 
-describe('species tier swaps (ContentTiers, M9 decision 31)', () => {
+/** A kit stub that counts its disposals. */
+function kit(): KitContent & { disposed: number } {
+  const k = { form: 'kit' as const, kind: 'procedural' as const, stats: { triangles: 1, bones: 0, bytes: 0 }, pieces: [], disposed: 0, dispose: () => void k.disposed++ };
+  return k;
+}
+
+describe.each([
+  ['model', model],
+  ['kit', kit],
+] as const)('tier swaps of a %s consumer (ContentTiers, M9 decision 31)', (form, stub) => {
   /** `a` preloaded at High from `first` (its kind decides the path) and claimed by a tracked consumer. */
   async function consumer(first: ContentModel): Promise<{ loader: ContentLoader; tiers: ContentTiers; calls: ReturnType<typeof deferredBuild>['calls']; rebuilt: string[] }> {
     const { build, calls } = deferredBuild();
@@ -400,13 +409,13 @@ describe('species tier swaps (ContentTiers, M9 decision 31)', () => {
     await ready;
     const tiers = new ContentTiers(loader);
     const rebuilt: string[] = [];
-    tiers.claim('a', ['model'], { rebuild: (h) => rebuilt.push(h.tier) });
+    tiers.claim('a', [form], { rebuild: (h) => rebuilt.push(h.tier) });
     return { loader, tiers, calls, rebuilt };
   }
-  const authored = (): ReturnType<typeof model> => Object.assign(model(), { kind: 'authored' as const });
+  const authored = (): ContentModel & { disposed: number } => Object.assign(stub(), { kind: 'authored' as const });
 
   it('a procedural entry records the new tier at once: nothing is built, rebuilt or freed', async () => {
-    const high = model();
+    const high = stub();
     const { loader, tiers, calls, rebuilt } = await consumer(high);
     tiers.request('low');
     await flush();
