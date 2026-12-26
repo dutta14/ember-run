@@ -142,6 +142,7 @@ test.describe.serial('M9 test-quadruped swapped in as the fox and the rabbits (c
       60,
     );
     expect(frames).toHaveLength(60);
+    // x is the drawn body bone's world x; twinX is the batch path's matrix applied to that bone's rest point.
     expect(frames.some((cs) => cs.length > 0), 'skinned rabbits drawn').toBe(true);
     frames.forEach((cs, i) => cs.forEach((c, k) => expect(Math.abs(c.x - c.twinX), `frame ${i} copy ${k}`).toBeLessThanOrEqual(0.05)));
     expect(frames.flat().every((c) => typeof c.sampleBone === 'number'), 'the fixture has fore_upper_r').toBe(true);

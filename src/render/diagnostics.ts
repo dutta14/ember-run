@@ -151,9 +151,9 @@ export interface ContentDrawn {
 
 /** One skinned follower copy (pm-spec criterion 35): where it drew, where its batch twin would, and its sampled leg. */
 export interface SkinnedCopy {
-  /** World x of the copy's root. */
+  /** World x of the copy's drawn `body` bone, read from the scene graph. */
   x: number;
-  /** World x where `FollowerMotion` placed the animal: what the batch path would draw. */
+  /** World x of the same rest point under `FollowerMotion`'s matrix for the animal (the batch path's body matrix). */
   twinX: number;
   /** Rotation (rad) of `fore_upper_r` away from its rest pose; null when the rig has no such bone. */
   sampleBone: number | null;

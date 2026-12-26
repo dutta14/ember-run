@@ -1,4 +1,4 @@
-import { Mesh, Vector3, type Matrix4, type Object3D } from 'three';
+import { Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentDrawn, SkinnedCopy } from '../../diagnostics';
 import { bindJoints, poseQuadruped, type QuadrupedJoints } from '../content/poseQuadruped';
@@ -33,8 +33,12 @@ export interface FollowerDraw {
 interface Copy {
   readonly inst: ContentInstance;
   readonly joints: QuadrupedJoints;
-  /** Where `FollowerMotion` placed the animal this frame (parent space). */
-  readonly twin: Vector3;
+  /** The rig's `body` bone (its root when the rig has none): what the copy's drawn position is read from. */
+  readonly body: Object3D;
+  /** `body`'s rest point in the copy's own frame, read once at bind, before any placement. */
+  readonly rest: Vector3;
+  /** This frame's matrix from `FollowerMotion` (parent space): the batch path draws the animal's body at it. */
+  readonly at: Matrix4;
 }
 
 /**
@@ -72,7 +76,7 @@ export class SkinnedFollowers implements FollowerDraw {
     const copy = this.pool[this.n] ?? this.grow();
     this.n++;
     const r = copy.inst.root;
-    copy.twin.setFromMatrixPosition(world);
+    copy.at.copy(world);
     world.decompose(r.position, r.quaternion, r.scale);
     r.scale.multiplyScalar(this.fit);
     r.visible = true;
@@ -87,11 +91,16 @@ export class SkinnedFollowers implements FollowerDraw {
     }
   }
 
+  /**
+   * Each copy drawn this frame (M9 decision 30): `x` is where the scene graph put its `body` bone (the drawn result),
+   * `twinX` where the batch path's matrix puts the same rest point, fitted (`at` · fit · rest), never read back from
+   * the copy's own transform.
+   */
   copies(): SkinnedCopy[] {
-    return this.pool.slice(0, this.n).map(({ inst, joints, twin }) => {
+    return this.pool.slice(0, this.n).map(({ joints, body, rest, at }) => {
       const leg = joints.fore_upper_r;
-      const twinX = this.parent.localToWorld(twin.clone()).x;
-      return { x: inst.root.getWorldPosition(new Vector3()).x, twinX, sampleBone: leg ? leg.bone.quaternion.angleTo(leg.rest) : null };
+      const twinX = this.parent.localToWorld(rest.clone().multiplyScalar(this.fit).applyMatrix4(at)).x;
+      return { x: body.getWorldPosition(new Vector3()).x, twinX, sampleBone: leg ? leg.bone.quaternion.angleTo(leg.rest) : null };
     });
   }
 
@@ -118,7 +127,9 @@ export class SkinnedFollowers implements FollowerDraw {
       o.frustumCulled = false;
       this.meshes.push(o);
     });
-    const copy = { inst, joints: bindJoints(inst), twin: new Vector3() };
+    const joints = bindJoints(inst);
+    const body = inst.bone('body') ?? inst.root;
+    const copy = { inst, joints, body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4() };
     this.pool.push(copy);
     return copy;
   }

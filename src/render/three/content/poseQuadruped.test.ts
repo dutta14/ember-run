@@ -204,18 +204,47 @@ describe('SkinnedFollowers: a follower species drawn from a skinned model', () =
     expect(leg(a)?.angleTo(leg(b) ?? new Quaternion())).toBeCloseTo(0.42, 5);
   });
 
-  it('reports each drawn copy: its world x, the world x of its batch twin, and its leg rotation off rest', async () => {
+  /** Two copies of the fixture deer under a parent at x = 10, the first mid-stride; the body bone sits off the feet. */
+  async function drawnPair(): Promise<{ draw: SkinnedFollowers; parent: Group }> {
     const parent = new Group();
     parent.position.x = 10;
     const draw = new SkinnedFollowers(Object.assign(await fixture(), { id: 'test-quadruped', tier: 'high' as const }), FOLLOWER_MOTION.deer, 3, parent, 1);
     draw.begin();
-    draw.push(world(1, 1), pose({ phase: Math.PI / 2, stride: 1 }));
+    draw.push(new Matrix4().compose(new Vector3(1, 0, 0.3), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI), new Vector3(2, 2, 2)), pose({ phase: Math.PI / 2, stride: 1 }));
     draw.push(world(4, 1), restPose());
     draw.end();
     parent.updateMatrixWorld(true);
-    const copies = draw.copies();
-    expect(copies.map((c) => [c.x, c.twinX])).toEqual([[11, 11], [14, 14]]);
+    return { draw, parent };
+  }
+
+  it("reports each drawn copy: its body bone's world x, the batch twin's x for the same point, and its leg rotation off rest", async () => {
+    const copies = (await drawnPair()).draw.copies();
+    // The fixture's body bone is 0.04 m behind the feet (scaled by the spec fit and the animal's scale, turned by its yaw).
+    const fit = FOLLOWER_MOTION.deer.top;
+    expect(copies[0]?.twinX).toBeCloseTo(11 + 0.04 * fit * 2, 6);
+    expect(copies[1]?.twinX).toBeCloseTo(14 - 0.04 * fit, 6);
+    for (const c of copies) expect(c.x).toBeCloseTo(c.twinX, 6);
     expect(copies[0]?.sampleBone).toBeCloseTo(0.42, 5);
     expect(copies[1]?.sampleBone).toBeCloseTo(0, 6);
+  });
+
+  it('detects a rig drawn away from its batch twin: an offset copy root moves x and not twinX (criterion 35d can fail)', async () => {
+    const { draw, parent } = await drawnPair();
+    const before = draw.copies()[1];
+    const root = parent.children[1];
+    if (!root || !before) throw new Error('two copies');
+    root.position.x += 0.3;
+    const after = draw.copies()[1];
+    expect(after?.twinX).toBe(before.twinX);
+    expect(Math.abs((after?.x ?? 0) - (after?.twinX ?? 0))).toBeCloseTo(0.3, 6);
+  });
+
+  it('measures the drawn body, not the copy root: a body bone shifted inside the rig is detected too', async () => {
+    const { draw, parent } = await drawnPair();
+    const body = parent.children[1]?.getObjectByName('body');
+    if (!body) throw new Error('fixture body bone');
+    body.position.z += 0.1; // glTF z is the animal's forward axis
+    const c = draw.copies()[1];
+    expect(Math.abs((c?.x ?? 0) - (c?.twinX ?? 0))).toBeGreaterThan(0.01);
   });
 });
