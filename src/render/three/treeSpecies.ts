@@ -1,7 +1,8 @@
+import { PINE_CONTENT } from '../../biomes/pine/content';
 import { h01 } from './frame';
 
-/** The three tree species (content ids `pine`, `fir`, `aspen`) and the per-tree picks the rows make from them. */
-export const SPECIES = ['pine', 'fir', 'aspen'] as const;
+/** The three tree species (the pine biome's tree content ids) and the per-tree picks the rows make from them. */
+export const SPECIES = PINE_CONTENT.trees;
 export type Species = (typeof SPECIES)[number];
 export type { Lod } from './flora/builder';
 

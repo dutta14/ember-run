@@ -1,13 +1,14 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PINE_CONTENT } from '../../biomes/pine/content';
 import type { HandleOf } from './content/kit';
 import { KIND_ATTR, PROP_BOULDER, PROP_BOULDER_B, PROP_BOULDER_C, PROP_LOG, PROP_STUMP } from './propKinds';
 
 /** A prop id's handle: the procedural kit, or an authored static model baked into the pack (architecture §3.4). */
 export type PropHandle = HandleOf<'kit' | 'model'>;
 
-/** The prop content ids, each one slot of the packed mesh. */
-export const PROP_IDS = ['boulder', 'log', 'stump'] as const;
+/** The prop content ids (the pine biome's), each one slot of the packed mesh. */
+export const PROP_IDS = PINE_CONTENT.props;
 export type PropId = (typeof PROP_IDS)[number];
 
 /** Mesh kinds each id fills: the boulder's three variants, the log, the stump. */

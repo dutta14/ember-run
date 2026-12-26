@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME_GAMEPLAY, mixGameplay, type BiomeGameplay } from './gameplay';
+import { PINE_CONTENT } from './pine/content';
 import { PINE_FIRE } from './pine/fire';
 import { PINE_GAMEPLAY } from './pine/gameplay';
 import { PINE_PRESENTATION } from './pine/presentation';
@@ -117,7 +118,7 @@ describe('presentation registry', () => {
 
   it('names its trees, props and scenery pieces by production content id, each of its own type (M9 criterion 17)', () => {
     const { entries } = loadManifest(false);
-    const { trees, props, scenery } = PINE_PRESENTATION.vegetation;
+    const { trees, props, scenery } = PINE_CONTENT;
     const typeOf = (id: string): string | undefined => entries.find((e) => e.id === id)?.type;
     expect([...trees, ...props, ...scenery].map(typeOf)).toEqual([...trees.map(() => 'trees'), ...props.map(() => 'props'), ...scenery.map(() => 'scenery')]);
   });

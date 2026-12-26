@@ -70,10 +70,6 @@ export const PINE_PRESENTATION = {
     foliage: [0x2f5a40, 0x3c4030, 0x2c1c18],
   },
   vegetation: {
-    /** Content ids (M9): the trees `shares` weight, in order; the props and the scenery pieces the biome draws. */
-    trees: ['pine', 'fir', 'aspen'],
-    props: ['boulder', 'log', 'stump'],
-    scenery: ['shrub', 'tuft', 'trunk'],
     /** Species shares [pine, fir, aspen] for the gameplay row, B1, B2, B3 (§B.1). */
     shares: [
       [0.55, 0.3, 0.15],
