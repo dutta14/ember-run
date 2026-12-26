@@ -122,6 +122,10 @@ export function validateEntry(json: unknown, path: string): string[] {
   p.need(json, 'critical');
 
   if (p.need(json, 'source')) validateSource(json.source, audio, p);
+  if (isObj(json.source) && json.source.kind === 'authored' && isStr(json.id)) {
+    if (json.skeleton === 'bird') p.say(`authored "${json.id}" needs the bird binding (M16 A2); contract v1.1 accepts procedural birds only`);
+    if (json.type === 'scenery') p.say(`authored "${json.id}" has no consumer until M16.1; contract v1.1 accepts procedural scenery only`);
+  }
   if (p.need(json, 'licence')) validateLicence(json.licence, p);
   return p.lines;
 }

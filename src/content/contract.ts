@@ -55,6 +55,9 @@ export const BIRD_BONES: BoneTable = [
 /** `parts` motion (decision 2): `body`, then `limb_<group>_<i>` with an optional `limb_<group>_<i>_lower` child; node origins are the pivots. */
 export const PART_NAME = /^(body|limb_[a-z]+_\d+(_lower)?)$/;
 
+/** Contract v1.1: an authored tree's material names; the tree conform reads its trunk and crown from them. */
+export const TREE_MATERIALS = ['trunk', 'foliage'] as const;
+
 /** Rest rotations must be identity within this, per quaternion component; v1 does not retarget. */
 export const REST_EPS = 1e-4;
 /** Contract §3: feet within `footY` m of y = 0, centre within `centreFrac` of the horizontal extent, height within `heightFrac` of `heightM`. */

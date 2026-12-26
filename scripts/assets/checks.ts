@@ -1,7 +1,7 @@
 import { ImageUtils, WebIO, type Document, type Node } from '@gltf-transform/core';
 import { validateBytes } from 'gltf-validator';
 import { Matrix4, Vector3 } from 'three';
-import { BIRD_BONES, BUDGETS, PART_NAME, QUADRUPED_BONES, QUADRUPED_MIN_TAIL, REST_EPS, SPACE, type Tier } from '../../src/content/contract.ts';
+import { BIRD_BONES, BUDGETS, PART_NAME, QUADRUPED_BONES, QUADRUPED_MIN_TAIL, REST_EPS, SPACE, TREE_MATERIALS, type Tier } from '../../src/content/contract.ts';
 import type { ContentEntry } from '../../src/content/schema.ts';
 
 /** One authored tier file to check: its repo-relative path, bytes, entry and tier. */
@@ -68,6 +68,9 @@ export async function checkGlb(g: GlbInput): Promise<string[]> {
   checkBudget(doc, g, say);
   if (g.entry.motion === 'skinned') checkSkeleton(doc, g.entry.skeleton === 'bird' ? 'bird' : 'quadruped', say);
   if (g.entry.motion === 'parts') checkParts(doc, say);
+  if (g.entry.type === 'trees') {
+    for (const m of doc.getRoot().listMaterials()) if (!(TREE_MATERIALS as readonly string[]).includes(m.getName())) say(`tree material "${m.getName()}" is not "trunk" or "foliage"`);
+  }
   if (g.entry.motion === 'clips') {
     const clips = new Set(doc.getRoot().listAnimations().map((a) => a.getName()));
     for (const c of g.entry.clips ?? []) if (!clips.has(c)) say(`missing clip "${c}"`);

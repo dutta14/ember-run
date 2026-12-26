@@ -138,6 +138,7 @@ With `motion: "clips"`, the manifest lists the clip names (`"clips": ["idle", "f
 - **No baked lighting, shadows or ambient occlusion** in the base colour: the game lights the scene, and the fire changes it.
 - **No glTF extensions** in v1: `uses glTF extension "<x>"; contract v1 allows none`.
 - Textures are **powers of two** on both sides and no larger than the tier's cap (§10).
+- **Trees (v1.1)** name each material `trunk` or `foliage`: the game merges the meshes per material, bends and burns the foliage as the crown, and keeps the trunk standing. Any other name fails: `tree material "<name>" is not "trunk" or "foliage"`. One file per quality tier serves all three distance levels.
 
 ## 12. Art direction
 

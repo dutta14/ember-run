@@ -16,6 +16,8 @@ export interface Piece {
   half: V3;
   bone?: string;
   rgb?: V3;
+  /** Material name (default `body`): pieces sharing one are one primitive, in first-use order. */
+  material?: string;
 }
 /** Today's fox bone offsets (game frame: +X forward, +Z the animal's right) turned into glTF space: x = −z, z = x. */
 const g = (x: number, y: number, z: number): V3 => [-z, y, x];
@@ -151,21 +153,31 @@ function pieceBoxes(pieces: Piece[]): { pos: Float32Array<ArrayBuffer>; idx: Uin
   return { pos: new Float32Array(pos), idx: new Uint16Array(idx), nrm: new Float32Array(nrm), uv: new Float32Array(uv), rgb: new Float32Array(rgb) };
 }
 
+/** A primitive over `pos`/`idx`, with `nrm` and `rgb` (as NORMAL and COLOR_0) when given. */
+function primitive(doc: Document, buf: ReturnType<Document['createBuffer']>, g: { pos: Float32Array<ArrayBuffer>; idx: Uint16Array<ArrayBuffer>; nrm?: Float32Array<ArrayBuffer>; rgb?: Float32Array<ArrayBuffer> }): ReturnType<Document['createPrimitive']> {
+  const prim = doc
+    .createPrimitive()
+    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(g.pos).setBuffer(buf))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(g.idx).setBuffer(buf));
+  if (g.nrm) prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(g.nrm).setBuffer(buf));
+  if (g.rgb) prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(g.rgb).setBuffer(buf));
+  return prim;
+}
+
 export async function buildModel(m: Model = {}): Promise<Uint8Array> {
   const doc = new Document();
   const buf = doc.createBuffer();
   const scene = doc.createScene();
-  const pieces = m.pieces ? pieceBoxes(m.pieces) : null;
-  const { pos, idx } = pieces ?? boxes(m.boxes ?? 1, m);
-  const prim = doc
-    .createPrimitive()
-    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(pos).setBuffer(buf))
-    .setIndices(doc.createAccessor().setType('SCALAR').setArray(idx).setBuffer(buf));
-  if (pieces) {
-    prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(pieces.nrm).setBuffer(buf));
-    prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(pieces.rgb).setBuffer(buf));
-    prim.setMaterial(doc.createMaterial('body').setRoughnessFactor(1).setMetallicFactor(0));
-  }
+  const materials = [...new Set((m.pieces ?? []).map((p) => p.material ?? 'body'))];
+  const prims = materials.map((name) => {
+    const pieces = pieceBoxes((m.pieces ?? []).filter((p) => (p.material ?? 'body') === name));
+    return { pieces, prim: primitive(doc, buf, pieces).setMaterial(doc.createMaterial(name).setRoughnessFactor(1).setMetallicFactor(0)) };
+  });
+  const first = prims[0];
+  const pieces = first?.pieces ?? null;
+  const geo = pieces ?? boxes(m.boxes ?? 1, m);
+  const { pos } = geo;
+  const prim = first?.prim ?? primitive(doc, buf, geo);
   if (m.texture) {
     const [w, h, noise] = m.texture;
     const tex = doc.createTexture().setImage(png(w, h, noise, m.planks)).setMimeType('image/png');
@@ -173,7 +185,9 @@ export async function buildModel(m: Model = {}): Promise<Uint8Array> {
     const uv = pieces?.uv ?? new Float32Array((pos.length / 3) * 2);
     prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(uv).setBuffer(buf));
   }
-  const meshNode = doc.createNode('mesh').setMesh(doc.createMesh().addPrimitive(prim));
+  const mesh = doc.createMesh();
+  for (const p of prims.length > 0 ? prims.map((q) => q.prim) : [prim]) mesh.addPrimitive(p);
+  const meshNode = doc.createNode('mesh').setMesh(mesh);
   scene.addChild(meshNode);
   const named = new Map<string, Node>();
   if (m.parts) {

@@ -1,7 +1,7 @@
 import { Group, MeshBasicMaterial } from 'three';
 import { buildFoxRig, foxGeometry } from '../render/three/species/fox';
 import doc from '../../docs/design/asset-contract.md?raw';
-import { BIRD_BONES, BUDGETS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS } from './contract';
+import { BIRD_BONES, BUDGETS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS, TREE_MATERIALS } from './contract';
 
 describe('contract v1 quadruped skeleton', () => {
   const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), [], foxGeometry(false));
@@ -29,7 +29,7 @@ describe('docs/design/asset-contract.md', () => {
   });
 
   it('names every bone, socket, size class and allowed licence in contract.ts', () => {
-    const names = [...QUADRUPED_BONES, ...BIRD_BONES].map(([name]) => name).concat(SOCKETS, SIZE_CLASSES, LICENCES);
+    const names = [...QUADRUPED_BONES, ...BIRD_BONES].map(([name]) => name).concat(SOCKETS, SIZE_CLASSES, LICENCES, TREE_MATERIALS);
     expect(names.filter((n) => !doc.includes(`\`${n}\``))).toEqual([]);
   });
 
