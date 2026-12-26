@@ -13,7 +13,7 @@
 
 An asset is done when all of these are true. Only then does it replace the procedural version, which is then **deleted**:
 
-1. **Contract:** it passes the CI contract check in `docs/design/asset-contract.md` (written in M8): scale, axes, origin, standard skeleton, sockets, animation clips, per-tier budgets, PBR materials.
+1. **Contract:** it passes the CI contract check in [design/asset-contract.md](design/asset-contract.md) (contract v1, M8): scale, axes, origin, standard skeleton, sockets, animation clips, per-tier budgets, PBR materials.
 2. **Fidelity:** it passes the M4.5 art-direction gate at 1× and 2×, calm and fire-lit, at High, Medium and Low. Low is a lighter version of the same asset, not a second design.
 3. **Consistency:** it reads as the same world as the assets around it: grounded stylized (D8), the shared palette, and matching detail levels.
 4. **Readability:** the player can still read it in play: silhouette against smoke and fire, size at gameplay zoom, and the state it shows (following, carried, sheltering, fleeing).

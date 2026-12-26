@@ -1,6 +1,7 @@
 import { Group, MeshBasicMaterial } from 'three';
 import { buildFoxRig } from '../render/three/species/fox';
-import { QUADRUPED_BONES } from './contract';
+import doc from '../../docs/design/asset-contract.md?raw';
+import { BIRD_BONES, BUDGETS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS } from './contract';
 
 describe('contract v1 quadruped skeleton', () => {
   const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), []);
@@ -19,5 +20,23 @@ describe('contract v1 quadruped skeleton', () => {
       expect(rig.bones[named.indexOf(`${side}_l`)]?.position.z).toBeLessThan(0);
     }
     expect(rig.bones[named.indexOf('ear_r')]?.position.z).toBeGreaterThan(0);
+  });
+});
+
+describe('docs/design/asset-contract.md', () => {
+  it('says which contract version it is', () => {
+    expect(doc).toContain('**Contract v1.**');
+  });
+
+  it('names every bone, socket, size class and allowed licence in contract.ts', () => {
+    const names = [...QUADRUPED_BONES, ...BIRD_BONES].map(([name]) => name).concat(SOCKETS, SIZE_CLASSES, LICENCES);
+    expect(names.filter((n) => !doc.includes(`\`${n}\``))).toEqual([]);
+  });
+
+  it('lists every budget number, formatted as the validator prints it (texture sides ungrouped, like 1024×2048)', () => {
+    const shown = Object.values(BUDGETS).flatMap((tiers) =>
+      Object.values(tiers).flatMap((b) => [b.triangles, b.bones, b.bytes].map((n) => n.toLocaleString('en-US')).concat(String(b.texture))),
+    );
+    expect(shown.filter((n) => !doc.includes(n))).toEqual([]);
   });
 });
