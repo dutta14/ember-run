@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "id": "fox",
+  "type": "species",
+  "sizeClass": "small-animal",
+  "heightM": 0.77,
+  "motion": "skinned",
+  "skeleton": "quadruped",
+  "proceduralMotion": true,
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "fox", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/species/fox.ts)" }
+}
