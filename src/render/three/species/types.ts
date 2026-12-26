@@ -68,9 +68,9 @@ export interface ActorBuilder {
   scale: number;
   /** Hop height (× scale) at full gait: rabbits bound, deer glide. */
   hop: number;
-  /** M4.9 follower leg-cycle cadence vs ground speed (ART.MOTION.cadence; hoppers bounce twice per cycle); the fox's rig is driven by gait.ts instead. */
+  /** M4.9 follower leg-cycle cadence vs ground speed (ACTOR_ART.MOTION.cadence; hoppers bounce twice per cycle); the fox's rig is driven by gait.ts instead. */
   cadence?: Cadence;
-  /** M4.9 airborne pose keys (ART.MOTION.air): replaces the gait while the animal is off the ground. */
+  /** M4.9 airborne pose keys (ACTOR_ART.MOTION.air): replaces the gait while the animal is off the ground. */
   air: AirPose;
   /** Ground a hoof covers per leg cycle at full swing (animal units), for jointed walkers; absent for hoppers. */
   strideM?: number;

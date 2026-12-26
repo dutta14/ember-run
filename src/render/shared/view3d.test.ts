@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ART, FRAMING, RENDER, RENDER3D } from '../../config';
+import { ACTOR_ART } from '../../config/art/actors';
+import { FRAMING, RENDER, RENDER3D } from '../../config/view';
 import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, nearness3d, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
 
 describe('dollyDistance', () => {
@@ -100,7 +101,7 @@ describe('nearness3d', () => {
 });
 
 describe('haloAlpha (M3.6 owner bug: no halo in calm)', () => {
-  const [offM, fullM] = ART.HALO.rampM;
+  const [offM, fullM] = ACTOR_ART.HALO.rampM;
 
   it.each([0, nearness3d(45), nearness3d(offM)])('is fully off in calm (nearness %f)', (n) => {
     expect(haloAlpha(n)).toBe(0);

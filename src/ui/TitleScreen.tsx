@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
-import { LEVEL_1_OBJECTIVES } from '../config';
+import { LEVEL_1_OBJECTIVES } from '../config/world';
 import { formatInt, t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Icon } from './icons';

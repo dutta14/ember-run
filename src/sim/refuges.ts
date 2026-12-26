@@ -1,4 +1,4 @@
-import { REFUGE } from '../config';
+import { REFUGE } from '../config/animals';
 import { wildFrontX } from './burnKind';
 import type { Backburn } from './embers';
 import type { FireGrid } from './fire';

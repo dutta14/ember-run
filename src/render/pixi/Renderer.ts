@@ -1,5 +1,9 @@
 import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { FEEL, FIRE_FX, FRAMING, RENDER } from '../../config';
+import { BIOME_PRESENTATION, mixPresentation, type BiomePresentation } from '../../biomes/presentation';
+import { BiomeSampler } from '../../biomes/sampler';
+import { PINE_ONLY } from '../../biomes/schedule';
+import { FEEL } from '../../config/ui';
+import { FIRE_FX, FRAMING, RENDER } from '../../config/view';
 import type { FeelCue } from '../../game/feel';
 import type { FireGrid } from '../../sim/fire';
 import type { Rabbit } from '../../sim/followers';
@@ -69,6 +73,10 @@ export class Renderer implements GameRenderer {
   ];
   private n = 0;
   private lastN = -1;
+  /** Presentation sampler over `world.biomes` (rebuilt only for a new schedule) and the look it gave last frame (§4.3). */
+  private biomes = new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation);
+  private look: BiomePresentation = this.biomes.def(0);
+  private lastT = -1;
   private titleDrift = 0;
   private lastHeat = 0;
   private wasDashing = false;
@@ -83,7 +91,7 @@ export class Renderer implements GameRenderer {
 
   private constructor(private readonly app: Application) {
     this.tex = createTextures();
-    this.atm = atmosphere(0);
+    this.atm = atmosphere(0, this.look.ATMOS);
     this.sky = new Sprite(this.tex.sky);
     this.fire = new FireView(this.tex, {
       onCrownFlare: (x) => {
@@ -328,8 +336,14 @@ export class Renderer implements GameRenderer {
     this.n += (nRaw - this.n) * (1 - Math.exp(-animDt / RENDER.NEARNESS_TAU));
     if (title) this.n = 0;
     const n = this.n;
-    if (Math.abs(n - this.lastN) > 0.002) {
-      atmosphere(n, this.atm);
+    if (this.biomes.schedule !== world.biomes) this.biomes = new BiomeSampler(world.biomes, BIOME_PRESENTATION, mixPresentation);
+    const look = this.biomes.at(world.fox.x);
+    // A new biome or a moving blend repaints like a nearness change (the mix scratch is the same object across a blend).
+    const t = this.biomes.blend.t;
+    if (Math.abs(n - this.lastN) > 0.002 || look !== this.look || Math.abs(t - this.lastT) > 0.002) {
+      this.look = look;
+      this.lastT = t;
+      atmosphere(n, look.ATMOS, this.atm);
       this.tex.paintSky(this.atm.skyTop, this.atm.skyMid, this.atm.skyHorizon);
       this.lastN = n;
     }
@@ -346,7 +360,7 @@ export class Renderer implements GameRenderer {
     const wv = this.weatherVis;
     if (title) Object.assign(wv, createWeatherVisual());
     else applyWeather(wv, world.weather, world.director.wind, world.smoke.veil, animDt, this.flags.reducedFlash);
-    this.terrain.draw(cam, terrain, world.refuges, fire, atm, this.time, wv.windVis, this.flags);
+    this.terrain.draw(cam, terrain, world.refuges, fire, atm, look.GROUND.litter[0], this.time, wv.windVis, this.flags);
     this.fire.update(cam, fire, terrain, title ? 0 : world.wind, n, animDt, this.flags);
     this.smokeVeil.draw(cam, pose.x, wv.smoke);
 
@@ -387,7 +401,7 @@ export class Renderer implements GameRenderer {
     const near = na < 0 || na > 0.7 ? 0 : peak * this.nearPeak * (na < 0.08 ? na / 0.08 : 1 - (na - 0.08) / 0.62);
     this.vignette.alpha = Math.min(1, atm.vignetteAlpha + near);
 
-    this.inset.update(world, cam, atm, this.touch, alpha, animDt, this.flags, !title && !world.over, this.weatherVis.windVis);
+    this.inset.update(world, cam, atm, look.GROUND.litter[0], this.touch, alpha, animDt, this.flags, !title && !world.over, this.weatherVis.windVis);
 
     this.app.render();
   }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioEngine } from '../audio/AudioEngine';
-import { SIM } from '../config';
+import { SIM } from '../config/engine';
 import { FakeAudioContext } from '../audio/fakeAudio';
 import { selectRenderer, type LoadedRenderer } from '../render/createRenderer';
 import type { GameRenderer, RendererCallbacks, RendererKind } from '../render/types';

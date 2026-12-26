@@ -1,4 +1,4 @@
-import { ART } from '../../../config';
+import { TREE_ART } from '../../../config/art/trees';
 import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, tube, TRUNK_W, type Lod, type Rng, type V3 } from './builder';
 
 /**
@@ -7,7 +7,7 @@ import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, 
  * Two clusters per crown are "survivors" (id ≥ ASPEN_SURVIVOR): on collapse they shrivel to small charred
  * clumps instead of vanishing.
  */
-const TC = ART.TREE_CARDS;
+const TC = TREE_ART.TREE_CARDS;
 const AS = TC.aspen;
 const DEG = Math.PI / 180;
 

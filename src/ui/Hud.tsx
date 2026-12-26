@@ -1,5 +1,6 @@
 import { createMemo, For, Show, type JSX } from 'solid-js';
-import { EMBER, FOX, OWLET } from '../config';
+import { OWLET } from '../config/animals';
+import { EMBER, FOX } from '../config/fox';
 import { formatInt, plural, t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Icon } from './icons';

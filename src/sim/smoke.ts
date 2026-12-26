@@ -1,4 +1,4 @@
-import { SMOKE } from '../config';
+import { SMOKE } from '../config/fire';
 import type { FireGrid } from './fire';
 import type { WeatherEffect } from './weather';
 

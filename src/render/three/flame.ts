@@ -1,9 +1,9 @@
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { hexLin, type Rgb } from './colorMath';
 
 /**
  * §D.1 flame colour ramps (wildfire / backburn) by temperature T ∈ [0, 1] (1 = hottest).
- * Stops come from ART.FLAME (sRGB hex); the GLSL and the TS evaluator share them, so the
+ * Stops come from FIRE_ART.FLAME (sRGB hex); the GLSL and the TS evaluator share them, so the
  * ramp the shader draws is the one the tests check.
  */
 type FlameKind = 'wild' | 'back';
@@ -22,7 +22,7 @@ interface Stop {
 }
 
 function stops(kind: FlameKind): Stop[] {
-  const F = ART.FLAME;
+  const F = FIRE_ART.FLAME;
   const cols = kind === 'wild' ? F.wild : F.back;
   const ts = kind === 'wild' ? F.wildT : F.backT;
   const as = kind === 'wild' ? F.wildA : F.backA;
@@ -73,11 +73,11 @@ function glslRamp(name: string, s: Stop[]): string {
 /** `vec4 wildRamp(float T)` and `vec4 backRamp(float T)` (linear rgb, alpha). */
 export const FLAME_RAMP_GLSL = glslRamp('wildRamp', WILD) + glslRamp('backRamp', BACK);
 
-const blue = hexLin(ART.FLAME.blueRoot);
+const blue = hexLin(FIRE_ART.FLAME.blueRoot);
 export const FLAME_BLUE_GLSL = `const vec3 FLAME_BLUE = vec3(${f(blue[0])}, ${f(blue[1])}, ${f(blue[2])});\n`;
 
 // M4.5 F1/F2: core → mid → tip ramp (T = 1 → 0) for ground sheets and crown tongues; alpha comes from wildRamp.
-const F2 = ART.FLAME2;
+const F2 = FIRE_ART.FLAME2;
 export const FLAME2_RAMP_GLSL = glslRamp('flame2Ramp', [
   { t: 0, rgb: hexLin(F2.tip), a: 1 },
   { t: 0.5, rgb: hexLin(F2.mid), a: 1 },

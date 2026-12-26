@@ -1,4 +1,5 @@
-import { LAYER, OWLET } from '../config';
+import { OWLET } from '../config/animals';
+import { LAYER } from '../config/engine';
 import { CELL_BURNT, CELL_UNBURNED, type FireGrid } from './fire';
 import { addAnimal, type FollowerState } from './followers';
 import { deriveRng, type Rng } from './rng';

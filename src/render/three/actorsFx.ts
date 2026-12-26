@@ -1,13 +1,13 @@
 import type { Vector3, Vector4, Color } from 'three';
 import type { Drift } from '../../sim/embers';
-import { ART } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
 import { valueNoise1D } from '../../sim/noise';
 import { FIXED } from '../shared/palette';
 import type { Batch } from './batch';
 import type { Frame } from './frame';
 import { lin } from './species/kit';
 
-const EC = ART.EMBER_CARRY;
+const EC = FIRE_ART.EMBER_CARRY;
 /** M96-4: carried-ember halo quad side at actor scale `S` (smaller and behind the head; the face is never hidden). */
 export const emberHaloSide = (S: number, fading: boolean): number => (fading ? 0.2 : 0.35) * S * EC.haloK;
 

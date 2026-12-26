@@ -17,7 +17,7 @@ export interface LookSpec {
   coat: number;
   /** Body length in animal-local units (contact-shadow size, R4: 1.15 × by 0.45 ×). */
   length: number;
-  /** Albedo lift for this species (ART.LOOK.liftBy): a constant or [calm, fire]; omitted → the mood-blended global lift. */
+  /** Albedo lift for this species (ACTOR_ART.LOOK.liftBy): a constant or [calm, fire]; omitted → the mood-blended global lift. */
   lift?: number | readonly [number, number];
   /** Contrast-sensor box width as a fraction of the actor's on-screen height (ContrastSensor `wk`); omitted → 0.6. */
   senseW?: number;
@@ -51,11 +51,11 @@ export interface LookParams {
   coolCol: Rgb;
   coolPow: number;
   coolI: number;
-  /** Albedo lift, capped at ART.LOOK.liftMax (0.30). */
+  /** Albedo lift, capped at ACTOR_ART.LOOK.liftMax (0.30). */
   lift: number;
   /** Contour darkness k (coat × k): 0.22 calm → 0.30 fire. */
   contourK: number;
-  /** Lower-leg cool rim intensity (0 in calm, ART.LOOK.leg.i[1] in fire). */
+  /** Lower-leg cool rim intensity (0 in calm, ACTOR_ART.LOOK.leg.i[1] in fire). */
   legI: number;
   /** R5a backlit-edge target intensity 0..1.6. */
   backlit: number;
@@ -63,7 +63,7 @@ export interface LookParams {
   backdrop: number;
   /** R4 contact-shadow peak alpha. */
   shadowA: number;
-  /** Smoke-row weight 0..1 (the rims' blend toward ART.LOOK.smoke). */
+  /** Smoke-row weight 0..1 (the rims' blend toward ACTOR_ART.LOOK.smoke). */
   smokeK: number;
 }
 

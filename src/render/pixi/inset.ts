@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { FIRE_FX, INSET, RENDER } from '../../config';
+import { FIRE_FX, INSET, RENDER } from '../../config/view';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
 import { ActorsView } from './actorsView';
@@ -84,7 +84,7 @@ export class RefugeInset {
     return this.view.visible ? this.shownId : -1;
   }
 
-  update(world: World, main: Camera, atm: Atmosphere, touch: boolean, alpha: number, dt: number, flags: ViewFlags, active: boolean, windVis: number): void {
+  update(world: World, main: Camera, atm: Atmosphere, litter: number, touch: boolean, alpha: number, dt: number, flags: ViewFlags, active: boolean, windVis: number): void {
     // Keep actor state (last positions, hop-ins) in step even while hidden.
     this.actors.beginFrame(dt);
     const cands = this.candidates;
@@ -106,7 +106,7 @@ export class RefugeInset {
     this.view.x = rect.x;
     this.view.y = rect.y;
     this.layout(rect, main);
-    this.drawContent(world, ref, atm, alpha, dt, flags, windVis);
+    this.drawContent(world, ref, atm, litter, alpha, dt, flags, windVis);
     this.drawLabel(ref, main.uiScale);
   }
 
@@ -124,7 +124,7 @@ export class RefugeInset {
       .stroke({ width: 1.5, color: FIXED.plateInk, alpha: 0.85 });
   }
 
-  private drawContent(world: World, ref: Refuge, atm: Atmosphere, alpha: number, dt: number, flags: ViewFlags, windVis: number): void {
+  private drawContent(world: World, ref: Refuge, atm: Atmosphere, litter: number, alpha: number, dt: number, flags: ViewFlags, windVis: number): void {
     const d = ref.def;
     const rect = this.rect;
     const x0 = d.x0 - INSET.VIEW_BEHIND;
@@ -142,7 +142,7 @@ export class RefugeInset {
     this.sky.height = rect.h;
     this.haze.clear().rect(0, 0, rect.w, rect.h).fill({ color: atm.haze, alpha: atm.hazeBackAlpha });
     // M4 A10: the effective wind for the fire, the shared anticipation-led wind for sway (as the main view).
-    this.terrain.draw(cam, terrain, world.refuges, world.fire, atm, world.time, windVis, flags);
+    this.terrain.draw(cam, terrain, world.refuges, world.fire, atm, litter, world.time, windVis, flags);
     this.fire.update(cam, world.fire, terrain, world.wind, 1, dt, flags);
     this.actors.drawRefuges(cam, world.refuges.all(), terrain, atm.water, flags, false);
     this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, 0, dt, flags, world.fox.x);

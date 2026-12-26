@@ -1,4 +1,4 @@
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { fade, lookParams, newLookParams } from './params';
 import type { ActorLook, LookMood, LookParams } from './types';
 
@@ -24,7 +24,7 @@ export function applyMood(look: ActorLook, mood: LookMood): LookParams {
   u.uContourA.value = p.contourAlpha;
   u.uContourK.value = p.contourK;
   u.uLegI.value = p.legI;
-  const B = ART.LOOK;
+  const B = ACTOR_ART.LOOK;
   look.backlit = fade(look.backlit, p.backlit, mood.dt, B.backlit.fadeS, B.backlit.fadeS);
   u.uBacklit.value = look.backlit;
   look.backdropOn = p.backdrop > 0;

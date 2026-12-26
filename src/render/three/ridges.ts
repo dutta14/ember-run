@@ -1,11 +1,11 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, NormalBlending, ShaderMaterial, Vector3 } from 'three';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { halfWidthAt, h01, type Frame } from './frame';
 import { LUMA_GLSL } from './colorMath';
 import { COVERAGE_GLSL, NOISE_GLSL } from './materials';
 import { calmAerial, hazeW } from './skyAnchor';
 
-type RidgeDef = (typeof ART.RIDGES)[number];
+type RidgeDef = (typeof SKY_ART.RIDGES)[number];
 
 /**
  * The camera here is a 30° side-on view, so the spec's "height above trend" (§C.1, written
@@ -165,7 +165,7 @@ void main() {
   float h3 = erHash(vec2(cell, 5.7));
   float j = (h2 - 0.5) * 0.5;
   float tx = fract(cx) - 0.5 - j;
-  float th = step(${ART.IMPOSTOR.tipGap.toFixed(2)}, h3) * (h3 < ${(ART.IMPOSTOR.tipGap + ART.IMPOSTOR.tipSpire).toFixed(2)} ? 1.0 : 0.66 * (0.25 + 0.75 * h1) * (0.3 + 0.7 * smoothstep(0.25, 0.65, erNoise(vec2(vW.x * 0.045, 1.3)))));
+  float th = step(${SKY_ART.IMPOSTOR.tipGap.toFixed(2)}, h3) * (h3 < ${(SKY_ART.IMPOSTOR.tipGap + SKY_ART.IMPOSTOR.tipSpire).toFixed(2)} ? 1.0 : 0.66 * (0.25 + 0.75 * h1) * (0.3 + 0.7 * smoothstep(0.25, 0.65, erNoise(vec2(vW.x * 0.045, 1.3)))));
   float tw = min(th * (0.7 + 0.6 * fract(h1 * 9.7)) * (1.0 - tipT / max(th, 1e-3)) * (0.88 + 0.08 * sin(6.2832 * (tipT * 3.0 + h2))), 1.0 - 2.0 * abs(j));
   float d = 0.5 * tw - abs(tx);
   float tipW = min(fwidth(d), fwidth(cx) + fwidth(tipT));
@@ -181,12 +181,12 @@ void main() {
   // Forest texture on the slopes: darker tree clumps in a fine noise.
   alb *= mix(1.0, 0.82 + 0.18 * erNoise(vW.xy * vec2(0.35, 0.6)), (1.0 - rock) * (1.0 - vKind));
   // M4.5 W5: ±8% fbm value on the slopes; impostors are dark silhouettes in aerial-perspective value steps.
-  alb *= 1.0 + 2.0 * ${ART.IMPOSTOR.valueStep.toFixed(2)} * (erFbm(vW.xy * vec2(0.018, 0.035)) - 0.5) * (1.0 - vKind);
+  alb *= 1.0 + 2.0 * ${SKY_ART.IMPOSTOR.valueStep.toFixed(2)} * (erFbm(vW.xy * vec2(0.018, 0.035)) - 0.5) * (1.0 - vKind);
   if (vKind > 0.5) {
     float row = floor(fract(vImp.z * 13.7) * 3.0);
     alb = flatC * (0.6 + 0.12 * fract(vImp.z * 5.1)) * mix(0.75, 1.0, vImp.y);
-    alb = mix(alb, mix(uAerial, uImpFire, uN) * 0.6, row * 0.5 * ${ART.IMPOSTOR.aerialK.toFixed(2)});
-    alb *= ${ART.IMPOSTOR_CALM_L.toFixed(2)}; // M4.5 T-fix W5: far forest −25% L
+    alb = mix(alb, mix(uAerial, uImpFire, uN) * 0.6, row * 0.5 * ${SKY_ART.IMPOSTOR.aerialK.toFixed(2)});
+    alb *= ${SKY_ART.IMPOSTOR_CALM_L.toFixed(2)}; // M4.5 T-fix W5: far forest −25% L
   }
   alb *= vInfo.y;
   float ndl = dot(N, uSunDir);
@@ -234,16 +234,16 @@ export class Ridges {
   readonly meshes: Mesh<BufferGeometry, ShaderMaterial>[] = [];
   private readonly layers: Layer[] = [];
   private seed = 1;
-  private readonly nearCol = new Color(ART.RIDGE_NEAR);
-  private readonly impFire = new Color(ART.IMPOSTOR.aerialFire);
+  private readonly nearCol = new Color(SKY_ART.RIDGE_NEAR);
+  private readonly impFire = new Color(SKY_ART.IMPOSTOR.aerialFire);
   /** M4.94 §4: calm sky aerial (the band below the anchored horizon resolves to one colour). */
   readonly aerial = calmAerial(new Color());
   /** Scratch: saw tip heights for the anti-comb rule. */
   private readonly tips = new Float32Array(5);
 
   constructor() {
-    ART.RIDGES.forEach((def, i) => {
-      const saw = i === ART.RIDGES.length - 1 ? SAW_CAP : 0;
+    SKY_ART.RIDGES.forEach((def, i) => {
+      const saw = i === SKY_ART.RIDGES.length - 1 ? SAW_CAP : 0;
       const nv = (COLS + 1) * ROWS + saw * 3;
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(new Float32Array(nv * 3), 3).setUsage(DynamicDrawUsage));
@@ -287,7 +287,7 @@ export class Ridges {
         uGlow: { value: 0 },
         uMist: { value: 0 },
         uBaseY: { value: 0 },
-        uBand: { value: ART.IMPOSTOR.tipBand * Math.abs(def.z) },
+        uBand: { value: SKY_ART.IMPOSTOR.tipBand * Math.abs(def.z) },
         uImpFire: { value: this.impFire },
       };
       // M4.94 W5: coverage-blended edges; still writes depth, and renderOrder keeps far → near.
@@ -346,7 +346,7 @@ export class Ridges {
       // Low drops R4, so the drawn layers take the calm haze ladder from the far end, lifted for the missing
       // mist, bloom and LUT lift (fire values unchanged).
       const c = (this.layers[i - (this.layers.length - count)] ?? l).def;
-      const t0 = count < this.layers.length ? Math.min(ART.SKY_ANCHOR.lowTint[1], c.tint[0] + ART.SKY_ANCHOR.lowTint[0]) : c.tint[0];
+      const t0 = count < this.layers.length ? Math.min(SKY_ART.SKY_ANCHOR.lowTint[1], c.tint[0] + SKY_ART.SKY_ANCHOR.lowTint[0]) : c.tint[0];
       u.uDesat!.value = c.desat[0] + (l.def.desat[1] - c.desat[0]) * n;
       u.uTint!.value = t0 + (l.def.tint[1] - t0) * n;
       (u.uFogCol!.value as Color).copy(light.fogCol);
@@ -377,7 +377,7 @@ export class Ridges {
     const P = (g.getAttribute('position') as BufferAttribute).array as Float32Array;
     const I = (g.getAttribute('aInfo') as BufferAttribute).array as Float32Array;
     const Q = (g.getAttribute('aImp') as BufferAttribute).array as Float32Array;
-    const band = ART.IMPOSTOR.tipBand * Math.abs(l.def.z);
+    const band = SKY_ART.IMPOSTOR.tipBand * Math.abs(l.def.z);
     const d = l.def;
     const D = 0.12 * Math.abs(d.z);
     const hs = l.hs;

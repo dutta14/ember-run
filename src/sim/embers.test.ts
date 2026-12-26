@@ -1,4 +1,6 @@
-import { EMBER, LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
+import { EMBER } from '../config/fox';
 import { createEmbers, spawnDrift, stepEmbers, type EmberState } from './embers';
 import { CELL_BURNING, FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, type FoxState } from './fox';
@@ -20,7 +22,7 @@ interface Rig {
 
 function rig(foxX = 50): Rig {
   const t = flatTerrain();
-  const fire = new FireGrid(t);
+  const fire = new FireGrid(t, PINE_FIRE);
   fire.setWindow(-60, 300);
   const r: Rig = {
     t,
@@ -81,7 +83,7 @@ describe('embers', () => {
   it('keeps the ember when there is nothing to burn underfoot', () => {
     const r = rig();
     setColumn(r.t, 50, { ground: 0 });
-    const fire = new FireGrid(r.t);
+    const fire = new FireGrid(r.t, PINE_FIRE);
     fire.setWindow(-60, 300);
     r.fire = fire;
     r.embers.carried = { life: EMBER.LIFE, fadingAnnounced: false };
@@ -151,7 +153,7 @@ describe('embers', () => {
   it('keeps the ember life counting down after a drop with nothing to burn', () => {
     const r = rig();
     setColumn(r.t, 50, { ground: 0 });
-    const fire = new FireGrid(r.t);
+    const fire = new FireGrid(r.t, PINE_FIRE);
     fire.setWindow(-60, 300);
     r.fire = fire;
     r.embers.carried = { life: EMBER.LIFE, fadingAnnounced: false };

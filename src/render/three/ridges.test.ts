@@ -1,10 +1,11 @@
 import { BufferAttribute, Color, Mesh, type ShaderMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ART, RENDER3D } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
+import { RENDER3D } from '../../config/view';
 import type { Frame } from './frame';
 import { Ridges, type RidgeLight } from './ridges';
 
-const TIER = ART.TIER;
+const TIER = SKY_ART.TIER;
 const COLS = 160;
 const ROWS = 6;
 
@@ -36,19 +37,19 @@ describe('Ridges.farCrest (sky anchor ridge per tier)', () => {
     ['high', 0],
     ['medium', 0],
     ['low', 1],
-  ] as const)('on %s anchors the sky to the farthest ridge actually drawn (ART.RIDGES[%i])', (tier, idx) => {
+  ] as const)('on %s anchors the sky to the farthest ridge actually drawn (SKY_ART.RIDGES[%i])', (tier, idx) => {
     const r = new Ridges();
     r.setSeed(7);
     r.update(frame(tier), light());
     const c = r.farCrest(TIER[tier].ridges, new Vector3());
-    expect(c.z).toBe(ART.RIDGES[idx]!.z);
+    expect(c.z).toBe(SKY_ART.RIDGES[idx]!.z);
     const mesh = r.meshes[idx]!;
     expect(mesh.visible).toBe(true);
     // Every farther layer is hidden on this tier, so no drawn ridge sits above the anchored band.
     for (let i = 0; i < idx; i++) expect(r.meshes[i]!.visible).toBe(false);
     // The anchor is the layer's mean crest: above its base, within its height range.
     expect(c.y).toBeGreaterThan(mesh.position.y);
-    expect(c.y - mesh.position.y).toBeLessThan(ART.RIDGES[idx]!.hMax);
+    expect(c.y - mesh.position.y).toBeLessThan(SKY_ART.RIDGES[idx]!.hMax);
   });
 
   it('gives the same crest for the same seed and spot, and a different one for another seed', () => {

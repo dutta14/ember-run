@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
-import { UI } from '../config';
+import { UI } from '../config/ui';
 import { formatInt, t } from '../copy';
 import type { RunStats } from '../sim/types';
 import type { AppState, GameActions } from './store';

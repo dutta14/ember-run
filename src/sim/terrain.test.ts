@@ -1,10 +1,13 @@
-import { DEER, REFUGE_KINDS, TERRAIN, WORLD } from '../config';
-import { Terrain, type RefugeDefOf } from './terrain';
+import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
+import { REFUGE_KINDS } from '../config/animals';
+import { DEER, TERRAIN, WORLD } from '../config/world';
+import type { RefugeDefOf } from './terrain';
+import { pineTerrain } from './testHelpers';
 
 describe('Terrain', () => {
   it('generates identical terrain for the same seed', () => {
-    const a = new Terrain(5);
-    const b = new Terrain(5);
+    const a = pineTerrain(5);
+    const b = pineTerrain(5);
     a.ensure(900);
     b.ensure(900);
     expect(Array.from(a.height.slice(0, 900))).toEqual(Array.from(b.height.slice(0, 900)));
@@ -13,25 +16,25 @@ describe('Terrain', () => {
   });
 
   it('keeps the start flat so the opening is readable', () => {
-    const t = new Terrain(3);
+    const t = pineTerrain(3);
     for (let x = WORLD.MIN_X; x <= TERRAIN.FLAT_END; x++) expect(t.heightAt(x)).toBe(t.heightAt(WORLD.MIN_X));
   });
 
   it('places the first stream near x = 180 and later streams 220–380 m apart', () => {
-    const t = new Terrain(11);
+    const t = pineTerrain(11);
     t.ensure(2000);
     const first = t.refuges[0];
     expect(first).toBeDefined();
     expect(Math.abs((first?.x0 ?? 0) - TERRAIN.FIRST_STREAM_X)).toBeLessThanOrEqual(4);
     for (let i = 1; i < t.refuges.length; i++) {
       const gap = (t.refuges[i]?.x0 ?? 0) - (t.refuges[i - 1]?.x1 ?? 0);
-      expect(gap).toBeGreaterThanOrEqual(TERRAIN.STREAM_GAP_MIN);
-      expect(gap).toBeLessThanOrEqual(TERRAIN.STREAM_GAP_MAX);
+      expect(gap).toBeGreaterThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_GAP_MIN);
+      expect(gap).toBeLessThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_GAP_MAX);
     }
   });
 
   it('marks stream columns as water with no fuel and a water surface below the banks', () => {
-    const t = new Terrain(2);
+    const t = pineTerrain(2);
     const r = t.refuges[0];
     if (!r) throw new Error('missing refuge');
     for (let c = r.x0; c < r.x1; c++) {
@@ -41,30 +44,30 @@ describe('Terrain', () => {
       expect(t.canopyFuel[t.idx(c)]).toBe(0);
     }
     expect(r.waterY).toBeLessThan(t.heightAt(r.x0 - 1));
-    expect(r.x1 - r.x0).toBeGreaterThanOrEqual(TERRAIN.STREAM_W_MIN);
-    expect(r.x1 - r.x0).toBeLessThanOrEqual(TERRAIN.STREAM_W_MAX);
+    expect(r.x1 - r.x0).toBeGreaterThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_W_MIN);
+    expect(r.x1 - r.x0).toBeLessThanOrEqual(PINE_GAMEPLAY.refuges.STREAM_W_MAX);
   });
 
   it('never places a tree in the water', () => {
-    const t = new Terrain(8);
+    const t = pineTerrain(8);
     t.ensure(1500);
     for (const tree of t.trees) expect(t.isWater(tree.col)).toBe(false);
   });
 
   it('spawns the first rabbit at 70 m and the rest 120–200 m apart', () => {
-    const t = new Terrain(4);
+    const t = pineTerrain(4);
     t.ensure(1500);
     expect(Math.floor(t.rabbitSpawns[0] ?? 0)).toBe(TERRAIN.FIRST_RABBIT_X);
     for (let i = 1; i < t.rabbitSpawns.length; i++) {
       const gap = (t.rabbitSpawns[i] ?? 0) - (t.rabbitSpawns[i - 1] ?? 0);
-      expect(gap).toBeGreaterThanOrEqual(TERRAIN.RABBIT_GAP_MIN);
-      expect(gap).toBeLessThanOrEqual(TERRAIN.RABBIT_GAP_MAX);
+      expect(gap).toBeGreaterThanOrEqual(PINE_GAMEPLAY.wildlife.RABBIT_GAP_MIN);
+      expect(gap).toBeLessThanOrEqual(PINE_GAMEPLAY.wildlife.RABBIT_GAP_MAX);
     }
   });
 
   it('places deer deterministically from their own stream, from 400 m past the start, 280–420 m apart', () => {
-    const a = new Terrain(11);
-    const b = new Terrain(11);
+    const a = pineTerrain(11);
+    const b = pineTerrain(11);
     a.ensure(3000);
     b.ensure(3000);
     expect(a.deerSpawns).toEqual(b.deerSpawns);
@@ -79,7 +82,7 @@ describe('Terrain', () => {
   describe('rock clearings (M4 A5)', () => {
     const R = REFUGE_KINDS.rock;
     const runs = Array.from({ length: 30 }, (_, i) => {
-      const t = new Terrain(i + 1);
+      const t = pineTerrain(i + 1);
       t.ensure(6000);
       return t;
     });
@@ -100,7 +103,7 @@ describe('Terrain', () => {
     });
 
     it('picks the same refuge kinds for the same seed', () => {
-      const again = new Terrain(7);
+      const again = pineTerrain(7);
       again.ensure(6000);
       expect(again.refuges).toEqual(runs[6]?.refuges);
     });

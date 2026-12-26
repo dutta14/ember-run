@@ -1,4 +1,6 @@
-import { SIM, SMOKE } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { SIM } from '../config/engine';
+import { SMOKE } from '../config/fire';
 import { FireGrid } from './fire';
 import { createSmoke, sampleSmoke, stepSmoke } from './smoke';
 import { flatTerrain } from './testHelpers';
@@ -9,7 +11,7 @@ const DT = SIM.DT;
 /** A flat strip with `cols` burning columns (all layers) between a and b. */
 function burning(a: number, b: number): FireGrid {
   const t = flatTerrain(3, 300);
-  const fire = new FireGrid(t);
+  const fire = new FireGrid(t, PINE_FIRE);
   for (let c = a; c <= b; c++) {
     fire.ignite(c, 0);
     fire.ignite(c, 1);
@@ -20,7 +22,7 @@ function burning(a: number, b: number): FireGrid {
 
 describe('sampleSmoke', () => {
   it('is 0 with nothing burning', () => {
-    expect(sampleSmoke(new FireGrid(flatTerrain(3, 300)), 50, 3)).toBe(0);
+    expect(sampleSmoke(new FireGrid(flatTerrain(3, 300), PINE_FIRE), 50, 3)).toBe(0);
   });
 
   it('stays within 0..1 even inside a huge fire', () => {
@@ -84,7 +86,7 @@ describe('stepSmoke', () => {
 describe('weather visibility', () => {
   it('floors the veil with a weather haze without making the fox smoky', () => {
     const s = createSmoke();
-    stepSmoke(s, new FireGrid(flatTerrain(1, 200)), 50, 3, { wind: 1, visibility: 0.6 }, DT);
+    stepSmoke(s, new FireGrid(flatTerrain(1, 200), PINE_FIRE), 50, 3, { wind: 1, visibility: 0.6 }, DT);
     expect(s.veil).toBe(0.6);
     expect(s.value).toBe(0);
   });

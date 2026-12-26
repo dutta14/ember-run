@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Accessor, type JSX } from 'solid-js';
-import { UI } from '../config';
+import { UI } from '../config/ui';
 import { Icon } from './icons';
 import { KbdText } from './KbdText';
 import type { HintItem, ToastItem } from './store';

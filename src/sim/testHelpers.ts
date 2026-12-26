@@ -1,3 +1,6 @@
+import { BIOME_GAMEPLAY, mixGameplay } from '../biomes/gameplay';
+import { BiomeSampler } from '../biomes/sampler';
+import { PINE_ONLY } from '../biomes/schedule';
 import { Terrain } from './terrain';
 import { World } from './world';
 import { NO_INPUT, type GameEvent, type Input } from './types';
@@ -8,12 +11,17 @@ export function press(patch: Partial<Input>): Input {
   return { ...NO_INPUT, ...patch };
 }
 
+/** A seeded terrain on the production schedule, as `World` builds it. */
+export function pineTerrain(seed: number): Terrain {
+  return new Terrain(seed, new BiomeSampler(PINE_ONLY, BIOME_GAMEPLAY, mixGameplay));
+}
+
 /**
  * A seeded terrain flattened into a uniform strip: flat ground, no water, grass on every
  * column and no shrubs or trees, so fire rules can be tested in isolation.
  */
 export function flatTerrain(seed = 1, xMax = 400, grass = 0.6, moisture = 0.1): Terrain {
-  const t = new Terrain(seed);
+  const t = pineTerrain(seed);
   t.ensure(xMax);
   t.height.fill(0);
   t.water.fill(0);

@@ -1,5 +1,7 @@
 import { Color, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking, Vector3, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
-import { ART } from '../../config';
+import { GROUND_ART } from '../../config/art/ground';
+import { SKY_ART } from '../../config/art/sky';
+import { TREE_ART } from '../../config/art/trees';
 import { LUMA_GLSL } from './colorMath';
 import { applyDepthFog, COVERAGE_GLSL, NOISE_GLSL, type FogUniforms } from './materials';
 import { CARD_GLSL } from './treeCards';
@@ -53,7 +55,7 @@ export function createTreeShared(): TreeShared {
     uTime: { value: 0 },
     uWind: { value: 1 },
     uNear: { value: 0 },
-    uSunDir: { value: new Vector3(...ART.LIGHT.dir).normalize() },
+    uSunDir: { value: new Vector3(...SKY_ART.SUN.dir).normalize() },
     uSunK: { value: 1 },
     uRimK: { value: 0 },
     uBark: { value: 2 },
@@ -90,8 +92,8 @@ varying vec3 vLp;
 varying vec4 vCard;
 `;
 
-const FL = ART.TREE_CARDS.flutter;
-const CR = ART.TREE_CARDS.conifer.crown;
+const FL = TREE_ART.TREE_CARDS.flutter;
+const CR = TREE_ART.TREE_CARDS.conifer.crown;
 const VERT_BODY = /* glsl */ `
 #include <begin_vertex>
 {
@@ -232,11 +234,11 @@ float erTrans(vec4 L, vec3 V, vec3 N) {
 }
 `;
 
-const TCN = ART.TREE_CARDS.needle;
-const TCL = ART.TREE_CARDS.leaf;
-const TCB = ART.TREE_CARDS.burn;
-const TCC = ART.TREE_CARDS.coverage;
-const BL = ART.TREE_CARDS.backlight;
+const TCN = TREE_ART.TREE_CARDS.needle;
+const TCL = TREE_ART.TREE_CARDS.leaf;
+const TCB = TREE_ART.TREE_CARDS.burn;
+const TCC = TREE_ART.TREE_CARDS.coverage;
+const BL = TREE_ART.TREE_CARDS.backlight;
 const g3 = (hex: number): string => {
   const c = new Color(hex);
   return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
@@ -342,7 +344,7 @@ const FRAG_BODY = /* glsl */ `
       alb = mix(alb, tip, ${TCN.tipLift.toFixed(2)} * tipT * tipT);
       alb = mix(alb, ${g3(TCN.twig)}, ${TCN.twigK.toFixed(2)} * step(0.0, erN.z));
       if (!gl_FrontFacing) alb *= ${TCN.under.toFixed(2)};
-      erRimM = (${ART.TREE_CARDS.rimMask[0].toFixed(2)} + ${ART.TREE_CARDS.rimMask[1].toFixed(2)} * tipT) * (0.85 + 0.3 * erN.y);
+      erRimM = (${TREE_ART.TREE_CARDS.rimMask[0].toFixed(2)} + ${TREE_ART.TREE_CARDS.rimMask[1].toFixed(2)} * tipT) * (0.85 + 0.3 * erN.y);
     } else if (vCard.z > 1.5) {
       erRimM = smoothstep(0.0, 0.2, erLf.y);
     }
@@ -354,7 +356,7 @@ const FRAG_BODY = /* glsl */ `
     // M4.95: needle tips brown first.
     float sw = (1.0 - smoothstep(front - 0.35, front, hh - 0.08 * tipT * needle)) * step(0.001, scorch);
     vec3 sc = mix(uSc0, uSc1, smoothstep(0.0, 1.0, hh / max(0.05, front)) * 0.7);
-    sc = erSatCap(sc * 0.85, ${ART.ASPEN.scorchSat.toFixed(2)});
+    sc = erSatCap(sc * 0.85, ${TREE_ART.ASPEN.scorchSat.toFixed(2)});
     float g = luma(alb);
     alb = mix(alb, vec3(g), 0.4 * scorch * (1.0 - sw));
     alb = mix(alb, sc, sw * clamp(scorch * 1.4, 0.0, 1.0));
@@ -429,8 +431,8 @@ const FRAG_BODY = /* glsl */ `
     // far forest reads as layered blue-grey/plum silhouettes rather than pale fogged cut-outs.
     float dV = length(vViewPosition);
     float far = 0.45 * smoothstep(30.0, 42.0, dV) + 0.55 * smoothstep(50.0, 62.0, dV); // M4.5 T-fix3 P0-1: mid rows (30–48 m) too
-    alb *= mix(1.0, ${ART.IMPOSTOR_CALM_L.toFixed(2)}, far); // M4.5 T-fix W5: far rows −25% L
-    alb = mix(alb, mix(uImpC, uImpF, uNear) * 0.42, far * ${ART.IMPOSTOR.aerialK.toFixed(2)});
+    alb *= mix(1.0, ${SKY_ART.IMPOSTOR_CALM_L.toFixed(2)}, far); // M4.5 T-fix W5: far rows −25% L
+    alb = mix(alb, mix(uImpC, uImpF, uNear) * 0.42, far * ${SKY_ART.IMPOSTOR.aerialK.toFixed(2)});
   }
   diffuseColor.rgb = alb;
   diffuseColor.a = erCov;
@@ -489,7 +491,7 @@ const FRAG_BODY = /* glsl */ `
 }
 `;
 
-const RIM = ART.SKY_ANCHOR.rim;
+const RIM = SKY_ART.SKY_ANCHOR.rim;
 const RIM_COL = new Color(RIM.col);
 /**
  * M4.94 W15 rim (design spec §3): a warm, albedo-tinted Fresnel edge on the sun side of near crowns (gameplay
@@ -582,7 +584,7 @@ export const farFogCut = (frag: string): string =>
   frag.replace('float erF = min(', `float erF = (1.0 - ${TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`);
 
 export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared): MeshLambertMaterial {
-  const sp = ART.TREE[species];
+  const sp = TREE_ART.TREE[species];
   // Smooth vertex normals (crowns bent outward = volume shading; trunks keep face normals) and double-sided
   // branch sprays whose normals are never flipped for back faces.
   const m = new MeshLambertMaterial({ side: DoubleSide });
@@ -601,14 +603,14 @@ export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared):
     uPlate: { value: lin(sp.plate) },
     uLitPlate: { value: lin(sp.litPlate) },
     uPlateNear: { value: lin(plateNear).multiplyScalar(species === 'aspen' ? 1 : 0.8) },
-    uChar: { value: lin(ART.TREE.char) },
+    uChar: { value: lin(TREE_ART.TREE.char) },
     uBurn: { value: lin(0x3a2418) },
-    uAspBurnt: { value: lin(ART.ASPEN.burnt) },
-    uAspBack: { value: lin(ART.ASPEN.backlit) },
-    uCharA: { value: lin(ART.CHAR.albedo) },
-    uAsh: { value: lin(ART.CHAR.ash) },
-    uImpC: { value: lin(ART.IMPOSTOR.aerialCalm) },
-    uImpF: { value: lin(ART.IMPOSTOR.aerialFire) },
+    uAspBurnt: { value: lin(TREE_ART.ASPEN.burnt) },
+    uAspBack: { value: lin(TREE_ART.ASPEN.backlit) },
+    uCharA: { value: lin(GROUND_ART.CHAR.albedo) },
+    uAsh: { value: lin(GROUND_ART.CHAR.ash) },
+    uImpC: { value: lin(SKY_ART.IMPOSTOR.aerialCalm) },
+    uImpF: { value: lin(SKY_ART.IMPOSTOR.aerialFire) },
   };
   m.onBeforeCompile = (shader) => {
     applyDepthFog(shader, fog);

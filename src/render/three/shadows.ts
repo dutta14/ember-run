@@ -1,5 +1,5 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3, type DirectionalLight } from 'three';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import type { QualityTier } from '../types';
 
 
@@ -14,7 +14,7 @@ export function blobAlpha(n: number): number {
 
 /** Shadow-map darkness for nearness n: 0.55 calm → 0.30 under smoke (smoke diffuses the sun). */
 export function shadowStrength(n: number): number {
-  const [a, b] = ART.SHADOW.strength;
+  const [a, b] = SKY_ART.SHADOW.strength;
   const k = Math.min(1, Math.max(0, n));
   return a + (b - a) * k;
 }
@@ -42,7 +42,7 @@ export class SunShadow {
     private readonly light: DirectionalLight,
     private readonly dir: Vector3,
   ) {
-    const S = ART.SHADOW;
+    const S = SKY_ART.SHADOW;
     this.right.crossVectors(new Vector3(0, 1, 0), dir).normalize();
     this.up.crossVectors(dir, this.right).normalize();
     // Light-space extents of the fixed-size box.
@@ -79,7 +79,7 @@ export class SunShadow {
 
   /** Centre the box on the camera (x) and ground (y), snapped; sets light position and target. */
   fit(camX: number, groundY: number, n: number): void {
-    const S = ART.SHADOW;
+    const S = SKY_ART.SHADOW;
     const c = this.c.set(camX, groundY - 6 + (S.top + 6) / 2, -6);
     const r = snapTexel(c.dot(this.right), this.texel);
     const u = snapTexel(c.dot(this.up), this.texel);

@@ -1,4 +1,4 @@
-import { UI } from '../config';
+import { UI } from '../config/ui';
 import type { IconName } from './icons';
 import type { HintItem, ToastItem, ToastKind } from './store';
 

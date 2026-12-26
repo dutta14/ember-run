@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { type Rgb } from './colorMath';
 import { ashNeutralK, buildLut, gradeBlend, gradeColor, vignetteAlpha } from './grade';
 
-const G = ART.GRADE;
+const G = SKY_ART.GRADE;
 const luma = (c: Rgb | Uint8Array, i = 0): number => 0.2126 * (c[i] ?? 0) + 0.7152 * (c[i + 1] ?? 0) + 0.0722 * (c[i + 2] ?? 0);
 
 describe('grade LUT', () => {

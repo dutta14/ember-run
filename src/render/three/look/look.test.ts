@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { hexLin, luminance } from '../colorMath';
 import { airborneShadow, backdropWanted, contourColor, fade, lookParams } from './params';
 import { bgFromStrips } from './sense';
@@ -15,10 +15,10 @@ describe('lookParams (spec §2 mood blend)', () => {
   it('uses the calm row in calm and the crown row at full nearness', () => {
     const calm = lookParams(fox, mood());
     const crown = lookParams(fox, mood({ n: 1 }));
-    expect(calm.warmI).toBeCloseTo(ART.LOOK.warm.i[0]);
-    expect(calm.coolI).toBeCloseTo(ART.LOOK.cool.i[0]);
-    expect(crown.warmI).toBeCloseTo(ART.LOOK.warm.i[2]);
-    expect(crown.coolPow).toBeCloseTo(ART.LOOK.cool.pow[2]);
+    expect(calm.warmI).toBeCloseTo(ACTOR_ART.LOOK.warm.i[0]);
+    expect(calm.coolI).toBeCloseTo(ACTOR_ART.LOOK.cool.i[0]);
+    expect(crown.warmI).toBeCloseTo(ACTOR_ART.LOOK.warm.i[2]);
+    expect(crown.coolPow).toBeCloseTo(ACTOR_ART.LOOK.cool.pow[2]);
   });
 
   it('widens the contour with the fire, thinner for small animals, in CSS px', () => {
@@ -30,11 +30,11 @@ describe('lookParams (spec §2 mood blend)', () => {
 
   it('reports the smoke-row weight that blends the rims (M5 actors.foxLook.smoke): 0 in clear air, 1 in thick smoke', () => {
     const clear = lookParams(fox, mood());
-    const thick = lookParams(fox, mood({ s: ART.LOOK.smoke.s[1] }));
+    const thick = lookParams(fox, mood({ s: ACTOR_ART.LOOK.smoke.s[1] }));
     expect(clear.smokeK).toBe(0);
-    expect(clear.warmPow).toBeCloseTo(ART.LOOK.warm.pow[0]);
+    expect(clear.warmPow).toBeCloseTo(ACTOR_ART.LOOK.warm.pow[0]);
     expect(thick.smokeK).toBe(1);
-    expect(thick.warmPow).toBeCloseTo(Math.max(1, ART.LOOK.smoke.warmPow));
+    expect(thick.warmPow).toBeCloseTo(Math.max(1, ACTOR_ART.LOOK.smoke.warmPow));
   });
 
   it('uses a species lift when declared, capped at 0.30', () => {
@@ -44,8 +44,8 @@ describe('lookParams (spec §2 mood blend)', () => {
   });
 
   it('shows a lighter backdrop in calm against a hostile background (art review §3.4)', () => {
-    expect(lookParams(rabbit, mood({ bgL: 0.09 })).backdrop).toBeCloseTo(ART.LOOK.backdrop.a[0]);
-    expect(lookParams(rabbit, mood({ n: 1, bgL: 0.09 })).backdrop).toBeCloseTo(ART.LOOK.backdrop.a[1]);
+    expect(lookParams(rabbit, mood({ bgL: 0.09 })).backdrop).toBeCloseTo(ACTOR_ART.LOOK.backdrop.a[0]);
+    expect(lookParams(rabbit, mood({ n: 1, bgL: 0.09 })).backdrop).toBeCloseTo(ACTOR_ART.LOOK.backdrop.a[1]);
   });
 
   it('darkens the contour toward k 0.30 in fire', () => {
@@ -55,7 +55,7 @@ describe('lookParams (spec §2 mood blend)', () => {
 
   it('adds the lower-leg cool rim only as the fire comes near', () => {
     expect(lookParams(fox, mood()).legI).toBe(0);
-    expect(lookParams(fox, mood({ n: 1 })).legI).toBeCloseTo(ART.LOOK.leg.i[1]);
+    expect(lookParams(fox, mood({ n: 1 })).legI).toBeCloseTo(ACTOR_ART.LOOK.leg.i[1]);
   });
 
   it('shows the backdrop in fire only when body, contour and edge all fail', () => {
@@ -67,14 +67,14 @@ describe('lookParams (spec §2 mood blend)', () => {
 
   it('ramps the backlit edge only behind bright backgrounds', () => {
     expect(lookParams(fox, mood({ n: 1, bgL: 0.05 })).backlit).toBe(0);
-    expect(lookParams(fox, mood({ n: 1, bgL: 0.3 })).backlit).toBeCloseTo(ART.LOOK.backlit.max);
+    expect(lookParams(fox, mood({ n: 1, bgL: 0.3 })).backlit).toBeCloseTo(ACTOR_ART.LOOK.backlit.max);
   });
 
   it('turns the cool rim to the soak colour when soaked', () => {
     const p = lookParams(fox, mood({ soak: 1 }));
-    const want = hexLin(ART.LOOK.soak.cool);
+    const want = hexLin(ACTOR_ART.LOOK.soak.cool);
     expect(p.coolCol[2]).toBeCloseTo(want[2]);
-    expect(p.warmI).toBeCloseTo(ART.LOOK.warm.i[0] * ART.LOOK.soak.warmK);
+    expect(p.warmI).toBeCloseTo(ACTOR_ART.LOOK.warm.i[0] * ACTOR_ART.LOOK.soak.warmK);
   });
 });
 
@@ -267,7 +267,7 @@ describe('ContrastSensor recovery', () => {
   const run = (s: ContrastSensor, frames: number): void => {
     for (let i = 0; i < frames; i++) s.tick(boxes, 400, 300, 1);
   };
-  const every = ART.LOOK.sensor.every;
+  const every = ACTOR_ART.LOOK.sensor.every;
 
   it('abandons a fence that never signals and clears the stale reading', () => {
     const { st, gl } = fakeGl();
@@ -276,7 +276,7 @@ describe('ContrastSensor recovery', () => {
     expect(s.bgL.get('fox')).toBeGreaterThan(0);
     st.signal = false;
     run(s, every);
-    run(s, ART.LOOK.sensor.timeout - 1);
+    run(s, ACTOR_ART.LOOK.sensor.timeout - 1);
     expect(s.bgL.get('fox')).toBeGreaterThan(0);
     run(s, 1);
     expect(s.bgL.size).toBe(0);

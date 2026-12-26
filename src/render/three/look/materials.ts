@@ -1,5 +1,5 @@
 import { BackSide, Color, MeshBasicMaterial, MeshLambertMaterial, Vector2, Vector3 } from 'three';
-import { ART } from '../../../config';
+import { ACTOR_ART } from '../../../config/art/actors';
 import { applyDepthFog, type ActorUniforms, type FogUniforms } from '../materials';
 import { hexLin, LUMA_GLSL } from '../colorMath';
 import type { ActorLook, LookSpec, LookUniforms } from './types';
@@ -21,21 +21,21 @@ const lin = (hex: number): Color => {
 };
 
 function createUniforms(spec: LookSpec): LookUniforms {
-  const G = ART.LOOK.leg;
+  const G = ACTOR_ART.LOOK.leg;
   return {
-    uWarmCol: { value: lin(ART.LOOK.warm.col[0]) },
+    uWarmCol: { value: lin(ACTOR_ART.LOOK.warm.col[0]) },
     uWarmPow: { value: 3 },
     uWarmI: { value: 0 },
-    uCoolCol: { value: lin(ART.LOOK.cool.col[0]) },
+    uCoolCol: { value: lin(ACTOR_ART.LOOK.cool.col[0]) },
     uCoolPow: { value: 3 },
     uCoolI: { value: 0 },
     uFireDirV: { value: new Vector3(-1, 0.2, 0).normalize() },
     uBacklit: { value: 0 },
-    uLift: { value: ART.LOOK.lift[0] },
+    uLift: { value: ACTOR_ART.LOOK.lift[0] },
     uSoak: { value: 0 },
-    uContourPx: { value: ART.LOOK.contour.px[0] },
-    uContourA: { value: ART.LOOK.contour.alpha[0] },
-    uContourK: { value: ART.LOOK.contour.k[0] },
+    uContourPx: { value: ACTOR_ART.LOOK.contour.px[0] },
+    uContourA: { value: ACTOR_ART.LOOK.contour.alpha[0] },
+    uContourK: { value: ACTOR_ART.LOOK.contour.k[0] },
     uLegCol: { value: lin(G.col) },
     uLegPow: { value: G.pow },
     uLegI: { value: 0 },
@@ -101,14 +101,14 @@ const LIT_BODY = /* glsl */ `
   float erWarm = pow(erFres, uWarmPow) * clamp(dot(normal, uFireDirV) * 0.7 + 0.3, 0.0, 1.0) * smoothstep(-0.55, 0.05, erNu);
   float erCool = pow(erFres, uCoolPow) * smoothstep(-0.3, 0.6, erNu);
   vec3 erRim = uWarmCol * erWarm * uWarmI + uCoolCol * erCool * uCoolI + uBacklitCol * pow(erFres, 4.0) * uBacklit;
-  erRim += uSoakCol * pow(erFres, ${ART.LOOK.soak.sheenPow.toFixed(2)}) * ${ART.LOOK.soak.sheenI.toFixed(3)} * uSoak;
+  erRim += uSoakCol * pow(erFres, ${ACTOR_ART.LOOK.soak.sheenPow.toFixed(2)}) * ${ACTOR_ART.LOOK.soak.sheenI.toFixed(3)} * uSoak;
   // A1-16: a cool rim on the lower legs in fire (legs, not paw soles), so dark legs part from orange ground.
   erRim += uLegCol * pow(erFres, uLegPow) * uLegI * (1.0 - smoothstep(uLegH.x, uLegH.y, vErLeg)) * smoothstep(-0.9, -0.3, erNu);
   erRim *= min(1.0, 0.85 / max(luma(erRim), 1e-4));
   totalEmissiveRadiance += erRim + diffuseColor.rgb * uLift;
   float erD = length(-vViewPosition - (viewMatrix * vec4(uEmber.xyz, 1.0)).xyz);
-  float erE = 1.0 - clamp(erD / ${ART.LOOK.ember.r.toFixed(3)}, 0.0, 1.0);
-  totalEmissiveRadiance += uEmberCol * ${ART.LOOK.ember.i.toFixed(3)} * erE * erE * uEmber.w;
+  float erE = 1.0 - clamp(erD / ${ACTOR_ART.LOOK.ember.r.toFixed(3)}, 0.0, 1.0);
+  totalEmissiveRadiance += uEmberCol * ${ACTOR_ART.LOOK.ember.i.toFixed(3)} * erE * erE * uEmber.w;
 }
 `;
 
@@ -116,8 +116,8 @@ type Ember = Pick<ActorUniforms, 'uEmber' | 'uEmberCol'>;
 
 function litMaterial(fog: FogUniforms, u: LookUniforms, ember: Ember, key: string): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ flatShading: true, vertexColors: true });
-  const backlitCol = { value: lin(ART.LOOK.backlit.col) };
-  const soakCol = { value: lin(ART.LOOK.soak.cool) };
+  const backlitCol = { value: lin(ACTOR_ART.LOOK.backlit.col) };
+  const soakCol = { value: lin(ACTOR_ART.LOOK.soak.cool) };
   m.onBeforeCompile = (shader) => {
     // Actors take a third of the depth/smoke fog and a quarter of the veil (decision 6, spec §4).
     applyDepthFog(shader, fog, 0.35, 0.25);
@@ -163,7 +163,7 @@ const CONTOUR_FRAG = /* glsl */ `
 #include <color_fragment>
 {
   vec3 erC = diffuseColor.rgb * uContourK;
-  erC *= min(1.0, ${ART.LOOK.contour.maxL.toFixed(3)} / max(luma(erC), 1e-4));
+  erC *= min(1.0, ${ACTOR_ART.LOOK.contour.maxL.toFixed(3)} / max(luma(erC), 1e-4));
   diffuseColor.rgb = mix(diffuseColor.rgb * 0.42, erC, uContourA);
 }
 `;
@@ -199,7 +199,7 @@ export function createActorLook(fog: FogUniforms, spec: LookSpec, ember: Ember, 
     backdropA: 0,
     backdropOn: false,
     backlit: 0,
-    shadowA: ART.LOOK.shadow.a[0],
+    shadowA: ACTOR_ART.LOOK.shadow.a[0],
     smokeK: 0,
     dispose() {
       lit.dispose();

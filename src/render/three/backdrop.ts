@@ -1,5 +1,7 @@
 import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
-import { ART, LAYER } from '../../config';
+import { pickSide } from '../../biomes/schedule';
+import { TREE_ART } from '../../config/art/trees';
+import { LAYER } from '../../config/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import type { Forest } from './forest';
 import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkGeometry, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
@@ -13,11 +15,11 @@ import { crackColor, easeInOutSine } from './trees';
 interface PineRow extends RowParams {
   z: number;
 }
-/** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from ART.BACKDROP. */
+/** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from TREE_ART.BACKDROP. */
 const ROWS: readonly PineRow[] = [
-  { z: -60, spacing: 2.6, hMin: 7, hMax: 12, ...ART.BACKDROP[0] },
-  { z: -30, spacing: 2.4, hMin: 6, hMax: 11, ...ART.BACKDROP[1] },
-  { z: -12, spacing: 3.4, hMin: 7, hMax: 13, ...ART.BACKDROP[2] },
+  { z: -60, spacing: 2.6, hMin: 7, hMax: 12, ...TREE_ART.BACKDROP[0] },
+  { z: -30, spacing: 2.4, hMin: 6, hMax: 11, ...TREE_ART.BACKDROP[1] },
+  { z: -12, spacing: 3.4, hMin: 7, hMax: 13, ...TREE_ART.BACKDROP[2] },
 ];
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);
@@ -99,7 +101,6 @@ export class Backdrop {
       // ROWS are far → near: 0 = B3, 1 = B2, 2 = B1.
       const b = 3 - ri;
       const lod = f.art.lod[b === 1 ? 0 : b === 2 ? 1 : 2];
-      const shares = ART.TREE.shares[b] ?? ART.TREE.shares[3];
       const half = halfWidthAt(f, row.z, 1.15);
       const m = meander(row.z);
       // M4.94 W16: clumped row (stable per run seed and row); the budget is the old even row's slot count.
@@ -113,8 +114,10 @@ export class Backdrop {
         if (t.isWater(col) || t.isWater(col - 1) || t.isWater(col + 1) || t.isWater(col + 2)) continue;
         const id = i * 7 + ri * 100003;
         const H = trees.h[k] ?? row.hMin;
-        const sp = rowSpecies(id, shares, H, row.hMax);
-        const spec = ART.TREE[sp];
+        // §5.1 rule 3: each tree takes its own biome's row shares, picked by its id at its x.
+        const veg = f.biomes.def(pickSide(f.biomes.blendAt(x), id)).vegetation;
+        const sp = rowSpecies(id, veg.shares[b] ?? veg.shares[3], H, row.hMax);
+        const spec = TREE_ART.TREE[sp];
         const it = fo.green();
         it.z = row.z + (h01(i, 1200 + ri) - 0.5) * 4;
         it.x = x;
@@ -250,8 +253,8 @@ export class Backdrop {
     this.fg.instanceMatrix.needsUpdate = true;
     this.fgAAttr.needsUpdate = true;
     // Dim fire rim on the trunks as the fire nears.
-    const rk = ART.FG.rimK * Math.min(1, f.n * 1.2) * (f.frontX === null ? 0 : 1);
-    this.fgU.uFgRim.value.setHex(ART.FG.rim).multiplyScalar(rk);
+    const rk = TREE_ART.FG.rimK * Math.min(1, f.n * 1.2) * (f.frontX === null ? 0 : 1);
+    this.fgU.uFgRim.value.setHex(TREE_ART.FG.rim).multiplyScalar(rk);
   }
 
   dispose(): void {

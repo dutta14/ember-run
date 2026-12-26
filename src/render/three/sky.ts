@@ -1,13 +1,13 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import { NOISE_GLSL, SKY_GLSL } from './materials';
 
 const glslHex = (hex: number): string => {
   const c = new Color(hex);
   return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 };
-const SC = ART.SKY_CLOUD;
-const SF = ART.SKY_FIRE;
+const SC = SKY_ART.SKY_CLOUD;
+const SF = SKY_ART.SKY_FIRE;
 
 /**
  * Screen-space quads: the sky (gradient + sun disc), drawn first, and the overlay
@@ -23,7 +23,7 @@ void main() {
 }
 `;
 
-const CL = ART.SKY_ANCHOR.cloud;
+const CL = SKY_ART.SKY_ANCHOR.cloud;
 const SKY_FRAG = /* glsl */ `
 uniform vec3 uTop;
 uniform vec3 uMid;
@@ -175,7 +175,7 @@ export class SkyQuads {
   readonly cloudShade = new Color();
   readonly skyU = { uHaloA: { value: 0.1 }, uCloudA: { value: 0.5 }, uClouds: { value: 2 }, uCloudX: { value: 0 } };
   /** M4.94: anchored band height (shared by reference with the ridge haze) and cloud octaves. */
-  readonly anchorU = { uHorizonY: { value: 0.12 }, uCloudOct: { value: ART.SKY_ANCHOR.cloud.oct.high as number } };
+  readonly anchorU = { uHorizonY: { value: 0.12 }, uCloudOct: { value: SKY_ART.SKY_ANCHOR.cloud.oct.high as number } };
   readonly overlayU: { uVignetteA: { value: number }; uHazeA: { value: number }; uEdgeA: { value: number } };
 
   constructor() {
@@ -229,7 +229,7 @@ export class SkyQuads {
 
   /** Cloud scroll: a slow pan with the camera plus the wind drift on the render clock (none under reduced motion). */
   setCloudX(camX: number, clock: number, windVis: number, reducedMotion: boolean): void {
-    const drift = reducedMotion ? 0 : clock * ART.SKY_ANCHOR.cloud.drift * Math.sign(windVis || 1);
+    const drift = reducedMotion ? 0 : clock * SKY_ART.SKY_ANCHOR.cloud.drift * Math.sign(windVis || 1);
     this.cloudDrift = ((drift % 64) + 64) % 64;
     this.skyU.uCloudX.value = ((camX * 0.0005 + drift) % 64 + 64) % 64;
   }

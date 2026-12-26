@@ -1,5 +1,6 @@
 import { type DirectionalLight, Vector3, type WebGLRenderer } from 'three';
-import { ART, HIGH_RETINA_DPR, QUALITY } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
+import { HIGH_RETINA_DPR, QUALITY } from '../../config/engine';
 import type { RendererOptions } from '../types';
 import { TierManager } from '../shared/tierManager';
 import type { QualitySetting, QualityTier, RendererCallbacks } from '../types';
@@ -97,7 +98,7 @@ export class Display {
     const { post, forest, sun } = this.parts;
     const caps: TierCaps = QUALITY[this.tier];
     f.caps = caps;
-    f.art = ART.TIER[this.tier];
+    f.art = SKY_ART.TIER[this.tier];
     const dev = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     this.dpr = Math.min(dev, this.coarse ? caps.dprPhone : caps.dprDesktop);
     // ── M3.7 A: decision #27, High on a desktop Retina screen renders at 1.25 (2× p95 missed 25 ms) ──

@@ -1,5 +1,5 @@
 import { createStore, reconcile, type SetStoreFunction } from 'solid-js/store';
-import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
+import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config/world';
 import type { RefugeKind, RunStats } from '../sim/types';
 import type { WindTrend } from '../sim/weather';
 import { perSpecies, type Species } from '../sim/species';

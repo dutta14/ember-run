@@ -1,5 +1,8 @@
 import { Color, DirectionalLight, HemisphereLight, PointLight, Vector3, type WebGLRenderer } from 'three';
-import { ART, RENDER3D } from '../../config';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
+import { FIRE_ART } from '../../config/art/fire';
+import { SKY_ART } from '../../config/art/sky';
+import { RENDER3D } from '../../config/view';
 import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
 import { l3 } from './colorMath';
 import type { Frame } from './frame';
@@ -8,7 +11,7 @@ import type { RidgeLight } from './ridges';
 import type { Scenery } from './scenery';
 import { aerialAt, hazeW } from './skyAnchor';
 
-export const SUN_DIR = new Vector3(...ART.LIGHT.dir).normalize(); // M4.94 side light
+export const SUN_DIR = new Vector3(...SKY_ART.SUN.dir).normalize(); // M4.94 side light
 const MAX_LIGHTS = 6;
 /**
  * Lambert indirect light is divided by π in three's physical light units; scale the
@@ -28,7 +31,7 @@ export class SceneLighting {
   /** Fire lights (FireView places them). */
   readonly lights: PointLight[] = [];
   readonly ridgeLight: RidgeLight = { sunDir: SUN_DIR, sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
-  private readonly insetAtm: Atmosphere = atmosphere(0);
+  private readonly insetAtm: Atmosphere = atmosphere(0, PINE_PRESENTATION.ATMOS);
 
   constructor(
     private readonly gl: WebGLRenderer,
@@ -45,7 +48,8 @@ export class SceneLighting {
     c.haze.setHex(a.haze);
     c.skyHorizon.setHex(a.skyHorizon);
     // Darker, cooler crowns near the fire so point-light pools (not a global tint) carry the orange.
-    c.foliage.setHex(lerp3(0x2f5a40, 0x3c4030, 0x2c1c18, a.n));
+    const fo = f.look.ATMOS.foliage;
+    c.foliage.setHex(lerp3(fo[0], fo[1], fo[2], a.n));
     c.trunk.setHex(a.trunk);
     c.shrub.setHex(a.shrub);
     c.grass.setHex(a.grass);
@@ -54,14 +58,14 @@ export class SceneLighting {
     c.water.setHex(a.water);
   }
 
-  /** Fog, sky, hemisphere, sun and exposure for nearness `n` (main view or inset-local), from ART (§A.2). */
+  /** Fog, sky, hemisphere, sun and exposure for nearness `n` (main view or inset-local), from the frame's biome look (§A.2). */
   apply(n: number, main: boolean, f: Frame, s: Scenery): void {
-    const a = main ? f.atm : atmosphere(n, this.insetAtm);
+    const a = main ? f.atm : atmosphere(n, f.look.ATMOS, this.insetAtm);
     const fog = this.fog;
     const sky = s.sky;
-    const F = ART.FOG;
-    const S = ART.SKY;
-    const L = ART.LIGHT;
+    const F = f.look.FOG;
+    const S = f.look.SKY;
+    const L = f.look.LIGHT;
     fog.uFogK.value = l3(F.k[0], F.k[1], F.k[2], n);
     fog.uFogMax.value = l3(F.max[0], F.max[1], F.max[2], n);
     fog.uFogH0.value = l3(F.h0[0], F.h0[1], F.h0[2], n);
@@ -78,13 +82,13 @@ export class SceneLighting {
     // M4.94 fix: the ridge haze target follows the live sky, so ridges never read paler than a plum fire sky.
     aerialAt(1, sky.top, sky.mid, sky.horizon, s.ridges.aerial);
     {
-      const H = ART.HAZE;
+      const H = f.look.HAZE;
       const calm = Math.max(0, 1 - 2 * nw) * (1 - Math.min(1, Math.max(0, (sm - H.smokeKeep) / 0.15)));
       if (calm > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(H.calm), H.k * calm);
       // ── M4.94 W13: then toward the sky's aerial colour (smoke still wins below). ──
-      if (calm > 0) fog.uFogColor.value.lerp(s.ridges.aerial, ART.SKY_ANCHOR.fogToHorizon * calm);
+      if (calm > 0) fog.uFogColor.value.lerp(s.ridges.aerial, SKY_ART.SKY_ANCHOR.fogToHorizon * calm);
     }
-    if (sm > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(ART.SMOKE.top[1]), 0.35 * sm); // M4.5 T-fix3 P0-1 (was 0.55)
+    if (sm > 0) fog.uFogColor.value.lerp(SMOKE_FOG.setHex(FIRE_ART.SMOKE.top[1]), 0.35 * sm); // M4.5 T-fix3 P0-1 (was 0.55)
     sky.sunColor.setHex(lerp3(S.sunDisc[0], S.sunDisc[1], S.sunDisc[2], n));
     sky.haloColor.setHex(lerp3(S.haloCol[0], S.haloCol[1], S.haloCol[2], n));
     sky.cloudLit.setHex(lerp3(S.cloudLit[0], S.cloudLit[1], S.cloudLit[2], n));
@@ -114,7 +118,7 @@ export class SceneLighting {
     rl.hemiGround.copy(hemi.groundColor).multiplyScalar(hemi.intensity / Math.PI);
     rl.fogCol.copy(fog.uFogColor.value);
     rl.inscat.copy(sun.color).multiplyScalar(l3(F.inscatter[0], F.inscatter[1], F.inscatter[2], n) * 0.25);
-    s.forest.shared.uSunK.value = sunI / L.treeSunRef;
+    s.forest.shared.uSunK.value = sunI / SKY_ART.SUN.treeSunRef;
   }
 
   dispose(): void {

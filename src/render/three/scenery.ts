@@ -1,5 +1,5 @@
 import { type Camera, Vector3 } from 'three';
-import { ART } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
 import type { QualityTier } from '../types';
 import type { Backdrop } from './backdrop';
 import { l3 } from './colorMath';
@@ -73,10 +73,10 @@ export class Scenery {
 
   /** M4.94: anchor the sky band and sun to the far crest as seen by `cam` (main view, or the inset at `x`). */
   anchorSky(f: Frame, cam: Camera, x: number, w: number, h: number, n: number, inset: boolean, tier: QualityTier): void {
-    const S = ART.SKY;
+    const S = f.look.SKY;
     const rH = l3((S.sunR[0] * Math.min(w, h)) / h, S.sunR[1], S.sunR[2], n);
     const crest = this.ridges.farCrest(f.art.ridges, this.crestP);
-    this.skyAnchor.apply(this.sky, cam, crest, x, w, h, rH, l3(S.sunDiscA[0], S.sunDiscA[1], S.sunDiscA[2], n), ART.SKY_ANCHOR.cloud.oct[tier], inset);
+    this.skyAnchor.apply(this.sky, cam, crest, x, w, h, rH, l3(S.sunDiscA[0], S.sunDiscA[1], S.sunDiscA[2], n), SKY_ART.SKY_ANCHOR.cloud.oct[tier], inset);
   }
 
   /** Hide the main-view-only layers (screen overlay, foreground trunks) for the inset draw, or show them again. */

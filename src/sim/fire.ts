@@ -1,4 +1,6 @@
-import { FIRE, LAYERS } from '../config';
+import type { FireTable } from '../biomes/gameplay';
+import { LAYERS } from '../config/engine';
+import { FIRE } from '../config/fire';
 import { backburnSpreadMult, backingRos, capArrival, spreadMult, upwindFactor, windFactor } from './fireBehaviour';
 import type { Rng } from './rng';
 import type { Terrain } from './terrain';
@@ -55,7 +57,11 @@ export class FireGrid {
 
   private cols = 0;
 
-  constructor(terrain: Terrain) {
+  constructor(
+    terrain: Terrain,
+    /** The world's fuel physics (architecture §5.5), resolved once per world. */
+    readonly table: FireTable,
+  ) {
     this.terrain = terrain;
     this.minCol = terrain.minCol;
     this.activeMin = this.minCol;
@@ -254,7 +260,7 @@ export class FireGrid {
   exposureAt(x: number, radius: number, wind = 0): number {
     const lo = Math.max(this.minCol, Math.floor(x - radius));
     const hi = Math.min(this.maxCol, Math.floor(x + radius));
-    const lean = Math.min(1, Math.abs(wind) / 2.5) * FIRE.EXPOSURE_LEAN;
+    const lean = Math.min(1, Math.abs(wind) / 2.5) * this.table.EXPOSURE_LEAN;
     let sum = 0;
     for (let c = lo; c <= hi; c++) {
       const I = this.colIntensity[c - this.minCol] ?? 0;
@@ -289,16 +295,17 @@ export class FireGrid {
     this.time += dt;
     this.spots.length = 0;
     const t = this.terrain;
+    const tb = this.table;
     const lo = this.activeMin;
     const hi = this.activeMax;
     const windAbs = Math.abs(wind);
-    const downwind = windFactor(wind);
-    const upwind = upwindFactor(wind);
+    const downwind = windFactor(tb, wind);
+    const upwind = upwindFactor(tb, wind);
     const rightMult = wind >= 0 ? downwind : upwind;
     const leftMult = wind >= 0 ? upwind : downwind;
-    const backMult = backburnSpreadMult();
-    const spotChanceBase = FIRE.SPOT_RATE * (windAbs / 2.5) * spotScale * dt;
-    const falloff = FIRE.FALLOFF;
+    const backMult = backburnSpreadMult(tb);
+    const spotChanceBase = tb.SPOT_RATE * (windAbs / 2.5) * spotScale * dt;
+    const falloff = tb.FALLOFF;
 
     // 1) Burn fuel and emit heat.
     for (let c = lo; c <= hi; c++) {
@@ -308,7 +315,7 @@ export class FireGrid {
       for (let l = 0; l < LAYERS; l++) {
         const k = base + l;
         if (this.state[k] !== CELL_BURNING) continue;
-        const f = (this.fuel[k] ?? 0) - (FIRE.BURN_RATE[l] ?? 0.2) * dt;
+        const f = (this.fuel[k] ?? 0) - (tb.BURN_RATE[l] ?? 0.2) * dt;
         if (f <= 0) {
           this.fuel[k] = 0;
           this.state[k] = CELL_BURNT;
@@ -318,7 +325,7 @@ export class FireGrid {
         const isBack = this.kind[k] === KIND_BACKBURN;
         const heatArr = isBack ? this.heatBack : this.heatWild;
         const e =
-          FIRE.EMIT * (FIRE.SPREAD_WEIGHT[l] ?? 1) * (this.fuel0[k] ?? 0) * (isBack ? backMult : 1) * dt;
+          tb.EMIT * (tb.SPREAD_WEIGHT[l] ?? 1) * (this.fuel0[k] ?? 0) * (isBack ? backMult : 1) * dt;
 
         for (let d = 1; d <= 3; d++) {
           const w = e * (falloff[d - 1] ?? 0);
@@ -327,7 +334,7 @@ export class FireGrid {
             const ri = r - this.minCol;
             if (t.water[ri] !== 1) {
               const s = ((t.height[ri] ?? 0) - hc) / d;
-              heatArr[ri * LAYERS + l] = (heatArr[ri * LAYERS + l] ?? 0) + w * spreadMult(rightMult, s);
+              heatArr[ri * LAYERS + l] = (heatArr[ri * LAYERS + l] ?? 0) + w * spreadMult(tb, rightMult, s);
             }
           }
           const lc = c - d;
@@ -335,15 +342,15 @@ export class FireGrid {
             const li = lc - this.minCol;
             if (t.water[li] !== 1) {
               const s = ((t.height[li] ?? 0) - hc) / d;
-              heatArr[li * LAYERS + l] = (heatArr[li * LAYERS + l] ?? 0) + w * spreadMult(leftMult, s);
+              heatArr[li * LAYERS + l] = (heatArr[li * LAYERS + l] ?? 0) + w * spreadMult(tb, leftMult, s);
             }
           }
         }
-        if (l + 1 < LAYERS) heatArr[k + 1] = (heatArr[k + 1] ?? 0) + e * FIRE.UP_ONE;
-        if (l + 2 < LAYERS) heatArr[k + 2] = (heatArr[k + 2] ?? 0) + e * FIRE.UP_TWO;
-        if (l > 0) heatArr[k - 1] = (heatArr[k - 1] ?? 0) + e * FIRE.DOWN;
+        if (l + 1 < LAYERS) heatArr[k + 1] = (heatArr[k + 1] ?? 0) + e * tb.UP_ONE;
+        if (l + 2 < LAYERS) heatArr[k + 2] = (heatArr[k + 2] ?? 0) + e * tb.UP_TWO;
+        if (l > 0) heatArr[k - 1] = (heatArr[k - 1] ?? 0) + e * tb.DOWN;
 
-        if (l === 2 && !isBack && spotChanceBase > 0 && rng.next() < spotChanceBase * this.rawIntensity(k) * (FIRE.INTENSITY_WEIGHT[2] ?? 1)) {
+        if (l === 2 && !isBack && spotChanceBase > 0 && rng.next() < spotChanceBase * this.rawIntensity(k) * (tb.INTENSITY_WEIGHT[2] ?? 1)) {
           this.throwSpot(c, wind, rng);
         }
       }
@@ -352,13 +359,13 @@ export class FireGrid {
     this.creepUpwind(dt, wind, dryness);
 
     // 2) Ignite, decay heat, tally intensity and the front.
-    const decay = Math.exp(-FIRE.HEAT_DECAY * dt);
+    const decay = Math.exp(-tb.HEAT_DECAY * dt);
     let count = 0;
     let front = -Infinity;
     for (let c = lo; c <= hi; c++) {
       const ci = c - this.minCol;
       const base = ci * LAYERS;
-      const thresholdBase = FIRE.IGNITION_HEAT * (1 + 2 * (t.moisture[ci] ?? 0) * dryness);
+      const thresholdBase = tb.IGNITION_HEAT * (1 + 2 * (t.moisture[ci] ?? 0) * dryness);
       let colI = 0;
       for (let l = 0; l < LAYERS; l++) {
         const k = base + l;
@@ -379,7 +386,7 @@ export class FireGrid {
         this.heatBack[k] = (this.heatBack[k] ?? 0) * decay;
         if (this.state[k] === CELL_BURNING) {
           count++;
-          colI += (FIRE.INTENSITY_WEIGHT[l] ?? 1) * this.rawIntensity(k);
+          colI += (tb.INTENSITY_WEIGHT[l] ?? 1) * this.rawIntensity(k);
         }
       }
       if (colI === 0 && (this.colIntensity[ci] ?? 0) > 0) this.burntAt[ci] = this.time;
@@ -399,7 +406,7 @@ export class FireGrid {
   private earliestArrival(c: number, lo: number, hi: number): number {
     let due = -Infinity;
     let found = false;
-    const reach = FIRE.FALLOFF.length;
+    const reach = this.table.FALLOFF.length;
     for (let d = -reach; d <= reach; d++) {
       const n = c + d;
       if (d === 0 || n < lo || n > hi) continue;
@@ -430,7 +437,7 @@ export class FireGrid {
         this.creep[ci] = -1;
         continue;
       }
-      const next = p + backingRos(wind, t.moisture[ti] ?? 0, dryness) * dt;
+      const next = p + backingRos(this.table, wind, t.moisture[ti] ?? 0, dryness) * dt;
       if (next < 1) {
         this.creep[ci] = next;
         continue;

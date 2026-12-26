@@ -1,4 +1,4 @@
-import { HAPTICS } from '../config';
+import { HAPTICS } from '../config/ui';
 import type { FeelCue } from './feel';
 
 /** Platform hooks (injected so the gate is testable). */

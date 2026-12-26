@@ -1,4 +1,6 @@
-import { DIRECTOR, LAYER } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { LAYER } from '../config/engine';
+import { DIRECTOR } from '../config/fire';
 import { capIgnitionX, createDirector, stepDirector, updatePressure } from './director';
 import { createEmbers } from './embers';
 import { FireGrid } from './fire';
@@ -9,7 +11,7 @@ const DT = 1 / 60;
 
 function setup() {
   const terrain = flatTerrain(1, 500);
-  const fire = new FireGrid(terrain);
+  const fire = new FireGrid(terrain, PINE_FIRE);
   fire.setWindow(-60, 480);
   const rng = createRng(3);
   const d = createDirector(0, rng);
@@ -19,14 +21,14 @@ function setup() {
 describe('director', () => {
   it('raises wind and spotting and dries fuel as distance grows, within caps', () => {
     const d = createDirector(0, createRng(1));
-    updatePressure(d, 0);
+    updatePressure(d, 0, 1);
     expect(d.wind).toBe(DIRECTOR.WIND_START);
     expect(d.spotScale).toBe(0);
-    updatePressure(d, 1000);
+    updatePressure(d, 1000, 1);
     expect(d.wind).toBeGreaterThan(DIRECTOR.WIND_START);
     expect(d.spotScale).toBeGreaterThan(1);
     expect(d.dryness).toBeLessThan(1);
-    updatePressure(d, 100_000);
+    updatePressure(d, 100_000, 1);
     expect(d.wind).toBe(DIRECTOR.WIND_MAX);
     expect(d.dryness).toBe(DIRECTOR.DRYNESS_MIN);
   });

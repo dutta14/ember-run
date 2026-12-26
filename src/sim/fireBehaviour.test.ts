@@ -1,4 +1,8 @@
-import { DIRECTOR, FIRE_BEHAVIOUR, FOX, LAYERS, MOVE, TERRAIN } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
+import { LAYERS } from '../config/engine';
+import { DIRECTOR, FIRE } from '../config/fire';
+import { FOX, MOVE } from '../config/fox';
 import { CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD, type FireKind } from './fire';
 import { backingRos, capArrival, moistureDamping, slopeFactor, spreadMult, windFactor } from './fireBehaviour';
 import { createRng } from './rng';
@@ -27,7 +31,7 @@ function measure({ wind, slope = 0, kind = KIND_WILD, grass = 0.55, moisture = 0
   const t = flatTerrain(1, 1400, grass, moisture);
   if (shrub > 0) t.shrubFuel.fill(shrub);
   for (let i = 0; i < t.height.length; i++) t.height[i] = slope * (i + t.minCol - 600);
-  const f = new FireGrid(t);
+  const f = new FireGrid(t, PINE_FIRE);
   f.setWindow(t.minCol, 1399);
   for (let c = 596; c <= 600; c++) for (let l = 0; l < LAYERS; l++) f.ignite(c, l, kind);
   const rng = createRng(1);
@@ -76,7 +80,7 @@ describe('fire behaviour calibration (M4.9, flat grass probe)', { timeout: 20_00
 
   it('caps the max-wind gust below ROS_CAP and MOVE.MAX_SPEED − 1.5', () => {
     const head = measure({ wind: DIRECTOR.WIND_MAX * GUST }).head;
-    expect(head).toBeLessThan(FIRE_BEHAVIOUR.ROS_CAP);
+    expect(head).toBeLessThan(FIRE.ROS_CAP);
     expect(head).toBeLessThan(MOVE.MAX_SPEED - 1.5);
   });
 
@@ -85,16 +89,16 @@ describe('fire behaviour calibration (M4.9, flat grass probe)', { timeout: 20_00
   // 24 m/s (grass 0.8 at dryness min) at wind 9. The 0.05 allows for the probe's whole-cell grain.
   const CORNERS: { name: string; fuel: Omit<Probe, 'wind'> }[] = [
     { name: 'flatTerrain default', fuel: { grass: 0.6, moisture: 0.1 } },
-    { name: 'GRASS_MAX, MOISTURE_MIN', fuel: { grass: TERRAIN.GRASS_MAX, moisture: TERRAIN.MOISTURE_MIN } },
-    { name: 'GRASS_MAX, MOISTURE_MIN, DRYNESS_MIN', fuel: { grass: TERRAIN.GRASS_MAX, moisture: TERRAIN.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN } },
+    { name: 'GRASS_MAX, MOISTURE_MIN', fuel: { grass: PINE_GAMEPLAY.fuel.GRASS_MAX, moisture: PINE_GAMEPLAY.moisture.MOISTURE_MIN } },
+    { name: 'GRASS_MAX, MOISTURE_MIN, DRYNESS_MIN', fuel: { grass: PINE_GAMEPLAY.fuel.GRASS_MAX, moisture: PINE_GAMEPLAY.moisture.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN } },
     { name: 'calibration grass at DRYNESS_MIN', fuel: { dryness: DIRECTOR.DRYNESS_MIN } },
-    { name: 'SHRUB_MAX under dry grass', fuel: { grass: TERRAIN.GRASS_MAX, moisture: TERRAIN.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN, shrub: TERRAIN.SHRUB_MAX } },
+    { name: 'SHRUB_MAX under dry grass', fuel: { grass: PINE_GAMEPLAY.fuel.GRASS_MAX, moisture: PINE_GAMEPLAY.moisture.MOISTURE_MIN, dryness: DIRECTOR.DRYNESS_MIN, shrub: PINE_GAMEPLAY.fuel.SHRUB_MAX } },
   ];
   it.each(CORNERS.flatMap(({ name, fuel }) => [DIRECTOR.WIND_START, DIRECTOR.WIND_MAX, DIRECTOR.WIND_MAX * GUST].map((wind) => ({ name, fuel, wind }))))(
     'holds head ROS ≤ ROS_CAP and < MAX_SPEED − 1.5 on $name fuel at wind $wind',
     ({ fuel, wind }) => {
       const head = measure({ wind, ...fuel }).head;
-      expect(head).toBeLessThanOrEqual(FIRE_BEHAVIOUR.ROS_CAP + 0.05);
+      expect(head).toBeLessThanOrEqual(FIRE.ROS_CAP + 0.05);
       expect(head).toBeLessThan(MOVE.MAX_SPEED - 1.5);
     },
   );
@@ -124,7 +128,7 @@ describe('fire behaviour calibration (M4.9, flat grass probe)', { timeout: 20_00
 
   it('runs a backburn downwind at about half the wildfire ROS at base wind', () => {
     const ratio = measure({ wind: 2.5, kind: KIND_BACKBURN }).head / measure({ wind: 2.5 }).head;
-    expect(ratio).toBeCloseTo(FIRE_BEHAVIOUR.BACKBURN.ROS_RATIO, 1);
+    expect(ratio).toBeCloseTo(PINE_FIRE.BACKBURN.ROS_RATIO, 1);
   });
 
   it('widens a backburn upwind towards the wildfire', () => {
@@ -134,25 +138,25 @@ describe('fire behaviour calibration (M4.9, flat grass probe)', { timeout: 20_00
 
 describe('fireBehaviour rules', () => {
   it('spaces capped arrivals by 1 / ROS_CAP per column, either way', () => {
-    expect(capArrival(2, 1)).toBeCloseTo(2 + 1 / FIRE_BEHAVIOUR.ROS_CAP, 9);
-    expect(capArrival(2, -3)).toBeCloseTo(2 + 3 / FIRE_BEHAVIOUR.ROS_CAP, 9);
+    expect(capArrival(2, 1)).toBeCloseTo(2 + 1 / FIRE.ROS_CAP, 9);
+    expect(capArrival(2, -3)).toBeCloseTo(2 + 3 / FIRE.ROS_CAP, 9);
   });
 
   it('is monotonic in wind and flat at the cap', () => {
-    for (let w = 0; w < 12; w += 0.25) expect(windFactor(w + 0.25)).toBeGreaterThanOrEqual(windFactor(w));
-    expect(windFactor(20)).toBe(windFactor(9));
-    expect(windFactor(-3)).toBe(windFactor(3));
+    for (let w = 0; w < 12; w += 0.25) expect(windFactor(PINE_FIRE, w + 0.25)).toBeGreaterThanOrEqual(windFactor(PINE_FIRE, w));
+    expect(windFactor(PINE_FIRE, 20)).toBe(windFactor(PINE_FIRE, 9));
+    expect(windFactor(PINE_FIRE, -3)).toBe(windFactor(PINE_FIRE, 3));
   });
 
   it('clamps slope and caps wind × slope', () => {
-    expect(slopeFactor(1)).toBe(FIRE_BEHAVIOUR.SLOPE.MAX);
-    expect(slopeFactor(-1)).toBe(FIRE_BEHAVIOUR.SLOPE.MIN);
-    expect(spreadMult(windFactor(9), 0.4)).toBe(FIRE_BEHAVIOUR.SPREAD_CAP);
+    expect(slopeFactor(PINE_FIRE, 1)).toBe(PINE_FIRE.SLOPE.MAX);
+    expect(slopeFactor(PINE_FIRE, -1)).toBe(PINE_FIRE.SLOPE.MIN);
+    expect(spreadMult(PINE_FIRE, windFactor(PINE_FIRE, 9), 0.4)).toBe(PINE_FIRE.SPREAD_CAP);
   });
 
   it('stops backing at the extinction moisture (riparian banks) and speeds it in dry fuel', () => {
-    expect(backingRos(2.5, FIRE_BEHAVIOUR.BACKING.MOISTURE_EXT, 1)).toBe(0);
-    expect(moistureDamping(0.19, 1)).toBeCloseTo(1, 5);
-    expect(backingRos(2.5, 0.08, 1)).toBeGreaterThan(backingRos(2.5, 0.19, 1));
+    expect(backingRos(PINE_FIRE, 2.5, PINE_FIRE.BACKING.MOISTURE_EXT, 1)).toBe(0);
+    expect(moistureDamping(PINE_FIRE, 0.19, 1)).toBeCloseTo(1, 5);
+    expect(backingRos(PINE_FIRE, 2.5, 0.08, 1)).toBeGreaterThan(backingRos(PINE_FIRE, 2.5, 0.19, 1));
   });
 });

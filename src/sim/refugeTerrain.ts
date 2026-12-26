@@ -1,4 +1,6 @@
-import { REFUGE_KINDS, TERRAIN } from '../config';
+import type { BiomeGameplay } from '../biomes/gameplay';
+import { REFUGE_KINDS } from '../config/animals';
+import { TERRAIN } from '../config/world';
 import { hash01, type Rng } from './rng';
 import type { RefugeDefOf, RockBoulder, TerrainRefugeKind } from './terrain';
 
@@ -23,7 +25,8 @@ interface RefugePlanCtx {
  * one more row. `placement` null marks the default kind (the stream).
  */
 interface RefugeTerrainRow<K extends TerrainRefugeKind = TerrainRefugeKind> {
-  readonly placement: { readonly fromX: number; readonly chance: number } | null;
+  /** `chanceOf`: this kind's share of eligible slots, read from the biome at the slot. */
+  readonly placement: { readonly fromX: number; chanceOf(refuges: BiomeGameplay['refuges']): number } | null;
   plan(ctx: RefugePlanCtx): RefugeDefOf<K>;
   /** Column height inside the span; `base` is column `col`'s base height. */
   height(def: RefugeDefOf<K>, base: number, col: number): number;
@@ -47,7 +50,7 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
     treeClearM: 1,
   },
   rock: {
-    placement: { fromX: R.FROM_X, chance: R.CHANCE },
+    placement: { fromX: R.FROM_X, chanceOf: (refuges) => refuges.ROCK_CHANCE },
     // A5: a granite outcrop (2–3 flat-topped boulders) with no fuel, no water and no trees.
     plan: ({ id, x0, kindRng, baseHeight }) => {
       const x1 = x0 + kindRng.int(R.W_MIN, R.W_MAX);
@@ -108,8 +111,9 @@ export const TERRAIN_REFUGE_KINDS: readonly TerrainRefugeKind[] = ['stream', 'ro
 /**
  * The kind of the refuge slot at `x0`. Placed kinds roll once (from `kindRng`, only once any is
  * eligible) against their summed chances; the same placed kind never comes twice in a row.
+ * `refuges`: the biome at `x0` (its chances).
  */
-export function pickTerrainKind(x0: number, prev: TerrainRefugeKind | null, kindRng: Rng): TerrainRefugeKind {
+export function pickTerrainKind(x0: number, prev: TerrainRefugeKind | null, kindRng: Rng, refuges: BiomeGameplay['refuges']): TerrainRefugeKind {
   const eligible = TERRAIN_REFUGE_KINDS.filter((k) => {
     const p = REFUGE_TERRAIN[k].placement;
     return p !== null && x0 >= p.fromX;
@@ -118,7 +122,7 @@ export function pickTerrainKind(x0: number, prev: TerrainRefugeKind | null, kind
   const roll = kindRng.next();
   let acc = 0;
   for (const k of eligible) {
-    acc += REFUGE_TERRAIN[k].placement?.chance ?? 0;
+    acc += REFUGE_TERRAIN[k].placement?.chanceOf(refuges) ?? 0;
     if (roll < acc) return k === prev ? 'stream' : k;
   }
   return 'stream';

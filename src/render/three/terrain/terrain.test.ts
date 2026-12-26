@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Color, Matrix4, Vector3 } from 'three';
-import { ART, QUALITY } from '../../../config';
+import { PINE_PRESENTATION } from '../../../biomes/pine/presentation';
+import { BIOME_PRESENTATION, mixPresentation } from '../../../biomes/presentation';
+import { BiomeSampler } from '../../../biomes/sampler';
+import { PINE_ONLY } from '../../../biomes/schedule';
+import { GROUND_ART } from '../../../config/art/ground';
+import { SKY_ART } from '../../../config/art/sky';
+import { QUALITY } from '../../../config/engine';
 import { World } from '../../../sim/world';
 import { atmosphere } from '../../shared/palette';
 import type { Frame } from '../frame';
@@ -20,10 +26,12 @@ function frame(world: World, c0: number, c1: number): Frame {
     dt: 1 / 60,
     alpha: 1,
     n: 0,
-    atm: atmosphere(0),
+    look: PINE_PRESENTATION,
+    biomes: new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation),
+    atm: atmosphere(0, PINE_PRESENTATION.ATMOS),
     flags: { reducedMotion: false, reducedFlash: false },
     caps: QUALITY.high,
-    art: ART.TIER.high,
+    art: SKY_ART.TIER.high,
     c0,
     c1,
     viewL: c0,
@@ -100,7 +108,7 @@ describe('ground surface weights (M3.7)', () => {
 describe('stream water (M4.5 W1)', () => {
   it('shades from shallow at the waterline to deep mid-channel, monotonically', () => {
     expect(waterDepthK(0)).toBe(0);
-    expect(waterDepthK(ART.WATER.deepM)).toBe(1);
+    expect(waterDepthK(GROUND_ART.WATER.deepM)).toBe(1);
     expect(waterDepthK(0.4)).toBeLessThan(waterDepthK(0.9));
   });
 
@@ -140,14 +148,14 @@ describe('render-only bank easing (M4.5 W1 fix)', () => {
 
   it('slopes the bank top toward the water off the lane, fading out with distance from the bank', () => {
     const top = easeBank(3, 9, -20, 0, st);
-    expect(top).toBeCloseTo(3 - 2 * ART.WATER.bankEase, 5);
-    expect(easeBank(3, 9 - ART.WATER.bankEaseM, -20, 0, st)).toBe(3);
+    expect(top).toBeCloseTo(3 - 2 * GROUND_ART.WATER.bankEase, 5);
+    expect(easeBank(3, 9 - GROUND_ART.WATER.bankEaseM, -20, 0, st)).toBe(3);
     // Continuous in x: no step between neighbouring samples (no per-row notches).
     expect(Math.abs(easeBank(3, 8.99, -20, 0, st) - top)).toBeLessThan(0.02);
   });
 
   it('meets the unlowered ground with zero slope, so the eased bank ends without a crease', () => {
-    const edge = 9 - ART.WATER.bankEaseM;
+    const edge = 9 - GROUND_ART.WATER.bankEaseM;
     expect(3 - easeBank(3, edge + 0.05, -20, 0, st)).toBeLessThan(0.01);
     expect(bankWeight(edge + 0.05, -20, st)).toBeLessThan(0.01);
     expect(bankWeight(9, 0, st)).toBe(0);
@@ -161,19 +169,19 @@ const lStar = (hex: number): number => {
 
 describe('ash ground (M96-1: dark charcoal, not pale concrete)', () => {
   it('keeps the ash body between L* 15 and 30', () => {
-    for (const hex of [ART.ASH.base, ART.ASH.floor, ART.ASH.dark]) {
+    for (const hex of [GROUND_ART.ASH.base, GROUND_ART.ASH.floor, GROUND_ART.ASH.dark]) {
       expect(lStar(hex)).toBeGreaterThanOrEqual(15);
       expect(lStar(hex)).toBeLessThanOrEqual(30);
     }
   });
 
   it('keeps char darker than the darkest ash', () => {
-    expect(lStar(ART.ASH.char)).toBeLessThan(lStar(ART.ASH.dark));
+    expect(lStar(GROUND_ART.ASH.char)).toBeLessThan(lStar(GROUND_ART.ASH.dark));
   });
 
   it('warms ash fully next to a burning cell and not at all past warmFar', () => {
     expect(ashWarmth(0)).toBe(1);
-    expect(ashWarmth(ART.ASH.warmFar)).toBe(0);
+    expect(ashWarmth(GROUND_ART.ASH.warmFar)).toBe(0);
     expect(ashWarmth(1.5)).toBeGreaterThan(0);
     expect(ashWarmth(1.5)).toBeLessThan(1);
   });
@@ -182,8 +190,8 @@ describe('ash ground (M96-1: dark charcoal, not pale concrete)', () => {
 describe('far floor aerial tint (M96-6: the floor recedes below the crowns)', () => {
   it('is darker than the tree impostor aerial colour in calm and fire', () => {
     const c = new Color();
-    const calm = new Color(ART.IMPOSTOR.aerialCalm);
-    const fire = new Color(ART.IMPOSTOR.aerialFire);
+    const calm = new Color(SKY_ART.IMPOSTOR.aerialCalm);
+    const fire = new Color(SKY_ART.IMPOSTOR.aerialFire);
     expect(luminance([...floorAerial(0, c).toArray()] as [number, number, number])).toBeLessThan(luminance([calm.r, calm.g, calm.b]));
     expect(luminance([...floorAerial(1, c).toArray()] as [number, number, number])).toBeLessThan(luminance([fire.r, fire.g, fire.b]));
   });
@@ -191,12 +199,12 @@ describe('far floor aerial tint (M96-6: the floor recedes below the crowns)', ()
 
 describe('ash and apron limits (M4.96 QA: M96-1, M96-8)', () => {
   it('keeps the mid-grey ash patch below L* 55 and the fleck no lighter than the patch', () => {
-    expect(lStar(ART.ASH.patch)).toBeLessThan(55);
-    expect(lStar(ART.ASH.fleck)).toBeLessThanOrEqual(lStar(ART.ASH.patch));
+    expect(lStar(GROUND_ART.ASH.patch)).toBeLessThan(55);
+    expect(lStar(GROUND_ART.ASH.fleck)).toBeLessThanOrEqual(lStar(GROUND_ART.ASH.patch));
   });
 
   it('cuts the pale fleck density by at least 65% from the 0.55 baseline', () => {
-    expect(ART.ASH.fleckK).toBeLessThanOrEqual(0.55 * 0.35);
+    expect(GROUND_ART.ASH.fleckK).toBeLessThanOrEqual(0.55 * 0.35);
   });
 
   it('extends the ground rows to at least +40 m in front of the camera', () => {

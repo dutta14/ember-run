@@ -1,5 +1,9 @@
 import { AudioEngine, type AudioCounters, type AudioVolumes } from '../audio/AudioEngine';
 import { createScene, FollowerSteps, Footsteps, foxPan, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from '../audio/scene';
+import { BIOME_PRESENTATION, mixPresentation } from '../biomes/presentation';
+import { PINE_PRESENTATION } from '../biomes/pine/presentation';
+import { BiomeSampler } from '../biomes/sampler';
+import { PINE_ONLY } from '../biomes/schedule';
 import { t } from '../copy';
 import { SPECIES } from '../sim/species';
 import { windTrend } from '../sim/weather';
@@ -45,7 +49,11 @@ export class GameAudio {
     heatHigh: false,
     heat: 0,
     speed: 0,
+    windDb: PINE_PRESENTATION.ambience.windDb,
+    windHz: PINE_PRESENTATION.ambience.windHz,
   };
+  /** Presentation sampler over `world.biomes`, rebuilt only for a new schedule (§4.3). */
+  private biomes = new BiomeSampler(PINE_ONLY, BIOME_PRESENTATION, mixPresentation);
   private readonly stingerOut: Stinger[] = [];
 
   constructor(
@@ -226,6 +234,10 @@ export class GameAudio {
     i.heatHigh = heatHigh;
     i.heat = f.heat;
     i.speed = speed;
+    if (this.biomes.schedule !== w.biomes) this.biomes = new BiomeSampler(w.biomes, BIOME_PRESENTATION, mixPresentation);
+    const amb = this.biomes.at(f.x).ambience;
+    i.windDb = amb.windDb;
+    i.windHz = amb.windHz;
   }
 
   dispose(): void {

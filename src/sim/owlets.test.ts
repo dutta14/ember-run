@@ -1,4 +1,6 @@
-import { LAYER, OWLET } from '../config';
+import { PINE_FIRE } from '../biomes/pine/fire';
+import { OWLET } from '../config/animals';
+import { LAYER } from '../config/engine';
 import { FireGrid } from './fire';
 import { createFollowers, type FollowerState } from './followers';
 import { createOwletState, owletCandidates, stepOwlets, type OwletState } from './owlets';
@@ -22,7 +24,7 @@ function rig(seed = 1): Rig {
     t.treeAt[t.idx(c)] = t.trees.length;
     t.canopyFuel[t.idx(c)] = 0.8;
   }
-  const fire = new FireGrid(t);
+  const fire = new FireGrid(t, PINE_FIRE);
   fire.setWindow(-60, 380);
   return { t, fire, f: createFollowers(), s: createOwletState(seed), events: [] };
 }

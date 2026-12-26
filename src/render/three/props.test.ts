@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ART } from '../../config';
+import { GROUND_ART } from '../../config/art/ground';
 import { Color, ShaderLib } from 'three';
 import { PROP_BOULDER, PROP_LOG, capPropLuma, chunkProps, inRunBand, patchPropLight, propAllowed, type PropSpec, type PropTerrain } from './props';
 import { luminance } from './colorMath';
 import { BLOOM_THRESHOLD } from './flame';
 import { meander } from './terrain';
 
-const P = ART.PROPS;
+const P = GROUND_ART.PROPS;
 
 function terrain(water: number[] = [], refuges: { x0: number; x1: number }[] = []): PropTerrain {
   return { inRange: (c) => c >= 0 && c < 2000, isWater: (c) => water.includes(c), refuges };
@@ -62,7 +62,7 @@ describe('props placement', () => {
 describe('prop fire light (M96-5: rocks and logs never glow white)', () => {
   it('caps a fire-lit colour below the bloom threshold and keeps its hue', () => {
     const c = capPropLuma(new Color(3, 1.5, 0.6));
-    expect(luminance([c.r, c.g, c.b])).toBeCloseTo(ART.PROP_FIRE.lumaCap, 5);
+    expect(luminance([c.r, c.g, c.b])).toBeCloseTo(GROUND_ART.PROP_FIRE.lumaCap, 5);
     expect(c.g / c.r).toBeCloseTo(0.5, 5);
   });
 
@@ -80,7 +80,7 @@ describe('prop fire light (M96-5: rocks and logs never glow white)', () => {
 
 describe('prop fire light limits (M4.96 QA: M96-5)', () => {
   it('keeps the fire-light gain near 0.5 and the capped colour below the bloom threshold', () => {
-    expect(ART.PROP_FIRE.lightK).toBeLessThanOrEqual(0.5);
+    expect(GROUND_ART.PROP_FIRE.lightK).toBeLessThanOrEqual(0.5);
     const c = capPropLuma(new Color(8, 6, 4));
     expect(luminance([c.r, c.g, c.b])).toBeLessThan(BLOOM_THRESHOLD);
   });

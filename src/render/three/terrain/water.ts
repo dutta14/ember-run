@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, ShaderMaterial, Vector2 } from 'three';
-import { ART } from '../../../config';
+import { GROUND_ART } from '../../../config/art/ground';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { LUMA_GLSL, smoothstep } from '../colorMath';
 import type { Frame } from '../frame';
@@ -7,12 +7,12 @@ import { NOISE_GLSL, type FogUniforms } from '../materials';
 import { floorOffset, glf, meander, type HeightSource, type StreamSpan } from './shared';
 
 // ── M4.5 W1 streams: depth-coloured water, Fresnel sky + fire reflection, flow normals, foam ──
-const W = ART.WATER;
+const W = GROUND_ART.WATER;
 const G = W.glint;
-const FO = ART.WATER_FOAM;
+const FO = GROUND_ART.WATER_FOAM;
 
 /** W1 water colour weight by distance from the waterline (m): 0 = shallow at the bank … 1 = deep (mirrors WATER_FRAG). */
-export function waterDepthK(distM: number, deepM: number = ART.WATER.deepM): number {
+export function waterDepthK(distM: number, deepM: number = GROUND_ART.WATER.deepM): number {
   return smoothstep(0, deepM, distM);
 }
 /**
@@ -40,7 +40,7 @@ export function easeBank(y: number, sx: number, z: number, off: number, streams:
     const wy = d.waterY + off;
     if (y <= wy) continue;
     const k = bankWeight(sx, z, [d]);
-    if (k > 0) return y - (y - wy) * ART.WATER.bankEase * k;
+    if (k > 0) return y - (y - wy) * GROUND_ART.WATER.bankEase * k;
   }
   return y;
 }

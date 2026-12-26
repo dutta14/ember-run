@@ -1,4 +1,4 @@
-import { MUSIC } from '../config';
+import { MUSIC } from '../config/audio';
 import { FakeAudioContext } from './fakeAudio';
 import { CHORDS, Music, PENTATONIC, type ChordName } from './music';
 import { NoiseBank } from './synth';

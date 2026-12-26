@@ -1,4 +1,4 @@
-import { SIM } from '../config';
+import { SIM } from '../config/engine';
 import type { Input } from '../sim/types';
 import type { World } from '../sim/world';
 import type { AppStore, Screen } from '../ui/store';

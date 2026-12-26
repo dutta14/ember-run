@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial, type PointLight } from 'three';
-import { ART, RENDER3D } from '../../config';
+import { SKY_ART } from '../../config/art/sky';
+import { TREE_ART } from '../../config/art/trees';
+import { RENDER3D } from '../../config/view';
 import type { QualityTier } from '../types';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
@@ -248,8 +250,8 @@ export class Forest {
     u.uNear.value = f.n;
     u.uBark.value = art.bark;
     u.uTrans.value = art.translucency > 0 ? 1 : 0;
-    u.uRimK.value = ART.SKY_ANCHOR.rim.k[tier];
-    u.uAspTrans.value = ART.TREE_CARDS.backlight.k[tier];
+    u.uRimK.value = SKY_ART.SKY_ANCHOR.rim.k[tier];
+    u.uAspTrans.value = TREE_ART.TREE_CARDS.backlight.k[tier];
     u.uGust.value = art.gusts && !rm ? 1 : 0;
     u.uSwayZ.value = art.swayZ && !rm ? 1 : 0;
     u.uFlutter.value = art.flutter && !rm ? 1 : 0;

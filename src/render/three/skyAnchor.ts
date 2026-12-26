@@ -1,12 +1,13 @@
 import { Color, Vector3, type Camera, type Vector2, type Vector4 } from 'three';
-import { ART } from '../../config';
+import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
+import { SKY_ART } from '../../config/art/sky';
 
 /**
  * M4.94 calm-scene fidelity (design spec §2–§4): the sky gradient is anchored to the projected crest of the
  * farthest drawn ridge, the sun sits in the visible band above it, and the ridge/fog haze takes its colour
  * from that sky. Pure helpers are exported for tests; `SkyAnchor` wires them per view (main and inset).
  */
-const A = ART.SKY_ANCHOR;
+const A = SKY_ART.SKY_ANCHOR;
 
 /** Gradient band height (fraction of frame height from the top) for a crest at clip-space y `ndcY`. */
 export function horizonFrac(ndcY: number, visible: boolean, fallback: number = A.insetFallback): number {
@@ -63,7 +64,7 @@ export function hazeW(n: number): number {
 
 /** The calm aerial colour (§4, about `#bacfd4`) from the calm sky stops, linear RGB. */
 export function calmAerial(out: Color): Color {
-  const S = ART.SKY;
+  const S = PINE_PRESENTATION.SKY;
   return aerialAt(1, new Color(S.top[0]), new Color(S.mid[0]), new Color(S.horizon[0]), out);
 }
 

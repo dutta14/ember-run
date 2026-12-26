@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BufferAttribute, Camera, Material, Object3D, Scene, Texture } from 'three';
 import { Autopilot } from '../../game/autopilot';
 import { Feel } from '../../game/feel';
-import { SIM } from '../../config';
+import { SIM } from '../../config/engine';
 import { NO_INPUT, type GameEvent, type Input } from '../../sim/types';
 import { World } from '../../sim/world';
 import type { QualityTier } from '../types';

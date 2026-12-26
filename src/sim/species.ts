@@ -1,4 +1,4 @@
-import { FOLLOWER, SPECIES as TUNE } from '../config';
+import { FOLLOWER } from '../config/animals';
 import type { IconName } from '../iconPaths';
 import type { Species } from './model';
 import type { Terrain } from './terrain';
@@ -43,42 +43,45 @@ const NO_LOAD: FoxLoad = { speed: 0, jump: 0 };
 
 /** The one place species differ. Adding a species is adding a row. */
 export const SPECIES = {
+  /** Rabbits avoid swimming: slow while wading (M4.9). */
   rabbit: {
-    scoreWeight: TUNE.rabbit.SCORE_WEIGHT,
-    scareTime: TUNE.rabbit.SCARE_TIME,
-    scareIntensity: TUNE.rabbit.SCARE_INTENSITY,
+    scoreWeight: 1,
+    scareTime: FOLLOWER.SCARE_TIME,
+    scareIntensity: FOLLOWER.SCARE_INTENSITY,
     carried: false,
-    max: TUNE.rabbit.MAX,
+    max: FOLLOWER.MAX_LINE,
     load: NO_LOAD,
-    water: TUNE.rabbit.WATER_SPEED,
+    water: 0.4,
     trample: null,
     idleThreat: 'flee',
     calls: false,
     spawns: (t) => t.rabbitSpawns,
     icon: 'rabbit',
   },
+  /** A1: sturdy (scare time ×2.5, intensity 0.8), tramples brush, max 2 in the line. Long legs: wades best. */
   deer: {
-    scoreWeight: TUNE.deer.SCORE_WEIGHT,
-    scareTime: TUNE.deer.SCARE_TIME,
-    scareIntensity: TUNE.deer.SCARE_INTENSITY,
+    scoreWeight: 2,
+    scareTime: FOLLOWER.SCARE_TIME * 2.5,
+    scareIntensity: 0.8,
     carried: false,
-    max: TUNE.deer.MAX,
+    max: 2,
     load: NO_LOAD,
-    water: TUNE.deer.WATER_SPEED,
-    trample: TUNE.deer.TRAMPLE_SHRUB,
+    water: 0.55,
+    trample: 0.35,
     idleThreat: 'flee',
     calls: false,
     spawns: (t) => t.deerSpawns,
     icon: 'deer',
   },
+  /** A3: carried (max 2), each ~7% slower run (M4.9: was 12%) and ~6% weaker jump. Walks like a rabbit once set down. */
   owlet: {
-    scoreWeight: TUNE.owlet.SCORE_WEIGHT,
-    scareTime: TUNE.owlet.SCARE_TIME,
-    scareIntensity: TUNE.owlet.SCARE_INTENSITY,
+    scoreWeight: 2.5,
+    scareTime: FOLLOWER.SCARE_TIME,
+    scareIntensity: FOLLOWER.SCARE_INTENSITY,
     carried: true,
-    max: TUNE.owlet.MAX,
-    load: { speed: TUNE.owlet.LOAD_SPEED, jump: TUNE.owlet.LOAD_JUMP },
-    water: TUNE.owlet.WATER_SPEED,
+    max: 2,
+    load: { speed: 0.07, jump: 0.06 },
+    water: 0.4,
     trample: null,
     idleThreat: 'parent',
     calls: true,

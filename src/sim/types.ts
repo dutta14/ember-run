@@ -1,4 +1,4 @@
-import type { ObjectiveId } from '../config';
+import type { ObjectiveId } from '../config/world';
 import type { FollowerSummary, Species, WindShiftKind, WindTrend } from './model';
 
 export interface Input {

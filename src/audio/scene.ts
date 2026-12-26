@@ -1,4 +1,8 @@
-import { AUDIO, DIRECTOR, EMBER, OWLET, WEATHER } from '../config';
+import { PINE_PRESENTATION } from '../biomes/pine/presentation';
+import { OWLET } from '../config/animals';
+import { AUDIO } from '../config/audio';
+import { DIRECTOR, WEATHER } from '../config/fire';
+import { EMBER } from '../config/fox';
 import type { FeelCue, Surface } from '../game/feel';
 import type { WindShiftKind, WindTrend } from '../sim/weather';
 import type { SoundId, SoundParams } from './soundBank';
@@ -32,6 +36,9 @@ export interface SceneInput {
   heat: number;
   /** 0..1 speed level (feel). */
   speed: number;
+  /** Biome ambience at the fox (§4.2): resting wind bed level (dB) and band centre (Hz). */
+  windDb: number;
+  windHz: number;
 }
 
 export interface AudioScene {
@@ -58,7 +65,7 @@ export interface AudioScene {
 }
 
 export function createScene(): AudioScene {
-  return { n: 0, roar: 0, roarCutoff: 180, firePan: -0.75, crackleSparse: 0, crackleDense: 0, crackleCutoff: 2200, wind: 0, windCenter: 320, whistle: 0, water: 0, waterPan: 0, waterCutoff: 3500, carried: 0, carriedCutoff: 2400, heartbeat: 0, tunnel: 18000 };
+  return { n: 0, roar: 0, roarCutoff: 180, firePan: -0.75, crackleSparse: 0, crackleDense: 0, crackleCutoff: 2200, wind: 0, windCenter: PINE_PRESENTATION.ambience.windHz, whistle: 0, water: 0, waterPan: 0, waterCutoff: 3500, carried: 0, carriedCutoff: 2400, heartbeat: 0, tunnel: 18000 };
 }
 
 /**
@@ -111,8 +118,8 @@ export function updateScene(i: SceneInput, s: AudioScene): AudioScene {
 
   const v = Math.abs(i.foxVx);
   const sw = Math.max(-1, Math.min(1, i.windSwell));
-  s.wind = dbToGain(-40 + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10) + (sw > 0 ? 10 : 12) * sw);
-  s.windCenter = 320 + 55 * v + 140 * sw;
+  s.wind = dbToGain(i.windDb + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10) + (sw > 0 ? 10 : 12) * sw);
+  s.windCenter = i.windHz + 55 * v + 140 * sw;
   s.whistle = i.speed > 0 ? dbToGain(-48 + 14 * i.speed) : 0;
 
   if (i.waterX === null) {

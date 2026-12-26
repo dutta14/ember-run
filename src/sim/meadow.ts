@@ -1,4 +1,4 @@
-import { REFUGE_KINDS } from '../config';
+import { REFUGE_KINDS } from '../config/animals';
 import { burntBy, wildFrontX } from './burnKind';
 import type { FireGrid } from './fire';
 import type { FollowerState } from './followers';

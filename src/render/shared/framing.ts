@@ -1,4 +1,4 @@
-import { FRAMING, INSET } from '../../config';
+import { FRAMING, INSET } from '../../config/view';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 
 /**

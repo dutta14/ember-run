@@ -1,5 +1,7 @@
 import { Color, type PointLight } from 'three';
-import { ART, FIRE_FX, LAYER, RENDER3D } from '../../config';
+import { FIRE_ART } from '../../config/art/fire';
+import { LAYER } from '../../config/engine';
+import { FIRE_FX, RENDER3D } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
 import { Batch, createFlameFx, encodeCardSeed, FLAME_CARD_MODE, type FlameCardMode, type FlameFx } from './batch';
@@ -13,22 +15,22 @@ const LAYER_W = [1, 1.6, 3] as const;
 const C_GROUND = new Color(0xff8a3d);
 const C_SHRUB = new Color(0xff7a2a);
 const C_CANOPY = new Color(0xff6a20);
-const C_BACK = new Color(ART.FIRELIGHT.back);
+const C_BACK = new Color(FIRE_ART.FIRELIGHT.back);
 const C_GLOW = new Color(0xff6a2a);
 const C_SPARK0 = new Color(0xffd27a);
 const C_SPARK1 = new Color(0xff6a2a);
 const C_DRIFT = new Color(0xffd27a);
 const C_RING = new Color(0xfff3d6);
 /** §D.1: backburn flames use their own ramp, are 0.45× as tall and never bloom; wildfire × 1.1. */
-const BACK_HK = ART.FLAME.backH;
-const WILD_HK = ART.FLAME.wildH;
+const BACK_HK = FIRE_ART.FLAME.backH;
+const WILD_HK = FIRE_ART.FLAME.wildH;
 /** Flame-card kinds (iMisc.x) for the §D.1 ramps. */
 const K_WILD = 0;
 const K_BACK = 1;
 /** §D.3 ember streak: length = |v|·0.035 s, aspect ≤ 4:1. */
 const STREAK_S = 0.035;
-const CT = ART.CROWN_TONGUE;
-const SS = ART.SPARK_STREAK;
+const CT = FIRE_ART.CROWN_TONGUE;
+const SS = FIRE_ART.SPARK_STREAK;
 const C_FIZZLE = new Color(0xb8a898);
 /** D7b: a spark that jumped a gap gets a brighter, longer arc. */
 const C_JUMP = new Color(0xffe2a0);
@@ -357,7 +359,7 @@ export class FireView {
             const fz = gk > 0 && l !== LAYER.CANOPY ? gk : 0;
             const curl = 0.4 * Math.sin(age * 5 + s1 * 9) * rm;
             // M4.9: carried by the wind (drag toward it), so a spark drifts at the wind speed, never faster.
-            const ED = ART.EMBER_DRIFT;
+            const ED = FIRE_ART.EMBER_DRIFT;
             const lag = 1 - Math.exp(-ED.rate * age);
             const px = col + a0 + s2 * sw + wind * ED.k * (age - lag / ED.rate) + curl;
             // Fizzling at a gap: sparks barely lift, grey out and die fast.
@@ -501,7 +503,7 @@ export class FireView {
         }
         s.x += (slot.x - s.x) * k;
         s.y += (ty - s.y) * k;
-        const cd = (tree ? 130 : 55) * ART.FIRELIGHT.intensityK;
+        const cd = (tree ? 130 : 55) * FIRE_ART.FIRELIGHT.intensityK;
         const mean = Math.min(1.6, slot.score / (RENDER3D.LIGHT_BIN_M * 2));
         const target = cd * (0.45 + 0.55 * mean);
         s.i += (target - s.i) * fadeK;
@@ -517,7 +519,7 @@ export class FireView {
       L.position.set(s.x, s.y, RENDER3D.LIGHT_Z);
       L.intensity = s.i * flick;
       L.color.copy(s.color);
-      L.distance = ART.FIRELIGHT.distance;
+      L.distance = FIRE_ART.FIRELIGHT.distance;
       if (s.i > 0) active++;
       // M4.5 T-fix F1: the 20×5 m base glow per light cluster read as a lava plane; the ember bed replaces it.
     }

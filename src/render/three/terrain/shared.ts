@@ -1,5 +1,6 @@
 import { Color } from 'three';
-import { ART } from '../../../config';
+import { PINE_PRESENTATION } from '../../../biomes/pine/presentation';
+import type { BiomePresentation } from '../../../biomes/presentation';
 import { FIXED } from '../../shared/palette';
 
 /** Max columns the ground grid covers (1 m each). */
@@ -44,14 +45,21 @@ export interface StreamSpan {
 /** A number as a GLSL float literal (config values inlined into shader source). */
 export const glf = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-// Colours and trample constants shared by the ground and the understorey.
+// Colours and trample constants shared by the ground and the understorey. The biome ones start as pine and follow the frame's look.
 export const C_CHAR = new Color(FIXED.charcoal);
 export const C_EMBER = new Color(0xff5a1e);
-export const C_MEADOW = new Color(ART.GROUND.meadow);
-export const C_PATCH = new Color(ART.GROUND.patch);
+export const C_MEADOW = new Color(PINE_PRESENTATION.GROUND.meadow);
+export const C_PATCH = new Color(PINE_PRESENTATION.GROUND.patch);
 // M4 A1 trample (design spec §1): darker, flattened brown, never ash-light.
-export const C_TRAMPLE = new Color(ART.GROUND.litter[0]);
+export const C_TRAMPLE = new Color(PINE_PRESENTATION.GROUND.litter[0]);
 export const TRAMPLE_TINT = 0.35;
+
+/** Per frame, before the ground and understorey read them: the biome's meadow, patch and trample colours (same objects). */
+export function setGroundLook(g: BiomePresentation['GROUND']): void {
+  C_MEADOW.setHex(g.meadow);
+  C_PATCH.setHex(g.patch);
+  C_TRAMPLE.setHex(g.litter[0]);
+}
 export const TRAMPLE_FLAT = 0.35;
 export const TRAMPLE_TILT = 55 * (Math.PI / 180);
 /** Trampled path weight by depth: the gameplay strip the deer run along, fading off to either side. */

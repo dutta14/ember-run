@@ -1,5 +1,6 @@
 import { batch } from 'solid-js';
-import { RENDER, SIM } from '../config';
+import { SIM } from '../config/engine';
+import { RENDER } from '../config/view';
 import { t } from '../copy';
 import type { LoadedRenderer, RendererChoice } from '../render/createRenderer';
 import type { GameRenderer, QualitySetting, RendererCallbacks, RendererKind, RendererOptions, RenderMode } from '../render/types';

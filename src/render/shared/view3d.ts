@@ -1,4 +1,5 @@
-import { ART, RENDER, RENDER3D } from '../../config';
+import { ACTOR_ART } from '../../config/art/actors';
+import { RENDER, RENDER3D } from '../../config/view';
 import type { FoxState } from '../../sim/fox';
 import type { Terrain } from '../../sim/terrain';
 
@@ -73,11 +74,11 @@ const smooth01 = (e0: number, e1: number, x: number): number => {
 
 /**
  * Opacity (0..1) of the warm-white outline halo for smoothed fire nearness `n` (M3.6 owner bug):
- * exactly 0 in calm (fire ART.HALO.rampM[0] m or more behind) and ramps smoothly to 1 by rampM[1] m,
+ * exactly 0 in calm (fire ACTOR_ART.HALO.rampM[0] m or more behind) and ramps smoothly to 1 by rampM[1] m,
  * so the fire moods keep the ≥ 3:1 boundary while a calm meadow never shows a halo.
  */
 export function haloAlpha(n: number): number {
-  return smooth01(nearness3d(ART.HALO.rampM[0]), nearness3d(ART.HALO.rampM[1]), n);
+  return smooth01(nearness3d(ACTOR_ART.HALO.rampM[0]), nearness3d(ACTOR_ART.HALO.rampM[1]), n);
 }
 
 // ───────────────────────────── fire lights ─────────────────────────────

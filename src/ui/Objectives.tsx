@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from 'solid-js';
-import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config';
+import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config/world';
 import { t } from '../copy';
 import { Icon } from './icons';
 

@@ -1,5 +1,5 @@
 import type { WebGLRenderer, Camera, Scene } from 'three';
-import { RENDER3D } from '../../config';
+import { RENDER3D } from '../../config/view';
 import type { Rabbit } from '../../sim/followers';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import type { World } from '../../sim/world';

@@ -9,7 +9,7 @@ import { ConsoleWatch, fastForwardUntil, open, startRun } from './helpers';
  * safety valve was disabled by an earlier close call), and the inset showed only sky as the fox ran on.
  */
 
-// Mirrors src/config.ts (DIRECTOR.REIGNITE_AFTER + RUBBER_BAND_COOLDOWN + REFUGE.CLEAR_TIME, REFUGE.SAFETY_VALVE).
+// Mirrors src/config/fire.ts + animals.ts (DIRECTOR.REIGNITE_AFTER + RUBBER_BAND_COOLDOWN + REFUGE.CLEAR_TIME, REFUGE.SAFETY_VALVE).
 const MAX_EXTINCT_S = 3 + 2 + 1;
 const SAFETY_VALVE_S = 90;
 /** INSET.LINGER_S (2.5 s after the refuge resolves) plus a margin: real frames run until then. */

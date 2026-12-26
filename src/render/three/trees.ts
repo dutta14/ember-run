@@ -1,5 +1,10 @@
 import { Color } from 'three';
-import { ART, FIRE, FIRE_FX, LAYER, LAYERS } from '../../config';
+import type { BiomePresentation } from '../../biomes/presentation';
+import type { BiomeSampler } from '../../biomes/sampler';
+import { pickSide } from '../../biomes/schedule';
+import { TREE_ART } from '../../config/art/trees';
+import { LAYER, LAYERS } from '../../config/engine';
+import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import type { Terrain } from '../../sim/terrain';
 import type { Forest } from './forest';
@@ -35,14 +40,18 @@ export function crackColor(cool: number, out: Color): Color {
 function canopyHeat01(fire: FireGrid, col: number): number {
   if (!fire.inGrid(col)) return 0;
   const k = (col - fire.minCol) * LAYERS + LAYER.CANOPY;
-  return Math.min(1, ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / FIRE.IGNITION_HEAT);
+  return Math.min(1, ((fire.heatWild[k] ?? 0) + (fire.heatBack[k] ?? 0)) / fire.table.IGNITION_HEAT);
 }
 
-/** Species of a sim tree (stable per column); aspen never stands within `aspenRefugeM` of a refuge (§B.1). */
-function gameplaySpecies(t: Pick<Terrain, 'refuges'>, col: number, x: number): Species {
-  const sp = pickSpecies(col, ART.TREE.shares[0]);
+/**
+ * Species of a sim tree (stable per column) from the biome picked for its column (§5.1 rule 3); aspen never stands
+ * within `aspenRefugeM` of a refuge (§B.1).
+ */
+function gameplaySpecies(t: Pick<Terrain, 'refuges'>, biomes: BiomeSampler<BiomePresentation>, col: number, x: number): Species {
+  const v = biomes.def(pickSide(biomes.blendAt(x), col)).vegetation;
+  const sp = pickSpecies(col, v.shares[0]);
   if (sp !== 'aspen') return sp;
-  const m = ART.TREE.aspenRefugeM;
+  const m = v.aspenRefugeM;
   for (const r of t.refuges) if (x > r.x0 - m && x < r.x1 + 1 + m) return 'fir';
   return sp;
 }
@@ -74,14 +83,14 @@ export class TreesView {
     const rf = f.flags.reducedFlash;
     const lod = f.art.lod[0];
     const aw = Math.abs(f.weather.windVis);
-    const kE = 1 - Math.exp(-f.dt / ART.TREE.scorchTau);
+    const kE = 1 - Math.exp(-f.dt / TREE_ART.TREE.scorchTau);
     const fo = this.forest;
     for (const tree of t.trees) {
       if (tree.x < f.c0 - 4 || tree.x > f.c1 + 4) continue;
       const H = tree.height;
       const id = tree.col;
-      const sp = gameplaySpecies(t, id, tree.x);
-      const spec = ART.TREE[sp];
+      const sp = gameplaySpecies(t, f.biomes, id, tree.x);
+      const spec = TREE_ART.TREE[sp];
       const it = fo.green();
       it.x = tree.x;
       it.y = t.heightAt(tree.x) - 0.1;
@@ -139,9 +148,9 @@ export class TreesView {
         it.eg = this.c.g;
         it.eb = this.c.b;
         it.crack = 1.6 * Math.pow(cool, 1.6);
-        // M4.9 (audit §3.5): the collapsed crown's char and the fresh cracks smoulder on for ART.AFTERGLOW.crownS,
+        // M4.9 (audit §3.5): the collapsed crown's char and the fresh cracks smoulder on for TREE_ART.AFTERGLOW.crownS,
         // easing out, rather than going dark with the 0.9 s collapse.
-        const g = ART.AFTERGLOW.crownK * (1 - smooth01(age / ART.AFTERGLOW.crownS));
+        const g = TREE_ART.AFTERGLOW.crownK * (1 - smooth01(age / TREE_ART.AFTERGLOW.crownS));
         if (g > 0) {
           it.er += C_EM_BURN.r * g;
           it.eg += C_EM_BURN.g * g;

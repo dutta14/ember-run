@@ -1,4 +1,4 @@
-import { WEATHER } from '../config';
+import { WEATHER } from '../config/fire';
 import type { WindPhase, WindShiftKind, WindTrend } from './model';
 import { WIND_SHIFT_KINDS } from './model';
 import { deriveRng, type Rng } from './rng';

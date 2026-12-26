@@ -1,4 +1,5 @@
-import { FOLLOWER, SIM } from '../config';
+import { FOLLOWER } from '../config/animals';
+import { SIM } from '../config/engine';
 import type { FireGrid } from './fire';
 import { wadingAt, type FoxState } from './fox';
 import type { Terrain } from './terrain';

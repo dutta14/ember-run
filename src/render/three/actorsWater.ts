@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, Plane, Quaternion, Vector3, type Material } from 'three';
 import { mapSpecies, SPECIES_ORDER, type Species } from '../../sim/species';
-import { TERRAIN } from '../../config';
+import { TERRAIN } from '../../config/world';
 import type { ActorFx } from './actorsFx';
 import type { Frame } from './frame';
 import { DEG } from './species/kit';

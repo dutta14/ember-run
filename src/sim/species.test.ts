@@ -1,4 +1,4 @@
-import { FOLLOWER, SPECIES as TUNE } from '../config';
+import { FOLLOWER } from '../config/animals';
 import { canJoin, foxLoad, scoreWeight, SPECIES, waterSpeedMult, type Herd, type Species } from './species';
 
 function herd(line: Species[], carried: Species[] = []): Herd {
@@ -41,8 +41,8 @@ describe('species rules', () => {
   it('slows the fox ~7% and weakens the jump ~6% per carried owlet (A3, M4.9)', () => {
     expect(foxLoad(herd(['rabbit', 'deer']))).toEqual({ speed: 1, jump: 1 });
     const one = foxLoad(herd([], ['owlet']));
-    expect(one.speed).toBeCloseTo(1 - TUNE.owlet.LOAD_SPEED);
-    expect(one.jump).toBeCloseTo(1 - TUNE.owlet.LOAD_JUMP);
+    expect(one.speed).toBeCloseTo(1 - SPECIES.owlet.load.speed);
+    expect(one.jump).toBeCloseTo(1 - SPECIES.owlet.load.jump);
     const two = foxLoad(herd([], ['owlet', 'owlet']));
     expect(two.speed).toBeCloseTo(0.86);
     expect(two.jump).toBeCloseTo(0.88);

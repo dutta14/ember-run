@@ -1,4 +1,4 @@
-import { SIM } from '../../config';
+import { SIM } from '../../config/engine';
 import type { GameEvent } from '../../sim/types';
 import { createWeather, stepWeather, windTrend, type WeatherState } from '../../sim/weather';
 import { applyWeather, createWeatherVisual } from './weather';

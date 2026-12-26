@@ -1,4 +1,4 @@
-import { QUALITY } from '../../config';
+import { QUALITY } from '../../config/engine';
 import type { QualitySetting, QualityTier } from '../types';
 
 export type TierEvent = 'none' | 'down' | 'fallback';

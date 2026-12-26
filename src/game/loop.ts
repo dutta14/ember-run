@@ -1,5 +1,5 @@
 import { batch } from 'solid-js';
-import { SIM } from '../config';
+import { SIM } from '../config/engine';
 import type { QualitySetting, RendererKind } from '../render/types';
 import type { GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
