@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { loadManifest } from '../../../content/manifest';
+import { loadVisualManifest } from '../../../content/visualManifest';
 import { GENERATORS } from './generators';
 
 /**
@@ -32,15 +32,6 @@ const BUILDERS = [
 
 const SOUNDS_HOME = 'audio/soundBank.ts';
 const SOUNDS_RESOLVER = 'audio/sounds.ts';
-
-/**
- * Imports that still break a rule today, each removed by the WP that moves its consumer onto the registry. WP-2 moved
- * the species views onto `fox`/`rabbit`/`deer`/`owlet`/`parent-owl` handles; WP-3 shrinks the builder rows to empty, WP-4 the `SOUNDS` row; a row that no longer matches fails the last test.
- */
-const ALLOWED = [
-  // WP-4: `audio/sounds.ts` becomes the one resolver.
-  'audio/AudioEngine.ts → audio/soundBank.ts (SOUNDS)',
-];
 
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?([^'"]*?)\s*from\s+'([^']+)'|import\('([^']+)'\)|(?:^|\n)\s*import\s+'([^']+)'/g;
 
@@ -81,13 +72,13 @@ function violations(files: Record<string, string>): string[] {
 
 describe('M9 generator guard', () => {
   it('scans every production module and no test', () => {
-    expect(Object.keys(SOURCES)).toEqual(expect.arrayContaining(['render/three/actors/view.ts', 'render/three/content/generators/index.ts', 'audio/AudioEngine.ts', 'render/three/species/motion.ts']));
+    expect(Object.keys(SOURCES)).toEqual(expect.arrayContaining(['render/three/actors/view.ts', 'render/three/content/generators/index.ts', 'audio/AudioEngine.ts', 'audio/sounds.ts', 'render/three/species/motion.ts']));
     expect(Object.keys(SOURCES).filter((k) => /\.test\.ts$/.test(k))).toEqual([]);
     for (const b of [...BUILDERS, SOUNDS_HOME]) expect(Object.keys(SOURCES)).toContain(b);
   });
 
-  it('finds no import outside the allow-list', () => {
-    expect(violations(SOURCES).filter((v) => !ALLOWED.includes(v))).toEqual([]);
+  it('finds no forbidden import', () => {
+    expect(violations(SOURCES)).toEqual([]);
   });
 
   it('flags a direct builder import, one through a barrel, and a SOUNDS import outside audio/sounds.ts', () => {
@@ -116,13 +107,8 @@ describe('M9 generator guard', () => {
     ]);
   });
 
-  it('keeps no stale allow-list row', () => {
-    const found = violations(SOURCES);
-    expect(ALLOWED.filter((a) => !found.includes(a))).toEqual([]);
-  });
-
   it('has a generator for every production manifest and a production manifest for every generator', () => {
-    const named = loadManifest(false).entries.flatMap((e) => (e.source.kind === 'procedural' ? [e.source.generator] : []));
+    const named = loadVisualManifest(false).entries.flatMap((e) => (e.source.kind === 'procedural' ? [e.source.generator] : []));
     expect([...new Set(named)].sort()).toEqual(Object.keys(GENERATORS).sort());
   });
 });

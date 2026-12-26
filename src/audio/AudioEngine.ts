@@ -4,7 +4,8 @@ import { createRng } from '../sim/rng';
 import { Ambience } from './ambience';
 import { Music, type MusicState } from './music';
 import { createScene, updateScene, type AudioScene, type SceneInput } from './scene';
-import { SOUNDS, type SoundId, type SoundParams } from './soundBank';
+import type { SoundId, SoundParams } from './soundBank';
+import { sound } from './sounds';
 import { dbToGain, gainToDb, NoiseBank, sliderGain, VoiceGraph } from './synth';
 
 /** Creates the real context; returns null when Web Audio is unavailable. Injected so tests can fake it. */
@@ -479,14 +480,15 @@ export class AudioEngine {
 
   /**
    * Play a one-shot. `pan` −1..1, `delay` seconds. Returns false if it was dropped
-   * (sound off, no context, rate-limited, frame cap, or every voice outranks it).
+   * (sound off, no context, no registered recipe, rate-limited, frame cap, or every voice outranks it).
    */
   play(id: SoundId, params: SoundParams = {}, pan = 0, delay = 0, dest?: AudioNode): boolean {
     const ctx = this.ctx;
     const c = this.chain;
     const bank = this.bank;
     if (!ctx || !c || !bank || !this.enabled || this.vol.master <= 0) return false;
-    const def = SOUNDS[id];
+    const def = sound(id);
+    if (!def) return false;
     if (def.bus === 'sfx' && (this.paused || this.hidden) && !dest) return false;
     const now = ctx.currentTime;
     const at = now + Math.max(0, delay);
@@ -656,8 +658,8 @@ export async function renderSoundOffline(id: OfflineId, params: SoundParams = {}
   } else if (id === 'bed:music') {
     new Music(ctx, bank, chain.musicGate).plan(seconds);
   } else {
-    const g = new VoiceGraph(ctx, bank, rng, SOUNDS[id].bus === 'ui' ? chain.uiIn : chain.sfxIn, 0);
-    SOUNDS[id].build(g, params, 0.05);
+    const def = sound(id);
+    if (def) def.build(new VoiceGraph(ctx, bank, rng, def.bus === 'ui' ? chain.uiIn : chain.sfxIn, 0), params, 0.05);
   }
   const buf = await ctx.startRendering();
   let peak = 0;
