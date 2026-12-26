@@ -44,3 +44,102 @@ Notes (no owner decision needed):
 | R3 | Effort and cost record | **Accept** | Docs only: dates, sessions, models and review loops in the README, which already records models |
 | R5 | Pinned-test failure log | **Accept** | M9 is a refactor milestone, the case R5 was written for. Every GOLDEN, trace or parity failure during M9 is logged in `decisions.md` |
 | R8 | Kickoff conflict record | **Accept** | This table is that record |
+
+## 2. What exists today
+
+- **Registry (M8):** `content/{schema,contract,registry,manifest}.ts`; one production entry, `content/species/fox.json` (procedural, critical). `ContentLoader` (`render/three/content/loader.ts`) caches one `Promise<ContentHandle>` per (id, tier); `preload(tier)` loads every critical non-audio entry, and **boot awaits it before the first frame** (`boot.ts:60`, via `ActorStage.ready`). Building is always a microtask later than the request, so it never runs inside a constructor (object ids, parity).
+- **Boot:** `boot.ts:49–63` compiles shaders **in parallel** with `stage.ready`; anything attached after `ready` would miss the warm-up.
+- **Render parity** (`renderParity.test.ts:290`) hashes relative object and material ids, traversal order and buffer contents, and its trace harness (`:193`) calls `ActorsView` methods by name. Pine parity hashes values and presentation outputs, not allocation order.
+- **Handle shape:** `ContentModel` is one form today: `instantiate()` → a `ContentInstance` (root, sockets, optional skeleton). Fine for the fox and for authored skinned or static models; it doesn't describe instanced batches.
+- **Who builds what directly today:** `actors.ts` (850 lines) calls `buildFoxRig` and `ACTOR_BUILDERS[k]` → `SpeciesInstances`; `Forest` (`forest.ts:97`) builds pine, fir and aspen at distance LODs 0–2 with custom attributes (`aPart`, `aAnchor`, `aCard`) and shader-drawn cards (`treeCards.ts` is shader code over flora geometry); `PropsView` packs boulder (three variants), log and stump into one instanced mesh (`props.ts:36–39, 235`); the refuge layer dispatches three kinds (`refugeKinds/index.ts`: stream, rock, meadow), and only rock has solid geometry, built per refuge definition (`rockOutcrop.ts:185`); `terrain/understorey.ts` and `backdrop.ts` build their pieces inline; `AudioEngine` reads `SOUNDS[id]` directly.
+
+## 3. Design
+
+### 3.1 Boot order: content first, then the scene, then the warm-up
+
+`boot.ts` becomes sequential under the same abort race: **(1)** `stage.ready` (every critical entry for the starting tier), **(2)** the views receive their handles and build their meshes **in today's allocation and add order**, set shadow flags, **(3)** `compileAsync`. The title screen is behind the same gate, as today. This keeps render parity's relative ids and traversal identical. **Render parity is not re-pinned in M9**: a digest change is a bug, logged (R5) and fixed. The trace harness is remapped to the new module methods under the same logical labels, without changing a digest.
+
+### 3.2 One handle, three forms, owned by count
+
+`ContentModel` becomes a discriminated union on `form`:
+
+| Form | Built by | Consumer |
+| --- | --- | --- |
+| `model` (today's) | fox generator; every authored `skinned` file; authored `static` props and rock | per-instance views (`instantiate()`) |
+| `batch` | rabbit, deer, owlet and parent-owl generators: **geometry only** (body and limb shapes) | `SpeciesInstances` |
+| `kit` | tree generators (and the authored-tree conform, §3.4), props, understorey and backdrop pieces | `Forest`, `PropsView`, `UnderstoreyView`, backdrop |
+
+A view picks its path by the handle's form, not by `motion`; `motion` stays the contract an authored file meets. **Quality tier and distance LOD are separate:** a tree `kit` for one quality tier carries all three distance LODs, as `Forest` uses them today. **Ownership:** the loader gains `acquire(id, tier)` / `release(handle)` with a reference count; `drop` is replaced by release, so a handle shared by two views is never disposed under one. A **tier change** is atomic per consumer: acquire the new tier, swap when it resolves, release the old; on failure keep the old (the `ContentSlot` rule, extended to kits and batches). Tests: rapid step-down twice before the first resolves; teardown during a load.
+
+### 3.3 Generators and the guard
+
+`content/generators.ts` becomes `render/three/content/generators/` (`fox.ts`, `followers.ts`, `trees.ts`, `props.ts`, `rock.ts`, `scenery.ts`, `index.ts`), typed against the contract's `GeneratorName` list, with signature `(ctx, tier, params)`. Builders that are local functions today (`props.ts`, `understorey.ts`) are **extracted into builder-only modules** first, so a view module contains no geometry construction. A guard test fails if any module other than `generators/*` imports a builder module, directly or through a barrel (`species/index.ts` included). `DebugPlace` narrows by form: it previews `model` handles and reports others as "not placeable".
+
+**IDs (one manifest each, procedural, `contract: 1`):**
+
+| Type | IDs | Form | Critical |
+| --- | --- | --- | --- |
+| species | `fox`, `rabbit`, `deer`, `owlet`, `parent-owl` | model, batch ×4 | all |
+| trees | `pine`, `fir`, `aspen` (cards are part of each tree's shader, not entries) | kit | all three (pine biome uses aspen in three of four rows, `pine/presentation.ts:72`) |
+| props | `boulder`, `log`, `stump` | kit (variants stay inside `boulder`; the packed single mesh is kept) | all |
+| refuges | `refuge-rock` | model, fitted per placement (§3.4) | yes |
+| scenery | `shrub`, `tuft`, `trunk` | kit | all |
+| audio | 41 `sfx-<SoundId>` | n/a | never preloaded |
+
+**Systems, not entries** (decision 4): stream and meadow refuges (water, ground and fire effects), sky, ground, water, ridges and impostors, tree cards, fire, smoke, embers, shadows.
+
+### 3.4 What an authored swap means per consumer
+
+The exit says swapping in an authored `static` or `skinned` asset is a manifest edit. Each consumer states what it accepts, and **each is proved with a fixture in its gameplay view** (dev and test builds only, never production):
+
+| Consumer | Authored form accepted | How | Fixture |
+| --- | --- | --- | --- |
+| Fox | `skinned` model | today's M8 path; `FoxActor` adds its attachments (snout, ember socket) to the handle's bones and keeps the production look on `ActorsView.uniforms` | M8 fixture quadruped as `fox` |
+| Rabbit, deer | `skinned` model | `SkinnedFollowers` (§3.5) | fixture quadruped as `rabbit` |
+| Owlet, parent owl | **not in M9** | need the bird binding, built with A2 in M16. **Stated exception to the roadmap row's "every animal"**; the README and ROADMAP row say so | none |
+| Trees | `static` model | a **tree conform** in the loader turns it into a `kit`: transforms baked, meshes merged per material; `aPart` from the contract's material names (`trunk`, `foliage`; **asset contract v1.1**), `aAnchor` at the trunk base, `aCard` zero (no cards on an authored tree). Burn colouring, wind and the matched depth material then work as on procedural trees. Each quality tier's file is used for all three distance LODs until the contract adds LOD files | fixture static tree as `pine` |
+| Props | `static` model | merged into the packed instanced mesh as its own kind slot; contact shadow kept | fixture static prop as `log` |
+| Rock refuge | `static` model | **fitted per placement:** scaled to the refuge definition's footprint and height (bounding box), seated on the ground; the procedural rock keeps its per-definition shape | fixture static rock as `refuge-rock` |
+| Understorey, backdrop | not in M9 | kits only; an authored path waits for M16.1's forest-floor system | none |
+
+### 3.5 The actor split (`actors.ts` 850 → modules ≤ 250)
+
+**Motion metadata is separated from geometry.** `ActorBuilder` today mixes shapes with motion facts (scale, hop, cadence, air keys, stride, squash, lanes, top, fold drop, look). M9 splits it: `species/motion.ts` holds a `FollowerMotionSpec` per species (presentation data keyed by content ID, unchanged values), and the `batch` handle holds only geometry. Motion never depends on which draw path is active.
+
+| Module | Owns |
+| --- | --- |
+| `actors/view.ts` (`ActorsView`) | composition, looks, batches, `update` order, `probeTargets`, `dispose` |
+| `actors/fox.ts` (`FoxActor`) | the fox's pose (springs, air, squash, wade) on the fox handle's skeleton, plus its attachments |
+| `actors/followers.ts` (`FollowerMotion`) | per-animal memory, hop-in, cheer, scatter, lanes → a `LimbPose` and transform per animal |
+| `actors/followerDraw.ts` | `BatchFollowers` (instanced) and `SkinnedFollowers` (pooled per-animal instances) behind one interface |
+| `actors/riders.ts` | carried owlets, the parent owl's swoop, owlet calls |
+
+`SkinnedFollowers` uses a pool sized like the batch cap and `poseQuadruped(pose, spec, bones)`, beside `bindQuadruped.ts`. It sets **rest-relative** pitch and yaw per bone (not the one-axis bend `bindQuadruped` applies today), covering gait, airborne and fold. Tests drive rabbit and deer motion specs through gait, airborne and fold states and check the bone rotations.
+
+### 3.6 Audio
+
+`audio/sounds.ts` is the **one resolver**: it reads the audio manifests, checks each `sfx-<id>` names a known recipe, and returns the `SOUNDS` recipe. Both live playback and offline rendering (`AudioEngine.ts:489, 659`) use it; only it imports `SOUNDS`. Ambience and music unchanged. **Load paths:** `manifest.ts` splits its runtime globs by type (`loadManifest('audio')`, `loadManifest('visual')`), so the 3D renderer never carries audio manifests and the audio path never carries visual ones; `assets:check` still validates all of them together. Audio is shared by both renderers, so the audio manifests land on the **2D path too**. WP-0 measures it; if it isn't zero, that's an overrun against decision 8 and goes to the owner with the number (**K9**).
+
+### 3.7 Pinned values
+
+No sim file changes, so GOLDEN and `loop.trace` can't move. Render, terrain and pine parity must pass unchanged (§3.1). Every failure during development is logged in `decisions.md` (R5).
+
+## 4. Work packages
+
+| WP | Scope | Exit |
+| --- | --- | --- |
+| WP-0 | Baseline at `b631926`: line counts, gzip per load path (3D, 2D), local before-shots at three tiers (never committed), per-entry procedural stats | Numbers in README |
+| WP-1 | Handle forms, `acquire`/`release` and atomic tier swap, generators folder and signature, builder-only modules extracted, guard test, `DebugPlace` by form, boot order (§3.1) | Unit tests; render parity unchanged |
+| WP-2 | Species: 5 manifests, motion/geometry split, `actors.ts` split, `SkinnedFollowers` + `poseQuadruped`, fox and rabbit fixture swaps | Render parity unchanged; every module ≤ 250 |
+| WP-3 | Trees, props, rock, scenery pieces: manifests, kit generators, tree conform (contract v1.1), prop slot, rock fit, views by ID, biome presentation by ID, tree/prop/rock fixture swaps | Pine and render parity unchanged |
+| WP-4 | Audio: 41 manifests, `audio/sounds.ts`, split globs; measure 2D | Audio tests unchanged; K9 answered if needed |
+| WP-5 | Docs: tech.md §5.10 and file table, asset contract v1.1 (forms, tree material names, rock fit, owl exception), ROADMAP M9 row note, README (yardstick, models, R3) | Docs agree with code |
+
+After each WP: typecheck, affected Vitest, knip.
+
+## 5. Tests
+
+- **Unit:** handle forms; acquire/release counts; tier step-down twice mid-load; teardown mid-load; tree conform (attributes present, burn and wind uniforms bound); prop slot; rock fit; every manifest ID resolves and every generator has a manifest; guard test (builders, barrels, `SOUNDS`); `poseQuadruped` for rabbit and deer through gait, airborne and fold; `FollowerMotion` reproduces today's per-animal transforms on a recorded run; `audio/sounds.ts` for live and offline.
+- **Pins:** GOLDEN, `loop.trace` `9975fc25`, render parity, terrain parity, pine parity unchanged, never re-pinned in M9.
+- **E2E (CI only; type-check locally):** `e2e/m9-registry.spec.ts`: on a seeded run every drawn actor and scenery piece reports its content ID; each fixture swap (fox, rabbit, tree, prop, rock) draws in its gameplay view, and a skinned follower keeps pace with the line; a seeded run's score and state match the same seed without fixtures.
+- **No visible change:** before and after shots at three tiers (local), the M4.5 fidelity checks, the owner's look.
