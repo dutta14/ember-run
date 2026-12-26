@@ -160,6 +160,7 @@ The 3D renderer asks for a content ID and never builds a specific animal or obje
 | Tree material | `<glb>: tree material "bark" is not "trunk" or "foliage"` |
 | Unknown sound recipe | `<json>: sound "sfx-nope" names no recipe` |
 | Swap rejected | `Swap "rabbit:test-crate": rabbit accepts a skinned model, got static` |
+| Unknown swap fixture | `Unknown swap fixture "nope" for "fox"` (Architect, QA finding 4) |
 
 ## 5. Edge cases
 

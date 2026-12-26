@@ -118,6 +118,7 @@ export class ContentLoader {
   private async swap({ id, fixture }: ContentSwap, tier: Tier): Promise<void> {
     const target = this.drawn.get(id);
     if (!target) return this.note(`Swap "${id}:${fixture}": unknown content id "${id}"`);
+    if (!this.registry.get(fixture)) return this.note(`Unknown swap fixture "${fixture}" for "${id}"`);
     const h = await this.acquire(fixture, tier).catch(() => null);
     if (!h) return;
     const why = swapRejection(id, this.registry.get(fixture), h);

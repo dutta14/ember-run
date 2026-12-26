@@ -253,7 +253,7 @@ test.describe.serial('M9 ids that cannot be placed or swapped (criterion 12, pm-
     await startRun(page, RUN_ON);
     await untilDrawn(page, 'fox');
     const c = await content(page);
-    expect([...c.errors].sort()).toEqual(['Swap "nope:test-quadruped": unknown content id "nope"', 'Unknown content id "nope"']);
+    expect([...c.errors].sort()).toEqual(['Swap "nope:test-quadruped": unknown content id "nope"', 'Unknown swap fixture "nope" for "fox"']);
     expect(c.drawn?.fox).toMatchObject({ form: 'model', kind: 'procedural', instances: 1 });
     expect(watch.glErrors()).toEqual([]);
     watch.expectClean();

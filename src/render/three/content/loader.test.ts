@@ -191,12 +191,12 @@ describe('ContentLoader', () => {
       expect(loader.errors).toEqual(['Swap "parent-owl:q": parent-owl accepts no authored model']);
     });
 
-    it('records one error for a fixture id the manifest lacks and keeps the fox procedural', async () => {
+    it('records one error naming the swap pair for a fixture id the manifest lacks, and keeps the fox procedural', async () => {
       const loader = new ContentLoader(swapRegistry(), build);
       await loader.preload('high', [{ id: 'fox', fixture: 'nope' }]);
       const fox = loader.claim('fox');
       expect([fox.id, fox.kind]).toEqual(['fox', 'procedural']);
-      expect(loader.errors).toEqual(['Unknown content id "nope"']);
+      expect(loader.errors).toEqual(['Unknown swap fixture "nope" for "fox"']);
     });
 
     it('refuses a fixture that is not a skinned quadruped and frees it', async () => {
