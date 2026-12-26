@@ -1,0 +1,36 @@
+# Data
+
+[← research/](../README.md)
+
+| File | What it is | Produced by |
+| --- | --- | --- |
+| `decisions.raw.jsonl` | One line per decision unit in `docs/milestones/*/decisions.md`: `id` (`<milestone>#<n>`), `milestone`, `section`, `format`, `line`, and whichever of `localId`, `typeRaw`, `decision`, `options`, `why`, `attributionRaw`, `ref` the source had | `tools/extract-decisions.mjs` |
+| `pilot-sample.json` | The 30 units for the codebook pilot (seed 20261226; [codebook procedure](../../docs/research/codebook.md#procedure)) | same |
+
+Coded data (`decisions.coded.*.jsonl`, one per coder and codebook version) and the defect ledger arrive with the coding passes.
+
+## Extraction summary (2026-12-26, `main` at `5066904`)
+
+**565 decision units across 17 milestones** (M4.92 and M4.93 have no decisions file). 400 of them (71%) carry some attribution text; M3.7, M4 and M4.9 carry none, so their origin must come from context.
+
+| Milestone | Units | Format | With attribution text |
+| --- | --- | --- | --- |
+| m1 | 15 | table | 15 |
+| m1.5 | 6 | table | 6 |
+| m2 | 45 | table | 45 |
+| m3 | 34 | table | 34 |
+| m3.5 | 38 | table | 38 |
+| m3.6 | 15 | table | 15 |
+| m3.7 | 19 | numbered list | 0 |
+| m4 | 68 | numbered list | 0 |
+| m4.5 | 111 | table (1 orphan row) | 89 |
+| m4.9 | 52 | table (39) + bold bullets (13) | 0 |
+| m4.94 | 21 | table | 17 |
+| m4.95 | 29 | table | 29 |
+| m4.96 | 27 | table | 27 |
+| m5 | 7 | table | 7 |
+| m6 | 12 | table | 12 |
+| m7 | 26 | table | 26 |
+| m8 | 40 | table | 40 |
+
+**Extraction audit.** Every table row and numbered or bold-bullet item in every file is accounted for. Excluded on purpose: metric tables (no "Decision" column: M2's render metrics, M4.9's seed checks) and plain, non-bold bullets (notes). One M4.5 row (`U-13`) sits after a paragraph with no header of its own; it's kept, mapped to the previous decision table's columns, and flagged `table-orphan`. The earlier estimate of "about 290 decisions" (research audit, 2026-12-25) was wrong: it came from a grep that missed three of the five formats.
