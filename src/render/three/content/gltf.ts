@@ -1,4 +1,4 @@
-import { Group, Mesh, type Material, type Object3D, SkinnedMesh, type Texture } from 'three';
+import { Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { SOCKETS, type SocketName } from '../../../content/contract';
@@ -62,6 +62,10 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
   }
   const template = conform(gltf.scene);
   template.updateMatrixWorld(true);
+  const skinned: SkinnedMesh[] = [];
+  template.traverse((o) => {
+    if (o instanceof SkinnedMesh) skinned.push(o);
+  });
   const textures = new Set<Texture>();
   for (const m of sources) texturesOf(m, textures);
   return {
@@ -75,11 +79,25 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
         const s = root.getObjectByName(name);
         if (s) sockets.set(name, s);
       }
-      let skeleton: SkinnedMesh['skeleton'] | undefined;
+      // SkeletonUtils.clone gives every cloned SkinnedMesh its own skeleton copy; rebind each mesh to the copy made for
+      // the first mesh that shared its template skeleton, so a lit mesh and its contour pose (and upload) one bone
+      // texture. `clone` keeps traversal order, so the i-th skinned mesh of each tree correspond.
+      const own = new Map<Skeleton, Skeleton>();
+      let i = 0;
       root.traverse((o) => {
-        if (!skeleton && o instanceof SkinnedMesh) skeleton = o.skeleton;
+        if (!(o instanceof SkinnedMesh)) return;
+        const src = skinned[i++]?.skeleton;
+        if (!src) return;
+        const shared = own.get(src);
+        if (shared) o.bind(shared, o.bindMatrix);
+        else own.set(src, o.skeleton);
       });
-      return skeleton ? { root, sockets, skeleton } : { root, sockets };
+      const skeletons = [...own.values()];
+      const dispose = (): void => {
+        for (const s of skeletons) s.dispose();
+      };
+      const skeleton = skeletons[0];
+      return skeleton ? { root, sockets, skeleton, dispose } : { root, sockets, dispose };
     },
     dispose() {
       for (const g of geos) g.dispose();

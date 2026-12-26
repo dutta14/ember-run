@@ -3,13 +3,13 @@
  * every `.glb` under `assets/` through gltf-validator and the contract. One line per problem, a summary line, and
  * exit 1 on any problem. Runs on Node's built-in TypeScript stripping (decision 11).
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CONTRACT_VERSION, TIERS } from '../../src/content/contract.ts';
 import { parseManifest } from '../../src/content/manifest.ts';
 import { entryPath, validateEntry } from '../../src/content/schema.ts';
 import { checkGlb } from './checks.ts';
+import { contentJson, filesUnder, isMain, ROOT } from './repo.ts';
 
 interface RepoReport {
   readonly problems: readonly string[];
@@ -20,6 +20,8 @@ interface RepoReport {
 export async function validateRepo(json: Readonly<Record<string, string>>, glbs: Readonly<Record<string, Uint8Array>>): Promise<RepoReport> {
   const problems: string[] = [];
   const parsed: Record<string, unknown> = {};
+  // The repo always has entries (content/species/fox.json): none means the script read the wrong place.
+  if (Object.keys(json).length === 0) problems.push('content/: no content entries found; nothing was checked');
   for (const [path, text] of Object.entries(json)) {
     try {
       parsed[`/${path}`] = JSON.parse(text);
@@ -56,27 +58,13 @@ export async function validateRepo(json: Readonly<Record<string, string>>, glbs:
   return { problems, summary };
 }
 
-/** Repo-relative paths of every file under `dir` (none when it doesn't exist). */
-function filesUnder(root: string, dir: string): string[] {
-  try {
-    return readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
-      .filter((d) => d.isFile())
-      .map((d) => relative(root, join(d.parentPath, d.name)).split('\\').join('/'))
-      .sort();
-  } catch {
-    return [];
-  }
-}
-
 async function main(): Promise<void> {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
-  const read = (p: string): Buffer => readFileSync(join(root, p));
-  const json = Object.fromEntries(filesUnder(root, 'content').filter((p) => p.endsWith('.json')).map((p) => [p, read(p).toString('utf8')]));
-  const glbs = Object.fromEntries(filesUnder(root, 'assets').map((p) => [p, new Uint8Array(read(p))]));
+  const json = contentJson();
+  const glbs = Object.fromEntries(filesUnder('assets').map((p) => [p, new Uint8Array(readFileSync(join(ROOT, p)))]));
   const { problems, summary } = await validateRepo(json, glbs);
   for (const p of problems) console.log(p);
   console.log(summary);
   process.exitCode = problems.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (isMain(import.meta.url)) await main();

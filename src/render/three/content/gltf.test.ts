@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { Color, Mesh, MeshLambertMaterial, SkinnedMesh, Vector3, Vector4 } from 'three';
+import { Color, Mesh, MeshLambertMaterial, Skeleton, SkinnedMesh, Vector3, Vector4 } from 'three';
 import { buildModel } from '../../../../scripts/assets/models';
 import type { ContentEntry } from '../../../content/schema';
 import { createFogUniforms } from '../materials';
@@ -53,6 +53,22 @@ describe('gltf.ts: the authored path', () => {
     expect(a.skeleton && b.skeleton && a.skeleton.bones[0] !== b.skeleton.bones[0]).toBe(true);
     a.skeleton?.bones[5]?.rotation.set(0, 0, 0.5);
     expect(b.skeleton?.bones[5]?.rotation.z).toBeCloseTo(0, 9);
+  });
+
+  it('binds every skinned mesh of an instance (lit and contour) to its one skeleton, and dispose() frees it', async () => {
+    const h = await parseAuthored(await quadruped(), entry, ctx);
+    const a = h.instantiate();
+    const skinned: SkinnedMesh[] = [];
+    a.root.traverse((o) => {
+      if (o instanceof SkinnedMesh) skinned.push(o);
+    });
+    expect(skinned.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(skinned.map((m) => m.skeleton))).toEqual(new Set([a.skeleton]));
+    const dispose = vi.spyOn(Skeleton.prototype, 'dispose');
+    a.dispose();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(dispose.mock.contexts[0]).toBe(a.skeleton);
+    dispose.mockRestore();
   });
 
   it('draws every mesh with the adapted Lambert look plus a skinned contour on the same bones, shared by instances', async () => {

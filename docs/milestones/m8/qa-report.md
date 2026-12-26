@@ -30,8 +30,16 @@ QA run on `game/m8` (commits `be2a247..72c516f` after `fd0e11b`), plus the QA te
 | 7 | E2E flake (criterion 33 f, g) | (f) released the ArrowLeft brake only on success, so a failed (f) left it held under (g) and (d). A fox killed during the hold was reported as a colour timeout after 180 s. In (g), `radio.check()` and `click()` wait for the element to be stable across animation frames; one paused High frame takes seconds on software WebGL (34 s locally) | `e2e/m8-assets.spec.ts` | ✅ Hardened (see E2E flake assessment) |
 | 8 | Observation (criterion 33) | The spec says "Low quality unless the tier is under test". The suites start at High because (f) must run at High ([decision 32](decisions.md)): on Low a static crate warms only ΔG 12 | — | No action: decided |
 | 9 | Observation | `src/render/three/backdropRows.test.ts` timed out once in a full-suite run during M8 | See the backdropRows section | No action: load-only, M7 code, not touched |
+| 10 | **Major** (code review 1; criteria 10, 47) | Authored instances **leaked a bone texture** per instance on every install or tier swap: `SkeletonUtils.clone` gives the contour `SkinnedMesh` its own skeleton copy, and `install` freed only the one `instantiate()` reported | `gltf.ts`, `debugPlace.ts` | ✅ Fixed ([decision 34](decisions.md)): one skeleton per instance, `ContentInstance.dispose()`. `gltf.test.ts` "binds every skinned mesh of an instance (lit and contour) to its one skeleton, and dispose() frees it" (fails with the rebind removed: 2 skeletons); `debugPlace.test.ts` tier-swap test asserts 2 `Skeleton.dispose` calls |
+| 11 | **Major** (code review 2; criteria 11, 33g) | **`missingFrames` could never be non-zero**: it counted only while the shown handle was `null`, which never recurs after the first install. QA's "keeps drawing the old tier on every one of them" test checked the scene every frame itself and held; its final `missingFrames: 0` and E2E (g) proved nothing | `debugPlace.ts` | ✅ Fixed ([decision 35](decisions.md)): counted in `sense` from the scene graph just drawn. The unit helper now calls `sense` every frame. New test "counts every play frame whose drawn scene reaches no placed mesh as missing". **Shown failing:** a swap that removes the old instances a frame before adding the new ones fails both tier-swap tests with 1 missing frame (reverted) |
+| 12 | Minor (code review 3; criterion 27) | `assets:check` **skipped the inverse-bind check** when a skin had no `inverseBindMatrices` (glTF: identity) | `checks.ts` | ✅ Fixed ([decision 36](decisions.md)): checked as identity. `validate.test.ts` "checks a skin with no inverse bind matrices as identity, so joints away from the origin fail" (fails with the old skip) |
+| 13 | Minor (code review 4; criterion 47) | `DebugPlace.update` allocated the `applyMood` mood literal every frame | `debugPlace.ts` | ✅ Fixed ([decision 39](decisions.md)): one reused field |
+| 14 | **Major** (code review 5; criteria 25, 35) | `assets:check` (and `assets:fixtures`) **did nothing and exited 0** when run through a symlinked path: the main-module check compared strings | `validate.ts`, `make-fixtures.ts` | ✅ Fixed ([decision 37](decisions.md)): `repo.ts` `isMain` compares real paths; `validateRepo` fails with no content entry. `repo.test.ts` (symlinked path), `validate.test.ts` "fails when it finds no content entry at all…"; shown locally: `node <symlink>/scripts/assets/validate.ts` prints the OK summary |
+| 15 | **Major** (code review 6; criterion 36) | The `asset-preview` filter derived ids from paths with a regex, so a `.glb` named freely (`assets/trees/oak_high.glb`, `oak/lod0.glb`, folder ≠ id) produced no id and the job **ended green with no preview** | `.github/workflows/ci.yml` | ✅ Fixed ([decision 38](decisions.md)): `scripts/assets/changed-ids.ts` maps through `source.tiers` and fails on a changed file with no entry. `changed-ids.test.ts` (4 tests); the step run locally on the branch's whole diff prints `fox,test-crate,test-quadruped` |
 
 Production code changed by QA: `scripts/assets/{checks,validate}.ts` (bugs 1, 2) and `src/content/manifest.ts` (bug 3; production `src/**` +2 lines, on top of the owner-accepted overrun in decision 28).
+
+Findings 10–15 came from code review and were fixed by the game engineer's iteration pass (`fix(m8): code review fixes`).
 
 ## Shown failing (task item 1; none committed)
 
@@ -59,7 +67,7 @@ Production code changed by QA: `scripts/assets/{checks,validate}.ts` (bugs 1, 2)
 | 8 | ✅ | `registry.test.ts` "returns an entry by id and undefined…", "lists ids of one type, sorted" |
 | 9 | ✅ | `loader.test.ts` "builds the procedural fox through the same call: independent instances…"; `gltf.test.ts` "…gives every instance its own root, sockets and skeleton"; E2E (a, e) |
 | 10 | ✅ | `loader.test.ts` "builds each (id, tier) once and gives both callers the same handle; tiers are separate handles" |
-| 11 | ✅ | `loader.test.ts` "swaps tiers only once the new handle has loaded…"; `debugPlace.test.ts` "a tier change swaps every instance on one frame…" and **QA** "a tier drop whose model takes several frames to load keeps drawing the old tier on every one of them"; E2E (g) `missingFrames` 0 |
+| 11 | ✅ | `loader.test.ts` "swaps tiers only once the new handle has loaded…"; `debugPlace.test.ts` "a tier change swaps every instance on one frame…" and **QA** "a tier drop whose model takes several frames to load keeps drawing the old tier on every one of them" (`missingFrames` now counted from the drawn scene, finding 11; "counts every play frame whose drawn scene reaches no placed mesh as missing"); E2E (g) `missingFrames` 0 |
 | 12 | ✅ | `loader.test.ts` "disposes a tier result that arrives after a newer request…", "never installs a result that arrives after a restart", "disposes a result that arrives after destroy…" (shown failing, bug 6) |
 | 13 | ✅ | `loader.test.ts` "retries a failing non-critical entry once…", "keeps the last good handle when a later tier fails", "preloads every critical entry… rejects the start (no retry)"; **QA** `debugPlace.test.ts` "a failed tier drop keeps the last good tier drawn…"; **QA** `criticalBoot.test.ts` (critical failure → create rejects, no retry, no canvas → `loadRenderer` 2D with `fallback2d`) |
 | 14 | ✅ | **QA** `criticalBoot.test.ts` "does not resolve create until the critical fox has preloaded"; E2E beforeAll places only after boot |
@@ -82,10 +90,10 @@ Production code changed by QA: `scripts/assets/{checks,validate}.ts` (bugs 1, 2)
 | 30 | ✅ | Type check; `debugHook.guard.test.ts`; `diagnostics.test.ts` |
 | 31 | ✅ | `make-fixtures.test.ts` "builds byte-identical files on every run", "…re-running leaves git clean", "every fixture passes the contract check"; cross-process re-run clean |
 | 32 | ✅ / ⏳ | `git show --stat 62fd82d`: only `content/fixtures/props/test-crate.json` and its 3 `.glb`. Its E2E: ⏳ CI |
-| 33 | ⏳ CI | `e2e/m8-assets.spec.ts` (a)–(h) × 3 ids; type-checked. Starts at High (finding 8) |
+| 33 | ⏳ CI | `e2e/m8-assets.spec.ts` (a)–(h) × 3 ids; type-checked. Starts at High (finding 8). (g)'s `missingFrames` was vacuous until finding 11; it now counts frames the drawn scene missed |
 | 34 | ⏳ CI | E2E "?asset=nope plays normally…"; unit: `loader.test.ts` "rejects an unknown id…", `debugPlace.test.ts` "an unknown id places nothing…" |
 | 35 | ⏳ CI | Review: `ci.yml` runs `assets:check` after `knip`, before `test:run` |
-| 36 | ⏳ CI | Review: `asset-preview` job, `git diff --name-only` filter, artifact only |
+| 36 | ⏳ CI | Review: `asset-preview` job, `git diff -z` → `changed-ids.ts` filter through `source.tiers` (finding 15; `changed-ids.test.ts`), artifact only |
 | 37 | ✅ | Review: `asset-shots.mjs` writes outside the repo; `debugHook.guard.test.ts` |
 | 38 | ✅ | `contract.test.ts` (doc ↔ `contract.ts`); review of the links |
 | 39 | ✅ | Review: tech.md §5.9–§5.11.1 |
@@ -96,7 +104,7 @@ Production code changed by QA: `scripts/assets/{checks,validate}.ts` (bugs 1, 2)
 | 44 | ✅ accepted | README: +3.36% ❌ → accepted ([decision 28](decisions.md)); largest new module `debugPlace.ts` 184 lines |
 | 45 | ✅ | madge: 3, unchanged |
 | 46 | ✅ | `npm run knip` pass |
-| 47 | ✅ | Review of `debugPlace.ts`, `bindQuadruped.ts`, the loader install path (no per-frame allocation; no content code without `?asset=`) |
+| 47 | ✅ | Review of `debugPlace.ts`, `bindQuadruped.ts`, the loader install path (no per-frame allocation after finding 13; no content code without `?asset=`) |
 | 48 | ✅ | README stress table (`m495-perf`, count 15 vs 0) |
 
 ## Tests added by QA (10 tests)
@@ -147,7 +155,7 @@ Whole spec: roughly 4–6 min of worker time, the three serial suites parallel a
 
 | Command | Result |
 | --- | --- |
-| `npx vitest run --maxWorkers=3` | 101 files, 2,336 tests, all pass |
+| `npx vitest run --maxWorkers=3` | 103 files, 2,345 tests, all pass (after the code review fixes) |
 | `npm run typecheck` / `typecheck:e2e` / `knip` | pass / pass / pass |
 | `npm run assets:check` | `3 entries, 6 files, contract v1, OK`, exit 0 |
 | `npm run build` + `find dist -name '*.glb'` + grep | pass; 0 files; no match |

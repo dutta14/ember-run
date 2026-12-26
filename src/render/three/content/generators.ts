@@ -36,7 +36,8 @@ function foxModel(ctx: LookContext): ContentModel {
       rig.bones[bone]?.add(s);
       sockets.set(name, s);
     }
-    return { root, sockets, skeleton: rig.meshes[0]?.skeleton };
+    const skeleton = rig.meshes[0]?.skeleton;
+    return { root, sockets, skeleton, dispose: () => skeleton?.dispose() };
   };
   const triangles = (shape.geo.index?.count ?? shape.geo.getAttribute('position').count) / 3;
   return {

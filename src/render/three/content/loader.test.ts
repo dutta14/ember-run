@@ -28,7 +28,7 @@ function model(): ContentModel & { disposed: number } {
     kind: 'procedural' as const,
     stats: { triangles: 1, bones: 0, bytes: 0 },
     look: null as unknown as ContentModel['look'],
-    instantiate: () => ({ root: new Bone(), sockets: new Map() }),
+    instantiate: () => ({ root: new Bone(), sockets: new Map(), dispose: () => undefined }),
     disposed: 0,
     dispose: () => void m.disposed++,
   };

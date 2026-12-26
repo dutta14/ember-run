@@ -120,6 +120,11 @@ describe('assets:check: contract failures', () => {
     expect(await check(build({ ...QUAD, staleIbm: true }))).toContain(`${PATH}: bone "head" inverse bind matrix does not match its rest pose`);
   });
 
+  it('checks a skin with no inverse bind matrices as identity, so joints away from the origin fail', async () => {
+    const noIbm = patch(await build(QUAD), (j) => delete (j.skins?.[0] as { inverseBindMatrices?: number }).inverseBindMatrices);
+    expect(await check(noIbm)).toContain(`${PATH}: bone "head" inverse bind matrix (identity: the skin has none) does not match its rest pose`);
+  });
+
   it('rejects triangles over budget', async () => {
     expect(await check(build({ ...QUAD, boxes: 150 }))).toEqual(line('1,800 triangles, budget for "small-animal" at High is 1,794'));
   });
@@ -179,6 +184,12 @@ describe('assets:check: manifests and files', () => {
     const r = await validateRepo({ [J]: JSON.stringify(e) }, await glbs());
     expect(r.problems).toEqual([]);
     expect(r.summary).toBe('assets:check: 1 entries, 3 files, contract v1, OK');
+  });
+
+  it('fails when it finds no content entry at all, so a run that read the wrong place never passes', async () => {
+    const r = await validateRepo({}, {});
+    expect(r.problems).toEqual(['content/: no content entries found; nothing was checked']);
+    expect(r.summary).toBe('assets:check: 1 problems in 1 files');
   });
 
   it.each([

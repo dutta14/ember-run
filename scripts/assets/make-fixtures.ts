@@ -5,9 +5,9 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { TIERS, type Tier } from '../../src/content/contract.ts';
 import { buildModel, type Piece } from './models.ts';
+import { isMain, ROOT } from './repo.ts';
 
 type V3 = [number, number, number];
 type Model = NonNullable<Parameters<typeof buildModel>[0]>;
@@ -113,14 +113,13 @@ export async function buildFixture(id: string): Promise<Record<string, Uint8Arra
 }
 
 async function main(): Promise<void> {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
   const ids = process.argv.slice(2);
   for (const id of ids.length > 0 ? ids : Object.keys(FIXTURES))
     for (const [path, bytes] of Object.entries(await buildFixture(id))) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), bytes);
+      mkdirSync(dirname(join(ROOT, path)), { recursive: true });
+      writeFileSync(join(ROOT, path), bytes);
       console.log(`${path} (${bytes.length.toLocaleString('en-US')} B)`);
     }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (isMain(import.meta.url)) await main();

@@ -184,11 +184,14 @@ function checkSkeleton(doc: Document, kind: 'quadruped' | 'bird', say: Say): voi
   const w = new Matrix4();
   const ibm = new Matrix4();
   for (const skin of doc.getRoot().listSkins()) {
+    // glTF: a skin without `inverseBindMatrices` binds every joint with the identity, so it is checked as identity.
     const acc = skin.getInverseBindMatrices();
+    const what = acc ? 'inverse bind matrix' : 'inverse bind matrix (identity: the skin has none)';
     skin.listJoints().forEach((j, i) => {
-      if (!acc) return;
-      ibm.fromArray(acc.getElement(i, [])).multiply(w.fromArray(j.getWorldMatrix()));
-      if (ibm.elements.some((e, k) => Math.abs(e - (k % 5 === 0 ? 1 : 0)) > 1e-3)) say(`bone "${j.getName()}" inverse bind matrix does not match its rest pose`);
+      if (acc) ibm.fromArray(acc.getElement(i, []));
+      else ibm.identity();
+      ibm.multiply(w.fromArray(j.getWorldMatrix()));
+      if (ibm.elements.some((e, k) => Math.abs(e - (k % 5 === 0 ? 1 : 0)) > 1e-3)) say(`bone "${j.getName()}" ${what} does not match its rest pose`);
     });
   }
 }

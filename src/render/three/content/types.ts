@@ -10,8 +10,10 @@ export interface ContentInstance {
   readonly root: Object3D;
   /** Looked up on this copy, never shared. */
   readonly sockets: ReadonlyMap<SocketName, Object3D>;
-  /** Skinned entries only: this copy's own bones, so instances animate independently. */
+  /** Skinned entries only: this copy's own bones (every skinned mesh in the copy is bound to it), so instances animate independently. */
   readonly skeleton?: Skeleton;
+  /** Frees this copy's own GPU state (every skeleton's bone texture); the handle's shared resources stay. */
+  dispose(): void;
 }
 
 /** What a generator or the glTF path builds: the shared resources one handle owns. */

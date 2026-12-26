@@ -81,23 +81,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Changed files map to entry ids through the manifests' source.tiers (any file layout), not a path regex; a
+      # changed .glb or entry that maps to no valid entry fails the job instead of ending green with no preview.
+      # changed-ids.ts imports no dependency, so it runs before npm ci; it prints only [a-z0-9_-] ids.
       - name: Changed content entries
         id: changed
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           ids=""
           if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            ids=$(git diff --name-only --diff-filter=d "$BASE" HEAD -- assets content \
-              | sed -nE 's#^(content|assets)/(fixtures/)?[a-z]+/([a-z0-9_-]+)(\.json|/[a-z]+\.glb)$#\3#p' | sort -u | paste -sd, -)
+            ids=$(git diff --name-only -z --diff-filter=d "$BASE" HEAD -- assets content | node scripts/assets/changed-ids.ts)
           fi
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "Changed entries: ${ids:-none}"
-      - if: steps.changed.outputs.ids != ''
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
       - if: steps.changed.outputs.ids != ''
         run: npm ci
       - if: steps.changed.outputs.ids != ''

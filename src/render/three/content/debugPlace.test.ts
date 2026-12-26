@@ -1,8 +1,9 @@
-import { Color, Scene, Vector4 } from 'three';
+import { Color, Group, Scene, Skeleton, Vector4, type WebGLRenderer } from 'three';
 import { parseManifest } from '../../../content/manifest';
 import { ContentRegistry } from '../../../content/registry';
 import { validateEntry } from '../../../content/schema';
 import { DebugPlace } from '../diagnostics';
+import type { Display } from '../display';
 import type { Frame } from '../frame';
 import { createFogUniforms } from '../materials';
 import { GENERATORS } from './generators';
@@ -27,6 +28,9 @@ const loader = () => createContentLoader(new ContentRegistry(parseManifest({ '/c
 const frame = (title = false): Frame => ({ title, n: 0, dt: 1 / 60, flags: { reducedMotion: false, reducedFlash: false }, weather: { smoke: 0 } }) as unknown as Frame;
 const ground = { heightAt: (x: number) => x / 10 };
 const LANE = 0.15;
+/** No WebGL here: `sense` skips the colour read but still tallies what the finished frame drew. */
+const gl = { getContext: () => null, domElement: { width: 0, height: 0 } } as unknown as WebGLRenderer;
+const display = {} as Display;
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 };
@@ -35,6 +39,7 @@ const flush = async (): Promise<void> => {
 async function run(place: DebugPlace, n = 2, tier: 'high' | 'medium' | 'low' = 'high', title = false) {
   for (let i = 0; i < n; i++) {
     place.update(frame(title), 10, 0, LANE, 1, ground, tier);
+    place.sense(gl, display);
     await flush();
   }
   return place.facts();
@@ -92,10 +97,28 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     await run(place, 2, 'high');
     const high = await l.handle('fox', 'high');
     const dispose = vi.spyOn(high, 'dispose');
+    const bones = vi.spyOn(Skeleton.prototype, 'dispose');
     const c = await run(place, 3, 'low');
     expect(c.placed).toMatchObject({ tier: 'low', missingFrames: 0 });
     expect(scene.children).toHaveLength(2);
     expect(dispose).toHaveBeenCalledOnce();
+    expect(bones, 'each old instance frees its bone texture').toHaveBeenCalledTimes(2);
+    bones.mockRestore();
+  });
+
+  it('counts every play frame whose drawn scene reaches no placed mesh as missing', async () => {
+    const scene = new Scene();
+    const group = new Group();
+    scene.add(group);
+    const place = new DebugPlace(loader(), { id: 'fox' }, group);
+    await run(place, 2);
+    group.visible = false;
+    expect((await run(place, 3)).placed?.missingFrames).toBe(3);
+    group.visible = true;
+    scene.remove(group);
+    expect((await run(place, 2)).placed?.missingFrames).toBe(5);
+    scene.add(group);
+    expect((await run(place, 2)).placed?.missingFrames).toBe(5);
   });
 
   it('a tier drop whose model takes several frames to load keeps drawing the old tier on every one of them', async () => {

@@ -1,4 +1,4 @@
-import type { Object3D, WebGLRenderer } from 'three';
+import type { Mesh, Object3D, WebGLRenderer } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
 import type { ContentFacts } from '../../diagnostics';
@@ -6,6 +6,7 @@ import type { DebugAsset } from '../../types';
 import type { Display } from '../display';
 import type { Frame } from '../frame';
 import { applyMood } from '../look';
+import type { LookMood } from '../look/types';
 import { FOX_BONE } from '../species/fox';
 import { createPose, FoxGaitDriver, QuadrupedBinding } from './bindQuadruped';
 import type { ContentLoader } from './loader';
@@ -37,6 +38,22 @@ function inScene(o: Object3D): boolean {
   return (p as Object3D & { isScene?: boolean }).isScene === true;
 }
 
+/** `o` and every ancestor are visible, up to a scene: what the renderer's visible traversal reaches. */
+function reached(o: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return inScene(o);
+}
+
+/** A visible mesh at or under `o` (visibility inherited), so a reached root actually puts triangles on screen. */
+function hasVisibleMesh(o: Object3D): boolean {
+  if (!o.visible) return false;
+  if ((o as Mesh).isMesh) return true;
+  for (const c of o.children) if (hasVisibleMesh(c)) return true;
+  return false;
+}
+
+const drawn = (p: Placed): boolean => reached(p.inst.root) && hasVisibleMesh(p.inst.root);
+
 /**
  * `?debug=1&asset=<id>` (architecture K6): draws an entry's instances on the ground ahead of the fox, lit by the real
  * scene, and reports what it drew for the debug hook. Skinned quadrupeds run today's fox gait through
@@ -52,7 +69,9 @@ export class DebugPlace {
   private readonly rgb: [number, number, number] = [0, 0, 0];
   private shown: ContentHandle | null = null;
   private everShown = false;
+  private play = false;
   private missing = 0;
+  private readonly mood: LookMood = { n: 0, s: 0, soak: 0, bgL: null, dt: 0 };
   private frame = 0;
 
   constructor(
@@ -65,13 +84,11 @@ export class DebugPlace {
   }
 
   update(f: Frame, foxX: number, foxV: number, laneZ: number, scale: number, ground: { heightAt(x: number): number }, tier: Tier): void {
+    this.play = !f.title;
     this.slot.request(tier);
     if (this.slot.current !== this.shown) this.install(this.slot.current);
     const h = this.shown;
-    if (!h) {
-      if (this.everShown && !f.title) this.missing++;
-      return;
-    }
+    if (!h) return;
     const lanes = this.asset.count !== undefined;
     const v = Math.max(Math.abs(foxV), PREVIEW_V);
     const calm = f.flags.reducedMotion ? 0.5 : 1;
@@ -90,7 +107,11 @@ export class DebugPlace {
       p.gait.sample(this.pose, v, scale, f.dt, calm);
       p.rig.apply(this.pose);
     }
-    applyMood(h.look, { n: f.n, s: f.title ? 0 : f.weather.smoke, soak: 0, bgL: null, dt: f.dt });
+    const m = this.mood;
+    m.n = f.n;
+    m.s = f.title ? 0 : f.weather.smoke;
+    m.dt = f.dt;
+    applyMood(h.look, m);
     h.look.uniforms.uErFeet.value.set(feet, scale);
   }
 
@@ -99,8 +120,13 @@ export class DebugPlace {
     this.slot.reset();
   }
 
-  /** On the finished frame, every `RGB_EVERY` frames: the mean colour of a box in the middle of the first instance. */
+  /**
+   * On the finished frame: a play frame after the first install where the scene graph just drawn reached no placed
+   * mesh counts as missing (pm-spec 33g). Then, every `RGB_EVERY` frames, the mean colour of a box in the middle of
+   * the first instance.
+   */
   sense(gl: WebGLRenderer, display: Display): void {
+    if (this.everShown && this.play && !this.placed.some(drawn)) this.missing++;
     const first = this.placed[0]?.inst.root;
     if (!first?.visible || ++this.frame % RGB_EVERY !== 0) return;
     const ctx = gl.getContext();
@@ -164,7 +190,7 @@ export class DebugPlace {
   private install(h: ContentHandle | null): void {
     for (const { inst } of this.placed) {
       this.parent.remove(inst.root);
-      inst.skeleton?.dispose();
+      inst.dispose();
     }
     this.placed.length = 0;
     const old = this.shown;

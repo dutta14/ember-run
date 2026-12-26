@@ -210,6 +210,6 @@ It reads every manifest and file, runs the Khronos glTF validator and every rule
 **Previews.** Passing the check doesn't show the model in the game. Two ways to look:
 
 - **Locally:** run the dev server and open `/?debug=1&asset=<id>`. Two copies follow the fox, under the game's real lighting, fog and fire, at your current quality. `&count=<n>` places 1–24, `&turn=<deg>` yaws copy `i` by `i × deg`. `node scripts/asset-shots.mjs` (with the e2e dev server on port 4398, `IDS=<id>`) writes an 8-angle turntable plus calm and fire-lit shots per tier into the gitignored `docs/milestones/m8/screens/`.
-- **On a pull request:** when it changes anything under `assets/` or `content/`, the `asset-preview` CI job runs the same script for the changed entries and uploads the shots as the `asset-preview` workflow artifact (Actions → the run → Artifacts). It has a read-only token, posts no comment and commits nothing. Reviewers open the artifact before approving.
+- **On a pull request:** when it changes anything under `assets/` or `content/`, the `asset-preview` CI job runs the same script for the changed entries (each changed `.glb` is mapped to its entry through the manifests' `source.tiers`, so any file layout works; one that maps to no valid entry fails the job) and uploads the shots as the `asset-preview` workflow artifact (Actions → the run → Artifacts). It has a read-only token, posts no comment and commits nothing. Reviewers open the artifact before approving.
 
 Never commit preview images.

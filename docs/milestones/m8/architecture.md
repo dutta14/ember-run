@@ -118,7 +118,8 @@ interface ContentHandle {             // one per (id, tier); owns shared geometr
 interface ContentInstance {
   readonly root: Object3D;            // conformed to game axes, origin at the feet
   readonly sockets: ReadonlyMap<SocketName, Object3D>;  // looked up on this clone, not shared
-  readonly skeleton?: Skeleton;       // its own bones, so two instances animate independently
+  readonly skeleton?: Skeleton;       // its own bones, so two instances animate independently; every skinned mesh in the copy binds it
+  dispose(): void;                    // frees the copy's own bone textures (decision 34)
 }
 ```
 
