@@ -124,7 +124,7 @@ for (const c of CASES) {
           .catch(async (e: Error) => {
             throw new Error(`calm ${calm.join(',')} → fire ${(await placedNow(page)).rgb.join(',')}: ${e.message.split('\n')[0]}`);
           });
-        expect(await page.evaluate(() => window.__ember!.world.over), 'the fox survived the hold (a dead run would leave (g) and (d) nothing to test)').toBe(false);
+        expect(await page.evaluate(() => window.__ember!.world.over), 'the fox survived the hold (a dead run would leave (g) and (d) nothing to test)').toBeNull();
       } finally {
         // Always lift the brake, or a failed (f) leaves ArrowLeft held under the later steps.
         await releaseFire(page);

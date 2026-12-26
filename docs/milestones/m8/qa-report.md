@@ -124,6 +124,7 @@ Findings 10–15 came from code review and were fixed by the game engineer's ite
 
 - `validate.test.ts` manifest `it.each`: `problems[0]` → `toEqual([want])`. It wasn't stale but too weak: the cascade (bug 2) passed it.
 - `e2e/m8-assets.spec.ts` (f), (g): hardened, nothing removed from what they assert (below).
+- **First CI run (PR #10, shard 8):** (f) failed on its survival check, `world.over` `toBe(false)`. `World.over` is `RunStats | null` (`sim/world.ts:68`), so a live run is `null`: the test was wrong, not the game; the colour change itself had passed. Now `toBeNull()`.
 
 ## E2E flake assessment (`e2e/m8-assets.spec.ts`)
 
