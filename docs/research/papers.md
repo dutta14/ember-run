@@ -2,9 +2,9 @@
 
 [← Research lane](README.md) · Principal Researcher. Papers come out when their data exists, gated on game milestones, never blocking them.
 
-## Recommended commitment
+## Commitment
 
-**Committed (feasible alone, data mostly exists or is cheap): 1–4. Stretch or with collaborators: 5–8.** Awaiting owner confirmation (RQ1).
+**Committed (owner, 2026-12-26): 1–4. Stretch or with collaborators: 5–8.** Each paper is published as a preprint and then at a venue when its gate's data is ready (RD9). Living drafts: [papers/](papers/).
 
 Papers 1, 2 and 3 can start from the existing record (M1–M8) after the backfill coding pass. Paper 4 needs the autopilot batch harness, which fits M13 (difficulty curve).
 
@@ -23,7 +23,7 @@ Papers 1, 2 and 3 can start from the existing record (M1–M8) after the backfil
 
 ## Rules
 
-- **Every paper keeps a living draft** in `docs/research/papers/p<n>.md` from its first data: question, hypotheses, related work, figures needed. (Created when the lane starts.)
+- **Every paper keeps a living draft** in [papers/](papers/): question, hypotheses, related work, method, data status, figures needed, threats.
 - **Pre-register coding schemes and hypotheses** before analyzing the data that tests them (papers 1, 2 and 4 especially).
 - **Scope claims:** one owner, one project, one agent stack. Descriptive, not causal.
 - **Paper 1 and the portfolio case study share data, not text.** MARKETING.md's evidence table is built from the same coded record; the paper is the rigorous version.

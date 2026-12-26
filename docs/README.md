@@ -8,6 +8,7 @@
   - **[POLISH_ROADMAP.md](POLISH_ROADMAP.md)** is a parallel track of small, player-facing polish items, picked up on the owner's polish days without changing the milestone timeline.
   - **[ASSET_ROADMAP.md](ASSET_ROADMAP.md)** is the asset agent's parallel roadmap (models, textures, sounds), starting with the fox in M16 — Authored core content.
   - **[MARKETING.md](MARKETING.md)** is the separate portfolio launch plan after the game ships.
+  - **[research/](research/README.md)** is the research lane (owner, 2026-12-26): papers about the game and about directing the AI team that builds it, the data they use, and the research requests each milestone's kickoff considers.
 - **`milestones/`** is the permanent record of how each milestone was planned and checked. **It's a deliverable just like the code.** Every milestone records its requirements, product decisions, design decisions and architecture notes, each with its reasoning. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
 
 ## How each milestone is documented
@@ -16,7 +17,7 @@ Each milestone gets a folder, `milestones/<id>/`, containing:
 
 | File | Author role | What it is |
 | --- | --- | --- |
-| `architecture.md` | Architect | Module boundaries, data flow, contracts, budgets |
+| `architecture.md` | Architect | Module boundaries, data flow, contracts, budgets; from M9, a **Research requests** table ([AGENTS.md](../AGENTS.md#research-lane)) |
 | `pm-spec.md` | PM | Goal, user stories, acceptance criteria, edge cases, scope |
 | `design-spec.md` | Designer | Visual and interaction spec, accessibility |
 | `copy.md` | Copywriter | Every on-screen string, keyed for `src/copy.ts` |

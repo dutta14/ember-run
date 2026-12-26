@@ -20,7 +20,7 @@ Every new `decisions.md` row uses one table: `# | Decision | Options considered 
 - **Raised by** (fixed vocabulary): `owner`, `architect`, `pm`, `designer`, `copywriter`, `engineer`, `qa`, `code-review`, `ci`, `playtest`, `asset-agent`, `researcher`. Joint origins are joined with `+`.
 - **Kind:** `product`, `design`, `architecture`, `process`, `scope`, `rule`.
 - **Supersedes:** the decision ID this replaces, if any.
-- **Backfill (research lane, off-branch):** a coding pass over M1–M8 into `research/data/decisions.csv`, by two coders. Agreement (Cohen's κ) is reported; the milestone docs themselves are never edited (they're frozen).
+- **Backfill (research lane, off-branch):** M1–M8 are extracted into `research/data/decisions.raw.jsonl` and coded with the [codebook](codebook.md) by the Principal Researcher, then blind by the research coder persona (RD6). Agreement (Cohen's κ) is reported per dimension; the milestone docs themselves are never edited (they're frozen).
 
 ## R2 Defect ledger
 

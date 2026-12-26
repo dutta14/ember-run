@@ -27,8 +27,8 @@
 | --- | --- | --- |
 | **Causal claims** ("agents made this X× faster") | One owner, one project, no control | Describe; compare within the project (before and after an owner rule, early and late milestones) |
 | **Proprietary telemetry** (any vendor's internal usage data) | Not the owner's to publish | Only the public repo, the owner's own records, and consented transcripts |
-| **Agent transcripts as-is** | May contain private paths, tokens, personal notes | Owner-curated and redacted before analysis; consent recorded (RQ2) |
+| **Agent transcripts as-is** | May contain private paths, tokens, personal notes | Owner-curated and redacted before analysis; consent recorded (RD5) |
 | **An agent's self-assessment as evidence of quality** | The judge is the system being judged | Compare it with the owner's or cold players' judgments (paper 6) |
 | **Informal playtest quotes as player data** | No protocol, consent or comparability | A fixed protocol from now on; consented sessions for any publication |
-| **Player studies without an ethics path** | Most venues require consent and often ethics review | A university collaborator (RQ4), or scope to owner-only autoethnography |
+| **Player studies without an ethics path** | Most venues require consent and often ethics review | A university collaborator before M30 (RD7); until then scope to owner-only autoethnography |
 | **Scientific claims about fire** | The model is tuned for readability, not prediction | "Teaches the direction of real effects", checked against references, nothing more |

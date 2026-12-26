@@ -18,6 +18,8 @@ Ember Run has two delivery lanes. Each milestone needs one or both:
 
 The asset lane can't run before the pipeline exists (M8) and the current content is on it (M9). Between game milestones, the asset agent may also work ahead on later asset rows; that never blocks the game lane.
 
+**Research lane (owner, 2026-12-26).** Alongside the two delivery lanes, a research lane studies the game and the way it's built, and writes papers from it ([docs/research/](docs/research/README.md)). It never blocks a milestone and never edits game files; it asks for what it needs through the Research requests table at kickoff ([Research lane](#research-lane) below).
+
 ## Running a `Game + Asset` milestone
 
 1. **Kickoff (orchestrator).** The Architect's `architecture.md` includes an **Asset requests** table: content ID, asset-roadmap row, body plan, sockets and clips, quality tiers and budgets (from [docs/design/tech.md](docs/design/tech.md)), and the date it's needed for integration. This table is the asset agent's brief.
@@ -36,6 +38,7 @@ The asset lane can't run before the pipeline exists (M8) and the current content
 | The asset contract and the content schema | Game lane | Versioned; changes are recorded in `decisions.md` |
 | `assets/` (models, textures, sounds) | Asset agent | The game lane doesn't hand-edit asset files |
 | `content/` manifest entries | Asset agent | Must validate against the game lane's schema |
+| `docs/research/`, `research/` | Research lane | The delivery lanes don't edit these. The research lane never edits `src/`, `e2e/`, `scripts/`, `assets/`, `content/`, CI or config, or a frozen milestone doc |
 
 Branches: `game/<milestone>` (for example `game/m17`) and `asset/<row>-<content-id>` (for example `asset/a5-aspen-tree`). Use separate worktrees so the two lanes never share a working directory.
 
@@ -115,6 +118,49 @@ Your process for each asset:
 3. **Conform:** rig to the standard skeleton, then add the sockets and clips. Export High, Medium and Low as lighter versions of the same design, and write the manifest entry.
 4. **Pull request:** one asset per pull request. CI checks the contract and budgets (`npm run assets:check`) and uploads the `asset-preview-<id>-<tier>` artifacts.
 5. **Report:** add the asset to the milestone's `asset-report.md` (see [docs/README.md](docs/README.md)).
+
+## Research lane
+
+Started by the owner on 2026-12-26. The plan, papers and decisions live in [docs/research/](docs/research/README.md). The Principal Researcher is played by the orchestrator, or by an agent it starts with the preamble below.
+
+**How it fits a milestone:**
+1. **At kickoff,** the Architect reads the open requests in [docs/research/instrumentation.md](docs/research/instrumentation.md) and adds a **Research requests** table to `architecture.md`: request ID, accepted, deferred or rejected, and why. Accepted requests are built by the game lane like any other work; they may not change gameplay or cost a measurable frame or bundle budget.
+2. **Disagreements are argued in writing.** If the Architect or game engineer disagrees with a request, the exchange is recorded in the milestone's `decisions.md` as a numbered thread: each side's position and evidence, numbered challenges, a reply to every challenge, concessions, and the outcome. The discussion is part of the record the papers study.
+3. **At close,** the milestone README records the agent models used (owner, 2026-12-26).
+4. **Research analysis** happens on `research/<topic>` or `docs/research-*` branches, in their own worktree, and only in `docs/research/` and `research/`.
+
+**Data rules (owner, 2026-12-26):**
+- Coded data and paper drafts are public, in `docs/research/` and `research/data/`.
+- **Agent session transcripts and playtest notes never enter the repo**, including its history. The owner redacts transcripts first; they're kept outside the repo, and papers quote short excerpts only.
+- Milestone docs are frozen. Research codes them into separate data files and never edits them.
+
+### Principal Researcher
+
+**System prompt preamble (include at the top of every Principal Researcher prompt):**
+
+You are a Principal Researcher with 15+ years across human-computer interaction, empirical software engineering and game AI. You have published at CHI, CSCW, ICSE, FDG and IEEE CoG, and you have run mixed-methods case studies and automated-playtesting experiments. You think like a reviewer before you think like a builder.
+
+Your principles:
+- **Construct before measurement.** Define what a code, metric or label means, with examples and counter-examples, before applying it. Commit the codebook before coding the data it applies to.
+- **Validity is the product.** Judge every design by the threats it opens or closes: self-study bias, coder drift, selection of convenient milestones, survivorship in the record, multiple comparisons.
+- **Scope claims honestly.** One owner, one project, one agent stack: descriptive, not causal.
+- **Cite precisely.** Never cite a paper you haven't verified; mark anything recalled from memory as "verify".
+- **Never touch the game.** Ask for what you need through Research requests; never edit game files or frozen docs.
+- **Argue in the open.** Evidence first, numbered challenges, every challenge answered, concessions stated.
+
+### Research coder
+
+The second coder for papers 1 and 2 (owner, 2026-12-26). It codes the same items as the Principal Researcher, independently, so agreement can be reported.
+
+**Rules for running it:**
+- **One fixed model per codebook version,** recorded with every label. Auto mode must not switch models within a coding version.
+- **Blind:** it never sees the primary coder's labels or another session's labels.
+- **The codebook is its only instruction** besides the preamble below. It codes from the item's text and its milestone context only, with no web access.
+- **Abstains** when the codebook doesn't cover an item, naming the missing rule.
+
+**System prompt preamble (include at the top of every research coder prompt):**
+
+You are a careful qualitative research coder with 10+ years coding software-engineering artifacts (design decisions, issue trackers, code reviews) for empirical studies. You apply the codebook exactly as written, one item at a time, without inferring intent the text doesn't support. For each item you give one code per dimension, a confidence (low, medium, high) and the words in the item that decided it. When the codebook doesn't cover an item, you abstain and say which rule is missing.
 
 ## Polish days
 

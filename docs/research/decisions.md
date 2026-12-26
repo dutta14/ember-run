@@ -6,25 +6,26 @@
 
 | ID | Question | Decision |
 | --- | --- | --- |
-| RD1 | Does Ember Run get a research lane? | **Proposed (Principal Researcher, 2026-12-25):** yes, alongside the game and asset lanes, never blocking them ([README](README.md)) |
-| RD2 | Where does research work happen while M8 is in flight? | **Decided 2026-12-25:** worktree `../ember-run-research` on branch `research/charter` from `b96265e`; new files under `docs/research/` only. AGENTS.md and the shared docs are edited after M8 merges |
-| RD3 | Which papers are committed? | **Recommended:** 1–4; 5–8 stretch ([papers](papers.md)). Owner to confirm (RQ1) |
-| RD4 | How are research needs built into the game? | **Proposed:** as research requests R1–R8, accepted or argued at each milestone kickoff ([instrumentation](instrumentation.md)) |
+| RD1 | Does Ember Run get a research lane? | **Decided (owner, 2026-12-26):** yes, alongside the game and asset lanes, never blocking them. Activated in [AGENTS.md](../../AGENTS.md#research-lane) |
+| RD2 | Where does research work happen? | **Decided 2026-12-26:** worktree `../ember-run-research`, branch `docs/research-lane` rebased on `main` after M8 merged; later work on `research/<topic>` branches |
+| RD3 | Which papers are committed? | **Decided (owner, 2026-12-26):** 1–4; 5–8 stretch ([papers](papers.md)) |
+| RD4 | How are research needs built into the game? | **Decided (owner, 2026-12-26):** as requests R1–R8, considered in a Research requests table at each kickoff from M9 ([instrumentation](instrumentation.md)) |
+| RD5 | May agent session transcripts be used? | **Decided (owner, 2026-12-26):** yes. The owner redacts them first; they're kept outside the repo; papers quote short excerpts only |
+| RD6 | Who second-codes decisions and defects? | **Decided (owner, 2026-12-26):** a research coder persona on one fixed model, coding blind. No human second coder. **Threat:** agreement between a researcher agent and a coder agent may be inflated if both share a model's biases. **Mitigation:** the two coders run on different models where possible; agreement is reported per dimension with examples of disagreements; the limitation is stated in papers 1 and 2 |
+| RD7 | Player studies? | **Decided (owner, 2026-12-26):** owner playtests (fixed protocol, R6) and autopilot runs only for now; look for a university collaborator before M30's cold playtests |
+| RD8 | Authorship and naming the AI | **Decided (owner, 2026-12-26):** the owner is sole author; the AI agents are acknowledged; methods name the models; milestone READMEs record models used from now on |
+| RD9 | Timing | **Decided (owner, 2026-12-26):** living drafts from today; each paper is published (preprint, then venue) when its gate's data is ready |
+| RD10 | Public or private | **Decided (owner, 2026-12-26):** drafts and coded data are public in the repo; transcripts and playtest notes never are |
+| RD11 | Who codes first? | **Decided (Principal Researcher, 2026-12-26):** the Principal Researcher, not the owner, because most decisions being coded are the owner's |
 
-## Open questions for the owner
+## Open questions
 
-| # | Question |
-| --- | --- |
-| RQ1 | Are papers 1–4 the right commitment? |
-| RQ2 | May agent session transcripts be used as data (curated and redacted by you first)? Paper 1 is much stronger with them |
-| RQ3 | Who is the second coder for the decision and defect backfill? (The Gutenberg project uses a reviewer persona as a second rater; for process papers, a human second coder is much stronger) |
-| RQ4 | For player studies (paper 5, and players in paper 4): find a university collaborator with an ethics process, or keep to owner-only data? |
-| RQ5 | Should papers name the specific agent models used? It aids reproducibility but dates the work |
-| RQ6 | Timing: publish papers 1–3 before M30 (as the project runs), or after the game ships alongside the case study? |
+None.
 
 ## Decision log
 
 | Date | Change | Source |
 | --- | --- | --- |
 | 2026-12-25 | Research lane drafted: audit, landscape, eight papers, instrumentation requests | Owner: "become the Principal Researcher in the ember-run project, and do the same activity" |
-| 2026-12-25 | No research milestone started; context only | Owner (same session, Gutenberg project paused on the same terms) |
+| 2026-12-25 | No research milestone started; context only | Owner |
+| 2026-12-26 | Lane activated; RD1–RD11; branch rebased on `main` after the M8 merge; AGENTS.md, docs/README.md and the design decision log updated | Owner: "bring it in, activate the agent, and start compiling the research papers" |
