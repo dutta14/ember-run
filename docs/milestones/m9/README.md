@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** Built; QA and review pending. WP-0 to WP-5 on `game/m9` (not pushed). Open for the owner: the yardstick overruns (decisions 32, 43, 49) and the 2D load path's growth from the sound entries (K9, decision 48).
+**Status:** Built; QA done ([qa-report.md](qa-report.md): 2 open findings for the engineer, `missingFrames` is the major one); review pending. WP-0 to WP-5 on `game/m9` (not pushed). Open for the owner: the yardstick overruns (decisions 32, 43, 49) and the 2D load path's growth from the sound entries (K9, decision 48).
 
 ## Baselines (WP-0)
 
