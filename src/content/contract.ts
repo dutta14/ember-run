@@ -1,5 +1,5 @@
 /**
- * Asset contract v1 (docs/design/asset-contract.md): the facts an asset is checked against. No three, render or sim
+ * Asset contract v1.1 (docs/design/asset-contract.md): the facts an asset is checked against. No three, render or sim
  * import, so the runtime manifest and the Node validator (`scripts/assets/validate.ts`) share one copy.
  */
 
