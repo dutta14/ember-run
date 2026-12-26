@@ -3,4 +3,11 @@ set -eu
 
 npm run typecheck
 npm run typecheck:e2e
-npm run test:run
+
+# Unit tests run only for files changed since origin/main (CI runs the full suite).
+# Without that ref, or with EMBER_FULL_TESTS=1, run everything.
+if [ "${EMBER_FULL_TESTS:-0}" != "1" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+  npx vitest run --changed origin/main
+else
+  npm run test:run
+fi

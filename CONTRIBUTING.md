@@ -12,7 +12,7 @@ npm run hooks:install  # enable the tracked git hooks in .githooks/
 The hooks:
 
 - **pre-commit** checks staged whitespace.
-- **pre-push** runs `typecheck`, `typecheck:e2e` and the unit tests. It doesn't start a browser.
+- **pre-push** runs `typecheck`, `typecheck:e2e` and the unit tests affected since `origin/main` (`vitest run --changed origin/main`). CI runs the full suite. Set `EMBER_FULL_TESTS=1` to run everything locally. It doesn't start a browser.
 
 ## Commands
 

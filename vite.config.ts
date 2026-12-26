@@ -22,6 +22,8 @@ export default defineConfig({
     globals: true,
     exclude: [...configDefaults.exclude, 'e2e/**'],
     setupFiles: ['./src/test-setup.ts'],
+    // `vitest --changed` (the pre-push hook) follows imports; these files reach every test another way.
+    forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/src/test-setup.ts', '**/tsconfig*.json', '**/package-lock.json'],
     server: { deps: { inline: [/solid-js/] } },
   },
   resolve: { conditions: ['development', 'browser'] },
