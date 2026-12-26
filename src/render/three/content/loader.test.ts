@@ -142,6 +142,8 @@ describe('ContentLoader', () => {
             '/content/species/fox.json': entry('fox', true),
             '/content/species/rabbit.json': entry('rabbit', true),
             '/content/species/owlet.json': entry('owlet', true),
+            '/content/species/deer.json': entry('deer', true),
+            '/content/species/parent-owl.json': entry('parent-owl', true),
             '/content/fixtures/species/q.json': fixtureEntry,
           },
           Object.fromEntries(['high', 'medium', 'low'].map((t) => [`/assets/fixtures/species/q/${t}.glb`, `${t}.glb`])),
@@ -160,8 +162,10 @@ describe('ContentLoader', () => {
       expect(loader.claim('fox').id).toBe('q');
       expect(loader.claim('rabbit').id).toBe('q');
       expect([...loader.drawnHandles()].map(([id, h]) => [id, h.id, h.kind])).toEqual([
+        ['deer', 'deer', 'procedural'],
         ['fox', 'q', 'authored'],
         ['owlet', 'owlet', 'procedural'],
+        ['parent-owl', 'parent-owl', 'procedural'],
         ['rabbit', 'q', 'authored'],
       ]);
       expect(loader.errors).toEqual([]);
@@ -175,6 +179,24 @@ describe('ContentLoader', () => {
       ]);
       expect(loader.claim('owlet').id).toBe('owlet');
       expect([...loader.errors].sort()).toEqual(['Swap "nope:q": unknown content id "nope"', 'Swap "owlet:q": owlet accepts no authored model']);
+    });
+
+    it('puts an authored skinned quadruped in place of the deer, and refuses it for the parent owl', async () => {
+      const loader = new ContentLoader(swapRegistry(), build);
+      await loader.preload('high', [
+        { id: 'deer', fixture: 'q' },
+        { id: 'parent-owl', fixture: 'q' },
+      ]);
+      expect([loader.claim('deer').id, loader.claim('parent-owl').id]).toEqual(['q', 'parent-owl']);
+      expect(loader.errors).toEqual(['Swap "parent-owl:q": parent-owl accepts no authored model']);
+    });
+
+    it('records one error for a fixture id the manifest lacks and keeps the fox procedural', async () => {
+      const loader = new ContentLoader(swapRegistry(), build);
+      await loader.preload('high', [{ id: 'fox', fixture: 'nope' }]);
+      const fox = loader.claim('fox');
+      expect([fox.id, fox.kind]).toEqual(['fox', 'procedural']);
+      expect(loader.errors).toEqual(['Unknown content id "nope"']);
     });
 
     it('refuses a fixture that is not a skinned quadruped and frees it', async () => {
@@ -470,5 +492,75 @@ describe.each([
     expect(tiers.tierOf('a')).toBe('high');
     expect(loader.drawnHandles().get('a')).toBe(high);
     expect(high.disposed).toBe(0);
+  });
+
+  it('a failed tier load of a critical authored entry is not retried, not rebuilt on a later ask, and records exactly one error', async () => {
+    const { loader, tiers, calls } = await consumer(authored());
+    tiers.request('low');
+    await flush();
+    calls[1]?.reject(new Error('boom'));
+    await flush();
+    tiers.request('medium');
+    tiers.request('low');
+    await flush();
+    // Medium is a new load; Low stays the cached failure, so it is neither rebuilt nor reported again.
+    expect(calls.map((c) => c.tier)).toEqual(['high', 'low', 'medium']);
+    expect(loader.errors).toEqual(['a Low: boom']);
+  });
+
+  it('torn down mid-load (views first, then the loader), the late tier is freed, never rebuilt, and nothing errors', async () => {
+    const high = authored();
+    const { loader, tiers, calls, rebuilt } = await consumer(high);
+    tiers.request('low');
+    await flush();
+    tiers.dispose();
+    loader.destroy();
+    const late = authored();
+    calls[1]?.resolve(late);
+    await flush();
+    expect(rebuilt).toEqual([]);
+    expect([high.disposed, late.disposed]).toEqual([1, 1]);
+    expect(loader.errors).toEqual([]);
+  });
+
+  it('torn down mid-load (loader first, then the views), every handle is freed exactly once and nothing errors', async () => {
+    const high = authored();
+    const { loader, tiers, calls, rebuilt } = await consumer(high);
+    tiers.request('low');
+    await flush();
+    loader.destroy();
+    const late = authored();
+    calls[1]?.resolve(late);
+    await flush();
+    expect(() => tiers.dispose()).not.toThrow();
+    expect(rebuilt).toEqual([]);
+    expect([high.disposed, late.disposed]).toEqual([1, 1]);
+    expect(loader.errors).toEqual([]);
+  });
+
+  it('two consumers of one authored entry: the first stepping down never frees the tier the second still draws', async () => {
+    const high = authored();
+    const { loader, tiers, calls, rebuilt } = await consumer(high);
+    const other = new ContentTiers(loader);
+    const otherRebuilt: string[] = [];
+    other.claim('a', [form], { rebuild: (h) => otherRebuilt.push(h.tier) });
+    tiers.request('low');
+    await flush();
+    const low = authored();
+    calls[1]?.resolve(low);
+    await flush();
+    expect(rebuilt).toEqual(['low']);
+    expect(other.tierOf('a')).toBe('high');
+    expect(high.disposed).toBe(0);
+    other.request('low');
+    await flush();
+    expect(calls).toHaveLength(2);
+    expect(otherRebuilt).toEqual(['low']);
+    expect([high.disposed, low.disposed]).toEqual([1, 0]);
+    tiers.dispose();
+    other.dispose();
+    expect(low.disposed).toBe(0);
+    loader.destroy();
+    expect(low.disposed).toBe(1);
   });
 });
