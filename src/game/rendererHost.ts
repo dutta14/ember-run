@@ -139,7 +139,7 @@ export class RendererHost {
         callbacks: this.callbacks,
         debug: this.url.debug,
         ...(this.url.asset ? { asset: this.url.asset } : {}),
-        ...(this.url.swaps ? { swaps: this.url.swaps } : {}),
+        ...(import.meta.env.DEV && this.url.swaps ? { swaps: this.url.swaps } : {}),
       });
       if (this.destroyed || seq !== this.loadSeq) {
         r.destroy();

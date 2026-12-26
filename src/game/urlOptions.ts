@@ -18,15 +18,15 @@ export interface UrlOptions {
   swaps?: ContentSwap[];
 }
 
-/** `?swap=` pairs; a malformed one is skipped with a warning. Empty when absent. */
-function parseSwaps(raw: string | null): ContentSwap[] {
+/** `?swap=` pairs as `{ swaps }`; a malformed one is skipped with a warning. `{}` when none parse. */
+function parseSwaps(raw: string | null): Pick<UrlOptions, 'swaps'> {
   const out: ContentSwap[] = [];
   for (const pair of raw?.split(',') ?? []) {
     const [id, fixture, extra] = pair.split(':').map((s) => s.trim());
     if (id && fixture && extra === undefined) out.push({ id, fixture });
     else console.warn(`?swap=${pair} is not <id>:<fixture-id>; ignored`);
   }
-  return out;
+  return out.length ? { swaps: out } : {};
 }
 
 /** `?count=` with `?asset=`: an integer clamped to 1..24 (one warning when it had to change); undefined when absent. */
@@ -57,14 +57,13 @@ export function parseUrlOptions(search: string): UrlOptions {
   const id = debug ? p.get('asset') : null;
   const count = id ? parseCount(p.get('count')) : undefined;
   const turn = id ? parseTurn(p.get('turn')) : undefined;
-  // The fixture manifests exist only in dev and test builds, so a production build never reads `swap=`.
-  const swaps = debug && import.meta.env.DEV ? parseSwaps(p.get('swap')) : [];
   return {
     seed,
     debug,
     ...(p.get('feel') === '0' ? { feel: false } : {}),
     ...(debug && p.get('catchup') === '1' ? { catchup: true } : {}),
     ...(id ? { asset: { id, ...(count === undefined ? {} : { count }), ...(turn === undefined ? {} : { turn }) } } : {}),
-    ...(swaps.length ? { swaps } : {}),
+    // The fixture manifests exist only in dev and test builds, so a production build never reads `swap=`.
+    ...(import.meta.env.DEV && debug ? parseSwaps(p.get('swap')) : {}),
   };
 }
