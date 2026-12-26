@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTRACT_VERSION, TIERS } from '../../src/content/contract.ts';
 import { parseManifest } from '../../src/content/manifest.ts';
-import { validateEntry } from '../../src/content/schema.ts';
+import { entryPath, validateEntry } from '../../src/content/schema.ts';
 import { checkGlb } from './checks.ts';
 
 interface RepoReport {
@@ -32,6 +32,13 @@ export async function validateRepo(json: Readonly<Record<string, string>>, glbs:
   const m = parseManifest(parsed, Object.fromEntries(files.map((p) => [`/${p}`, p])), validateEntry);
   problems.push(...m.errors);
   const referenced = new Set(m.urls.values());
+  // A file named by an entry that failed validation is not an orphan: its entry's own lines say what's wrong.
+  for (const [key, raw] of Object.entries(parsed)) {
+    const at = entryPath(key.slice(1));
+    const tiers = (raw as { source?: { tiers?: unknown } } | null)?.source?.tiers;
+    if (!at || !tiers || typeof tiers !== 'object') continue;
+    for (const t of Object.values(tiers)) if (typeof t === 'string') referenced.add(`${at.fixture ? 'assets/fixtures' : 'assets'}/${at.folder}/${t}`);
+  }
   for (const p of files) if (p.endsWith('.glb') && !referenced.has(p)) problems.push(`${p}: not referenced by any content entry`);
   for (const entry of m.entries) {
     if (entry.source.kind !== 'authored') continue;

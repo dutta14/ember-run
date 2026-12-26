@@ -109,30 +109,41 @@ for (const c of CASES) {
       );
       await fastForwardUntil(page, (w) => w.fire.burningCount > 0 && w.fox.x - w.fire.frontX < 15, { max: 90, label: 'the fire front within 15 m' });
       await holdFireClose(page);
-      await page
-        .waitForFunction(
-          (rgb0) => {
-            const rgb = (window.__ember!.diagnostics() as ThreeDiagnostics | null)?.content?.placed?.rgb;
-            return !!rgb && rgb.some((v, i) => Math.abs(v - (rgb0[i] ?? 0)) >= 0x10);
-          },
-          calm,
-          { timeout: 180_000, polling: 250 },
-        )
-        .catch(async (e: Error) => {
-          throw new Error(`calm ${calm.join(',')} → fire ${(await placedNow(page)).rgb.join(',')}: ${e.message.split('\n')[0]}`);
-        });
-      await releaseFire(page);
+      try {
+        // Waits on game state only: done when a channel has moved, or early (and failed below) if the run ended.
+        await page
+          .waitForFunction(
+            (rgb0) => {
+              const e = window.__ember!;
+              const rgb = (e.diagnostics() as ThreeDiagnostics | null)?.content?.placed?.rgb;
+              return e.world.over || (!!rgb && rgb.some((v, i) => Math.abs(v - (rgb0[i] ?? 0)) >= 0x10));
+            },
+            calm,
+            { timeout: 180_000, polling: 250 },
+          )
+          .catch(async (e: Error) => {
+            throw new Error(`calm ${calm.join(',')} → fire ${(await placedNow(page)).rgb.join(',')}: ${e.message.split('\n')[0]}`);
+          });
+        expect(await page.evaluate(() => window.__ember!.world.over), 'the fox survived the hold (a dead run would leave (g) and (d) nothing to test)').toBe(false);
+      } finally {
+        // Always lift the brake, or a failed (f) leaves ArrowLeft held under the later steps.
+        await releaseFire(page);
+      }
     });
 
     test('(g) Quality → Low mid-run swaps every instance to the Low model with no missing frame', async () => {
-      // Each paused High frame takes seconds on software WebGL: the radio's click alone took 34 s locally.
-      test.setTimeout(300_000);
+      // Each paused High frame takes seconds on software WebGL (a radio click() took 34 s locally waiting for the
+      // element to be "stable" across frames). Keyboard presses on the focused controls skip those frame waits; each
+      // step still waits on the UI state it needs, so nothing is skipped: the real Pause → Settings → Low path runs.
+      test.setTimeout(240_000);
       await page.keyboard.press('Escape');
-      // Enter on the focused button rather than click(): a click waits on several High frames (seconds each on CI).
       await page.getByRole('button', { name: 'Settings', exact: true }).press('Enter');
-      await page.getByRole('radio', { name: 'Low', exact: true }).check({ timeout: 120_000 });
-      await page.getByRole('button', { name: 'Back', exact: true }).click({ timeout: 60_000 });
-      await page.getByRole('button', { name: 'Resume', exact: true }).click();
+      const low = page.getByRole('radio', { name: 'Low', exact: true });
+      await low.press('Space', { timeout: 60_000 });
+      await expect(low).toBeChecked({ timeout: 60_000 });
+      await page.getByRole('button', { name: 'Back', exact: true }).press('Enter', { timeout: 60_000 });
+      await page.getByRole('button', { name: 'Resume', exact: true }).press('Enter', { timeout: 60_000 });
+      await expect(page.locator('.pause[role="dialog"]')).toHaveCount(0, { timeout: 60_000 });
       await expect.poll(async () => (await placedNow(page)).tier, { timeout: 60_000 }).toBe('low');
       const p = await placedNow(page);
       expect((await diag3(page)).tier).toBe('low');

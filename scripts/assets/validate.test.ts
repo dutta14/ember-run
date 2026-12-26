@@ -41,6 +41,20 @@ describe('assets:check: not valid glTF', () => {
     expect(await check(whole.slice(0, 600))).toEqual(line('not valid glTF: 1 errors, first: GLB_UNEXPECTED_END_OF_CHUNK_DATA Unexpected end of chunk data. at byte 600'));
   });
 
+  it.each([
+    ['an empty file', new Uint8Array(0), 'GLB_UNEXPECTED_END_OF_HEADER Unexpected end of header. at byte 0'],
+    ['bytes with no GLB header', new Uint8Array(64).fill(7), 'GLB_INVALID_MAGIC Invalid GLB magic value (0x07070707). at byte 0'],
+    ['a JSON .gltf saved as .glb', new TextEncoder().encode('{"asset":{"version":"2.0"}}'), 'GLB_INVALID_MAGIC Invalid GLB magic value (0x7361227b). at byte 0'],
+  ])('reports %s as one invalid-glTF line instead of crashing', async (_, bytes, first) => {
+    expect(await check(bytes)).toEqual(line(`not valid glTF: 1 errors, first: ${first}`));
+  });
+
+  it('rejects a GLB with the wrong container version', async () => {
+    const v1 = (await build(QUAD)).slice();
+    v1[4] = 1;
+    expect(await check(v1)).toEqual(line('not valid glTF: 1 errors, first: GLB_INVALID_VERSION Invalid GLB version value 1. at byte 4'));
+  });
+
   it('rejects a bad accessor', async () => {
     const bad = patch(await build(QUAD), (j) => Object.assign(j.accessors?.[0] as object, { count: 1e6 }));
     expect((await check(bad))[0]).toMatch(new RegExp(`^${PATH}: not valid glTF: \\d+ errors, first: \\S+ .+ at /accessors/0`));
@@ -177,7 +191,7 @@ describe('assets:check: manifests and files', () => {
     ['an unsupported contract', { ...e, contract: 2 }, `${J}: contract 2 is not supported (this build accepts 1)`],
   ])('rejects %s with its exact line', async (_, json, want) => {
     const problems = await repo(json);
-    expect(problems[0]).toBe(want);
+    expect(problems).toEqual([want]);
   });
 
   it('rejects authored audio', async () => {
@@ -189,6 +203,13 @@ describe('assets:check: manifests and files', () => {
     const files = await glbs();
     delete files['assets/fixtures/species/test-quadruped/low.glb'];
     expect(await repo(e, files)).toEqual([`${J}: Low tier file assets/fixtures/species/test-quadruped/low.glb not found`]);
+  });
+
+  it('reports an empty tier file as a problem line in the repo check, never a crash', async () => {
+    const files = { ...(await glbs()), 'assets/fixtures/species/test-quadruped/low.glb': new Uint8Array(0) };
+    const r = await validateRepo({ [J]: JSON.stringify(e) }, files);
+    expect(r.problems).toEqual(['assets/fixtures/species/test-quadruped/low.glb: not valid glTF: 1 errors, first: GLB_UNEXPECTED_END_OF_HEADER Unexpected end of header. at byte 0']);
+    expect(r.summary).toBe('assets:check: 1 problems in 1 files');
   });
 
   it('rejects an orphan .glb and counts problems per file in the summary', async () => {

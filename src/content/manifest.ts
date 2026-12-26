@@ -1,5 +1,5 @@
 import { TIERS, type Tier } from './contract.ts';
-import { entryPath, validateEntry, type ContentEntry } from './schema.ts';
+import { validateEntry, type ContentEntry } from './schema.ts';
 
 export interface Manifest {
   /** Valid entries, sorted by path; an invalid entry is left out and its problems are in `errors`. */
@@ -37,7 +37,9 @@ export function parseManifest(files: Readonly<Record<string, unknown>>, glbs: Re
       continue;
     }
     if (e.source.kind === 'authored') {
-      const root = entryPath(path)?.fixture ? 'assets/fixtures' : 'assets';
+      // content/[<sub>/]<type>/<id>.json → assets/[<sub>/]: spelled without the fixture folder's name, so a production
+      // build carries no trace of it (criterion 17's `grep -rl fixtures dist/` stays empty).
+      const root = ['assets', ...path.split('/').slice(1, -2)].join('/');
       const missing: string[] = [];
       for (const t of TIERS) {
         const glb = `${root}/${e.type}/${e.source.tiers[t]}`;

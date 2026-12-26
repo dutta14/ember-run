@@ -5,7 +5,8 @@ import { validateEntry } from '../../../content/schema';
 import { DebugPlace } from '../diagnostics';
 import type { Frame } from '../frame';
 import { createFogUniforms } from '../materials';
-import { createContentLoader } from './loader';
+import { GENERATORS } from './generators';
+import { ContentLoader, createContentLoader } from './loader';
 
 const ctx = { fog: createFogUniforms(), ember: { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } } };
 const json = (id: string): Record<string, unknown> => ({
@@ -95,6 +96,47 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     expect(c.placed).toMatchObject({ tier: 'low', missingFrames: 0 });
     expect(scene.children).toHaveLength(2);
     expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it('a tier drop whose model takes several frames to load keeps drawing the old tier on every one of them', async () => {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (open = r));
+    const reg = new ContentRegistry(parseManifest({ '/content/species/fox.json': json('fox') }, {}, validateEntry));
+    const l = new ContentLoader(reg, async (_e, tier) => {
+      if (tier === 'low') await gate;
+      return GENERATORS.fox(ctx);
+    });
+    const scene = new Scene();
+    const place = new DebugPlace(l, { id: 'fox' }, scene);
+    await run(place, 2, 'high');
+    const highRoots = [...scene.children];
+    expect(highRoots).toHaveLength(2);
+    for (let i = 0; i < 6; i++) {
+      const c = await run(place, 1, 'low');
+      expect(c.placed?.tier, `frame ${i}`).toBe('high');
+      expect(scene.children, `frame ${i}`).toEqual(highRoots);
+      expect(c.placed?.instances.every((x) => x.visible)).toBe(true);
+    }
+    open();
+    const c = await run(place, 2, 'low');
+    expect(c.placed).toMatchObject({ tier: 'low', missingFrames: 0 });
+    expect(scene.children).toHaveLength(2);
+    expect(scene.children.some((o) => highRoots.includes(o))).toBe(false);
+  });
+
+  it('a failed tier drop keeps the last good tier drawn and records one error', async () => {
+    const reg = new ContentRegistry(parseManifest({ '/content/species/fox.json': json('fox') }, {}, validateEntry));
+    const l = new ContentLoader(reg, async (_e, tier) => {
+      if (tier === 'low') throw new Error('HTTP 404');
+      return GENERATORS.fox(ctx);
+    });
+    const scene = new Scene();
+    const place = new DebugPlace(l, { id: 'fox' }, scene);
+    await run(place, 2, 'high');
+    const c = await run(place, 4, 'low');
+    expect(c.placed).toMatchObject({ tier: 'high', missingFrames: 0 });
+    expect(scene.children).toHaveLength(2);
+    expect(c.errors).toEqual(['fox Low: HTTP 404']);
   });
 
   it('hides its instances on the title screen and leaves the scene on dispose', async () => {

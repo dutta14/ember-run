@@ -40,6 +40,12 @@ jobs:
       - run: npm run assets:check
       - run: npm run test:run
       - run: npm run build
+      # M8 criterion 17: fixtures are dev-only, so the production build carries no fixture file, URL or name.
+      - name: No fixtures in dist
+        run: |
+          if find dist -name '*.glb' | grep . || grep -rlE 'test-crate|test-quadruped|fixtures' dist/; then
+            echo "::error::fixture content reached dist/ (M8 criterion 17)"; exit 1
+          fi
 
   e2e:
     runs-on: ubuntu-latest

@@ -43,6 +43,17 @@ export async function checkGlb(g: GlbInput): Promise<string[]> {
     });
   }
   if (out.length > 0) return out;
+  // gltf-validator rejects (rather than reports) an empty or headerless file, and accepts glTF JSON bytes that the
+  // GLB reader then throws on: both must be a problem line, never a crash (criterion 26).
+  if (g.bytes.byteLength < 12) {
+    say('not valid glTF: 1 errors, first: GLB_UNEXPECTED_END_OF_HEADER Unexpected end of header. at byte 0');
+    return out;
+  }
+  const magic = new DataView(g.bytes.buffer, g.bytes.byteOffset, 4).getUint32(0, true);
+  if (magic !== 0x46546c67) {
+    say(`not valid glTF: 1 errors, first: GLB_INVALID_MAGIC Invalid GLB magic value (0x${magic.toString(16).padStart(8, '0')}). at byte 0`);
+    return out;
+  }
   const report = await validateBytes(g.bytes, { maxIssues: 50 });
   if (report.issues.numErrors > 0) {
     const first = report.issues.messages.find((m) => m.severity === 0);
