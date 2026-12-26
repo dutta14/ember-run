@@ -24,13 +24,16 @@ export default defineConfig({
   expect: {
     timeout: 15_000,
   },
-  // `line` prints each failure as it happens, so a job cut off by its time limit still shows why tests failed.
-  reporter: [['line'], ['github']],
+  // `list` prints each failure as it happens (so a job cut off by its time limit still shows why) and every test's
+  // duration, so a test creeping toward its timeout shows up in the log before it flakes.
+  reporter: [['list'], ['github']],
   use: {
     baseURL: `http://localhost:${PORT}/`,
     viewport: { width: 1280, height: 720 },
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    // Off: public CI never uploads traces or screenshots (docs/README.md "Definition of done"), and recording them
+    // (a screenshot per action for the trace) costs real frames on software WebGL, which is what made slow tests flaky.
+    trace: 'off',
+    screenshot: 'off',
   },
   projects: [
     {

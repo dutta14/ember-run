@@ -452,13 +452,6 @@ export async function pauseAtStep(page: Page, step: number, timeout = 120_000): 
   return page.evaluate(() => window.__ember!.world.steps);
 }
 
-/** Hide the pause dialog, toasts and debug text so a paused frame can be compared. */
-export async function hideOverlays(page: Page, hide: boolean): Promise<void> {
-  await page.evaluate((h) => document.documentElement.classList.toggle('e2e-freeze', h), hide);
-}
-
-export const FREEZE_CSS = '.e2e-freeze .pause,.e2e-freeze .hud-toasts,.e2e-freeze .app-debug{visibility:hidden !important}';
-
 /**
  * End the run the honest way: steer the fox into the fire until the heat takes it. Steers every sim
  * step (onStep, not rAF: CI draws ~1 frame a second and one frame can carry ~180 steps): toward the fire

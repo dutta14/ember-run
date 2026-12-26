@@ -82,7 +82,7 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
    - **How the tests run:** each test uses a fixed `?seed=` and the `window.__ember` debug hook, so it's deterministic.
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
 3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
-4. **Visual sanity.** Key scenes may attach screenshots to the test report for human review at desktop, portrait and ultra-wide sizes. Screenshots are artifacts, never pass/fail assertions; there are no screenshot baselines to maintain.
+4. **Visual sanity.** E2E specs take no screenshots (2026-12-25): public CI never uploads them, so they were never seen, and each one cost a drawn frame on software WebGL. Visual review uses the local `scripts/*-shots.mjs` scripts at desktop, portrait and ultra-wide sizes; there are no screenshot baselines to maintain.
    - **Screenshots are never committed** (owner rule, 2026-12-22). Do not use `toHaveScreenshot()` in E2E specs. Public CI logs report test results but do not upload screenshots, traces, or the playable build.
 5. **No Storybook.** Menus and HUD are covered by the component tests (@solidjs/testing-library) and the E2E tests. It can be revisited if the UI grows a component library.
 
