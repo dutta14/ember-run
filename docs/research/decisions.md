@@ -7,7 +7,7 @@
 | ID | Question | Decision |
 | --- | --- | --- |
 | RD1 | Does Ember Run get a research lane? | **Decided (owner, 2026-12-26):** yes, alongside the game and asset lanes, never blocking them. Activated in [AGENTS.md](../../AGENTS.md#research-lane) |
-| RD2 | Where does research work happen? | **Decided 2026-12-26:** worktree `../ember-run-research`, branch `docs/research-lane` rebased on `main` after M8 merged; later work on `research/<topic>` branches |
+| RD2 | Where does research work happen? | **Decided (owner, 2026-12-26):** in the main `ember-run` folder, no separate worktree or branch. Research commits touch only `docs/research/` and `research/`. (The lane was first drafted in a separate worktree, `../ember-run-research`; it was fast-forwarded into local `main` and removed.) |
 | RD3 | Which papers are committed? | **Decided (owner, 2026-12-26):** 1–4; 5–8 stretch ([papers](papers.md)) |
 | RD4 | How are research needs built into the game? | **Decided (owner, 2026-12-26):** as requests R1–R8, considered in a Research requests table at each kickoff from M9 ([instrumentation](instrumentation.md)) |
 | RD5 | May agent session transcripts be used? | **Decided (owner, 2026-12-26):** yes. The owner redacts them first; they're kept outside the repo; papers quote short excerpts only |
@@ -29,3 +29,4 @@ None.
 | 2026-12-25 | Research lane drafted: audit, landscape, eight papers, instrumentation requests | Owner: "become the Principal Researcher in the ember-run project, and do the same activity" |
 | 2026-12-25 | No research milestone started; context only | Owner |
 | 2026-12-26 | Lane activated; RD1–RD11; branch rebased on `main` after the M8 merge; AGENTS.md, docs/README.md and the design decision log updated | Owner: "bring it in, activate the agent, and start compiling the research papers" |
+| 2026-12-26 | Lane fast-forwarded into local `main`; separate worktree removed; research now works in the one `ember-run` folder (RD2) | Owner: "we'll try to work on this one folder" |

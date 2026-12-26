@@ -127,7 +127,7 @@ Started by the owner on 2026-12-26. The plan, papers and decisions live in [docs
 1. **At kickoff,** the Architect reads the open requests in [docs/research/instrumentation.md](docs/research/instrumentation.md) and adds a **Research requests** table to `architecture.md`: request ID, accepted, deferred or rejected, and why. Accepted requests are built by the game lane like any other work; they may not change gameplay or cost a measurable frame or bundle budget.
 2. **Disagreements are argued in writing.** If the Architect or game engineer disagrees with a request, the exchange is recorded in the milestone's `decisions.md` as a numbered thread: each side's position and evidence, numbered challenges, a reply to every challenge, concessions, and the outcome. The discussion is part of the record the papers study.
 3. **At close,** the milestone README records the agent models used (owner, 2026-12-26).
-4. **Research analysis** happens on `research/<topic>` or `docs/research-*` branches, in their own worktree, and only in `docs/research/` and `research/`.
+4. **Research analysis** happens in the main `ember-run` folder (owner, 2026-12-26: one folder), on whatever branch is checked out, and only in `docs/research/` and `research/`, so it never conflicts with milestone work. Research commits stage only those paths.
 
 **Data rules (owner, 2026-12-26):**
 - Coded data and paper drafts are public, in `docs/research/` and `research/data/`.
