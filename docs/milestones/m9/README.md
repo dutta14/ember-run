@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** In progress. WP-0 (baseline), WP-1 (handle forms, `acquire`/`release`, generators folder, guard, boot order), WP-2 (species) and WP-3 (trees, props, rock, scenery) on `game/m9`; WP-4 onwards not started. Open for the owner: the yardstick overruns (decisions 32, 43).
+**Status:** Built; QA and review pending. WP-0 to WP-5 on `game/m9` (not pushed). Open for the owner: the yardstick overruns (decisions 32, 43, 49) and the 2D load path's growth from the sound entries (K9, decision 48).
 
 ## Baselines (WP-0)
 
@@ -133,3 +133,62 @@ The 2D load path's +8 B is chunk-hash noise: `index`, `Renderer` and `weather` a
 | Unit tests | — | 2,398 (110 files) | — |
 
 `git diff b631926 -- src/sim src/render/pixi` is empty. `dist/` holds no `.glb` and no fixture id. Pins unchanged (R5 log in [decisions](decisions.md)).
+
+### WP-4 (sounds)
+
+- **Entries.** 41 procedural `audio` manifests, `content/audio/sfx-<SoundId>.json`, one per `SoundId`, generator `sfx`, not critical (decision 45). `manifest.test.ts` checks the id set equals the sound bank's both ways.
+- **Resolver.** `audio/sounds.ts` resolves every audio entry to its recipe once, through `ContentRegistry`; live playback (`AudioEngine.play`) and the offline render both call `sound(id)`. An entry that names no recipe is an error line, never a throw; an id with no entry plays nothing (`play` returns `false`).
+- **Loaders.** `content/audioManifest.ts` (audio JSON only, type-only imports) and `content/visualManifest.ts` (everything else, GLBs, dev fixtures); `manifest.ts` keeps `parseManifest` (decision 44). `index` holds no visual manifest and `ThreeRenderer` no `sfx-` id. `assets:check` still validates all 60 entries together. Ambience and music are unchanged.
+- **Guard.** `audio/sounds.ts` is the only importer of `SOUNDS`; the allow-list is deleted and the guard asserts zero violations (decision 46).
+
+### WP-5 (docs)
+
+tech.md §5.10, §5.11 and §5.11.1 describe the shipped registry (3D and audio only) and what M16, M16.1 and M22–M24 still owe; [asset contract](../../design/asset-contract.md) v1.1 (additive, entries keep `"contract": 1`; `contract.test.ts` now also checks every generator name); the ROADMAP M9 row notes the scope and the owl exception; ASSET_ROADMAP A2 logs the batch-path deletion.
+
+## Final measures
+
+Same methods and machine as WP-0. Unit tests 2,406 in 111 files (2,355 in 105 after WP-1); production lines exclude `*.test.*` and `*.fixture.*`.
+
+| Measure | WP-0 | Final | Goal |
+| --- | --- | --- | --- |
+| Production `src/**` lines | 36,878 | 38,462 (+1,584, +4.30%) | ≤ 37,615 (**over by 847**, decision 49) |
+| Test lines (no goal) | 17,316 | 18,475 | — |
+| `game/loop.ts` (hub) | 239 | 239 | ≤ WP-0 |
+| `render/three/ThreeRenderer.ts` (hub) | 198 | 198 | ≤ WP-0 |
+| `render/three/actors.ts` | 850 | deleted | shrinks |
+| `render/three/actors/` | — | `view` 248, `fox` 248, `followerStates` 220, `followers` 201, `riders` 145, `followerDraw` 125, `parts` 97, `foxTrail` 66, `foxSwap` 37, `backdrops` 30 | each ≤ 250 |
+| `render/three/actorStage.ts` | 166 | 161 | ≤ 250 |
+| 3D load path | 352,631 B | 361,003 B (`index` 89,874 + `ThreeRenderer` 267,014 + `weather` 4,115; +8,372) | ≤ 355,631 (**over by 5,372**, decision 49) |
+| 2D load path | 204,974 B | 206,398 B (`index` 89,874 + `Renderer` 112,409 + `weather` 4,115; +1,424) | unchanged (**+1,424**, K9, decision 48) |
+| Lazy chunks | `gltf` 14,227 B | `gltf` 14,834 B (tree conform), `diagnostics` 3,287 B | off both load paths |
+| JS chunks | 16 | 16 | — |
+| Import cycles | 3 | 3 | — |
+
+The 2D growth is all WP-4: up to WP-3 the 2D path was byte-identical to WP-0 with hashed chunk names masked. Masked against WP-3, `index` grows 1,473 B (the 41 sound manifests, their glob keys, `ContentRegistry` and `sounds.ts`; the sound bank was already there), `Renderer` shrinks 60 B and `weather` grows 2 B; those two differ from WP-3 only in minified import names, because `index`'s exports were renamed. Pixi's own code is unchanged: `git diff b631926 -- src/sim src/render/pixi` is empty.
+
+Per-entry triangles and draw calls are the WP-0 table above: every generator builds the pre-M9 geometry (pine and render parity unchanged), so no procedural entry changed. `dist/` holds no `.glb` and no fixture id. Pins unchanged after every WP (R5 log in [decisions](decisions.md)).
+
+## Swapping a model after M9
+
+Each swap is a manifest edit: replace the entry's `source` with `{ "kind": "authored", "tiers": { … } }`, add the three GLBs under `assets/<type>/<id>/`, run `npm run assets:check`, and try it first in a dev build with `?debug=1&swap=<id>:<fixture-id>`. When it passes the fidelity gate at every tier, the procedural generator and its tests are deleted in a reviewed follow-up (asset contract §1, replacement rule).
+
+| Consumer | Entry | What the game does with an authored file |
+| --- | --- | --- |
+| The fox (`actors/fox.ts`, `foxSwap.ts`) | `fox`: `skinned`, `quadruped`, `socket_mouth` | Fitted to the fox's height; the gait drives the contract skeleton through `QuadrupedBinding`; the carried ember rides `socket_mouth` |
+| Rabbit and deer (`actors/followerDraw.ts`) | `rabbit`, `deer`: `skinned`, `quadruped` | A pool of skinned copies replaces the instanced batch; `poseQuadruped` writes each animal's state and gait onto the bones |
+| Owlet and parent owl | `owlet`, `parent-owl`: `skinned`, `bird` | **Not swappable in M9:** the bird binding ships with M16 A2; until then they draw the procedural batch |
+| Trees (`Forest`) | `pine`, `fir`, `aspen`: `static`, materials `trunk` and `foliage` | The tree conform merges it into a kit; burn colouring, wind and the depth material work as on the procedural tree; one file per tier serves all three distance LODs |
+| Props (`PropsView`) | `boulder`, `log`, `stump`: `static` | The prop's slot in the packed mesh draws the authored geometry at the same placements |
+| The rock refuge (`RefugeLayer`) | `refuge-rock`: `static` | One authored rock, fitted to each placement's span, height and depth |
+| Understorey and backdrop trunks | `shrub`, `tuft`, `trunk` | **Not swappable in M9:** kits only until M16.1's forest-floor system |
+| Sounds (`audio/sounds.ts`) | `sfx-<SoundId>` | **Procedural only** (contract §15); authored audio needs a milestone decision |
+
+## Models used (R3)
+
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff 2026-12-26 (`b631926`); WP-0 to WP-5 built the same day |
+| Owner hours | Owner answers at kickoff (K1–K8, research requests); not estimated further here |
+| Agent sessions | One orchestrated session: the Architect (GitHub Copilot CLI in Auto mode, model chosen per turn) wrote the architecture and ran the pipeline; the PM spec, and each work package (WP-0 to WP-5), were done by Copilot general-purpose sub-agents. WP-4 and WP-5 were one engineer session |
+| Models | Auto mode does not record which model served each turn, so no per-role model is claimed here |
+| Review/fix loops | Architecture: one design-review revision before the PM spec. Code: none yet; QA and code review are pending |
