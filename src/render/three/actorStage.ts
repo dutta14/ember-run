@@ -8,6 +8,7 @@ import type { FoxPose } from '../shared/view3d';
 import type { ActorInput } from './actors/parts';
 import type { ActorsView } from './actors/view';
 import type { ContentLoader } from './content/loader';
+import type { ContentTiers } from './content/tiers';
 import type { Display } from './display';
 import type { DebugPlace } from './content/debugPlace';
 import type { Frame } from './frame';
@@ -78,10 +79,16 @@ export class ActorStage {
     this.place?.update(f, this.actors.fox, pose.x, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
   }
 
-  /** On the finished frame: count each actor id's drawn copies (play only), answer a pending debug probe, then tick the contrast sensor (not on the title). */
-  sense(gl: WebGLRenderer, scene: Scene, camera: Camera, mode: RenderMode): void {
+  /**
+   * On the finished frame: count each actor and `scenery` id's drawn copies (play only, M9 decision 52), answer a pending
+   * debug probe, then tick the contrast sensor (not on the title).
+   */
+  sense(gl: WebGLRenderer, scene: Scene, camera: Camera, mode: RenderMode, scenery: Pick<ContentTiers, 'sense'>): void {
     const title = mode === 'title';
-    if (mode === 'play') this.actors.tiers.sense();
+    if (mode === 'play') {
+      this.actors.tiers.sense();
+      scenery.sense();
+    }
     if (this.probeReq) {
       const done = this.probeReq;
       this.probeReq = null;
