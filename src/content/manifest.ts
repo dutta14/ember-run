@@ -1,5 +1,5 @@
 import { TIERS, type Tier } from './contract.ts';
-import { validateEntry, type ContentEntry } from './schema.ts';
+import type { ContentEntry, validateEntry } from './schema.ts';
 
 export interface Manifest {
   /** Valid entries, sorted by path; an invalid entry is left out and its problems are in `errors`. */
@@ -56,23 +56,4 @@ export function parseManifest(files: Readonly<Record<string, unknown>>, glbs: Re
     entries.push(e);
   }
   return { entries, errors, urls };
-}
-
-/**
- * The shipped content; `withFixtures` (dev and test builds only) adds `content/fixtures/`. Vite emits every file a glob
- * matches, so the globs name exactly what may ship (architecture §5): fixtures only in the DEV branch, which the
- * production build eliminates, and `?url&no-inline` so no model is inlined as base64. The globs sit in the function so
- * Node (the `assets:check` script) can import `parseManifest`. Only dev builds re-validate the entries, so the schema
- * stays out of the production download.
- */
-export function loadManifest(withFixtures = import.meta.env.DEV): Manifest {
-  const files = import.meta.glob<unknown>(['/content/**/*.json', '!/content/fixtures/**'], { eager: true, import: 'default' });
-  const glbs = import.meta.glob<string>('/assets/{species,trees,props,refuges,scenery}/**/*.glb', { eager: true, query: '?url&no-inline', import: 'default' });
-  const check = import.meta.env.DEV ? validateEntry : null;
-  if (import.meta.env.DEV && withFixtures) {
-    const devFiles = import.meta.glob<unknown>('/content/fixtures/**/*.json', { eager: true, import: 'default' });
-    const devGlbs = import.meta.glob<string>('/assets/fixtures/**/*.glb', { eager: true, query: '?url&no-inline', import: 'default' });
-    return parseManifest({ ...files, ...devFiles }, { ...glbs, ...devGlbs }, check);
-  }
-  return parseManifest(files, glbs, check);
 }

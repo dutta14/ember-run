@@ -5,7 +5,7 @@ import { PINE_FIRE } from './pine/fire';
 import { PINE_GAMEPLAY } from './pine/gameplay';
 import { PINE_PRESENTATION } from './pine/presentation';
 import { BIOME_PRESENTATION, COLOURS, mixPresentation, mixRgbLinear, SCALARS, type BiomePresentation } from './presentation';
-import { loadManifest } from '../content/manifest';
+import { loadVisualManifest } from '../content/visualManifest';
 import { BiomeSampler } from './sampler';
 import { PINE_ONLY } from './schedule';
 import { TEST_GAMEPLAY, TEST_PRESENTATION, TEST_SCHEDULE } from './testBiome.fixture';
@@ -117,7 +117,7 @@ describe('presentation registry', () => {
   });
 
   it('names its trees, props and scenery pieces by production content id, each of its own type (M9 criterion 17)', () => {
-    const { entries } = loadManifest(false);
+    const { entries } = loadVisualManifest(false);
     const { trees, props, scenery } = PINE_CONTENT;
     const typeOf = (id: string): string | undefined => entries.find((e) => e.id === id)?.type;
     expect([...trees, ...props, ...scenery].map(typeOf)).toEqual([...trees.map(() => 'trees'), ...props.map(() => 'props'), ...scenery.map(() => 'scenery')]);

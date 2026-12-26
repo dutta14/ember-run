@@ -1,5 +1,5 @@
 import { Color, Vector4 } from 'three';
-import { loadManifest } from '../../../content/manifest';
+import { loadVisualManifest } from '../../../content/visualManifest';
 import { ContentRegistry } from '../../../content/registry';
 import { coarsePointer, startTier } from '../../shared/tierManager';
 import type { RendererOptions } from '../../types';
@@ -25,7 +25,7 @@ export interface ContentPrelude {
 export function stageContent<R>(opts: Pick<RendererOptions, 'quality' | 'swaps'>, attach: (content: ContentPrelude) => R): Staged<R> {
   const fog = createFogUniforms();
   const ember: Ember = { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } };
-  const loader = createContentLoader(new ContentRegistry(loadManifest()), { fog, ember });
+  const loader = createContentLoader(new ContentRegistry(loadVisualManifest()), { fog, ember });
   const content: ContentPrelude = { fog, ember, loader, ready: loader.preload(startTier(opts.quality, coarsePointer()), opts.swaps) };
   return { ready: content.ready, attach: () => attach(content), abandon: () => loader.destroy() };
 }

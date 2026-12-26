@@ -1,4 +1,4 @@
-import type { Tier } from '../../../content/contract';
+import { SOUND_GENERATOR, type Tier } from '../../../content/contract';
 import { CONTENT_TYPES, type ContentEntry } from '../../../content/schema';
 import type { ContentRegistry } from '../../../content/registry';
 import type { ContentSwap } from '../../types';
@@ -72,7 +72,7 @@ export class ContentLoader {
    * leaves the entry drawing.
    */
   async preload(tier: Tier, swaps: readonly ContentSwap[] = []): Promise<void> {
-    const ids = CONTENT_TYPES.filter((t) => t !== 'audio').flatMap((t) => this.registry.ids(t));
+    const ids = CONTENT_TYPES.flatMap((t) => this.registry.ids(t));
     await Promise.all(
       ids
         .filter((id) => this.registry.get(id)?.critical === true)
@@ -198,7 +198,11 @@ function swapRejection(id: string, fixture: ContentEntry | undefined, h: Content
 export function createContentLoader(registry: ContentRegistry, ctx: LookContext): ContentLoader {
   const loader = new ContentLoader(registry, async (entry, tier) => {
     const src = entry.source;
-    if (src.kind === 'procedural') return GENERATORS[src.generator](ctx, tier, src.params);
+    if (src.kind === 'procedural') {
+      // The visual manifest holds no audio entry (`loadVisualManifest`); this narrows the generator to a model's.
+      if (src.generator === SOUND_GENERATOR) throw new Error('a sound, not a model');
+      return GENERATORS[src.generator](ctx, tier, src.params);
+    }
     const url = registry.url(entry.id, tier);
     if (url === undefined) throw new Error(`no ${CAP[tier]} file`);
     const gltf = await import('./gltf');

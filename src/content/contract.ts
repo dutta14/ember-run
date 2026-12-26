@@ -12,6 +12,8 @@ export type Tier = (typeof TIERS)[number];
 /** Procedural generators the runtime registers (`render/three/content/generators/index.ts` is typed against this list). */
 export const GENERATORS = ['fox', 'rabbit', 'deer', 'owlet', 'parent-owl', 'pine', 'fir', 'aspen', 'boulder', 'log', 'stump', 'refuge-rock', 'shrub', 'tuft', 'trunk'] as const;
 export type GeneratorName = (typeof GENERATORS)[number];
+/** Contract v1.1: every audio entry's generator. `sfx-<SoundId>` plays the sound bank's recipe for `<SoundId>` (`audio/sounds.ts`). */
+export const SOUND_GENERATOR = 'sfx';
 
 export const SOCKETS = ['socket_mouth', 'socket_back', 'socket_head'] as const;
 export type SocketName = (typeof SOCKETS)[number];

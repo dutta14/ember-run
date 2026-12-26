@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION, GENERATORS, LICENCES, SIZE_CLASSES, SOCKETS, TIERS, type GeneratorName, type SizeClass, type SocketName, type Tier } from './contract.ts';
+import { CONTRACT_VERSION, GENERATORS, LICENCES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TIERS, type GeneratorName, type SizeClass, type SocketName, type Tier } from './contract.ts';
 
 /** Folders under `content/` (and `content/fixtures/`); an entry's `type` is its folder. */
 export const CONTENT_TYPES = ['species', 'trees', 'props', 'refuges', 'scenery', 'audio'] as const;
@@ -14,7 +14,8 @@ export interface AuthoredSource {
 }
 export interface ProceduralSource {
   readonly kind: 'procedural';
-  readonly generator: GeneratorName;
+  /** A model generator, or `sfx` for every audio entry. */
+  readonly generator: GeneratorName | typeof SOUND_GENERATOR;
   /** The one open object in the schema: the generator validates it. */
   readonly params: Readonly<Record<string, unknown>>;
 }
@@ -149,7 +150,7 @@ function validateSource(src: unknown, audio: boolean, p: Problems): void {
     }
   } else if (src.kind === 'procedural') {
     p.closed(src, ['kind', 'generator', 'params'], 'source.');
-    if (p.need(src, 'generator', 'source.')) p.pick(src, 'generator', GENERATORS, 'source.');
+    if (p.need(src, 'generator', 'source.')) p.pick(src, 'generator', audio ? [SOUND_GENERATOR] : GENERATORS, 'source.');
     if (p.need(src, 'params', 'source.') && !isObj(src.params)) p.bad('source.params', 'an object', src.params);
   }
 }
