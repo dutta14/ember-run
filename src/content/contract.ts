@@ -9,7 +9,7 @@ export const TIERS = ['high', 'medium', 'low'] as const;
 /** Same strings as render's `QualityTier`, restated so this module stays a leaf. */
 export type Tier = (typeof TIERS)[number];
 
-/** Procedural generators the runtime registers (`render/three/content/generators.ts` is typed against this list). */
+/** Procedural generators the runtime registers (`render/three/content/generators/index.ts` is typed against this list). */
 export const GENERATORS = ['fox'] as const;
 export type GeneratorName = (typeof GENERATORS)[number];
 

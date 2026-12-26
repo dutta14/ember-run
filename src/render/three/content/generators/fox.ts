@@ -1,14 +1,9 @@
 import { Group, Object3D } from 'three';
-import { QUADRUPED_BONES, type GeneratorName, type SocketName } from '../../../content/contract';
-import { createActorLook, DEFAULT_LOOK_SPEC } from '../look';
-import { buildFoxRig, fox, FOX_BONE, FOX_TAIL_N, foxGeometry } from '../species/fox';
-import type { ContentInstance, ContentModel, LookContext } from './types';
+import { QUADRUPED_BONES, type SocketName } from '../../../../content/contract';
+import { createActorLook, DEFAULT_LOOK_SPEC } from '../../look';
+import { buildFoxRig, fox, FOX_BONE, FOX_TAIL_N, foxGeometry } from '../../species/fox';
+import type { ContentInstance, ContentModel, LookContext } from '../types';
 
-/**
- * Procedural generators (architecture §5): a manifest `source.generator` name → the builder behind it. Each returns
- * the same `ContentModel` an authored file gives, so the loader and the debug placement can't tell them apart.
- * M8 registers the fox; M9 moves the rest of the cast here.
- */
 
 /** Contract name of fox bone `i` (FOX_BONE order; the tail continues `tail_1…`). */
 const boneName = (i: number): string => QUADRUPED_BONES[i]?.[0] ?? `tail_${i - FOX_BONE.tail}`;
@@ -20,7 +15,8 @@ const FOX_SOCKETS: Readonly<Record<SocketName, readonly [bone: number, x: number
   socket_head: [FOX_BONE.head, 0, 0.07, 0],
 };
 
-function foxModel(ctx: LookContext): ContentModel {
+/** The fox (`model` form): the same skinned rig at every tier. */
+export function foxModel(ctx: LookContext): ContentModel {
   const look = createActorLook(ctx.fog, fox.look ?? DEFAULT_LOOK_SPEC, ctx.ember, 'fox');
   const hulls = look.contour ? [look.contour] : [];
   const shape = foxGeometry(hulls.length > 0);
@@ -41,6 +37,7 @@ function foxModel(ctx: LookContext): ContentModel {
   };
   const triangles = (shape.geo.index?.count ?? shape.geo.getAttribute('position').count) / 3;
   return {
+    form: 'model',
     kind: 'procedural',
     stats: { triangles, bones: FOX_BONE.tail + FOX_TAIL_N, bytes: 0 },
     look,
@@ -52,6 +49,3 @@ function foxModel(ctx: LookContext): ContentModel {
     },
   };
 }
-
-/** Typed against the contract's list, so a name with no builder (or the reverse) is a type error (decision 15). */
-export const GENERATORS: Readonly<Record<GeneratorName, (ctx: LookContext) => ContentModel>> = { fox: foxModel };

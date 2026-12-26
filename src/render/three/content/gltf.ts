@@ -69,6 +69,7 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
   const textures = new Set<Texture>();
   for (const m of sources) texturesOf(m, textures);
   return {
+    form: 'model',
     kind: 'authored',
     stats: { triangles, bones: joints.size, bytes: bytes.byteLength },
     look,

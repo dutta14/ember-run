@@ -45,10 +45,10 @@ vi.mock('./generators', async (importOriginal) => {
   const real = await importOriginal<typeof import('./generators')>();
   return {
     GENERATORS: {
-      fox: (ctx: Parameters<typeof real.GENERATORS.fox>[0]) => {
+      fox: (...args: Parameters<typeof real.GENERATORS.fox>) => {
         ctl.builds++;
         if (ctl.foxFails) throw new Error('generator exploded');
-        return real.GENERATORS.fox(ctx);
+        return real.GENERATORS.fox(...args);
       },
     },
   };

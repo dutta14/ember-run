@@ -67,7 +67,6 @@ export class DebugPlace {
   private readonly pose = createPose();
   private readonly px = new Uint8Array(RGB_CAP * RGB_CAP * 4);
   private readonly rgb: [number, number, number] = [0, 0, 0];
-  private shown: ContentHandle | null = null;
   private everShown = false;
   private play = false;
   private missing = 0;
@@ -79,15 +78,14 @@ export class DebugPlace {
     private readonly asset: DebugAsset,
     private readonly parent: Object3D,
   ) {
-    this.slot = new ContentSlot(loader, asset.id);
+    this.slot = new ContentSlot(loader, asset.id, (h) => this.install(h));
     this.entry = loader.registry.get(asset.id);
   }
 
   update(f: Frame, foxX: number, foxV: number, laneZ: number, scale: number, ground: { heightAt(x: number): number }, tier: Tier): void {
     this.play = !f.title;
     this.slot.request(tier);
-    if (this.slot.current !== this.shown) this.install(this.slot.current);
-    const h = this.shown;
+    const h = this.slot.current;
     if (!h) return;
     const lanes = this.asset.count !== undefined;
     const v = Math.max(Math.abs(foxV), PREVIEW_V);
@@ -154,7 +152,8 @@ export class DebugPlace {
 
   /** The debug hook's `content` block (pm-spec §4). */
   facts(): ContentFacts {
-    const { loader, shown: h } = this;
+    const { loader } = this;
+    const h = this.slot.current;
     const first = this.placed[0]?.inst;
     const sockets: Record<string, boolean> = {};
     for (const s of this.entry?.sockets ?? []) {
@@ -182,21 +181,21 @@ export class DebugPlace {
   }
 
   dispose(): void {
-    this.install(null);
-    this.slot.reset();
+    this.clear();
+    this.slot.dispose();
   }
 
-  /** Swap every instance to `h` in one frame (never an empty frame between tiers), then free the old handle. */
-  private install(h: ContentHandle | null): void {
+  private clear(): void {
     for (const { inst } of this.placed) {
       this.parent.remove(inst.root);
       inst.dispose();
     }
     this.placed.length = 0;
-    const old = this.shown;
-    this.shown = h;
-    if (old && old !== h) this.loader.drop(old);
-    if (!h) return;
+  }
+
+  /** The slot's swap: every instance moves to `h` at once (never an empty frame between tiers); the slot then releases the old handle. */
+  private install(h: ContentHandle): void {
+    this.clear();
     this.everShown = true;
     const n = this.asset.count ?? 2;
     const quadruped = this.entry?.motion === 'skinned' && this.entry.skeleton === 'quadruped';

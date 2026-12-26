@@ -16,8 +16,9 @@ export interface ContentInstance {
   dispose(): void;
 }
 
-/** What a generator or the glTF path builds: the shared resources one handle owns. */
-export interface ContentModel {
+/** The `model` form: whole objects the consumer instantiates (today's fox, authored glTF; architecture §3.2). */
+interface ModelContent {
+  readonly form: 'model';
   readonly kind: 'authored' | 'procedural';
   readonly stats: { readonly triangles: number; readonly bones: number; readonly bytes: number };
   /** The handle's own look; every material it draws is patched on these uniforms, which its user drives per frame. */
@@ -27,11 +28,18 @@ export interface ContentModel {
   dispose(): void;
 }
 
+/**
+ * What a generator or the glTF path builds: the shared resources one handle owns, discriminated on `form`. Consumers
+ * pick their path by `form`, never by `motion`. `batch` (follower parts) lands with WP-2 and `kit` (trees, props,
+ * rock, scenery) with WP-3, each with its first consumer.
+ */
+export type ContentModel = ModelContent;
+
 /** One loaded (id, tier). */
-export interface ContentHandle extends ContentModel {
+export type ContentHandle = ContentModel & {
   readonly id: string;
   readonly tier: QualityTier;
-}
+};
 
 /** The scene uniforms a content look is patched on (the same fog and ember the actors use). */
 export interface LookContext {

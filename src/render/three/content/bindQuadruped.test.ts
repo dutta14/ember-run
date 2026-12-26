@@ -26,7 +26,7 @@ async function authored(tails = 0): Promise<Object3D> {
   const b = await buildModel({ skeleton: 'quadruped', boxes: 2, tails });
   return (await parseAuthored(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, entry, ctx)).instantiate().root;
 }
-const fox = (): Object3D => GENERATORS.fox(ctx).instantiate().root;
+const fox = (): Object3D => GENERATORS.fox(ctx, 'high', {}).instantiate().root;
 const bone = (root: Object3D, name: string): Bone => root.getObjectByName(name) as Bone;
 
 /** One trotting gait sample, half a cycle in. */

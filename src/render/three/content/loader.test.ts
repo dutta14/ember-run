@@ -5,7 +5,7 @@ import { validateEntry } from '../../../content/schema';
 import { createFogUniforms } from '../materials';
 import { ContentLoader, createContentLoader, type BuildModel } from './loader';
 import { ContentSlot } from './slot';
-import type { ContentModel } from './types';
+import type { ContentHandle, ContentModel } from './types';
 
 const entry = (id: string, critical: boolean): Record<string, unknown> => ({
   contract: 1,
@@ -25,6 +25,7 @@ const registry = (...ids: [string, boolean][]): ContentRegistry => new ContentRe
 /** A model stub that counts its disposals. */
 function model(): ContentModel & { disposed: number } {
   const m = {
+    form: 'model' as const,
     kind: 'procedural' as const,
     stats: { triangles: 1, bones: 0, bytes: 0 },
     look: null as unknown as ContentModel['look'],
@@ -44,12 +45,18 @@ function deferredBuild(): { build: BuildModel; calls: { tier: string; resolve: (
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 };
+/** A slot whose consumer records every swap as [next tier, previous tier]. */
+function slotOf(loader: ContentLoader): { slot: ContentSlot; swaps: [string, string | null][] } {
+  const swaps: [string, string | null][] = [];
+  const slot = new ContentSlot(loader, 'a', (next: ContentHandle, prev: ContentHandle | null) => swaps.push([next.tier, prev?.tier ?? null]));
+  return { slot, swaps };
+}
 
 describe('ContentLoader', () => {
   it('builds each (id, tier) once and gives both callers the same handle; tiers are separate handles', async () => {
     const build = vi.fn<BuildModel>(async () => model());
     const loader = new ContentLoader(registry(['a', false]), build);
-    const [h1, h2, low] = await Promise.all([loader.handle('a', 'high'), loader.handle('a', 'high'), loader.handle('a', 'low')]);
+    const [h1, h2, low] = await Promise.all([loader.acquire('a', 'high'), loader.acquire('a', 'high'), loader.acquire('a', 'low')]);
     expect(h1).toBe(h2);
     expect(low).not.toBe(h1);
     expect(build).toHaveBeenCalledTimes(2);
@@ -64,15 +71,15 @@ describe('ContentLoader', () => {
 
   it('rejects an unknown id with the spec message and records it once', async () => {
     const loader = new ContentLoader(registry(), async () => model());
-    await expect(loader.handle('nope', 'high')).rejects.toThrow('Unknown content id "nope"');
-    await expect(loader.handle('nope', 'low')).rejects.toThrow();
+    await expect(loader.acquire('nope', 'high')).rejects.toThrow('Unknown content id "nope"');
+    await expect(loader.acquire('nope', 'low')).rejects.toThrow();
     expect(loader.errors).toEqual(['Unknown content id "nope"']);
   });
 
   it('retries a failing non-critical entry once, then records exactly one error and the slot draws nothing', async () => {
     const build = vi.fn<BuildModel>(async () => Promise.reject(new Error('HTTP 404')));
     const loader = new ContentLoader(registry(['a', false]), build);
-    const slot = new ContentSlot(loader, 'a');
+    const { slot } = slotOf(loader);
     slot.request('high');
     await flush();
     expect(build).toHaveBeenCalledTimes(2);
@@ -84,7 +91,7 @@ describe('ContentLoader', () => {
   it('keeps the last good handle when a later tier fails', async () => {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', false]), build);
-    const slot = new ContentSlot(loader, 'a');
+    const { slot } = slotOf(loader);
     slot.request('high');
     await flush();
     calls[0]?.resolve(model());
@@ -105,9 +112,9 @@ describe('ContentLoader', () => {
     const ok = new ContentLoader(registry(['fox', true], ['extra', false]), async () => model());
     await ok.preload('medium');
     expect(ok.preloaded).toEqual(['fox']);
-    const fox = await ok.handle('fox', 'medium');
-    ok.drop(fox);
-    expect(await ok.handle('fox', 'medium')).toBe(fox);
+    const fox = await ok.acquire('fox', 'medium');
+    ok.release(fox);
+    expect(await ok.acquire('fox', 'medium')).toBe(fox);
 
     const build = vi.fn<BuildModel>(async () => Promise.reject(new Error('boom')));
     const bad = new ContentLoader(registry(['fox', true]), build);
@@ -115,27 +122,78 @@ describe('ContentLoader', () => {
     expect(build).toHaveBeenCalledTimes(1);
   });
 
-  it('swaps tiers only once the new handle has loaded, so the slot is never empty', async () => {
+  it('swaps tiers in one step once the new handle has loaded, then releases the old one, so the slot is never empty', async () => {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', false]), build);
-    const slot = new ContentSlot(loader, 'a');
+    const high = model();
+    let highFreedAtSwap = -1;
+    const slot = new ContentSlot(loader, 'a', (next) => {
+      if (next.tier === 'low') highFreedAtSwap = high.disposed;
+    });
+    slot.request('high');
+    await flush();
+    calls[0]?.resolve(high);
+    await flush();
+    const drawn = slot.current;
+    slot.request('low');
+    await flush();
+    expect(slot.current).toBe(drawn);
+    calls[1]?.resolve(model());
+    await flush();
+    expect(slot.current?.tier).toBe('low');
+    expect(highFreedAtSwap).toBe(0);
+    expect(high.disposed).toBe(1);
+  });
+
+  it('ends on the last tier asked for when stepped down twice; the middle handle is never installed and is freed', async () => {
+    const { build, calls } = deferredBuild();
+    const loader = new ContentLoader(registry(['a', false]), build);
+    const { slot, swaps } = slotOf(loader);
     slot.request('high');
     await flush();
     calls[0]?.resolve(model());
     await flush();
-    const high = slot.current;
+    slot.request('medium');
     slot.request('low');
     await flush();
-    expect(slot.current).toBe(high);
-    calls[1]?.resolve(model());
+    const medium = model();
+    calls.find((c) => c.tier === 'medium')?.resolve(medium);
+    calls.find((c) => c.tier === 'low')?.resolve(model());
     await flush();
     expect(slot.current?.tier).toBe('low');
+    expect(swaps).toEqual([
+      ['high', null],
+      ['low', 'high'],
+    ]);
+    expect(medium.disposed).toBe(1);
+  });
+
+  it('keeps a handle shared by two consumers drawable until both release it', async () => {
+    const built: ReturnType<typeof model>[] = [];
+    const loader = new ContentLoader(registry(['a', false]), async () => {
+      built.push(model());
+      return built[built.length - 1] as ContentModel;
+    });
+    const a = slotOf(loader).slot;
+    const b = slotOf(loader).slot;
+    a.request('high');
+    b.request('high');
+    await flush();
+    const h = b.current;
+    expect(h).not.toBeNull();
+    expect(a.current).toBe(h);
+    a.dispose();
+    expect(built[0]?.disposed).toBe(0);
+    b.dispose();
+    expect(built[0]?.disposed).toBe(1);
+    expect(await loader.acquire('a', 'high')).not.toBe(h);
+    expect(built).toHaveLength(2);
   });
 
   it('disposes a tier result that arrives after a newer request and never installs it', async () => {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', false]), build);
-    const slot = new ContentSlot(loader, 'a');
+    const { slot } = slotOf(loader);
     slot.request('high');
     slot.request('low');
     await flush();
@@ -151,7 +209,7 @@ describe('ContentLoader', () => {
   it('never installs a result that arrives after a restart', async () => {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', false]), build);
-    const slot = new ContentSlot(loader, 'a');
+    const { slot } = slotOf(loader);
     slot.request('high');
     await flush();
     slot.reset();
@@ -165,10 +223,10 @@ describe('ContentLoader', () => {
   it('disposes a result that arrives after destroy, and destroy frees every loaded handle', async () => {
     const { build, calls } = deferredBuild();
     const loader = new ContentLoader(registry(['a', false], ['b', false]), build);
-    const slot = new ContentSlot(loader, 'a');
+    const { slot } = slotOf(loader);
     slot.request('high');
     const b = model();
-    const pb = loader.handle('b', 'high');
+    const pb = loader.acquire('b', 'high');
     await flush();
     calls[1]?.resolve(b);
     await pb;
@@ -185,7 +243,7 @@ describe('ContentLoader', () => {
   it('builds the procedural fox through the same call: independent instances with contract bones, sockets and skeletons', async () => {
     const ember = { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } };
     const loader = createContentLoader(registry(['fox', true]), { fog: createFogUniforms(), ember });
-    const h = await loader.handle('fox', 'high');
+    const h = await loader.acquire('fox', 'high');
     expect([h.kind, h.stats.bones, h.stats.triangles > 0, loader.gltfLoaded]).toEqual(['procedural', 23, true, false]);
     const a = h.instantiate();
     const b = h.instantiate();

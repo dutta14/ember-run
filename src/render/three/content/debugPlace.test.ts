@@ -95,7 +95,9 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     const l = loader();
     const place = new DebugPlace(l, { id: 'fox' }, scene);
     await run(place, 2, 'high');
-    const high = await l.handle('fox', 'high');
+    // Borrow the drawn handle to watch it; the placement's own count keeps it alive.
+    const high = await l.acquire('fox', 'high');
+    l.release(high);
     const dispose = vi.spyOn(high, 'dispose');
     const bones = vi.spyOn(Skeleton.prototype, 'dispose');
     const c = await run(place, 3, 'low');
@@ -127,7 +129,7 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     const reg = new ContentRegistry(parseManifest({ '/content/species/fox.json': json('fox') }, {}, validateEntry));
     const l = new ContentLoader(reg, async (_e, tier) => {
       if (tier === 'low') await gate;
-      return GENERATORS.fox(ctx);
+      return GENERATORS.fox(ctx, tier, {});
     });
     const scene = new Scene();
     const place = new DebugPlace(l, { id: 'fox' }, scene);
@@ -151,7 +153,7 @@ describe('DebugPlace (?debug=1&asset=)', () => {
     const reg = new ContentRegistry(parseManifest({ '/content/species/fox.json': json('fox') }, {}, validateEntry));
     const l = new ContentLoader(reg, async (_e, tier) => {
       if (tier === 'low') throw new Error('HTTP 404');
-      return GENERATORS.fox(ctx);
+      return GENERATORS.fox(ctx, tier, {});
     });
     const scene = new Scene();
     const place = new DebugPlace(l, { id: 'fox' }, scene);
