@@ -135,6 +135,8 @@ test.describe.serial('M9 test-quadruped swapped in as the fox and the rabbits (c
 
   test('(35, d) every skinned rabbit stays within 0.05 m of its batch twin over 60 drawn frames, and its legs move', async () => {
     test.setTimeout(240_000);
+    // An idle rabbit stands still on both paths (stride 0), so the legs are watched on one that follows the running fox.
+    await fastForwardUntil(page, (w) => w.followers.rabbits.some((r) => r.kind === 'rabbit' && r.state === 'following'), { max: 90, label: 'a rabbit following' });
     // One rAF per drawn frame, read in the page: a frame count, never a time wait.
     const frames = await page.evaluate(
       (n) =>
