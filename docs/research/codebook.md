@@ -1,14 +1,16 @@
 # Codebook v1
 
-[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.2 (v1 committed 2026-12-26 **before any item was coded**; v1.1 was the pilot's version; v1.2 adds the pilot's rules, [R-a to R-j](#pilot-rules-v12)). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
+[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.3 (v1 committed 2026-12-26 **before any item was coded**; v1.1 was the pilot's version; v1.2 adds the pilot's rules, [R-a to R-j](#pilot-rules-v12); v1.3 adds owner-level units, [A6 level](#a6-level-how-far-it-reaches) and the `duplicate` flag, [RD13](decisions.md)). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
 
 Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (specs as shared memory). Two coders apply it: the Principal Researcher first, then the research coder persona blind ([AGENTS.md](../../AGENTS.md#research-coder)).
 
 ## Part A: decisions
 
-**Unit:** one decision as recorded in a milestone `decisions.md`: a table row, or a numbered list item. The extraction script ([research/](../../research/README.md)) produces the units; coders never split or merge them. If a unit holds several decisions, code the first (primary) one and set `multi = yes`.
+**Unit:** one decision as recorded in a milestone `decisions.md` (a table row, or a numbered list item), **or, from v1.3, one owner-level record outside those files** ([RD13](decisions.md)): a design decision (D1…), an owner entry in the design decision log, a kickoff question or conflict the owner resolved, a dated owner rule in AGENTS.md or docs/README.md, or an owner-requested ROADMAP row or phase intro. Milestone units come from `extract-decisions.mjs` (`decisions.raw.jsonl`), owner-level units from `extract-owner-decisions.mjs` (`owner-decisions.raw.jsonl`); coders never split or merge them. If a unit holds several decisions, code the first (primary) one and set `multi = yes`.
 
-**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else. A **light-record** milestone (introduced in M9.6, used from M9.7; [docs/README.md](../README.md#which-record)) has only `README.md`, plus `architecture.md` if it added one; its scope, plan and kickoff checks are in that README, so the README stands in for the missing files. Code a light-record unit the same way; analyses tell the two shapes apart by the milestone folder (a light record has no `pm-spec.md`).
+**Why both:** milestone `decisions.md` rows are mostly the many local choices agents make while building; the owner's decisions are fewer, reach further, and are mostly recorded in the other sources. Counting only the rows undercounts the owner exactly where paper 1 looks. Analyses report the two pools separately and together, and by A6 level.
+
+**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else. For an owner-level unit: its text, its source file and the heading it sits under, the resolution note recorded with a kickoff question, and, if it names a milestone, that milestone's files as above. A **light-record** milestone (introduced in M9.6, used from M9.7; [docs/README.md](../README.md#which-record)) has only `README.md`, plus `architecture.md` if it added one; its scope, plan and kickoff checks are in that README, so the README stands in for the missing files. Code a light-record unit the same way; analyses tell the two shapes apart by the milestone folder (a light record has no `pm-spec.md`).
 
 ### A1. Origin: who first raised it
 
@@ -71,7 +73,21 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 | --- | --- | --- |
 | `multi` | yes / no | The unit holds more than one decision |
 | `supersedes` | yes / no | The text says it replaces, amends or reverses an earlier decision |
-| `confidence` | low / medium / high | The coder's confidence in A1–A4 overall |
+| `confidence` | low / medium / high | The coder's confidence in A1–A4 overall (A1–A4 and A6 from v1.3) |
+| `duplicate` | the id of the unit it restates, or `no` | Owner-level units only: the unit records the same decision as another unit (a kickoff answer also written as a `decisions.md` row, a log entry repeating a D-decision). Code both; analyses count the pair once, as the earlier-dated unit |
+
+### A6. Level: how far it reaches
+
+From v1.3. How much later work the decision binds, whoever made it.
+
+| Code | Use when | Example |
+| --- | --- | --- |
+| `direction` | What the game is, who it's for, or how it's positioned; binds the whole product | D8 grounded stylized; "fidelity is the sole USP"; D12 traces of people, never people |
+| `rule` | A standing rule for how the team works, binding every later milestone | Push only when the owner says so; E2E runs only in CI; no dead code |
+| `plan` | What a milestone or the roadmap contains, or in what order | Add M3.6 title screen; Phase 5.5; defer `actors.ts` to M9 |
+| `local` | How one feature, file, asset or value is built, tuned or fixed | Fire light pool of 6; `strideMax` 2 → 2.4; one delegated click listener |
+
+**Rule:** code the widest reach the text claims, not the reach you'd expect. A local fix that the text turns into a standing rule ("from now on…") is `rule`.
 
 ### Pilot rules (v1.2)
 
@@ -128,3 +144,4 @@ Written before coding; papers report whether each held, without changing it.
 | v1 | 2026-12-26 | First version, before any coding |
 | v1.1 | 2026-12-27 | Context rule: light-record milestones (M9.6) have only `README.md` (and an optional `architecture.md`), which stands in for the PM spec and architecture. Still before any coding; no coded unit is affected |
 | v1.2 | 2026-12-27 | Pilot rules R-a to R-j from the 30-unit pilot ([pilot report](pilot.md)); the full pass uses v1.2 |
+| v1.3 | 2026-12-27 | Owner-level units from five sources outside `decisions.md` (RD13), A6 level, the `duplicate` flag, context for owner-level units. A6 needs its own pilot before the full pass |

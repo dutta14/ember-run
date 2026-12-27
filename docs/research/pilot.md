@@ -51,6 +51,7 @@ The Principal Researcher adjudicated every disagreement ([log](../../research/da
 
 ## Next
 
-1. Full pass on v1.2: all 673 units (M1–M9.6), coder 1 then coder 2 blind, with fixed recorded models for both.
+0. **Owner undercount (found after the pilot, RD13):** the pilot's units are all milestone `decisions.md` rows, where only 9% name the owner. Codebook v1.3 adds 152 owner-level units and A6 level; pilot those (30 units drawn from both pools) before the full pass. The A4 result above describes the `decisions.md` rows, not who decided things in the project.
+1. Full pass on v1.3: all 673 units (M1–M9.6), coder 1 then coder 2 blind, with fixed recorded models for both.
 2. Report κ and PABAK per dimension before adjudication, then adjudicate with the log.
 3. Part B (defects) pilot once paper 2's defect extraction for M1–M8 exists; M9 onwards already has the R2 ledger.
