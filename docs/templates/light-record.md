@@ -1,6 +1,6 @@
 # Light milestone record: template
 
-[← How each milestone is documented](../README.md#how-each-milestone-is-documented) · From M9.6. A light milestone's folder, `docs/milestones/<id>/`, has two files: **`README.md`** and **`decisions.md`**. Copy the two skeletons below and fill them in. Who uses it, and when, is in [docs/README.md](../README.md#which-record) and [AGENTS.md](../../AGENTS.md#which-record-a-milestone-uses).
+[← How each milestone is documented](../README.md#how-each-milestone-is-documented) · Introduced in M9.6, used from M9.7. A light milestone's folder, `docs/milestones/<id>/`, has two files: **`README.md`** and **`decisions.md`**. Copy the two skeletons below and fill them in. Who uses it, and when, is in [docs/README.md](../README.md#which-record) and [AGENTS.md](../../AGENTS.md#which-record-a-milestone-uses).
 
 - `decisions.md` stays its own file because the research lane's extractor reads only `milestones/*/decisions.md` ([M9.6 decision 1](../milestones/m9.6/decisions.md)).
 - A light milestone may add **one** full-record file it needs (most often `architecture.md` for a new interface) and stay light. Say which in the README's Record line.
@@ -77,7 +77,7 @@
 
 ## R5 pinned-test failures
 
-| Step | Test | Triggering change | Regression or expected | Fix |
+| WP | Test | Triggering change | Regression or expected | Fix |
 | --- | --- | --- | --- | --- |
 
 <"None." when empty.>

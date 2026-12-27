@@ -22,7 +22,7 @@ The asset lane can't run before the pipeline exists (M8) and the current content
 
 ## Which record a milestone uses
 
-From M9.6 every milestone uses one of two records ([docs/README.md](docs/README.md#which-record)): the **full record** (architecture, PM spec, design spec, copy, decisions, QA report, README) or the **light record** (`README.md` and `decisions.md`, from the [template](docs/templates/light-record.md)). The Architect picks one at kickoff, states it with a one-line reason in the kickoff, and the owner can override.
+From M9.7 every milestone uses one of two records (introduced in M9.6) ([docs/README.md](docs/README.md#which-record)): the **full record** (architecture, PM spec, design spec, copy, decisions, QA report, README) or the **light record** (`README.md` and `decisions.md`, from the [template](docs/templates/light-record.md)). The Architect picks one at kickoff, states it with a one-line reason in the kickoff, and the owner can override.
 
 - **Light** when the milestone changes nothing a player sees: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs (most often `architecture.md` for a new interface).
 - **Full** for anything a player sees or hears, any GOLDEN re-pin, and every `Game + Asset` milestone. If a light milestone grows into that, switch before continuing and log it in `decisions.md`.

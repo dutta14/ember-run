@@ -11,7 +11,7 @@
   - **[FUTURE.md](FUTURE.md)** is a brainstorm of where the product could go after M30 (owner, 2026-12-26). Not planned; to revisit later.
   - **[research/](research/README.md)** is the research lane (owner, 2026-12-26): papers about the game and about directing the AI team that builds it, the data they use, and the research requests each milestone's kickoff considers.
 - **`milestones/`** is the permanent record of how each milestone was planned and checked. **It's a deliverable just like the code.** Every milestone records its requirements, product decisions, design decisions and architecture notes, each with its reasoning. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
-- **[`templates/`](templates/)** holds the [light-record template](templates/light-record.md) for small milestones (from M9.6).
+- **[`templates/`](templates/)** holds the [light-record template](templates/light-record.md) for small milestones (from M9.7).
 
 ## How each milestone is documented
 
@@ -33,7 +33,7 @@ Each milestone gets a folder, `milestones/<id>/`. Which files it holds depends o
 
 ### Which record
 
-From M9.6 there are two records, and no other way to skip files ([M9.6 decision 4](milestones/m9.6/decisions.md)). The Architect picks one at kickoff and the owner can override it.
+Introduced in M9.6 and used from M9.7, there are two records and no other way to skip files ([M9.6 decisions 3–4](milestones/m9.6/decisions.md)); M9.6 itself was recorded under the rule this replaced. The Architect picks one at kickoff and the owner can override it.
 
 - **Light record:** `README.md` and `decisions.md` only, from the [light-record template](templates/light-record.md). The README holds scope, kickoff checks, plan, evidence, the R2 defect ledger, the R3 effort record and what's still weak. For a milestone that changes **nothing a player sees**: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs, most often `architecture.md` for a new interface, and stay light.
 - **Full record:** the table above. For anything a player sees or hears (sim, render, audio, UI or copy), any GOLDEN re-pin, and every `Game + Asset` milestone.
@@ -75,7 +75,7 @@ Every milestone with visible output passes an **art-direction review before it s
 > *"Remember that the architecture of the code is equally important."*
 
 Code structure is held to the same bar as the game and the docs:
-- **Every milestone's `architecture.md`** has a "Code architecture" section: modules, seams, data shapes, dependency direction, and the refactor-first steps.
+- **Every milestone's `architecture.md`** has a "Code architecture" section: modules, seams, data shapes, dependency direction, and the refactor-first steps. A light record without `architecture.md` puts it as the Code architecture paragraph at the end of its README's Plan.
 - **Engineers** report how their structure follows it, with line counts of the hub files before and after.
 - **Code review** checks it as a gate, alongside bugs:
   - **Extensibility:** kind- or species-specific logic lives in rules tables, not scattered branches.
@@ -90,9 +90,9 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
 
 1. **Unit and integration (Vitest).** Every new pure module and every sim rule has tests. Each bug fix comes with a regression test.
 2. **E2E (Playwright Test, in `e2e/`, run with `npm run e2e`).**
-   - **Spec side:** every PM spec has an **E2E plan** section, and tags each acceptance criterion that needs a real browser with **[E2E]**. Every milestone has at least one [E2E] criterion. A visual-only or physics-only milestone still has browser-observable outcomes to assert: the scene renders without console errors, the new assets are present in the scene, and the debug hook reports the new state.
+   - **Spec side:** every PM spec has an **E2E plan** section, and tags each acceptance criterion that needs a real browser with **[E2E]**. Every milestone has at least one [E2E] criterion. A light record has no PM spec: its E2E plan is part of its README's Plan, and a light milestone that changes nothing under `src/` has none (M9.6 decision 2). A visual-only or physics-only milestone still has browser-observable outcomes to assert: the scene renders without console errors, the new assets are present in the scene, and the debug hook reports the new state.
    - **Test side:** each [E2E] criterion has at least one asserting test, in `e2e/<milestone>-<topic>.spec.ts` (for example `m49-embers.spec.ts`). Specs from earlier milestones that the change breaks are updated in the same milestone.
-   - **QA report:** `qa-report.md` lists the E2E spec files and maps each [E2E] criterion to its test.
+   - **QA report:** `qa-report.md` (a light record: its README's Evidence section) lists the E2E spec files and maps each [E2E] criterion to its test.
    - **How the tests run:** each test uses a fixed `?seed=` and the `window.__ember` debug hook, so it's deterministic.
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
 3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
