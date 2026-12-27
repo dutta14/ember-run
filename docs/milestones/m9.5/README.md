@@ -1,6 +1,6 @@
 # M9.5 Genre kernel: summary
 
-**Status:** Built; QA, code review and the fix pass done ([qa-report.md](qa-report.md): 68 of 71 criteria covered, a differential replay of 1,320 runs and ~7.46M steps against `610cbe6` with 0 differences; 2,527 tests). CI E2E runs when the owner says to push. WP-0 to WP-6 on `game/m9.5` (not pushed). The provisional kickoff answers (decision 1) and the narrowed `Hazard` (decision 9) wait for the owner's confirmation; the forager's size miss (decision 36) is with the owner.
+**Status:** Built; QA, code review and the fix pass done ([qa-report.md](qa-report.md): 68 of 71 criteria covered, a differential replay of 1,320 runs and ~7.46M steps against `610cbe6` with 0 differences; 2,527 tests). Shipped: the owner approved the push (2026-12-26), confirming the provisional kickoff answers (decisions 1–7), the narrowed `Hazard` (decision 9) and the forager size (decision 37); E2E runs on CI in the merge PR. WP-0 to WP-6 on `game/m9.5` (not pushed). The provisional kickoff answers (decision 1) and the narrowed `Hazard` (decision 9) wait for the owner's confirmation; the forager's size miss (decision 36) is with the owner.
 
 ## Baselines (WP-0)
 
