@@ -56,6 +56,21 @@ const slats = (): Piece[] =>
   ]);
 const posts = (): Piece[] => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ at: [0.24 * sx, 0.25, 0.24 * sz] as V3, half: [0.025, 0.25, 0.025] as V3 })));
 
+const BARK: V3 = [0.36, 0.24, 0.15];
+const NEEDLES: V3 = [0.16, 0.36, 0.2];
+const trunk: Piece = { at: [0, 1.5, 0], half: [0.15, 1.5, 0.15], rgb: BARK, material: 'trunk' };
+/** Stacked crown boxes, widest at the bottom, from y = 1.5 to 6. */
+const crown = (n: number): Piece[] =>
+  Array.from({ length: n }, (_, k) => {
+    const h = 4.5 / n / 2;
+    const w = 1.4 * (1 - k / n) + 0.2;
+    return { at: [0, 1.5 + h * (2 * k + 1), 0] as V3, half: [w, h, w] as V3, rgb: NEEDLES, material: 'foliage' };
+  });
+
+const GREY: V3 = [0.46, 0.45, 0.42];
+/** Boulders of a rock outcrop along x, each `[x, half-height, half-width]`; the tallest sets the height (2 m). */
+const outcrop = (rocks: readonly V3[]): Piece[] => rocks.map(([x, hy, hw]) => ({ at: [x, hy, 0] as V3, half: [hw, hy, 1] as V3, rgb: GREY }));
+
 const licence = { origin: 'authored', spdx: 'MIT', author: 'Ember Run (scripts/assets/make-fixtures.ts)' };
 const tiersOf = (id: string): Record<Tier, string> => Object.fromEntries(TIERS.map((t) => [t, `${id}/${t}.glb`])) as Record<Tier, string>;
 
@@ -99,6 +114,44 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
       high: { pieces: [CRATE, ...slats()], texture: [128, 128], planks: true },
       medium: { pieces: [CRATE, ...posts()], texture: [64, 64], planks: true },
       low: { pieces: [CRATE], texture: [32, 32], planks: true },
+    },
+  },
+  'test-tree': {
+    type: 'trees',
+    entry: {
+      contract: 1,
+      id: 'test-tree',
+      type: 'trees',
+      sizeClass: 'tree',
+      heightM: 6,
+      motion: 'static',
+      critical: false,
+      source: { kind: 'authored', tiers: tiersOf('test-tree') },
+      licence,
+    },
+    tiers: {
+      high: { pieces: [trunk, ...crown(4)] },
+      medium: { pieces: [trunk, ...crown(3)] },
+      low: { pieces: [trunk, ...crown(2)] },
+    },
+  },
+  'test-rock': {
+    type: 'refuges',
+    entry: {
+      contract: 1,
+      id: 'test-rock',
+      type: 'refuges',
+      sizeClass: 'refuge',
+      heightM: 2,
+      motion: 'static',
+      critical: false,
+      source: { kind: 'authored', tiers: tiersOf('test-rock') },
+      licence,
+    },
+    tiers: {
+      high: { pieces: outcrop([[-1.6, 0.6, 0.7], [-0.5, 1, 0.8], [0.6, 0.8, 0.7], [1.6, 0.5, 0.6]]) },
+      medium: { pieces: outcrop([[-1.2, 0.7, 0.9], [0.3, 1, 1], [1.5, 0.5, 0.6]]) },
+      low: { pieces: outcrop([[-0.9, 0.8, 1.2], [0.9, 1, 1.2]]) },
     },
   },
 };

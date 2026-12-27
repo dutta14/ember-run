@@ -1,0 +1,145 @@
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { OWLET } from '../../../config/animals';
+import type { Rabbit } from '../../../sim/followers';
+import type { Species } from '../../../sim/species';
+import type { Frame } from '../frame';
+import { FOLLOWER_MOTION } from '../species/motion';
+import { CALL_OPEN_S, callPose, lookYaw, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from '../species/owlMotion';
+import type { LimbPose } from '../species/types';
+import type { FollowerDraw } from './followerDraw';
+import type { FoxActor } from './fox';
+import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
+
+const CALL_EVERY_S = 1.2;
+const ARC_S = 0.9;
+
+/**
+ * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's
+ * call pose and sound arcs. Shares the followers' `LimbPose` scratch, since each writes only the channels it owns.
+ */
+export class Riders {
+  /** The parent owl's fade this frame (its dithered opacity), the strongest swoop wins. */
+  parentFade = 0;
+  private readonly call: CallPose = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
+  private readonly seat = new Vector3();
+  private readonly m4 = new Matrix4();
+  private readonly q = new Quaternion();
+  private readonly e = new Euler();
+  private readonly v = new Vector3();
+  private readonly s = new Vector3();
+
+  constructor(
+    private readonly fox: FoxActor,
+    private readonly species: Readonly<Record<Species, FollowerDraw>>,
+    private readonly parents: Readonly<Record<Species, FollowerDraw | null>>,
+    private readonly parts: ActorParts,
+    private readonly limbPose: LimbPose,
+  ) {}
+
+  /**
+   * Spec O2/O5: carried animal `i` stands upright on the fox's shoulders, facing forward. Its legs soak up
+   * most of the fox's bob and pitch, and its head cancels 90% of what is left, so the eyes ride level while
+   * the fox gallops underneath; every few seconds it looks round toward the camera.
+   */
+  drawRider(f: Frame, r: Rabbit, i: number): void {
+    const seat = RIDE_SEATS[i];
+    const riders = this.species[r.kind];
+    if (!seat || !this.fox.root.visible) return;
+    const B = this.fox.body;
+    B.updateWorldMatrix(true, false);
+    // Fox-local "toward the camera" flips while the fox faces left.
+    const cam = Math.cos(this.fox.root.rotation.y);
+    const pitch = B.rotation.z;
+    const run = this.fox.run;
+    const bodyPitch = -pitch * RIDE_STEADY.body - RIDE_STEADY.lean * run;
+    this.seat.set(seat.x, seat.y - B.position.y * RIDE_STEADY.bob, seat.z * cam);
+    this.e.set(0, seat.yaw * cam, bodyPitch);
+    this.q.setFromEuler(this.e);
+    // Undo the fox's squash so the chick keeps its own shape.
+    this.s.set(seat.scale / B.scale.x, seat.scale / B.scale.y, seat.scale / B.scale.z);
+    this.m4.compose(this.seat, this.q, this.s).premultiply(B.matrixWorld);
+    const lp = this.limbPose;
+    lp.ear = 0;
+    lp.stride = 0;
+    lp.fold = 0;
+    lp.call = 0;
+    lp.flap = 0;
+    lp.headPitch = -(pitch + bodyPitch) * RIDE_STEADY.head;
+    // M4.5 N7: the face rests 40° toward the camera so the disc, eyes and tufts read (edge-on it was a beige ball).
+    lp.headYaw = (-0.7 + (f.flags.reducedMotion ? 0 : 0.5 * lookYaw(f.time, r.id, 0))) * cam;
+    riders.push(this.m4, lp);
+  }
+
+  /** A2: the parent owl glides in, picks the owlet and climbs away (neutral, never alarming). */
+  drawSwoop(f: Frame, r: Rabbit, m: FollowerMem, Sa: number): void {
+    const tt = f.world.time - r.stateT;
+    const sp = swoopPose(tt, OWLET.SWOOP_S, f.flags.reducedMotion);
+    if (tt > OWLET.SWOOP_S || (sp.parent <= 0.01 && sp.owlet <= 0.01)) return;
+    const ox = m.lastX;
+    const oy = m.lastY;
+    const oz = m.lastZ;
+    const px = ox + sp.px;
+    const py = oy + sp.py;
+    const pz = oz + sp.pz;
+    const lp = this.limbPose;
+    lp.ear = 0;
+    lp.stride = 0;
+    lp.fold = 0;
+    lp.call = 0;
+    lp.headPitch = 0;
+    lp.headYaw = 0;
+    const spec = FOLLOWER_MOTION[r.kind];
+    const parents = this.parents[r.kind];
+    const ps = (spec.parent ? FOLLOWER_MOTION[spec.parent].scale : 0) * (Sa / spec.scale);
+    if (parents && sp.parent > 0.01) {
+      // P3: banked toward the camera in flight so the wing tops and fingered primaries read; standing when reduced.
+      const reduced = f.flags.reducedMotion;
+      this.e.set(reduced ? 0 : 0.45, reduced ? -0.5 : sp.px < 0 ? 0 : -0.4, 0);
+      this.q.setFromEuler(this.e);
+      this.v.set(px, py, pz);
+      this.s.setScalar(ps);
+      this.m4.compose(this.v, this.q, this.s);
+      lp.flap = sp.flap;
+      parents.push(this.m4, lp);
+      this.parentFade = Math.max(this.parentFade, sp.parent);
+      lp.flap = 0;
+    }
+    const os = Sa * sp.owlet;
+    if (os > 0.01) {
+      const k = sp.pick;
+      this.v.set(ox + (px - ox) * k, oy + (py - 0.05 * ps - oy) * k, oz + (pz - oz) * k);
+      this.q.identity();
+      this.s.setScalar(os);
+      this.m4.compose(this.v, this.q, this.s);
+      this.species[r.kind].push(this.m4, lp);
+    }
+  }
+
+  /**
+   * A calling animal (spec O6): two half-arcs rise above it every 1.2 s (static in reduced motion) while it
+   * leans in, puffs, then lifts its head and opens its beak. The clock is sim time, so the beak opens on
+   * the same beat as the audio's call (feel.ts fires `animalCall` every OWLET.CALL_EVERY_S of sim time).
+   */
+  callPose(f: Frame, x: number, topY: number, z: number): CallPose {
+    const out = this.call;
+    out.stretch = 1;
+    out.lean = 0;
+    out.headPitch = 0;
+    out.call = 0;
+    if (x < f.c0 - 2 || x > f.c1 + 2) return out;
+    const { rings } = this.parts;
+    if (f.flags.reducedMotion) {
+      rings.pushC(x, topY + 0.3, z, 1.2, 1.2, ACTOR_C.sweep, 0.45, 0, 0.12, 1, 0);
+      return out;
+    }
+    const age = (f.world.time + CALL_OPEN_S) % CALL_EVERY_S;
+    for (let a = 0; a < 2; a++) {
+      const k = (age - CALL_OPEN_S - 0.15 * a) / ARC_S;
+      if (k < 0 || k >= 1) continue;
+      const e = 1 - (1 - k) * (1 - k) * (1 - k);
+      const rad = 0.25 + 0.85 * e;
+      rings.pushC(x, topY + 0.15 + 0.4 * e, z, rad * 2, rad, ACTOR_C.sweep, 0.7 * (1 - k), 0, 0.05 / rad, 1, 0);
+    }
+    return callPose(age, out);
+  }
+}

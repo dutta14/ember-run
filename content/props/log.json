@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "log",
+  "type": "props",
+  "sizeClass": "prop-small",
+  "heightM": 0.5,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "log", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/propGeometry.ts)" }
+}

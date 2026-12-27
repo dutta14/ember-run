@@ -1,12 +1,12 @@
-import { Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture } from 'three';
+import { type Bone, Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { SOCKETS, type SocketName } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
 import { withOutlineNormals } from '../geometry';
 import { createActorLook, DEFAULT_LOOK_SPEC } from '../look';
 import { MaterialAdapter } from './adaptMaterial';
-import type { ContentInstance, ContentModel, LookContext } from './types';
+import { parseTree } from './treeConform';
+import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
 
 /**
  * The authored path (architecture §5), its own lazy chunk with `GLTFLoader` and `SkeletonUtils`: the loader imports
@@ -28,7 +28,7 @@ function texturesOf(m: Material, out: Set<Texture>): void {
 }
 
 /** Parse one `.glb` into a model: conformed, every material adapted (K11), every mesh given its contour layer. */
-export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx: LookContext): Promise<ContentModel> {
+export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx: LookContext): Promise<ModelContent> {
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const small = entry.sizeClass === 'small-animal' || entry.sizeClass === 'prop-small';
   const look = createActorLook(ctx.fog, { ...DEFAULT_LOOK_SPEC, contour: small ? 'small' : 'large', length: entry.heightM ?? DEFAULT_LOOK_SPEC.length }, ctx.ember, 'content');
@@ -69,16 +69,13 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
   const textures = new Set<Texture>();
   for (const m of sources) texturesOf(m, textures);
   return {
+    form: 'model',
     kind: 'authored',
     stats: { triangles, bones: joints.size, bytes: bytes.byteLength },
     look,
-    instantiate(): ContentInstance {
+    instantiate(parent?: Object3D): ContentInstance {
       const root = clone(template);
-      const sockets = new Map<SocketName, Object3D>();
-      for (const name of SOCKETS) {
-        const s = root.getObjectByName(name);
-        if (s) sockets.set(name, s);
-      }
+      parent?.add(root);
       // SkeletonUtils.clone gives every cloned SkinnedMesh its own skeleton copy; rebind each mesh to the copy made for
       // the first mesh that shared its template skeleton, so a lit mesh and its contour pose (and upload) one bone
       // texture. `clone` keeps traversal order, so the i-th skinned mesh of each tree correspond.
@@ -97,7 +94,13 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
         for (const s of skeletons) s.dispose();
       };
       const skeleton = skeletons[0];
-      return skeleton ? { root, sockets, skeleton, dispose } : { root, sockets, dispose };
+      // Authored rigs carry the contract names (the validator checked them), so bones and sockets are found by name.
+      const bone = (name: string): Bone | undefined => {
+        const o = root.getObjectByName(name);
+        return (o as Bone | undefined)?.isBone ? (o as Bone) : undefined;
+      };
+      const socket = (name: string): Object3D | undefined => root.getObjectByName(name);
+      return skeleton ? { root, skeleton, bone, socket, dispose } : { root, bone, socket, dispose };
     },
     dispose() {
       for (const g of geos) g.dispose();
@@ -109,9 +112,10 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
   };
 }
 
-/** Fetch and parse an authored entry's file for one tier. */
-export async function loadAuthored(url: string, entry: ContentEntry, ctx: LookContext): Promise<ContentModel> {
+/** Fetch and parse an authored entry's file for one tier: a tree through the tree conform, anything else as a model. */
+export async function loadAuthored(url: string, entry: ContentEntry, ctx: LookContext): Promise<ModelContent | KitContent> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return parseAuthored(await res.arrayBuffer(), entry, ctx);
+  const bytes = await res.arrayBuffer();
+  return entry.type === 'trees' ? parseTree(bytes, url) : parseAuthored(bytes, entry, ctx);
 }

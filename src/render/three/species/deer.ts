@@ -3,7 +3,8 @@ import { ACTOR_ART } from '../../../config/art/actors';
 import { airKey } from './gait';
 import { FIXED } from '../../shared/palette';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
-import type { ActorBuilder, Limb, LimbPose } from './types';
+import { FORE_Y, HEAD, NECK_BASE, NECK_LEN, NECK_UP, SWING } from './deerFrame';
+import type { FollowerParts, Limb, LimbPose } from './types';
 
 /**
  * Design spec §1: a low-poly doe in fox-local units (the rabbit render scale is 1.5× the fox's, hence `scale`).
@@ -44,20 +45,10 @@ const coatPaint: Painter = (_x, _y, _z, _nx, ny) =>
 /** Forearm / gaskin and cannon lengths; leg pivots sit inside the chest and the haunch. */
 const UPPER = 0.24;
 const CANNON = 0.27;
-const FORE_Y = 0.56;
-/** Peak hip swing (rad) at stride 1. */
-const SWING = 0.42;
-/** M4.9: ground a hoof covers per leg cycle at stride 1 (it sweeps 2·FORE_Y·sin SWING back in each half-cycle stance). */
-const DEER_STRIDE = 4 * FORE_Y * Math.sin(SWING);
 const AIR = ACTOR_ART.MOTION.air.deer.legs;
 const HIND_Y = 0.535;
 /** Resting gaskin slope (backward) and the cannon's matching forward angle: the hock points back. */
 const HOCK = 25 * DEG;
-const NECK_BASE = [0.3, 0.76, 0] as const;
-const NECK_UP = 55 * DEG;
-const NECK_LEN = 0.32;
-/** Head top in neck-local space (ears pivot here). */
-const HEAD = [Math.cos(NECK_UP) * NECK_LEN + 0.03, Math.sin(NECK_UP) * NECK_LEN + 0.05] as const;
 
 /**
  * D5: torso colour by height through the body (y 0.5 belly … 0.9 withers), not by each part's normal, so the
@@ -221,18 +212,4 @@ const neck = (): Limb => {
   };
 };
 
-export const deer: ActorBuilder = {
-  body: deerBody,
-  limbs: () => [legs(), neck()],
-  scale: 1 / 1.5,
-  cadence: ACTOR_ART.MOTION.cadence.deer,
-  strideM: DEER_STRIDE,
-  air: ACTOR_ART.MOTION.air.deer,
-  hop: 0.025,
-  squash: false,
-  lanes: [-0.55, -0.75],
-  top: NECK_BASE[1] + HEAD[1] + 0.14,
-  foldDrop: 0.36,
-  // M4.5 A2 fix: own look row (large contour, flank coat) instead of the default.
-  look: { contour: 'large', coat: 0xc9a27a, length: 0.9, lift: ACTOR_ART.LOOK.liftBy.deer, senseW: 0.6 },
-};
+export const deer: FollowerParts = { body: deerBody, limbs: () => [legs(), neck()] };

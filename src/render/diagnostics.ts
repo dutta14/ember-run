@@ -13,6 +13,8 @@ export type RenderDiagnostics = ThreeDiagnostics | { kind: '2d' };
 export interface DiagnosticsOptions {
   /** Opt-in O(instances) arrays (`detail`): shrub and prop positions, ground vertices per surface. */
   detail?: boolean;
+  /** Opt-in content block (M9 decision 21): the loader's facts and `drawn`, what each content id draws this frame. */
+  content?: boolean;
 }
 
 export type ShadowMode = 'map' | 'blobs' | 'none';
@@ -131,6 +133,34 @@ export interface ContentFacts {
     /** `sampleBoneZ`: the bend of `fore_upper_r` (rad) on skinned quadrupeds, else null. */
     instances: { x: number; visible: boolean; sampleBoneZ: number | null }[];
   };
+  /** With `diagnostics({ content: true })`: every preloaded id and the handle its gameplay view draws (pm-spec §4). */
+  drawn?: Record<string, ContentDrawn>;
+}
+
+/** One gameplay view's content (pm-spec §4): the handle it draws and how many copies it drew on the last frame. */
+export interface ContentDrawn {
+  form: 'model' | 'batch' | 'kit';
+  kind: 'authored' | 'procedural';
+  tier: QualityTier;
+  /** Copies the renderer reached on the last frame (under the scene, visible, with a visible mesh). */
+  instances: number;
+  /**
+   * Play frames on which this view drew no copy after drawing one, while it wanted copies (pushed, placed or shown;
+   * M9 decision 52). A tier swap moves the view to the new handle in one step, so a correct swap adds none.
+   */
+  missingFrames: number;
+  /** Followers drawn from a skinned `model` handle only (M9 decision 30): each copy drawn this frame. */
+  copies?: SkinnedCopy[];
+}
+
+/** One skinned follower copy (pm-spec criterion 35): where it drew, where its batch twin would, and its sampled leg. */
+export interface SkinnedCopy {
+  /** World x of the copy's drawn `body` bone, read from the scene graph. */
+  x: number;
+  /** World x of the same rest point under `FollowerMotion`'s matrix for the animal (the batch path's body matrix). */
+  twinX: number;
+  /** Rotation (rad) of `fore_upper_r` away from its rest pose; null when the rig has no such bone. */
+  sampleBone: number | null;
 }
 
 /** The perimeter-contrast probe of every drawn actor on one frame (`render/three/look/probe.ts`, plain data). */

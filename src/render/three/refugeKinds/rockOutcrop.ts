@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { GROUND_ART } from '../../../config/art/ground';
 import type { RefugeDefOf, RockBoulder } from '../../../sim/terrain';
 import { h01 } from '../frame';
+import { Z_HALF, Z_MID } from './rockFit';
 
 /**
  * The rock clearing's outcrop (design-spec §4): one chunky low-poly granite block per sim boulder.
@@ -28,9 +29,6 @@ const GLOW_SIDE = 0.22;
 
 /** Ring segments around a block; the top has a centre fan, a mid ring and an outer ring. */
 const SEG = 9;
-/** Where the blocks sit in depth: from behind the animals' perch rows to in front of the fox. */
-const Z_MID = -0.4;
-const Z_HALF = 2.3;
 /** The lip band drops this far below the top; the sides run below the lowest ground. */
 const LIP_DROP = 0.14;
 const BURY = 0.35;

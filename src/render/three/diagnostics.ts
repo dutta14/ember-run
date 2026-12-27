@@ -1,11 +1,11 @@
 import type { BufferGeometry, Camera, InstancedMesh, Material, Mesh, Object3D } from 'three';
 import type { Species } from '../../sim/model';
 import { SPECIES_ORDER } from '../../sim/species';
-import type { ActorFamily, ActorLayers, ActorProbeResult, ContentFacts, DiagnosticsOptions, ForestMeshStat, LayerStat, ShadowMode, ThreeDiagnostics, TreeSpecies } from '../diagnostics';
+import type { ActorFamily, ActorLayers, ActorProbeResult, DiagnosticsOptions, ForestMeshStat, LayerStat, ShadowMode, ThreeDiagnostics, TreeSpecies } from '../diagnostics';
 import type { QualityTier, RenderMode } from '../types';
 import type { ActorLook } from './look/types';
 import type { probeActors } from './look/probe';
-import type { Species as KitSpecies } from './treeKit';
+import type { Species as KitSpecies } from './treeSpecies';
 
 /**
  * M5 typed test diagnostics, 3D producer (architecture §3): a pure mapper from the renderer's parts to the plain
@@ -14,6 +14,8 @@ import type { Species as KitSpecies } from './treeKit';
  * E2E spec. It reads and never writes, and runs on demand only. Debug-only: `ThreeRenderer.create` loads this module
  * only with `?debug=1` (RendererOptions.debug), so players never download it.
  */
+
+import { contentFacts, type ContentStage, type SceneryDrawn } from './content/debugPlace';
 
 export { DebugPlace } from './content/debugPlace';
 
@@ -65,15 +67,17 @@ export interface ThreeDiagSource {
     foxLook: { lit: Material; contour: Material | null } & Pick<ActorLook, 'backlit' | 'smokeK'>;
     looks: Readonly<Record<Species, { lit: Material; contour: Material | null }>>;
     halo: { fox: Material; animal: Material } | null;
-    species: Readonly<Record<Species, { meshes: readonly InstancedMesh[] }>>;
+    species: Readonly<Record<Species, { meshes: readonly Mesh[]; count: number }>>;
     rabbitKinds: readonly Species[];
   };
   fire: { particles: number; activeLights: number; front: { leadX: number | null } };
   backdrop: { fgMinInnerNdc(c: Camera): number; fgFloating(c: Camera): number };
   foxBox(): [number, number, number];
   rabbitBoxes(): number[];
-  /** `?asset=` only (pm-spec §4); undefined otherwise, so the snapshot keeps its shape. */
-  content(): ContentFacts | undefined;
+  /** The content loader, debug placement and drawn counts behind the `content` block (`contentFacts`). */
+  stage: ContentStage;
+  /** Scenery's content (trees, props, rock, understorey, trunks) behind `content.drawn`. */
+  tiers: SceneryDrawn;
 }
 
 // Compile-time checks: the tree species union mirrors treeKit, and the probe's result is the hook's plain type.
@@ -131,9 +135,9 @@ function actorFacts(a: ThreeDiagSource['actors']): ThreeDiagnostics['actors'] {
     const meshes = a.species[sp].meshes;
     const look = a.looks[sp];
     layers[sp] = { lit: uses(meshes, look.lit), contour: uses(meshes, look.contour), legacyHalo: uses(meshes, a.halo?.animal) };
-    // The first mesh of a species is its body (one instance per drawn animal).
+    // The first mesh of a species is its body; the draw counts its animals.
     const body = meshes[0];
-    drawn[sp] = body && body.visible && inScene(body) ? body.count : 0;
+    drawn[sp] = body && body.visible && inScene(body) ? a.species[sp].count : 0;
   }
   return { layers, drawn, drawnKinds: [...a.rabbitKinds], foxLook: { smoke: a.foxLook.smokeK, backlit: a.foxLook.backlit } };
 }
@@ -210,7 +214,7 @@ export function readThreeDiagnostics(src: ThreeDiagSource, opts: DiagnosticsOpti
     labels: { firebreakAgeS: src.fbT0 < 0 ? null : src.clock - src.fbT0 },
   };
   if (opts.detail) d.detail = detailFacts(src);
-  const content = src.content();
+  const content = contentFacts(src.stage, opts.content === true, src.tiers);
   if (content) d.content = content;
   return d;
 }

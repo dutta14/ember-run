@@ -84,8 +84,8 @@ vi.mock('../../biomes/presentation', async (orig) => {
   m.mixPresentation(PINE_PRESENTATION, TEST_PRESENTATION, 0.5, mid);
   return { ...m, BIOME_PRESENTATION: { ...m.BIOME_PRESENTATION, test: TEST_PRESENTATION, mid } };
 });
-vi.mock('./treeKit', async (orig) => {
-  const m = await orig<typeof import('./treeKit')>();
+vi.mock('./treeSpecies', async (orig) => {
+  const m = await orig<typeof import('./treeSpecies')>();
   return {
     ...m,
     pickSpecies: (id: number, shares: readonly number[]) => {

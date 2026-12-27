@@ -1,9 +1,7 @@
 import type { Euler } from 'three';
 import type { Shape } from './kit';
-import type { LookSpec } from '../look/types';
-import type { AirPose, Cadence } from './gait';
 
-/** Per-frame facts the shared follower motion (actors.ts) hands to a species' limbs. */
+/** Per-frame facts the shared follower motion (actors/followers.ts) hands to a species' limbs. */
 export interface LimbPose {
   /** Ear offset (rad) from the shared motion: alert, flinch, blink. */
   ear: number;
@@ -55,33 +53,17 @@ export interface Limb {
 }
 
 /**
- * How one species looks and moves on screen. Everything the shared follower motion needs to
- * differ by species lives here, so actors.ts never switches on `kind` (architecture §Code).
+ * One follower's geometry (the `batch` form's parts): a body and its moving limbs. How it moves on screen is its
+ * `FollowerMotionSpec` (motion.ts), so the draw path never decides the motion.
  */
-export interface ActorBuilder {
+export interface FollowerParts {
   body(): Shape;
   /** Moving parts (legs, ears, neck), each one instanced set; empty for a rigid body. */
   limbs(): readonly Limb[];
-  /** The decorative adult that swoops in to fetch this species (A2); absent when none does. */
-  parent?: ActorBuilder;
-  /** Size relative to the rabbit's render scale. */
-  scale: number;
-  /** Hop height (× scale) at full gait: rabbits bound, deer glide. */
-  hop: number;
-  /** M4.9 follower leg-cycle cadence vs ground speed (ACTOR_ART.MOTION.cadence; hoppers bounce twice per cycle); the fox's rig is driven by gait.ts instead. */
-  cadence?: Cadence;
-  /** M4.9 airborne pose keys (ACTOR_ART.MOTION.air): replaces the gait while the animal is off the ground. */
-  air: AirPose;
-  /** Ground a hoof covers per leg cycle at full swing (animal units), for jointed walkers; absent for hoppers. */
-  strideM?: number;
-  /** Squash-and-stretch on the hop (rabbits only; heavy bodies stay rigid). */
-  squash: boolean;
-  /** z lanes while following (deer walk behind the gameplay plane, design spec §1). */
-  lanes: readonly number[];
-  /** Top of the head above the feet (animal units; debug contrast probe). */
-  top: number;
-  /** Body lowered by this much (animal units) when lying down in a refuge. */
-  foldDrop: number;
-  /** M4.5 A1: contour class, mid-coat and body length for the shared actor look (look/types.ts). */
-  look?: LookSpec;
+}
+
+/** Built follower geometry: what a `batch` handle holds and `SpeciesInstances` draws. */
+export interface FollowerGeometry {
+  readonly body: Shape;
+  readonly limbs: readonly Limb[];
 }

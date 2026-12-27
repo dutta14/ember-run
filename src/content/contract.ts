@@ -1,5 +1,5 @@
 /**
- * Asset contract v1 (docs/design/asset-contract.md): the facts an asset is checked against. No three, render or sim
+ * Asset contract v1.1 (docs/design/asset-contract.md): the facts an asset is checked against. No three, render or sim
  * import, so the runtime manifest and the Node validator (`scripts/assets/validate.ts`) share one copy.
  */
 
@@ -9,9 +9,11 @@ export const TIERS = ['high', 'medium', 'low'] as const;
 /** Same strings as render's `QualityTier`, restated so this module stays a leaf. */
 export type Tier = (typeof TIERS)[number];
 
-/** Procedural generators the runtime registers (`render/three/content/generators.ts` is typed against this list). */
-export const GENERATORS = ['fox'] as const;
+/** Procedural generators the runtime registers (`render/three/content/generators/index.ts` is typed against this list). */
+export const GENERATORS = ['fox', 'rabbit', 'deer', 'owlet', 'parent-owl', 'pine', 'fir', 'aspen', 'boulder', 'log', 'stump', 'refuge-rock', 'shrub', 'tuft', 'trunk'] as const;
 export type GeneratorName = (typeof GENERATORS)[number];
+/** Contract v1.1: every audio entry's generator. `sfx-<SoundId>` plays the sound bank's recipe for `<SoundId>` (`audio/sounds.ts`). */
+export const SOUND_GENERATOR = 'sfx';
 
 export const SOCKETS = ['socket_mouth', 'socket_back', 'socket_head'] as const;
 export type SocketName = (typeof SOCKETS)[number];
@@ -54,6 +56,9 @@ export const BIRD_BONES: BoneTable = [
 
 /** `parts` motion (decision 2): `body`, then `limb_<group>_<i>` with an optional `limb_<group>_<i>_lower` child; node origins are the pivots. */
 export const PART_NAME = /^(body|limb_[a-z]+_\d+(_lower)?)$/;
+
+/** Contract v1.1: an authored tree's material names; the tree conform reads its trunk and crown from them. */
+export const TREE_MATERIALS = ['trunk', 'foliage'] as const;
 
 /** Rest rotations must be identity within this, per quaternion component; v1 does not retarget. */
 export const REST_EPS = 1e-4;

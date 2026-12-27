@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "refuge-rock",
+  "type": "refuges",
+  "sizeClass": "refuge",
+  "heightM": 1.5,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "refuge-rock", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/refugeKinds/rockOutcrop.ts)" }
+}

@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { Color, Quaternion, Vector4, type Bone, type Object3D } from 'three';
+import { Color, Quaternion, Vector4 } from 'three';
 import { buildModel } from '../../../../scripts/assets/models';
 import type { ContentEntry } from '../../../content/schema';
 import { createFogUniforms } from '../materials';
-import { FOX_BONE, FOX_TAIL_N } from '../species/fox';
-import { createPose, FoxGaitDriver, QuadrupedBinding } from './bindQuadruped';
+import { FOX_BONE, FOX_TAIL_N } from '../species/foxSkeleton';
+import { createPose, QuadrupedBinding } from './bindQuadruped';
 import { GENERATORS } from './generators';
 import { parseAuthored } from './gltf';
+import type { ContentInstance } from './types';
 
 const entry: ContentEntry = {
   contract: 1,
@@ -22,22 +23,26 @@ const entry: ContentEntry = {
 };
 const ctx = { fog: createFogUniforms(), ember: { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } } };
 
-async function authored(tails = 0): Promise<Object3D> {
+async function authored(tails = 0): Promise<ContentInstance> {
   const b = await buildModel({ skeleton: 'quadruped', boxes: 2, tails });
-  return (await parseAuthored(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, entry, ctx)).instantiate().root;
+  return (await parseAuthored(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, entry, ctx)).instantiate();
 }
-const fox = (): Object3D => GENERATORS.fox(ctx).instantiate().root;
-const bone = (root: Object3D, name: string): Bone => root.getObjectByName(name) as Bone;
+function fox(): ContentInstance {
+  const h = GENERATORS.fox(ctx, 'high', {});
+  if (h.form !== 'model') throw new Error('the fox is a model');
+  return h.instantiate();
+}
 
-/** One trotting gait sample, half a cycle in. */
+/** A pose with a distinct bend on every bone (what `FoxActor.sample` reads off the gameplay fox) and a small lift. */
 function sample(): ReturnType<typeof createPose> {
   const pose = createPose();
-  new FoxGaitDriver(0.25).sample(pose, 4, 1, 1 / 60, 1);
+  pose.bend.forEach((_, i) => (pose.bend[i] = 0.05 * (i + 1) * (i % 2 ? -1 : 1)));
+  pose.lift = 0.02;
   return pose;
 }
 
-describe('bindQuadruped.ts: today’s fox gait on contract bone names', () => {
-  it('a gait sample bends the fox rig and the authored rig by the same angle, bone by bone', async () => {
+describe('bindQuadruped.ts: the gameplay fox pose on contract bone names', () => {
+  it('a pose bends the fox rig and the authored rig by the same angle, bone by bone', async () => {
     const pose = sample();
     const a = new QuadrupedBinding(fox());
     const b = new QuadrupedBinding(await authored());
@@ -52,20 +57,20 @@ describe('bindQuadruped.ts: today’s fox gait on contract bone names', () => {
     expect(pose.bend[FOX_BONE.leg]).not.toBe(0);
   });
 
-  it('writes the procedural fox’s bends about its local Z, like actors.ts', () => {
-    const root = fox();
+  it('writes the procedural fox’s bends about its local Z, like the gameplay fox, found by contract-name lookup', () => {
+    const inst = fox();
     const pose = sample();
-    new QuadrupedBinding(root).apply(pose);
-    expect(bone(root, 'fore_upper_r').rotation.z).toBeCloseTo(pose.bend[FOX_BONE.leg] ?? NaN, 6);
-    expect(bone(root, 'hind_lower_l').rotation.z).toBeCloseTo(pose.bend[FOX_BONE.shin + 3] ?? NaN, 6);
+    new QuadrupedBinding(inst).apply(pose);
+    expect(inst.bone('fore_upper_r')?.rotation.z).toBeCloseTo(pose.bend[FOX_BONE.leg] ?? NaN, 6);
+    expect(inst.bone('hind_lower_l')?.rotation.z).toBeCloseTo(pose.bend[FOX_BONE.shin + 3] ?? NaN, 6);
   });
 
   it('drives tail_k for k < min(rig tails, 10) and leaves extra rig tail bones at rest', async () => {
-    const root = await authored(FOX_TAIL_N + 2);
-    const binding = new QuadrupedBinding(root);
+    const inst = await authored(FOX_TAIL_N + 2);
+    const binding = new QuadrupedBinding(inst);
     binding.apply(sample());
     expect(binding.bendOf(FOX_BONE.tail + FOX_TAIL_N - 1)).not.toBe(0);
-    for (const k of [FOX_TAIL_N, FOX_TAIL_N + 1]) expect(bone(root, `tail_${k}`).quaternion.equals(new Quaternion())).toBe(true);
+    for (const k of [FOX_TAIL_N, FOX_TAIL_N + 1]) expect(inst.bone(`tail_${k}`)?.quaternion.equals(new Quaternion())).toBe(true);
   });
 
   it('skips the tail bones a short rig lacks', async () => {
@@ -74,10 +79,4 @@ describe('bindQuadruped.ts: today’s fox gait on contract bone names', () => {
     expect(binding.bendOf(FOX_BONE.tail + 2)).toBeNull();
   });
 
-  it('two drivers half a cycle apart give different poses', () => {
-    const [p, q] = [createPose(), createPose()];
-    new FoxGaitDriver(0).sample(p, 4, 1, 1 / 60, 1);
-    new FoxGaitDriver(0.5).sample(q, 4, 1, 1 / 60, 1);
-    expect(p.bend[FOX_BONE.leg]).not.toBeCloseTo(q.bend[FOX_BONE.leg] ?? NaN, 3);
-  });
 });

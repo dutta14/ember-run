@@ -69,11 +69,19 @@ test.describe('M6 lifecycle: no resource build-up after the hub split', () => {
     await open(page, { query: 'renderer=2d' });
     await startRun(page, RUN_ON);
     await fastForward(page, 5, { pause: true });
-    const read = (): Promise<{ contexts: number; nodes: number; voices: number }> =>
+    const audio = (): Promise<{ contexts: number; nodes: number; voices: number }> =>
       page.evaluate(() => {
         const a = window.__ember!.audio()!;
         return { contexts: a.contexts, nodes: a.nodes, voices: a.voices };
       });
+    // `advance` fires its sim seconds of one-shots in one wall-clock burst, so how many are still sounding depends on
+    // the machine. Paused, none start and finished ones are reaped each frame: sample once they have drained, so the
+    // count is the chain and the music alone. A leaked voice never reaps and fails the poll.
+    const read = async (): Promise<{ contexts: number; nodes: number; voices: number }> => {
+      const burst = (await audio()).voices;
+      await expect.poll(async () => (await audio()).voices, { message: 'one-shot voices drain while paused', timeout: 15_000 }).toBe(0);
+      return { ...(await audio()), voices: burst };
+    };
     const rows = [await read()];
     for (let i = 0; i < 5; i++) {
       await restartAndRun(page, 5);

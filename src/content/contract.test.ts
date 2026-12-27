@@ -1,10 +1,10 @@
 import { Group, MeshBasicMaterial } from 'three';
-import { buildFoxRig } from '../render/three/species/fox';
+import { buildFoxRig, foxGeometry } from '../render/three/species/fox';
 import doc from '../../docs/design/asset-contract.md?raw';
-import { BIRD_BONES, BUDGETS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS } from './contract';
+import { BIRD_BONES, BUDGETS, GENERATORS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TREE_MATERIALS } from './contract';
 
 describe('contract v1 quadruped skeleton', () => {
-  const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), []);
+  const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), [], foxGeometry(false));
   const named = QUADRUPED_BONES.map(([name]) => name);
 
   it('is the fox rig parent table, bone for bone, up to tail_0', () => {
@@ -25,11 +25,13 @@ describe('contract v1 quadruped skeleton', () => {
 
 describe('docs/design/asset-contract.md', () => {
   it('says which contract version it is', () => {
-    expect(doc).toContain('**Contract v1.**');
+    expect(doc).toContain('**Contract v1.1.**');
   });
 
-  it('names every bone, socket, size class and allowed licence in contract.ts', () => {
-    const names = [...QUADRUPED_BONES, ...BIRD_BONES].map(([name]) => name).concat(SOCKETS, SIZE_CLASSES, LICENCES);
+  it('names every bone, socket, size class, tree material, generator and allowed licence in contract.ts', () => {
+    const names = [...QUADRUPED_BONES, ...BIRD_BONES]
+      .map(([name]) => name)
+      .concat(SOCKETS, SIZE_CLASSES, LICENCES, TREE_MATERIALS, GENERATORS, SOUND_GENERATOR);
     expect(names.filter((n) => !doc.includes(`\`${n}\``))).toEqual([]);
   });
 

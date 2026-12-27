@@ -3,7 +3,6 @@ import { FIXED } from '../../shared/palette';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { rockPerch } from '../../shared/perch';
-import { rockOutcropGeometry } from './rockOutcrop';
 import type { RefugeView } from './types';
 
 const C_COOL = new Color(FIXED.coolRing);
@@ -12,12 +11,11 @@ const C_DUST = new Color(0x9a968c);
 const c = new Color();
 
 /**
- * Rocks: the granite outcrop (no ground ring: audit W2), heat shimmer over
+ * Rocks: the granite outcrop (the `refuge-rock` content, `RefugeGround`; no ground ring: audit W2), heat shimmer over
  * it that warms with exposure, and a grey dust ring on landing.
  */
 export const rockView: RefugeView<'rock'> = {
   ring: false,
-  ground: rockOutcropGeometry,
   // Crouched on the boulder tops (the sim surface), kept off the 1 m ramps between blocks.
   perch(d, k, total, _size, t, foxX) {
     const p = rockPerch(d, k, total, foxX);

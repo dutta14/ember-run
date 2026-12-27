@@ -1,14 +1,12 @@
-import { Bone, BufferAttribute, Color, ConeGeometry, Euler, IcosahedronGeometry, Matrix4, OctahedronGeometry, Quaternion, Skeleton, SkinnedMesh, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
-import { legRestX, type GaitLeg } from './gait';
+import { Bone, BufferAttribute, Color, ConeGeometry, IcosahedronGeometry, Matrix4, OctahedronGeometry, Skeleton, SkinnedMesh, type BufferGeometry, type Material, type Object3D } from 'three';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned, withOutlineNormals } from '../geometry';
 import { DEG, eye, lin, loft, part, smooth, type LoftPainter, type Ring } from './kit';
-import type { ActorBuilder } from './types';
+import { FOX_BONE, FOX_LEG, FOX_TAIL_N } from './foxSkeleton';
 
 /**
  * M4.5 A6: the red fox (actor-fidelity-spec §5.1), in fox-local units (feet at y 0, facing +x, torso centre y 0.42).
- * Form and colour live here; the per-frame motion is in actors.ts (`updateFox`), driving the bones below.
+ * Form and colour live here; the per-frame motion is in actors/fox.ts (`FoxActor`), driving the bones below.
  * The fox is one skinned mesh per look layer (lit, contour, halo) over one skeleton (spec §3.5: "merged into
  * skinned groups with a small bone palette"), so the extra parts (ears, two-segment legs, a 10-bone tail) cost
  * no draw calls.
@@ -40,26 +38,9 @@ function coat(ny: number, nz: number): Color {
 }
 const cream = (c: Color, w: number): Color => c.lerp(C.cream, Math.min(1, Math.max(0, w)));
 
-// ───────────── skeleton (bind pose: every rotation zero) ─────────────
+// ───────────── skeleton (bind pose: every rotation zero; the tables are in foxSkeleton.ts) ─────────────
 
-export const FOX_BONE = {
-  body: 0,
-  hind: 1,
-  head: 2,
-  earN: 3,
-  earF: 4,
-  /** Upper legs: fore near (+z), fore far, hind near, hind far. */
-  leg: 5,
-  /** Lower legs, same order. */
-  shin: 9,
-  tail: 13,
-} as const;
-export const FOX_TAIL_N = 10;
 const FOX_TAIL_SEG = 0.042;
-/** Upper / lower leg lengths: fore (shoulder → carpus → paw) and hind (hip → hock → paw). */
-const FOX_LEG = { foreUp: 0.17, foreLo: 0.15, hindUp: 0.21, hindLo: 0.17 } as const;
-/** Hind rest angles: the femur back, the hock forward again (a backward hock, spec §3.1). */
-export const FOX_HOCK = { up: -0.32, lo: 0.52 } as const;
 
 const BODY: readonly [number, number] = [-0.04, 0.42];
 const HEAD_AT = [0.36, 0.13, 0] as const;
@@ -302,15 +283,14 @@ export interface FoxRig {
   /** Bones in FOX_BONE order; `bones[0]` (the body) is the root to add under the fox's group. */
   bones: Bone[];
   meshes: SkinnedMesh[];
-  geos: BufferGeometry[];
 }
 
 /**
- * Build the skeleton and one skinned mesh per layer: `lit` on the body geometry, every `hulls` material on the hull.
- * `shape` shares one `foxGeometry` between rigs (M8 content instances); the rig's `geos` then lists only what it built.
+ * Build the skeleton and one skinned mesh per layer under `parent`: `lit` on the body geometry, every `hulls` material
+ * on the hull. The geometry is shared (the fox handle owns it); bones stay unnamed (content lookups name them).
  */
-export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Material[], shape?: ReturnType<typeof foxGeometry>): FoxRig {
-  const { geo, hull } = shape ?? foxGeometry(hulls.length > 0);
+export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Material[], shape: ReturnType<typeof foxGeometry>): FoxRig {
+  const { geo, hull } = shape;
   const bones = BONES.map(([, p]) => {
     const b = new Bone();
     b.position.set(p[0], p[1], p[2]);
@@ -336,69 +316,5 @@ export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Mat
   };
   mk(geo, lit);
   if (hull) for (const m of hulls) mk(hull, m);
-  return { bones, meshes, geos: shape ? [] : hull ? [geo, hull] : [geo] };
+  return { bones, meshes };
 }
-
-// ───────────── motion helpers (pure; actors.ts drives the bones with them) ─────────────
-
-/** Rotary gallop footfalls (spec §5.1): LH 0, RH 0.10, LF 0.45, RF 0.55, in FOX_BONE.leg order (LF, RF, LH, RH). */
-const FOX_FOOTFALL = [0.45, 0.55, 0, 0.1] as const;
-
-const ROT = new Euler();
-const QT = new Quaternion();
-const V = new Vector3();
-/** Hip-to-paw reach of each leg in bind pose (fore vs hind, rest angles included). */
-export const FOX_REACH = {
-  fore: FOX_LEG.foreUp + FOX_LEG.foreLo + 0.02,
-  hind: (() => {
-    QT.setFromEuler(ROT.set(0, 0, FOX_HOCK.up));
-    V.set(0, -FOX_LEG.hindUp, 0).applyQuaternion(QT);
-    const y1 = V.y;
-    QT.setFromEuler(ROT.set(0, 0, FOX_HOCK.up + FOX_HOCK.lo));
-    V.set(0, -FOX_LEG.hindLo - 0.02, 0).applyQuaternion(QT);
-    return -(y1 + V.y);
-  })(),
-} as const;
-
-/**
- * M4.9 two-bone leg chains for the IK gait (species/gait.ts legIK): upper and lower bone (paw sole included, local
- * units) and the paw's rest offset ahead of the hip.
- */
-export const FOX_LIMB = {
-  fore: { l1: FOX_LEG.foreUp, l2: FOX_LEG.foreLo + 0.02, x0: 0 },
-  hind: { l1: FOX_LEG.hindUp, l2: FOX_LEG.hindLo + 0.02, x0: legRestX(FOX_LEG.hindUp, FOX_LEG.hindLo + 0.02, FOX_HOCK.up, FOX_HOCK.lo) },
-} as const;
-
-/** M4.9: the fox's four IK legs (LF, RF, LH, RH) for gait.ts `foxLegTarget`/`gaitCrouch`. */
-export const FOX_LEGS: readonly GaitLeg[] = [0, 1, 2, 3].map((i) => {
-  const fore = i < 2;
-  const air = ACTOR_ART.MOTION.air.fox.legs;
-  return {
-    fore,
-    ...(fore ? FOX_LIMB.fore : FOX_LIMB.hind),
-    reach: fore ? FOX_REACH.fore : FOX_REACH.hind,
-    restUp: fore ? 0 : FOX_HOCK.up,
-    restLo: fore ? 0 : FOX_HOCK.lo,
-    footfall: FOX_FOOTFALL[i] ?? 0,
-    airUp: fore ? air.foreUp : air.hindUp,
-    airLo: fore ? air.foreLo : air.hindLo,
-  };
-});
-
-/** The fox's ActorBuilder (table metadata and the bind-pose mesh for budgets); the rig itself is skinned. */
-export const fox: ActorBuilder = {
-  body: () => {
-    const { geo, hull } = foxGeometry(true);
-    return { geo, hull: hull ?? geo };
-  },
-  limbs: () => [],
-  scale: 1,
-  // Unused for the fox (actors.ts drives its gallop with foxGaitHz); the same ACTOR_ART.MOTION.fox curve for the table.
-  air: ACTOR_ART.MOTION.air.fox,
-  hop: 0,
-  squash: true,
-  lanes: [0],
-  top: 0.77,
-  foldDrop: 0,
-  look: { contour: 'large', coat: FIXED.fox, length: 0.8, lift: ACTOR_ART.LOOK.liftBy.fox, senseW: 0.9 },
-};

@@ -1,0 +1,8 @@
+{
+  "contract": 1,
+  "id": "sfx-stone-scrape",
+  "type": "audio",
+  "critical": false,
+  "source": { "kind": "procedural", "generator": "sfx", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/audio/soundBank.ts)" }
+}

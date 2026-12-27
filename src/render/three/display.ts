@@ -2,7 +2,7 @@ import { type DirectionalLight, Vector3, type WebGLRenderer } from 'three';
 import { SKY_ART } from '../../config/art/sky';
 import { HIGH_RETINA_DPR, QUALITY } from '../../config/engine';
 import type { RendererOptions } from '../types';
-import { TierManager } from '../shared/tierManager';
+import { coarsePointer, TierManager } from '../shared/tierManager';
 import type { QualitySetting, QualityTier, RendererCallbacks } from '../types';
 import type { Forest } from './forest';
 import type { Frame, TierCaps } from './frame';
@@ -57,7 +57,7 @@ export class Display {
     opts: RendererOptions,
     private readonly parts: DisplayParts,
   ) {
-    this.coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    this.coarse = coarsePointer();
     this.quality = opts.quality;
     this.tiers = new TierManager(opts.quality, this.coarse, opts.autoFallback);
     this.tier = this.tiers.tier;

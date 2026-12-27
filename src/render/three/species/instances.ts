@@ -1,5 +1,6 @@
 import { Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
-import type { ActorBuilder, Limb, LimbPose } from './types';
+import { onScreen } from '../content/onScreen';
+import type { FollowerGeometry, Limb, LimbPose } from './types';
 
 interface ActorMaterials {
   lit: Material;
@@ -63,10 +64,12 @@ interface LimbRig {
   lower: PartSet | null;
 }
 
-/** One species' instanced meshes: body (+ outline + halo) and its limbs, each limb optionally jointed. */
+/**
+ * One species' instanced meshes: body (+ outline + halo) and its limbs, each limb optionally jointed. The geometry
+ * belongs to the `batch` handle it was built from; this owns only the meshes.
+ */
 export class SpeciesInstances {
   readonly meshes: InstancedMesh[] = [];
-  private readonly geos: BufferGeometry[] = [];
   private readonly body: PartSet;
   private readonly rigs: LimbRig[] = [];
   private readonly limbDefs: readonly Limb[];
@@ -79,7 +82,7 @@ export class SpeciesInstances {
   private readonly one = new Vector3(1, 1, 1);
 
   constructor(
-    readonly builder: ActorBuilder,
+    parts: FollowerGeometry,
     mats: ActorMaterials,
     readonly cap: number,
   ) {
@@ -89,24 +92,28 @@ export class SpeciesInstances {
       this.meshes.push(m);
       return m;
     };
-    const own = (...g: (BufferGeometry | null)[]): void => {
-      for (const x of g) if (x) this.geos.push(x);
-    };
-    const sh = builder.body();
-    own(sh.geo, sh.hull);
+    const sh = parts.body;
     this.body = new PartSet(sh.geo, sh.hull, mats, 1, cap, add);
-    this.limbDefs = builder.limbs();
+    this.limbDefs = parts.limbs;
     for (const limb of this.limbDefs) {
-      own(limb.geo, limb.hull);
       const per = limb.anchors.length;
       const upper = new PartSet(limb.geo, limb.hull, mats, per, cap, add);
       let lower: PartSet | null = null;
       if (limb.lower) {
-        own(limb.lower.geo, limb.lower.hull);
         lower = new PartSet(limb.lower.geo, limb.lower.hull, mats, per * limb.lower.anchors.length, cap, add);
       }
       this.rigs.push({ upper, lower });
     }
+  }
+
+  /** Animals pushed since `begin`. */
+  get count(): number {
+    return this.n;
+  }
+
+  /** Animals drawn: all of them when the body batch is on screen. */
+  get shown(): number {
+    return onScreen(this.body.lit) ? this.n : 0;
   }
 
   begin(): void {
@@ -163,7 +170,6 @@ export class SpeciesInstances {
   }
 
   dispose(): void {
-    for (const g of this.geos) g.dispose();
     for (const m of this.meshes) m.dispose();
   }
 }

@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "id": "aspen",
+  "type": "trees",
+  "sizeClass": "tree",
+  "heightM": 14,
+  "motion": "static",
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "aspen", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/treeKit.ts)" }
+}

@@ -1,4 +1,4 @@
-import type { ContentFacts } from '../render/diagnostics';
+import type { ContentDrawn, ContentFacts, SkinnedCopy } from '../render/diagnostics';
 import type { Renderer as PixiRenderer } from '../render/pixi/Renderer';
 import type { EmberDebugHook } from './debugHook';
 
@@ -29,11 +29,11 @@ export function violations(files: Record<string, string>): string[] {
 }
 
 /** Keys of `T` typed `unknown` or `any` (an untyped escape hatch); `never` when there are none. */
-type NoUnknown<T> = { [K in keyof T]: unknown extends T[K] ? K : never }[keyof T];
+type NoUnknown<T> = { [K in keyof T]-?: unknown extends T[K] ? K : never }[keyof T];
 type Assert<T extends true> = T;
 export type HookFullyTyped = Assert<[NoUnknown<EmberDebugHook>] extends [never] ? true : false>;
-// M8: the `content` block (and its `placed` record) is plain typed data too.
-export type ContentFullyTyped = Assert<[NoUnknown<ContentFacts> | NoUnknown<NonNullable<ContentFacts['placed']>>] extends [never] ? true : false>;
+// M8: the `content` block (its `placed` record, and M9 `drawn` rows) is plain typed data too.
+export type ContentFullyTyped = Assert<[NoUnknown<ContentFacts> | NoUnknown<NonNullable<ContentFacts['placed']>> | NoUnknown<ContentDrawn> | NoUnknown<SkinnedCopy>] extends [never] ? true : false>;
 export type HookHasNoRenderer = Assert<'renderer' extends keyof EmberDebugHook ? false : true>;
 // The 2D renderer has no camera to snap, no GPU fence and no 3D projection (they're optional on GameRenderer).
 export type PixiHasNo3dDebug = Assert<Extract<'snapCamera' | 'syncGpu' | 'projectToScreen', keyof PixiRenderer> extends never ? true : false>;

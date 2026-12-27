@@ -3,6 +3,7 @@ import { SKY_ART } from '../../config/art/sky';
 import type { QualityTier } from '../types';
 import type { Backdrop } from './backdrop';
 import { l3 } from './colorMath';
+import type { ContentTiers } from './content/tiers';
 import type { Forest } from './forest';
 import type { Frame } from './frame';
 import type { PropsView } from './props';
@@ -21,6 +22,8 @@ interface SceneryParts {
   terrain: TerrainView;
   trees: TreesView;
   props: PropsView;
+  /** The scenery's content claims (trees, props, understorey, the foreground trunk) and their tier swaps. */
+  tiers: ContentTiers;
 }
 
 /** Biome scenery: sky and its anchor, far ridges, the forest (gameplay row and backdrop rows), ground, water and props. */
@@ -33,6 +36,7 @@ export class Scenery {
   readonly terrain: TerrainView;
   readonly trees: TreesView;
   readonly props: PropsView;
+  readonly tiers: ContentTiers;
   private readonly crestP = new Vector3();
   private lastSeed = -1;
 
@@ -45,6 +49,7 @@ export class Scenery {
     this.terrain = p.terrain;
     this.trees = p.trees;
     this.props = p.props;
+    this.tiers = p.tiers;
   }
 
   /** New run: props and tree state, the inset sky, and the ridges when the seed changes. */
@@ -68,6 +73,7 @@ export class Scenery {
     this.trees.update(f);
     this.forest.end();
     this.ridges.update(f, ridgeLight);
+    this.tiers.request(tier);
     this.anchorSky(f, camera, f.camX, w, h, f.n, false, tier);
   }
 

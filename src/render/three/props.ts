@@ -1,10 +1,7 @@
 import {
-  BufferAttribute,
   type BufferGeometry,
   Color,
-  CylinderGeometry,
   DynamicDrawUsage,
-  IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
@@ -16,7 +13,6 @@ import {
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GROUND_ART } from '../../config/art/ground';
 import { LAYER } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
@@ -24,6 +20,8 @@ import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { LUMA_GLSL, luminance } from './colorMath';
 import { h01, halfWidthAt, type Frame } from './frame';
 import { emissiveLambert, type FogUniforms } from './materials';
+import { packProps, PROP_IDS, type PropHandle, type PropId } from './propPack';
+import { boulderVariant, KIND_ATTR, PROP_BOULDER, PROP_LOG, PROP_STUMP, type PropKind } from './propKinds';
 import { floorY, meander } from './terrain';
 
 /**
@@ -33,10 +31,6 @@ import { floorY, meander } from './terrain';
  */
 const P = GROUND_ART.PROPS;
 const PROP_CHUNK_M = P.chunkM;
-export const PROP_BOULDER = 0;
-export const PROP_LOG = 1;
-const PROP_STUMP = 2;
-export type PropKind = typeof PROP_BOULDER | typeof PROP_LOG | typeof PROP_STUMP;
 
 export interface PropSpec {
   kind: PropKind;
@@ -134,129 +128,6 @@ export function propAllowed(p: PropSpec, t: PropTerrain): boolean {
   return true;
 }
 
-const KIND_ATTR = 'aKind';
-
-/** M4.5 W7: render-only boulder shape variants (the spec kind stays PROP_BOULDER; `iKind` picks the mesh). */
-const PROP_BOULDER_B = 3;
-const PROP_BOULDER_C = 4;
-/** Boulder variant mesh kind for a spec hash (deterministic). */
-function boulderVariant(h: number): number {
-  const k = Math.floor(h * 997) % 3;
-  return k === 0 ? PROP_BOULDER : k === 1 ? PROP_BOULDER_B : PROP_BOULDER_C;
-}
-
-/** Per-vertex colour for one prop shape (calm palette; the instance colour carries the fire mood). */
-function colorize(g: BufferGeometry, kind: number): BufferGeometry {
-  const ng = g.index ? g.toNonIndexed() : g;
-  if (ng !== g) g.dispose();
-  const pos = ng.getAttribute('position');
-  const n = pos.count;
-  const col = new Float32Array(n * 3);
-  const kinds = new Float32Array(n).fill(kind);
-  const c = new Color();
-  const tmp = new Color();
-  const e1 = new Vector3();
-  const e2 = new Vector3();
-  const a = new Vector3();
-  const nrm = new Vector3();
-  let y0 = Infinity;
-  let y1 = -Infinity;
-  for (let i = 0; i < n; i++) {
-    y0 = Math.min(y0, pos.getY(i));
-    y1 = Math.max(y1, pos.getY(i));
-  }
-  const rock = kind === PROP_BOULDER || kind === PROP_BOULDER_B || kind === PROP_BOULDER_C;
-  for (let i = 0; i < n; i += 3) {
-    let cy = 0;
-    let cx = 0;
-    let cz = 0;
-    for (let k = 0; k < 3; k++) {
-      cx += pos.getX(i + k) / 3;
-      cy += pos.getY(i + k) / 3;
-      cz += pos.getZ(i + k) / 3;
-    }
-    a.fromBufferAttribute(pos, i);
-    e1.fromBufferAttribute(pos, i + 1).sub(a);
-    e2.fromBufferAttribute(pos, i + 2).sub(a);
-    nrm.crossVectors(e1, e2).normalize();
-    const u = (cy - y0) / Math.max(1e-6, y1 - y0);
-    const fv = 0.9 + 0.2 * h01(i, kind * 13 + 5);
-    for (let k = 0; k < 3; k++) {
-      const vy = pos.getY(i + k);
-      const vu = (vy - y0) / Math.max(1e-6, y1 - y0);
-      if (rock) {
-        // W7: lichen-grey sides, light weathered tops, moss on up-facing faces, AO toward the sunk base.
-        c.setHex(P.colors.side).lerp(tmp.setHex(P.colors.base), Math.max(0, 0.4 - u) / 0.4);
-        if (nrm.y > 0.5) c.lerp(tmp.setHex(P.colors.top), Math.min(1, (nrm.y - 0.5) * 2.5));
-        if (nrm.y > 0.6 && h01(Math.round(cx * 97) + kind * 7, Math.round(cz * 89)) > 0.35) c.lerp(tmp.setHex(P.colors.moss), 0.45 + 0.3 * (nrm.y - 0.6));
-        c.multiplyScalar(0.62 + 0.38 * Math.min(1, vu / 0.35));
-      } else if (kind === PROP_LOG) {
-        // Geometry is along x: |x| ≈ 0.5 caps show growth rings (light heartwood → bark rim), underside in AO.
-        const r = Math.hypot(pos.getY(i + k), pos.getZ(i + k));
-        if (Math.abs(cx) > 0.42 && Math.abs(nrm.x) > 0.6) c.setHex(P.colors.ring).lerp(tmp.setHex(P.colors.bark), Math.min(1, r * r * 1.1));
-        else c.setHex(P.colors.bark).lerp(tmp.setHex(P.colors.moss), nrm.y > 0.55 ? 0.4 : 0);
-        c.multiplyScalar(0.7 + 0.3 * Math.min(1, (vy + 1) / 1.2));
-      } else {
-        const r = Math.hypot(pos.getX(i + k), pos.getZ(i + k));
-        if (nrm.y > 0.7) c.setHex(P.colors.stumpTop).lerp(tmp.setHex(P.colors.bark), Math.min(1, r * r * 1.2));
-        else c.setHex(P.colors.bark);
-        c.multiplyScalar(0.62 + 0.38 * Math.min(1, vu / 0.4));
-      }
-      col[(i + k) * 3] = c.r * fv;
-      col[(i + k) * 3 + 1] = c.g * fv;
-      col[(i + k) * 3 + 2] = c.b * fv;
-    }
-  }
-  ng.setAttribute('color', new BufferAttribute(col, 3));
-  ng.setAttribute(KIND_ATTR, new BufferAttribute(kinds, 1));
-  ng.deleteAttribute('uv');
-  return ng;
-}
-
-/** A unit boulder (diameter ≈ 1, flat base at y 0): ico(1) with low-frequency lumps and a cut base. */
-function boulderShape(seed: number, squash: number): BufferGeometry {
-  const b = new IcosahedronGeometry(0.5, 1);
-  const bp = b.getAttribute('position');
-  for (let i = 0; i < bp.count; i++) {
-    // Jitter keyed on the vertex position, so shared corners stay welded.
-    const x = bp.getX(i);
-    const y = bp.getY(i);
-    const z = bp.getZ(i);
-    const lump = 0.85 + 0.2 * Math.sin(x * 5.1 + seed) * Math.cos(z * 4.3 - seed * 0.7);
-    const k = lump * (0.9 + 0.18 * h01(Math.round(x * 1000) * 7 + Math.round(z * 1000) + seed * 31, Math.round(y * 1000) + 3));
-    // Flattened base, faceted top.
-    bp.setXYZ(i, x * k, Math.max(-0.12, y * k) * squash + 0.12 * squash, z * k * (0.85 + 0.1 * seed));
-  }
-  const ymax = 0.62 * squash;
-  b.scale(1, 0.6 / ymax, 1);
-  return b;
-}
-
-/** The merged prop geometry: unit boulders (3 variants), log (length 1 along x, radius 1), stump (height 1, radius 1). */
-function buildPropGeometry(): BufferGeometry {
-  const log = new CylinderGeometry(1, 1, 1, 8, 2);
-  log.rotateZ(Math.PI / 2);
-  // W7: a broken, jagged end on +x (the cap centre and rim splinter out).
-  const lp = log.getAttribute('position');
-  for (let i = 0; i < lp.count; i++) {
-    if (lp.getX(i) > 0.49) lp.setX(i, 0.5 + 0.12 * h01(Math.round(lp.getY(i) * 100) + 7, Math.round(lp.getZ(i) * 100) + 11));
-  }
-  const st = new CylinderGeometry(0.82, 1, 1, 8, 1);
-  st.translate(0, 0.5, 0);
-  const parts = [
-    colorize(boulderShape(1, 1), PROP_BOULDER),
-    colorize(log, PROP_LOG),
-    colorize(st, PROP_STUMP),
-    colorize(boulderShape(2.3, 0.8), PROP_BOULDER_B),
-    colorize(boulderShape(4.1, 1.15), PROP_BOULDER_C),
-  ];
-  const g = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  if (!g) throw new Error('props: merge failed');
-  g.computeVertexNormals();
-  return g;
-}
-
 /** Collapse the vertices of the other prop kinds (instanced `iKind` vs per-vertex `aKind`). */
 function patchKind(shader: WebGLProgramParametersWithUniforms): void {
   shader.vertexShader =
@@ -313,14 +184,15 @@ export class PropsView {
   private readonly up = new Vector3(0, 1, 0);
   private readonly c = new Color();
 
-  constructor(fog: FogUniforms) {
-    const g = buildPropGeometry();
+  constructor(
+    fog: FogUniforms,
+    private handles: Readonly<Record<PropId, PropHandle>>,
+  ) {
     this.kindArr = new Float32Array(CAP);
     this.kindAttr = new InstancedBufferAttribute(this.kindArr, 1).setUsage(DynamicDrawUsage);
-    g.setAttribute('iKind', this.kindAttr);
     this.em = new Float32Array(CAP * 4);
     this.emAttr = new InstancedBufferAttribute(this.em, 4).setUsage(DynamicDrawUsage);
-    g.setAttribute('aEm', this.emAttr);
+    const g = this.pack();
     // 'crack' emissive: burning/cooling logs show the M2 glowing cracks; rocks never do.
     const mat = emissiveLambert(fog, { vertexColors: true }, 'crack');
     const base = mat.onBeforeCompile.bind(mat);
@@ -343,6 +215,33 @@ export class PropsView {
     depth.onBeforeCompile = patchKind;
     depth.customProgramCacheKey = () => 'er-props-depth';
     this.mesh.customDepthMaterial = depth;
+  }
+
+  /** The packed pieces with the per-instance kind and emissive attributes. */
+  private pack(): BufferGeometry {
+    const g = packProps(this.handles);
+    g.setAttribute('iKind', this.kindAttr);
+    g.setAttribute('aEm', this.emAttr);
+    return g;
+  }
+
+  /** An authored prop's tier swap: the pack is rebuilt with `id` drawing `h`, then the old geometry freed. */
+  redraw(id: PropId, h: PropHandle): void {
+    this.handles = { ...this.handles, [id]: h };
+    const old = this.mesh.geometry;
+    this.mesh.geometry = this.pack();
+    old.dispose();
+  }
+
+  /** Copies of `id` drawn this frame; a boulder counts each variant (debug `content.drawn`). */
+  drawnOf(id: PropId): number {
+    const kind = PROP_IDS.indexOf(id);
+    let n = 0;
+    for (let i = 0; i < this.mesh.count; i++) {
+      const k = this.kindArr[i];
+      if (k === kind || (kind === PROP_BOULDER && k !== PROP_LOG && k !== PROP_STUMP)) n++;
+    }
+    return n;
   }
 
   /** Cached chunk candidates; far chunks are evicted so memory stays flat over long runs. */

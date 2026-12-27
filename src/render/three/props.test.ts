@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GROUND_ART } from '../../config/art/ground';
 import { Color, ShaderLib } from 'three';
-import { PROP_BOULDER, PROP_LOG, capPropLuma, chunkProps, inRunBand, patchPropLight, propAllowed, type PropSpec, type PropTerrain } from './props';
+import { capPropLuma, chunkProps, inRunBand, patchPropLight, propAllowed, type PropSpec, type PropTerrain } from './props';
+import { PROP_BOULDER, PROP_LOG } from './propKinds';
 import { luminance } from './colorMath';
 import { BLOOM_THRESHOLD } from './flame';
 import { meander } from './terrain';

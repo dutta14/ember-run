@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "id": "deer",
+  "type": "species",
+  "sizeClass": "large-animal",
+  "heightM": 1.21,
+  "motion": "skinned",
+  "skeleton": "quadruped",
+  "proceduralMotion": true,
+  "critical": true,
+  "source": { "kind": "procedural", "generator": "deer", "params": {} },
+  "licence": { "origin": "authored", "spdx": "MIT", "author": "Ember Run (src/render/three/species/deer.ts)" }
+}

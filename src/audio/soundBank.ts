@@ -58,7 +58,7 @@ export interface SoundParams {
 
 type Bus = 'sfx' | 'ui';
 
-interface SoundDef {
+export interface SoundDef {
   prio: number;
   max: number;
   bus: Bus;

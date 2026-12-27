@@ -7,6 +7,9 @@ const ORDER: readonly QualityTier[] = ['high', 'medium', 'low'];
 /** Frames this long or longer are hitches: they reset the window instead of counting. */
 export const HITCH_MS = 250;
 
+/** A touch device (its pointer is coarse): starts on Medium and caps its DPR at the phone limit. */
+export const coarsePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 /** Auto starts on High with a fine pointer (desktop), Medium with a coarse one (touch). */
 export function startTier(setting: QualitySetting, coarsePointer: boolean): QualityTier {
   if (setting !== 'auto') return setting;

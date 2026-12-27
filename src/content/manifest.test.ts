@@ -1,5 +1,9 @@
-import { loadManifest, parseManifest } from './manifest';
+import { SOUNDS, type SoundId } from '../audio/soundBank';
+import { soundEntryId } from '../audio/sounds';
+import { loadAudioManifest } from './audioManifest';
+import { parseManifest } from './manifest';
 import { validateEntry } from './schema';
+import { loadVisualManifest } from './visualManifest';
 
 const crate = (id = 'test-crate'): Record<string, unknown> => ({
   contract: 1,
@@ -19,11 +23,30 @@ const GLBS = {
 };
 
 describe('manifest', () => {
-  it('ships exactly one production entry: the procedural, critical fox', () => {
-    const m = loadManifest(false);
+  it('ships the procedural, critical visual entries: skinned species (quadruped fox, rabbit, deer; bird owls), static trees, props, rock and scenery (M9 WP-2, WP-3)', () => {
+    const m = loadVisualManifest(false);
     expect(m.errors).toEqual([]);
-    expect(m.entries.map((e) => e.id)).toEqual(['fox']);
-    expect(m.entries[0]).toMatchObject({ critical: true, motion: 'skinned', skeleton: 'quadruped', source: { kind: 'procedural', generator: 'fox' }, licence: { origin: 'authored' } });
+    const ids = m.entries.map((e) => e.id).sort();
+    expect(ids).toEqual(['aspen', 'boulder', 'deer', 'fir', 'fox', 'log', 'owlet', 'parent-owl', 'pine', 'rabbit', 'refuge-rock', 'shrub', 'stump', 'trunk', 'tuft']);
+    for (const e of m.entries) {
+      expect(e, e.id).toMatchObject({ critical: true, source: { kind: 'procedural', generator: e.id }, licence: { origin: 'authored' } });
+      if (e.type !== 'species') expect(e.motion, e.id).toBe('static');
+      else expect(e, e.id).toMatchObject({ motion: 'skinned', skeleton: e.id === 'owlet' || e.id === 'parent-owl' ? 'bird' : 'quadruped' });
+    }
+  });
+
+  it('ships one procedural, non-critical sfx-<SoundId> audio entry per sound bank recipe, and nothing else on the audio path (M9 WP-4)', () => {
+    const m = loadAudioManifest();
+    expect(m.errors).toEqual([]);
+    expect(m.entries.map((e) => e.id).sort()).toEqual((Object.keys(SOUNDS) as SoundId[]).map(soundEntryId).sort());
+    for (const e of m.entries) {
+      expect(validateEntry(e, `content/audio/${e.id}.json`), e.id).toEqual([]);
+      expect(e, e.id).toMatchObject({ critical: false, source: { kind: 'procedural', generator: 'sfx', params: {} }, licence: { origin: 'authored' } });
+    }
+  });
+
+  it('keeps audio off the visual path, fixtures included', () => {
+    expect(loadVisualManifest(true).entries.filter((e) => e.type === 'audio')).toEqual([]);
   });
 
   it('resolves an authored fixture entry to its emitted file URLs under assets/fixtures/', () => {
@@ -33,7 +56,7 @@ describe('manifest', () => {
   });
 
   it('drops an invalid entry with its problem lines instead of throwing', () => {
-    const m = parseManifest({ '/content/props/bad.json': { ...crate('bad'), speed: 9 }, '/content/species/fox.json': loadManifest(false).entries[0] }, {}, validateEntry);
+    const m = parseManifest({ '/content/props/bad.json': { ...crate('bad'), speed: 9 }, '/content/species/fox.json': loadVisualManifest(false).entries.find((e) => e.id === 'fox') }, {}, validateEntry);
     expect(m.entries.map((e) => e.id)).toEqual(['fox']);
     expect(m.errors).toEqual(['content/props/bad.json: unknown key "speed" (manifests are closed; gameplay values belong in rules tables)']);
   });

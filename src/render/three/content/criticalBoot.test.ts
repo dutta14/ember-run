@@ -45,10 +45,11 @@ vi.mock('./generators', async (importOriginal) => {
   const real = await importOriginal<typeof import('./generators')>();
   return {
     GENERATORS: {
-      fox: (ctx: Parameters<typeof real.GENERATORS.fox>[0]) => {
+      ...real.GENERATORS,
+      fox: (...args: Parameters<typeof real.GENERATORS.fox>) => {
         ctl.builds++;
         if (ctl.foxFails) throw new Error('generator exploded');
-        return real.GENERATORS.fox(ctx);
+        return real.GENERATORS.fox(...args);
       },
     },
   };
@@ -67,15 +68,15 @@ const opts: RendererOptions = {
 };
 
 describe('critical content at 3D boot (M8 criteria 13, 14)', () => {
-  it('waits for the critical fox preload before the 3D renderer resolves', async () => {
+  it('waits for every critical preload (actors, trees, props, the rock refuge, scenery) before the 3D renderer resolves', async () => {
     ctl.foxFails = false;
     const { ContentLoader } = await import('./loader');
     const real = ContentLoader.prototype.preload;
     let open: () => void = () => undefined;
     const gate = new Promise<void>((r) => (open = r));
-    const spy = vi.spyOn(ContentLoader.prototype, 'preload').mockImplementation(async function (this: InstanceType<typeof ContentLoader>, tier) {
+    const spy = vi.spyOn(ContentLoader.prototype, 'preload').mockImplementation(async function (this: InstanceType<typeof ContentLoader>, ...args) {
       await gate;
-      return real.call(this, tier);
+      return real.apply(this, args);
     });
     const { ThreeRenderer } = await import('../ThreeRenderer');
     let done = false;
@@ -85,7 +86,7 @@ describe('critical content at 3D boot (M8 criteria 13, 14)', () => {
     expect(done).toBe(false);
     open();
     const r = await p;
-    expect(r.stage.content.preloaded).toEqual(['fox']);
+    expect(r.stage.content.preloaded).toEqual(['deer', 'fox', 'owlet', 'parent-owl', 'rabbit', 'aspen', 'fir', 'pine', 'boulder', 'log', 'stump', 'refuge-rock', 'shrub', 'trunk', 'tuft']);
     expect(r.stage.content.errors).toEqual([]);
     r.destroy();
     spy.mockRestore();

@@ -128,6 +128,18 @@ const TRACED: Record<string, readonly string[]> = {
   ContrastSensor: ['tick', 'collect', 'reset', 'dispose'],
 };
 
+// M9 WP-2 split actors.ts into actors/ (architecture §3.5): these logical labels now live on the new classes. Each is
+// traced on its new home under the same label, so the call trace (and every digest) reads as before the split.
+const MOVED: Readonly<Record<string, readonly [cls: string, method: string]>> = {
+  'ActorsView.bone': ['FoxActor', 'bone'],
+  'ActorsView.updateFox': ['FoxActor', 'update'],
+  'ActorsView.memFor': ['FollowerMotion', 'memFor'],
+  'ActorsView.updateRabbits': ['FollowerMotion', 'update'],
+  'ActorsView.drawRider': ['Riders', 'drawRider'],
+  'ActorsView.drawSwoop': ['Riders', 'drawSwoop'],
+  'ActorsView.callPose': ['Riders', 'callPose'],
+};
+
 // arm64 and x64 can disagree in the last bit of a float64 result, and an expression that cancels to 0 on one can leave
 // ~1e-17 on the other (seen in instance matrices). Every hashed float is therefore taken at float32 precision (what the
 // GPU receives), with |x| < 1e-9 flushed to 0. Integers are hashed unchanged.
@@ -195,7 +207,10 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
       FireView: (await import('./fire')).FireView,
       SmokeView: (await import('./smoke')).SmokeView,
       PropsView: (await import('./props')).PropsView,
-      ActorsView: (await import('./actors')).ActorsView,
+      ActorsView: (await import('./actors/view')).ActorsView,
+      FoxActor: (await import('./actors/fox')).FoxActor,
+      FollowerMotion: (await import('./actors/followers')).FollowerMotion,
+      Riders: (await import('./actors/riders')).Riders,
       RefugeLayer: (await import('./refuge')).RefugeLayer,
       JuiceView: (await import('./juice')).JuiceView,
       Overlay: (await import('./overlay')).Overlay,
@@ -204,17 +219,18 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
       ContrastSensor: (await import('./look')).ContrastSensor,
     } as unknown as Record<string, { prototype: Record<string, unknown> }>;
     for (const [cls, methods] of Object.entries(TRACED)) {
-      const proto = parts[cls]?.prototype;
-      if (!proto) throw new Error(`missing part ${cls}`);
       for (const m of methods) {
-        const orig = proto[m] as (...a: unknown[]) => unknown;
-        if (typeof orig !== 'function') throw new Error(`missing ${cls}.${m}`);
-        proto[m] = function (this: unknown, ...a: unknown[]) {
+        const [owner, name] = MOVED[`${cls}.${m}`] ?? [cls, m];
+        const proto = parts[owner]?.prototype;
+        if (!proto) throw new Error(`missing part ${owner}`);
+        const orig = proto[name] as (...a: unknown[]) => unknown;
+        if (typeof orig !== 'function') throw new Error(`missing ${owner}.${name}`);
+        proto[name] = function (this: unknown, ...a: unknown[]) {
           rec.push(`${cls}.${m}`);
           return orig.apply(this, a);
         };
         restores.push(() => {
-          proto[m] = orig;
+          proto[name] = orig;
         });
       }
     }

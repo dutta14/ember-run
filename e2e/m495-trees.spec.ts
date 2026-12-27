@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SKY_ART } from '../src/config/art/sky';
-import { buildTree, SPECIES, type Lod } from '../src/render/three/treeKit';
+import { buildTree, type Lod } from '../src/render/three/treeKit';
+import { SPECIES } from '../src/render/three/treeSpecies';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun } from './helpers';
 
 /**

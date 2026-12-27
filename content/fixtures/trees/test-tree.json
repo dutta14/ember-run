@@ -1,0 +1,22 @@
+{
+  "contract": 1,
+  "id": "test-tree",
+  "type": "trees",
+  "sizeClass": "tree",
+  "heightM": 6,
+  "motion": "static",
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "test-tree/high.glb",
+      "medium": "test-tree/medium.glb",
+      "low": "test-tree/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (scripts/assets/make-fixtures.ts)"
+  }
+}

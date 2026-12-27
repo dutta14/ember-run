@@ -43,4 +43,16 @@ describe('changed-ids (CI asset-preview filter)', () => {
     const json = { ...JSON_FILES, 'content/trees/oak.json': '{ nope' };
     expect(changedIds(json, ASSETS, ['content/trees/oak.json', 'assets/.gitkeep']).problems).toEqual(['content/trees/oak.json: maps to no valid content entry (run npm run assets:check)']);
   });
+
+  it('lists only authored entries: a changed procedural entry or audio entry previews nothing and is no problem', () => {
+    const procedural = (id: string, type: string, extra: Record<string, unknown>): string =>
+      JSON.stringify({ contract: 1, id, type, critical: false, ...extra, licence: { origin: 'authored', spdx: 'MIT', author: 'Ember Run' } });
+    const json = {
+      ...JSON_FILES,
+      'content/props/log.json': procedural('log', 'props', { sizeClass: 'prop-small', heightM: 1, motion: 'static', source: { kind: 'procedural', generator: 'log', params: {} } }),
+      'content/audio/sfx-banked.json': procedural('sfx-banked', 'audio', { source: { kind: 'procedural', generator: 'sfx', params: {} } }),
+    };
+    expect(changedIds(json, ASSETS, ['content/props/log.json', 'content/audio/sfx-banked.json'])).toEqual({ ids: [], problems: [] });
+    expect(changedIds(json, ASSETS, ['content/props/log.json', 'content/trees/oak.json']).ids).toEqual(['oak']);
+  });
 });

@@ -170,6 +170,16 @@ describe('assets:check: bird and parts', () => {
   });
 });
 
+describe('assets:check: trees (contract v1.1)', () => {
+  const tree = entry({ type: 'trees', sizeClass: 'tree', heightM: 2, motion: 'static', skeleton: undefined, sockets: undefined });
+  const piece = (material: string, y: number): { at: [number, number, number]; half: [number, number, number]; material: string } => ({ at: [0, y, 0], half: [0.3, 0.5, 0.3], material });
+
+  it('passes trunk and foliage materials and names any other', async () => {
+    expect(await check(build({ pieces: [piece('trunk', 0.5), piece('foliage', 1.5)] }), tree)).toEqual([]);
+    expect(await check(build({ pieces: [piece('bark', 0.5), piece('foliage', 1.5)] }), tree)).toEqual(line('tree material "bark" is not "trunk" or "foliage"'));
+  });
+});
+
 describe('assets:check: manifests and files', () => {
   const J = 'content/fixtures/species/test-quadruped.json';
   const glbs = async (): Promise<Record<string, Uint8Array>> => {
@@ -208,6 +218,13 @@ describe('assets:check: manifests and files', () => {
   it('rejects authored audio', async () => {
     const audio = { contract: 1, id: 'wind', type: 'audio', critical: false, source: e.source, licence: e.licence };
     expect(await repo(audio, {}, 'content/audio/wind.json')).toContain('content/audio/wind.json: authored audio needs a milestone decision (contract v1 accepts procedural audio only)');
+  });
+
+  it('rejects an authored bird and authored scenery (contract v1.1 exceptions)', async () => {
+    const owl = { ...e, id: 'owlet', skeleton: 'bird', sockets: undefined };
+    expect(await repo(owl, {}, 'content/species/owlet.json')).toContain('content/species/owlet.json: authored "owlet" needs the bird binding (M16 A2); contract v1.1 accepts procedural birds only');
+    const shrub = { ...e, id: 'shrub', type: 'scenery', sizeClass: 'prop-small', motion: 'static', skeleton: undefined, sockets: undefined };
+    expect(await repo(shrub, {}, 'content/scenery/shrub.json')).toContain('content/scenery/shrub.json: authored "shrub" has no consumer until M16.1; contract v1.1 accepts procedural scenery only');
   });
 
   it('rejects a missing tier file', async () => {

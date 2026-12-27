@@ -1,24 +1,28 @@
-import type { Mesh, Object3D, WebGLRenderer } from 'three';
+import type { Object3D, WebGLRenderer } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
-import type { ContentFacts } from '../../diagnostics';
+import type { ContentDrawn, ContentFacts } from '../../diagnostics';
 import type { DebugAsset } from '../../types';
 import type { Display } from '../display';
 import type { Frame } from '../frame';
 import { applyMood } from '../look';
 import type { LookMood } from '../look/types';
-import { FOX_BONE } from '../species/fox';
-import { createPose, FoxGaitDriver, QuadrupedBinding } from './bindQuadruped';
+import { FOX_BONE } from '../species/foxSkeleton';
+import { foxGaitHz } from '../species/gait';
+import { createPose, foxGaitPose, QuadrupedBinding } from './bindQuadruped';
 import type { ContentLoader } from './loader';
+import { inScene, onScreen } from './onScreen';
+import { kitPreview, type KitPreview } from './placeKit';
 import { ContentSlot } from './slot';
-import type { ContentHandle, ContentInstance } from './types';
+import type { ContentTiers } from './tiers';
+import type { ContentHandle, ContentInstance, LookContext } from './types';
 
 /** Placement (pm-spec 22, 22a): the first instance this far ahead of the fox, then one every `STEP` m. */
 const AHEAD = 3;
 const STEP = 1.5;
 /** With `?count=`, every other instance stands this far behind the fox's lane. */
 const LANE_BACK = 0.9;
-/** The placed gait never drops below a trot, so a preview animates while the fox stands still. */
+/** The placed gait never drops below a trot, so a preview animates while the fox stands still (M8 pm-spec 33d). */
 const PREVIEW_V = 2.5;
 /** Sample the drawn colour every this many frames, from a centre box at most `RGB_CAP` device px square. */
 const RGB_EVERY = 10;
@@ -29,45 +33,56 @@ const DEG = Math.PI / 180;
 interface Placed {
   readonly inst: ContentInstance;
   readonly rig: QuadrupedBinding | null;
-  readonly gait: FoxGaitDriver;
 }
 
-function inScene(o: Object3D): boolean {
-  let p: Object3D | null = o;
-  while (p.parent) p = p.parent;
-  return (p as Object3D & { isScene?: boolean }).isScene === true;
+/** What the debug hook's content block reads (the actor stage). */
+export interface ContentStage {
+  readonly content: Pick<ContentLoader, 'preloaded' | 'gltfLoaded' | 'errors' | 'drawnHandles'>;
+  readonly place: Pick<DebugPlace, 'facts'> | null;
+  readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'missingFrames' | 'copies'> & { tier?: Tier | undefined } };
 }
 
-/** `o` and every ancestor are visible, up to a scene: what the renderer's visible traversal reaches. */
-function reached(o: Object3D): boolean {
-  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
-  return inScene(o);
-}
-
-/** A visible mesh at or under `o` (visibility inherited), so a reached root actually puts triangles on screen. */
-function hasVisibleMesh(o: Object3D): boolean {
-  if (!o.visible) return false;
-  if ((o as Mesh).isMesh) return true;
-  for (const c of o.children) if (hasVisibleMesh(c)) return true;
-  return false;
-}
-
-const drawn = (p: Placed): boolean => reached(p.inst.root) && hasVisibleMesh(p.inst.root);
+/** What scenery's consumers drew of an id (`ContentTiers.drawnOf`); undefined for an id scenery doesn't draw. */
+export type SceneryDrawn = Pick<ContentTiers, 'drawnOf'>;
 
 /**
- * `?debug=1&asset=<id>` (architecture K6): draws an entry's instances on the ground ahead of the fox, lit by the real
- * scene, and reports what it drew for the debug hook. Skinned quadrupeds run today's fox gait through
- * `QuadrupedBinding`, each instance at its own phase. Reads the world, never writes it. Debug-only: it ships in the
- * diagnostics chunk.
+ * The debug hook's `content` block (pm-spec §4): with `?asset=` or on request; `drawn` (what each gameplay view draws)
+ * only on request (`diagnostics({ content: true })`, M9 decision 21), so the default snapshot keeps its shape.
+ */
+export function contentFacts(s: ContentStage, withDrawn: boolean, scenery: SceneryDrawn): ContentFacts | undefined {
+  const { content: loader, place } = s;
+  if (!place && !withDrawn) return undefined;
+  const facts = place?.facts() ?? { preloaded: [...loader.preloaded], gltfLoaded: loader.gltfLoaded, errors: [...loader.errors], placed: null };
+  if (!withDrawn) return facts;
+  const drawn: Record<string, ContentDrawn> = {};
+  for (const [id, h] of loader.drawnHandles()) {
+    const d = scenery.drawnOf(id) ?? s.actors.drawnOf(id);
+    drawn[id] = { form: h.form, kind: h.kind, ...d, tier: d.tier ?? h.tier };
+  }
+  return { ...facts, drawn };
+}
+
+const drawn = (p: Placed): boolean => onScreen(p.inst.root);
+
+/**
+ * `?debug=1&asset=<id>` (architecture K6): draws a `model` or `kit` entry's instances on the ground ahead of the fox,
+ * lit by the real scene, and reports what it drew for the debug hook. A kit draws its LOD0 piece (`kitPreview`, M9
+ * decision 60). Skinned quadrupeds run the fox's gait (`foxGaitPose`) through
+ * `QuadrupedBinding`, each instance at its own phase on one clock, at least at a trot, so they animate while the fox
+ * stands (M9 criterion 13, decision 58). A `batch` id places nothing and records one error. Reads the world,
+ * never writes it. Debug-only: it ships in the diagnostics chunk.
  */
 export class DebugPlace {
   private readonly slot: ContentSlot;
   private readonly entry: ContentEntry | undefined;
   private readonly placed: Placed[] = [];
+  /** The installed kit's look and copies (null for a model). */
+  private kit: KitPreview | null = null;
   private readonly pose = createPose();
+  /** The shared gait clock (cycles); instance i runs `i / n` of a cycle ahead. */
+  private phase = 0;
   private readonly px = new Uint8Array(RGB_CAP * RGB_CAP * 4);
   private readonly rgb: [number, number, number] = [0, 0, 0];
-  private shown: ContentHandle | null = null;
   private everShown = false;
   private play = false;
   private missing = 0;
@@ -78,20 +93,22 @@ export class DebugPlace {
     private readonly loader: ContentLoader,
     private readonly asset: DebugAsset,
     private readonly parent: Object3D,
+    private readonly ctx: LookContext,
   ) {
-    this.slot = new ContentSlot(loader, asset.id);
+    this.slot = new ContentSlot(loader, asset.id, (h) => this.install(h));
     this.entry = loader.registry.get(asset.id);
   }
 
   update(f: Frame, foxX: number, foxV: number, laneZ: number, scale: number, ground: { heightAt(x: number): number }, tier: Tier): void {
     this.play = !f.title;
     this.slot.request(tier);
-    if (this.slot.current !== this.shown) this.install(this.slot.current);
-    const h = this.shown;
-    if (!h) return;
+    const h = this.slot.current;
+    const look = h?.form === 'model' ? h.look : this.kit?.look;
+    if (!look) return;
     const lanes = this.asset.count !== undefined;
     const v = Math.max(Math.abs(foxV), PREVIEW_V);
     const calm = f.flags.reducedMotion ? 0.5 : 1;
+    this.phase = (this.phase + f.dt * foxGaitHz(v)) % 1;
     let feet = 0;
     for (let i = 0; i < this.placed.length; i++) {
       const p = this.placed[i];
@@ -104,15 +121,15 @@ export class DebugPlace {
       p.inst.root.scale.setScalar(scale);
       p.inst.root.rotation.y = i * (this.asset.turn ?? 0) * DEG;
       if (!p.rig) continue;
-      p.gait.sample(this.pose, v, scale, f.dt, calm);
+      foxGaitPose(this.pose, (this.phase + i / this.placed.length) % 1, v, scale, calm);
       p.rig.apply(this.pose);
     }
     const m = this.mood;
     m.n = f.n;
     m.s = f.title ? 0 : f.weather.smoke;
     m.dt = f.dt;
-    applyMood(h.look, m);
-    h.look.uniforms.uErFeet.value.set(feet, scale);
+    applyMood(look, m);
+    look.uniforms.uErFeet.value.set(feet, scale);
   }
 
   /** A restart: a load still in flight is stale; what's drawn stays until its replacement installs. */
@@ -154,13 +171,15 @@ export class DebugPlace {
 
   /** The debug hook's `content` block (pm-spec §4). */
   facts(): ContentFacts {
-    const { loader, shown: h } = this;
+    const { loader } = this;
+    const h = this.slot.current?.form === 'batch' ? null : this.slot.current;
     const first = this.placed[0]?.inst;
     const sockets: Record<string, boolean> = {};
-    for (const s of this.entry?.sockets ?? []) {
-      const o = first?.sockets.get(s);
-      sockets[s] = !!o && inScene(o);
-    }
+    if (h?.form === 'model')
+      for (const s of this.entry?.sockets ?? []) {
+        const o = first?.socket(s);
+        sockets[s] = !!o && inScene(o);
+      }
     return {
       preloaded: [...loader.preloaded],
       gltfLoaded: loader.gltfLoaded,
@@ -182,29 +201,33 @@ export class DebugPlace {
   }
 
   dispose(): void {
-    this.install(null);
-    this.slot.reset();
+    this.clear();
+    this.slot.dispose();
   }
 
-  /** Swap every instance to `h` in one frame (never an empty frame between tiers), then free the old handle. */
-  private install(h: ContentHandle | null): void {
+  private clear(): void {
     for (const { inst } of this.placed) {
       this.parent.remove(inst.root);
       inst.dispose();
     }
     this.placed.length = 0;
-    const old = this.shown;
-    this.shown = h;
-    if (old && old !== h) this.loader.drop(old);
-    if (!h) return;
+    this.kit?.dispose();
+    this.kit = null;
+  }
+
+  /** The slot's swap: every instance moves to `h` at once (never an empty frame between tiers); the slot then releases the old handle. */
+  private install(h: ContentHandle): void {
+    this.clear();
+    if (h.form === 'batch') return this.loader.note(`Content id "${h.id}" is a batch; only models and kits can be placed`);
     this.everShown = true;
     const n = this.asset.count ?? 2;
-    const quadruped = this.entry?.motion === 'skinned' && this.entry.skeleton === 'quadruped';
+    const quadruped = h.form === 'model' && this.entry?.motion === 'skinned' && this.entry.skeleton === 'quadruped';
+    const make = h.form === 'kit' ? (this.kit = kitPreview(h, this.ctx, this.entry?.heightM ?? DEFAULT_HEIGHT)).copy : () => h.instantiate();
     for (let i = 0; i < n; i++) {
-      const inst = h.instantiate();
+      const inst = make();
       this.parent.add(inst.root);
-      const rig = quadruped ? new QuadrupedBinding(inst.root) : null;
-      this.placed.push({ inst, rig: rig?.ok ? rig : null, gait: new FoxGaitDriver(i / n) });
+      const rig = quadruped ? new QuadrupedBinding(inst) : null;
+      this.placed.push({ inst, rig: rig?.ok ? rig : null });
     }
   }
 }

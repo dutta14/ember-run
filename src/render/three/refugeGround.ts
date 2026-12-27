@@ -1,54 +1,102 @@
-import { type BufferGeometry, DoubleSide, Group, Mesh, type MeshLambertMaterial } from 'three';
-import type { RefugeDef } from '../../sim/terrain';
+import { DoubleSide, Group, Mesh, type MeshLambertMaterial, type Object3D } from 'three';
+import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
+import type { HandleOf } from './content/kit';
+import { onScreen } from './content/onScreen';
+import type { ContentInstance } from './content/types';
+import type { Frame } from './frame';
+import { applyMood } from './look';
+import type { LookMood } from './look/types';
 import { emissiveLambert, type FogUniforms } from './materials';
-import { viewOf } from './refugeKinds';
+import { fitRock } from './refugeKinds/rockFit';
 
 /** Build ahead / drop behind the camera window (m), like the light columns. */
 const AHEAD = 160;
 const BEHIND = 60;
 
+interface Placed {
+  readonly node: Object3D;
+  readonly inst: ContentInstance;
+}
+
 /**
- * Per-kind solid ground dressing (the rock outcrop): each kind's `RefugeView.ground` geometry,
- * built once per refuge when it comes into view and dropped when far behind. Kind-agnostic.
+ * The rock refuge's outcrop: one copy of the `refuge-rock` content per rock refuge, placed when it comes into view
+ * and dropped when far behind. The procedural rock is built for each refuge into a mesh carrying this layer's
+ * material; an authored rock (a `?swap=` fixture today) is fitted to it (`fitRock`) and draws its own look.
  */
 export class RefugeGround {
   readonly group = new Group();
   private readonly mat: MeshLambertMaterial;
-  private readonly meshes = new Map<number, Mesh<BufferGeometry, MeshLambertMaterial>>();
+  private readonly placed = new Map<number, Placed>();
+  private readonly mood: LookMood = { n: 0, s: 0, soak: 0, bgL: null, dt: 0 };
+  private nShown = 0;
+  private readonly tally = (p: Placed): void => {
+    if (onScreen(p.node)) this.nShown++;
+  };
 
-  constructor(fog: FogUniforms) {
+  constructor(
+    fog: FogUniforms,
+    private rock: HandleOf<'model'>,
+  ) {
     this.mat = emissiveLambert(fog, { vertexColors: true, side: DoubleSide }, 'plain');
     this.group.name = 'refuge-ground';
   }
 
-  update(defs: Iterable<RefugeDef>, left: number, right: number): void {
+  update(f: Frame | null, defs: Iterable<RefugeDef>, left: number, right: number): void {
     const keep = new Set<number>();
     for (const d of defs) {
-      if (d.x1 < left - BEHIND || d.x0 > right + AHEAD) continue;
+      if (d.kind !== 'rock' || d.x1 < left - BEHIND || d.x0 > right + AHEAD) continue;
       keep.add(d.id);
-      if (this.meshes.has(d.id)) continue;
-      const geo = viewOf(d).ground?.(d);
-      if (!geo) continue;
-      const m = new Mesh(geo, this.mat);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.meshes.set(d.id, m);
-      this.group.add(m);
+      if (!this.placed.has(d.id)) this.placed.set(d.id, this.place(d));
     }
-    for (const [id, m] of this.meshes) {
+    for (const [id, p] of this.placed) {
       if (keep.has(id)) continue;
-      this.group.remove(m);
-      m.geometry.dispose();
-      this.meshes.delete(id);
+      this.group.remove(p.node);
+      p.inst.dispose();
+      this.placed.delete(id);
     }
+    if (!f || this.rock.kind === 'procedural') return;
+    this.mood.n = f.n;
+    this.mood.s = f.title ? 0 : f.weather.smoke;
+    this.mood.dt = f.dt;
+    applyMood(this.rock.look, this.mood);
+  }
+
+  /** Rocks placed now (debug `content.drawn`). */
+  get count(): number {
+    return this.placed.size;
+  }
+
+  /** Placed rocks the renderer reaches with a visible mesh (no allocation: it runs every play frame). */
+  get shown(): number {
+    this.nShown = 0;
+    this.placed.forEach(this.tally);
+    return this.nShown;
+  }
+
+  /** An authored rock's tier swap: every copy is dropped and the next update places the new tier's. */
+  redraw(h: HandleOf<'model'>): void {
+    this.reset();
+    this.rock = h;
   }
 
   reset(): void {
-    this.update([], 0, 0);
+    this.update(null, [], 0, 0);
   }
 
   dispose(): void {
     this.reset();
     this.mat.dispose();
+  }
+
+  private place(d: RefugeDefOf<'rock'>): Placed {
+    const procedural = this.rock.kind === 'procedural';
+    const node = procedural ? new Mesh(undefined, this.mat) : new Group();
+    const inst = this.rock.instantiate(node, d);
+    if (!procedural) fitRock(node, d);
+    node.traverse((o) => {
+      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+    });
+    this.group.add(node);
+    return { node, inst };
   }
 }

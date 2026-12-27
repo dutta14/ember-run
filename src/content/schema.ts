@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION, GENERATORS, LICENCES, SIZE_CLASSES, SOCKETS, TIERS, type GeneratorName, type SizeClass, type SocketName, type Tier } from './contract.ts';
+import { CONTRACT_VERSION, GENERATORS, LICENCES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TIERS, type GeneratorName, type SizeClass, type SocketName, type Tier } from './contract.ts';
 
 /** Folders under `content/` (and `content/fixtures/`); an entry's `type` is its folder. */
 export const CONTENT_TYPES = ['species', 'trees', 'props', 'refuges', 'scenery', 'audio'] as const;
@@ -14,7 +14,8 @@ export interface AuthoredSource {
 }
 export interface ProceduralSource {
   readonly kind: 'procedural';
-  readonly generator: GeneratorName;
+  /** A model generator, or `sfx` for every audio entry. */
+  readonly generator: GeneratorName | typeof SOUND_GENERATOR;
   /** The one open object in the schema: the generator validates it. */
   readonly params: Readonly<Record<string, unknown>>;
 }
@@ -88,6 +89,9 @@ class Problems {
   }
 }
 
+/** Lowercase letters, digits, `_` and `-`, starting with a letter or digit (also CI's `changed-ids.ts` output rule). */
+export const SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/;
+
 /** Every problem with `json` as the entry at repo-relative `path`, one line each in the §4 format. Never throws. */
 export function validateEntry(json: unknown, path: string): string[] {
   const p = new Problems(path);
@@ -99,6 +103,8 @@ export function validateEntry(json: unknown, path: string): string[] {
   if (!where) p.say('not under content/<type>/ or content/fixtures/<type>/');
   if (p.need(json, 'id')) {
     if (!isStr(json.id)) p.bad('id', 'a string', json.id);
+    // The CI's `asset-plan` prints ids into a job matrix, so they stay in this safe set (`scripts/assets/changed-ids.ts`).
+    else if (!SAFE_ID.test(json.id)) p.say(`id ${JSON.stringify(json.id)} is not [a-z0-9_-]`);
     else if (where && json.id !== where.name) p.say(`id "${json.id}" does not match file name "${where.name}"`);
   }
   if (p.need(json, 'type')) {
@@ -122,6 +128,10 @@ export function validateEntry(json: unknown, path: string): string[] {
   p.need(json, 'critical');
 
   if (p.need(json, 'source')) validateSource(json.source, audio, p);
+  if (isObj(json.source) && json.source.kind === 'authored' && isStr(json.id)) {
+    if (json.skeleton === 'bird') p.say(`authored "${json.id}" needs the bird binding (M16 A2); contract v1.1 accepts procedural birds only`);
+    if (json.type === 'scenery') p.say(`authored "${json.id}" has no consumer until M16.1; contract v1.1 accepts procedural scenery only`);
+  }
   if (p.need(json, 'licence')) validateLicence(json.licence, p);
   return p.lines;
 }
@@ -145,7 +155,7 @@ function validateSource(src: unknown, audio: boolean, p: Problems): void {
     }
   } else if (src.kind === 'procedural') {
     p.closed(src, ['kind', 'generator', 'params'], 'source.');
-    if (p.need(src, 'generator', 'source.')) p.pick(src, 'generator', GENERATORS, 'source.');
+    if (p.need(src, 'generator', 'source.')) p.pick(src, 'generator', audio ? [SOUND_GENERATOR] : GENERATORS, 'source.');
     if (p.need(src, 'params', 'source.') && !isObj(src.params)) p.bad('source.params', 'an object', src.params);
   }
 }

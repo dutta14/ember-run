@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME_GAMEPLAY, mixGameplay, type BiomeGameplay } from './gameplay';
+import { PINE_CONTENT } from './pine/content';
 import { PINE_FIRE } from './pine/fire';
 import { PINE_GAMEPLAY } from './pine/gameplay';
 import { PINE_PRESENTATION } from './pine/presentation';
 import { BIOME_PRESENTATION, COLOURS, mixPresentation, mixRgbLinear, SCALARS, type BiomePresentation } from './presentation';
+import { loadVisualManifest } from '../content/visualManifest';
 import { BiomeSampler } from './sampler';
 import { PINE_ONLY } from './schedule';
 import { TEST_GAMEPLAY, TEST_PRESENTATION, TEST_SCHEDULE } from './testBiome.fixture';
@@ -112,6 +114,13 @@ describe('presentation registry', () => {
   it('gives pine exactly the per-biome presentation groups', () => {
     expect(Object.keys(PINE_PRESENTATION).sort()).toEqual(['ATMOS', 'FOG', 'GROUND', 'HAZE', 'LIGHT', 'SKY', 'ambience', 'vegetation']);
     expect(PINE_PRESENTATION.ambience).toEqual({ windDb: -40, windHz: 320 });
+  });
+
+  it('names its trees, props and scenery pieces by production content id, each of its own type (M9 criterion 17)', () => {
+    const { entries } = loadVisualManifest(false);
+    const { trees, props, scenery } = PINE_CONTENT;
+    const typeOf = (id: string): string | undefined => entries.find((e) => e.id === id)?.type;
+    expect([...trees, ...props, ...scenery].map(typeOf)).toEqual([...trees.map(() => 'trees'), ...props.map(() => 'props'), ...scenery.map(() => 'scenery')]);
   });
 
   it('samples the pine registry object itself everywhere on the production schedule', () => {
