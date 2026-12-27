@@ -3,7 +3,8 @@ import type { BiomeSampler } from '../biomes/sampler';
 import { DEER, TERRAIN, WORLD } from '../config/world';
 import { fbm1D, valueNoise1D } from './noise';
 import { REFUGE_TERRAIN, TERRAIN_REFUGE_KINDS, pickTerrainKind, terrainRowOf, type RefugeSurface, type TerrainRefugeDef } from './refugeTerrain';
-import { deriveRng, type Rng } from './rng';
+import type { Rng } from '../kernel/rng';
+import { deriveRng } from './rng';
 import type { RefugeKind } from './types';
 
 

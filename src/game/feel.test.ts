@@ -4,7 +4,7 @@ import { FEEL } from '../config/ui';
 import { FRAMING } from '../config/view';
 import { CELL_BURNT, FireGrid, KIND_BACKBURN } from '../sim/fire';
 import { createFox, type FoxState } from '../sim/fox';
-import { createRng } from '../sim/rng';
+import { createRng } from '../kernel/rng';
 import { flatTerrain, setColumn } from '../sim/testHelpers';
 import type { Terrain } from '../sim/terrain';
 import type { GameEvent } from '../sim/types';

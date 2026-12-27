@@ -1,7 +1,7 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
 import { LAYER } from '../config/engine';
 import { CELL_BURNING, CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD } from './fire';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { flatTerrain, setColumn } from './testHelpers';
 import { Terrain } from './terrain';
 

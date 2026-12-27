@@ -5,7 +5,7 @@ import { DIRECTOR, FIRE } from '../config/fire';
 import { FOX, MOVE } from '../config/fox';
 import { CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD, type FireKind } from './fire';
 import { backingRos, capArrival, moistureDamping, slopeFactor, spreadMult, windFactor } from './fireBehaviour';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { flatTerrain } from './testHelpers';
 
 /**

@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { LAYER } from '../../config/engine';
 import { FIRE_FX } from '../../config/view';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
-import { hash01 } from '../../sim/rng';
+import { hash01 } from '../../kernel/rng';
 import type { RefugeDef, Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
 import { drawOf, ROCK_TOP, type RefugeDrawCtx } from './refugeKinds';

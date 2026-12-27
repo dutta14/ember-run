@@ -4,7 +4,7 @@ import { LAYER } from '../config/engine';
 import { FireGrid } from './fire';
 import { addAnimal, commitLine, createFollowers, dismountCarried, hasAnimals, shelteredWeight, stepFollowers, summarize, type FollowerState } from './followers';
 import { createFox, moveFox, type FoxState } from './fox';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { SPECIES, type Species } from './species';
 import { flatTerrain, press, setColumn } from './testHelpers';
 import type { Terrain } from './terrain';

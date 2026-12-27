@@ -1,7 +1,7 @@
 import type { BiomeGameplay } from '../biomes/gameplay';
 import { REFUGE_KINDS } from '../config/animals';
 import { TERRAIN } from '../config/world';
-import { hash01, type Rng } from './rng';
+import { hash01, type Rng } from '../kernel/rng';
 import type { RefugeDefOf, RockBoulder, TerrainRefugeKind } from './terrain';
 
 /** A terrain refuge as the generator plans it (meadows are made at runtime, never here). */

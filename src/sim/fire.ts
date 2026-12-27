@@ -2,7 +2,7 @@ import type { FireTable } from '../biomes/gameplay';
 import { LAYERS } from '../config/engine';
 import { FIRE } from '../config/fire';
 import { backburnSpreadMult, backingRos, capArrival, spreadMult, upwindFactor, windFactor } from './fireBehaviour';
-import type { Rng } from './rng';
+import type { Rng } from '../kernel/rng';
 import type { Terrain } from './terrain';
 
 export const CELL_UNBURNED = 0;

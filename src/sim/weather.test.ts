@@ -2,7 +2,7 @@ import { PINE_FIRE } from '../biomes/pine/fire';
 import { SIM } from '../config/engine';
 import { WEATHER } from '../config/fire';
 import { FireGrid } from './fire';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { flatTerrain } from './testHelpers';
 import type { GameEvent } from './types';
 import { createWeather, effectiveWind, NEUTRAL_EFFECT, SHIFT_RULES, stepWeather, windTrend, type WeatherState } from './weather';

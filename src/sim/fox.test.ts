@@ -3,7 +3,7 @@ import { LAYER } from '../config/engine';
 import { FOX, MOVE, MOVE_M2, type MoveTuning } from '../config/fox';
 import { FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, exposeFox, landingImpact, moveFox, type FoxState } from './fox';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { Terrain } from './terrain';
 import { flatTerrain, pineTerrain, press, setColumn } from './testHelpers';
 import { NO_INPUT, type GameEvent, type Input } from './types';
