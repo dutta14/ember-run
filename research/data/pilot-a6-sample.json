@@ -1,0 +1,42 @@
+{
+  "seed": 20261227,
+  "size": 30,
+  "perPool": 15,
+  "ownerStrata": "source, proportional (RD15)",
+  "pools": {
+    "milestone": 645,
+    "owner": 154
+  },
+  "ids": [
+    "m2#4",
+    "m2#40",
+    "m3.5#21",
+    "m4#13",
+    "m4.5#5",
+    "m4.9#6",
+    "m4.95#9",
+    "m4.96#13",
+    "m5#5",
+    "m8#11",
+    "m8#2",
+    "m9#26",
+    "m9#45",
+    "m9.5#17",
+    "m9.6#4",
+    "owner:decision-log:32fce0d3c9",
+    "owner:decision-log:4869e7f6a5",
+    "owner:decision-log:a0f9c1d479",
+    "owner:decision-log:a21f241b36",
+    "owner:decision-log:bfab0f56b3",
+    "owner:design-table:D5",
+    "owner:kickoff-question:m6.Q3",
+    "owner:kickoff-question:m7.Q2",
+    "owner:kickoff-question:m8.K4",
+    "owner:kickoff-question:m9.5.K1",
+    "owner:kickoff-question:m9.5.K4",
+    "owner:kickoff-question:m9.K3",
+    "owner:owner-rule:25e20ef5b9",
+    "owner:owner-rule:8c7ab0287c",
+    "owner:roadmap:M20.1"
+  ]
+}

@@ -121,7 +121,7 @@ Added after the v1.1 pilot (30 units, 2026-12-27, [pilot report](pilot.md)). Eac
 ## Procedure
 
 1. **Pilot.** The extraction script draws 30 decision units at random (fixed seed 20261226). Both coders code them; disagreements are discussed and rules clarified. Any change creates a new version, logged below, before the full pass (the pilot ran on v1.1 and produced v1.2).
-2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model (RD6). From v1.3 both are fixed (RD14): coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, recorded with every label. After the full pass, each milestone's research closeout codes its new units the same way, and κ is reported per batch
+2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model (RD6). From v1.3 both are fixed (RD14): coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, recorded with every label. After the full pass, each milestone's research closeout codes its new units the same way, and κ is reported per batch.
 3. **Agreement.** Cohen's κ per dimension, reported **before** adjudication. Target κ ≥ 0.6 on A1–A4; a dimension below it is reported as unreliable, not dropped silently.
 4. **Adjudication.** The Principal Researcher resolves disagreements and logs each with its reason. Because the adjudicator is also the primary coder, papers report both pre- and post-adjudication results.
 
@@ -136,6 +136,7 @@ Written before coding; papers report whether each held, without changing it.
 | E3 | `playtest`- and `review`-triggered decisions are mostly `design` (fidelity and readability) | 1 |
 | E4 | Automated stages (`unit-test`, `e2e`, `ci`) and `code-review` find mostly `sim`, `tests` and `build-ci` defects; the owner finds mostly `render`, `ui` and feel defects that every earlier stage passed | 2 |
 | E5 | Most defects are fixed in the same milestone | 2 |
+| E6 | (Added 2026-12-27 with v1.3, committed before any unit was coded on A6.) Owner-level units, and units with `owner` authority, concentrate in `direction` and `rule`; units with `agent` authority are mostly `local` | 1 |
 
 ## Change log
 
