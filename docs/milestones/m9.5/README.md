@@ -1,6 +1,6 @@
 # M9.5 Genre kernel: summary
 
-**Status:** In progress. WP-0 (baselines, L1 pin, sim perf harness), WP-1 (kernel ground, hazard, body, RNG, events) and WP-2 (hazard readers) on `game/m9.5` (not pushed).
+**Status:** In progress. WP-0 (baselines, L1 pin, sim perf harness), WP-1 (kernel ground, hazard, body, RNG, events), WP-2 (hazard readers), WP-3 (carry, zones, events split) and WP-4 (system list) on `game/m9.5` (not pushed).
 
 ## Baselines (WP-0)
 
@@ -70,17 +70,26 @@ The five M9 pins (GOLDEN in `sim/world.test.ts`, `game/loop.trace.test.ts` `9975
 
 - Followers read the fire only through `Hazard`; refuge base exposure and the near-burning check go through `Hazard`. Every other `FireGrid` import in `src/sim` names its fire rule in a comment (decisions 9, 23).
 
-### After WP-2
+### WP-3 (carry, zones, events split)
 
-| Measure | WP-0 | After WP-2 |
+- `kernel/carry.ts`: `HandSlot<T>` (`EmberState` extends it; a refused drop consumes nothing), `BackSlot` and `Line` (`number[]` over the same follower arrays, in-place `join`/`leave`). `kernel/zone.ts`: `DropZone` (`[x0, x1)`), `ZoneOutcome`, `ZoneRule`, `stepZones`; Ember Run's rule is `sim/refugeZone.ts` (decisions 24–26).
+- `GameEvent = CoreEvent | FireEvent`, type-level only; `sim/types.test.ts` asserts it equals the `610cbe6` union (decision 28). `WorldCtx` lands here (decision 27).
+
+### WP-4 (system list)
+
+- `kernel/system.ts`: `System<C>`, `runSystems` (indexed loop). `World.step` is over guard → bookkeeping → `runSystems` → run-over check over 20 stateless systems in `sim/worldSystems.ts`, today's order and sampling points; one ctx per world (decisions 29, 30). Perf +0.8% vs WP-3 (decision 31).
+
+### After WP-4
+
+| Measure | WP-0 | After WP-4 |
 | --- | --- | --- |
-| Production `src/**` | 38,599 | 38,776 (+177, +0.5%) |
-| `src/kernel/**` (non-test) | 0 | 340 (largest `body.ts`, 250) |
-| `sim/world.ts` | 333 | 336 (WP-3 shrinks it) |
+| Production `src/**` | 38,599 | 39,112 (+513, +1.3%) |
+| `src/kernel/**` (non-test) | 0 | 431 (largest `body.ts`, 250) |
+| `sim/world.ts` | 333 | 218 (`sim/worldSystems.ts` 220, `sim/worldCtx.ts` 61) |
 | `sim/fox.ts` | 300 | 145 |
-| 3D load path | 361,572 B | 361,744 B (+172 B; `index` +173, `weather` −1) |
-| 2D load path | 206,384 B | 206,563 B (+179 B; `index` +173, `Renderer` +7, `weather` −1) |
+| 3D load path | 361,572 B | 362,391 B (+819 B) |
+| 2D load path | 206,384 B | 207,208 B (+824 B) |
 | Import cycles | 3 | 3 (the same) |
-| Sim cost, median ms / 1,000 steps (`--base 610cbe6`) | 10.9 | 10.7 (−1.6%) |
+| Sim cost, median ms / 1,000 steps (`--base 610cbe6`) | 10.8 | 11.0 (+1.6%) |
 
-All six pins (the five M9 pins and L1) pass unchanged after every commit; the R5 table is empty. Full suite: 116 files, 2,486 tests.
+All six pins (the five M9 pins and L1) pass unchanged after every commit; the R5 table is empty. Full suite: 121 files, 2,503 tests.
