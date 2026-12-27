@@ -1,6 +1,6 @@
 # Papers
 
-[← Research lane](README.md) · Principal Researcher. Papers come out when their data exists, gated on game milestones, never blocking them.
+[← Research lane](README.md) · Principal Researcher. Papers come out when their data exists, gated on game milestones; each milestone's research closeout keeps their data current (RD14).
 
 ## Commitment
 

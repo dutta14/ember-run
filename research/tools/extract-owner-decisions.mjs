@@ -4,6 +4,7 @@
 // Sources: design/decisions.md (decision table and log), kickoff question tables in milestone architecture.md files,
 // dated owner rules in AGENTS.md and docs/README.md, and owner-requested ROADMAP rows.
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitRow } from './extract-decisions.mjs';
@@ -121,7 +122,28 @@ export function roadmapOwnerRows(md) {
   return units;
 }
 
-/** Every owner-level unit, in source order, with stable ids (`owner:<source>#<n>`). */
+/**
+ * A unit's id survives edits elsewhere in its file (RD14): the row's own id where the source has one
+ * (`D12`, `m6.K1`, `M4.9`), otherwise a hash of its normalised text, so a reworded rule becomes a new unit.
+ */
+export function unitId(u) {
+  const own = u.source === 'design-table' ? u.localId
+    : u.source === 'kickoff-question' ? `${u.milestone}.${u.localId}`
+    : u.source === 'roadmap' && u.localId !== 'phase-intro' ? u.localId
+    : null;
+  if (own) return `owner:${u.source}:${own}`;
+  const text = (u.text ?? u.scope ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return `owner:${u.source}:${createHash('sha1').update(`${u.file}\n${text}`).digest('hex').slice(0, 10)}`;
+}
+
+/** Units in `previous` that this extraction no longer finds stay, marked retired, so coded labels never lose their unit. */
+export function mergeRetired(current, previous) {
+  const found = new Set(current.map((u) => u.id));
+  const retired = previous.filter((u) => !found.has(u.id)).map((u) => ({ ...u, retired: true }));
+  return [...current.map(({ retired: _r, ...u }) => u), ...retired];
+}
+
+/** Every owner-level unit, in source order, with ids from `unitId`. */
 export function extractOwner(repo) {
   const docs = join(repo, 'docs');
   const read = (p) => readFileSync(p, 'utf8');
@@ -136,16 +158,18 @@ export function extractOwner(repo) {
     [...datedOwnerRules(read(join(repo, 'AGENTS.md')), 'AGENTS.md'), ...datedOwnerRules(read(join(docs, 'README.md')), 'docs/README.md')],
     roadmapOwnerRows(read(join(docs, 'ROADMAP.md'))).map((u) => ({ ...u, file: 'docs/ROADMAP.md' })),
   ];
-  return groups.flatMap((g) => g.map((u, n) => ({ id: `owner:${u.source}#${n + 1}`, ...u })));
+  return groups.flat().map((u) => ({ id: unitId(u), ...u }));
 }
 
 function main() {
   const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const units = extractOwner(repo);
-  writeFileSync(join(repo, 'research', 'data', 'owner-decisions.raw.jsonl'), units.map((u) => JSON.stringify(u)).join('\n') + '\n');
+  const out = join(repo, 'research', 'data', 'owner-decisions.raw.jsonl');
+  const previous = existsSync(out) ? readFileSync(out, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const units = mergeRetired(extractOwner(repo), previous);
+  writeFileSync(out, units.map((u) => JSON.stringify(u)).join('\n') + '\n');
   const bySource = {};
-  for (const u of units) bySource[u.source] = (bySource[u.source] ?? 0) + 1;
-  console.log(JSON.stringify({ total: units.length, bySource }, null, 2));
+  for (const u of units) if (!u.retired) bySource[u.source] = (bySource[u.source] ?? 0) + 1;
+  console.log(JSON.stringify({ total: units.filter((u) => !u.retired).length, retired: units.filter((u) => u.retired).length, bySource }, null, 2));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();

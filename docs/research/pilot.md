@@ -52,6 +52,8 @@ The Principal Researcher adjudicated every disagreement ([log](../../research/da
 ## Next
 
 0. **Owner undercount (found after the pilot, RD13):** the pilot's units are all milestone `decisions.md` rows, where only 9% name the owner. Codebook v1.3 adds 152 owner-level units and A6 level; pilot those (30 units drawn from both pools) before the full pass. The A4 result above describes the `decisions.md` rows, not who decided things in the project.
-1. Full pass on v1.3: all 673 units (M1–M9.6), coder 1 then coder 2 blind, with fixed recorded models for both.
-2. Report κ and PABAK per dimension before adjudication, then adjudicate with the log.
-3. Part B (defects) pilot once paper 2's defect extraction for M1–M8 exists; M9 onwards already has the R2 ledger.
+These now ride with milestones (RD14), in each one's research closeout:
+1. **With M9.7:** the A6 and owner-unit pilot above; the Part B (defects) pilot on M9–M9.6's R2 ledger rows. Coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, both recorded.
+2. **With M9.8:** the full pass on v1.3, both pools, every milestone so far; κ and PABAK per dimension before adjudication, then adjudication with the log.
+3. **Every milestone after:** its closeout codes only its new units, κ per batch.
+4. Part B for M1–M8 waits for paper 2's defect extraction of those milestones.

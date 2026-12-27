@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { designTable, decisionLog, kickoffQuestions, datedOwnerRules, roadmapOwnerRows, extractOwner } from './extract-owner-decisions.mjs';
+import { designTable, decisionLog, kickoffQuestions, datedOwnerRules, roadmapOwnerRows, extractOwner, unitId, mergeRetired } from './extract-owner-decisions.mjs';
 
 test('designTable takes every D<n> row with its question and decision', () => {
   const u = designTable('| ID | Question | Recommendation |\n| --- | --- | --- |\n| D12 | People? | **Decided (owner):** traces only |');
@@ -48,4 +48,16 @@ test('the repo extraction finds every source and gives unique ids', () => {
   const sources = new Set(units.map((u) => u.source));
   assert.deepEqual([...sources].sort(), ['decision-log', 'design-table', 'kickoff-question', 'owner-rule', 'roadmap']);
   assert.equal(new Set(units.map((u) => u.id)).size, units.length);
+});
+
+test('unitId keeps row ids where the source has them and hashes free text, so edits elsewhere never renumber', () => {
+  const rule = { source: 'owner-rule', file: 'AGENTS.md', line: 21, text: 'A rule (owner, 2026-12-26).' };
+  assert.equal(unitId({ source: 'kickoff-question', milestone: 'm6', localId: 'K1' }), 'owner:kickoff-question:m6.K1');
+  assert.equal(unitId(rule), unitId({ ...rule, line: 99, text: '  A  rule (owner, 2026-12-26). ' }));
+  assert.notEqual(unitId(rule), unitId({ ...rule, text: 'A reworded rule (owner, 2026-12-26).' }));
+});
+
+test('mergeRetired keeps units a re-extraction no longer finds, marked retired, and revives ones found again', () => {
+  const merged = mergeRetired([{ id: 'a' }, { id: 'b', retired: true }], [{ id: 'b', retired: true }, { id: 'c' }]);
+  assert.deepEqual(merged, [{ id: 'a' }, { id: 'b' }, { id: 'c', retired: true }]);
 });
