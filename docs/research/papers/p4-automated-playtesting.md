@@ -16,7 +16,7 @@ Does Ember Run's fire director keep pressure in its intended band across seeds, 
 ## Method
 
 - **Precedent:** M4.9 already compared builds with a 200-seed autopilot check (two modes, hands-off and hold-right; time, distance and deaths around gusts; baseline vs. new build). Paper 4 turns that one-off into a harness.
-- **Harness (R4, requested for M13):** the autopilot runs headless over N seeds × biomes × personas (cautious, greedy, fast), recording one row per run: distance, animals saved, heat over time, close calls, cause of end, director interventions. It reuses `fastForward` and the deterministic sim, with no rendering.
+- **Harness (R4, requested for M9.95, the forager research test bed; was M13):** the autopilot runs headless over N seeds × biomes × personas (cautious, greedy, fast), recording one row per run: distance, animals saved, heat over time, close calls, cause of end, director interventions. It reuses `fastForward` and the deterministic sim, with no rendering.
 - **Human side (R6):** owner playtests with a fixed form, including felt difficulty (1–7). Player data waits for a collaborator (RD7).
 - **Analysis:** heat-pressure distributions over distance per persona; director intervention rates; agreement between simulated and felt difficulty.
 
@@ -26,8 +26,8 @@ Does Ember Run's fire director keep pressure in its intended band across seeds, 
 | --- | --- |
 | Autopilot | Exists (`src/game/autopilot.ts`: `runOn` and `stay` modes) |
 | Seed-check precedent | M4.9 decision log (200 seeds) |
-| Harness | Not built; R4 requested for M13 |
-| Playtest protocol | R6 requested for M10 |
+| Harness | Not built; R4 requested for M9.95 (batch runner with an agent interface; covers Ember Run's headless sim) |
+| Playtest protocol | R6 requested for M9.9 (first outside playtest, the owner's friends); then M10 and every owner playtest |
 
 ## Results
 
@@ -50,5 +50,5 @@ Hunicke 2005 (dynamic difficulty adjustment); Booth 2009 (Left 4 Dead AI Directo
 
 ## Next steps
 
-1. Specify R4 in detail for the M13 kickoff.
+1. Specify R4 in detail for the M9.95 kickoff (done in instrumentation.md, 2026-12-27); analyse at M13.
 2. Reproduce M4.9's seed check from the repo as a baseline run.
