@@ -20,3 +20,10 @@ test('compare reports abstentions and their exclusion per dimension', () => {
   assert.equal(r.origin.abstained, 1);
   assert.equal(r.origin.excludingAbstain.kappa, 1);
 });
+
+test('compare scores only the dimensions both files carry, so Part B and v1.3 level files work unchanged', () => {
+  const b = (id, severity) => ({ id, found_by: 'qa', area: 'tests', severity, escaped: 'unit', fixed: 'same-milestone' });
+  const r = compare([b('x', 'minor'), b('y', 'major')], [b('x', 'minor'), b('y', 'minor')]);
+  assert.deepEqual(Object.keys(r), ['found_by', 'area', 'severity', 'escaped', 'fixed']);
+  assert.equal(r.severity.po, 0.5);
+});

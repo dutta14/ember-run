@@ -53,7 +53,44 @@ The Principal Researcher adjudicated every disagreement ([log](../../research/da
 
 0. **Owner undercount (found after the pilot, RD13):** the pilot's units are all milestone `decisions.md` rows, where only 9% name the owner. Codebook v1.3 adds 152 owner-level units and A6 level; pilot those (30 units drawn from both pools) before the full pass. The A4 result above describes the `decisions.md` rows, not who decided things in the project.
 These now ride with milestones (RD14), in each one's research closeout:
-1. **With M9.7:** the A6 and owner-unit pilot above; the Part B (defects) pilot on M9–M9.6's R2 ledger rows. Coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, both recorded.
-2. **With M9.8:** the full pass on v1.3, both pools, every milestone so far; κ and PABAK per dimension before adjudication, then adjudication with the log.
+1. ~~**With M9.7:** the A6 and owner-unit pilot; the Part B (defects) pilot on M9–M9.6's R2 ledger rows~~ (done 2026-12-27, [below](#a6-owner-unit-and-part-b-pilot-v13)).
+2. **With M9.8:** the full pass on v1.4, both pools, every milestone so far; κ and PABAK per dimension before adjudication, then adjudication with the log.
 3. **Every milestone after:** its closeout codes only its new units, κ per batch.
 4. Part B for M1–M8 waits for paper 2's defect extraction of those milestones.
+
+## A6, owner-unit and Part B pilot (v1.3)
+
+Run 2026-12-27 as M9.7's research closeout (RD14). **Sample:** 30 decision units, frozen before coding ([RD15](decisions.md)): 15 milestone units by simple random sampling (excluding the v1.1 pilot) and 15 owner-level units stratified by source (6 kickoff questions, 5 log entries, 2 owner rules, 1 design decision, 1 ROADMAP row); and all 25 R2 ledger rows of M9–M9.6 (Part B). **Coders:** coder 1 (Principal Researcher persona) on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, both subagents, both blind, recorded with every label. **E6** was pre-registered in the commit before coding (`7ffba68`).
+
+### Agreement before adjudication
+
+| Dimension | κ | PABAK | Abstained | Read |
+| --- | --- | --- | --- | --- |
+| A1 origin | 0.96 | 0.96 | 0 | Up from 0.77 (v1.1); rule R-a holds |
+| A2 trigger | 0.86 | 0.89 | 1 | 0.90 excluding the abstention |
+| A3 kind | 0.83 | 0.84 | 0 | |
+| A4 authority | 0.77 | 0.82 | 0 | Up from 0.48: the owner pool removes the prevalence problem, and R-g holds |
+| **A6 level** | **0.53** | 0.64 | 0 | **Below 0.6.** 6 of 8 disagreements are `plan` vs `local` on a unit that mentions a later milestone → R-k |
+| A5 multi | 0.55 | 0.53 | 0 | Still below 0.6 after R-c; coder 2 reads lists as several decisions → R-m |
+| A5 supersedes | 0.78 | 0.93 | 0 | |
+| `duplicate` | | | | 12 of 15 owner units agree; each coder found duplicates the other missed (all three verified) → R-q |
+| B1 found by | 1.00 | 1.00 | 0 | |
+| B2 area | 0.74 | 0.78 | 4 | 0.93 excluding abstentions; composite areas ("render / tests") → B-c |
+| **B3 severity** | **0.37** | 0.36 | 9 | 0.70 excluding abstentions. The scale is written for player impact; docs, flaky and vacuous-test defects have no home → B-b |
+| **B4 escaped** | **0.05** | 0.02 | 3 | **Broken.** Coder 2 coded the stage that found the defect (copying the ledger's `Escaped-to`), coder 1 the stage before it, as the codebook says → B-a |
+| B5 fixed | 1.00 | 1.00 | 0 | |
+
+Both coders independently named the same gaps (owner design reviews, delegated or confirmed kickoff answers, technical contracts on A6, non-player severity, composite areas), so the v1.4 rules answer gaps two models found, not one.
+
+### Adjudication and its bias
+
+The orchestrator adjudicated, a different session from coder 1 (unlike the v1.1 pilot, where the adjudicator was also coder 1), but in Auto mode, so its model isn't recorded; full pass adjudication should pin it. Part A: 31 disagreements, the final code matched coder 1 in 23, coder 2 in 7 and neither in 1. Part B: 38, matched coder 1 in 36, coder 2 in 0 and neither in 2. Part B's skew is mostly B4, where coder 2's reading contradicts the codebook's text; it is still reported as a possible bias toward the Principal Researcher persona. Every decision is in `adjudication-log.v1.3-pilot.jsonl` with its rule.
+
+### What the pilot shows about the instruments
+
+- **R2's `Escaped-to` column is misused.** M9's rows put the finding description there ("e2e: 39f's `missingFrames` assertion is vacuous") and M9.5 reuses a row number. R2 needs its column defined in the light template, not just its header (for the next milestone's kickoff).
+- **A6 descriptives (pilot, not evidence):** agent-authority units are 12 of 13 `local`; owner-authority units split 6 `local`, 6 `plan`, 3 `rule`; only one `direction` unit (D5, no recorded decider). E6 is tested on the full pass, not here.
+
+### Next
+
+The full pass with M9.8 uses v1.4. R2's column definitions go to M9.8's kickoff as a research request.

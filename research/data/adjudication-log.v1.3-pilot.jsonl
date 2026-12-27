@@ -1,0 +1,69 @@
+{"id": "m2#40", "dimension": "kind", "principal": "architecture", "coder": "product", "final": "product", "reason": "A3 rule: the why is about the player (\"the player plays blind\")"}
+{"id": "m4.5#5", "dimension": "kind", "principal": "design", "coder": "scope", "final": "scope", "reason": "R-d: the lead is \"Halo NOT deleted\", a keep-or-cut decision"}
+{"id": "m4.9#6", "dimension": "trigger", "principal": "owner-request", "coder": "spec", "final": "spec", "reason": "R-p (new): the owner request quoted in the heading is the milestone's planned scope"}
+{"id": "m5#5", "dimension": "trigger", "principal": "qa", "coder": "measurement", "final": "measurement", "reason": "R-h: measured line counts after building prompted the acceptance"}
+{"id": "m5#5", "dimension": "kind", "principal": "architecture", "coder": "scope", "final": "scope", "reason": "R-d: the lead accepts the counts and defers the hook move to M6"}
+{"id": "m5#5", "dimension": "level", "principal": "local", "coder": "plan", "final": "plan", "reason": "R-k (new): it defers work to M6"}
+{"id": "m5#5", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-c: the deferral supports the one acceptance"}
+{"id": "m8#11", "dimension": "kind", "principal": "testing", "coder": "architecture", "final": "testing", "reason": "R-d: the lead is the debug placement, a verification tool"}
+{"id": "m8#11", "dimension": "level", "principal": "local", "coder": "plan", "final": "local", "reason": "R-k: no milestone scope moves"}
+{"id": "m8#2", "dimension": "origin", "principal": "architect", "coder": "owner", "final": "architect", "reason": "A1 rule: an agent proposed (K2/Q2) and the owner chose; owner goes in A4"}
+{"id": "m8#2", "dimension": "level", "principal": "local", "coder": "plan", "final": "local", "reason": "R-k (new): \"built in M16 A2\" is a note about later work, not a scope move"}
+{"id": "m8#2", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-c: one contract choice"}
+{"id": "m9#26", "dimension": "level", "principal": "local", "coder": "plan", "final": "local", "reason": "R-k: \"tuned when A2 arrives\" is a note"}
+{"id": "m9#26", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-c: conventions of one pose function"}
+{"id": "owner:decision-log:32fce0d3c9", "dimension": "level", "principal": "plan", "coder": "local", "final": "plan", "reason": "R-k: closes milestone gates and sets M9's baseline"}
+{"id": "owner:decision-log:4869e7f6a5", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-m (new): the scope list spells out one decision"}
+{"id": "owner:decision-log:4869e7f6a5", "dimension": "duplicate", "principal": "no", "coder": "owner:roadmap:M4.9", "final": "owner:roadmap:M4.9", "reason": "R-q (new): the ROADMAP row records the same request"}
+{"id": "owner:decision-log:a21f241b36", "dimension": "trigger", "principal": "unknown", "coder": "abstain", "final": "owner-request", "reason": "R-o (new): the owner reviewing a design document, not the build"}
+{"id": "owner:decision-log:a21f241b36", "dimension": "authority", "principal": "owner", "coder": "unknown", "final": "owner", "reason": "the owner placed the details into §3.4"}
+{"id": "owner:decision-log:a21f241b36", "dimension": "level", "principal": "local", "coder": "plan", "final": "local", "reason": "R-d: the lead is the follower design details"}
+{"id": "owner:decision-log:bfab0f56b3", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-m: one ordering decision"}
+{"id": "owner:kickoff-question:m7.Q2", "dimension": "supersedes", "principal": "no", "coder": "yes", "final": "no", "reason": "R-r (new): amending a proposal before it was decided is not superseding"}
+{"id": "owner:kickoff-question:m8.K4", "dimension": "level", "principal": "local", "coder": "plan", "final": "local", "reason": "R-k: \"M12 replaces them\" is a note"}
+{"id": "owner:kickoff-question:m9.5.K1", "dimension": "authority", "principal": "owner", "coder": "agent", "final": "owner", "reason": "R-n (new): the owner confirmed the provisional answers before merge"}
+{"id": "owner:kickoff-question:m9.5.K4", "dimension": "authority", "principal": "owner", "coder": "agent", "final": "owner", "reason": "R-n"}
+{"id": "owner:kickoff-question:m9.5.K4", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-c"}
+{"id": "owner:kickoff-question:m9.K3", "dimension": "authority", "principal": "owner", "coder": "agent", "final": "owner", "reason": "the architecture status records \"The owner accepted K1, K3–K6 and K8\"; coder 2 missed it"}
+{"id": "owner:kickoff-question:m9.K3", "dimension": "level", "principal": "rule", "coder": "local", "final": "rule", "reason": "R-l (new): a standing code constraint enforced by a guard test binds every later milestone"}
+{"id": "owner:owner-rule:25e20ef5b9", "dimension": "multi", "principal": "no", "coder": "yes", "final": "no", "reason": "R-m: clauses of one rule"}
+{"id": "owner:owner-rule:25e20ef5b9", "dimension": "duplicate", "principal": "owner:decision-log:87a948d533", "coder": "no", "final": "owner:decision-log:87a948d533", "reason": "R-q: the log entry records the same rule"}
+{"id": "owner:roadmap:M20.1", "dimension": "duplicate", "principal": "owner:decision-log:dd4c9a6bc5", "coder": "no", "final": "owner:decision-log:dd4c9a6bc5", "reason": "R-q: the log entry records adding M20.1, among others"}
+{"id": "m9:r2#2", "dimension": "area", "principal": "render", "coder": "abstain", "final": "render", "reason": "B-c (new): the area of what was wrong; a wrong test alone is `tests`"}
+{"id": "m9:r2#2", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9:r2#2", "dimension": "escaped", "principal": "unit", "coder": "abstain", "final": "unit", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#3", "dimension": "escaped", "principal": "unit", "coder": "qa", "final": "unit", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#4", "dimension": "escaped", "principal": "unit", "coder": "qa", "final": "unit", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#5", "dimension": "escaped", "principal": "unit", "coder": "qa", "final": "unit", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#6", "dimension": "area", "principal": "render", "coder": "abstain", "final": "tests", "reason": "B-c (new): the area of what was wrong; a wrong test alone is `tests`"}
+{"id": "m9:r2#6", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9:r2#6", "dimension": "escaped", "principal": "qa", "coder": "abstain", "final": "qa", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#7", "dimension": "area", "principal": "render", "coder": "abstain", "final": "render", "reason": "B-c (new): the area of what was wrong; a wrong test alone is `tests`"}
+{"id": "m9:r2#7", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9:r2#7", "dimension": "escaped", "principal": "unit", "coder": "abstain", "final": "unit", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#9", "dimension": "area", "principal": "audio", "coder": "abstain", "final": "audio", "reason": "B-c (new): the area of what was wrong; a wrong test alone is `tests`"}
+{"id": "m9:r2#9", "dimension": "escaped", "principal": "code-review", "coder": "ci", "final": "code-review", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#10", "dimension": "escaped", "principal": "code-review", "coder": "ci", "final": "code-review", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#11", "dimension": "escaped", "principal": "code-review", "coder": "ci", "final": "code-review", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#12", "dimension": "area", "principal": "build-ci", "coder": "tests", "final": "build-ci", "reason": "B-c (new): the area of what was wrong; a wrong test alone is `tests`"}
+{"id": "m9:r2#12", "dimension": "escaped", "principal": "code-review", "coder": "ci", "final": "code-review", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#14", "dimension": "escaped", "principal": "code-review", "coder": "ci", "final": "code-review", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#15", "dimension": "severity", "principal": "minor", "coder": "blocker", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9:r2#15", "dimension": "escaped", "principal": "code-review", "coder": "ci", "final": "code-review", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9:r2#16", "dimension": "severity", "principal": "minor", "coder": "blocker", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9:r2#16", "dimension": "escaped", "principal": "merged", "coder": "ci", "final": "merged", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.5:r2#2", "dimension": "severity", "principal": "minor", "coder": "blocker", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9.5:r2#2", "dimension": "escaped", "principal": "merged", "coder": "ci", "final": "merged", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.5:r2#3", "dimension": "escaped", "principal": "merged", "coder": "code-review", "final": "merged", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.6:r2#1", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9.6:r2#1", "dimension": "escaped", "principal": "engineer", "coder": "code-review", "final": "engineer", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.6:r2#2", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9.6:r2#2", "dimension": "escaped", "principal": "engineer", "coder": "code-review", "final": "engineer", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.6:r2#3", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9.6:r2#3", "dimension": "escaped", "principal": "engineer", "coder": "code-review", "final": "engineer", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.6:r2#4", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "cosmetic", "reason": "B-b (new): a broken link is text-only"}
+{"id": "m9.6:r2#4", "dimension": "escaped", "principal": "engineer", "coder": "code-review", "final": "engineer", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.6:r2#5", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9.6:r2#5", "dimension": "escaped", "principal": "engineer", "coder": "code-review", "final": "engineer", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
+{"id": "m9.6:r2#6", "dimension": "severity", "principal": "minor", "coder": "abstain", "final": "minor", "reason": "B-b (new): flaky (passes on rerun), vacuous-test and docs-rule defects are `minor`; `blocker` means red on every run"}
+{"id": "m9.6:r2#6", "dimension": "escaped", "principal": "engineer", "coder": "code-review", "final": "engineer", "reason": "B-a (new): the last stage passed undetected, never the finding stage; pre-existing defects are `merged`"}
