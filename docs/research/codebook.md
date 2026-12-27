@@ -1,6 +1,6 @@
 # Codebook v1
 
-[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.1 (v1 committed 2026-12-26 **before any item was coded**; v1.1 is still before any coding). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
+[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.2 (v1 committed 2026-12-26 **before any item was coded**; v1.1 was the pilot's version; v1.2 adds the pilot's rules, [R-a to R-j](#pilot-rules-v12)). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
 
 Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (specs as shared memory). Two coders apply it: the Principal Researcher first, then the research coder persona blind ([AGENTS.md](../../AGENTS.md#research-coder)).
 
@@ -73,6 +73,23 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 | `supersedes` | yes / no | The text says it replaces, amends or reverses an earlier decision |
 | `confidence` | low / medium / high | The coder's confidence in A1–A4 overall |
 
+### Pilot rules (v1.2)
+
+Added after the v1.1 pilot (30 units, 2026-12-27, [pilot report](pilot.md)). Each settles a disagreement the pilot found; the full pass uses v1.2.
+
+| Rule | Dimension | Rule |
+| --- | --- | --- |
+| R-a | A1 | **"Orchestrator" is the Architect.** The orchestrator plays the Architect role, so code `architect` |
+| R-b | A2 | **A section heading that cites spec items** (for example "T3 Wind and smoke (A10–A11)") doesn't make a unit `spec`. `spec` means the decision's content was in the spec or kickoff; how an engineer built a planned feature, where the spec was silent, is `build` |
+| R-c | A5 | **`multi = yes` only for separately reversible decisions.** Supporting details, measurements, file placement, test updates and results that belong to one decision don't make it multi |
+| R-d | A3 | **The unit's lead names the primary decision** (its bold lead or first phrase, such as "Parent fetch" or "Hints:"); code its kind. Which string or copy key a UI uses is `design` |
+| R-e | A1 | **In a Deviation row,** a cited spec section is what was deviated from, not the origin; the deviation's origin is whoever deviated (the engineer unless the text says otherwise) |
+| R-f | A2 | **The owner looking at the build** and giving notes (visual, audio, feel) is `playtest`; `review` is an agent's code, art, motion or fidelity review |
+| R-g | A4 | **The owner reported a problem and agents chose the fix,** with no recorded owner sign-off on the fix: `agent`. `unknown` is only for a record that names no one |
+| R-h | A2 | **Numbers given as the reason** for a planned choice don't make the trigger `measurement`; `measurement` means a number measured after building prompted the decision |
+| R-i | A2 | **Items carried from an earlier audit** into this milestone's plan are `spec` here; `review` means a review inside this milestone raised it |
+| R-j | A1, A2 | **"X (Y review)":** Y's review raised it and X made the change, so origin is Y and trigger `review` |
+
 ## Part B: defects
 
 **Unit:** one defect: something that was wrong in the built game, tests, tooling or docs, and was found. Extracted from QA reports, review fix sections, decision logs and commit messages. Spec changes are not defects unless the record calls the earlier behaviour a bug.
@@ -87,7 +104,7 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 
 ## Procedure
 
-1. **Pilot.** The extraction script draws 30 decision units at random (fixed seed 20261226). Both coders code them; disagreements are discussed and rules clarified. Any change creates v1.1, logged below, before the full pass.
+1. **Pilot.** The extraction script draws 30 decision units at random (fixed seed 20261226). Both coders code them; disagreements are discussed and rules clarified. Any change creates a new version, logged below, before the full pass (the pilot ran on v1.1 and produced v1.2).
 2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model where possible (RD6).
 3. **Agreement.** Cohen's κ per dimension, reported **before** adjudication. Target κ ≥ 0.6 on A1–A4; a dimension below it is reported as unreliable, not dropped silently.
 4. **Adjudication.** The Principal Researcher resolves disagreements and logs each with its reason. Because the adjudicator is also the primary coder, papers report both pre- and post-adjudication results.
@@ -110,3 +127,4 @@ Written before coding; papers report whether each held, without changing it.
 | --- | --- | --- |
 | v1 | 2026-12-26 | First version, before any coding |
 | v1.1 | 2026-12-27 | Context rule: light-record milestones (M9.6) have only `README.md` (and an optional `architecture.md`), which stands in for the PM spec and architecture. Still before any coding; no coded unit is affected |
+| v1.2 | 2026-12-27 | Pilot rules R-a to R-j from the 30-unit pilot ([pilot report](pilot.md)); the full pass uses v1.2 |

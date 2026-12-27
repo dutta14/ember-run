@@ -7,7 +7,12 @@
 | `decisions.raw.jsonl` | One line per decision unit in `docs/milestones/*/decisions.md`: `id` (`<milestone>#<n>`), `milestone`, `section`, `format`, `line`, and whichever of `localId`, `typeRaw`, `decision`, `options`, `value`, `why`, `attributionRaw`, `ref` the source had. Columns the tool doesn't recognise are kept under `extra`. A row with more cells than its header (an unescaped `|` in the text) has `cellMismatch: true` and its `raw` line instead of mapped fields: **coders read `raw` for these units** | `tools/extract-decisions.mjs` |
 | `pilot-sample.json` | The 30 units for the codebook pilot (seed 20261226, drawn once from the M1–M8 pool and frozen: re-extraction keeps it and fails if an id stops resolving, [RD12](../../docs/research/decisions.md); [codebook procedure](../../docs/research/codebook.md#procedure)) | same |
 
-Coded data (`decisions.coded.*.jsonl`, one per coder and codebook version) and the defect ledger arrive with the coding passes.
+| `decisions.coded.principal.v1.1-pilot.jsonl` | Coder 1's labels for the 30 pilot units (codebook v1.1): origin, trigger, kind, authority, multi, supersedes, confidence, evidence, model | Principal Researcher ([pilot](../../docs/research/pilot.md)) |
+| `decisions.coded.coder.v1.1-pilot.jsonl` | Coder 2's blind labels for the same units, same fields, plus `missing_rule` when it abstained (model `gpt-6.1-sol`) | Research coder persona |
+| `decisions.adjudicated.v1.1-pilot.jsonl` | The adjudicated label per unit and dimension | Principal Researcher |
+| `adjudication-log.v1.1-pilot.jsonl` | One line per disagreeing unit: each coder's codes, the adjudicated code, the v1.2 rule and the reason | Principal Researcher |
+
+Coded data for the full pass follows the same naming (`decisions.coded.<coder>.<codebook version>.jsonl`). Agreement is computed with `node research/tools/agreement.mjs <a> <b>` (Cohen's κ and PABAK per dimension). The defect ledger arrives with paper 2's extraction.
 
 ## Extraction summary
 

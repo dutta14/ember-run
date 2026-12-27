@@ -17,7 +17,8 @@ The research lane turns both into papers without slowing the game, and gives the
 | [landscape.md](landscape.md) | Research threads this project touches; what can be used and what can't |
 | [papers.md](papers.md) | The eight papers, their gates, data and venues; 1–4 committed |
 | [papers/](papers/) | Living drafts of papers 1–4 |
-| [codebook.md](codebook.md) | The coding scheme for decisions and defects, committed before any coding |
+| [codebook.md](codebook.md) | The coding scheme for decisions and defects, committed before any coding; v1.2 after the pilot |
+| [pilot.md](pilot.md) | The 30-unit codebook pilot: agreement before adjudication, the disagreements, the rules they produced, and the adjudication bias |
 | [instrumentation.md](instrumentation.md) | Research requests R1–R8, considered at each milestone's kickoff |
 | [decisions.md](decisions.md) | Research decisions and their log |
 | [../../research/](../../research/README.md) | Extraction tools and coded data |
