@@ -139,7 +139,7 @@ One row per defect found in M9.5. `Stage found` is where it was caught. `Escaped
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | M9.5 | qa | QA | Minor (latent: no bad import exists) | tests (kernel and forager layering guards) | review (WP-1 and WP-5 guards merged with the gap) | `92c6113` |
-| 2 | M9.5 | ci | CI (PR #14 E2E, flaky) | Minor | tests | ci: pre-existing (M3.6). The title busy-prompt test checked `isVisible()` and then asserted on the busy button in separate awaits; when the view finished loading in between, the button was gone and the assertion timed out. The pending state is now read in one page snapshot | `FIXCOMMIT` |
+| 2 | M9.5 | ci | CI (PR #14 E2E, flaky) | Minor | tests | ci: pre-existing (M3.6). The title busy-prompt test checked `isVisible()` and then asserted on the busy button in separate awaits; when the view finished loading in between, the button was gone and the assertion timed out. The pending state is now read in one page snapshot | `2b8a75e` |
 | 2 | M7/M9 (found in M9.5) | qa | QA | Minor (latent) | tests (biomes, content and generator guards) | review | open, for the engineer |
 
 ## Tests added by QA (11 unit tests)
