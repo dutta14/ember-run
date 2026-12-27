@@ -8,7 +8,7 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 
 **Unit:** one decision as recorded in a milestone `decisions.md`: a table row, or a numbered list item. The extraction script ([research/](../../research/README.md)) produces the units; coders never split or merge them. If a unit holds several decisions, code the first (primary) one and set `multi = yes`.
 
-**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else. A **light-record** milestone (from M9.6, [docs/README.md](../README.md#which-record)) has only `README.md`, plus `architecture.md` if it added one; its scope, plan and kickoff checks are in that README, so the README stands in for the missing files. Code a light-record unit the same way; analyses tell the two shapes apart by the milestone folder (a light record has no `pm-spec.md`).
+**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else. A **light-record** milestone (introduced in M9.6, used from M9.7; [docs/README.md](../README.md#which-record)) has only `README.md`, plus `architecture.md` if it added one; its scope, plan and kickoff checks are in that README, so the README stands in for the missing files. Code a light-record unit the same way; analyses tell the two shapes apart by the milestone folder (a light record has no `pm-spec.md`).
 
 ### A1. Origin: who first raised it
 

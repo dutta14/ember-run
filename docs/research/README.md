@@ -25,7 +25,7 @@ The research lane turns both into papers without slowing the game, and gives the
 ## How the lane runs
 
 - **Never blocks the game.** Like the polish track, it fits around the roadmap and never edits files an in-flight milestone branch is changing.
-- **Asks through the Architect.** From M9, each kickoff's `architecture.md` has a Research requests table; accepted requests are built by the game lane.
+- **Asks through the Architect.** From M9, each kickoff's `architecture.md` (a light record, from M9.7: the README's Kickoff checks) has a Research requests table; accepted requests are built by the game lane.
 - **Argues in writing.** Disagreements about a request are recorded as numbered threads in the milestone's `decisions.md`.
 - **Codes, never edits, the record.** Milestone docs are frozen; research extracts and codes them into `research/data/`.
 - **Two coders.** The Principal Researcher codes first; a research coder persona on one fixed model codes blind; agreement is reported.

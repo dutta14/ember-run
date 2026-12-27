@@ -24,7 +24,7 @@ Every new `decisions.md` row uses one table: `# | Decision | Options considered 
 
 ## R2 Defect ledger
 
-One row per defect found from now on: milestone, finder (`engineer-self`, `unit`, `e2e`, `qa`, `code-review`, `ci`, `owner`, `playtest`), stage found, severity, area (sim, render, ui, audio, tests, docs), escaped-to (the latest stage it reached), fix commit. It lives in each `qa-report.md` as a table; backfill M1–M8 from QA reports, READMEs and commits.
+One row per defect found from now on: milestone, finder (`engineer-self`, `unit`, `e2e`, `qa`, `code-review`, `ci`, `owner`, `playtest`), stage found, severity, area (sim, render, ui, audio, tests, docs), escaped-to (the latest stage it reached), fix commit. It lives in each `qa-report.md` (a light record, from M9.7: the README's Defect ledger section) as a table; backfill M1–M8 from QA reports, READMEs and commits.
 
 ## R3 Effort and cost record
 
@@ -48,4 +48,4 @@ Before the owner reviews a visual change, the engineer or art director records a
 
 ## R8 Kickoff conflict record
 
-The Architect's kickoff conflict list (owner rule, 2026-12-23) is kept as a numbered table in `architecture.md`, with how each was resolved. On a light-record milestone (from M9.6) the same table is in the README's Kickoff checks.
+The Architect's kickoff conflict list (owner rule, 2026-12-23) is kept as a numbered table in `architecture.md`, with how each was resolved. On a light-record milestone (from M9.7) the same table is in the README's Kickoff checks.
