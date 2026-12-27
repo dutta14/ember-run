@@ -34,9 +34,18 @@ const drawn = async (page: Page): Promise<Record<string, ContentDrawn>> => {
   return d;
 };
 
-/** Wait until content id `id` draws at least one copy (gameplay, not the debug placement). */
-const untilDrawn = (page: Page, id: string): Promise<number> =>
-  until(page, () => (window.__ember!.diagnostics({ content: true }) as ThreeDiagnostics | null)?.content?.drawn?.[id]?.instances ?? 0, 90_000, `${id} drawn`).then(Number);
+/**
+ * Wait until content id `id` draws at least one copy (gameplay, not the debug placement). `id` goes in as the page
+ * function's argument: `until` serialises its function, so a closed-over `id` doesn't exist in the page.
+ */
+const untilDrawn = async (page: Page, id: string): Promise<number> => {
+  const h = await page
+    .waitForFunction((i) => (window.__ember!.diagnostics({ content: true }) as ThreeDiagnostics | null)?.content?.drawn?.[i]?.instances ?? 0, id, { timeout: 90_000, polling: 50 })
+    .catch((e: Error) => {
+      throw new Error(`timed out waiting for ${id} drawn: ${e.message.split('\n')[0]}`);
+    });
+  return Number(await h.jsonValue());
+};
 
 interface Outcome {
   steps: number;
