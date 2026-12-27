@@ -1,5 +1,6 @@
 import { LAYERS } from '../config/engine';
 import { EMBER } from '../config/fox';
+import { drop, take, type HandSlot } from '../kernel/carry';
 // FireGrid, not Hazard: embers ignite cells and read their fuel and state.
 import { CELL_UNBURNED, KIND_BACKBURN, type FireGrid } from './fire';
 import type { FoxState } from './fox';
@@ -27,8 +28,8 @@ export interface Backburn {
   t: number;
 }
 
-export interface EmberState {
-  carried: CarriedEmber | null;
+/** The fox's mouth is a `HandSlot`: `carried` is the ember held, or null. */
+export interface EmberState extends HandSlot<CarriedEmber> {
   drifts: Drift[];
   backburns: Backburn[];
   nextDriftId: number;
@@ -119,8 +120,8 @@ export function stepEmbers(
       const col = Math.floor(fox.x);
       if (!fire.isBurning(col)) {
         const layer = lowestFuelLayer(fire, col);
-        if (layer >= 0 && fire.ignite(col, layer, KIND_BACKBURN)) {
-          state.carried = null;
+        // The drop is accepted only if the backburn lights; a refused drop keeps the ember.
+        if (drop(state, layer >= 0 && fire.ignite(col, layer, KIND_BACKBURN)) !== null) {
           state.repickLock = EMBER.REPICK_LOCK;
           state.backburns.push({ x: fox.x, t: time });
           events.push({ type: 'emberDropped', x: fox.x });
@@ -139,7 +140,7 @@ export function stepEmbers(
     const src = emberSource(state, fox, terrain, fire);
     if (src) {
       if (src === 'drift') removeDrift(state, touchingDrift(state, fox));
-      state.carried = { life: EMBER.LIFE, fadingAnnounced: false };
+      take(state, { life: EMBER.LIFE, fadingAnnounced: false });
       events.push({ type: 'emberPicked', source: src });
     }
   }

@@ -10,23 +10,17 @@ import { createDirector, stepDirector, updatePressure, type DirectorState } from
 import { createEmbers, stepEmbers, type EmberState } from './embers';
 // FireGrid, not Hazard: the world owns and steps the fire.
 import { FireGrid } from './fire';
-import {
-  createFollowers,
-  resolveSheltered,
-  shelteredWeight,
-  stepEscapes,
-  stepFollowers,
-  summarize,
-  type FollowerState,
-} from './followers';
+import { createFollowers, stepEscapes, stepFollowers, summarize, type FollowerState } from './followers';
 import { createFox, exposeFox, foxBody, moveFox, type FoxState } from './fox';
 import { createMeadowState, stepMeadows, type MeadowState } from './meadow';
 import { stepCommit } from './refugeCommit';
 import { REFUGE_RULES } from './refugeKinds';
 import { RefugeRegistry } from './refugeRegistry';
-import { closeCallPoints, refugeBankPoints, refugeCenter, refugeDanger, stepRefuge } from './refuges';
+import { refugeCenter, refugeDanger } from './refuges';
+import { arrive, REFUGE_ZONE } from './refugeZone';
 import { createOwletState, stepOwlets, type OwletState } from './owlets';
 import type { BodyTuning } from '../kernel/body';
+import { stepZones } from '../kernel/zone';
 import type { Rng } from '../kernel/rng';
 import { deriveRng } from './rng';
 import { createScore, distanceFrom, newlyCompleted, totalScore, type ScoreState } from './scoring';
@@ -36,6 +30,7 @@ import { Terrain } from './terrain';
 import { stepTrample } from './trample';
 import type { GameEvent, Input, RefugeSnapshot, RunStats, Snapshot } from './types';
 import { createWeather, effectiveWind, stepWeather, windTrend, type WeatherState } from './weather';
+import type { WorldCtx, WorldState } from './worldCtx';
 
 interface WorldOptions {
   seed: number;
@@ -48,7 +43,7 @@ interface WorldOptions {
 }
 
 /** Owns the whole simulation. `step` is deterministic for a given seed and input sequence. */
-export class World {
+export class World implements WorldState {
   readonly seed: number;
   /** The schedule this run was built with; renderers rebuild their samplers only when it is a different object. */
   readonly biomes: BiomeSchedule;
@@ -71,10 +66,12 @@ export class World {
   over: RunStats | null = null;
   readonly body: BodyTuning;
 
-  private events: GameEvent[] = [];
+  /** This step's events (swapped out by `drainEvents`). */
+  events: GameEvent[] = [];
   private spare: GameEvent[] = [];
   private readonly completed: Set<ObjectiveId>;
   private readonly completedThisRun: ObjectiveId[] = [];
+  private readonly ctx: WorldCtx = { w: this, wind: 0, wildFront: 0 };
 
   constructor(opts: WorldOptions) {
     this.seed = opts.seed >>> 0;
@@ -118,33 +115,7 @@ export class World {
     this.events.push({ type: 'rabbitsEscaping', refugeId, kind: r?.def.kind ?? 'stream', n, protected: r?.protected ?? false });
   };
 
-  private onArrive = (refugeId: number): void => {
-    const r = this.refuges.get(refugeId);
-    if (!r) return;
-    if (r.state === 'idle') r.state = 'sheltering';
-    if (r.state === 'banked') {
-      // A straggler reaching an already-banked refuge is saved too (no second protection bonus).
-      const weight = shelteredWeight(this.followers, refugeId);
-      const n = resolveSheltered(this.followers, refugeId, 'banked', this.time);
-      const points = refugeBankPoints(r, weight, false);
-      this.score.saved += n;
-      this.score.bankPoints += points;
-      this.events.push({ type: 'refugeBanked', refugeId, n, protected: r.protected, points, kind: r.def.kind });
-      return;
-    }
-    if (r.state === 'failed') {
-      for (const rabbit of this.followers.rabbits) {
-        if (rabbit.state === 'sheltered' && rabbit.refugeId === refugeId) {
-          rabbit.state = 'scattered';
-          rabbit.stateT = this.time;
-          this.events.push({ type: 'followerScattered', id: rabbit.id, species: rabbit.kind });
-        }
-      }
-      return;
-    }
-    r.count++;
-    this.events.push({ type: 'sheltered', refugeId, n: r.count, kind: r.def.kind });
-  };
+  private onArrive = (refugeId: number): void => arrive(this, refugeId);
 
   step(input: Input): void {
     if (this.over) return;
@@ -162,6 +133,7 @@ export class World {
     updatePressure(this.director, this.score.distance, this.terrain.biome.at(fox.x).wind.MULT);
     stepWeather(this.weather, this.score.distance, dt, this.events);
     const wind = this.wind;
+    this.ctx.wind = wind;
 
     const shelterX0 = this.leftmostShelterX0();
     const front = this.frontX;
@@ -179,30 +151,14 @@ export class World {
 
     // One wildfire front per step (backburns excluded) for every rule that asks where the wildfire is.
     const wildFront = wildFrontX(this.fire);
+    this.ctx.wildFront = wildFront;
     stepMeadows(this.meadows, this.refuges, this.fire, this.terrain, fox.x, this.followers, dt, this.events, wildFront);
     stepCommit(this.refuges, fox, this.followers, this.time, dt, this.events);
     stepFollowers(this.followers, fox, this.terrain, this.fire, wind, this.time, dt, this.events, this.refugeSpan, this.onArrive);
     stepTrample(this.fire, this.followers.rabbits);
     stepOwlets(this.owlets, { followers: this.followers, terrain: this.terrain, fire: this.fire, distance: this.score.distance, foxX: fox.x, wildFrontX: wildFront, time: this.time, events: this.events });
 
-    for (const r of this.refuges) {
-      const outcome = stepRefuge(r, this.fire, this.embers.backburns, wind, dt, wildFront);
-      if (outcome === 'failed') {
-        const n = resolveSheltered(this.followers, r.def.id, 'scattered', this.time);
-        this.score.ranOff += n;
-        this.events.push({ type: 'refugeFailed', refugeId: r.def.id, n, kind: r.def.kind });
-      } else if (outcome === 'banked') {
-        const weight = shelteredWeight(this.followers, r.def.id);
-        const n = resolveSheltered(this.followers, r.def.id, 'banked', this.time);
-        const points = refugeBankPoints(r, weight, r.protected);
-        this.score.saved += n;
-        this.score.bankPoints += points;
-        if (r.protected) this.score.refugesProtected++;
-        this.events.push({ type: 'refugeBanked', refugeId: r.def.id, n, protected: r.protected, points, kind: r.def.kind });
-        const cc = closeCallPoints(r);
-        if (cc > 0) this.events.push({ type: 'refugeCloseCall', refugeId: r.def.id, kind: r.def.kind, points: cc });
-      }
-    }
+    stepZones(this.refuges.all(), REFUGE_ZONE, this.ctx, dt);
 
     stepEscapes(this.followers, this.time, this.onEscape);
 

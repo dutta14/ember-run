@@ -2,6 +2,7 @@ import type { BiomeGameplay } from '../biomes/gameplay';
 import type { BiomeSampler } from '../biomes/sampler';
 import { DEER, TERRAIN, WORLD } from '../config/world';
 import type { Ground } from '../kernel/ground';
+import type { DropZone } from '../kernel/zone';
 import { fbm1D, valueNoise1D } from './noise';
 import { REFUGE_TERRAIN, TERRAIN_REFUGE_KINDS, pickTerrainKind, terrainRowOf, type RefugeSurface, type TerrainRefugeDef } from './refugeTerrain';
 import type { Rng } from '../kernel/rng';
@@ -9,7 +10,8 @@ import { deriveRng } from './rng';
 import type { RefugeKind } from './types';
 
 
-interface RefugeDefBase {
+/** A refuge is a kernel drop zone: its span is `[x0, x1)`. */
+interface RefugeDefBase extends DropZone {
   /** Unique id (A9). Terrain refuges count up from 0; runtime ones from `RUNTIME_ID_BASE` (refugeRegistry.ts). */
   id: number;
   /** First refuge column (inclusive). */

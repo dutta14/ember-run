@@ -1,7 +1,9 @@
 import { FOLLOWER } from '../config/animals';
 import { SIM } from '../config/engine';
 import { FOX } from '../config/fox';
+import { join, leave, type BackSlot, type Line } from '../kernel/carry';
 import { wadingAt } from '../kernel/ground';
+import { inZone } from '../kernel/zone';
 import type { Hazard } from '../kernel/hazard';
 import type { FoxState } from './fox';
 import type { Terrain } from './terrain';
@@ -33,9 +35,9 @@ export interface Rabbit {
 export interface FollowerState {
   rabbits: Rabbit[];
   /** Ids of rabbits in the line, front first. */
-  line: number[];
+  line: Line;
   /** Ids of animals riding on the fox (A3), in pickup order. */
-  carried: number[];
+  carried: BackSlot;
   /** Terrain spawn-list entries consumed, per species. */
   spawned: Record<Species, number>;
   nextId: number;
@@ -47,6 +49,8 @@ export interface FollowerState {
 
 const CRUMB_CAP = Math.ceil(FOLLOWER.CRUMB_SECONDS / SIM.DT);
 const SPAWN_AHEAD = 120;
+/** Room on the fox's back: every carried species at its own max at once (`canJoin` enforces each species' max). */
+const BACK_CAPACITY = SPECIES_ORDER.reduce((n, k) => (SPECIES[k].carried ? n + SPECIES[k].max : n), 0);
 
 export function createFollowers(): FollowerState {
   return {
@@ -215,7 +219,7 @@ export function stepFollowers(
 
     if (r.state === 'committed') {
       const span = refugeSpan(r.refugeId);
-      if (span && r.x >= span.x0 && r.x < span.x1) {
+      if (span && inZone(span, r.x)) {
         r.state = 'sheltered';
         r.stateT = time;
         r.vx = 0;
@@ -228,7 +232,7 @@ export function stepFollowers(
     if (inDanger(r, fire, wind)) r.scareT += dt;
     else r.scareT = Math.max(0, r.scareT - dt);
     if (r.scareT > rules.scareTime) {
-      if (r.state === 'following') f.line.splice(f.line.indexOf(r.id), 1);
+      if (r.state === 'following') leave(f.line, r.id);
       r.state = 'scattered';
       r.stateT = time;
       events.push({ type: 'followerScattered', id: r.id, species: r.kind });
@@ -248,13 +252,13 @@ function recruit(f: FollowerState, r: Rabbit, rules: SpeciesRules, time: number,
   r.stateT = time;
   if (rules.carried) {
     r.state = 'carried';
-    f.carried.push(r.id);
+    join(f.carried, r.id, BACK_CAPACITY);
     events.push({ type: 'followerCarried', id: r.id, species: r.kind });
     return;
   }
   r.state = 'following';
   r.delaySteps = delayStepsForSlot(f.line.length);
-  f.line.push(r.id);
+  join(f.line, r.id, FOLLOWER.MAX_LINE);
   events.push({ type: 'followerJoined', id: r.id, species: r.kind });
 }
 
