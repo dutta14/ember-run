@@ -1,6 +1,6 @@
 # M9.5 Genre kernel: summary
 
-**Status:** In progress. WP-0 (baselines, L1 pin, sim perf harness) on `game/m9.5` (not pushed).
+**Status:** In progress. WP-0 (baselines, L1 pin, sim perf harness), WP-1 (kernel ground, hazard, body, RNG, events) and WP-2 (hazard readers) on `game/m9.5` (not pushed).
 
 ## Baselines (WP-0)
 
@@ -58,3 +58,29 @@ The five M9 pins (GOLDEN in `sim/world.test.ts`, `game/loop.trace.test.ts` `9975
 
 - L1 pinned in its own commit; the driver lives in the test file so it can't drift.
 - `scripts/m95-sim-perf.mjs` times live steps only, replaying a recorded driver run.
+
+### WP-1 (kernel: ground, hazard, body, RNG, events)
+
+- `src/kernel/` holds `rng.ts` (RNG primitives; the salts stay in `sim/rng.ts`, decision 14), `events.ts` (`EventSink`), `ground.ts` (`Ground`, `wadingAt`), `hazard.ts` (the five-member `Hazard`) and `body.ts` (`moveBody`, `moveFox`'s physics with renames only, decision 16).
+- `Terrain implements Ground` (`waterDepth` is a prototype getter so the `Object.keys` pins don't move, decision 19); `FireGrid implements Hazard` through three thin wrappers (`front`, `activeAt`, `activeInRange`).
+- `moveFox` stays the fox's entry point as one `moveBody` call (decision 17). 34 movement tests moved to `kernel/body.test.ts`, run against a stub `Ground` and test tuning; `fox.test.ts` keeps the 7 exposure tests.
+- `kernel/layering.guard.test.ts`: non-test kernel files import only kernel files (decision 22).
+
+### WP-2 (hazard readers)
+
+- Followers read the fire only through `Hazard`; refuge base exposure and the near-burning check go through `Hazard`. Every other `FireGrid` import in `src/sim` names its fire rule in a comment (decisions 9, 23).
+
+### After WP-2
+
+| Measure | WP-0 | After WP-2 |
+| --- | --- | --- |
+| Production `src/**` | 38,599 | 38,776 (+177, +0.5%) |
+| `src/kernel/**` (non-test) | 0 | 340 (largest `body.ts`, 250) |
+| `sim/world.ts` | 333 | 336 (WP-3 shrinks it) |
+| `sim/fox.ts` | 300 | 145 |
+| 3D load path | 361,572 B | 361,744 B (+172 B; `index` +173, `weather` −1) |
+| 2D load path | 206,384 B | 206,563 B (+179 B; `index` +173, `Renderer` +7, `weather` −1) |
+| Import cycles | 3 | 3 (the same) |
+| Sim cost, median ms / 1,000 steps (`--base 610cbe6`) | 10.9 | 10.7 (−1.6%) |
+
+All six pins (the five M9 pins and L1) pass unchanged after every commit; the R5 table is empty. Full suite: 116 files, 2,486 tests.
