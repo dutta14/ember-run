@@ -29,6 +29,7 @@
 
 - **Polish items that fit here:** <none | P<n>, folded in or kept as a baseline>
 - **Research requests:** <ID: accepted, deferred or rejected, and why>
+- **Research prerequisites:** <none | what this milestone needs from the research lane, and whether it's ready>
 
 ## Plan
 
@@ -58,6 +59,15 @@
 | Agent sessions | <count and roles> |
 | Models | <as recorded, or why not> |
 | Review/fix loops | <count> |
+
+## Research closeout
+
+| Item | Record |
+| --- | --- |
+| Units extracted | <n decisions.md rows, n owner-level units, n R2 rows> |
+| Coded | <n by both coders (models); κ per dimension for the batch; n adjudicated> |
+| Roadmap research work | <what the ROADMAP row named, done or deferred and why> |
+| Paper data status | <papers refreshed> |
 
 ## Still weak
 

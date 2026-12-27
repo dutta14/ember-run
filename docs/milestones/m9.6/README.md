@@ -29,6 +29,7 @@ Out of scope: changing the full record, and retrofitting earlier milestones (the
 3. AGENTS.md: "Which record a milestone uses", with the light pipeline; light equivalents where the engineer, QA and research-lane rules name full-record files.
 4. Research lane (`docs/research/` only, separate commits): codebook v1.1, and where R2, R3, R8 and the Research requests table live in a light record.
 5. Code review, then fixes. Then this README, the ROADMAP tick and the log rows.
+6. Research closeout (decisions 11–12, added after the owner asked for the two workstreams to go hand in hand): the research catch-up commits joined this pull request, and the closeout became part of every milestone's definition of done.
 
 ## Evidence
 
@@ -62,6 +63,15 @@ Out of scope: changing the full record, and retrofitting earlier milestones (the
 | Agent sessions | One orchestrated session (Architect and research lane) plus one code-review agent |
 | Models | GitHub Copilot CLI in Auto mode; the model per turn isn't recorded |
 | Review/fix loops | One |
+
+## Research closeout
+
+| Item | Record |
+| --- | --- |
+| Units extracted | 675 `decisions.md` units through M9.6 (pilot sample frozen, RD12); 154 owner-level units (RD13); M9.6's 6 R2 rows (all code review) |
+| Coded | The 30-unit pilot (v1.1), both coders: κ before adjudication 0.45–1.0 by dimension, reported with PABAK in [pilot.md](../../research/pilot.md); rules R-a–R-j became codebook v1.2. M9.6's own units are **not coded yet**: they go into the full pass, which needs the A6 pilot first (both ride with M9.7–M9.8, RD14). The 6 R2 rows are **deferred** to the Part B pilot with M9.7, because the Part B codebook hasn't been piloted yet |
+| Roadmap research work | Codebook v1.1 (light records), v1.2 (pilot rules), v1.3 (owner-level pool, A6 level); R6 re-pointed to M9.9 and R4 to M9.95; RD12–RD14 |
+| Paper data status | Papers 1–4 refreshed |
 
 ## Still weak
 

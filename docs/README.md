@@ -28,14 +28,14 @@ Each milestone gets a folder, `milestones/<id>/`. Which files it holds depends o
 | `decisions.md` | Orchestrator | Every product, design and architecture decision made during the milestone: what was decided, the options considered, why, and who raised it (a spec, a review, a playtest, the owner) |
 | `qa-report.md` | QA | Which test covers each acceptance criterion, bugs found and fixed |
 | `asset-report.md` | Asset agent | `Game + Asset` milestones only. Per asset: content ID, asset-roadmap row, build route (scripted Blender, AI-generated plus cleanup, or licensed), licence, size per quality tier against its budget, the art director's verdict, and whether the procedural version has been deleted |
-| `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
+| `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak, and a **Research closeout** section (from M9.6; [AGENTS.md](../AGENTS.md#research-lane)) |
 | `screens/` | | Key screenshots from the visual checks. **Local only:** gitignored and never committed, so they never reach GitHub. Docs may name screenshot files as evidence, but must not embed or link them |
 
 ### Which record
 
 Introduced in M9.6 and used from M9.7, there are two records and no other way to skip files ([M9.6 decisions 3–4](milestones/m9.6/decisions.md)); M9.6 itself was recorded under the rule this replaced. The Architect picks one at kickoff and the owner can override it.
 
-- **Light record:** `README.md` and `decisions.md` only, from the [light-record template](templates/light-record.md). The README holds scope, kickoff checks, plan, evidence, the R2 defect ledger, the R3 effort record and what's still weak. For a milestone that changes **nothing a player sees**: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs, most often `architecture.md` for a new interface, and stay light.
+- **Light record:** `README.md` and `decisions.md` only, from the [light-record template](templates/light-record.md). The README holds scope, kickoff checks, plan, evidence, the R2 defect ledger, the R3 effort record, the research closeout and what's still weak. For a milestone that changes **nothing a player sees**: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs, most often `architecture.md` for a new interface, and stay light.
 - **Full record:** the table above. For anything a player sees or hears (sim, render, audio, UI or copy), any GOLDEN re-pin, and every `Game + Asset` milestone.
 - **Switching:** if a light milestone grows into player-visible work, it switches to the full record before continuing, and the switch is a decision in its `decisions.md`.
 - `decisions.md` is always its own file, in both records: the research lane's extractor reads only `milestones/*/decisions.md` ([M9.6 decision 1](milestones/m9.6/decisions.md)).
@@ -49,7 +49,8 @@ A milestone isn't done until:
 2. `decisions.md` lists every decision made during the milestone, including those made in review, QA and playtests.
 3. `README.md` records the status, the commit, the exit-test result and what's still weak.
 4. The architecture log below has a row for the milestone. The design docs are updated where the decisions changed the plan: the relevant [`design/`](design/) topic file, [ROADMAP.md](ROADMAP.md), and the decision log in [design/decisions.md](design/decisions.md). Keep [GAME_DESIGN.md](GAME_DESIGN.md) itself short.
-5. All of the above is committed in the same change as the code, or the change immediately after it.
+5. **Research closeout** is in (owner, 2026-12-27; [AGENTS.md](../AGENTS.md#research-lane)): the milestone's decisions, owner-level units and R2 rows are extracted and coded by both coders, the research work its ROADMAP row names is done, and the README's Research closeout section says so, or says what was deferred and why.
+6. All of the above is committed in the same change as the code, or the change immediately after it, on the same pull request.
 
 ## Iteration speed and when E2E runs (owner rule, 2026-12-20)
 

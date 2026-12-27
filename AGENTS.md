@@ -8,7 +8,7 @@ Ember Run has two delivery lanes. Each milestone needs one or both:
 
 | Lane | Who | Roadmap |
 | --- | --- | --- |
-| **Game** | The team pipeline from the global instructions: Architect → PM → Designer → Copywriter → Engineer → QA → Code Review → Engineer (fix). In this repo, the Engineer and Engineer (fix) steps use the **game engineer** and the QA step uses the **game QA engineer** (both below), instead of the global frontend engineer and QA engineer | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| **Game** | The team pipeline from the global instructions: Architect → PM → Designer → Copywriter → Engineer → QA → Code Review → Engineer (fix), then a **research closeout** ([Research lane](#research-lane)). In this repo, the Engineer and Engineer (fix) steps use the **game engineer** and the QA step uses the **game QA engineer** (both below), instead of the global frontend engineer and QA engineer | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | **Asset** | The asset agent (below), reviewed by the art director (designer agent) | [docs/ASSET_ROADMAP.md](docs/ASSET_ROADMAP.md) |
 
 **To check, read the `Agents` column of the milestone's row in [docs/ROADMAP.md](docs/ROADMAP.md):**
@@ -18,7 +18,7 @@ Ember Run has two delivery lanes. Each milestone needs one or both:
 
 The asset lane can't run before the pipeline exists (M8) and the current content is on it (M9). Between game milestones, the asset agent may also work ahead on later asset rows; that never blocks the game lane.
 
-**Research lane (owner, 2026-12-26).** Alongside the two delivery lanes, a research lane studies the game and the way it's built, and writes papers from it ([docs/research/](docs/research/README.md)). It never blocks a milestone and never edits game files; it asks for what it needs through the Research requests table at kickoff ([Research lane](#research-lane) below).
+**Research lane (owner, 2026-12-26).** Alongside the two delivery lanes, a research lane studies the game and the way it's built, and writes papers from it ([docs/research/](docs/research/README.md)). It never edits game files. **It travels with every milestone (owner, 2026-12-27):** research prerequisites are checked at kickoff, and a **research closeout** lands on the same branch and pull request before the milestone is ✅ ([Research lane](#research-lane) below).
 
 ## Which record a milestone uses
 
@@ -27,7 +27,7 @@ From M9.7 every milestone uses one of two records (introduced in M9.6) ([docs/RE
 - **Light** when the milestone changes nothing a player sees: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs (most often `architecture.md` for a new interface).
 - **Full** for anything a player sees or hears, any GOLDEN re-pin, and every `Game + Asset` milestone. If a light milestone grows into that, switch before continuing and log it in `decisions.md`.
 
-**Light pipeline:** Architect (kickoff checks and plan, in the README) → game engineer → game QA engineer, **only when `src/` or `e2e/` changes** → code review → engineer (fix). The PM, Designer and Copywriter are skipped: there is no player-facing surface to specify. The kickoff conflict list, the polish check and the Research requests table still happen; they go in the README's Kickoff checks. A light milestone that changes nothing under `src/` writes no E2E spec ([M9.6 decision 2](docs/milestones/m9.6/decisions.md)).
+**Light pipeline:** Architect (kickoff checks and plan, in the README) → game engineer → game QA engineer, **only when `src/` or `e2e/` changes** → code review → engineer (fix) → research closeout. The PM, Designer and Copywriter are skipped: there is no player-facing surface to specify. The kickoff conflict list, the polish check and the Research requests table still happen; they go in the README's Kickoff checks. A light milestone that changes nothing under `src/` writes no E2E spec ([M9.6 decision 2](docs/milestones/m9.6/decisions.md)).
 
 ## Running a `Game + Asset` milestone
 
@@ -132,16 +132,24 @@ Your process for each asset:
 
 Started by the owner on 2026-12-26. The plan, papers and decisions live in [docs/research/](docs/research/README.md). The Principal Researcher is played by the orchestrator, or by an agent it starts with the preamble below.
 
-**How it fits a milestone:**
+**How it fits a milestone (owner, 2026-12-27: the two workstreams go hand in hand).** Research is part of every milestone's definition of done, not a separate backlog:
 1. **At kickoff,** the Architect reads the open requests in [docs/research/instrumentation.md](docs/research/instrumentation.md) and adds a **Research requests** table to `architecture.md` (a light record: the README's Kickoff checks): request ID, accepted, deferred or rejected, and why. Accepted requests are built by the game lane like any other work; they may not change gameplay or cost a measurable frame or bundle budget.
-2. **Disagreements are argued in writing.** If the Architect or game engineer disagrees with a request, the exchange is recorded in the milestone's `decisions.md` as a numbered thread: each side's position and evidence, numbered challenges, a reply to every challenge, concessions, and the outcome. The discussion is part of the record the papers study.
-3. **At close,** the milestone README records the agent models used (owner, 2026-12-26).
-4. **Research analysis** happens in the main `ember-run` folder (owner, 2026-12-26: one folder), on whatever branch is checked out, and only in `docs/research/` and `research/`, so it never conflicts with milestone work. Research commits stage only those paths.
+2. **Also at kickoff, research prerequisites:** anything this milestone needs from the research lane (a protocol, a codebook rule, a request spec) must be ready before work starts; the README lists them. Example: M9.9's playtest needs the R6 protocol. The milestone's ROADMAP row names the research work that rides with it.
+3. **Disagreements are argued in writing.** If the Architect or game engineer disagrees with a request, the exchange is recorded in the milestone's `decisions.md` as a numbered thread: each side's position and evidence, numbered challenges, a reply to every challenge, concessions, and the outcome. The discussion is part of the record the papers study.
+4. **Research closeout,** the last pipeline step, after the engineer's fix pass and before the ROADMAP row is ticked ✅. On the milestone branch and in its pull request, research commits:
+   - re-extract decisions and owner-level units (`research/tools/extract-*.mjs`) so the dataset includes this milestone;
+   - code the new units with both coders (blind, fixed models, below) and adjudicate;
+   - code the milestone's R2 defect ledger rows;
+   - do the research work the ROADMAP row names, and refresh each paper's data status.
+
+   The README's **Research closeout** section records what was coded, κ for the batch, and anything deferred with a reason. The **orchestrator** writes that section from the research lane's numbers, in a non-research commit, while the milestone is still open; milestone docs freeze at merge. Research findings advise; they never overrule a game decision.
+5. **At close,** the milestone README records the agent models used (owner, 2026-12-26).
+6. **Research analysis** happens in the main `ember-run` folder (owner, 2026-12-26: one folder), on the milestone branch, and only in `docs/research/` and `research/`. Research commits stage only those paths.
 
 **Data rules (owner, 2026-12-26):**
 - Coded data and paper drafts are public, in `docs/research/` and `research/data/`.
 - **Agent session transcripts and playtest notes never enter the repo**, including its history. The owner redacts transcripts first; they're kept outside the repo, and papers quote short excerpts only.
-- Milestone docs are frozen. Research codes them into separate data files and never edits them.
+- Milestone docs are frozen once merged. Research codes them into separate data files and never edits them; an open milestone's Research closeout section is written by the orchestrator (step 4 above).
 
 ### Principal Researcher
 
@@ -162,7 +170,7 @@ Your principles:
 The second coder for papers 1 and 2 (owner, 2026-12-26). It codes the same items as the Principal Researcher, independently, so agreement can be reported.
 
 **Rules for running it:**
-- **One fixed model per codebook version,** recorded with every label. Auto mode must not switch models within a coding version.
+- **Fixed models, from different families (owner, 2026-12-27):** coder 1 (the Principal Researcher's coding) runs as a subagent on `claude-opus-5.6`; the research coder runs on `gpt-6.1-sol`. Both are recorded with every label. Coding never runs in Auto mode, whose model isn't recorded. Changing either model starts a new codebook version.
 - **Blind:** it never sees the primary coder's labels or another session's labels.
 - **The codebook is its only instruction** besides the preamble below. It codes from the item's text and its milestone context only, with no web access.
 - **Abstains** when the codebook doesn't cover an item, naming the missing rule.
