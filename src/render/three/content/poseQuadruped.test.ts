@@ -192,6 +192,21 @@ describe('SkinnedFollowers: a follower species drawn from a skinned model', () =
     expect(draw.meshes.every((m) => parent.children[0]?.getObjectById(m.id) !== undefined)).toBe(true);
   });
 
+  it('reads as drawing nothing between a tier swap and the next frame, without throwing (diagnostics mid-swap)', async () => {
+    const scene = new Scene();
+    const parent = new Group();
+    scene.add(parent);
+    const draw = new SkinnedFollowers(Object.assign(await fixture(), { id: 'test-quadruped', tier: 'high' as const }), FOLLOWER_MOTION.rabbit, 2, parent, entry.heightM ?? 1);
+    draw.begin();
+    draw.push(world(1, 2), restPose());
+    draw.push(world(3, 2), restPose());
+    draw.end();
+    draw.retarget(Object.assign(await fixture(), { id: 'test-quadruped', tier: 'low' as const }));
+    expect(draw.count).toBe(0);
+    expect(draw.shown).toBe(0);
+    expect(draw.copies()).toEqual([]);
+  });
+
   it('poses each copy from its own pushed LimbPose', async () => {
     const parent = new Group();
     const draw = new SkinnedFollowers(Object.assign(await fixture(), { id: 'test-quadruped', tier: 'high' as const }), FOLLOWER_MOTION.deer, 2, parent, 1);

@@ -123,6 +123,8 @@ export class SkinnedFollowers implements FollowerDraw {
     this.dispose();
     this.pool.length = 0;
     this.meshes.length = 0;
+    // The swap lands between frames: until the next `begin`, nothing is drawn, so a diagnostics read sees no copies.
+    this.n = 0;
     this.handle = next;
   }
 
