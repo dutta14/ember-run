@@ -1,6 +1,6 @@
 # M9 Content registry for every visual: summary
 
-**Status:** Built; QA and code review done, and every finding fixed in one engineer fix pass ([qa-report.md](qa-report.md) R2 ledger, decisions 51–55). WP-0 to WP-5 on `game/m9` (not pushed). The yardstick overruns and K9 are accepted provisionally by the Architect (decision 56) pending the owner's confirmation; E2E runs on CI when the owner says to push.
+**Status:** Built; QA and code review done, and every finding fixed in one engineer fix pass ([qa-report.md](qa-report.md) R2 ledger, decisions 51–55). Shipped: the owner gave the go-ahead to push (2026-12-26), which confirms the yardstick overruns and K9 (decision 56); E2E runs on CI in the merge PR.
 
 ## Baselines (WP-0)
 
