@@ -6,10 +6,11 @@ import { posix } from 'node:path';
  * fails here even when it would type-check. Keys are paths relative to `src/`.
  */
 const SOURCES: Record<string, string> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true })).map(([k, v]) => [posix.join('kernel', k), v]),
+  Object.entries(import.meta.glob<string>('./**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })).map(([k, v]) => [posix.join('kernel', k), v]),
 );
 
-const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?[^'"]*?from\s+'([^']+)'|(?:^|\n)\s*import\s+'([^']+)'|import\('([^']+)'\)/g;
+/** Static, side-effect, dynamic and `import.meta.glob` specifiers, in any quote style (M9.5 QA). */
+const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?[^'"`;]*?from\s+(['"`])([^'"`]+)\1|(?:^|\n)\s*import\s+(['"`])([^'"`]+)\3|import(?:\.meta\.glob(?:<[^>]*>)?)?\(\s*\[?\s*(['"`])([^'"`]+)\5/g;
 const isTest = (f: string): boolean => /\.test\.tsx?$/.test(f);
 
 /** Every import from a non-test kernel file that leaves the kernel, as "file → import". */
@@ -18,7 +19,7 @@ export function kernelViolations(files: Record<string, string>): string[] {
   for (const [file, src] of Object.entries(files)) {
     if (!file.startsWith('kernel/') || isTest(file)) continue;
     for (const m of src.matchAll(IMPORT)) {
-      const spec = m[1] ?? m[2] ?? m[3] ?? '';
+      const spec = m[2] ?? m[4] ?? m[6] ?? '';
       const to = spec.startsWith('.') ? posix.join(posix.dirname(file), spec) : spec;
       if (!to.startsWith('kernel/')) out.push(`${file} → ${to}`);
     }
@@ -52,7 +53,16 @@ describe('M9.5 kernel layering guard', () => {
           "import { Application } from 'pixi.js';",
           "import { wadingAt } from './ground';",
           "import type { Rng } from './rng';",
+          'import { W } from "../sim/world";',
+          'import type { Q } from "../../src/sim/types";',
+          'export * from `../sim/fox`;',
+          "import type {\n  A,\n  B,\n} from '../sim/../game/loop';",
+          "const g = import.meta.glob<string>('../sim/*.ts', { eager: true });",
+          'const h = import.meta.glob(["../render/*.ts"]);',
+          'const d = import( "../audio/lazy" );',
+          "import { body } from '../kernel/body';",
         ].join('\n'),
+        'kernel/view.tsx': "import { Hud } from '../ui/hud';",
         'kernel/body.test.ts': "import { FOX } from '../config/fox';",
       }),
     ).toEqual([
@@ -63,6 +73,14 @@ describe('M9.5 kernel layering guard', () => {
       'kernel/body.ts → render/lazy',
       'kernel/body.ts → three',
       'kernel/body.ts → pixi.js',
+      'kernel/body.ts → sim/world',
+      'kernel/body.ts → ../src/sim/types',
+      'kernel/body.ts → sim/fox',
+      'kernel/body.ts → game/loop',
+      'kernel/body.ts → sim/*.ts',
+      'kernel/body.ts → render/*.ts',
+      'kernel/body.ts → audio/lazy',
+      'kernel/view.tsx → ui/hud',
     ]);
   });
 });

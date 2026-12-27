@@ -5,7 +5,8 @@
  * because this folder may not import `node:path` either. This file is left out of the scan: its fixtures are
  * forbidden imports on purpose.
  */
-const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?[^'"]*?from\s+'([^']+)'|(?:^|\n)\s*import\s+'([^']+)'|import\('([^']+)'\)/g;
+/** Static, side-effect, dynamic and `import.meta.glob` specifiers, in any quote style (M9.5 QA). */
+const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?[^'"`;]*?from\s+(['"`])([^'"`]+)\1|(?:^|\n)\s*import\s+(['"`])([^'"`]+)\3|import(?:\.meta\.glob(?:<[^>]*>)?)?\(\s*\[?\s*(['"`])([^'"`]+)\5/g;
 
 /** `spec` resolved against `file`'s folder, relative to `src/` (bare package names pass through). */
 function resolve(file: string, spec: string): string {
@@ -30,7 +31,7 @@ export function foragerViolations(files: Record<string, string>): string[] {
   const out: string[] = [];
   for (const [file, src] of Object.entries(files)) {
     for (const m of src.matchAll(IMPORT)) {
-      const to = resolve(file, m[1] ?? m[2] ?? m[3] ?? '');
+      const to = resolve(file, m[2] ?? m[4] ?? m[6] ?? '');
       if (file.startsWith('games/forager/') && !to.startsWith('kernel/') && !to.startsWith('games/forager/')) {
         out.push(`${file} → ${to}: the forager imports only the kernel and itself`);
       }
@@ -67,10 +68,13 @@ describe('M9.5 forager guard', () => {
           "const m = import('../../render/lazy');",
           "import { moveBody } from '../../kernel/body';",
           "import { Nightfall } from './night';",
+          'import { Fox } from "../../sim/fox";',
+          "import type {\n  Rng,\n} from '../../kernel/../sim/rng';",
+          'const g = import.meta.glob(`../../game/*.ts`);',
         ].join('\n'),
         'games/forager/forager.test.ts': "import { posix } from 'node:path';\nimport { it } from 'vitest';",
         'game/loop.ts': "import { ForagerWorld } from '../games/forager/world';",
-        'main.tsx': "const f = import('./games/forager/world');",
+        'main.tsx': "const f = import('./games/forager/world');\nconst all = import.meta.glob(\"./games/**/*.ts\");",
         'sim/world.test.ts': "import { ForagerWorld } from '../games/forager/world';",
       }),
     ).toEqual([
@@ -80,10 +84,14 @@ describe('M9.5 forager guard', () => {
       'games/forager/world.ts → games/other/game: the forager imports only the kernel and itself',
       'games/forager/world.ts → three: the forager imports only the kernel and itself',
       'games/forager/world.ts → render/lazy: the forager imports only the kernel and itself',
+      'games/forager/world.ts → sim/fox: the forager imports only the kernel and itself',
+      'games/forager/world.ts → sim/rng: the forager imports only the kernel and itself',
+      'games/forager/world.ts → game/*.ts: the forager imports only the kernel and itself',
       'games/forager/forager.test.ts → node:path: the forager imports only the kernel and itself',
       'games/forager/forager.test.ts → vitest: the forager imports only the kernel and itself',
       'game/loop.ts → games/forager/world: games never reach a player build',
       'main.tsx → games/forager/world: games never reach a player build',
+      'main.tsx → games/**/*.ts: games never reach a player build',
       'sim/world.test.ts → games/forager/world: games never reach a player build',
     ]);
   });
