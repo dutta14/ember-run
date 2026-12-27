@@ -246,4 +246,23 @@ describe('FireGrid as a Hazard', () => {
     expect(f.activeInRange(45, 49.999)).toBe(false);
     expect(f.activeInRange(55, 45)).toBe(false);
   });
+
+  it('answers every point and range query exactly as the pre-refactor calls did while a fire spreads', () => {
+    const f = grid(flatTerrain());
+    f.ignite(50, LAYER.GROUND);
+    const rng = createRng(95);
+    for (let step = 0; step < 600; step++) {
+      run(f, 1 / 60);
+      if (step % 20 !== 0) continue;
+      for (let i = 0; i < 60; i++) {
+        const a = rng.range(f.minCol - 2, f.maxCol + 2);
+        const b = a + rng.range(-7.5, 22.5);
+        expect(f.activeAt(a)).toBe(f.isBurning(Math.floor(a)));
+        expect(f.activeInRange(a, b)).toBe(f.burningInRange(a, b));
+        expect(f.front()).toBe(f.burningCount > 0 ? f.frontX : null);
+      }
+    }
+    expect(f.burningCount).toBeGreaterThan(0);
+    expect(f.activeAt(-0.5)).toBe(f.isBurning(-1));
+  });
 });
