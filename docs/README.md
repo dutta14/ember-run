@@ -11,10 +11,13 @@
   - **[FUTURE.md](FUTURE.md)** is a brainstorm of where the product could go after M30 (owner, 2026-12-26). Not planned; to revisit later.
   - **[research/](research/README.md)** is the research lane (owner, 2026-12-26): papers about the game and about directing the AI team that builds it, the data they use, and the research requests each milestone's kickoff considers.
 - **`milestones/`** is the permanent record of how each milestone was planned and checked. **It's a deliverable just like the code.** Every milestone records its requirements, product decisions, design decisions and architecture notes, each with its reasoning. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
+- **[`templates/`](templates/)** holds the [light-record template](templates/light-record.md) for small milestones (from M9.6).
 
 ## How each milestone is documented
 
-Each milestone gets a folder, `milestones/<id>/`, containing:
+Each milestone gets a folder, `milestones/<id>/`. Which files it holds depends on its record: the **full record** below, or the **light record** ([Which record](#which-record)).
+
+**Full record:**
 
 | File | Author role | What it is |
 | --- | --- | --- |
@@ -28,14 +31,21 @@ Each milestone gets a folder, `milestones/<id>/`, containing:
 | `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
 | `screens/` | | Key screenshots from the visual checks. **Local only:** gitignored and never committed, so they never reach GitHub. Docs may name screenshot files as evidence, but must not embed or link them |
 
-Small milestones can skip files. Their README says which ones and why.
+### Which record
+
+From M9.6 there are two records, and no other way to skip files ([M9.6 decision 4](milestones/m9.6/decisions.md)). The Architect picks one at kickoff and the owner can override it.
+
+- **Light record:** `README.md` and `decisions.md` only, from the [light-record template](templates/light-record.md). The README holds scope, kickoff checks, plan, evidence, the R2 defect ledger, the R3 effort record and what's still weak. For a milestone that changes **nothing a player sees**: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs, most often `architecture.md` for a new interface, and stay light.
+- **Full record:** the table above. For anything a player sees or hears (sim, render, audio, UI or copy), any GOLDEN re-pin, and every `Game + Asset` milestone.
+- **Switching:** if a light milestone grows into player-visible work, it switches to the full record before continuing, and the switch is a decision in its `decisions.md`.
+- `decisions.md` is always its own file, in both records: the research lane's extractor reads only `milestones/*/decisions.md` ([M9.6 decision 1](milestones/m9.6/decisions.md)).
 
 **The asset agent (from M8).** `Game + Asset` and `Asset` milestones add a second lane: an asset agent that owns `assets/` and `content/`, builds models to [the asset contract](design/asset-contract.md) and lands them one per pull request, while the game lane owns the loader and the contract. Its rules, the ownership table and the hand-offs live in [AGENTS.md](../AGENTS.md) ("Asset agent" and "Who owns what"); this folder only adds its `asset-report.md`. On asset pull requests CI checks the contract (`npm run assets:check`) and uploads the previews as the `asset-preview` workflow artifact.
 
 ## Definition of done (docs)
 
 A milestone isn't done until:
-1. Its folder has the specs it used, **as they were built**. If the engineer changed something from the spec, that change is recorded in `decisions.md` with the reason.
+1. Its folder has the specs it used, **as they were built** (a light record: its README's scope and plan, as built). If the engineer changed something from the spec, that change is recorded in `decisions.md` with the reason.
 2. `decisions.md` lists every decision made during the milestone, including those made in review, QA and playtests.
 3. `README.md` records the status, the commit, the exit-test result and what's still weak.
 4. The architecture log below has a row for the milestone. The design docs are updated where the decisions changed the plan: the relevant [`design/`](design/) topic file, [ROADMAP.md](ROADMAP.md), and the decision log in [design/decisions.md](design/decisions.md). Keep [GAME_DESIGN.md](GAME_DESIGN.md) itself short.
@@ -47,7 +57,7 @@ A milestone isn't done until:
 
 - **E2E is authored locally but not run on the owner's machine** (owner rule, 2026-12-22). The [GitHub Actions CI workflow](../.github/workflows/ci.yml) runs the full suite on pushes to `main`, pull requests to `main`, and manual dispatch. For authored specs, run `npx tsc -p e2e` locally, not Playwright.
 - **During a milestone, check only:** `npx tsc --noEmit`, plus Vitest scoped to the files touched (`npx vitest run <paths>`); the full `npx vitest run` runs once before the milestone commit. Screenshot scripts (`scripts/m*-shots.mjs`) are allowed for visual review, but keep them to the shots needed.
-- **Every milestone writes E2E specs, without exception (owner rule, 2026-12-22).** A milestone with no E2E spec isn't done. The milestone QA report records which browser scenarios are covered and whether CI has verified them.
+- **Every milestone writes E2E specs (owner rule, 2026-12-22).** A milestone with no E2E spec isn't done. The milestone QA report (a light record: its README's Evidence section) records which browser scenarios are covered and whether CI has verified them. **The one exception (M9.6 decision 2):** a light-record milestone that changes nothing under `src/` writes none, and its README says so.
 - **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
 
 ## Fidelity gate (owner rule, 2026-12-20)

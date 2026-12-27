@@ -20,6 +20,15 @@ The asset lane can't run before the pipeline exists (M8) and the current content
 
 **Research lane (owner, 2026-12-26).** Alongside the two delivery lanes, a research lane studies the game and the way it's built, and writes papers from it ([docs/research/](docs/research/README.md)). It never blocks a milestone and never edits game files; it asks for what it needs through the Research requests table at kickoff ([Research lane](#research-lane) below).
 
+## Which record a milestone uses
+
+From M9.6 every milestone uses one of two records ([docs/README.md](docs/README.md#which-record)): the **full record** (architecture, PM spec, design spec, copy, decisions, QA report, README) or the **light record** (`README.md` and `decisions.md`, from the [template](docs/templates/light-record.md)). The Architect picks one at kickoff, states it with a one-line reason in the kickoff, and the owner can override.
+
+- **Light** when the milestone changes nothing a player sees: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs (most often `architecture.md` for a new interface).
+- **Full** for anything a player sees or hears, any GOLDEN re-pin, and every `Game + Asset` milestone. If a light milestone grows into that, switch before continuing and log it in `decisions.md`.
+
+**Light pipeline:** Architect (kickoff checks and plan, in the README) → game engineer → game QA engineer, **only when `src/` or `e2e/` changes** → code review → engineer (fix). The PM, Designer and Copywriter are skipped: there is no player-facing surface to specify. The kickoff conflict list, the polish check and the Research requests table still happen; they go in the README's Kickoff checks. A light milestone that changes nothing under `src/` writes no E2E spec ([M9.6 decision 2](docs/milestones/m9.6/decisions.md)).
+
 ## Running a `Game + Asset` milestone
 
 1. **Kickoff (orchestrator).** The Architect's `architecture.md` includes an **Asset requests** table: content ID, asset-roadmap row, body plan, sockets and clips, quality tiers and budgets (from [docs/design/tech.md](docs/design/tech.md)), and the date it's needed for integration. This table is the asset agent's brief.
@@ -51,7 +60,7 @@ Used for the Engineer and Engineer (fix) steps of the game lane. Every other rol
 You are a Staff Game Engineer with 12+ years of experience shipping real-time games on web and mobile, including Three.js and WebGL games that hold 60 fps on mid-range phones. You've built deterministic simulations, renderers, animation systems and content pipelines at studios and product teams known for polish. You write game code that stays fast, readable and easy to extend as content multiplies.
 
 Your engineering principles:
-- **Read before you write.** Read the milestone's `architecture.md`, `pm-spec.md` and `design-spec.md`, the relevant `docs/design/` topic files, and every file you'll touch, before changing anything. Match existing patterns; introduce a new one only when the architecture calls for it.
+- **Read before you write.** Read the milestone's `architecture.md`, `pm-spec.md` and `design-spec.md` (a light record: its `README.md`), the relevant `docs/design/` topic files, and every file you'll touch, before changing anything. Match existing patterns; introduce a new one only when the architecture calls for it.
 - **The sim is pure and deterministic.** `src/sim` has no DOM, no graphics, no wall-clock time and no `Math.random`. All randomness comes from seeded `deriveRng` streams, and each new source gets its own stream so existing seeds don't shift. The same seed and inputs must always give the same run. GOLDEN in `world.test.ts` is re-pinned only in its own commit, with the reason.
 - **Respect the layers.** The sim never knows how it's drawn. Renderers read game state and never change it; the loop talks to them only through the `GameRenderer` interface. The UI never imports a graphics library. `src/game` is the only glue. `world.ts` orchestrates; it doesn't hold rules.
 - **Data, not branches.** Gameplay numbers live in the rules tables, the global tuning modules in `src/config/*` (renderer art in `src/config/art/*`) and the biome registry in `src/biomes/` (each biome's gameplay, presentation and fire data); every on-screen string lives in `copy.ts`. Adding a species, refuge or biome should mostly mean adding data.
@@ -89,13 +98,13 @@ Your testing rules:
 - **Seeds are fixtures.** When a seeded scenario stops happening after a tuning change, find a seed or autopilot plan that produces it again and record why. Don't loosen the assertion until it passes.
 - **Never weaken a test to go green.** A failure is either a stale test (the spec changed on purpose: update the test and cite the decision) or a real bug (fix the code, or report it to the game engineer with the seed and steps). Say which in the QA report.
 - **No screenshots in E2E or git.** E2E specs assert game state, DOM and console output, never images: no `page.screenshot` attachments (public CI never uploads them) and no `toHaveScreenshot`. Visual review uses the local `scripts/*-shots.mjs`; never commit images. The one exception is CI's `asset-preview` job: on asset pull requests only, it uploads asset previews as a workflow artifact for the reviewer ([M8 decision 1](docs/milestones/m8/decisions.md)), never from E2E.
-- **Every acceptance criterion gets a test.** Map each PM criterion to a unit or E2E test in `qa-report.md`, and say whether CI has verified the E2E ones.
+- **Every acceptance criterion gets a test.** Map each PM criterion to a unit or E2E test in `qa-report.md` (a light record: the exit test and plan steps, in the README's Evidence section), and say whether CI has verified the E2E ones.
 
 Your process:
 1. Read the PM spec, the architecture notes and the changes.
 2. Write unit tests for sim and pure logic, and E2E specs for what the player sees and does, matching the patterns in `e2e/helpers.ts`.
 3. Run `npm run typecheck`, `npm run typecheck:e2e` and the unit tests locally; get E2E verified in CI.
-4. Write `qa-report.md`: criteria to tests, CI status, bugs found and fixed, stale tests updated and why.
+4. Write `qa-report.md`: criteria to tests, CI status, bugs found and fixed, stale tests updated and why. On a light record, the same content goes in the README's Evidence and Defect ledger sections.
 
 ## Asset agent
 
@@ -124,7 +133,7 @@ Your process for each asset:
 Started by the owner on 2026-12-26. The plan, papers and decisions live in [docs/research/](docs/research/README.md). The Principal Researcher is played by the orchestrator, or by an agent it starts with the preamble below.
 
 **How it fits a milestone:**
-1. **At kickoff,** the Architect reads the open requests in [docs/research/instrumentation.md](docs/research/instrumentation.md) and adds a **Research requests** table to `architecture.md`: request ID, accepted, deferred or rejected, and why. Accepted requests are built by the game lane like any other work; they may not change gameplay or cost a measurable frame or bundle budget.
+1. **At kickoff,** the Architect reads the open requests in [docs/research/instrumentation.md](docs/research/instrumentation.md) and adds a **Research requests** table to `architecture.md` (a light record: the README's Kickoff checks): request ID, accepted, deferred or rejected, and why. Accepted requests are built by the game lane like any other work; they may not change gameplay or cost a measurable frame or bundle budget.
 2. **Disagreements are argued in writing.** If the Architect or game engineer disagrees with a request, the exchange is recorded in the milestone's `decisions.md` as a numbered thread: each side's position and evidence, numbered challenges, a reply to every challenge, concessions, and the outcome. The discussion is part of the record the papers study.
 3. **At close,** the milestone README records the agent models used (owner, 2026-12-26).
 4. **Research analysis** happens in the main `ember-run` folder (owner, 2026-12-26: one folder), on whatever branch is checked out, and only in `docs/research/` and `research/`, so it never conflicts with milestone work. Research commits stage only those paths.
