@@ -5,7 +5,6 @@ import {
   announcements,
   fastForward,
   fastForwardUntil,
-  frameTimeline,
   nextFrames,
   open,
   recordAnnouncements,
@@ -13,8 +12,6 @@ import {
   simAdvance,
   startRecorder,
   startRun,
-  timeline,
-  toastRemounts,
   toasts,
   until,
   type FrameRow,
@@ -57,8 +54,8 @@ async function recordLabel(page: Page): Promise<void> {
  * helpers.recordToasts, also scanned after every sim step. Its MutationObserver only runs between tasks, so during
  * a fast-forward (one synchronous call) it would see just the final DOM; the stack updates its DOM synchronously,
  * so a scan from the step tap sees every toast and re-mount as it happens. Wraps `__ember.onStep` so the scan runs
- * whatever else is tapping the step (the recorder, walking into the fire). Call before `open`; the same
- * `toasts`/`toastRemounts` readers apply.
+ * whatever else is tapping the step (the recorder, walking into the fire). Call before `open`; read with the same
+ * `toasts` reader (`__toastRemounts` is read in the story snapshot).
  */
 async function recordToastsEveryStep(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -139,9 +136,11 @@ const announcerSettled = (page: Page): Promise<void> =>
   page.evaluate(
     () =>
       new Promise<void>((resolve) => {
+        // settled: a quiet-period detector, not a sleep: every live-region mutation restarts the 300 ms window.
         let t = setTimeout(done, 300);
         const mo = new MutationObserver(() => {
           clearTimeout(t);
+          // settled: restarts the quiet window (see above).
           t = setTimeout(done, 300);
         });
         function done(): void {
@@ -189,8 +188,12 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     await fastForwardUntil(page, (w, a) => {
       const r = w.refuges.get(a.id);
       return !!r && w.fox.x >= r.def.x0 - a.off - 25;
-    }, { max: 60, label: 'just before the backburn', args: { id: STAY.refuge, off: STAY.backburnOffset ?? 0 } });
+    }, { max: 60, pause: true, label: 'just before the backburn', args: { id: STAY.refuge, off: STAY.backburnOffset ?? 0 } });
+    // Read while paused on that step: playing on, one CI frame (up to ~3 s of sim) could already land the backburn.
     expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0), 'the backburn is still ahead').toBe(0);
+    // Escape resumes from the pause menu (a click waits on several slow frames).
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeHidden();
     await until(page, () => (window.__ember!.cues.firebreak ?? 0) > 0, 60_000, 'the backburn');
     // A few seconds of drawn frames with the label up (fade-in and full opacity).
     await simAdvance(page, 4);
@@ -206,14 +209,28 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     // The announcer releases one message per frame (≥ 1.5 s apart) and sets its text a frame later; give the
     // fire-stopped one time to come through at CI frame rates. Not an assertion: the test below reports it.
     await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).some((s) => /The fire stopped at your firebreak\.$/.test(s)), 30_000, 'the fire-stopped announcement').catch(() => undefined);
-    rows = await timeline(page);
-    label = await page.evaluate(() => (window as unknown as { __fbRows?: LabelRow[] }).__fbRows ?? []);
-    frames = await frameTimeline(page);
-    said = await announcements(page);
-    shown = await toasts(page);
-    remounted = await toastRemounts(page);
-    cues = await page.evaluate(() => ({ ...window.__ember!.cues }) as Record<string, number>);
-    banked = await page.evaluate(() => window.__ember!.world.score.saved);
+    // Every record in one page snapshot: the run plays on between reads, so separate reads could pair a cue count
+    // or the saved total with histories from a different moment.
+    ({ rows, label, frames, said, shown, remounted, cues, banked } = await page.evaluate(() => {
+      const g = window as unknown as {
+        __tl?: TimelineRow[];
+        __fbRows?: LabelRow[];
+        __tlf?: FrameRow[];
+        __announced?: string[];
+        __toasts?: string[];
+        __toastRemounts?: string[];
+      };
+      return {
+        rows: g.__tl ?? [],
+        label: g.__fbRows ?? [],
+        frames: g.__tlf ?? [],
+        said: g.__announced ?? [],
+        shown: g.__toasts ?? [],
+        remounted: g.__toastRemounts ?? [],
+        cues: { ...window.__ember!.cues } as Record<string, number>,
+        banked: window.__ember!.world.score.saved,
+      };
+    }));
     await walkIntoFireFast(page);
   });
 
@@ -384,12 +401,24 @@ test.describe('M3 audio lifecycle', () => {
     await startRun(page);
     await fastForward(page, 1.2);
     await page.keyboard.press('Escape');
-    await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busSfx)).toBeLessThan(0.05);
-    const p = await page.evaluate(() => window.__ember!.audio()!);
-    expect(p.busAmb).toBeLessThan(0.05);
-    expect(p.state).toBe('running');
+    // Both buses in one snapshot per poll: the fades run on the audio clock, so a separate later read of the
+    // ambience bus could catch it mid-fade.
+    const buses = (): Promise<{ sfx: number; amb: number; state: string }> =>
+      page.evaluate(() => {
+        const a = window.__ember!.audio()!;
+        return { sfx: a.busSfx, amb: a.busAmb, state: a.state };
+      });
+    const loudest = async (): Promise<number> => {
+      const b = await buses();
+      return Math.max(b.sfx, b.amb);
+    };
+    const quietest = async (): Promise<number> => {
+      const b = await buses();
+      return Math.min(b.sfx, b.amb);
+    };
+    await expect.poll(loudest, { message: 'the effects and ambience buses fade out' }).toBeLessThan(0.05);
+    expect((await buses()).state, 'the context keeps running for UI sounds').toBe('running');
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busSfx)).toBeGreaterThan(0.9);
-    expect(await page.evaluate(() => window.__ember!.audio()!.busAmb)).toBeGreaterThan(0.9);
+    await expect.poll(quietest, { message: 'the effects and ambience buses come back' }).toBeGreaterThan(0.9);
   });
 });
