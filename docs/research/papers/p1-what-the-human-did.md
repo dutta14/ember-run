@@ -1,7 +1,7 @@
 # Paper 1: What the human did
 
 **Working title:** *What the human did: directing an AI engineering team through a 30-milestone game*
-**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** coding of M1–M8 now; final analysis at M30. **Status:** data extracted; codebook v1 committed; pilot next.
+**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** coding of M1–M8 now; final analysis at M30. **Status (2026-12-27):** 673 units extracted (M1–M9.6); pilot coded and adjudicated (κ: origin 0.77, trigger 0.70, kind 0.86, authority 0.48, unreliable by prevalence); codebook v1.2; full pass next.
 
 ## Question
 
@@ -26,11 +26,12 @@ When one person directs a team of AI agents to build a real product over many mi
 | Source | Status |
 | --- | --- |
 | Decision units M1–M8 | Extracted: 565 units; 399 with attribution text; 1 kept raw (`cellMismatch`) |
-| Codebook | v1 committed (`fdf4a82`) before any coding |
-| Pilot sample | Drawn: 30 units, seed 20261226 |
+| Decision units M9–M9.6 | Extracted: 108 units (M9 60, M9.5 38, M9.6 10), all in the R1 schema with `Raised by`, `Kind` and `Supersedes` |
+| Codebook | v1 committed (`fdf4a82`) before any coding; v1.1 (light-record context); v1.2 (pilot rules R-a to R-j) |
+| Pilot | 30 units (seed 20261226, frozen: RD12), coded by both coders and adjudicated ([pilot report](../pilot.md)). A1–A3 meet κ ≥ 0.6; A4 0.48 (PABAK 0.91). The adjudicator kept their own code in 22 of 25 disagreements |
 | Owner rules | Present in AGENTS.md and docs/README.md, dated; to be extracted into a table |
 | Transcripts | Not collected yet; owner to redact |
-| M9–M30 | Will be recorded in the R1 schema if the Architect accepts it at M9's kickoff |
+| M9–M30 | R1 accepted at M9's kickoff; recorded in every decisions.md from M9 |
 
 ## Results
 
@@ -57,7 +58,7 @@ ChatDev (Qian et al., ACL 2024); MetaGPT (Hong et al., ICLR 2024); SWE-bench (Ji
 
 ## Next steps
 
-1. Run the pilot: both coders code the 30 pilot units; revise the codebook to v1.1 if needed.
+1. ~~Run the pilot~~ (done 2026-12-27, [report](../pilot.md)). Full pass on v1.2: all 673 units, both coders on fixed, recorded models.
 2. Extract the owner rules into a dated table (`research/data/owner-rules.csv`).
 3. Owner: start redacting transcripts for M1–M8, kept outside the repo.
-4. Offer R1 (decision schema) at the M9 kickoff.
+4. ~~Offer R1 at the M9 kickoff~~ (accepted; in use from M9).

@@ -1,7 +1,7 @@
 # Paper 2: Where defects get caught
 
 **Working title:** *Where defects get caught in a human-directed AI agent pipeline*
-**Target venues:** MSR; FSE industry track. **Gate:** M12 (enough milestones under the R2 ledger). **Status:** defect sources located; extraction next.
+**Target venues:** MSR; FSE industry track. **Gate:** M12 (enough milestones under the R2 ledger). **Status (2026-12-27):** R2 ledger live from M9 (25 defects across M9, M9.5, M9.6); M1–M8 extraction next.
 
 ## Question
 
@@ -28,7 +28,7 @@ In a pipeline of engineer, unit tests, QA, code review, CI and owner playtests, 
 | QA reports | 14 located; bug sections in M1, M2, M3, M3.5, M4.94, M4.95, M4.96, M5, M6, M7, M8 |
 | Review fix rounds | Located in M4, M4.5, M4.9 decision logs |
 | Owner-found defects | Present ("owner bug", "owner-found") in several decision logs and the fidelity audit |
-| From M9 | Will use the R2 ledger if accepted at kickoff |
+| From M9 | R2 ledger accepted and live: **25 defects** (M9 16, M9.5 3, M9.6 6). Finder: CI 8, code review 8, QA 6, unit test 2, E2E 1. All 8 CI finds came after the PR push (M9 7, M9.5 1), past every local stage. 3 were flaky E2E tests: one a real M9 bug (M9 row 15), two older than M9 (M9 row 16, M9.5 row 2). The Part B pilot should decide how a defect older than the milestone that finds it is counted |
 
 ## Results
 
@@ -54,4 +54,4 @@ Politowski, Petrillo & Guéhéneuc 2021 (video game testing survey); defect-dete
 
 1. Extract defect units for M1–M8 into `research/data/defects.raw.jsonl`, with source pointers.
 2. Code them with Part B; the research coder second-codes.
-3. Offer R2 (defect ledger) at the M9 kickoff.
+3. ~~Offer R2 at the M9 kickoff~~ (accepted). Pilot Part B on the M9–M9.6 ledger rows first: they're already structured.

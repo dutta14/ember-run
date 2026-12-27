@@ -1,7 +1,7 @@
 # Paper 3: Pinned tests as guardrails
 
 **Working title:** *Pinned tests as guardrails for agent-driven refactoring*
-**Target venues:** ICSE SEIP; ICSME. **Gate:** M9.5 (genre kernel). **Status:** two refactor milestones on record (M6, M7); M9 and M9.5 to come.
+**Target venues:** ICSE SEIP; ICSME. **Gate:** M9.5 (genre kernel). **Status (2026-12-27):** gate reached. Four refactor milestones on record (M6, M7, M9, M9.5); the R5 log covers M9 and M9.5; reconstruction of M6 and M7 next.
 
 ## Question
 
@@ -26,7 +26,8 @@ Can AI agents restructure a large codebase without changing its behaviour when t
 | M6, M7 records | Present |
 | Pinned test files | Present in `src/` |
 | Failures during M6 and M7 | Only those written in decision logs or QA reports; the R5 log fills this gap from M9 |
-| M9, M9.5 | Not yet run |
+| M9 | R5 log: 2 pinned-test failures during development, both `renderParity.test.ts` and both harness-only (the trace hook lost a moved method), never a pixel change; nothing re-pinned |
+| M9.5 | R5 log empty: all six pins (GOLDEN, `loop.trace`, render, terrain, pine and the new late-game parity) passed after every commit; QA's differential replay ran 1,320 runs (~7.46M steps) with 0 differences; nothing re-pinned |
 
 ## Results
 
@@ -50,4 +51,4 @@ Feathers 2004 (characterization tests); refactoring and regression-testing liter
 ## Next steps
 
 1. Reconstruct M6 and M7: pinned tests added, failures recorded, metrics.
-2. Offer R5 at the M9 kickoff.
+2. ~~Offer R5 at the M9 kickoff~~ (accepted; logs for M9 and M9.5). Analyse M9 and M9.5 against the reconstructed M6 and M7.
