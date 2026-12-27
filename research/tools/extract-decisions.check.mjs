@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitRow, parseDecisions, extractAll, sample } from './extract-decisions.mjs';
+import { splitRow, parseDecisions, extractAll, sample, lostPilotIds } from './extract-decisions.mjs';
 
 test('splitRow keeps escaped pipes and pipes inside code spans in one cell', () => {
   assert.deepEqual(splitRow('| 1 | use `a | b` here | x \\| y |'), ['1', 'use `a | b` here', 'x | y']);
@@ -152,4 +152,18 @@ test('a header separated from its separator by a blank line is still a header, a
   const units = parseDecisions(md, 'm9');
   assert.equal(units.length, 2);
   assert.deepEqual([units[1].localId, units[1].options, units[1].why, units[1].ref], ['X-1', 'D', 'E', 'F']);
+});
+
+test('a frozen pilot sample survives a grown pool and names any unit that stops resolving (RD12)', () => {
+  const pilot = { ids: ['m1#1', 'm8#2'] };
+  assert.deepEqual(lostPilotIds(pilot, [{ id: 'm1#1' }, { id: 'm8#2' }, { id: 'm9.6#1' }]), []);
+  assert.deepEqual(lostPilotIds(pilot, [{ id: 'm1#1' }]), ['m8#2']);
+});
+
+test('the committed pilot sample still resolves against the current extraction', async () => {
+  const { readFileSync } = await import('node:fs');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const pilot = JSON.parse(readFileSync(join(root, 'research', 'data', 'pilot-sample.json'), 'utf8'));
+  assert.equal(pilot.ids.length, 30);
+  assert.deepEqual(lostPilotIds(pilot, extractAll(join(root, 'docs'))), []);
 });

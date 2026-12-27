@@ -5,13 +5,21 @@
 | File | What it is | Produced by |
 | --- | --- | --- |
 | `decisions.raw.jsonl` | One line per decision unit in `docs/milestones/*/decisions.md`: `id` (`<milestone>#<n>`), `milestone`, `section`, `format`, `line`, and whichever of `localId`, `typeRaw`, `decision`, `options`, `value`, `why`, `attributionRaw`, `ref` the source had. Columns the tool doesn't recognise are kept under `extra`. A row with more cells than its header (an unescaped `|` in the text) has `cellMismatch: true` and its `raw` line instead of mapped fields: **coders read `raw` for these units** | `tools/extract-decisions.mjs` |
-| `pilot-sample.json` | The 30 units for the codebook pilot (seed 20261226; [codebook procedure](../../docs/research/codebook.md#procedure)) | same |
+| `pilot-sample.json` | The 30 units for the codebook pilot (seed 20261226, drawn once from the M1–M8 pool and frozen: re-extraction keeps it and fails if an id stops resolving, [RD12](../../docs/research/decisions.md); [codebook procedure](../../docs/research/codebook.md#procedure)) | same |
 
-Coded data (`decisions.coded.*.jsonl`, one per coder and codebook version) and the defect ledger arrive with the coding passes.
+| `owner-decisions.raw.jsonl` | Owner-level decisions recorded outside milestone `decisions.md` files ([RD13](../../docs/research/decisions.md)): `id` (stable, RD14: `owner:<source>:<row id>` where the source has one, such as `D12`, `m6.K1` or `M4.9`, otherwise `owner:<source>:<hash of the text>`, so edits elsewhere never renumber and a reworded rule becomes a new unit), `source` (`design-table`, `decision-log`, `kickoff-question`, `owner-rule`, `roadmap`), `file`, `line`, the source's fields (question, decision, answer, resolution, text, scope, date), and the `rule` that matched it. 154 units on 2026-12-27 (M9.6 closeout): 12, 52, 63, 17 and 10. Re-extraction keeps any unit it no longer finds, marked `retired: true`, so coded labels never lose their unit | `tools/extract-owner-decisions.mjs` |
+| `decisions.coded.principal.v1.1-pilot.jsonl` | Coder 1's labels for the 30 pilot units (codebook v1.1): origin, trigger, kind, authority, multi, supersedes, confidence, evidence, model | Principal Researcher ([pilot](../../docs/research/pilot.md)) |
+| `decisions.coded.coder.v1.1-pilot.jsonl` | Coder 2's blind labels for the same units, same fields, plus `missing_rule` when it abstained (model `gpt-6.1-sol`) | Research coder persona |
+| `decisions.adjudicated.v1.1-pilot.jsonl` | The adjudicated label per unit and dimension | Principal Researcher |
+| `adjudication-log.v1.1-pilot.jsonl` | One line per disagreeing unit: each coder's codes, the adjudicated code, the v1.2 rule and the reason | Principal Researcher |
 
-## Extraction summary (2026-12-26, `main` at `5066904`)
+Coded data for the full pass follows the same naming (`decisions.coded.<coder>.<codebook version>.jsonl`). Agreement is computed with `node research/tools/agreement.mjs <a> <b>` (Cohen's κ and PABAK per dimension). The defect ledger arrives with paper 2's extraction.
 
-**565 decision units across 17 milestones** (M4.92 and M4.93 have no decisions file). 399 of them (71%) carry some attribution text in a mapped field; M3.7, M4 and M4.9 carry none, so their origin must come from context.
+## Extraction summary
+
+**Re-extracted 2026-12-27 through M9.6** (branch `research/catch-up` on `game/m9.6`): **673 units across 20 milestones** (675 after M9.6's closeout added decisions 11–12). M1–M8 are byte-identical to the first extraction; M9 (60), M9.5 (38) and M9.6 (10) are new. All 108 new units use the R1 schema, so every one carries `Raised by`, `Kind` and `Supersedes` (in `attributionRaw` and `extra`). M9.5 #38 sits after a blank line that splits it from its table and is flagged `table-orphan`, mapped to the right header. The pilot sample is unchanged (RD12).
+
+First extraction (2026-12-26, `main` at `5066904`): **565 decision units across 17 milestones** (M4.92 and M4.93 have no decisions file). 399 of them (71%) carry some attribution text in a mapped field; M3.7, M4 and M4.9 carry none, so their origin must come from context.
 
 | Milestone | Units | Format | With attribution text |
 | --- | --- | --- | --- |
@@ -32,6 +40,9 @@ Coded data (`decisions.coded.*.jsonl`, one per coder and codebook version) and t
 | m6 | 12 | table | 12 |
 | m7 | 26 | table | 26 |
 | m8 | 40 | table | 40 |
+| m9 | 60 | table (R1 schema) | 60 |
+| m9.5 | 38 | table (R1; 1 orphan row) | 38 |
+| m9.6 | 10 | table (R1) | 10 |
 
 **Extraction audit.** Every table row and numbered or bold-bullet item in every file is accounted for. Excluded on purpose: metric tables (no "Decision" column: M2's render metrics, M4.9's seed checks) and plain, non-bold bullets (notes). One M4.5 row (`U-13`) sits after a paragraph with no header of its own; it's kept, mapped to the most recent decision header with the same number of columns, and flagged `table-orphan`. One M3 row (#7) contains an unescaped `|` (`|vy|`) and is kept raw with `cellMismatch`.
 

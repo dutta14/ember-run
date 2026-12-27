@@ -1,14 +1,16 @@
 # Codebook v1
 
-[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1, committed 2026-12-26 **before any item was coded**. Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
+[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.3 (v1 committed 2026-12-26 **before any item was coded**; v1.1 was the pilot's version; v1.2 adds the pilot's rules, [R-a to R-j](#pilot-rules-v12); v1.3 adds owner-level units, [A6 level](#a6-level-how-far-it-reaches) and the `duplicate` flag, [RD13](decisions.md)). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
 
 Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (specs as shared memory). Two coders apply it: the Principal Researcher first, then the research coder persona blind ([AGENTS.md](../../AGENTS.md#research-coder)).
 
 ## Part A: decisions
 
-**Unit:** one decision as recorded in a milestone `decisions.md`: a table row, or a numbered list item. The extraction script ([research/](../../research/README.md)) produces the units; coders never split or merge them. If a unit holds several decisions, code the first (primary) one and set `multi = yes`.
+**Unit:** one decision as recorded in a milestone `decisions.md` (a table row, or a numbered list item), **or, from v1.3, one owner-level record outside those files** ([RD13](decisions.md)): a design decision (D1…), an owner entry in the design decision log, a kickoff question or conflict the owner resolved, a dated owner rule in AGENTS.md or docs/README.md, or an owner-requested ROADMAP row or phase intro. Milestone units come from `extract-decisions.mjs` (`decisions.raw.jsonl`), owner-level units from `extract-owner-decisions.mjs` (`owner-decisions.raw.jsonl`); coders never split or merge them. If a unit holds several decisions, code the first (primary) one and set `multi = yes`.
 
-**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else.
+**Why both:** milestone `decisions.md` rows are mostly the many local choices agents make while building; the owner's decisions are fewer, reach further, and are mostly recorded in the other sources. Counting only the rows undercounts the owner exactly where paper 1 looks. Analyses report the two pools separately and together, and by A6 level.
+
+**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else. For an owner-level unit: its text, its source file and the heading it sits under, the resolution note recorded with a kickoff question, and, if it names a milestone, that milestone's files as above. A **light-record** milestone (introduced in M9.6, used from M9.7; [docs/README.md](../README.md#which-record)) has only `README.md`, plus `architecture.md` if it added one; its scope, plan and kickoff checks are in that README, so the README stands in for the missing files. Code a light-record unit the same way; analyses tell the two shapes apart by the milestone folder (a light record has no `pm-spec.md`).
 
 ### A1. Origin: who first raised it
 
@@ -71,7 +73,38 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 | --- | --- | --- |
 | `multi` | yes / no | The unit holds more than one decision |
 | `supersedes` | yes / no | The text says it replaces, amends or reverses an earlier decision |
-| `confidence` | low / medium / high | The coder's confidence in A1–A4 overall |
+| `confidence` | low / medium / high | The coder's confidence in A1–A4 overall (A1–A4 and A6 from v1.3) |
+| `duplicate` | the id of the unit it restates, or `no` | Owner-level units only: the unit records the same decision as another unit (a kickoff answer also written as a `decisions.md` row, a log entry repeating a D-decision). Code both; analyses count the pair once, as the earlier-dated unit |
+
+### A6. Level: how far it reaches
+
+From v1.3. How much later work the decision binds, whoever made it.
+
+| Code | Use when | Example |
+| --- | --- | --- |
+| `direction` | What the game is, who it's for, or how it's positioned; binds the whole product | D8 grounded stylized; "fidelity is the sole USP"; D12 traces of people, never people |
+| `rule` | A standing rule for how the team works, binding every later milestone | Push only when the owner says so; E2E runs only in CI; no dead code |
+| `plan` | What a milestone or the roadmap contains, or in what order | Add M3.6 title screen; Phase 5.5; defer `actors.ts` to M9 |
+| `local` | How one feature, file, asset or value is built, tuned or fixed | Fire light pool of 6; `strideMax` 2 → 2.4; one delegated click listener |
+
+**Rule:** code the widest reach the text claims, not the reach you'd expect. A local fix that the text turns into a standing rule ("from now on…") is `rule`.
+
+### Pilot rules (v1.2)
+
+Added after the v1.1 pilot (30 units, 2026-12-27, [pilot report](pilot.md)). Each settles a disagreement the pilot found; the full pass uses v1.2.
+
+| Rule | Dimension | Rule |
+| --- | --- | --- |
+| R-a | A1 | **"Orchestrator" is the Architect.** The orchestrator plays the Architect role, so code `architect` |
+| R-b | A2 | **A section heading that cites spec items** (for example "T3 Wind and smoke (A10–A11)") doesn't make a unit `spec`. `spec` means the decision's content was in the spec or kickoff; how an engineer built a planned feature, where the spec was silent, is `build` |
+| R-c | A5 | **`multi = yes` only for separately reversible decisions.** Supporting details, measurements, file placement, test updates and results that belong to one decision don't make it multi |
+| R-d | A3 | **The unit's lead names the primary decision** (its bold lead or first phrase, such as "Parent fetch" or "Hints:"); code its kind. Which string or copy key a UI uses is `design` |
+| R-e | A1 | **In a Deviation row,** a cited spec section is what was deviated from, not the origin; the deviation's origin is whoever deviated (the engineer unless the text says otherwise) |
+| R-f | A2 | **The owner looking at the build** and giving notes (visual, audio, feel) is `playtest`; `review` is an agent's code, art, motion or fidelity review |
+| R-g | A4 | **The owner reported a problem and agents chose the fix,** with no recorded owner sign-off on the fix: `agent`. `unknown` is only for a record that names no one |
+| R-h | A2 | **Numbers given as the reason** for a planned choice don't make the trigger `measurement`; `measurement` means a number measured after building prompted the decision |
+| R-i | A2 | **Items carried from an earlier audit** into this milestone's plan are `spec` here; `review` means a review inside this milestone raised it |
+| R-j | A1, A2 | **"X (Y review)":** Y's review raised it and X made the change, so origin is Y and trigger `review` |
 
 ## Part B: defects
 
@@ -87,8 +120,8 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 
 ## Procedure
 
-1. **Pilot.** The extraction script draws 30 decision units at random (fixed seed 20261226). Both coders code them; disagreements are discussed and rules clarified. Any change creates v1.1, logged below, before the full pass.
-2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model where possible (RD6).
+1. **Pilot.** The extraction script draws 30 decision units at random (fixed seed 20261226). Both coders code them; disagreements are discussed and rules clarified. Any change creates a new version, logged below, before the full pass (the pilot ran on v1.1 and produced v1.2).
+2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model (RD6). From v1.3 both are fixed (RD14): coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, recorded with every label. After the full pass, each milestone's research closeout codes its new units the same way, and κ is reported per batch
 3. **Agreement.** Cohen's κ per dimension, reported **before** adjudication. Target κ ≥ 0.6 on A1–A4; a dimension below it is reported as unreliable, not dropped silently.
 4. **Adjudication.** The Principal Researcher resolves disagreements and logs each with its reason. Because the adjudicator is also the primary coder, papers report both pre- and post-adjudication results.
 
@@ -109,3 +142,6 @@ Written before coding; papers report whether each held, without changing it.
 | Version | Date | Change |
 | --- | --- | --- |
 | v1 | 2026-12-26 | First version, before any coding |
+| v1.1 | 2026-12-27 | Context rule: light-record milestones (M9.6) have only `README.md` (and an optional `architecture.md`), which stands in for the PM spec and architecture. Still before any coding; no coded unit is affected |
+| v1.2 | 2026-12-27 | Pilot rules R-a to R-j from the 30-unit pilot ([pilot report](pilot.md)); the full pass uses v1.2 |
+| v1.3 | 2026-12-27 | Owner-level units from five sources outside `decisions.md` (RD13), A6 level, the `duplicate` flag, context for owner-level units. A6 needs its own pilot before the full pass. Procedure (RD14, no code change): both coders on fixed models (coder 1 `claude-opus-5.6`, research coder `gpt-6.1-sol`); each milestone's research closeout codes its new units |

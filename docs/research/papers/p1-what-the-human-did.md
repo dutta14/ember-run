@@ -1,7 +1,7 @@
 # Paper 1: What the human did
 
 **Working title:** *What the human did: directing an AI engineering team through a 30-milestone game*
-**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** coding of M1–M8 now; final analysis at M30. **Status:** data extracted; codebook v1 committed; pilot next.
+**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** backfill coding with M9.7–M9.8, then each milestone's research closeout codes its own units (RD14); final analysis at M30. **Status (2026-12-27):** 675 milestone units and 154 owner-level units extracted (RD13); pilot coded and adjudicated (κ: origin 0.77, trigger 0.70, kind 0.86, authority 0.48, unreliable by prevalence); codebook v1.3; A6 pilot with M9.7, full pass with M9.8.
 
 ## Question
 
@@ -16,8 +16,8 @@ When one person directs a team of AI agents to build a real product over many mi
 
 ## Method
 
-- **Data:** `research/data/decisions.raw.jsonl` (565 units, M1–M8); owner rules (dated, quoted) in AGENTS.md and docs/README.md; redacted agent session transcripts kept outside the repo (RD5); milestone READMEs.
-- **Coding:** [codebook v1](../codebook.md) Part A (origin, trigger, kind, authority, flags). Primary coder: Principal Researcher; blind second coder: research coder persona (RD6). Pilot of 30, then a full pass.
+- **Data:** two pools. **Milestone decisions:** `research/data/decisions.raw.jsonl` (675 units, M1–M9.6). **Owner-level decisions** (RD13): `research/data/owner-decisions.raw.jsonl` (154 units: 12 design decisions, 52 owner log entries, 63 kickoff questions and conflicts the owner resolved, 17 dated owner rules in AGENTS.md and docs/README.md, 10 owner-requested ROADMAP rows and phase intros). Plus redacted agent session transcripts kept outside the repo (RD5); milestone READMEs.
+- **Coding:** [codebook](../codebook.md) Part A (origin, trigger, kind, authority, flags; from v1.3 **A6 level**: direction, rule, plan, local). Primary coder: Principal Researcher; blind second coder: research coder persona (RD6). Pilot of 30, then a full pass.
 - **Analysis:** distributions of origin × kind and trigger × kind; owner-origin share by milestone, compared with the dated introduction of each owner rule; qualitative reading of the transcripts for decisions the record attributes to the owner.
 - **Pre-registered expectations:** E1–E3 ([codebook](../codebook.md#pre-registered-expectations)).
 
@@ -26,11 +26,12 @@ When one person directs a team of AI agents to build a real product over many mi
 | Source | Status |
 | --- | --- |
 | Decision units M1–M8 | Extracted: 565 units; 399 with attribution text; 1 kept raw (`cellMismatch`) |
-| Codebook | v1 committed (`fdf4a82`) before any coding |
-| Pilot sample | Drawn: 30 units, seed 20261226 |
-| Owner rules | Present in AGENTS.md and docs/README.md, dated; to be extracted into a table |
+| Decision units M9–M9.6 | Extracted: 110 units (M9 60, M9.5 38, M9.6 12, with M9.6's closeout decisions 11–12), all in the R1 schema with `Raised by`, `Kind` and `Supersedes` |
+| Codebook | v1 committed (`fdf4a82`) before any coding; v1.1 (light-record context); v1.2 (pilot rules R-a to R-j) |
+| Pilot | 30 units (seed 20261226, frozen: RD12), coded by both coders and adjudicated ([pilot report](../pilot.md)). A1–A3 meet κ ≥ 0.6; A4 0.48 (PABAK 0.91). The adjudicator kept their own code in 22 of 25 disagreements |
+| Owner-level decisions | Extracted (RD13): 154 units from five sources outside `decisions.md`; A6 level added in codebook v1.3. Not yet coded; A6 needs its own pilot |
 | Transcripts | Not collected yet; owner to redact |
-| M9–M30 | Will be recorded in the R1 schema if the Architect accepts it at M9's kickoff |
+| M9–M30 | R1 accepted at M9's kickoff; recorded in every decisions.md from M9 |
 
 ## Results
 
@@ -48,6 +49,7 @@ When one person directs a team of AI agents to build a real product over many mi
 - **Self-study:** the owner is the subject and the author; the researcher agent is part of the pipeline. Mitigations: autoethnography framing, codebook committed before coding, blind second coder, pre-registered expectations.
 - **Second coder is an AI (RD6):** agreement between two models may be inflated by shared biases. Use different models where possible; report κ per dimension before adjudication; show disagreements.
 - **Survivorship in the record:** only decisions someone wrote down are counted. Transcripts help estimate what's missing.
+- **Granularity bias (found 2026-12-27, RD13):** milestone `decisions.md` rows are mostly local choices agents make while building, many per milestone; one owner decision can produce dozens of them, and the owner's decisions are mostly recorded elsewhere. In the 673 rows only 59 (9%) name the owner. Counting rows would understate the owner. Mitigations: the owner-level pool, A6 level, and every share reported per level and per pool, never as one pooled count.
 - **Format drift:** M3.7, M4 and M4.9 carry no attribution text; their origin codes rely on context and will be lower-confidence. Report results with and without them.
 - **One project, one owner, one agent stack:** descriptive only.
 
@@ -57,7 +59,7 @@ ChatDev (Qian et al., ACL 2024); MetaGPT (Hong et al., ICLR 2024); SWE-bench (Ji
 
 ## Next steps
 
-1. Run the pilot: both coders code the 30 pilot units; revise the codebook to v1.1 if needed.
-2. Extract the owner rules into a dated table (`research/data/owner-rules.csv`).
+1. ~~Run the pilot~~ (done 2026-12-27, [report](../pilot.md)). A6 pilot with M9.7; full pass on v1.3 with M9.8 (both pools), coder 1 on `claude-opus-5.6` and the research coder on `gpt-6.1-sol` (RD14).
+2. ~~Extract the owner rules~~ (done as part of the owner-level pool, RD13). Pilot A6 level and the owner-level units (30 units from both pools) before the full pass.
 3. Owner: start redacting transcripts for M1–M8, kept outside the repo.
-4. Offer R1 (decision schema) at the M9 kickoff.
+4. ~~Offer R1 at the M9 kickoff~~ (accepted; in use from M9).

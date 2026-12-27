@@ -11,10 +11,13 @@
   - **[FUTURE.md](FUTURE.md)** is a brainstorm of where the product could go after M30 (owner, 2026-12-26). Not planned; to revisit later.
   - **[research/](research/README.md)** is the research lane (owner, 2026-12-26): papers about the game and about directing the AI team that builds it, the data they use, and the research requests each milestone's kickoff considers.
 - **`milestones/`** is the permanent record of how each milestone was planned and checked. **It's a deliverable just like the code.** Every milestone records its requirements, product decisions, design decisions and architecture notes, each with its reasoning. These docs are frozen once their milestone ships. When later work changes something, record it in GAME_DESIGN and a later milestone, not by editing the old specs.
+- **[`templates/`](templates/)** holds the [light-record template](templates/light-record.md) for small milestones (from M9.7).
 
 ## How each milestone is documented
 
-Each milestone gets a folder, `milestones/<id>/`, containing:
+Each milestone gets a folder, `milestones/<id>/`. Which files it holds depends on its record: the **full record** below, or the **light record** ([Which record](#which-record)).
+
+**Full record:**
 
 | File | Author role | What it is |
 | --- | --- | --- |
@@ -25,21 +28,29 @@ Each milestone gets a folder, `milestones/<id>/`, containing:
 | `decisions.md` | Orchestrator | Every product, design and architecture decision made during the milestone: what was decided, the options considered, why, and who raised it (a spec, a review, a playtest, the owner) |
 | `qa-report.md` | QA | Which test covers each acceptance criterion, bugs found and fixed |
 | `asset-report.md` | Asset agent | `Game + Asset` milestones only. Per asset: content ID, asset-roadmap row, build route (scripted Blender, AI-generated plus cleanup, or licensed), licence, size per quality tier against its budget, the art director's verdict, and whether the procedural version has been deleted |
-| `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak |
+| `README.md` | Orchestrator | Summary: status, commit, deviations from the specs, what's still weak, and a **Research closeout** section (from M9.6; [AGENTS.md](../AGENTS.md#research-lane)) |
 | `screens/` | | Key screenshots from the visual checks. **Local only:** gitignored and never committed, so they never reach GitHub. Docs may name screenshot files as evidence, but must not embed or link them |
 
-Small milestones can skip files. Their README says which ones and why.
+### Which record
+
+Introduced in M9.6 and used from M9.7, there are two records and no other way to skip files ([M9.6 decisions 3–4](milestones/m9.6/decisions.md)); M9.6 itself was recorded under the rule this replaced. The Architect picks one at kickoff and the owner can override it.
+
+- **Light record:** `README.md` and `decisions.md` only, from the [light-record template](templates/light-record.md). The README holds scope, kickoff checks, plan, evidence, the R2 defect ledger, the R3 effort record, the research closeout and what's still weak. For a milestone that changes **nothing a player sees**: docs or process, measurement only, a conditional milestone that closes with no code, or test, CI and tooling chores (debug-only tools that add 0 B to production count). It may add one full-record file it needs, most often `architecture.md` for a new interface, and stay light.
+- **Full record:** the table above. For anything a player sees or hears (sim, render, audio, UI or copy), any GOLDEN re-pin, and every `Game + Asset` milestone.
+- **Switching:** if a light milestone grows into player-visible work, it switches to the full record before continuing, and the switch is a decision in its `decisions.md`.
+- `decisions.md` is always its own file, in both records: the research lane's extractor reads only `milestones/*/decisions.md` ([M9.6 decision 1](milestones/m9.6/decisions.md)).
 
 **The asset agent (from M8).** `Game + Asset` and `Asset` milestones add a second lane: an asset agent that owns `assets/` and `content/`, builds models to [the asset contract](design/asset-contract.md) and lands them one per pull request, while the game lane owns the loader and the contract. Its rules, the ownership table and the hand-offs live in [AGENTS.md](../AGENTS.md) ("Asset agent" and "Who owns what"); this folder only adds its `asset-report.md`. On asset pull requests CI checks the contract (`npm run assets:check`) and uploads the previews as the `asset-preview` workflow artifact.
 
 ## Definition of done (docs)
 
 A milestone isn't done until:
-1. Its folder has the specs it used, **as they were built**. If the engineer changed something from the spec, that change is recorded in `decisions.md` with the reason.
+1. Its folder has the specs it used, **as they were built** (a light record: its README's scope and plan, as built). If the engineer changed something from the spec, that change is recorded in `decisions.md` with the reason.
 2. `decisions.md` lists every decision made during the milestone, including those made in review, QA and playtests.
 3. `README.md` records the status, the commit, the exit-test result and what's still weak.
 4. The architecture log below has a row for the milestone. The design docs are updated where the decisions changed the plan: the relevant [`design/`](design/) topic file, [ROADMAP.md](ROADMAP.md), and the decision log in [design/decisions.md](design/decisions.md). Keep [GAME_DESIGN.md](GAME_DESIGN.md) itself short.
-5. All of the above is committed in the same change as the code, or the change immediately after it.
+5. **Research closeout** is in (owner, 2026-12-27; [AGENTS.md](../AGENTS.md#research-lane)): the milestone's decisions, owner-level units and R2 rows are extracted and coded by both coders, the research work its ROADMAP row names is done, and the README's Research closeout section says so, or says what was deferred and why.
+6. All of the above is committed in the same change as the code, or the change immediately after it, on the same pull request.
 
 ## Iteration speed and when E2E runs (owner rule, 2026-12-20)
 
@@ -47,7 +58,7 @@ A milestone isn't done until:
 
 - **E2E is authored locally but not run on the owner's machine** (owner rule, 2026-12-22). The [GitHub Actions CI workflow](../.github/workflows/ci.yml) runs the full suite on pushes to `main`, pull requests to `main`, and manual dispatch. For authored specs, run `npx tsc -p e2e` locally, not Playwright.
 - **During a milestone, check only:** `npx tsc --noEmit`, plus Vitest scoped to the files touched (`npx vitest run <paths>`); the full `npx vitest run` runs once before the milestone commit. Screenshot scripts (`scripts/m*-shots.mjs`) are allowed for visual review, but keep them to the shots needed.
-- **Every milestone writes E2E specs, without exception (owner rule, 2026-12-22).** A milestone with no E2E spec isn't done. The milestone QA report records which browser scenarios are covered and whether CI has verified them.
+- **Every milestone writes E2E specs (owner rule, 2026-12-22).** A milestone with no E2E spec isn't done. The milestone QA report (a light record: its README's Evidence section) records which browser scenarios are covered and whether CI has verified them. **The one exception (M9.6 decision 2):** a light-record milestone that changes nothing under `src/` writes none, and its README says so.
 - **Time-boxes:** an engineer pass is about 30–45 min and a fix pass about 15 min. Anything not done goes under "Still weak" instead of another iteration. Owner feedback mid-milestone goes in as small, targeted fixes, not reasons to re-run everything.
 
 ## Fidelity gate (owner rule, 2026-12-20)
@@ -65,7 +76,7 @@ Every milestone with visible output passes an **art-direction review before it s
 > *"Remember that the architecture of the code is equally important."*
 
 Code structure is held to the same bar as the game and the docs:
-- **Every milestone's `architecture.md`** has a "Code architecture" section: modules, seams, data shapes, dependency direction, and the refactor-first steps.
+- **Every milestone's `architecture.md`** has a "Code architecture" section: modules, seams, data shapes, dependency direction, and the refactor-first steps. A light record without `architecture.md` puts it as the Code architecture paragraph at the end of its README's Plan.
 - **Engineers** report how their structure follows it, with line counts of the hub files before and after.
 - **Code review** checks it as a gate, alongside bugs:
   - **Extensibility:** kind- or species-specific logic lives in rules tables, not scattered branches.
@@ -80,9 +91,9 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
 
 1. **Unit and integration (Vitest).** Every new pure module and every sim rule has tests. Each bug fix comes with a regression test.
 2. **E2E (Playwright Test, in `e2e/`, run with `npm run e2e`).**
-   - **Spec side:** every PM spec has an **E2E plan** section, and tags each acceptance criterion that needs a real browser with **[E2E]**. Every milestone has at least one [E2E] criterion. A visual-only or physics-only milestone still has browser-observable outcomes to assert: the scene renders without console errors, the new assets are present in the scene, and the debug hook reports the new state.
+   - **Spec side:** every PM spec has an **E2E plan** section, and tags each acceptance criterion that needs a real browser with **[E2E]**. Every milestone has at least one [E2E] criterion. A light record has no PM spec: its E2E plan is part of its README's Plan, and a light milestone that changes nothing under `src/` has none (M9.6 decision 2). A visual-only or physics-only milestone still has browser-observable outcomes to assert: the scene renders without console errors, the new assets are present in the scene, and the debug hook reports the new state.
    - **Test side:** each [E2E] criterion has at least one asserting test, in `e2e/<milestone>-<topic>.spec.ts` (for example `m49-embers.spec.ts`). Specs from earlier milestones that the change breaks are updated in the same milestone.
-   - **QA report:** `qa-report.md` lists the E2E spec files and maps each [E2E] criterion to its test.
+   - **QA report:** `qa-report.md` (a light record: its README's Evidence section) lists the E2E spec files and maps each [E2E] criterion to its test.
    - **How the tests run:** each test uses a fixed `?seed=` and the `window.__ember` debug hook, so it's deterministic.
    - **What tests check:** real outcomes, such as game state, DOM text, aria-live messages, screen positions of objects and console errors. Screenshots are only attachments, never the pass/fail check.
 3. **Regression.** The whole `e2e/` suite from previous milestones must stay green *when it's run* (see "when E2E runs" above). Milestone scripts in `scripts/` are for screenshots and measurements only; anything worth keeping becomes an `e2e/` test.
@@ -117,3 +128,4 @@ Asked by the owner on 2026-12-19: "Do our specs have E2E tests expected per mile
 | 2026-12-25 | **M8** Asset pipeline + asset contract | ✅ Shipped (2345 unit tests; parity pins unchanged; `m8-assets` E2E green on all 8 CI shards in PR #10, after one stale assertion fix; skinned stress measured: 2 draw calls per animal, Low p95 +8.5% calm / +6.0% fire for 15 animals) | Content is added, not coded: JSON manifests under `content/<type>/` point at an authored `.glb` per tier or a procedural generator, checked against [asset contract v1](design/asset-contract.md) by `npm run assets:check` in CI. `ContentLoader` (cache, preload, lazy `gltf` chunk, tier swaps with no empty frame), PBR adapted to the Lambert look, a quadruped binding to the fox's gait, `?debug=1&asset=` placement. Fixtures prove a content-only commit reaches the game. Asset previews are a CI workflow artifact on asset PRs only. Gameplay animals will be skinned; `parts` waits for crowds. 3D path +10.7 kB gzip and production +3.4% (both accepted by the owner) | [summary](milestones/m8/README.md) · [architecture](milestones/m8/architecture.md) · [PM](milestones/m8/pm-spec.md) · [decisions](milestones/m8/decisions.md) · [contract](design/asset-contract.md) |
 | 2026-12-26 | **M9** Move existing content onto the pipeline | ✅ Shipped (2472 unit tests; QA, code review and fix pass done; GOLDEN, `loop.trace`, render, terrain and pine parity unchanged, nothing re-pinned; `m9-registry` E2E verified on CI in the merge PR; yardstick overruns accepted by the owner, decision 56) | Every actor, tree, prop, the rock refuge and scenery piece the 3D renderer draws, and all 41 sounds, are procedural content entries reached by id; `actors.ts` is replaced by `render/three/actors/`. Handles come as `model`, `batch` or `kit`, ref-counted, with atomic tier swaps; `?debug=1&swap=` proves a manifest-only swap for the fox, followers, trees, props and the rock. Pixi keeps its painters; owls wait for the bird binding (M16 A2). 3D path +8.4 kB gzip, 2D +1.4 kB and production +4.3%, all over the goals and with the owner | [summary](milestones/m9/README.md) · [architecture](milestones/m9/architecture.md) · [PM](milestones/m9/pm-spec.md) · [decisions](milestones/m9/decisions.md) · [contract](design/asset-contract.md) |
 | 2026-12-26 | **M9.5** Genre kernel | ✅ Shipped (2527 unit tests; QA, code review and fix pass done; differential replay vs `610cbe6`: 1,320 runs, ~7.46M steps, 0 differences; GOLDEN, `loop.trace`, render, terrain and pine parity and the new late-game parity pin unchanged, nothing re-pinned; no E2E change) | The loop's reusable core is explicit in `src/kernel/` (431 lines, guard test): ground, mover and load, a narrowed `Hazard` (generic reads only; fire rules keep `FireGrid`), hand/back/line carry slots, drop zones as span and outcome, a system list and `BaseEvent`. `World.step` is a pinned list of 20 systems (`world.ts` 333 → 218). A headless forager racing nightfall in `src/games/forager/` (376 lines, over the ~300 goal) gathers, delivers and loses using only the kernel, with no kernel change and 0 B on either load path. Production +2.30% (goal ≤ 3%); 3D path +819 B, 2D +824 B gzip; sim cost +1.0% | [summary](milestones/m9.5/README.md) · [architecture](milestones/m9.5/architecture.md) · [PM](milestones/m9.5/pm-spec.md) · [decisions](milestones/m9.5/decisions.md) · [kernel](design/kernel.md) |
+| 2026-12-27 | **M9.6** Lighter record for small milestones | ✅ Shipped (docs and process only; code review and one fix pass; E2E exempt, no `src/` change) | Two named records from M9.7: **full** (as before) and **light** (`README.md` + `decisions.md`, [template](templates/light-record.md)), picked by the Architect at kickoff for milestones that change nothing a player sees, with a light pipeline (no PM, Designer or Copywriter; QA only when `src/` or `e2e/` changes). Replaces "small milestones can skip files". `decisions.md` stays separate for the research extractor; research codebook v1.1 | [summary](milestones/m9.6/README.md) · [decisions](milestones/m9.6/decisions.md) · [template](templates/light-record.md) |
