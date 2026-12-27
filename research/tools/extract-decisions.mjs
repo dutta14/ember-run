@@ -197,6 +197,12 @@ export function sample(ids, size, seed) {
   return pool.slice(0, size).sort();
 }
 
+/** Ids in a frozen pilot sample that no longer resolve to an extracted unit (RD12); empty when the sample still holds. */
+export function lostPilotIds(pilot, units) {
+  const known = new Set(units.map((u) => u.id));
+  return pilot.ids.filter((id) => !known.has(id));
+}
+
 export const PILOT_SEED = 20261226;
 export const PILOT_SIZE = 30;
 
@@ -206,12 +212,20 @@ function main() {
   const out = join(repo, 'research', 'data');
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'decisions.raw.jsonl'), units.map((u) => JSON.stringify(u)).join('\n') + '\n');
-  const pilot = sample(
-    units.map((u) => u.id),
-    PILOT_SIZE,
-    PILOT_SEED,
-  );
-  writeFileSync(join(out, 'pilot-sample.json'), JSON.stringify({ seed: PILOT_SEED, size: PILOT_SIZE, ids: pilot }, null, 2) + '\n');
+  // The pilot is drawn once and then frozen (RD12): later milestones grow the pool, and redrawing would silently swap
+  // the sample. A kept sample must still resolve to extracted units.
+  const pilotPath = join(out, 'pilot-sample.json');
+  if (existsSync(pilotPath)) {
+    const lost = lostPilotIds(JSON.parse(readFileSync(pilotPath, 'utf8')), units);
+    if (lost.length) throw new Error(`pilot-sample.json names units no longer extracted: ${lost.join(', ')}`);
+  } else {
+    const pilot = sample(
+      units.map((u) => u.id),
+      PILOT_SIZE,
+      PILOT_SEED,
+    );
+    writeFileSync(pilotPath, JSON.stringify({ seed: PILOT_SEED, size: PILOT_SIZE, ids: pilot }, null, 2) + '\n');
+  }
   const byMilestone = {};
   for (const u of units) {
     byMilestone[u.milestone] ??= { units: 0, table: 0, 'table-orphan': 0, list: 0, bullet: 0, attributed: 0, cellMismatch: 0 };

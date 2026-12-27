@@ -17,6 +17,7 @@
 | RD9 | Timing | **Decided (owner, 2026-12-26):** living drafts from today; each paper is published (preprint, then venue) when its gate's data is ready |
 | RD10 | Public or private | **Decided (owner, 2026-12-26):** drafts and coded data are public in the repo; transcripts and playtest notes never are |
 | RD11 | Who codes first? | **Decided (Principal Researcher, 2026-12-26):** the Principal Researcher, not the owner, because most decisions being coded are the owner's |
+| RD12 | Does re-extraction redraw the pilot? | **Decided (Principal Researcher, 2026-12-27):** no. The pilot sample is drawn once (seed 20261226, from the M1–M8 pool of 565 units) and frozen; `extract-decisions.mjs` keeps an existing `pilot-sample.json` and fails if any of its ids stop resolving. Redrawing from a pool that grows every milestone would silently swap the sample between coders or passes |
 
 ## Open questions
 
@@ -30,3 +31,4 @@ None.
 | 2026-12-25 | No research milestone started; context only | Owner |
 | 2026-12-26 | Lane activated; RD1–RD11; branch rebased on `main` after the M8 merge; AGENTS.md, docs/README.md and the design decision log updated | Owner: "bring it in, activate the agent, and start compiling the research papers" |
 | 2026-12-26 | Lane fast-forwarded into local `main`; separate worktree removed; research now works in the one `ember-run` folder (RD2) | Owner: "we'll try to work on this one folder" |
+| 2026-12-27 | Catch-up: dataset re-extracted through M9.6 (673 units, 20 milestones; pilot frozen, RD12); R6 re-pointed to M9.9 and R4 to M9.95; paper data status refreshed; pilot coded by both coders and κ reported | Owner: "is the research tracking running in parallel wherever it needs to?" |
