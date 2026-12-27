@@ -1,16 +1,10 @@
 import { FOLLOWER } from '../config/animals';
 import type { IconName } from '../iconPaths';
+import type { Load } from '../kernel/body';
 import type { Species } from './model';
 import type { Terrain } from './terrain';
 
 export type { Species };
-
-export interface FoxLoad {
-  /** Multiplier on run speed (1 = unladen). */
-  speed: number;
-  /** Multiplier on jump strength (1 = unladen). */
-  jump: number;
-}
 
 export interface SpeciesRules {
   /** Points multiplier on `rabbitPoints(x0)` per saved animal (A4). */
@@ -24,7 +18,7 @@ export interface SpeciesRules {
   /** Most of this species in the line (or on the fox's back when `carried`). */
   max: number;
   /** Per-animal loss of run speed / jump strength while carried. */
-  load: FoxLoad;
+  load: Load;
   /** Speed multiplier while wading a stream (M4.9; 1 = no drag). */
   water: number;
   /** Shrub fuel multiplier for columns it walks through, or null (A1). */
@@ -39,7 +33,7 @@ export interface SpeciesRules {
   icon: IconName;
 }
 
-const NO_LOAD: FoxLoad = { speed: 0, jump: 0 };
+const NO_LOAD: Load = { speed: 0, jump: 0 };
 
 /** The one place species differ. Adding a species is adding a row. */
 export const SPECIES = {
@@ -125,13 +119,13 @@ export function canJoin(herd: Herd, species: Species): JoinVerdict {
 }
 
 /** Speed and jump multipliers from everything the fox carries (A3: additive per animal). */
-export function foxLoad(herd: Herd): FoxLoad {
+export function foxLoad(herd: Herd): Load {
   let speed = 1;
   let jump = 1;
   for (const id of herd.carried) {
     const k = kindOf(herd, id);
     if (!k) continue;
-    const load: FoxLoad = SPECIES[k].load;
+    const load: Load = SPECIES[k].load;
     speed -= load.speed;
     jump -= load.jump;
   }

@@ -1,7 +1,9 @@
 import { FOLLOWER } from '../config/animals';
 import { SIM } from '../config/engine';
+import { FOX } from '../config/fox';
+import { wadingAt } from '../kernel/ground';
 import type { FireGrid } from './fire';
-import { wadingAt, type FoxState } from './fox';
+import type { FoxState } from './fox';
 import type { Terrain } from './terrain';
 import { canJoin, perSpecies, scoreWeight, SPECIES, SPECIES_ORDER, waterSpeedMult, type Species, type SpeciesRules } from './species';
 import type { FollowerSummary, RabbitState } from './model';
@@ -204,7 +206,7 @@ export function stepFollowers(
     const ci = crumbIndex(f, r.delaySteps);
     const tx = f.crumbX[ci] ?? r.x;
     const ty = f.crumbY[ci] ?? r.y;
-    const maxStep = FOLLOWER.MAX_SPEED * waterSpeedMult(r.kind, wadingAt(terrain, r.x, r.y)) * dt;
+    const maxStep = FOLLOWER.MAX_SPEED * waterSpeedMult(r.kind, wadingAt(terrain, r.x, r.y, FOX.WADE_TOLERANCE)) * dt;
     const dx = tx - r.x;
     const step = dx > maxStep ? maxStep : dx < -maxStep ? -maxStep : dx;
     r.x += step;

@@ -3,7 +3,7 @@ import { BiomeSampler } from '../biomes/sampler';
 import { PINE_ONLY, type BiomeSchedule } from '../biomes/schedule';
 import { SIM } from '../config/engine';
 import { FIRE } from '../config/fire';
-import { EMBER, MOVE, MOVE_M2, type MoveTuning } from '../config/fox';
+import { EMBER, MOVE, MOVE_M2 } from '../config/fox';
 import { LEVEL_1_OBJECTIVES, WORLD, type ObjectiveId } from '../config/world';
 import { wildFrontX } from './burnKind';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
@@ -18,13 +18,14 @@ import {
   summarize,
   type FollowerState,
 } from './followers';
-import { createFox, exposeFox, moveFox, type FoxState } from './fox';
+import { createFox, exposeFox, foxBody, moveFox, type FoxState } from './fox';
 import { createMeadowState, stepMeadows, type MeadowState } from './meadow';
 import { stepCommit } from './refugeCommit';
 import { REFUGE_RULES } from './refugeKinds';
 import { RefugeRegistry } from './refugeRegistry';
 import { closeCallPoints, refugeBankPoints, refugeCenter, refugeDanger, stepRefuge } from './refuges';
 import { createOwletState, stepOwlets, type OwletState } from './owlets';
+import type { BodyTuning } from '../kernel/body';
 import type { Rng } from '../kernel/rng';
 import { deriveRng } from './rng';
 import { createScore, distanceFrom, newlyCompleted, totalScore, type ScoreState } from './scoring';
@@ -67,7 +68,7 @@ export class World {
   time = 0;
   steps = 0;
   over: RunStats | null = null;
-  readonly move: MoveTuning;
+  readonly body: BodyTuning;
 
   private events: GameEvent[] = [];
   private spare: GameEvent[] = [];
@@ -89,7 +90,7 @@ export class World {
     this.followers = createFollowers();
     this.score = createScore();
     this.completed = new Set(opts.completedObjectives ?? []);
-    this.move = opts.feel === false ? MOVE_M2 : MOVE;
+    this.body = foxBody(opts.feel === false ? MOVE_M2 : MOVE);
     this.refuges.sync(this.terrain);
     for (let c = WORLD.START_FIRE_FROM; c <= WORLD.START_FIRE_TO; c++) {
       this.fire.ignite(c, 0);
@@ -155,7 +156,7 @@ export class World {
     this.fire.sync();
     this.refuges.sync(this.terrain);
 
-    moveFox(fox, input, this.terrain, dt, this.events, this.move, foxLoad(this.followers));
+    moveFox(fox, input, this.terrain, dt, this.events, this.body, foxLoad(this.followers));
     this.score.distance = distanceFrom(fox.maxX, WORLD.FOX_START_X);
     updatePressure(this.director, this.score.distance, this.terrain.biome.at(fox.x).wind.MULT);
     stepWeather(this.weather, this.score.distance, dt, this.events);

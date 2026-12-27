@@ -1,6 +1,7 @@
 import type { BiomeGameplay } from '../biomes/gameplay';
 import type { BiomeSampler } from '../biomes/sampler';
 import { DEER, TERRAIN, WORLD } from '../config/world';
+import type { Ground } from '../kernel/ground';
 import { fbm1D, valueNoise1D } from './noise';
 import { REFUGE_TERRAIN, TERRAIN_REFUGE_KINDS, pickTerrainKind, terrainRowOf, type RefugeSurface, type TerrainRefugeDef } from './refugeTerrain';
 import type { Rng } from '../kernel/rng';
@@ -69,7 +70,7 @@ function growU8(a: Uint8Array, size: number): Uint8Array {
  * Lazily generated 1-m column heightfield with fuel and features.
  * Columns are addressed by integer world x (may be negative down to WORLD.MIN_X).
  */
-export class Terrain {
+export class Terrain implements Ground {
   readonly seed: number;
   readonly minCol = WORLD.MIN_X;
   readonly refuges: TerrainRefugeDef[] = [];
@@ -299,6 +300,11 @@ export class Terrain {
 
   isWater(col: number): boolean {
     return this.inRange(col) && this.water[this.idx(col)] === 1;
+  }
+
+  /** A stream's surface sits this far over its bed. A getter, so `Terrain`'s own keys are unchanged. */
+  get waterDepth(): number {
+    return TERRAIN.WATER_DEPTH;
   }
 
   /** The surface of the terrain refuge at `col` (render ground), or null. */

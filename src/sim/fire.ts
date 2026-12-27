@@ -2,6 +2,7 @@ import type { FireTable } from '../biomes/gameplay';
 import { LAYERS } from '../config/engine';
 import { FIRE } from '../config/fire';
 import { backburnSpreadMult, backingRos, capArrival, spreadMult, upwindFactor, windFactor } from './fireBehaviour';
+import type { Hazard } from '../kernel/hazard';
 import type { Rng } from '../kernel/rng';
 import type { Terrain } from './terrain';
 
@@ -23,7 +24,7 @@ interface SpotThrow {
  * Typed-array cellular fire along a strip of 1-m columns with three fuel layers
  * (ground, shrub, canopy). Only the active window is simulated each step.
  */
-export class FireGrid {
+export class FireGrid implements Hazard {
   readonly terrain: Terrain;
   readonly minCol: number;
   fuel: Float32Array = new Float32Array(0);
@@ -285,6 +286,21 @@ export class FireGrid {
   burningInRange(a: number, b: number): boolean {
     for (let c = Math.floor(a); c <= Math.floor(b); c++) if (this.isBurning(c)) return true;
     return false;
+  }
+
+  /** Hazard: the cached wildfire-or-backburn front, or null when nothing burns. */
+  front(): number | null {
+    return this.burningCount > 0 ? this.frontX : null;
+  }
+
+  /** Hazard: any layer of the column at x burning. */
+  activeAt(x: number): boolean {
+    return this.isBurning(Math.floor(x));
+  }
+
+  /** Hazard: any burning cell in columns [floor(a), floor(b)]. */
+  activeInRange(a: number, b: number): boolean {
+    return this.burningInRange(a, b);
   }
 
   /**
