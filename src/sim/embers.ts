@@ -1,5 +1,6 @@
 import { LAYERS } from '../config/engine';
 import { EMBER } from '../config/fox';
+// FireGrid, not Hazard: embers ignite cells and read their fuel and state.
 import { CELL_UNBURNED, KIND_BACKBURN, type FireGrid } from './fire';
 import type { FoxState } from './fox';
 import type { Terrain } from './terrain';

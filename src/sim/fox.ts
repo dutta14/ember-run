@@ -2,6 +2,7 @@ import { FOX, LANDING, MOVE, type MoveTuning } from '../config/fox';
 import { SCORE } from '../config/world';
 import { moveBody, type BodyState, type BodyTuning, type Load } from '../kernel/body';
 import { wadingAt } from '../kernel/ground';
+// FireGrid, not Hazard: standing in wildfire or backburn heats the fox at different rates (burn kind).
 import { KIND_BACKBURN, KIND_WILD, type FireGrid, type FireKind } from './fire';
 import { isSmoky } from './smoke';
 import type { Terrain } from './terrain';

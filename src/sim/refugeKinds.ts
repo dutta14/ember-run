@@ -1,5 +1,7 @@
 import { REFUGE, REFUGE_KINDS } from '../config/animals';
+import type { Hazard } from '../kernel/hazard';
 import { wildBurning } from './burnKind';
+// FireGrid, not Hazard: the meadow rules read burn provenance (`wildBurning`) and the fire clock (smoulder floor).
 import type { FireGrid } from './fire';
 import type { FoxState } from './fox';
 import type { RefugeDef, RefugeDefOf } from './terrain';
@@ -42,7 +44,7 @@ interface RefugeRules<K extends RefugeKind = RefugeKind> {
 const never = (): boolean => false;
 
 /** Base exposure: where the animals huddle, just inside the near edge. */
-function baseExposure(def: RefugeDef, fire: FireGrid, wind: number): number {
+function baseExposure(def: RefugeDef, fire: Hazard, wind: number): number {
   return fire.exposureAt(def.x0 + REFUGE.EXPOSURE_INSET, REFUGE.SAFE_RADIUS, wind);
 }
 

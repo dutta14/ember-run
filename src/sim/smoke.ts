@@ -1,4 +1,5 @@
 import { SMOKE } from '../config/fire';
+// FireGrid, not Hazard: smoke's bounded scan reads the column-intensity buffer directly.
 import type { FireGrid } from './fire';
 import type { WeatherEffect } from './weather';
 

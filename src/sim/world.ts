@@ -8,6 +8,7 @@ import { LEVEL_1_OBJECTIVES, WORLD, type ObjectiveId } from '../config/world';
 import { wildFrontX } from './burnKind';
 import { createDirector, stepDirector, updatePressure, type DirectorState } from './director';
 import { createEmbers, stepEmbers, type EmberState } from './embers';
+// FireGrid, not Hazard: the world owns and steps the fire.
 import { FireGrid } from './fire';
 import {
   createFollowers,

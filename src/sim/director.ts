@@ -3,6 +3,7 @@ import { LAYER } from '../config/engine';
 import { DIRECTOR, FIRE } from '../config/fire';
 import { EMBER } from '../config/fox';
 import { spawnDrift, type EmberState } from './embers';
+// FireGrid, not Hazard: the director ignites the wildfire and reads its window.
 import { KIND_WILD, type FireGrid } from './fire';
 import type { Rng } from '../kernel/rng';
 import type { Terrain } from './terrain';

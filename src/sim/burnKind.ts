@@ -1,4 +1,5 @@
 import { LAYER, LAYERS } from '../config/engine';
+// FireGrid, not Hazard: burn kind reads per-layer cell kinds and states.
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD, type FireGrid } from './fire';
 
 /** Who burnt a column's ground (A6). The grid keeps each cell's `kind` after it burns out. */

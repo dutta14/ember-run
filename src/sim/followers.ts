@@ -2,7 +2,7 @@ import { FOLLOWER } from '../config/animals';
 import { SIM } from '../config/engine';
 import { FOX } from '../config/fox';
 import { wadingAt } from '../kernel/ground';
-import type { FireGrid } from './fire';
+import type { Hazard } from '../kernel/hazard';
 import type { FoxState } from './fox';
 import type { Terrain } from './terrain';
 import { canJoin, perSpecies, scoreWeight, SPECIES, SPECIES_ORDER, waterSpeedMult, type Species, type SpeciesRules } from './species';
@@ -154,7 +154,7 @@ export function commitLine(f: FollowerState, refugeId: number, time: number, max
   return n;
 }
 
-function inDanger(r: Rabbit, fire: FireGrid, wind: number): boolean {
+function inDanger(r: Rabbit, fire: Hazard, wind: number): boolean {
   return (
     fire.intensityAt(r.x) > SPECIES[r.kind].scareIntensity ||
     fire.exposureAt(r.x, FOLLOWER.SCARE_RADIUS, wind) > FOLLOWER.SCARE_EXPOSURE
@@ -169,7 +169,7 @@ export function stepFollowers(
   f: FollowerState,
   fox: FoxState,
   terrain: Terrain,
-  fire: FireGrid,
+  fire: Hazard,
   wind: number,
   time: number,
   dt: number,
