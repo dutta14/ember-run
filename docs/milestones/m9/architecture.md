@@ -73,7 +73,7 @@ A view picks its path by the handle's form, not by `motion`; `motion` stays the 
 
 ### 3.3 Generators and the guard
 
-`content/generators.ts` becomes `render/three/content/generators/` (`fox.ts`, `followers.ts`, `trees.ts`, `props.ts`, `rock.ts`, `scenery.ts`, `index.ts`), typed against the contract's `GeneratorName` list, with signature `(ctx, tier, params)`. Builders that are local functions today (`props.ts`, `understorey.ts`) are **extracted into builder-only modules** first, so a view module contains no geometry construction. A guard test fails if any module other than `generators/*` imports a builder module, directly or through a barrel (`species/index.ts` included). `DebugPlace` narrows by form: it previews `model` handles and reports others as "not placeable".
+`content/generators.ts` becomes `render/three/content/generators/` (`fox.ts`, `followers.ts`, `trees.ts`, `props.ts`, `rock.ts`, `scenery.ts`, `index.ts`), typed against the contract's `GeneratorName` list, with signature `(ctx, tier, params)`. Builders that are local functions today (`props.ts`, `understorey.ts`) are **extracted into builder-only modules** first, so a view module contains no geometry construction. A guard test fails if any module other than `generators/*` imports a builder module, directly or through a barrel (`species/index.ts` included). `DebugPlace` narrows by form: it previews `model` handles and `kit` handles (LOD0 copies on a look, `content/placeKit.ts`, decision 60) and reports a `batch` as "not placeable".
 
 **IDs (one manifest each, procedural, `contract: 1`):**
 

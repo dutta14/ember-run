@@ -52,7 +52,7 @@ The 3D renderer asks for a content ID and never builds a specific animal or obje
 9. Generators live in `src/render/three/content/generators/` (`fox.ts`, `followers.ts`, `trees.ts`, `props.ts`, `rock.ts`, `scenery.ts`, `index.ts`), each keyed by a `GeneratorName` from the contract and typed `(ctx, tier, params)`. Builders that were local functions in `props.ts` and `understorey.ts` are moved into builder-only modules; no view module constructs geometry for a content ID. **[Review]** + **[Type]**
 10. **Guard test:** fails if any module outside `generators/*` imports a builder module, directly or through a barrel (`species/index.ts` included), or if any module other than `audio/sounds.ts` imports `SOUNDS`. Shown failing once for each rule with a temporary forbidden import (noted in `qa-report.md`, not committed). **[Unit]**
 11. Every production manifest's generator exists in the table, and every generator in the table is named by at least one production manifest. **[Unit]** + **[Review]** (`knip` passes)
-12. `DebugPlace` previews `model` handles as in M8. For a `batch` or `kit` ID it places nothing and records the "not placeable" error once (§4). **[Unit]** + **[E2E]**
+12. `DebugPlace` previews `model` handles as in M8, and `kit` handles (procedural or authored trees) as lit copies of their first piece (LOD0) at the entry's height, with no rig and no sockets (decision 60). For a `batch` ID it places nothing and records the "not placeable" error once (§4). **[Unit]** + **[E2E]**
 13. `DebugPlace` drives placed quadrupeds from the fox's gait solver (`foxGaitPose`: the `foxGait` and `foxLegTarget` functions `FoxActor` runs) instead of M8's preview gait driver, each instance on its own phase of one clock and at least at a trot, so every instance animates even while the fox stands (M8 pm-spec 33d and its `?count=15` check). The preview driver class is deleted and the removal is logged in `decisions.md` (decisions 28, 58). **[Unit]** + **[E2E]** + **[Review]**
 
 ### 3.D Manifests
@@ -154,7 +154,7 @@ The 3D renderer asks for a content ID and never builds a specific animal or obje
 
 | Case | Exact template |
 | --- | --- |
-| Not placeable | `Content id "pine" is a kit; only models can be placed` (or `a batch`) |
+| Not placeable | `Content id "rabbit" is a batch; only models and kits can be placed` |
 | Authored bird | `<json>: authored "owlet" needs the bird binding (M16 A2); contract v1.1 accepts procedural birds only` |
 | Authored scenery | `<json>: authored "shrub" has no consumer until M16.1; contract v1.1 accepts procedural scenery only` |
 | Tree material | `<glb>: tree material "bark" is not "trunk" or "foliage"` |

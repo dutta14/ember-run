@@ -58,7 +58,7 @@ All three guard rules failed together in one run of `generators.guard.test.ts` (
 | 9 | ✅ Review, Type | `src/render/three/content/generators/{fox,followers,trees,props,rock,scenery,index}.ts`, keyed by `GeneratorName`. The guard holds the no-builder-in-views rule |
 | 10 | ✅ Unit | `generators.guard.test.ts` "finds no forbidden import" and "flags a direct builder import, one through a barrel, and a SOUNDS import…". Shown failing on the real tree (above) |
 | 11 | ✅ Unit | `generators.guard.test.ts` "has a generator for every production manifest and a production manifest for every generator". `knip` passes |
-| 12 | ✅ Unit, ⏳ E2E | `debugPlace.test.ts` "a batch (non-model) id…" and "a kit id (a tree) places nothing and reports once that it is not placeable" (QA). E2E "?asset=pine…" and "?asset=rabbit…" (QA) |
+| 12 | ✅ Unit, ⏳ E2E | `debugPlace.test.ts` "a batch id…", "a kit id (a tree) places lit LOD0 copies…" and "a kit tier change swaps every copy…" (decision 60). E2E "?asset=rabbit…" and "?asset=pine places two LOD0 copies…" |
 | 13 | ✅ Unit, E2E (local, CI pending) | `debugPlace.test.ts` "runs the fox gait at a trot while the fox stands, advancing every instance each frame (criterion 13, decision 58)" and the `?count=` phase check; `m8-assets.spec.ts` (d) and "?count=15 places 15 instances, each on its own gait phase". `FoxGaitDriver` deletion is decision 28; the real-pose copy it introduced is superseded by decision 58 |
 | 14 | ✅ Unit, Measure | `manifest.test.ts` "ships the procedural, critical visual entries…" and "ships one procedural, non-critical sfx-<SoundId> audio entry per sound bank recipe…". `assets:check` OK |
 | 15 | ✅ Unit | `manifest.test.ts` "ships the procedural, critical visual entries: skinned species (quadruped fox, rabbit, deer; bird owls), static trees…" |
@@ -136,6 +136,7 @@ One row per defect found in M9. `Stage found` is where it was caught. `Escaped-t
 | 11 | M9 | ci | CI (PR #13 E2E) | Major | render (debug placement) | ci: decision 28's real-pose copy left placed quadrupeds still while the fox stood and on one shared phase (M8 33d and `?count=15` regressed); the unit test had been rewritten to expect one shared bend | `82868a9` (decision 58) |
 | 12 | M9 | ci | CI (PR #13 asset plan) | Minor | tests (CI asset plan) | ci: changed procedural and audio entries were listed for previews; a second copy of `SAFE_ID` | `5ac350d` (decision 59) |
 | 13 | M9 | e2e | CI fix pass (local E2E run) | Minor | tests | ci: 35d watched idle rabbits (stride 0), so its leg check could not pass; masked in CI by row 10 failing the serial step before it | `9722dbd` |
+| 14 | M9 | ci | CI (PR #13 asset-preview) | Major | render (debug placement) | ci: an authored tree conforms to a `kit` and `DebugPlace` placed models only, so `test-tree`'s preview failed at every tier (M8's tree preview regressed) | `d6b544f` (decision 60) |
 
 Not counted as defects: the yardstick overruns (decisions 32, 43, 48, 49, 55), which are measured outcomes taken to the owner. Row 7 is the code review's report of row 2 and is not counted twice. No commit message between `b631926` and `3b73b17` records any other defect fix.
 
@@ -149,10 +150,10 @@ Not counted as defects: the yardstick overruns (decisions 32, 43, 48, 49, 55), w
 | same | "two consumers of one authored entry: the first stepping down never frees the tier the second still draws" (model, kit) | 4, §5 |
 | same | "puts an authored skinned quadruped in place of the deer, and refuses it for the parent owl" | 38, 37 |
 | same | "records one error naming the swap pair for a fixture id the manifest lacks, and keeps the fox procedural" (renamed in the fix pass) | §4 |
-| `src/render/three/content/debugPlace.test.ts` | "a kit id (a tree) places nothing and reports once that it is not placeable" | 12, §4 |
+| `src/render/three/content/debugPlace.test.ts` | "a kit id (a tree) places nothing and reports once that it is not placeable" (now "places lit LOD0 copies", decision 60) | 12, §4 |
 | `src/render/three/species/species.test.ts` | "keeps the %s motion values" (rabbit, deer, owlet, parent-owl) and "keeps each follower look row and its config references" | 22 |
 | `src/audio/sounds.test.ts` | "plays %s live and offline from the recipe the resolver returns, with the same build arguments" (×41 SoundIds) | 42, 43 |
-| `e2e/m9-registry.spec.ts` | "?asset=pine…" and "?asset=rabbit… places nothing, keeps playing and reports once that a kit/batch is not placeable" | 12 |
+| `e2e/m9-registry.spec.ts` | "?asset=pine…" and "?asset=rabbit… places nothing, keeps playing and reports once that a kit/batch is not placeable" (pine now places copies, decision 60) | 12 |
 | same | "an unknown swap id or fixture records one error each and every entry keeps drawing procedurally" | §4 |
 | same | "Quality → Low mid-run: each authored entry moves to its Low tier, still authored and drawing, with no error" | 5, 39f (authored path) |
 | same | "each SoundId renders an audible, unclipped one-shot from its audio entry" | 43 (real offline path) |
