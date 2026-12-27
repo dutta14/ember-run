@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-uiSlider",
+  "id": "sfx-ui-hover",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

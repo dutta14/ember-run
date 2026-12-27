@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-landClean",
+  "id": "sfx-land-water",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

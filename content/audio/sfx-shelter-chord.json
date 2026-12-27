@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-spotFire",
+  "id": "sfx-shelter-chord",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

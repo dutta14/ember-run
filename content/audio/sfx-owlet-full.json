@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-emberDenied",
+  "id": "sfx-owlet-full",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

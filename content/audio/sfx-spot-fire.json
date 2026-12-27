@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-lineFull",
+  "id": "sfx-spot-fire",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

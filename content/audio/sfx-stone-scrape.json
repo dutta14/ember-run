@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-owletChirp",
+  "id": "sfx-stone-scrape",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

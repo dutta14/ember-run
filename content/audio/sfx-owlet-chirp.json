@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-smoulderHiss",
+  "id": "sfx-owlet-chirp",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

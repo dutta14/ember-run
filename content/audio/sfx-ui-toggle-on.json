@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-closeCall",
+  "id": "sfx-ui-toggle-on",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

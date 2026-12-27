@@ -75,6 +75,13 @@ describe('validateEntry: closed schema', () => {
   });
 });
 
+describe('validateEntry: safe ids', () => {
+  it('rejects an id outside [a-z0-9_-], which the CI asset plan would refuse', () => {
+    const audio = { contract: 1, id: 'sfx-uiClick', type: 'audio', critical: false, source: { kind: 'procedural', generator: 'sfx', params: {} }, licence: FOX.licence };
+    expect(validateEntry(audio, 'content/audio/sfx-uiClick.json')).toEqual(['content/audio/sfx-uiClick.json: id "sfx-uiClick" is not [a-z0-9_-]']);
+  });
+});
+
 describe('validateEntry: conditional keys', () => {
   it('requires a skeleton for skinned motion', () => {
     expect(validateEntry(without(QUADRUPED, 'skeleton'), P)).toEqual([`${P}: missing required key "skeleton"`]);

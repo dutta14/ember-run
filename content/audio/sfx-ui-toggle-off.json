@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-emberPick",
+  "id": "sfx-ui-toggle-off",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

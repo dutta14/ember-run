@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-stepThump",
+  "id": "sfx-ember-denied",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

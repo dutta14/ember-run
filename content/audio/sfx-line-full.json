@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-uiToggleOn",
+  "id": "sfx-line-full",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

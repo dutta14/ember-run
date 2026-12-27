@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-uiClick",
+  "id": "sfx-dash-denied",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

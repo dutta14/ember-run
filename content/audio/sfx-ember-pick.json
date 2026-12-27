@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-emberOutWater",
+  "id": "sfx-ember-pick",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

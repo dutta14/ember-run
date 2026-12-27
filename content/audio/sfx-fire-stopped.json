@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-stepHoof",
+  "id": "sfx-fire-stopped",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

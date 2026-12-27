@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-stoneScrape",
+  "id": "sfx-ui-slider",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },

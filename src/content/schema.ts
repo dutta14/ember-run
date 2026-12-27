@@ -90,6 +90,9 @@ class Problems {
 }
 
 /** Every problem with `json` as the entry at repo-relative `path`, one line each in the §4 format. Never throws. */
+/** Lowercase letters, digits, `_` and `-`, starting with a letter or digit. */
+const SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/;
+
 export function validateEntry(json: unknown, path: string): string[] {
   const p = new Problems(path);
   if (!isObj(json)) return [`${path}: must be a JSON object`];
@@ -100,6 +103,8 @@ export function validateEntry(json: unknown, path: string): string[] {
   if (!where) p.say('not under content/<type>/ or content/fixtures/<type>/');
   if (p.need(json, 'id')) {
     if (!isStr(json.id)) p.bad('id', 'a string', json.id);
+    // The CI's `asset-plan` prints ids into a job matrix, so they stay in this safe set (`scripts/assets/changed-ids.ts`).
+    else if (!SAFE_ID.test(json.id)) p.say(`id ${JSON.stringify(json.id)} is not [a-z0-9_-]`);
     else if (where && json.id !== where.name) p.say(`id "${json.id}" does not match file name "${where.name}"`);
   }
   if (p.need(json, 'type')) {

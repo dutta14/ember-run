@@ -1,4 +1,5 @@
-import { SOUNDS } from '../audio/soundBank';
+import { SOUNDS, type SoundId } from '../audio/soundBank';
+import { soundEntryId } from '../audio/sounds';
 import { loadAudioManifest } from './audioManifest';
 import { parseManifest } from './manifest';
 import { validateEntry } from './schema';
@@ -37,7 +38,7 @@ describe('manifest', () => {
   it('ships one procedural, non-critical sfx-<SoundId> audio entry per sound bank recipe, and nothing else on the audio path (M9 WP-4)', () => {
     const m = loadAudioManifest();
     expect(m.errors).toEqual([]);
-    expect(m.entries.map((e) => e.id).sort()).toEqual(Object.keys(SOUNDS).map((id) => `sfx-${id}`).sort());
+    expect(m.entries.map((e) => e.id).sort()).toEqual((Object.keys(SOUNDS) as SoundId[]).map(soundEntryId).sort());
     for (const e of m.entries) {
       expect(validateEntry(e, `content/audio/${e.id}.json`), e.id).toEqual([]);
       expect(e, e.id).toMatchObject({ critical: false, source: { kind: 'procedural', generator: 'sfx', params: {} }, licence: { origin: 'authored' } });

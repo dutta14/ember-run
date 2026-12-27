@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "id": "sfx-uiPause",
+  "id": "sfx-ui-click",
   "type": "audio",
   "critical": false,
   "source": { "kind": "procedural", "generator": "sfx", "params": {} },
