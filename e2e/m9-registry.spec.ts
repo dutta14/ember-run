@@ -237,26 +237,34 @@ test.describe.serial('M9 a refused swap (pm-spec §4 errors)', () => {
   });
 });
 
-test.describe.serial('M9 ids that cannot be placed or swapped (criterion 12, pm-spec §4 errors)', () => {
-  for (const [id, form] of [
-    ['pine', 'kit'],
-    ['rabbit', 'batch'],
-  ] as const) {
-    test(`?asset=${id} places nothing, keeps playing and reports once that a ${form} is not placeable`, async ({ page }) => {
-      test.setTimeout(120_000);
-      const watch = new ConsoleWatch(page);
-      await open(page, { query: `asset=${id}` });
-      await startRun(page);
-      await until(page, () => ((window.__ember!.diagnostics() as ThreeDiagnostics | null)?.content?.errors.length ?? 0) > 0, 30_000, 'the not-placeable error');
-      const t0 = await page.evaluate(() => window.__ember!.world.time);
-      await nextFrames(page, 5);
-      const c = await content(page);
-      expect(c.placed).toBeNull();
-      expect(c.errors).toEqual([`Content id "${id}" is a ${form}; only models can be placed`]);
-      expect(await page.evaluate(() => window.__ember!.world.time)).toBeGreaterThan(t0);
-      watch.expectClean();
-    });
-  }
+test.describe.serial('M9 what can be placed or swapped (criterion 12, pm-spec §4 errors)', () => {
+  test('?asset=rabbit places nothing, keeps playing and reports once that a batch is not placeable', async ({ page }) => {
+    test.setTimeout(120_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { query: 'asset=rabbit' });
+    await startRun(page);
+    await until(page, () => ((window.__ember!.diagnostics() as ThreeDiagnostics | null)?.content?.errors.length ?? 0) > 0, 30_000, 'the not-placeable error');
+    const t0 = await page.evaluate(() => window.__ember!.world.time);
+    await nextFrames(page, 5);
+    const c = await content(page);
+    expect(c.placed).toBeNull();
+    expect(c.errors).toEqual(['Content id "rabbit" is a batch; only models and kits can be placed']);
+    expect(await page.evaluate(() => window.__ember!.world.time)).toBeGreaterThan(t0);
+    watch.expectClean();
+  });
+
+  test('?asset=pine places two LOD0 copies of the kit with no rig or sockets and no error (decision 60)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const watch = new ConsoleWatch(page);
+    await open(page, { query: 'asset=pine' });
+    await startRun(page);
+    await until(page, () => ((window.__ember!.diagnostics() as ThreeDiagnostics | null)?.content?.placed?.instances.every((i) => i.visible) ?? false), 30_000, 'the placed pine');
+    const c = await content(page);
+    expect(c.errors).toEqual([]);
+    expect(c.placed).toMatchObject({ id: 'pine', kind: 'procedural', bones: 0, sockets: {} });
+    expect(c.placed?.instances.map((i) => i.sampleBoneZ)).toEqual([null, null]);
+    watch.expectClean();
+  });
 
   test('an unknown swap id or fixture records one error each and every entry keeps drawing procedurally', async ({ page }) => {
     test.setTimeout(120_000);

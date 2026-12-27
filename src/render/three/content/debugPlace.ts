@@ -12,9 +12,10 @@ import { foxGaitHz } from '../species/gait';
 import { createPose, foxGaitPose, QuadrupedBinding } from './bindQuadruped';
 import type { ContentLoader } from './loader';
 import { inScene, onScreen } from './onScreen';
+import { kitPreview, type KitPreview } from './placeKit';
 import { ContentSlot } from './slot';
 import type { ContentTiers } from './tiers';
-import type { ContentHandle, ContentInstance } from './types';
+import type { ContentHandle, ContentInstance, LookContext } from './types';
 
 /** Placement (pm-spec 22, 22a): the first instance this far ahead of the fox, then one every `STEP` m. */
 const AHEAD = 3;
@@ -64,16 +65,19 @@ export function contentFacts(s: ContentStage, withDrawn: boolean, scenery: Scene
 const drawn = (p: Placed): boolean => onScreen(p.inst.root);
 
 /**
- * `?debug=1&asset=<id>` (architecture K6): draws a `model` entry's instances on the ground ahead of the fox, lit by the
- * real scene, and reports what it drew for the debug hook. Skinned quadrupeds run the fox's gait (`foxGaitPose`) through
+ * `?debug=1&asset=<id>` (architecture K6): draws a `model` or `kit` entry's instances on the ground ahead of the fox,
+ * lit by the real scene, and reports what it drew for the debug hook. A kit draws its LOD0 piece (`kitPreview`, M9
+ * decision 60). Skinned quadrupeds run the fox's gait (`foxGaitPose`) through
  * `QuadrupedBinding`, each instance at its own phase on one clock, at least at a trot, so they animate while the fox
- * stands (M9 criterion 13, decision 58). A `batch` or `kit` id places nothing and records one error. Reads the world,
+ * stands (M9 criterion 13, decision 58). A `batch` id places nothing and records one error. Reads the world,
  * never writes it. Debug-only: it ships in the diagnostics chunk.
  */
 export class DebugPlace {
   private readonly slot: ContentSlot;
   private readonly entry: ContentEntry | undefined;
   private readonly placed: Placed[] = [];
+  /** The installed kit's look and copies (null for a model). */
+  private kit: KitPreview | null = null;
   private readonly pose = createPose();
   /** The shared gait clock (cycles); instance i runs `i / n` of a cycle ahead. */
   private phase = 0;
@@ -89,6 +93,7 @@ export class DebugPlace {
     private readonly loader: ContentLoader,
     private readonly asset: DebugAsset,
     private readonly parent: Object3D,
+    private readonly ctx: LookContext,
   ) {
     this.slot = new ContentSlot(loader, asset.id, (h) => this.install(h));
     this.entry = loader.registry.get(asset.id);
@@ -98,7 +103,8 @@ export class DebugPlace {
     this.play = !f.title;
     this.slot.request(tier);
     const h = this.slot.current;
-    if (h?.form !== 'model') return;
+    const look = h?.form === 'model' ? h.look : this.kit?.look;
+    if (!look) return;
     const lanes = this.asset.count !== undefined;
     const v = Math.max(Math.abs(foxV), PREVIEW_V);
     const calm = f.flags.reducedMotion ? 0.5 : 1;
@@ -122,8 +128,8 @@ export class DebugPlace {
     m.n = f.n;
     m.s = f.title ? 0 : f.weather.smoke;
     m.dt = f.dt;
-    applyMood(h.look, m);
-    h.look.uniforms.uErFeet.value.set(feet, scale);
+    applyMood(look, m);
+    look.uniforms.uErFeet.value.set(feet, scale);
   }
 
   /** A restart: a load still in flight is stale; what's drawn stays until its replacement installs. */
@@ -166,13 +172,14 @@ export class DebugPlace {
   /** The debug hook's `content` block (pm-spec §4). */
   facts(): ContentFacts {
     const { loader } = this;
-    const h = this.slot.current?.form === 'model' ? this.slot.current : null;
+    const h = this.slot.current?.form === 'batch' ? null : this.slot.current;
     const first = this.placed[0]?.inst;
     const sockets: Record<string, boolean> = {};
-    for (const s of this.entry?.sockets ?? []) {
-      const o = first?.socket(s);
-      sockets[s] = !!o && inScene(o);
-    }
+    if (h?.form === 'model')
+      for (const s of this.entry?.sockets ?? []) {
+        const o = first?.socket(s);
+        sockets[s] = !!o && inScene(o);
+      }
     return {
       preloaded: [...loader.preloaded],
       gltfLoaded: loader.gltfLoaded,
@@ -204,17 +211,20 @@ export class DebugPlace {
       inst.dispose();
     }
     this.placed.length = 0;
+    this.kit?.dispose();
+    this.kit = null;
   }
 
   /** The slot's swap: every instance moves to `h` at once (never an empty frame between tiers); the slot then releases the old handle. */
   private install(h: ContentHandle): void {
     this.clear();
-    if (h.form !== 'model') return this.loader.note(`Content id "${h.id}" is a ${h.form}; only models can be placed`);
+    if (h.form === 'batch') return this.loader.note(`Content id "${h.id}" is a batch; only models and kits can be placed`);
     this.everShown = true;
     const n = this.asset.count ?? 2;
-    const quadruped = this.entry?.motion === 'skinned' && this.entry.skeleton === 'quadruped';
+    const quadruped = h.form === 'model' && this.entry?.motion === 'skinned' && this.entry.skeleton === 'quadruped';
+    const make = h.form === 'kit' ? (this.kit = kitPreview(h, this.ctx, this.entry?.heightM ?? DEFAULT_HEIGHT)).copy : () => h.instantiate();
     for (let i = 0; i < n; i++) {
-      const inst = h.instantiate();
+      const inst = make();
       this.parent.add(inst.root);
       const rig = quadruped ? new QuadrupedBinding(inst) : null;
       this.placed.push({ inst, rig: rig?.ok ? rig : null });

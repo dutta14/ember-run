@@ -9,6 +9,7 @@ import type { ActorInput } from './actors/parts';
 import type { ActorsView } from './actors/view';
 import type { ContentLoader } from './content/loader';
 import type { ContentTiers } from './content/tiers';
+import type { LookContext } from './content/types';
 import type { Display } from './display';
 import type { DebugPlace } from './content/debugPlace';
 import type { Frame } from './frame';
@@ -47,6 +48,8 @@ export class ActorStage {
     pose: FoxPose,
     /** M8: content entries (manifest → handles), preloaded before the scene was built (`contentPrelude`). */
     readonly content: ContentLoader,
+    /** The scene's fog and ember, for a placed kit's look (`?asset=`). */
+    private readonly look: LookContext,
     private readonly asset?: DebugAsset,
   ) {
     this.input = { pose, foxVisible: true, carried: -1, scale: RENDER3D.ACTOR_SCALE };
@@ -75,7 +78,7 @@ export class ActorStage {
       this.refuge.update(f, world.refuges.all(), rig.left, rig.right);
     }
     this.actors.tiers.request(this.display.tier);
-    if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group);
+    if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group, this.look);
     this.place?.update(f, pose.x, pose.vx, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
   }
 
