@@ -1,8 +1,10 @@
 import { OWLET } from '../config/animals';
 import { LAYER } from '../config/engine';
+// FireGrid, not Hazard: owlets read layer history (canopy/ground cell states).
 import { CELL_BURNT, CELL_UNBURNED, type FireGrid } from './fire';
 import { addAnimal, type FollowerState } from './followers';
-import { deriveRng, type Rng } from './rng';
+import type { Rng } from '../kernel/rng';
+import { deriveRng } from './rng';
 import { SCHEDULED_SPECIES, SPECIES } from './species';
 import type { Terrain } from './terrain';
 import type { GameEvent } from './types';

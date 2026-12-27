@@ -4,7 +4,7 @@ import { DIRECTOR } from '../config/fire';
 import { capIgnitionX, createDirector, stepDirector, updatePressure } from './director';
 import { createEmbers } from './embers';
 import { FireGrid } from './fire';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { flatTerrain } from './testHelpers';
 
 const DT = 1 / 60;

@@ -7,7 +7,7 @@ import { createDirector, stepDirector } from './director';
 import { createEmbers } from './embers';
 import { CELL_BURNT, FireGrid } from './fire';
 import { createRefuge, fireHeld, stepRefuge } from './refuges';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import type { RefugeDef } from './terrain';
 import { flatTerrain, setColumn } from './testHelpers';
 import { World } from './world';

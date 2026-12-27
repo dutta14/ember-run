@@ -33,7 +33,9 @@ const BUILDERS = [
 const SOUNDS_HOME = 'audio/soundBank.ts';
 const SOUNDS_RESOLVER = 'audio/sounds.ts';
 
-const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?([^'"]*?)\s*from\s+'([^']+)'|import\('([^']+)'\)|(?:^|\n)\s*import\s+'([^']+)'/g;
+const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?([^'"]*?)\s*from\s+'([^']+)'|import\s*\(\s*'([^']+)'\s*\)|(?:^|\n)\s*import\s+'([^']+)'/g;
+/** Any quote style reads as a single quote, so `"…"` and backtick specifiers can't slip past `IMPORT`. */
+const oneQuote = (src: string): string => src.replace(/["`]/g, "'");
 
 /** The `src/` key a relative specifier names (`x.ts` or `x/index.ts`), or null for a package or unknown path. */
 function resolve(file: string, spec: string, files: Record<string, string>): string | null {
@@ -45,7 +47,7 @@ function resolve(file: string, spec: string, files: Record<string, string>): str
 /** Every broken rule in `files`, as "file → module". */
 function violations(files: Record<string, string>): string[] {
   const edges = Object.entries(files).flatMap(([file, src]) =>
-    [...src.matchAll(IMPORT)]
+    [...oneQuote(src).matchAll(IMPORT)]
       // A whole-clause `import type` loads no code, so it can't build anything.
       .filter((m) => m[1] === undefined)
       .map((m) => ({ file, clause: m[2] ?? '', reexport: /^\s*export/.test(m[0]), to: resolve(file, m[3] ?? m[4] ?? m[5] ?? '', files) })),
@@ -97,6 +99,8 @@ describe('M9 generator guard', () => {
       'audio/mixer.ts': "import * as bank from './soundBank';",
       'audio/voices.ts': "import type { SoundId } from './soundBank';",
       'audio/sounds.ts': "import { SOUNDS } from './soundBank';",
+      'render/three/quoted.ts': 'import { buildFoxRig } from "./species/fox";',
+      'render/three/ticked.ts': 'const m = import ( `./species/fox` );',
     };
     expect(violations(files)).toEqual([
       'render/three/actors.ts → render/three/species/fox.ts',
@@ -104,6 +108,8 @@ describe('M9 generator guard', () => {
       'render/three/pen.ts → render/three/zoo.ts',
       'audio/AudioEngine.ts → audio/soundBank.ts (SOUNDS)',
       'audio/mixer.ts → audio/soundBank.ts (SOUNDS)',
+      'render/three/quoted.ts → render/three/species/fox.ts',
+      'render/three/ticked.ts → render/three/species/fox.ts',
     ]);
   });
 

@@ -1,5 +1,6 @@
 import { REFUGE_KINDS } from '../config/animals';
 import { burntBy, wildFrontX } from './burnKind';
+// FireGrid, not Hazard: meadows read burn provenance and timing (burntAt, fire clock).
 import type { FireGrid } from './fire';
 import type { FollowerState } from './followers';
 import { occupancy } from './refugeCommit';

@@ -10,7 +10,7 @@ import { REFUGE_RULES } from '../../sim/refugeKinds';
 import { drawOf } from './refugeKinds';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
-import { hash01 } from '../../sim/rng';
+import { hash01 } from '../../kernel/rng';
 import type { Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
 import { FIXED, lerp3, mix, smoothstep } from '../shared/palette';

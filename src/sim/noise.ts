@@ -1,4 +1,4 @@
-import { hash01 } from './rng';
+import { hash01 } from '../kernel/rng';
 
 /** Seeded 1D value noise in [-1, 1], smooth (quintic) interpolation. */
 export function valueNoise1D(x: number, seed: number): number {

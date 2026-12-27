@@ -10,7 +10,7 @@ import { PINE_ONLY, type BiomeSchedule } from '../biomes/schedule';
 import { TEST_GAMEPLAY, TEST_SCHEDULE } from '../biomes/testBiome.fixture';
 import { TERRAIN } from '../config/world';
 import { createDirector, updatePressure } from './director';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { Terrain } from './terrain';
 import { press, RIGHT } from './testHelpers';
 import { World } from './world';

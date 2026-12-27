@@ -4,7 +4,7 @@ import { LAYER } from '../config/engine';
 import { CELL_BURNT, FireGrid } from './fire';
 import { approachBurnt, createRefuge, isProtectedBy, refugeDanger, stepRefuge } from './refuges';
 import { pineTerrain, runRefugeScenario } from './testHelpers';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 
 const DT = 1 / 60;
 const SEED = 1;

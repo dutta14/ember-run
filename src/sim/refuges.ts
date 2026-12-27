@@ -1,6 +1,7 @@
 import { REFUGE } from '../config/animals';
 import { wildFrontX } from './burnKind';
 import type { Backburn } from './embers';
+// FireGrid, not Hazard: the approach and held checks read unburnt ground and the active window.
 import type { FireGrid } from './fire';
 import { REFUGE_RULES, rulesOf } from './refugeKinds';
 import { bankPoints } from './scoring';
@@ -116,7 +117,7 @@ export function stepRefuge(
     r.state = 'failed';
     return 'failed';
   }
-  const nearBurning = fire.burningInRange(def.x0 - REFUGE.SAFE_RADIUS, def.x1 - 1 + REFUGE.SAFE_RADIUS);
+  const nearBurning = fire.activeInRange(def.x0 - REFUGE.SAFE_RADIUS, def.x1 - 1 + REFUGE.SAFE_RADIUS);
   r.clearT = nearBurning ? 0 : r.clearT + dt;
   const settled = (r.clearT >= REFUGE.CLEAR_TIME && (approachBurnt(def, fire) || fireHeld(def, fire))) || rules.extraBank(def, fire, wildFront);
   // Safety valve: always resolve by SAFETY_VALVE. It used to require that the refuge had *never*

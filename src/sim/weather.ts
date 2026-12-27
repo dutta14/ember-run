@@ -1,7 +1,8 @@
 import { WEATHER } from '../config/fire';
 import type { WindPhase, WindShiftKind, WindTrend } from './model';
 import { WIND_SHIFT_KINDS } from './model';
-import { deriveRng, type Rng } from './rng';
+import type { Rng } from '../kernel/rng';
+import { deriveRng } from './rng';
 import type { GameEvent } from './types';
 
 /**

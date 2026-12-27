@@ -1,4 +1,4 @@
-import { createRng, type Rng } from '../sim/rng';
+import { createRng, type Rng } from '../kernel/rng';
 
 /** Synthesis building blocks (design spec D.2). Everything here is context-agnostic. */
 

@@ -1,7 +1,7 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
 import { LAYER } from '../config/engine';
 import { CELL_BURNING, CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD } from './fire';
-import { createRng } from './rng';
+import { createRng } from '../kernel/rng';
 import { flatTerrain, setColumn } from './testHelpers';
 import { Terrain } from './terrain';
 
@@ -180,5 +180,89 @@ describe('FireGrid', () => {
     setColumn(t, 30, { water: true, ground: 0 });
     const f = grid(t);
     expect(f.nearestFuelLeft(30, 5)).toBe(29);
+  });
+});
+
+describe('FireGrid as a Hazard', () => {
+  /** One grass column at 50 on bare ground, so a fire there burns alone and burns out. */
+  function lone(): FireGrid {
+    const t = flatTerrain(1, 400, 0);
+    setColumn(t, 50, { ground: 0.6 });
+    return grid(t);
+  }
+
+  it('has no front on a fresh grid', () => {
+    expect(lone().front()).toBeNull();
+  });
+
+  it('reports the cached front after ignition and a step', () => {
+    const f = lone();
+    f.ignite(50, LAYER.GROUND);
+    run(f, 1 / 60);
+    expect(f.burningCount).toBeGreaterThan(0);
+    expect(f.front()).toBe(f.frontX);
+  });
+
+  it('has no front again once the fire burns out', () => {
+    const f = lone();
+    f.ignite(50, LAYER.GROUND);
+    for (let i = 0; i < 120 && f.burningCount > 0; i++) run(f, 1);
+    expect(f.burningCount).toBe(0);
+    expect(f.front()).toBeNull();
+  });
+
+  it('floors point queries to the column', () => {
+    const f = grid(flatTerrain());
+    f.ignite(50, LAYER.GROUND);
+    run(f, 1 / 60);
+    for (const x of [50, 50.999]) {
+      expect(f.activeAt(x)).toBe(f.isBurning(50));
+      expect(f.activeAt(x)).toBe(true);
+      expect(f.intensityAt(x)).toBe(f.colIntensity[50 - f.minCol]);
+    }
+    expect(f.exposureAt(52.3, 6, 2.5)).toBeGreaterThan(0);
+  });
+
+  it('reads nothing one column outside either edge of the grid', () => {
+    const f = grid(flatTerrain());
+    for (const col of [f.minCol - 1, f.maxCol + 1]) {
+      expect(f.activeAt(col)).toBe(false);
+      expect(f.intensityAt(col)).toBe(0);
+    }
+  });
+
+  it('includes both ends of an active range', () => {
+    const f = lone();
+    f.ignite(50, LAYER.GROUND);
+    expect(f.activeInRange(50, 55.5)).toBe(true);
+    expect(f.activeInRange(45.2, 50.9)).toBe(true);
+    expect(f.activeInRange(50.5, 50.5)).toBe(true);
+  });
+
+  it('is false just outside either end of a range, and for a reversed range', () => {
+    const f = lone();
+    f.ignite(50, LAYER.GROUND);
+    expect(f.activeInRange(51, 55)).toBe(false);
+    expect(f.activeInRange(45, 49.999)).toBe(false);
+    expect(f.activeInRange(55, 45)).toBe(false);
+  });
+
+  it('answers every point and range query exactly as the pre-refactor calls did while a fire spreads', () => {
+    const f = grid(flatTerrain());
+    f.ignite(50, LAYER.GROUND);
+    const rng = createRng(95);
+    for (let step = 0; step < 600; step++) {
+      run(f, 1 / 60);
+      if (step % 20 !== 0) continue;
+      for (let i = 0; i < 60; i++) {
+        const a = rng.range(f.minCol - 2, f.maxCol + 2);
+        const b = a + rng.range(-7.5, 22.5);
+        expect(f.activeAt(a)).toBe(f.isBurning(Math.floor(a)));
+        expect(f.activeInRange(a, b)).toBe(f.burningInRange(a, b));
+        expect(f.front()).toBe(f.burningCount > 0 ? f.frontX : null);
+      }
+    }
+    expect(f.burningCount).toBeGreaterThan(0);
+    expect(f.activeAt(-0.5)).toBe(f.isBurning(-1));
   });
 });

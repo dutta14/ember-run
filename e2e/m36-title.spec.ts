@@ -205,11 +205,20 @@ test.describe('M3.6 title: play prompt', () => {
     const prompt = playPrompt(page);
     await prompt.click();
     const busy = page.getByRole('button', { name: 'Drawing the forest…' });
-    if (await busy.isVisible()) {
-      await expect(busy).toHaveAttribute('aria-busy', 'true');
-      await expect(howTo(page)).toHaveAttribute('aria-disabled', 'true');
-      const anim = await busy.locator('.title-prompt-label').evaluate((el) => getComputedStyle(el).animationName);
-      expect(anim).toBe('none');
+    // One synchronous read of the pending state: the view can finish loading between separate awaits, which would
+    // leave a later assertion waiting on a prompt that has already flipped back.
+    const pending = await page.evaluate(() => {
+      const p = document.querySelector('.title-prompt:not(.title-flyout-play)');
+      if (p?.getAttribute('aria-busy') !== 'true') return null;
+      const label = p.querySelector('.title-prompt-label');
+      return {
+        label: label?.textContent?.trim() ?? '',
+        howToDisabled: document.querySelector('.title-link[aria-controls="title-howto"]')?.getAttribute('aria-disabled') ?? null,
+        anim: label ? getComputedStyle(label).animationName : '',
+      };
+    });
+    if (pending) {
+      expect(pending).toEqual({ label: 'Drawing the forest…', howToDisabled: 'true', anim: 'none' });
       await page.keyboard.press('Enter');
       await busy.click({ timeout: 2_000 }).catch(() => undefined);
     } else {

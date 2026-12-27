@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FIRE_ART } from '../../config/art/fire';
 import { LAYER } from '../../config/engine';
 import { FireGrid } from '../../sim/fire';
-import { createRng } from '../../sim/rng';
+import { createRng } from '../../kernel/rng';
 import { flatTerrain } from '../../sim/testHelpers';
 import { FlameFront, creepRampS, fadeStep, frontSpan, growRampS, preheatK, rampProgress, smoothNoise1, spotRamp, tailK } from './flameFront';
 

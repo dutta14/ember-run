@@ -27,30 +27,38 @@ export type RefugeKind = 'stream' | 'rock' | 'meadow';
 
 export type EmberOutReason = 'expired' | 'water';
 
-export type GameEvent =
+/**
+ * The events any run-gather-carry-deliver game emits (M9.5 K4, decision 11), as Ember Run's existing event types:
+ * picked, dropped, joined, delivered (`refugeBanked`), failed (`refugeFailed`), close call, run over and the mover's
+ * `lowStamina`. Type-level only: every event keeps its shape and `type` string.
+ */
+export type CoreEvent =
   | { type: 'followerJoined'; id: number; species: Species }
+  | { type: 'refugeBanked'; refugeId: number; n: number; protected: boolean; points: number; kind: RefugeKind }
+  | { type: 'refugeFailed'; refugeId: number; n: number; kind: RefugeKind }
+  | { type: 'emberPicked'; source: 'fire' | 'drift' }
+  | { type: 'emberDropped'; x: number }
+  | { type: 'closeCall'; points: number }
+  | { type: 'lowStamina' }
+  | { type: 'runOver'; reason: 'heat' };
+
+/** Ember Run's own events: fire, wind, species, refuge-kind and objective moments. */
+export type FireEvent =
   /** `cap`: the whole line is full, or this species is at its own max (deer 2, owlets 2 carried). */
   | { type: 'lineFull'; id: number; species: Species; cap: 'line' | 'species' }
   | { type: 'followerScattered'; id: number; species: Species }
   | { type: 'idleFled'; id: number }
   | { type: 'sheltered'; refugeId: number; n: number; kind: RefugeKind }
-  | { type: 'refugeBanked'; refugeId: number; n: number; protected: boolean; points: number; kind: RefugeKind }
-  | { type: 'refugeFailed'; refugeId: number; n: number; kind: RefugeKind }
   /** D6: rabbits of a banked refuge start their escape downstream ("Rabbits saved" moment). */
   | { type: 'rabbitsEscaping'; refugeId: number; kind: RefugeKind; n: number; protected: boolean }
-  | { type: 'emberPicked'; source: 'fire' | 'drift' }
-  | { type: 'emberDropped'; x: number }
   | { type: 'emberFading' }
   | { type: 'emberOut'; reason: EmberOutReason }
   | { type: 'noEmber' }
   | { type: 'nothingToBurn' }
   | { type: 'soaked' }
-  | { type: 'closeCall'; points: number }
   | { type: 'heatWarning' }
-  | { type: 'lowStamina' }
   | { type: 'spotFire'; fromX: number; toX: number }
   | { type: 'objectiveComplete'; id: ObjectiveId }
-  | { type: 'runOver'; reason: 'heat' }
   // M4 T3: wind shifts (A10)
   | { type: 'windWarning'; kind: WindShiftKind }
   | { type: 'windShift'; kind: WindShiftKind }
@@ -71,6 +79,8 @@ export type GameEvent =
   | { type: 'meadowQualified'; refugeId: number; x0: number; x1: number }
   /** The fox set foot on a refuge so its kind's commit rule holds (landing cues: stone scrape). */
   | { type: 'refugeEntered'; refugeId: number; kind: RefugeKind };
+
+export type GameEvent = CoreEvent | FireEvent;
 
 export interface RefugeSnapshot {
   id: number;

@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { hash01 } from '../../sim/rng';
+import { hash01 } from '../../kernel/rng';
 import type { RefugeDefOf, Terrain } from '../../sim/terrain';
 import type { RefugeKind } from '../../sim/types';
 import type { Atmosphere } from '../shared/palette';
