@@ -59,7 +59,7 @@ All three guard rules failed together in one run of `generators.guard.test.ts` (
 | 10 | ✅ Unit | `generators.guard.test.ts` "finds no forbidden import" and "flags a direct builder import, one through a barrel, and a SOUNDS import…". Shown failing on the real tree (above) |
 | 11 | ✅ Unit | `generators.guard.test.ts` "has a generator for every production manifest and a production manifest for every generator". `knip` passes |
 | 12 | ✅ Unit, ⏳ E2E | `debugPlace.test.ts` "a batch (non-model) id…" and "a kit id (a tree) places nothing and reports once that it is not placeable" (QA). E2E "?asset=pine…" and "?asset=rabbit…" (QA) |
-| 13 | ✅ Unit | `debugPlace.test.ts` "samples the gameplay fox pose once per frame and follows it as it changes (criterion 13)". `FoxGaitDriver` deletion is decision 28 |
+| 13 | ✅ Unit, E2E (local, CI pending) | `debugPlace.test.ts` "runs the fox gait at a trot while the fox stands, advancing every instance each frame (criterion 13, decision 58)" and the `?count=` phase check; `m8-assets.spec.ts` (d) and "?count=15 places 15 instances, each on its own gait phase". `FoxGaitDriver` deletion is decision 28; the real-pose copy it introduced is superseded by decision 58 |
 | 14 | ✅ Unit, Measure | `manifest.test.ts` "ships the procedural, critical visual entries…" and "ships one procedural, non-critical sfx-<SoundId> audio entry per sound bank recipe…". `assets:check` OK |
 | 15 | ✅ Unit | `manifest.test.ts` "ships the procedural, critical visual entries: skinned species (quadruped fox, rabbit, deer; bird owls), static trees…" |
 | 16 | ✅ Review | The production id list equals criterion 14 exactly (`manifest.test.ts`), so no entry exists for stream or meadow refuges, cards, sky and so on. `backdropRows.test.ts` "rowSpecies" draws far rows by tree id |
@@ -131,6 +131,11 @@ One row per defect found in M9. `Stage found` is where it was caught. `Escaped-t
 | 6 | M9 | code-review | code review | Major | render (debug diagnostics) / tests | e2e: 35d's twin check compared a copy root with the matrix just decomposed into it, so it could not fail | `d643d57` |
 | 7 | M9 | code-review | code review | Major | render (debug diagnostics) / tests | e2e: 39f `missingFrames` hard-coded 0 (duplicates row 2; counted once in totals) | `e281524`, `c92f453`, `3b73b17` |
 | 8 | M9 | unit (`renderParity.test.ts`) | engineer fix pass | Minor (harness, not pixels) | tests | none (fixed before the docs commit; never pushed) | `c92f453` (the `e281524` inline of `ActorsView.pushBackdrops` is undone; R5 row) |
+| 9 | M9 | ci | CI (PR #13 asset plan) | Major | audio (content ids) / tests | ci: 41 `sfx-<camelCase>` ids broke CI's `[a-z0-9_-]` id rule; the schema now enforces it | `529a012` |
+| 10 | M9 | ci | CI (PR #13 E2E) | Major | tests | ci: `untilDrawn` closed over `id` in a serialised page function (`ReferenceError`), failing six m9-registry E2E tests; E2E runs on CI only | `3a444d6` |
+| 11 | M9 | ci | CI (PR #13 E2E) | Major | render (debug placement) | ci: decision 28's real-pose copy left placed quadrupeds still while the fox stood and on one shared phase (M8 33d and `?count=15` regressed); the unit test had been rewritten to expect one shared bend | `82868a9` (decision 58) |
+| 12 | M9 | ci | CI (PR #13 asset plan) | Minor | tests (CI asset plan) | ci: changed procedural and audio entries were listed for previews; a second copy of `SAFE_ID` | `5ac350d` (decision 59) |
+| 13 | M9 | e2e | CI fix pass (local E2E run) | Minor | tests | ci: 35d watched idle rabbits (stride 0), so its leg check could not pass; masked in CI by row 10 failing the serial step before it | `9722dbd` |
 
 Not counted as defects: the yardstick overruns (decisions 32, 43, 48, 49, 55), which are measured outcomes taken to the owner. Row 7 is the code review's report of row 2 and is not counted twice. No commit message between `b631926` and `3b73b17` records any other defect fix.
 
@@ -156,6 +161,7 @@ Not counted as defects: the yardstick overruns (decisions 32, 43, 48, 49, 55), w
 
 - `sounds.test.ts` "reports one error for an entry that names no recipe…" now asserts the §4 template (finding 2). This is an intentional behaviour change.
 - No passing test was weakened. The 39f `missingFrames` assertion was left as written and became real in the engineer fix pass (finding 1).
+- CI fix pass: `debugPlace.test.ts` now expects each placed instance on its own gait phase, advancing while the fox stands (decision 58), restoring M8's contract; its `?count=` test expects 15 distinct bends where the M9 version expected one. 35d fast-forwards to a following rabbit before watching legs (row 13); its assertions are unchanged. Both are intentional.
 - Fix pass: the unknown-fixture unit and E2E tests now expect `Unknown swap fixture "nope" for "fox"` (finding 4), and the 35d unit test reads the drawn body bone, so its expected x is the fitted body point, not the copy root (decision 51). Both are intentional changes.
 
 ## E2E flake assessment (QA additions)
