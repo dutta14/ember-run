@@ -1,6 +1,6 @@
 # Codebook v1
 
-[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1, committed 2026-12-26 **before any item was coded**. Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
+[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.1 (v1 committed 2026-12-26 **before any item was coded**; v1.1 is still before any coding). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
 
 Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (specs as shared memory). Two coders apply it: the Principal Researcher first, then the research coder persona blind ([AGENTS.md](../../AGENTS.md#research-coder)).
 
@@ -8,7 +8,7 @@ Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (spec
 
 **Unit:** one decision as recorded in a milestone `decisions.md`: a table row, or a numbered list item. The extraction script ([research/](../../research/README.md)) produces the units; coders never split or merge them. If a unit holds several decisions, code the first (primary) one and set `multi = yes`.
 
-**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else.
+**Context a coder may use:** the unit's text, its section heading, its milestone, and the milestone's `README.md`, `pm-spec.md` and `architecture.md`. Nothing else. A **light-record** milestone (from M9.6, [docs/README.md](../README.md#which-record)) has only `README.md`, plus `architecture.md` if it added one; its scope, plan and kickoff checks are in that README, so the README stands in for the missing files. Code a light-record unit the same way; analyses tell the two shapes apart by the milestone folder (a light record has no `pm-spec.md`).
 
 ### A1. Origin: who first raised it
 
@@ -109,3 +109,4 @@ Written before coding; papers report whether each held, without changing it.
 | Version | Date | Change |
 | --- | --- | --- |
 | v1 | 2026-12-26 | First version, before any coding |
+| v1.1 | 2026-12-27 | Context rule: light-record milestones (M9.6) have only `README.md` (and an optional `architecture.md`), which stands in for the PM spec and architecture. Still before any coding; no coded unit is affected |

@@ -28,7 +28,7 @@ One row per defect found from now on: milestone, finder (`engineer-self`, `unit`
 
 ## R3 Effort and cost record
 
-Each milestone README adds: start and end dates, owner hours (estimate), number of agent sessions, models used, and the number of review/fix loops. Descriptive only.
+Each milestone README adds (a light record has an Effort section for it): start and end dates, owner hours (estimate), number of agent sessions, models used, and the number of review/fix loops. Descriptive only.
 
 ## R4 Headless playtest harness
 
@@ -48,4 +48,4 @@ Before the owner reviews a visual change, the engineer or art director records a
 
 ## R8 Kickoff conflict record
 
-The Architect's kickoff conflict list (owner rule, 2026-12-23) is kept as a numbered table in `architecture.md`, with how each was resolved.
+The Architect's kickoff conflict list (owner rule, 2026-12-23) is kept as a numbered table in `architecture.md`, with how each was resolved. On a light-record milestone (from M9.6) the same table is in the README's Kickoff checks.
