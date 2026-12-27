@@ -1,5 +1,5 @@
 /** What every event has: its `type` tag. Each game declares its own union of event types over it. */
-interface BaseEvent {
+export interface BaseEvent {
   readonly type: string;
 }
 
