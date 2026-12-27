@@ -1,12 +1,17 @@
 import { type Bone, Quaternion, Vector3 } from 'three';
 import { QUADRUPED_BONES } from '../../../content/contract';
-import { FOX_BONE, FOX_TAIL_N } from '../species/foxSkeleton';
+import { FOX_BONE, FOX_LEGS, FOX_TAIL_N } from '../species/foxSkeleton';
+import { foxGait, foxGaitHz, foxLegTarget, type GaitFrame, type LegAngles, type PawPath } from '../species/gait';
 import type { ContentInstance } from './types';
 
 /** Bends per pose: FOX_BONE order, the tail running on to `tail_9`. */
 const N = FOX_BONE.tail + FOX_TAIL_N;
 const Q = new Quaternion();
 const V = new Vector3();
+const DEG = Math.PI / 180;
+const G: GaitFrame = { moving: false, u: 0, duty: 0, travel: 0, bob: 0, crouch: 0, hipH: 0, gaitPitch: 0, pitch: 0, flex: 0, calm: 1, air: 0, jump: 0.5 };
+const PAW: PawPath = { x: 0, lift: 0, swing: 0, stance: true };
+const LEG: LegAngles = { a: 0, k: 0 };
 
 /** Contract name of fox bone `i` (the quadruped table, then `tail_1…`). */
 export const foxBoneName = (i: number): string => QUADRUPED_BONES[i]?.[0] ?? `tail_${i - FOX_BONE.tail}`;
@@ -18,6 +23,31 @@ export interface QuadrupedPose {
 }
 
 export const createPose = (): QuadrupedPose => ({ bend: new Float32Array(N), lift: 0 });
+
+/**
+ * The fox's gait at cycle phase `u` (0..1) and speed `v` (m/s) as contract-bone bends, from the solver `FoxActor` runs
+ * (`foxGait`, `foxLegTarget`) and its body, head and tail targets; springs, air, slope and load are gameplay-only and
+ * left out. Stateless, so each placed instance can sample its own phase (M9 decision 58).
+ */
+export function foxGaitPose(out: QuadrupedPose, u: number, v: number, scale: number, calm: number): void {
+  G.moving = v > 0.2;
+  G.calm = calm;
+  foxGait(G, FOX_LEGS, v, scale, foxGaitHz(v), u, 0, true, Math.min(1, v / 4));
+  G.pitch = G.gaitPitch;
+  G.air = 0;
+  const b = out.bend;
+  b[FOX_BONE.body] = G.gaitPitch;
+  b[FOX_BONE.hind] = G.flex;
+  b[FOX_BONE.head] = -G.gaitPitch * 0.7 - G.flex * 0.3;
+  b[FOX_BONE.earN] = b[FOX_BONE.earF] = -6 * DEG * Math.max(-1, Math.min(1, G.bob * 60)) * calm;
+  FOX_LEGS.forEach((leg, i) => {
+    foxLegTarget(leg, G, PAW, LEG);
+    b[FOX_BONE.leg + i] = LEG.a;
+    b[FOX_BONE.shin + i] = LEG.k;
+  });
+  for (let i = 0; i < FOX_TAIL_N; i++) b[FOX_BONE.tail + i] = -((i === 0 ? 10 * DEG : 0) + 4 * DEG * calm * Math.sin(2 * Math.PI * u - 0.55 * i));
+  out.lift = G.hipH;
+}
 
 /**
  * A quadruped rig found by contract bone names (M8 criterion 20) through the instance's `bone` lookup, so a procedural

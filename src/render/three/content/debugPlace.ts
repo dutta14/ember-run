@@ -8,7 +8,8 @@ import type { Frame } from '../frame';
 import { applyMood } from '../look';
 import type { LookMood } from '../look/types';
 import { FOX_BONE } from '../species/foxSkeleton';
-import { createPose, QuadrupedBinding, type QuadrupedPose } from './bindQuadruped';
+import { foxGaitHz } from '../species/gait';
+import { createPose, foxGaitPose, QuadrupedBinding } from './bindQuadruped';
 import type { ContentLoader } from './loader';
 import { inScene, onScreen } from './onScreen';
 import { ContentSlot } from './slot';
@@ -20,6 +21,8 @@ const AHEAD = 3;
 const STEP = 1.5;
 /** With `?count=`, every other instance stands this far behind the fox's lane. */
 const LANE_BACK = 0.9;
+/** The placed gait never drops below a trot, so a preview animates while the fox stands still (M8 pm-spec 33d). */
+const PREVIEW_V = 2.5;
 /** Sample the drawn colour every this many frames, from a centre box at most `RGB_CAP` device px square. */
 const RGB_EVERY = 10;
 const RGB_CAP = 16;
@@ -29,11 +32,6 @@ const DEG = Math.PI / 180;
 interface Placed {
   readonly inst: ContentInstance;
   readonly rig: QuadrupedBinding | null;
-}
-
-/** The gameplay fox's pose this frame, as bends on the contract bones (`FoxActor.sample`). */
-export interface FoxPoseSource {
-  sample(out: QuadrupedPose): void;
 }
 
 /** What the debug hook's content block reads (the actor stage). */
@@ -67,8 +65,9 @@ const drawn = (p: Placed): boolean => onScreen(p.inst.root);
 
 /**
  * `?debug=1&asset=<id>` (architecture K6): draws a `model` entry's instances on the ground ahead of the fox, lit by the
- * real scene, and reports what it drew for the debug hook. Skinned quadrupeds take the gameplay fox's own pose through
- * `QuadrupedBinding` (M9 criterion 13). A `batch` or `kit` id places nothing and records one error. Reads the world,
+ * real scene, and reports what it drew for the debug hook. Skinned quadrupeds run the fox's gait (`foxGaitPose`) through
+ * `QuadrupedBinding`, each instance at its own phase on one clock, at least at a trot, so they animate while the fox
+ * stands (M9 criterion 13, decision 58). A `batch` or `kit` id places nothing and records one error. Reads the world,
  * never writes it. Debug-only: it ships in the diagnostics chunk.
  */
 export class DebugPlace {
@@ -76,6 +75,8 @@ export class DebugPlace {
   private readonly entry: ContentEntry | undefined;
   private readonly placed: Placed[] = [];
   private readonly pose = createPose();
+  /** The shared gait clock (cycles); instance i runs `i / n` of a cycle ahead. */
+  private phase = 0;
   private readonly px = new Uint8Array(RGB_CAP * RGB_CAP * 4);
   private readonly rgb: [number, number, number] = [0, 0, 0];
   private everShown = false;
@@ -93,13 +94,15 @@ export class DebugPlace {
     this.entry = loader.registry.get(asset.id);
   }
 
-  update(f: Frame, fox: FoxPoseSource, foxX: number, laneZ: number, scale: number, ground: { heightAt(x: number): number }, tier: Tier): void {
+  update(f: Frame, foxX: number, foxV: number, laneZ: number, scale: number, ground: { heightAt(x: number): number }, tier: Tier): void {
     this.play = !f.title;
     this.slot.request(tier);
     const h = this.slot.current;
     if (h?.form !== 'model') return;
     const lanes = this.asset.count !== undefined;
-    if (this.placed.some((p) => p.rig)) fox.sample(this.pose);
+    const v = Math.max(Math.abs(foxV), PREVIEW_V);
+    const calm = f.flags.reducedMotion ? 0.5 : 1;
+    this.phase = (this.phase + f.dt * foxGaitHz(v)) % 1;
     let feet = 0;
     for (let i = 0; i < this.placed.length; i++) {
       const p = this.placed[i];
@@ -111,7 +114,9 @@ export class DebugPlace {
       p.inst.root.position.set(x, y, laneZ - (lanes && i % 2 === 1 ? LANE_BACK : 0));
       p.inst.root.scale.setScalar(scale);
       p.inst.root.rotation.y = i * (this.asset.turn ?? 0) * DEG;
-      p.rig?.apply(this.pose);
+      if (!p.rig) continue;
+      foxGaitPose(this.pose, (this.phase + i / this.placed.length) % 1, v, scale, calm);
+      p.rig.apply(this.pose);
     }
     const m = this.mood;
     m.n = f.n;

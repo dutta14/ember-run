@@ -76,7 +76,7 @@ export class ActorStage {
     }
     this.actors.tiers.request(this.display.tier);
     if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group);
-    this.place?.update(f, this.actors.fox, pose.x, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
+    this.place?.update(f, pose.x, pose.vx, this.actors.foxRoot.position.z, rig.actorScale, world.terrain, this.display.tier);
   }
 
   /**

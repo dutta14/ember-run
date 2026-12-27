@@ -89,8 +89,8 @@ export class FoxActor {
     this.yawK = 0;
   }
 
-  /** The fox's pose as contract-bone bends (debug placement, an authored swap). Reads the bones, never `bone()`. */
-  sample(out: QuadrupedPose): void {
+  /** The fox's pose as contract-bone bends (an authored swap). Reads the bones, never `bone()`. */
+  private sample(out: QuadrupedPose): void {
     for (let i = 0; i < N_BONES; i++) out.bend[i] = i === FOX_BONE.body ? this.body.rotation.z : (this.bones[i]?.rotation.z ?? 0);
     out.lift = this.body.position.y;
   }

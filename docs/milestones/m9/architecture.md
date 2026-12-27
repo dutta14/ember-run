@@ -33,7 +33,7 @@ Notes (no owner decision needed):
 - **Deleting procedural versions** is not exercised in M9, because no authored asset ships. The order stays as AGENTS.md and ASSET_ROADMAP state it: gate passed, merged, confirmed in play, then the procedural version and its tests are deleted in a reviewed follow-up.
 - **M9.5 boundary:** M9 is the content registry. Generic hazard, carry and system seams and the second proof game are M9.5 (kernel.md).
 - **Budgets** stay provisional (contract §10) until M12. M9 records the procedural numbers per entry and invents no limits.
-- **The fox:** M8's `DebugPlace` drove previews with a preview gait driver. M9 swaps it for the fox's real pose (tech.md §5.10).
+- **The fox:** M8's `DebugPlace` drove previews with a preview gait driver. M9 swaps it for the fox's real pose (tech.md §5.10); CI fix, decision 58: the fox's gait solver (`foxGaitPose`) at a per-instance phase, so previews animate while the fox stands.
 
 ### 1.2 Research requests
 
