@@ -89,10 +89,10 @@ class Problems {
   }
 }
 
-/** Every problem with `json` as the entry at repo-relative `path`, one line each in the §4 format. Never throws. */
-/** Lowercase letters, digits, `_` and `-`, starting with a letter or digit. */
-const SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/;
+/** Lowercase letters, digits, `_` and `-`, starting with a letter or digit (also CI's `changed-ids.ts` output rule). */
+export const SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/;
 
+/** Every problem with `json` as the entry at repo-relative `path`, one line each in the §4 format. Never throws. */
 export function validateEntry(json: unknown, path: string): string[] {
   const p = new Problems(path);
   if (!isObj(json)) return [`${path}: must be a JSON object`];
