@@ -189,6 +189,10 @@ const SEED_ROCK = 20261226;
 describe('2D Renderer render parity (M9.96, pinned before any move)', () => {
   const scenes: Record<string, string> = {};
   const reached: Record<string, string[]> = {};
+  /** Scenes QA added after the split, pinned from the untouched code (`4ec9bd3`); kept apart so the first pins stay as written. */
+  const addedScenes: Record<string, string> = {};
+  const addedReached: Record<string, string[]> = {};
+  let pins = { scenes, reached };
   let stageOrder: string[] = [];
   let released = '';
   const restores: (() => void)[] = [rec.restoreRandom];
@@ -236,8 +240,8 @@ describe('2D Renderer render parity (M9.96, pinned before any move)', () => {
     const end = (scene: string): void => {
       flush();
       h.num(rec.draws);
-      scenes[scene] = h.digest();
-      reached[scene] = [...facts].sort();
+      pins.scenes[scene] = h.digest();
+      pins.reached[scene] = [...facts].sort();
       h = new Hasher();
       facts = new Set();
     };
@@ -311,11 +315,11 @@ describe('2D Renderer render parity (M9.96, pinned before any move)', () => {
     host.replaceChildren();
     rec.textures.length = 0;
     vi.stubGlobal('devicePixelRatio', 1);
-    const r = await Renderer.create(host);
+    let r = await Renderer.create(host);
     h.str(host.innerHTML);
     const stage = rec.stage as Container;
-    const playfield = stage.children[8] as Container;
-    const flameLayer = playfield.children[4] as Container;
+    let playfield = stage.children[8] as Container;
+    let flameLayer = playfield.children[4] as Container;
     stageOrder = stage.children.map((c) => `${c.constructor.name}(${c.children.length}) ${c.blendMode}`);
     for (const t of rec.textures as Texture[]) t.source.on('update', () => rec.push(`${texId(t)}.update`));
     walk();
@@ -535,6 +539,35 @@ describe('2D Renderer render parity (M9.96, pinned before any move)', () => {
     r.destroy();
     released = `${nodes.length} nodes, ${nodes.filter((n) => !n.destroyed).length} kept; ${rec.textures.length} textures, ${(rec.textures as Texture[]).filter((t) => !t.destroyed).length} kept; host children ${host.childElementCount}`;
     end('destroy');
+
+    // ── added by QA: what resetRun must forget, on a second renderer so the scenes above keep their pins ──
+    pins = { scenes: addedScenes, reached: addedReached };
+    r = await Renderer.create(host);
+    playfield = (rec.stage as Container).children[8] as Container;
+    flameLayer = playfield.children[4] as Container;
+    size(960, 540);
+    r.setFlags({ reducedMotion: false, reducedFlash: false });
+    // A near miss, then a restart while its vignette pulse would still be running.
+    start(SEED_STREAM);
+    p = pilot(0, 12, 'stay');
+    play(until(4), p, { skip: true });
+    play(0.5, p);
+    r.cue({ type: 'nearMiss', strength: 1 });
+    play(0.1, p);
+    start(SEED_STREAM);
+    play(0.7, pilot(0, 12, 'stay'));
+    end('nearMissRestart');
+    // Caught, then a new run caught somewhere else: the second leap-out starts where the second fox is caught.
+    for (const seed of [SEED_STREAM, SEED_ROCK]) {
+      start(seed);
+      hop = 0;
+      play(60, null, { skip: true, until: () => world.fire.burningCount > 0 && world.fox.x - world.fire.frontX < 12 });
+      play(60, walkIntoFire, { skip: true, until: () => world.over !== null });
+      play(0.8, null);
+      if (world.over) facts.add(`caught at x ${Math.round(world.fox.x)}`);
+    }
+    end('caughtTwice');
+    r.destroy();
     rec.on = false;
   }, 240_000);
 
@@ -789,6 +822,37 @@ describe('2D Renderer render parity (M9.96, pinned before any move)', () => {
         "streamLongBanked": "b1e35c402ac36786",
         "streamSheltering": "08cd80f6430d4266",
         "title": "9a39e072600700f1",
+      }
+    `);
+  });
+
+  it('really reaches the scenes QA added', () => {
+    expect(addedReached).toMatchInlineSnapshot(`
+      {
+        "caughtTwice": [
+          "caught at x 450",
+          "caught at x 87",
+          "deer following",
+          "drift",
+          "ember carried",
+          "over",
+          "rabbit following",
+          "rabbit scattered",
+          "spot fire in flight",
+        ],
+        "nearMissRestart": [
+          "calm",
+          "heat shimmer",
+        ],
+      }
+    `);
+  });
+
+  it('keeps the hashes of the scenes QA added (resetRun forgetting the last run) unchanged', () => {
+    expect(addedScenes).toMatchInlineSnapshot(`
+      {
+        "caughtTwice": "66b8baedcdaebba9",
+        "nearMissRestart": "ab07c49fd96a827b",
       }
     `);
   });
