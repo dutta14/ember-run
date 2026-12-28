@@ -24,14 +24,25 @@ Does Ember Run's fire director keep pressure in its intended band across seeds, 
 
 | Source | Status |
 | --- | --- |
-| Autopilot | Exists (`src/game/autopilot.ts`: `runOn` and `stay` modes) |
+| Autopilot | The debug autopilot (`src/game/autopilot.ts`) uses `grantEmber`, so it isn't research-fair. M9.95 added a fair one (`src/agents/ember/policies.ts`) that never calls a debug hook |
 | Seed-check precedent | M4.9 decision log (200 seeds) |
-| Harness | Not built; R4 requested for M9.95 (batch runner with an agent interface; covers Ember Run's headless sim) |
+| Harness | **Built (M9.95):** `scripts/agents/run.mjs`, one row per run, byte-identical for the same seeds and build, in-process or over the external protocol. Personas (cautious, greedy, fast) wait for M13. First batches at `c36bda7` in `research/data/agents/`: the forager's `autopilot`, `random` and `greedy` on seeds 1–1000; Ember Run's fair `autopilot` and `random` on seeds 1–200 (18,000-step cap, 5 min) |
 | Playtest protocol | R6 requested for M15.5 (first outside playtest, the owner's friends; moved from M9.9, 2026-12-27); M10 and every owner playtest use it first |
 
 ## Results
 
-*Empty until the harness runs.*
+*First batches only (M9.95, build `c36bda7`); descriptive, no hypotheses tested.*
+
+| Game | Policy | Runs | Ended by | Saved (mean) | Refuges protected (mean) | Distance m (mean) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ember Run | fair `autopilot` | 200 | heat 100, step cap 100 | 16.7 | 4.2 | 3,082 |
+| Ember Run | `random` | 200 | heat 119, step cap 81 | 15.8 | 1.0 | 3,064 |
+| Forager | `autopilot` | 1,000 | chill 1,000 | 3.4 deliveries | — | 332 |
+| Forager | `greedy` | 1,000 | chill 1,000 | 3.4 deliveries | — | 336 |
+| Forager | `random` | 1,000 | chill 1,000 | 0 deliveries | — | 497 |
+
+- **A lead for M13, not a finding:** random play saves almost as many animals as the fair autopilot (15.8 against 16.7), though it protects a quarter as many refuges. If that holds for the M13 personas, most rescues come from running on, not from decisions, which is the outside review's risk that the loop doesn't reward choices. M13's decision-variety target should test it.
+- Half the fair autopilot's runs end by heat, so it's not a ceiling on skill; it's a floor that plays by the rules.
 
 ## Planned figures
 
