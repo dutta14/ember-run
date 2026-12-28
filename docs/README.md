@@ -6,6 +6,7 @@
   - **[`design/`](design/)** holds the detail: [systems](design/systems.md), [animals](design/animals.md), [refuges](design/refuges.md), [world, biomes and wildlife](design/world.md), [genre kernel](design/kernel.md), [presentation](design/presentation.md), [modes: normal, Zen and the ending](design/modes.md), [tech](design/tech.md), and [decisions and the decision log](design/decisions.md).
   - **[ROADMAP.md](ROADMAP.md)** is the phase-grouped milestone roadmap. It ends at M30 — Ship the playable game.
   - **[POLISH_ROADMAP.md](POLISH_ROADMAP.md)** is a parallel track of small, player-facing polish items, picked up on the owner's polish days without changing the milestone timeline.
+  - **[STUDIO_ROADMAP.md](STUDIO_ROADMAP.md)** is the Character Studio's parallel roadmap: a never-shipped tool on its own port for tuning characters, cameras and the world's look (D18), rows S1–S5.
   - **[ASSET_ROADMAP.md](ASSET_ROADMAP.md)** is the asset agent's parallel roadmap (models, textures, sounds), starting with the fox in M16 — Authored core content.
   - **[MARKETING.md](MARKETING.md)** is the separate portfolio launch plan after the game ships.
   - **[FUTURE.md](FUTURE.md)** is a brainstorm of where the product could go after M30 (owner, 2026-12-26). Not planned; to revisit later.
