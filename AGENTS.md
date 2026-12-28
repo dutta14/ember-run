@@ -4,17 +4,19 @@ Read this before starting any milestone. Project docs start at [docs/README.md](
 
 ## Which agents a milestone needs
 
-Ember Run has two delivery lanes. Each milestone needs one or both:
+Ember Run has three delivery lanes. Each milestone needs one or more:
 
 | Lane | Who | Roadmap |
 | --- | --- | --- |
 | **Game** | The team pipeline from the global instructions: Architect → PM → Designer → Copywriter → Engineer → QA → Code Review → Engineer (fix), then a **research closeout** ([Research lane](#research-lane)). In this repo, the Engineer and Engineer (fix) steps use the **game engineer** and the QA step uses the **game QA engineer** (both below), instead of the global frontend engineer and QA engineer | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | **Asset** | The asset agent (below), reviewed by the art director (designer agent) | [docs/ASSET_ROADMAP.md](docs/ASSET_ROADMAP.md) |
+| **Studio** | The game pipeline (game engineer, game QA engineer, code review), building the never-shipped Character Studio in `studio/` (D18); records in `docs/milestones/s<n>/` | [docs/STUDIO_ROADMAP.md](docs/STUDIO_ROADMAP.md) |
 
 **To check, read the `Agents` column of the milestone's row in [docs/ROADMAP.md](docs/ROADMAP.md):**
 
 - `Game`: run the game pipeline only.
 - `Game + Asset (A5)`: run both lanes. The asset work is that row (A5) in [docs/ASSET_ROADMAP.md](docs/ASSET_ROADMAP.md), whose `Needed by` column points back to the same milestone.
+- `Game + Studio (S1, blocks)`: the studio row (S1) in [docs/STUDIO_ROADMAP.md](docs/STUDIO_ROADMAP.md) must ship before this milestone starts. Without `blocks`, the milestone uses the row if it has landed and doesn't wait.
 
 The asset lane can't run before the pipeline exists (M8) and the current content is on it (M9). Between game milestones, the asset agent may also work ahead on later asset rows; that never blocks the game lane.
 
