@@ -49,6 +49,9 @@ A seeded batch runner that plays N seeds under named policies and writes one JSO
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M9.95 | game QA | QA | Minor | agents CLI | none | `--timeout` above 2,147,483 s (for example `1e10`) overflowed Node's 32-bit timer, which fires at once: every external batch failed with "no message from the agent" before the first run | `8bf67fa` |
+| 2 | M9.95 | game QA | QA | Minor | agents protocol | none | An agent that sends two `act` lines per message is not caught: the runner reads the spare line as the next step's action, so the batch exits 0 with rows played one step out of sync. Repro: an agent answering each `reset`/`step` with two acts, `--seeds 1-2 --max-steps 50` | open (engineer) |
+| 3 | M9.95 | game QA | QA | Minor | agents CLI | none | `--seeds 1-4294967295` passes `parseSeeds` and builds a 4-billion-entry array: Node aborts out of memory after about 14 s (exit 134) instead of a clean error | open (engineer) |
 
 ## Effort (R3)
 
