@@ -2,14 +2,13 @@ import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { FIRE_FX, INSET, RENDER } from '../../config/view';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
-import { ActorsView } from './actorsView';
 import { Camera } from './camera';
-import { FireView } from './fireView';
 import { insetCandidates, insetRect, pickInsetRefuge, type InsetCandidate, type InsetRect } from '../shared/framing';
 import { FIXED, type Atmosphere } from '../shared/palette';
 import { insetLabel } from '../shared/refugeLabel';
+import { buildPlayViews, type PlayViews } from './playViews';
 import type { Textures } from './textures';
-import { TerrainView, type ViewFlags } from './terrainView';
+import type { ViewFlags } from './terrainView';
 
 /**
  * Picture-in-picture view of an off-screen refuge the player sheltered rabbits in:
@@ -22,9 +21,7 @@ export class RefugeInset {
   private readonly content = new Container();
   private readonly sky: Sprite;
   private readonly haze = new Graphics();
-  private readonly terrain = new TerrainView();
-  private readonly fire: FireView;
-  private readonly actors: ActorsView;
+  private readonly play: PlayViews;
   private readonly maskG = new Graphics();
   private readonly frame = new Graphics();
   private readonly labelBg = new Graphics();
@@ -40,18 +37,18 @@ export class RefugeInset {
 
   constructor(tex: Textures) {
     this.sky = new Sprite(tex.sky);
-    this.fire = new FireView(tex, { onCrownFlare: () => {}, budget: FIRE_FX.INSET_SCALE, spectacle: false });
-    this.actors = new ActorsView(tex, this.fire.glowLayer);
+    this.play = buildPlayViews(tex, { onCrownFlare: () => {}, budget: FIRE_FX.INSET_SCALE, spectacle: false });
+    const { terrain, fire, actors } = this.play;
     this.content.addChild(
       this.sky,
       this.haze,
-      this.fire.wallLayer,
-      this.terrain.view,
-      this.fire.glowLayer,
-      this.actors.view,
-      this.fire.flameLayer,
-      this.fire.smokeLayer,
-      this.fire.frontGlow,
+      fire.wallLayer,
+      terrain.view,
+      fire.glowLayer,
+      actors.view,
+      fire.flameLayer,
+      fire.smokeLayer,
+      fire.frontGlow,
     );
     this.content.mask = this.maskG;
     this.label = new Text({
@@ -64,8 +61,8 @@ export class RefugeInset {
   }
 
   reset(): void {
-    this.fire.reset();
-    this.actors.reset();
+    this.play.fire.reset();
+    this.play.actors.reset();
     this.resolvedAt.clear();
     this.shownId = -1;
     this.alpha = 0;
@@ -75,8 +72,8 @@ export class RefugeInset {
   onResolved(id: number, world: World, banked: boolean): void {
     this.resolvedAt.set(id, world.time);
     const def = world.refuges.get(id)?.def;
-    if (banked) this.actors.refugeBanked(id, def);
-    else this.actors.refugeFailed(id);
+    if (banked) this.play.actors.refugeBanked(id, def);
+    else this.play.actors.refugeFailed(id);
   }
 
   /** Current refuge id shown (or −1); debug/test helper. */
@@ -86,7 +83,7 @@ export class RefugeInset {
 
   update(world: World, main: Camera, atm: Atmosphere, litter: number, touch: boolean, alpha: number, dt: number, flags: ViewFlags, active: boolean, windVis: number): void {
     // Keep actor state (last positions, hop-ins) in step even while hidden.
-    this.actors.beginFrame(dt);
+    this.play.actors.beginFrame(dt);
     const cands = this.candidates;
     if (active) insetCandidates(world.refuges.all(), this.resolvedAt, world.time, cands);
     else cands.length = 0;
@@ -142,11 +139,11 @@ export class RefugeInset {
     this.sky.height = rect.h;
     this.haze.clear().rect(0, 0, rect.w, rect.h).fill({ color: atm.haze, alpha: atm.hazeBackAlpha });
     // M4 A10: the effective wind for the fire, the shared anticipation-led wind for sway (as the main view).
-    this.terrain.draw(cam, terrain, world.refuges, world.fire, atm, litter, world.time, windVis, flags);
-    this.fire.update(cam, world.fire, terrain, world.wind, 1, dt, flags);
-    this.actors.drawRefuges(cam, world.refuges.all(), terrain, atm.water, flags, false);
-    this.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, 0, dt, flags, world.fox.x);
-    this.actors.drawFx(cam, dt, flags);
+    this.play.terrain.draw(cam, terrain, world.refuges, world.fire, atm, litter, world.time, windVis, flags);
+    this.play.fire.update(cam, world.fire, terrain, world.wind, 1, dt, flags);
+    this.play.actors.drawRefuges(cam, world.refuges.all(), terrain, atm.water, flags, false);
+    this.play.actors.drawRabbits(cam, world.followers.rabbits, world.refuges, terrain, world.time, alpha, 0, dt, flags, world.fox.x);
+    this.play.actors.drawFx(cam, dt, flags);
   }
 
   private drawLabel(ref: Refuge, uiScale: number): void {

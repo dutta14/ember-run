@@ -1,0 +1,1 @@
+{"id":"m9.96:r2#1","batch":"B04","codebook":"v1.4","coder":"principal","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no","confidence":"high","evidence":"\"Game QA\"; \"The code was correct; the proof had a hole\"; README: \"Two scenes were added ... both gaps now fail it\"","missing_rule":"","model":"claude-opus-5.6"}
