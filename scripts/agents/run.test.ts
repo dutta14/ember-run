@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,11 @@ function cli(...args: string[]): Promise<Result> {
 /** A Node agent running `script` (no spaces: `--external` is split on them). */
 const agent = (script: string): string => `${process.execPath} -e ${script}`;
 const READY = 'console.log(JSON.stringify({type:"ready",name:"t"}))';
+const ACT = 'console.log(JSON.stringify({type:"act",act:{}}))';
+/** An agent that runs `reply` on each message `m` after the hello. */
+const replying = (reply: string, setup = ''): string =>
+  agent(`${setup}require("readline").createInterface({input:process.stdin}).on("line",(l)=>{m=JSON.parse(l);if(m.type==="hello")${READY};else{${reply}}})`);
+const wantsAct = '(m.type==="reset"||(m.type==="step"&&!m.done))';
 
 describe('agents CLI', { timeout: 60_000 }, () => {
   let dir = '';
@@ -65,7 +70,39 @@ describe('agents CLI', { timeout: 60_000 }, () => {
     expect(r.stdout).toBe('');
   });
 
+  it('kills an agent that ignores the end of its input, once its rows are safe', async () => {
+    const pidFile = path.join(dir, 'pid');
+    const setup = `require("fs").writeFileSync(${JSON.stringify(pidFile)},String(process.pid));setInterval(()=>{},1000);`;
+    const args = ['--game', 'forager', '--seeds', '1-2', '--max-steps', '20'];
+    const start = performance.now();
+    const r = await cli(...args, '--timeout', '1', '--external', replying(`if(${wantsAct})${ACT}`, setup));
+    expect(performance.now() - start).toBeLessThan(20_000);
+    expect(r.code).toBe(0);
+    expect(r.stdout.trim().split('\n').map((l) => JSON.parse(l) as unknown)).toMatchObject([
+      { seed: 1, policy: 't', steps: 20 },
+      { seed: 2, policy: 't', steps: 20 },
+    ]);
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(() => process.kill(pid, 0)).toThrow('ESRCH');
+  });
+
+  it('exits 1 naming the seed and step when the agent acts twice for one message, and prints no rows', async () => {
+    const twice = 'console.log((JSON.stringify({type:"act",act:{}})+"\\n").repeat(2).trim())';
+    const r = await cli('--game', 'forager', '--seeds', '3', '--max-steps', '50', '--external', replying(`if(${wantsAct})${twice}`));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('agents: seed 3, step 2: the agent sent a line nobody asked for');
+    expect(r.stdout).toBe('');
+  });
+
+  it('exits 1 when the extra act arrives only after the last run, and prints no rows', async () => {
+    const r = await cli('--game', 'forager', '--seeds', '3', '--max-steps', '5', '--external', replying(`if(${wantsAct}||m.type==="bye")${ACT}`));
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain('agents: after seed 3, step 5: the agent sent a line nobody asked for');
+    expect(r.stdout).toBe('');
+  });
+
   it.each([
+    [['--game', 'forager', '--policy', 'greedy', '--seeds', '1-4294967295'], 'too many seeds "1-4294967295"'],
     [['--game', 'forager', '--policy', 'greedy', '--seeds', '9-2'], 'bad seeds "9-2"'],
     [['--game', 'ember', '--policy', 'greedy'], '--policy must be one of autopilot, random, got "greedy"'],
     [['--game', 'forager'], 'give either --policy or --external'],

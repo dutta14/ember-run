@@ -6,12 +6,12 @@
  *
  *   --game      forager | ember (required)
  *   --policy    in-process policy: forager autopilot | random | greedy; ember autopilot | random (or use --external)
- *   --seeds     numbers and inclusive ranges, such as 1-1000,2000 (default 1-100)
+ *   --seeds     numbers and inclusive ranges, such as 1-1000,2000 (default 1-100; at most 1,000,000 seeds)
  *   --max-steps end a run after this many 1/60 s steps (default: forager 7200, 2 min; ember 18000, 5 min)
  *   --build     commit to record in every row (default: git rev-parse --short HEAD)
  *   --out       output file (default: standard output)
  *   --external  command for an agent that speaks the protocol, split on spaces and run without a shell
- *   --timeout   seconds to wait for each of the agent's messages (default 10)
+ *   --timeout   seconds to wait for each of the agent's messages, and for it to exit at the end (default 10)
  *
  * Rows hold no clock times, so the same arguments give the same bytes; the wall time goes to standard error. A
  * failed batch writes no rows and exits 1. The contract and protocol: docs/milestones/m9.95/architecture.md.
@@ -65,7 +65,11 @@ async function main() {
     const agent = openAgent(o.external, timeoutS);
     try {
       rows = await agents.runExternalBatch(env, agent.link, seeds, opts);
-      agent.finish();
+      // An extra line can surface only once the last run is over; its rows can't be trusted either.
+      const last = rows.at(-1);
+      await agent.finish().catch((e) => {
+        throw new Error(`after seed ${last.seed}, step ${last.steps}: ${e.message}`);
+      });
     } catch (e) {
       agent.kill();
       throw e;

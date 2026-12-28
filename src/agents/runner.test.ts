@@ -7,11 +7,10 @@ import { decodeAct, decodeReady, decodeRunner } from './protocol';
 import { parseSeeds, runBatch } from './runner';
 import { runExternalBatch, serveAgent, type Link } from './session';
 
-// Whole seeded runs take up to ~3 s alone, so the 5 s default timed out under a loaded full suite (QA, M9.95).
-vi.setConfig({ testTimeout: 20_000 });
-
 const BUILD = { build: 'abc1234' };
 const SEEDS = [1, 2, 3];
+/** Long enough for the autopilot to pick up an ember and save animals on seed 1. */
+const EMBER_STEPS = 1800;
 const jsonl = (rows: readonly unknown[]): string => rows.map((r) => JSON.stringify(r)).join('\n');
 
 /** Two connected ends. `log` keeps every line, in order. */
@@ -71,15 +70,15 @@ describe('batch runner', () => {
     ['forager autopilot', () => jsonl(runBatch(new ForagerEnv(), forager.autopilot(), SEEDS, BUILD))],
     ['forager random', () => jsonl(runBatch(new ForagerEnv(), forager.random(), SEEDS, BUILD))],
     ['forager greedy', () => jsonl(runBatch(new ForagerEnv(), forager.greedy(), SEEDS, BUILD))],
-    ['ember random', () => jsonl(runBatch(new EmberEnv(3000), ember.random(), SEEDS, BUILD))],
-    ['ember autopilot', () => jsonl(runBatch(new EmberEnv(3000), ember.autopilot(), SEEDS, BUILD))],
+    ['ember random', () => jsonl(runBatch(new EmberEnv(EMBER_STEPS), ember.random(), SEEDS, BUILD))],
+    ['ember autopilot', () => jsonl(runBatch(new EmberEnv(EMBER_STEPS), ember.autopilot(), SEEDS, BUILD))],
   ])('gives the same bytes twice: %s', (_name, batch) => {
     expect(batch()).toBe(batch());
   });
 
   it.each([
     ['forager autopilot', () => runBatch(new ForagerEnv(), forager.autopilot(), SEEDS, BUILD), () => runBatch(new ForagerEnv(), forager.autopilot(), [3], BUILD)],
-    ['ember autopilot', () => runBatch(new EmberEnv(3000), ember.autopilot(), SEEDS, BUILD), () => runBatch(new EmberEnv(3000), ember.autopilot(), [3], BUILD)],
+    ['ember autopilot', () => runBatch(new EmberEnv(EMBER_STEPS), ember.autopilot(), SEEDS, BUILD), () => runBatch(new EmberEnv(EMBER_STEPS), ember.autopilot(), [3], BUILD)],
   ])('plays a seed the same whatever ran before it: %s', (_name, batch, alone) => {
     expect(batch().at(-1)).toEqual(alone()[0]);
   });
@@ -87,6 +86,11 @@ describe('batch runner', () => {
   it('reads seed lists and ranges in the order given, and rejects the rest', () => {
     expect(parseSeeds('5,1-3, 10')).toEqual([5, 1, 2, 3, 10]);
     for (const bad of ['', '3-1', 'a', '1-', '-4', '1.5', '4294967296']) expect(() => parseSeeds(bad)).toThrow('bad seeds');
+  });
+
+  it('refuses more than a million seeds in total, before listing them', () => {
+    expect(parseSeeds('1-1000000')).toHaveLength(1_000_000);
+    for (const many of ['1-4294967295', '1-1000001', '1-600000,1-600000']) expect(() => parseSeeds(many)).toThrow(`too many seeds "${many}"`);
   });
 });
 
@@ -104,8 +108,8 @@ describe('external protocol', () => {
   it('gives the rows of an in-process batch', async () => {
     const f = await overProtocol(new ForagerEnv(), forager.random(), SEEDS);
     expect(jsonl(f.rows)).toBe(jsonl(runBatch(new ForagerEnv(), forager.random(), SEEDS, BUILD)));
-    const e = await overProtocol(new EmberEnv(3000), ember.autopilot(), SEEDS);
-    expect(jsonl(e.rows)).toBe(jsonl(runBatch(new EmberEnv(3000), ember.autopilot(), SEEDS, BUILD)));
+    const e = await overProtocol(new EmberEnv(EMBER_STEPS), ember.autopilot(), SEEDS);
+    expect(jsonl(e.rows)).toBe(jsonl(runBatch(new EmberEnv(EMBER_STEPS), ember.autopilot(), SEEDS, BUILD)));
   });
 
   it('sends the documented messages, in order', async () => {

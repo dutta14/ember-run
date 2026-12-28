@@ -13,8 +13,8 @@ import { ForagerEnv, type ForagerObs } from './forager/env';
 import * as forager from './forager/policies';
 import { OBS_WINDOW } from './observation';
 
-// Whole seeded runs take up to ~3 s alone, so the 5 s default timed out under a loaded full suite (QA, M9.95).
-vi.setConfig({ testTimeout: 20_000 });
+/** Long enough on seeds 1 and 5 for an ember pickup, a protected refuge with saves, the front and a wind trend. */
+const EMBER_STEPS = 3600;
 
 /** Play one run and hand every observation (after its step) to `see`. */
 function play<Obs, Act>(
@@ -119,13 +119,13 @@ describe('ForagerEnv', () => {
 describe('EmberEnv', () => {
   it('observes only what is inside the window, and matches the world it plays', () => {
     const IDLE_FOX: Input = { right: false, left: false, jumpHeld: false, jumpPressed: false, dashPressed: false, emberPressed: false };
-    const w = new World({ seed: 2 });
+    const w = new World({ seed: 1 });
     let score = 0;
     let heatMax = 0;
     let above = 0;
     const kinds = new Set<string>();
-    const env = new EmberEnv(9000);
-    play(env, ember.autopilot(), 2, (obs, act, reward) => {
+    const env = new EmberEnv(EMBER_STEPS);
+    play(env, ember.autopilot(), 1, (obs, act, reward) => {
       w.step({ ...IDLE_FOX, ...act });
       const x = w.fox.x;
       expectInWindow(obs);
@@ -151,7 +151,7 @@ describe('EmberEnv', () => {
   });
 
   it('shows the fields of contract v1 and nothing else, so no seed, timer or raw wind leaks', () => {
-    const env = new EmberEnv(6000);
+    const env = new EmberEnv(EMBER_STEPS);
     const fields = new Set<string>();
     const walk = (value: unknown, path: string): void => {
       if (Array.isArray(value)) value.forEach((v) => walk(v, `${path}[]`));
@@ -171,7 +171,7 @@ describe('EmberEnv', () => {
   });
 
   it('gives the fair autopilot embers it found itself, and saves and protected refuges from them', () => {
-    const env = new EmberEnv();
+    const env = new EmberEnv(EMBER_STEPS);
     let carried = false;
     play(env, ember.autopilot(), 1, (obs) => void (carried ||= obs.self.ember));
     expect(carried).toBe(true);
@@ -204,7 +204,7 @@ describe('observation (QA)', () => {
     const w = new World({ seed: 5 });
     const VISIBLE = ['idle', 'following', 'committed', 'sheltered', 'banked'];
     let seenOutside = 0;
-    play(new EmberEnv(6000), ember.autopilot(), 5, (obs, act) => {
+    play(new EmberEnv(EMBER_STEPS), ember.autopilot(), 5, (obs, act) => {
       w.step({ ...IDLE_FOX, ...act });
       const x = w.fox.x;
       const inside = w.followers.rabbits.filter((a) => VISIBLE.includes(a.state) && a.x >= x - OBS_WINDOW.BEHIND && a.x <= x + OBS_WINDOW.AHEAD);
@@ -297,7 +297,7 @@ describe('cause of end and fair play (QA)', () => {
     const spies = names.map((k) => vi.spyOn(proto as Record<string, () => unknown>, k));
     try {
       let carried = false;
-      play(new EmberEnv(9000), ember.autopilot(), 3, (obs) => void (carried ||= obs.self.ember));
+      play(new EmberEnv(EMBER_STEPS), ember.autopilot(), 1, (obs) => void (carried ||= obs.self.ember));
       expect(carried).toBe(true);
       const called = names.filter((_k, i) => (spies[i]?.mock.calls.length ?? 0) > 0);
       // The env's three calls, plus one the sim's own systems make each step.
