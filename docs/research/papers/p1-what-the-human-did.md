@@ -29,7 +29,8 @@ When one person directs a team of AI agents to build a real product over many mi
 | Decision units M9–M9.6 | Extracted: 110 units (M9 60, M9.5 38, M9.6 12, with M9.6's closeout decisions 11–12), all in the R1 schema with `Raised by`, `Kind` and `Supersedes` |
 | Codebook | v1 committed (`fdf4a82`) before any coding; v1.1 (light-record context); v1.2 (pilot rules R-a to R-j) |
 | Pilot | 30 units (seed 20261226, frozen: RD12), coded by both coders and adjudicated ([pilot report](../pilot.md)). A1–A3 meet κ ≥ 0.6; A4 0.48 (PABAK 0.91). The adjudicator kept their own code in 22 of 25 disagreements |
-| Owner-level decisions | Extracted (RD13): 154 units from five sources outside `decisions.md`; A6 level added in codebook v1.3. Not yet coded; A6 needs its own pilot |
+| Owner-level decisions | Extracted (RD13): 156 live units (2 retired) from five sources outside `decisions.md`; A6 level added in codebook v1.3 and piloted in M9.7 (v1.4) |
+| **Full pass (M9.8)** | **Coded:** all 682 milestone units through M9.7 and 156 owner-level units, both pinned coders, blind, codebook v1.4 ([full-pass report](../full-pass.md)). κ before adjudication: origin 0.94, trigger 0.86, kind 0.86, authority 0.92, level 0.79, multi 0.68, **supersedes 0.52 (unreliable)**. 577 disagreements adjudicated blind by a third model (RD18): 51% matched coder 1, 49% coder 2. Data: `research/data/decisions.*.v1.4-full.jsonl`. 3 units keep origin `abstain` until v1.5 adds `researcher` |
 | Transcripts | Not collected yet; owner to redact |
 | M9–M30 | R1 accepted at M9's kickoff; recorded in every decisions.md from M9 |
 
