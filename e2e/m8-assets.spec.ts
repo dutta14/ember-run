@@ -45,6 +45,14 @@ const placedNow = async (page: Page): Promise<Placed> => {
   return p;
 };
 
+/** The placed facts and the renderer's tier from one diagnostics snapshot (a quality swap can land between two reads). */
+const placedWithTier = async (page: Page): Promise<{ p: Placed; tier: string }> => {
+  const d = await diag3(page);
+  const p = d.content?.placed;
+  if (!p) throw new Error(d.content ? 'nothing placed' : 'no content block: ?asset= missing');
+  return { p, tier: d.tier };
+};
+
 /** Hold the fire close (5–9 m) by braking with ArrowLeft while the fox pulls away; released by `releaseFire`. */
 async function holdFireClose(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -85,12 +93,12 @@ for (const c of CASES) {
     });
 
     test('(a, b, c, e) places two visible instances of the entry at High with its triangles, sockets and kind', async () => {
-      const p = await placedNow(page);
+      const { p, tier } = await placedWithTier(page);
       expect(p.id).toBe(c.id);
       expect(p.kind).toBe(c.kind);
       expect(p.instances.map((i) => i.visible)).toEqual([true, true]);
       expect(p.tier).toBe('high');
-      expect((await diag3(page)).tier).toBe('high');
+      expect(tier).toBe('high');
       expect(p.triangles).toBe(c.triangles.high);
       expect(p.sockets).toEqual(Object.fromEntries(c.sockets.map((s) => [s, true])));
     });
@@ -111,12 +119,14 @@ for (const c of CASES) {
       await holdFireClose(page);
       try {
         // Waits on game state only: done when a channel has moved, or early (and failed below) if the run ended.
-        await page
+        const ended = await page
           .waitForFunction(
             (rgb0) => {
               const e = window.__ember!;
               const rgb = (e.diagnostics() as ThreeDiagnostics | null)?.content?.placed?.rgb;
-              return e.world.over || (!!rgb && rgb.some((v, i) => Math.abs(v - (rgb0[i] ?? 0)) >= 0x10));
+              // Which one ended the wait, from the same snapshot: the run can end after the colour moved.
+              if (e.world.over) return 'over';
+              return !!rgb && rgb.some((v, i) => Math.abs(v - (rgb0[i] ?? 0)) >= 0x10) ? 'moved' : false;
             },
             calm,
             { timeout: 180_000, polling: 250 },
@@ -124,7 +134,7 @@ for (const c of CASES) {
           .catch(async (e: Error) => {
             throw new Error(`calm ${calm.join(',')} → fire ${(await placedNow(page)).rgb.join(',')}: ${e.message.split('\n')[0]}`);
           });
-        expect(await page.evaluate(() => window.__ember!.world.over), 'the fox survived the hold (a dead run would leave (g) and (d) nothing to test)').toBeNull();
+        expect(await ended.jsonValue(), 'the colour moved with the fox alive (a dead run would leave (g) and (d) nothing to test)').toBe('moved');
       } finally {
         // Always lift the brake, or a failed (f) leaves ArrowLeft held under the later steps.
         await releaseFire(page);
@@ -145,8 +155,8 @@ for (const c of CASES) {
       await page.getByRole('button', { name: 'Resume', exact: true }).press('Enter', { timeout: 60_000 });
       await expect(page.locator('.pause[role="dialog"]')).toHaveCount(0, { timeout: 60_000 });
       await expect.poll(async () => (await placedNow(page)).tier, { timeout: 60_000 }).toBe('low');
-      const p = await placedNow(page);
-      expect((await diag3(page)).tier).toBe('low');
+      const { p, tier } = await placedWithTier(page);
+      expect(tier).toBe('low');
       expect(p.triangles).toBe(c.triangles.low);
       expect(p.missingFrames).toBe(0);
       expect(p.instances.map((i) => i.visible)).toEqual([true, true]);
