@@ -3,10 +3,11 @@ import { FIRE_FX } from '../../../config/look/fire';
 import type { FireGrid } from '../../../sim/fire';
 import { valueNoise1D } from '../../../sim/noise';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED, mix } from '../../shared/palette';
+import { mix } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
+import { PALETTE } from '../../../config/look/palette';
 
 const PLUME_LIT = 0xb2603a;
 const PLUME_DARK = 0x2a2124;
@@ -32,7 +33,7 @@ export class Plume {
     // Plume: a lit base glow, then big puffs cycling up a wind-bent column.
     this.base = new Sprite(tex.softDisc);
     this.base.anchor.set(0.5);
-    this.base.tint = FIXED.frontGlow;
+    this.base.tint = PALETTE.FIXED.frontGlow;
     this.base.blendMode = 'add';
     this.base.visible = false;
     if (spectacle) {

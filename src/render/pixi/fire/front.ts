@@ -1,10 +1,10 @@
 import { Sprite, type Container } from 'pixi.js';
 import type { FireGrid } from '../../../sim/fire';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
+import { PALETTE } from '../../../config/look/palette';
 
 /** The fire front's heat glow, its light on the smoke, and the edge glow while the front is off screen. */
 export class FrontGlow {
@@ -20,16 +20,16 @@ export class FrontGlow {
   ) {
     this.burnGlow = new Sprite(tex.softDisc);
     this.burnGlow.anchor.set(0.5);
-    this.burnGlow.tint = FIXED.frontGlow;
+    this.burnGlow.tint = PALETTE.FIXED.frontGlow;
     this.burnGlow.visible = false;
     this.front = new Sprite(tex.softDisc);
     this.front.anchor.set(0.5);
-    this.front.tint = FIXED.frontGlow;
+    this.front.tint = PALETTE.FIXED.frontGlow;
     this.frontCore = new Sprite(tex.softDisc);
     this.frontCore.anchor.set(0.5);
-    this.frontCore.tint = FIXED.frontCore;
+    this.frontCore.tint = PALETTE.FIXED.frontCore;
     this.wall = new Sprite(tex.hRamp);
-    this.wall.tint = FIXED.frontGlow;
+    this.wall.tint = PALETTE.FIXED.frontGlow;
     layer.addChild(this.burnGlow, this.front, this.frontCore, this.wall);
   }
 

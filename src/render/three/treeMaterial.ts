@@ -6,6 +6,7 @@ import { LUMA_GLSL } from './colorMath';
 import { applyDepthFog, COVERAGE_GLSL, NOISE_GLSL, type FogUniforms } from './materials';
 import { CARD_GLSL } from './treeCards';
 import type { Species } from './treeSpecies';
+import { TREE_MATERIAL_3D } from '../../config/look/three/trees';
 
 /**
  * Tree shading (M3.5 design spec §B.3–§B.7): one MeshLambert per species, patched for
@@ -577,11 +578,9 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, s: TreeShared):
 
 const lin = (hex: number): Color => new Color(hex);
 
-/** Share of depth fog removed from tree rows beyond ~62 m (value stays below the ridges). */
-export const TREE_FAR_FOG_CUT = 0.6;
 /** The tree rows' far fog cut on a depth-fogged fragment shader (M96-6: the far floor shares it, so it is never fogged more than its trees). */
 export const farFogCut = (frag: string): string =>
-  frag.replace('float erF = min(', `float erF = (1.0 - ${TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`);
+  frag.replace('float erF = min(', `float erF = (1.0 - ${TREE_MATERIAL_3D.TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`);
 
 export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared): MeshLambertMaterial {
   const sp = TREE_ART.TREE[species];

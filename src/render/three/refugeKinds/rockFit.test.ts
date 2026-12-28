@@ -1,7 +1,8 @@
 import { Box3, BoxGeometry, Mesh, Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { RefugeDefOf } from '../../../sim/terrain';
-import { fitRock, Z_HALF, Z_MID } from './rockFit';
+import { fitRock } from './rockFit';
+import { ROCK_FIT_3D } from '../../../config/look/three/refuges';
 
 function rock(x0: number, x1: number, foot: number, top: number): RefugeDefOf<'rock'> {
   const mid = (x0 + x1) / 2;
@@ -22,8 +23,8 @@ describe('fitRock (M9 WP-3: an authored rock refuge fitted per placement)', () =
     expect(box.max.x).toBeCloseTo(16);
     expect(box.min.y).toBeCloseTo(2);
     expect(box.max.y).toBeCloseTo(4.5);
-    expect(box.min.z).toBeCloseTo(Z_MID - Z_HALF);
-    expect(box.max.z).toBeCloseTo(Z_MID + Z_HALF);
+    expect(box.min.z).toBeCloseTo(ROCK_FIT_3D.Z_MID - ROCK_FIT_3D.Z_HALF);
+    expect(box.max.z).toBeCloseTo(ROCK_FIT_3D.Z_MID + ROCK_FIT_3D.Z_HALF);
   });
 
   it('gives two refuges of different size two different scales', () => {

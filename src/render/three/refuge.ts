@@ -1,23 +1,22 @@
 import { Color, Group } from 'three';
 import { REFUGE } from '../../config/rules/animals';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
-import { FIXED, lerp3 } from '../shared/palette';
+import { lerp3 } from '../shared/palette';
 import { Batch } from './batch';
 import type { HandleOf } from './content/kit';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
 import { viewOf, type RefugeFx } from './refugeKinds';
+import { REFUGE_3D } from '../../config/look/three/refuges';
+import { PALETTE } from '../../config/look/palette';
 
-export const AHEAD = 120;
-export const BEHIND = 40;
-
-const C_COOL = new Color(FIXED.coolRing);
-const C_FAILED = new Color(FIXED.failedRing);
-const C_SWEEP = new Color(FIXED.sweep);
-export const C_SPARK = new Color(0xdff6f8);
+const C_COOL = new Color(PALETTE.FIXED.coolRing);
+const C_FAILED = new Color(PALETTE.FIXED.failedRing);
+const C_SWEEP = new Color(PALETTE.FIXED.sweep);
+export const C_SPARK = new Color(REFUGE_3D.C_SPARK);
 const NEVER = -99;
-export const C_GLINT = new Color(0xffc27a);
+export const C_GLINT = new Color(REFUGE_3D.C_GLINT);
 
 /**
  * Refuges in 3D: a danger ring that warms with exposure (plus the fail-sweep arc), the
@@ -100,7 +99,7 @@ export class RefugeLayer {
       const raw = r.state === 'sheltering' ? refugeDanger(r) : 0;
       const dz = (this.danger.get(id) ?? 0) + (raw - (this.danger.get(id) ?? 0)) * kd;
       this.danger.set(id, dz);
-      if (d.x1 < left - BEHIND || d.x0 > right + AHEAD) continue;
+      if (d.x1 < left - REFUGE_3D.BEHIND || d.x0 > right + REFUGE_3D.AHEAD) continue;
       const midX = (d.x0 + d.x1) / 2;
       const half = (d.x1 - d.x0) / 2;
       const wy = d.waterY;
@@ -128,7 +127,7 @@ export class RefugeLayer {
       } else if (r.state === 'sheltering') {
         const pulse = dz >= 0.7 && !fl.reducedFlash ? 0.03 * Math.sin(this.time * 1.5 * 2 * Math.PI) : 0;
         const w = 0.12 + 0.1 * dz + pulse;
-        this.c.setHex(lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, dz));
+        this.c.setHex(lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, dz));
         const gain = 0.6 + 0.8 * dz;
         this.rings.push(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, this.c.r * gain, this.c.g * gain, this.c.b * gain, 0.95, 0, w / rx, 1, 0);
         const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);

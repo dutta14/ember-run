@@ -3,9 +3,7 @@ import type { World } from '../../sim/world';
 import { createFoxPose, foxPose } from '../shared/view3d';
 import type { RenderMode } from '../types';
 import type { CameraRig } from './rig';
-
-export const TITLE_FOX_X = 14;
-export const LEAVE_S = 0.6;
+import { DIRECTOR_3D } from '../../config/look/actors/stage';
 
 /**
  * Camera direction: the fox pose (title stand, interpolated run, the leave arc at run over), the follow framing with
@@ -68,8 +66,8 @@ export class CameraDirector {
     const pose = this.pose;
     const rig = this.rig;
     if (mode === 'title') {
-      pose.x = TITLE_FOX_X;
-      pose.y = terrain.heightAt(TITLE_FOX_X);
+      pose.x = DIRECTOR_3D.TITLE_FOX_X;
+      pose.y = terrain.heightAt(DIRECTOR_3D.TITLE_FOX_X);
       pose.vx = pose.vy = 0;
       pose.grounded = true;
       pose.dashing = false;
@@ -77,8 +75,8 @@ export class CameraDirector {
       pose.inWater = false;
       pose.leaveT = -1;
       pose.facing = 1;
-      pose.slope = terrain.slopeAt(TITLE_FOX_X);
-      rig.title(terrain, TITLE_FOX_X, dt, rm);
+      pose.slope = terrain.slopeAt(DIRECTOR_3D.TITLE_FOX_X);
+      rig.title(terrain, DIRECTOR_3D.TITLE_FOX_X, dt, rm);
       return;
     }
     foxPose(world.fox, alpha, terrain, pose);
@@ -88,14 +86,14 @@ export class CameraDirector {
         this.leaveX = pose.x;
         this.leaveY = pose.y;
       }
-      this.leaveT = Math.min(LEAVE_S, this.leaveT + dt);
+      this.leaveT = Math.min(DIRECTOR_3D.LEAVE_S, this.leaveT + dt);
       const t = this.leaveT;
       pose.x = this.leaveX + 6 * t;
       pose.y = this.leaveY + 7 * t - 4 * t * t;
       pose.vx = 6;
       pose.vy = 7 - 8 * t;
       pose.grounded = false;
-      pose.leaveT = t / LEAVE_S;
+      pose.leaveT = t / DIRECTOR_3D.LEAVE_S;
     } else {
       pose.leaveT = -1;
       if (dt > 0) {

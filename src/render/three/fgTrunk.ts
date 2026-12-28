@@ -1,22 +1,7 @@
 import { Color, type Camera, MeshLambertMaterial, Vector3 } from 'three';
 import { TREE_ART } from '../../config/look/trees';
 import { applyDepthFog, NOISE_GLSL, type FogUniforms } from './materials';
-
-/**
- * Foreground trunks (owner bug, M3.5): near trees framing the shot, never a slab across it.
- *
- * Clearance is in SCREEN space: a trunk may only live in the outer band at each side of the
- * frame (|NDC x| ≥ FG_BAND), thinning smoothly to nothing as its inner edge approaches the
- * central band, and it also clears the fox wherever the fox is on screen.
- */
-
-/** Inner edge of the central keep-out band in NDC (|x| < 0.64 = the central 64% of the width). */
-export const FG_BAND = 0.66;
-/** NDC over which a trunk grows from nothing to full width outside the band. */
-export const FG_BAND_RAMP = 0.12;
-/** Fox keep-out (NDC from the fox's screen x to the trunk's near edge) and its ramp. */
-export const FG_FOX_NDC = 0.14;
-export const FG_FOX_NDC_RAMP = 0.1;
+import { FG_TRUNK_3D } from '../../config/look/three/trees';
 
 function smooth01(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -30,8 +15,8 @@ function smooth01(a: number, b: number, x: number): number {
  */
 export function fgTrunkScreenScale(cx: number, hw: number, foxX: number): number {
   const inner = Math.abs(cx) - hw;
-  const band = smooth01(FG_BAND, FG_BAND + FG_BAND_RAMP, inner);
-  const fox = smooth01(FG_FOX_NDC, FG_FOX_NDC + FG_FOX_NDC_RAMP, Math.abs(cx - foxX) - hw);
+  const band = smooth01(FG_TRUNK_3D.FG_BAND, FG_TRUNK_3D.FG_BAND + FG_TRUNK_3D.FG_BAND_RAMP, inner);
+  const fox = smooth01(FG_TRUNK_3D.FG_FOX_NDC, FG_TRUNK_3D.FG_FOX_NDC + FG_TRUNK_3D.FG_FOX_NDC_RAMP, Math.abs(cx - foxX) - hw);
   return Math.min(band, fox);
 }
 
@@ -49,22 +34,13 @@ export function fgTrunkAlpha(scale: number, px: number): number {
   return fgTrunkOpacity(scale) * smooth01(FT.minPx, 2 * FT.minPx, px);
 }
 
-/** Narrow/portrait frames (aspect < 1) have no room for edge framing: trunks fade out by aspect 1.0. */
-export const FG_ASPECT_OFF = 1.0;
-export const FG_ASPECT_FULL = 1.15;
 export function fgAspectScale(aspect: number): number {
-  return smooth01(FG_ASPECT_OFF, FG_ASPECT_FULL, aspect);
+  return smooth01(FG_TRUNK_3D.FG_ASPECT_OFF, FG_TRUNK_3D.FG_ASPECT_FULL, aspect);
 }
 
-/**
- * Trunk height above its ground point (m) and the root run below it (m). The root run sinks far below
- * any pulled-back frame bottom, so a trunk never ends in mid-air over lower visible ground (owner bug).
- */
-export const FG_TRUNK_H = 70;
-export const FG_TRUNK_ROOT = 45;
 export function fgTrunkRadius(y: number): number {
   const yy = Math.max(0, y);
-  const t = Math.min(1, yy / FG_TRUNK_H);
+  const t = Math.min(1, yy / FG_TRUNK_3D.FG_TRUNK_H);
   const flare = 0.12 * Math.exp(-yy / 0.8);
   return 0.42 * (1 - 0.62 * t) + flare;
 }
@@ -154,11 +130,6 @@ export function fgTrunkMaterial(fog: FogUniforms, u: FgUniforms): MeshLambertMat
 
 const P = new Vector3();
 
-/** Trunk anchors sit this far below the floor; the visible base is where the floor (drawn nearer) covers it. */
-export const FG_SINK = 0.5;
-/** The ground contact must project at least this far below the frame bottom (NDC). */
-export const FG_BASE_MARGIN = 0.04;
-
 /**
  * Owner rule (no floating trunk): the depth at which a trunk at world x meets the floor BELOW the frame.
  * Starts from the preferred depth `z0` and moves toward the camera only as far as needed (continuous in
@@ -166,7 +137,7 @@ export const FG_BASE_MARGIN = 0.04;
  * allowed depth still shows the contact (the trunk is then not drawn).
  */
 export function fgGroundedZ(camera: Camera, x: number, z0: number, ground: (z: number) => number): number | null {
-  const below = (z: number): boolean => P.set(x, ground(z), z).project(camera).y < -1 - FG_BASE_MARGIN;
+  const below = (z: number): boolean => P.set(x, ground(z), z).project(camera).y < -1 - FG_TRUNK_3D.FG_BASE_MARGIN;
   if (below(z0)) return z0;
   let hi = camera.position.z - 2;
   if (hi <= z0 || !below(hi)) return null;
@@ -184,9 +155,9 @@ export function fgGroundedZ(camera: Camera, x: number, z0: number, ground: (z: n
  * of the frame and runs past the top (no floating base, no visible cut top).
  */
 export function fgSpansFrame(camera: Camera, x: number, y: number, z: number): boolean {
-  P.set(x, y + FG_SINK, z).project(camera);
+  P.set(x, y + FG_TRUNK_3D.FG_SINK, z).project(camera);
   const bottom = P.y;
-  P.set(x, y + FG_TRUNK_H, z).project(camera);
+  P.set(x, y + FG_TRUNK_3D.FG_TRUNK_H, z).project(camera);
   return bottom < -1 && P.y > 1;
 }
 
@@ -197,7 +168,7 @@ export function fgSpansFrame(camera: Camera, x: number, y: number, z: number): b
  */
 export function fgInnerEdgeNdc(camera: Camera, x: number, y: number, z: number, w: number): number {
   let inner = Infinity;
-  for (let h = -FG_TRUNK_ROOT; h <= FG_TRUNK_H; h += 0.5) {
+  for (let h = -FG_TRUNK_3D.FG_TRUNK_ROOT; h <= FG_TRUNK_3D.FG_TRUNK_H; h += 0.5) {
     const r = fgTrunkRadius(h) * w;
     P.set(x - r, y + h, z).project(camera);
     if (P.z > 1 || P.y < -1 || P.y > 1) continue;

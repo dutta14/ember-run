@@ -10,17 +10,16 @@ import type { Terrain } from '../../sim/terrain';
 import type { Forest } from './forest';
 import { smooth01 } from './colorMath';
 import type { Frame } from './frame';
-import { GAP_WHORL, pickSpecies, treeHash, type Species } from './treeSpecies';
+import { pickSpecies, treeHash, type Species } from './treeSpecies';
+import { TREE_SPECIES_3D, TREES_3D } from '../../config/look/three/trees';
 
-export const IGNITE_S = 1.2;
-export const COLLAPSE_S = 0.9;
 const TAU = Math.PI * 2;
 
-export const C_EM_IGNITE = new Color(0xff7a2e);
-export const C_EM_BURN = new Color(0xff6a20);
-export const C_CRACK_HOT = new Color(0xffb060);
-export const C_CRACK_MID = new Color(0xff5a1e);
-export const C_CRACK_COLD = new Color(0x8a1a10);
+export const C_EM_IGNITE = new Color(TREES_3D.C_EM_IGNITE);
+export const C_EM_BURN = new Color(TREES_3D.C_EM_BURN);
+export const C_CRACK_HOT = new Color(TREES_3D.C_CRACK_HOT);
+export const C_CRACK_MID = new Color(TREES_3D.C_CRACK_MID);
+export const C_CRACK_COLD = new Color(TREES_3D.C_CRACK_COLD);
 
 /** z of a sim tree: taller trees stand further back so crowns don't cover the strip. */
 export function treeZ(H: number): number {
@@ -100,7 +99,7 @@ export class TreesView {
       it.sxz = 0.92 + 0.16 * treeHash(id, 6);
       it.value = 0.85 + 0.15 * treeHash(id, 2);
       it.phase = treeHash(id, 3) * TAU;
-      it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? GAP_WHORL : -1;
+      it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? TREE_SPECIES_3D.GAP_WHORL : -1;
       let swayK = 1;
       let freqK = 1;
       const st = fire ? fire.cellState(id, LAYER.CANOPY) : 0;
@@ -121,8 +120,8 @@ export class TreesView {
         const b = Math.min(1, Math.max(0, 1 - fire.cellFuel(id, LAYER.CANOPY) / f0));
         const fl = rf ? 1 : 0.85 + 0.15 * Math.sin(f.time * 11 + tree.x * 3.1);
         it.burn = b;
-        if (age < IGNITE_S) {
-          it.wipe = (age / IGNITE_S) * 1.02;
+        if (age < TREES_3D.IGNITE_S) {
+          it.wipe = (age / TREES_3D.IGNITE_S) * 1.02;
           em(it, C_EM_IGNITE, (1.4 + 1.2 * I) * fl);
         } else {
           it.wipe = 1.02;
@@ -139,7 +138,7 @@ export class TreesView {
         const bt = fire.burntAt[t.idx(id)] ?? -1;
         const age = bt >= 0 ? fire.time - bt : 99;
         const cool = Math.max(0, 1 - age / FIRE_FX.CRACK_COOL_S);
-        const k = rm ? 1 : easeInOutSine(age / COLLAPSE_S);
+        const k = rm ? 1 : easeInOutSine(age / TREES_3D.COLLAPSE_S);
         it.burn = 1;
         it.collapse = Math.max(0.001, k);
         it.wipe = 1.02;

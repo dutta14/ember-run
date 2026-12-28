@@ -5,13 +5,14 @@ import { LAYER } from '../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { type HandleOf, kitGeometry } from './content/kit';
 import type { Forest } from './forest';
-import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { createFgUniforms, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
 import { createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
-import { GAP_WHORL, treeHash } from './treeSpecies';
+import { treeHash } from './treeSpecies';
 import { crackColor, easeInOutSine } from './trees';
+import { BACKDROP_3D, FG_TRUNK_3D, TREE_SPECIES_3D } from '../../config/look/three/trees';
 
 interface PineRow extends RowParams {
   z: number;
@@ -25,7 +26,7 @@ const ROWS: readonly PineRow[] = [
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);
 
-export const C_EMIT = new Color(0xff6a20);
+export const C_EMIT = new Color(BACKDROP_3D.C_EMIT);
 
 function smooth(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -130,7 +131,7 @@ export class Backdrop {
         it.sxz = 0.9 + 0.2 * hs;
         it.value = 0.85 + 0.15 * h01(i, 1400 + ri);
         it.phase = treeHash(id, 3) * 6.283 + ri;
-        it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? GAP_WHORL : -1;
+        it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? TREE_SPECIES_3D.GAP_WHORL : -1;
         let swayK = b === 3 ? 0.5 : 1;
         let freqK = 1;
         if (fire) {
@@ -212,7 +213,7 @@ export class Backdrop {
       const z0 = 4 + 3 * h01(i, 2002);
       const z = fgGroundedZ(camera, x, z0, (zz) => floorY(t, x, zz));
       if (z === null) continue;
-      const y = floorY(t, x, z) - FG_SINK;
+      const y = floorY(t, x, z) - FG_TRUNK_3D.FG_SINK;
       const camZ = camera.position.z;
       const w = (1 + 0.4 * h01(i, 2003)) * Math.min(1, (camZ - z) / Math.max(1e-3, camZ - z0));
       // Screen-space clearance (owner bug): sample the silhouette over the visible height and keep

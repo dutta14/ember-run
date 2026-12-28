@@ -1,10 +1,10 @@
 import type { Graphics } from 'pixi.js';
 import { OWLET } from '../../../config/rules/animals';
 import type { Rabbit } from '../../../sim/followers';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import { parentOwl, SPECIES_PAINTERS, type DrawPose } from '../speciesDraw';
 import type { ViewFlags } from '../terrainView';
+import { PALETTE } from '../../../config/look/palette';
 
 /** Pre-call lean before the beak opens (s), as the 3D owlet's CALL_OPEN_S. */
 const CALL_OPEN_S = 0.15;
@@ -34,7 +34,7 @@ export function callArcs(g: Graphics, cam: Camera, x: number, y: number, simTime
   const cx = cam.sx(x);
   const cy = cam.sy(y);
   if (flags.reducedMotion) {
-    g.arc(cx, cy, 0.5 * cam.ppm, Math.PI * 1.15, Math.PI * 1.85).stroke({ width: 2, color: FIXED.sweep, alpha: 0.55 });
+    g.arc(cx, cy, 0.5 * cam.ppm, Math.PI * 1.15, Math.PI * 1.85).stroke({ width: 2, color: PALETTE.FIXED.sweep, alpha: 0.55 });
     return 0;
   }
   const age = (simTime + CALL_OPEN_S) % 1.2;
@@ -43,7 +43,7 @@ export function callArcs(g: Graphics, cam: Camera, x: number, y: number, simTime
     if (k < 0 || k >= 1) continue;
     const e = 1 - (1 - k) * (1 - k) * (1 - k);
     const r = (0.25 + 0.85 * e) * cam.ppm;
-    g.arc(cx, cy, r, Math.PI * 1.15, Math.PI * 1.85).stroke({ width: 2, color: FIXED.sweep, alpha: 0.7 * (1 - k) });
+    g.arc(cx, cy, r, Math.PI * 1.15, Math.PI * 1.85).stroke({ width: 2, color: PALETTE.FIXED.sweep, alpha: 0.7 * (1 - k) });
   }
   const o = (age - CALL_OPEN_S) / 0.3;
   return o > 0 && o < 1 ? Math.sin(o * Math.PI) : 0;

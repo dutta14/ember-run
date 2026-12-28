@@ -45,11 +45,6 @@ export function flameRamp(kind: FlameKind, T: number): RampSample {
   return { r: p.rgb[0] + (q.rgb[0] - p.rgb[0]) * k, g: p.rgb[1] + (q.rgb[1] - p.rgb[1]) * k, b: p.rgb[2] + (q.rgb[2] - p.rgb[2]) * k, a: p.a + (q.a - p.a) * k };
 }
 
-/** Card gain for backburns: keeps the peak (T = 1, HDR 1.25) under the 0.82 bloom threshold. */
-export const BACK_GAIN = 0.8;
-/** Post bloom luminance threshold the ramps are tuned against (§D.1). */
-export const BLOOM_THRESHOLD = 0.95;
-
 /** HDR multiplier at T: wildfire cores bloom (1 + 1.8T²), backburns never do (1 + 0.25T). */
 export function flameHdr(kind: FlameKind, T: number): number {
   return kind === 'wild' ? 1 + 0.6 * T * T : 1 + 0.2 * T;

@@ -1,8 +1,8 @@
 import { Color, OctahedronGeometry, type BufferGeometry } from 'three';
-import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, eye, ico, lin, loft, part, shape, smooth, type LoftPainter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
+import { PALETTE } from '../../../config/look/palette';
 
 /**
  * M4.5 A7: the cottontail (actor-fidelity-spec §5.2), rabbit-local units (feet y 0, facing +x).
@@ -13,7 +13,7 @@ const C = {
   back: lin(0x8a725a),
   // Art review A7: flank L −10% so it separates from the cream halo/backdrop in fire.
   flank: lin(0xa08a70),
-  belly: lin(FIXED.rabbitBelly),
+  belly: lin(PALETTE.FIXED.rabbitBelly),
   cream: lin(0xefe6d8),
   rim: lin(0x3a2e24),
   earIn: lin(0xe7b7a8),

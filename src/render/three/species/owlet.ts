@@ -1,9 +1,10 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, OctahedronGeometry, SphereGeometry, type BufferGeometry } from 'three';
 import { ACTOR_ART } from '../../../config/look/actors/shared';
-import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
+import { OWLET_3D } from '../../../config/look/actors/owlet';
+import { PALETTE } from '../../../config/look/palette';
 
 /**
  * Actor fidelity spec §5.4 (O1–O6): a downy owl chick, fox-local units, feet at the origin, facing +x.
@@ -27,7 +28,7 @@ const C = {
   beak: lin(0x4a423c),
   beakLo: lin(0x5c544c),
   feet: lin(0x7a7068),
-  back: lin(FIXED.owlBack),
+  back: lin(PALETTE.FIXED.owlBack),
   backBar: lin(0x4a3a2c),
   under: lin(0xd8ccb8),
   tuft: lin(OL.tuftCol),
@@ -95,13 +96,6 @@ function owletBody(): Shape {
   return shape(parts);
 }
 
-/** Head pivot on the chick's body. */
-export const NECK = [0.006, 0.165, 0] as const;
-/** O1: the chick is top-heavy, its head as wide as its body, so the face reads at gameplay zoom. */
-export const HEAD_S = 1.3;
-/** Lower beak hinge in head-local space. */
-export const BEAK_HINGE = [0.08, 0.03, 0] as const;
-
 const headLimb = (s: number, salt: number, neck: readonly [number, number, number]): Limb => {
   const h = head(s, salt);
   const lo = lowerBeak(s);
@@ -113,13 +107,13 @@ const headLimb = (s: number, salt: number, neck: readonly [number, number, numbe
     lower: {
       geo: lo,
       hull: null,
-      anchors: [[BEAK_HINGE[0] * s, BEAK_HINGE[1] * s, 0]],
+      anchors: [[OWLET_3D.BEAK_HINGE[0] * s, OWLET_3D.BEAK_HINGE[1] * s, 0]],
       pose: (_i, _j, p, out) => out.set(0, 0, -25 * DEG * p.call),
     },
   };
 };
 
-export const owlet: FollowerParts = { body: owletBody, limbs: () => [headLimb(HEAD_S, 11, NECK)] };
+export const owlet: FollowerParts = { body: owletBody, limbs: () => [headLimb(OWLET_3D.HEAD_S, 11, OWLET_3D.NECK)] };
 
 // ───────────────────────────── parent owl (P1–P3) ─────────────────────────────
 
@@ -132,14 +126,12 @@ const barred =
     return (k ? bar : base).clone().multiplyScalar(0.94 + 0.12 * hash3(x, y, z, 9));
   };
 
-/** Wing: arm card from the shoulder (along +z), the hand segment carries 5 separate primaries. */
-export const ARM = 0.17;
 /** M96-10: the dark leading edge card (0.014 thick, 0.02 deep) along the front of the arm / hand. */
 const leadingEdge = (x: number, z: number, len: number): BufferGeometry => part(new BoxGeometry(1, 1, 1), 0.02, 0.014, len, x, 0, z, C.edge);
 /** M96-10: dark primaries with paler tips (the outer end, local +z). */
 const primaryPaint: Painter = (_x, _y, z) => (z > 0.5 ? C.tip : C.primary);
 function wingArm(): Shape {
-  return shape([part(fluff(ico(1), 0.05, 0, 21), 0.075, 0.014, ARM / 2 + 0.01, -0.02, 0, ARM / 2, barred(C.back, C.backBar, 'z', 0.04)), leadingEdge(0.05, ARM / 2, ARM)]);
+  return shape([part(fluff(ico(1), 0.05, 0, 21), 0.075, 0.014, OWLET_3D.ARM / 2 + 0.01, -0.02, 0, OWLET_3D.ARM / 2, barred(C.back, C.backBar, 'z', 0.04)), leadingEdge(0.05, OWLET_3D.ARM / 2, OWLET_3D.ARM)]);
 }
 function wingHand(): Shape {
   const parts = [part(ico(0), 0.07, 0.012, 0.07, -0.03, 0, 0.06, barred(C.back, C.backBar, 'z', 0.04)), leadingEdge(0.035, 0.05, 0.11)];
@@ -183,7 +175,7 @@ const wings = (): Limb => {
     lower: {
       geo: hand.geo,
       hull: null,
-      anchors: [[0, 0, ARM]],
+      anchors: [[0, 0, OWLET_3D.ARM]],
       // The hand lags the arm, so the wing curves through each stroke.
       pose: (i, _j, p, out) => out.set((side(i) > 0 ? -1 : 1) * 0.55 * p.flap, 0, 0),
     },

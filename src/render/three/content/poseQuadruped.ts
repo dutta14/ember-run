@@ -3,6 +3,7 @@ import { airKey } from '../species/gait';
 import type { FollowerMotionSpec } from '../species/motion';
 import type { LimbPose } from '../species/types';
 import type { ContentInstance } from './types';
+import { POSE_QUADRUPED_3D } from '../../../config/look/actors/rig';
 
 /** The bones a follower's pose drives; the body's lean and fold ride on the instance transform, the tail rests. */
 const LEGS = ['fore_upper_r', 'fore_upper_l', 'hind_upper_r', 'hind_upper_l'] as const;
@@ -13,11 +14,6 @@ type PosedBone = (typeof POSED)[number];
 /** Leg phase offsets (rad, LEGS order): a walker trots on diagonal pairs, a hopper bounds with each pair together. */
 const TROT = [0, Math.PI, Math.PI, 0] as const;
 const BOUND = [0, 0, Math.PI, Math.PI] as const;
-/** Peak hip swing (rad) at stride 1; a hopper's reach and tuck in the air where its spec has no leg keys. */
-export const SWING = 0.42;
-export const REACH = { fore: -0.6, hind: 0.6 } as const;
-/** Lying down: forearms fold back under the chest, thighs swing forward under the belly; the lower legs fold flat. */
-export const FOLD = { fore: -0.25, hind: 1.25, foreLo: -2.5, hindLo: 2.5 } as const;
 
 interface Joint {
   readonly bone: Bone;
@@ -67,14 +63,14 @@ export function poseQuadruped(p: LimbPose, spec: FollowerMotionSpec, joints: Qua
     if (!leg || !shin) continue;
     const fore = i < 2;
     const ph = p.phase + (phases[i] ?? 0);
-    const gait = Math.sin(ph) * SWING * p.stride;
-    const airUp = keys ? airKey(fore ? keys.foreUp : keys.hindUp, p.jump) : fore ? REACH.fore : REACH.hind;
+    const gait = Math.sin(ph) * POSE_QUADRUPED_3D.SWING * p.stride;
+    const airUp = keys ? airKey(fore ? keys.foreUp : keys.hindUp, p.jump) : fore ? POSE_QUADRUPED_3D.REACH.fore : POSE_QUADRUPED_3D.REACH.hind;
     const up = gait + (airUp - gait) * p.air;
     const lift = Math.max(0, Math.cos(ph)) * Math.min(1, p.stride);
     const step = fore ? -1.1 * lift : 0.8 * lift;
     const lo = step + ((keys ? airKey(fore ? keys.foreLo : keys.hindLo, p.jump) : 0) - step) * p.air;
-    set(joints[leg], up * (1 - p.fold) + (fore ? FOLD.fore : FOLD.hind) * p.fold);
-    set(joints[shin], lo * (1 - p.fold) + (fore ? FOLD.foreLo : FOLD.hindLo) * p.fold);
+    set(joints[leg], up * (1 - p.fold) + (fore ? POSE_QUADRUPED_3D.FOLD.fore : POSE_QUADRUPED_3D.FOLD.hind) * p.fold);
+    set(joints[shin], lo * (1 - p.fold) + (fore ? POSE_QUADRUPED_3D.FOLD.foreLo : POSE_QUADRUPED_3D.FOLD.hindLo) * p.fold);
   }
   set(joints.head, p.headPitch, p.headYaw);
   set(joints.ear_r, p.ear);

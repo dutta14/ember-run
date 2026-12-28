@@ -15,7 +15,8 @@ import { CELL_BURNING, CELL_BURNT } from '../../../sim/fire';
 import { type HandleOf, kitGeometry } from '../content/kit';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, lambert, type FogUniforms } from '../materials';
-import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_FLAT, TRAMPLE_TILT, TRAMPLE_TINT, trampleK } from './shared';
+import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_TILT, trampleK } from './shared';
+import { TERRAIN_SHARED_3D } from '../../../config/look/three/terrain';
 
 /** The understorey's content: the `shrub` and `tuft` scenery kits. */
 export interface UnderstoreyKits {
@@ -104,8 +105,8 @@ export class Understorey {
         col.copy(f.colors.shrub);
         col.offsetHSL(0, 0, (hs - 0.5) * 0.04);
         if (fire?.isTrampled(c)) {
-          ky = TRAMPLE_FLAT;
-          col.lerp(C_TRAMPLE, TRAMPLE_TINT);
+          ky = TERRAIN_SHARED_3D.TRAMPLE_FLAT;
+          col.lerp(C_TRAMPLE, TERRAIN_SHARED_3D.TRAMPLE_TINT);
         }
       }
       this.v.set(x, t.heightAt(x) - 0.05, z);
@@ -164,7 +165,7 @@ export class Understorey {
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (burnt ? GROUND_ART.ASH.stubbleH[0] + GROUND_ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
+        this.s.set(sc, sc * (burnt ? GROUND_ART.ASH.stubbleH[0] + GROUND_ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TERRAIN_SHARED_3D.TRAMPLE_FLAT) * flat), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
         if (burnt) col.copy(C_STUBBLE).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
@@ -178,7 +179,7 @@ export class Understorey {
           const dk = h01(c, 700 + r + j);
           if (dk > 0.7) col.lerp(C_MEADOW, (dk - 0.7) * 2.2 * (1 - f.n));
           else if (dk < 0.18) col.lerp(C_PATCH, 0.5 * (1 - f.n));
-          if (flat > 0) col.lerp(C_TRAMPLE, TRAMPLE_TINT * flat);
+          if (flat > 0) col.lerp(C_TRAMPLE, TERRAIN_SHARED_3D.TRAMPLE_TINT * flat);
         }
         this.tufts.setColorAt(n, col);
         n++;

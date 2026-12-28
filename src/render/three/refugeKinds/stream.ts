@@ -1,9 +1,9 @@
 import { Color } from 'three';
 import { h01 } from '../frame';
 import type { RefugeView } from './types';
+import { STREAM_3D } from '../../../config/look/three/refuges';
 
-export const C_SPARK = new Color(0xdff6f8);
-export const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
+export const C_SPARK = new Color(STREAM_3D.C_SPARK);
 
 /** Stream: water sparkles while it's live, and the water bloom when it banks. */
 export const streamView: RefugeView<'stream'> = {
@@ -12,7 +12,7 @@ export const streamView: RefugeView<'stream'> = {
   perch(d, k, total, size) {
     const groups = Math.ceil(total / 4);
     const x = (d.x0 + d.x1) / 2 + ((k >> 2) - (groups - 1) / 2) * 0.62 * size * 0.6 + ((k & 3) - 1.5) * 0.12;
-    return { x, y: d.waterY - 0.4 * 0.22 * size, z: HUDDLE_Z[k & 3] ?? 0, wet: true };
+    return { x, y: d.waterY - 0.4 * 0.22 * size, z: STREAM_3D.HUDDLE_Z[k & 3] ?? 0, wet: true };
   },
   draw(fx, r, d, ages) {
     const id = d.id;

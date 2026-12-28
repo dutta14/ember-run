@@ -11,8 +11,9 @@ import type { LimbPose } from '../species/types';
 import { floorY } from '../terrain';
 import type { FollowerDraw } from './followerDraw';
 import { FollowerStates } from './followerStates';
-import { ACTOR_C, FOX_Z, type ActorParts, type FollowerMem, type Placement, type StateCtx } from './parts';
+import { ACTOR_C, type ActorParts, type FollowerMem, type Placement, type StateCtx } from './parts';
 import type { Riders } from './riders';
+import { PARTS_3D } from '../../../config/look/actors/stage';
 
 /**
  * Every follower's frame (architecture §3.5): its state's placement (`FollowerStates`), riders and swoops (`Riders`),
@@ -91,7 +92,7 @@ export class FollowerMotion {
         this.riders.drawRider(f, r, rider++);
         m.lastX = x;
         m.lastY = y;
-        m.lastZ = FOX_Z;
+        m.lastZ = PARTS_3D.FOX_Z;
         continue;
       }
       if (st === 'fetched') {

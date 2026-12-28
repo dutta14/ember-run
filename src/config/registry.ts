@@ -2,8 +2,20 @@
  * M9.97 (architecture §4, decision 7): every tunable, built at load from the config modules and their `.meta.ts`
  * declarations. Only tests and, from S1, `src/studio-api/` import this file; game code never does (layering guard).
  */
+import * as lookActorsDeer from './look/actors/deer';
+import * as lookActorsDeerMeta from './look/actors/deer.meta';
+import * as lookActorsFox from './look/actors/fox';
+import * as lookActorsFoxMeta from './look/actors/fox.meta';
+import * as lookActorsKit from './look/actors/kit';
+import * as lookActorsKitMeta from './look/actors/kit.meta';
+import * as lookActorsOwlet from './look/actors/owlet';
+import * as lookActorsOwletMeta from './look/actors/owlet.meta';
+import * as lookActorsRig from './look/actors/rig';
+import * as lookActorsRigMeta from './look/actors/rig.meta';
 import * as lookActorsShared from './look/actors/shared';
 import * as lookActorsSharedMeta from './look/actors/shared.meta';
+import * as lookActorsStage from './look/actors/stage';
+import * as lookActorsStageMeta from './look/actors/stage.meta';
 import * as lookCamera from './look/camera';
 import * as lookCameraMeta from './look/camera.meta';
 import * as lookFire from './look/fire';
@@ -12,10 +24,24 @@ import * as lookFraming from './look/framing';
 import * as lookFramingMeta from './look/framing.meta';
 import * as lookGround from './look/ground';
 import * as lookGroundMeta from './look/ground.meta';
+import * as lookMotion from './look/motion';
+import * as lookMotionMeta from './look/motion.meta';
+import * as lookPalette from './look/palette';
+import * as lookPaletteMeta from './look/palette.meta';
 import * as lookQuality from './look/quality';
 import * as lookQualityMeta from './look/quality.meta';
 import * as lookSky from './look/sky';
 import * as lookSkyMeta from './look/sky.meta';
+import * as lookThreeFire from './look/three/fire';
+import * as lookThreeFireMeta from './look/three/fire.meta';
+import * as lookThreeRefuges from './look/three/refuges';
+import * as lookThreeRefugesMeta from './look/three/refuges.meta';
+import * as lookThreeScene from './look/three/scene';
+import * as lookThreeSceneMeta from './look/three/scene.meta';
+import * as lookThreeTerrain from './look/three/terrain';
+import * as lookThreeTerrainMeta from './look/three/terrain.meta';
+import * as lookThreeTrees from './look/three/trees';
+import * as lookThreeTreesMeta from './look/three/trees.meta';
 import * as lookTrees from './look/trees';
 import * as lookTreesMeta from './look/trees.meta';
 import type { Meta, TableMeta } from './meta';
@@ -72,13 +98,26 @@ export const CONFIG_MODULES: readonly ConfigModule[] = [
   { module: 'rules/fire', group: 'rules', tables: rulesFire, meta: rulesFireMeta },
   { module: 'rules/fox', group: 'rules', tables: rulesFox, meta: rulesFoxMeta },
   { module: 'rules/world', group: 'rules', tables: rulesWorld, meta: rulesWorldMeta },
+  { module: 'look/actors/deer', group: 'look', tables: lookActorsDeer, meta: lookActorsDeerMeta },
+  { module: 'look/actors/fox', group: 'look', tables: lookActorsFox, meta: lookActorsFoxMeta },
+  { module: 'look/actors/kit', group: 'look', tables: lookActorsKit, meta: lookActorsKitMeta },
+  { module: 'look/actors/owlet', group: 'look', tables: lookActorsOwlet, meta: lookActorsOwletMeta },
+  { module: 'look/actors/rig', group: 'look', tables: lookActorsRig, meta: lookActorsRigMeta },
   { module: 'look/actors/shared', group: 'look', tables: lookActorsShared, meta: lookActorsSharedMeta },
+  { module: 'look/actors/stage', group: 'look', tables: lookActorsStage, meta: lookActorsStageMeta },
   { module: 'look/camera', group: 'look', tables: lookCamera, meta: lookCameraMeta },
   { module: 'look/fire', group: 'look', tables: lookFire, meta: lookFireMeta },
   { module: 'look/framing', group: 'look', tables: lookFraming, meta: lookFramingMeta },
   { module: 'look/ground', group: 'look', tables: lookGround, meta: lookGroundMeta },
+  { module: 'look/motion', group: 'look', tables: lookMotion, meta: lookMotionMeta },
+  { module: 'look/palette', group: 'look', tables: lookPalette, meta: lookPaletteMeta },
   { module: 'look/quality', group: 'look', tables: lookQuality, meta: lookQualityMeta },
   { module: 'look/sky', group: 'look', tables: lookSky, meta: lookSkyMeta },
+  { module: 'look/three/fire', group: 'look', tables: lookThreeFire, meta: lookThreeFireMeta },
+  { module: 'look/three/refuges', group: 'look', tables: lookThreeRefuges, meta: lookThreeRefugesMeta },
+  { module: 'look/three/scene', group: 'look', tables: lookThreeScene, meta: lookThreeSceneMeta },
+  { module: 'look/three/terrain', group: 'look', tables: lookThreeTerrain, meta: lookThreeTerrainMeta },
+  { module: 'look/three/trees', group: 'look', tables: lookThreeTrees, meta: lookThreeTreesMeta },
   { module: 'look/trees', group: 'look', tables: lookTrees, meta: lookTreesMeta },
   { module: 'sound/mix', group: 'sound', tables: soundMix, meta: soundMixMeta },
   { module: 'sound/music', group: 'sound', tables: soundMusic, meta: soundMusicMeta },

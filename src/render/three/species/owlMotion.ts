@@ -1,5 +1,6 @@
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { DEG, hash3 } from './kit';
+import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
 
 /** Owl motion (no geometry): carried-owlet seats, look-arounds, the calling idle and the parent's swoop. */
 const OL = ACTOR_ART.OWLET_LOOK;
@@ -40,13 +41,12 @@ export interface CallPose {
   /** Beak 0..1. */
   call: number;
 }
-export const CALL_OPEN_S = 0.15;
 
 const easeOutCubic = (k: number): number => 1 - (1 - k) ** 3;
 const easeInOutSine = (k: number): number => 0.5 - 0.5 * Math.cos(Math.PI * k);
 
 export function callPose(age: number, out: CallPose): CallPose {
-  const pre = CALL_OPEN_S;
+  const pre = OWL_MOTION_3D.CALL_OPEN_S;
   const call = 0.22;
   const settle = 0.4;
   if (age < pre) {
@@ -90,34 +90,23 @@ interface SwoopPose {
   owlet: number;
 }
 
-export const P = [
-  [-3, 7, -6],
-  [-1, 1.2, -2],
-  [1.5, 0.6, -1],
-  [5, 8, -9],
-] as const;
-export const PICK_S = 0.5;
-/** P3: two 0.28 s wingbeats, after the M96-10 spread-wing hold at the pickup (± OWL_WING.holdS). */
-export const BEAT_S = 0.28;
 const HOLD_S = ACTOR_ART.OWL_WING.holdS;
-const BEATS_AT = PICK_S + HOLD_S;
-/** Glide dihedral eases to flat over this long either side of the hold (no snap). */
-export const HOLD_EASE_S = 0.1;
+const BEATS_AT = OWL_MOTION_3D.PICK_S + HOLD_S;
 
 const bez = (u: number, i: 0 | 1 | 2): number => {
   const v = 1 - u;
-  return v * v * v * P[0][i] + 3 * v * v * u * P[1][i] + 3 * v * u * u * P[2][i] + u * u * u * P[3][i];
+  return v * v * v * OWL_MOTION_3D.P[0][i] + 3 * v * v * u * OWL_MOTION_3D.P[1][i] + 3 * v * u * u * OWL_MOTION_3D.P[2][i] + u * u * u * OWL_MOTION_3D.P[3][i];
 };
 
 /** Wing stroke at swoop time `t`: glide at a 5° dihedral, two full beats, then a shallow climb-out beat. */
 function swoopFlap(t: number): number {
   const b = t - BEATS_AT;
   // M96-10: wings fully spread (flap 0) through the pickup, so the dark leading edge and the fingers read.
-  const hold = Math.abs(t - PICK_S);
+  const hold = Math.abs(t - OWL_MOTION_3D.PICK_S);
   if (hold <= HOLD_S) return 0;
-  if (b < 0) return 5 * DEG * Math.min(1, (hold - HOLD_S) / HOLD_EASE_S);
-  if (b < 2 * BEAT_S) return 5 * DEG * Math.min(1, b / HOLD_EASE_S) + 50 * DEG * Math.cos((b / BEAT_S) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * BEAT_S))) ** 0.3;
-  if (b >= 2 * BEAT_S) return 8 * DEG + 22 * DEG * Math.cos(((b - 2 * BEAT_S) / 0.36) * Math.PI * 2);
+  if (b < 0) return 5 * DEG * Math.min(1, (hold - HOLD_S) / OWL_MOTION_3D.HOLD_EASE_S);
+  if (b < 2 * OWL_MOTION_3D.BEAT_S) return 5 * DEG * Math.min(1, b / OWL_MOTION_3D.HOLD_EASE_S) + 50 * DEG * Math.cos((b / OWL_MOTION_3D.BEAT_S) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * OWL_MOTION_3D.BEAT_S))) ** 0.3;
+  if (b >= 2 * OWL_MOTION_3D.BEAT_S) return 8 * DEG + 22 * DEG * Math.cos(((b - 2 * OWL_MOTION_3D.BEAT_S) / 0.36) * Math.PI * 2);
   return 5 * DEG;
 }
 
@@ -135,5 +124,5 @@ export function swoopPose(t: number, total: number, reducedMotion: boolean): Swo
   const u = Math.min(1, Math.max(0, t / total));
   const e = 0.5 - 0.5 * Math.cos(Math.PI * u);
   const tail = Math.min(1, Math.max(0, (total - t) / 0.25));
-  return { px: bez(e, 0), py: bez(e, 1), pz: bez(e, 2), parent: tail, flap: swoopFlap(t), pick: Math.min(1, Math.max(0, (t - PICK_S) / 0.1)), owlet: tail };
+  return { px: bez(e, 0), py: bez(e, 1), pz: bez(e, 2), parent: tail, flap: swoopFlap(t), pick: Math.min(1, Math.max(0, (t - OWL_MOTION_3D.PICK_S) / 0.1)), owlet: tail };
 }

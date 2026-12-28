@@ -1,11 +1,6 @@
 import { boulderAt } from '../../sim/refugeTerrain';
 import type { RefugeDefOf } from '../../sim/terrain';
-
-/** Rows behind the fox's lane (z 0.15), so a sheltered animal never overlaps the fox. */
-export const BACK_ROWS = [-0.95, -1.65] as const;
-
-/** Half-width kept clear around the fox: its body (~1.4 m) plus the parallax of the back rows. */
-export const FOX_CLEAR = 1.25;
+import { PERCH } from '../../config/look/motion';
 
 /**
  * Spread `total` perches evenly over [x0, x1] at distinct x, alternating two rows behind the fox.
@@ -15,9 +10,9 @@ export const FOX_CLEAR = 1.25;
 export function spreadPerch(x0: number, x1: number, k: number, total: number, foxX: number | null): { x: number; z: number } {
   const t = Math.max(1, total);
   const slot = k % t;
-  const z = BACK_ROWS[k & 1] ?? BACK_ROWS[0];
-  const g0 = foxX === null ? x1 : Math.max(x0, Math.min(x1, foxX - FOX_CLEAR));
-  const g1 = foxX === null ? x1 : Math.max(x0, Math.min(x1, foxX + FOX_CLEAR));
+  const z = PERCH.BACK_ROWS[k & 1] ?? PERCH.BACK_ROWS[0];
+  const g0 = foxX === null ? x1 : Math.max(x0, Math.min(x1, foxX - PERCH.FOX_CLEAR));
+  const g1 = foxX === null ? x1 : Math.max(x0, Math.min(x1, foxX + PERCH.FOX_CLEAR));
   const free = x1 - x0 - (g1 - g0);
   if (free < 0.5) return { x: x0 + ((slot + 0.5) / t) * (x1 - x0), z };
   const u = x0 + ((slot + 0.5) / t) * free;

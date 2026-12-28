@@ -13,13 +13,11 @@ import { lookYaw } from '../species/owlMotion';
 import { floorOffset, floorY, meander } from '../terrain';
 import type { ActorParts, Placement, StateCtx } from './parts';
 import type { Riders } from './riders';
+import { FOLLOWER_STATES_3D } from '../../../config/look/actors/stage';
 
 /** M4.9 airborne pose tuning, and the hardest landing's squash (normalises the follower touchdown dip). */
 const AIR = ACTOR_ART.MOTION.air;
 const LAND_MAX = ACTOR_ART.MOTION.land.base + ACTOR_ART.MOTION.land.perImpact;
-export const HOP_IN_S = 0.45;
-export const CHEER_S = 2.4;
-export const SCATTER_S = 1.1;
 
 /**
  * The follower states (architecture §3.5, `FollowerMotion`): each writes a `Placement` from the sim state and the
@@ -44,7 +42,7 @@ export class FollowerStates {
   scatter(c: StateCtx, o: Placement): boolean {
     const { f, r, m, b, Sa, calm } = c;
     const tt = f.world.time - r.stateT;
-    if (tt > SCATTER_S + 0.5) return false;
+    if (tt > FOLLOWER_STATES_3D.SCATTER_S + 0.5) return false;
     o.x = m.lastX + 5.4 * tt;
     o.z = m.lastZ - 7.2 * tt;
     const ground = floorY(f.world.terrain, o.x, o.z);
@@ -83,7 +81,7 @@ export class FollowerStates {
       m.fromY = m.lastY;
       m.fromZ = m.lastZ;
     }
-    const ht = (simTime - r.stateT - (k % 6) * 0.12) / HOP_IN_S;
+    const ht = (simTime - r.stateT - (k % 6) * 0.12) / FOLLOWER_STATES_3D.HOP_IN_S;
     if (st === 'sheltered' && ht < 1) {
       const e = Math.max(0, ht);
       o.x = m.fromX + (sx - m.fromX) * e;
@@ -131,7 +129,7 @@ export class FollowerStates {
         o.ear = -10 * DEG;
         o.sink = cc > 0.3 ? 0 : 1;
         o.yaw = -1.22;
-      } else if (age >= 0.64 && age < CHEER_S) o.yaw = -1.22;
+      } else if (age >= 0.64 && age < FOLLOWER_STATES_3D.CHEER_S) o.yaw = -1.22;
     }
     if (st === 'escaping') {
       // D6: swim off down the stream channel toward the camera (+z), following its meander, then fade out downstream.

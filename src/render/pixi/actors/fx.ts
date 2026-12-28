@@ -1,9 +1,9 @@
 import { Graphics } from 'pixi.js';
 import { hash01 } from '../../../kernel/rng';
 import type { Refuge } from '../../../sim/refuges';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
+import { PALETTE } from '../../../config/look/palette';
 
 const MAX_FX = 32;
 
@@ -81,30 +81,30 @@ export class ActorFx {
       }
       if (f.kind === 'ring') {
         const r = (0.2 + 0.4 * t) * cam.ppm * cam.actorScale;
-        g.circle(cam.sx(f.x), cam.sy(f.y), r).stroke({ width: 2, color: FIXED.rabbitTail, alpha: 0.6 * (1 - t) });
+        g.circle(cam.sx(f.x), cam.sy(f.y), r).stroke({ width: 2, color: PALETTE.FIXED.rabbitTail, alpha: 0.6 * (1 - t) });
       } else if (f.kind === 'drop') {
         const e = 1 - Math.pow(1 - t, 3);
         const r = (0.1 + 1.1 * e) * cam.ppm;
-        g.circle(cam.sx(f.x), cam.sy(f.y), r).stroke({ width: 2.5, color: FIXED.sweep, alpha: (flags.reducedFlash ? 0.5 : 0.9) * (1 - t) });
+        g.circle(cam.sx(f.x), cam.sy(f.y), r).stroke({ width: 2.5, color: PALETTE.FIXED.sweep, alpha: (flags.reducedFlash ? 0.5 : 0.9) * (1 - t) });
       } else if (f.kind === 'splash') {
         const e = 1 - Math.pow(1 - t, 2);
         const rx = (0.15 + 0.7 * e) * cam.ppm * cam.actorScale;
-        g.ellipse(cam.sx(f.x), cam.sy(f.y), rx, rx * 0.3).stroke({ width: 2, color: FIXED.waterSparkle, alpha: 0.9 * (1 - t) });
+        g.ellipse(cam.sx(f.x), cam.sy(f.y), rx, rx * 0.3).stroke({ width: 2, color: PALETTE.FIXED.waterSparkle, alpha: 0.9 * (1 - t) });
         if (!flags.reducedMotion) {
           for (let k = -1; k <= 1; k += 2) {
             const dx = k * (0.15 + 0.35 * t) * cam.actorScale;
             const dy = 0.6 * t * (1 - t) * 4 * 0.3 * cam.actorScale;
-            g.circle(cam.sx(f.x + dx), cam.sy(f.y + dy), Math.max(1.5, 0.05 * cam.ppm)).fill({ color: FIXED.droplet, alpha: 1 - t });
+            g.circle(cam.sx(f.x + dx), cam.sy(f.y + dy), Math.max(1.5, 0.05 * cam.ppm)).fill({ color: PALETTE.FIXED.droplet, alpha: 1 - t });
           }
         }
       } else if (f.kind === 'sparkle') {
         const s2 = Math.max(2, 0.08 * cam.ppm) * (1 - t);
         const x = cam.sx(f.x);
         const y = cam.sy(f.y + 0.8 * t);
-        g.moveTo(x - s2 * 2, y).lineTo(x + s2 * 2, y).moveTo(x, y - s2 * 2).lineTo(x, y + s2 * 2).stroke({ width: 1.5, color: FIXED.sweep, alpha: 1 - t });
+        g.moveTo(x - s2 * 2, y).lineTo(x + s2 * 2, y).moveTo(x, y - s2 * 2).lineTo(x, y + s2 * 2).stroke({ width: 1.5, color: PALETTE.FIXED.sweep, alpha: 1 - t });
       } else if (f.kind === 'dust' || f.kind === 'ashDust') {
         const e = 1 - Math.pow(1 - t, 2);
-        const color = f.kind === 'ashDust' ? FIXED.ashTop : 0x9c9374;
+        const color = f.kind === 'ashDust' ? PALETTE.FIXED.ashTop : 0x9c9374;
         const a = (f.kind === 'ashDust' ? 0.7 : 0.5) * (1 - t);
         for (let k = -1; k <= 1; k += 2) {
           const dx = k * (0.2 + 0.7 * e) * cam.actorScale;
@@ -112,10 +112,10 @@ export class ActorFx {
         }
       } else if (f.kind === 'flash') {
         const r = (0.3 + 0.6 * t) * cam.ppm * cam.actorScale;
-        g.circle(cam.sx(f.x), cam.sy(f.y), r).fill({ color: FIXED.emberGlow, alpha: (flags.reducedFlash ? 0.2 : 0.4) * (1 - t) });
+        g.circle(cam.sx(f.x), cam.sy(f.y), r).fill({ color: PALETTE.FIXED.emberGlow, alpha: (flags.reducedFlash ? 0.2 : 0.4) * (1 - t) });
       } else if (f.kind === 'droplet') {
         f.y -= 2 * dt;
-        g.circle(cam.sx(f.x), cam.sy(f.y), Math.max(1.2, 0.04 * cam.ppm)).fill({ color: FIXED.droplet, alpha: 1 - t });
+        g.circle(cam.sx(f.x), cam.sy(f.y), Math.max(1.2, 0.04 * cam.ppm)).fill({ color: PALETTE.FIXED.droplet, alpha: 1 - t });
       }
     }
   }

@@ -1,5 +1,4 @@
 import { ACTOR_ART } from '../../../config/look/actors/shared';
-import { FIXED } from '../../shared/palette';
 import type { Rabbit } from '../../../sim/followers';
 import type { FoxPose } from '../../shared/view3d';
 import type { ActorFx } from '../actorsFx';
@@ -11,14 +10,10 @@ import type { ActorUniforms } from '../materials';
 import type { AirState } from '../species/gait';
 import { lin } from '../species/kit';
 import type { FollowerMotionSpec } from '../species/motion';
+import { PALETTE } from '../../../config/look/palette';
 
-/** The fox's lane depth (its z in the world). */
-export const FOX_Z = 0.15;
 /** Most followers drawn at once (instanced caps, shadow and backdrop budgets). */
 export const MAX_RABBITS = 48;
-
-/** Smoothing of the followers' fire nearness (s). */
-export const RABBIT_NEAR_TAU = 0.5;
 
 export const uniformsOf = (ember: Ember): ActorUniforms => ({ uRim: { value: 0 }, uLift: { value: 0 }, uSoak: { value: 0 }, uEmber: ember.uEmber, uEmberCol: ember.uEmberCol });
 
@@ -27,7 +22,7 @@ export const ACTOR_C = {
   streak: lin(0xfff3d6),
   shadow: lin(ACTOR_ART.LOOK.shadow.col),
   backdrop: lin(ACTOR_ART.LOOK.backdrop.col),
-  sweep: lin(FIXED.sweep),
+  sweep: lin(PALETTE.FIXED.sweep),
 };
 
 /** The shared per-frame batches and effects every actor module pushes into (owned by `ActorsView`). */

@@ -1,6 +1,7 @@
 import { WEATHER } from '../../config/rules/fire';
 import { smoothstep } from './palette';
-import { effectiveWind, SHIFT_RULES, windTrend, type WeatherState, type WindShiftKind } from '../../sim/weather';
+import { effectiveWind, SHIFT_RULES, windTrend, type WeatherState } from '../../sim/weather';
+import { WEATHER_MOTION } from '../../config/look/motion';
 
 /**
  * M4 A10/A11 render-side weather (design spec §5, §6): uniform-only anticipation of a wind shift and the eased
@@ -15,15 +16,6 @@ interface Anticipation {
   leanWarn: number;
   leanActive: number;
 }
-
-export const ANTICIPATION = {
-  gust: { sway: 0.35, shear: 0.4, leanWarn: 0.21, leanActive: 0.31 },
-  lull: { sway: -0.5, shear: -0.8, leanWarn: 0, leanActive: 0 },
-} as const satisfies Record<WindShiftKind, Anticipation>;
-
-/** Renderer smoothing of the sim smoke (s) and its slew limit under reduced flash (/s), design spec §6/§H. */
-export const SMOKE_TAU = 0.6;
-export const SMOKE_SLEW_RF = 0.25;
 
 export interface WeatherVisual {
   /** Signed wind for sway (trees, grass, backdrop, clouds): the effective wind, led by the warning. */
@@ -57,7 +49,7 @@ function anticipationW(w: WeatherState): number {
 export function applyWeather(out: WeatherVisual, w: WeatherState, base: number, simSmoke: number, dt: number, reducedFlash: boolean): void {
   const ratio = effectiveWind(1, w);
   const tr = windTrend(w);
-  const a = tr ? ANTICIPATION[tr.kind] : null;
+  const a: Anticipation | null = tr ? WEATHER_MOTION.ANTICIPATION[tr.kind] : null;
   const k = anticipationW(w);
   if (a && tr) {
     const pick = a.sway >= 0 ? Math.max : Math.min;
@@ -72,8 +64,8 @@ export function applyWeather(out: WeatherVisual, w: WeatherState, base: number, 
     out.grassLean = 0;
   }
   const target = Math.min(1, Math.max(0, simSmoke));
-  let next = out.smoke + (target - out.smoke) * (1 - Math.exp(-dt / SMOKE_TAU));
-  if (reducedFlash) next = out.smoke + Math.max(-SMOKE_SLEW_RF * dt, Math.min(SMOKE_SLEW_RF * dt, next - out.smoke));
+  let next = out.smoke + (target - out.smoke) * (1 - Math.exp(-dt / WEATHER_MOTION.SMOKE_TAU));
+  if (reducedFlash) next = out.smoke + Math.max(-WEATHER_MOTION.SMOKE_SLEW_RF * dt, Math.min(WEATHER_MOTION.SMOKE_SLEW_RF * dt, next - out.smoke));
   out.smoke = next;
 }
 

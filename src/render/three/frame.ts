@@ -11,6 +11,7 @@ import { applyWeather, createWeatherVisual, type WeatherVisual } from '../shared
 import { nearness3d } from '../shared/view3d';
 import type { QualityTier, RenderFlags } from '../types';
 import type { CameraRig } from './rig';
+import { FRAME_3D } from '../../config/look/three/scene';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
 export type ArtTier = (typeof SKY_ART.TIER)['high' | 'medium' | 'low'];
@@ -82,14 +83,11 @@ export function stripX(f: Pick<Frame, 'camX' | 'camDist'>, x: number, z: number)
   return f.camX + ((x - f.camX) * f.camDist) / Math.max(1, f.camDist - z);
 }
 
-/** Foreground trunks never cover the fox: full width beyond CLEAR + RAMP (m on the strip), thinning to 0 inside CLEAR. */
-export const FG_FOX_CLEAR = 7;
-export const FG_FOX_RAMP = 6;
 export function fgTrunkScale(sx: number, foxX: number): number {
-  const d = Math.abs(sx - foxX) - FG_FOX_CLEAR;
+  const d = Math.abs(sx - foxX) - FRAME_3D.FG_FOX_CLEAR;
   if (d <= 0) return 0;
-  if (d >= FG_FOX_RAMP) return 1;
-  const k = d / FG_FOX_RAMP;
+  if (d >= FRAME_3D.FG_FOX_RAMP) return 1;
+  const k = d / FRAME_3D.FG_FOX_RAMP;
   return k * k * (3 - 2 * k);
 }
 

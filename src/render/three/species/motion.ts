@@ -1,9 +1,10 @@
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import type { Species } from '../../../sim/species';
-import { FIXED } from '../../shared/palette';
 import type { LookSpec } from '../look/types';
-import { DEER_STRIDE, HEAD, NECK_BASE } from './deerFrame';
+import { DEER_STRIDE, HEAD } from './deerFrame';
 import type { AirPose, Cadence } from './gait';
+import { PALETTE } from '../../../config/look/palette';
+import { DEER_FRAME_3D } from '../../../config/look/actors/deer';
 
 /** Content ids of the followers and the decorative parent owl (one manifest each, `batch` form when procedural). */
 export type FollowerId = Species | 'parent-owl';
@@ -61,7 +62,7 @@ export const FOLLOWER_MOTION: Readonly<Record<FollowerId, FollowerMotionSpec>> =
     lanes: [0.3, -0.3, 0.5, -0.1, 0.2, -0.4],
     top: 0.3,
     foldDrop: 0,
-    look: { contour: 'small', coat: FIXED.rabbit, length: 0.38, lift: ACTOR_ART.LOOK.liftBy.rabbit, senseW: 0.6 },
+    look: { contour: 'small', coat: PALETTE.FIXED.rabbit, length: 0.38, lift: ACTOR_ART.LOOK.liftBy.rabbit, senseW: 0.6 },
   },
   deer: {
     scale: 1 / 1.5,
@@ -71,7 +72,7 @@ export const FOLLOWER_MOTION: Readonly<Record<FollowerId, FollowerMotionSpec>> =
     hop: 0.025,
     squash: false,
     lanes: [-0.55, -0.75],
-    top: NECK_BASE[1] + HEAD[1] + 0.14,
+    top: DEER_FRAME_3D.NECK_BASE[1] + HEAD[1] + 0.14,
     foldDrop: 0.36,
     // M4.5 A2 fix: own look row (large contour, flank coat) instead of the default.
     look: { contour: 'large', coat: 0xc9a27a, length: 0.9, lift: ACTOR_ART.LOOK.liftBy.deer, senseW: 0.6 },
@@ -87,4 +88,4 @@ export const FOLLOWER_MOTION: Readonly<Record<FollowerId, FollowerMotionSpec>> =
 };
 
 /** M4.5 A1/A2: the fox's look row (contour class, mid-coat, length, rim lift, sensor box width). */
-export const FOX_LOOK: LookSpec = { contour: 'large', coat: FIXED.fox, length: 0.8, lift: ACTOR_ART.LOOK.liftBy.fox, senseW: 0.9 };
+export const FOX_LOOK: LookSpec = { contour: 'large', coat: PALETTE.FIXED.fox, length: 0.8, lift: ACTOR_ART.LOOK.liftBy.fox, senseW: 0.9 };

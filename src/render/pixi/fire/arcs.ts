@@ -1,11 +1,11 @@
 import type { Container } from 'pixi.js';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
 import type { SpawnRates } from './emitters';
 import { capFor, PKind, Pool, range, rnd, stepPool } from './particles';
+import { PALETTE } from '../../../config/look/palette';
 
 /** Spot fires in flight: sparks arcing from a tree to the column they light, and the flash where they land. */
 export class SpotArcs {
@@ -45,7 +45,7 @@ export class SpotArcs {
     p.y = fromY;
     p.size0 = p.size1 = 0.22;
     p.seed = rnd() * 1000;
-    p.sprite.tint = FIXED.spark0;
+    p.sprite.tint = PALETTE.FIXED.spark0;
   }
 
   private landFlash(x: number, y: number): void {
@@ -56,7 +56,7 @@ export class SpotArcs {
     p.x = x;
     p.y = y + 0.6;
     p.size0 = 9;
-    p.sprite.tint = FIXED.frontGlow;
+    p.sprite.tint = PALETTE.FIXED.frontGlow;
   }
 
   /** Move the arcs, trailing sparks; a flash marks each landing. */

@@ -1,8 +1,9 @@
 import { Sprite, type Container, type Texture } from 'pixi.js';
 import { valueNoise1D } from '../../../sim/noise';
-import { FIXED, FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from '../../shared/palette';
+import { FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
+import { PALETTE } from '../../../config/look/palette';
 
 const WALL_DARK = 0x8a1c0a;
 
@@ -136,7 +137,7 @@ export function stepPool(pool: Pool, cam: Camera, dt: number, flags: ViewFlags):
       case PKind.Spark: {
         p.x += (p.vx + 0.4 * Math.sin(p.age * 6 * Math.PI + p.seed)) * dt;
         p.y += p.vy * dt;
-        s.tint = mix(FIXED.spark0, FIXED.spark1, t);
+        s.tint = mix(PALETTE.FIXED.spark0, PALETTE.FIXED.spark1, t);
         const a = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
         s.alpha = flags.reducedFlash ? a * 0.7 : a;
         const px = Math.max(3, p.size0 * ppm * 2.4);

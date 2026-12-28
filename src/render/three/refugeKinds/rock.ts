@@ -1,13 +1,14 @@
 import { Color } from 'three';
-import { FIXED } from '../../shared/palette';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { rockPerch } from '../../shared/perch';
 import type { RefugeView } from './types';
+import { ROCK_REFUGE_3D } from '../../../config/look/three/refuges';
+import { PALETTE } from '../../../config/look/palette';
 
-const C_COOL = new Color(FIXED.coolRing);
-const C_HOT = new Color(FIXED.hotRing);
-export const C_DUST = new Color(0x9a968c);
+const C_COOL = new Color(PALETTE.FIXED.coolRing);
+const C_HOT = new Color(PALETTE.FIXED.hotRing);
+export const C_DUST = new Color(ROCK_REFUGE_3D.C_DUST);
 const c = new Color();
 
 /**

@@ -6,11 +6,12 @@ import { refugeDanger, type Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
 import { Camera } from './camera';
 import { insetCandidates, insetRect, pickInsetRefuge, type InsetCandidate, type InsetRect } from '../shared/framing';
-import { FIXED, type Atmosphere } from '../shared/palette';
+import { type Atmosphere } from '../shared/palette';
 import { insetLabel } from '../shared/refugeLabel';
 import { buildPlayViews, type PlayViews } from './playViews';
 import type { Textures } from './textures';
 import type { ViewFlags } from './terrainView';
+import { PALETTE } from '../../config/look/palette';
 
 /**
  * Picture-in-picture view of an off-screen refuge the player sheltered rabbits in:
@@ -55,7 +56,7 @@ export class RefugeInset {
     this.content.mask = this.maskG;
     this.label = new Text({
       text: '',
-      style: { fontFamily: 'Manrope, system-ui, sans-serif', fontWeight: '700', fontSize: 12, fill: FIXED.plateInk },
+      style: { fontFamily: 'Manrope, system-ui, sans-serif', fontWeight: '700', fontSize: 12, fill: PALETTE.FIXED.plateInk },
     });
     this.label.anchor.set(0, 0.5);
     this.view.addChild(this.content, this.maskG, this.frame, this.labelBg, this.label);
@@ -118,9 +119,9 @@ export class RefugeInset {
     this.frame
       .clear()
       .roundRect(0, 0, rect.w, rect.h, r)
-      .stroke({ width: 4, color: FIXED.plate, alpha: 0.8 })
+      .stroke({ width: 4, color: PALETTE.FIXED.plate, alpha: 0.8 })
       .roundRect(0, 0, rect.w, rect.h, r)
-      .stroke({ width: 1.5, color: FIXED.plateInk, alpha: 0.85 });
+      .stroke({ width: 1.5, color: PALETTE.FIXED.plateInk, alpha: 0.85 });
   }
 
   private drawContent(world: World, ref: Refuge, atm: Atmosphere, litter: number, alpha: number, dt: number, flags: ViewFlags, windVis: number): void {
@@ -160,11 +161,11 @@ export class RefugeInset {
     const pad = 6 * u;
     const h = this.label.height + 4 * u;
     const w = this.label.width + pad * 2;
-    const color = ref.state === 'banked' ? FIXED.coolRing : ref.state === 'failed' ? FIXED.failedRing : danger >= 0.6 ? FIXED.dangerRing : FIXED.coolRing;
+    const color = ref.state === 'banked' ? PALETTE.FIXED.coolRing : ref.state === 'failed' ? PALETTE.FIXED.failedRing : danger >= 0.6 ? PALETTE.FIXED.dangerRing : PALETTE.FIXED.coolRing;
     this.labelBg
       .clear()
       .roundRect(8 * u, 8 * u, w, h, h / 2)
-      .fill({ color: FIXED.plate, alpha: 0.82 })
+      .fill({ color: PALETTE.FIXED.plate, alpha: 0.82 })
       .roundRect(8 * u, 8 * u, w, h, h / 2)
       .stroke({ width: 1.5, color });
     this.label.x = 8 * u + pad;

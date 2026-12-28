@@ -4,14 +4,13 @@ import type { Rabbit } from '../../../sim/followers';
 import type { Species } from '../../../sim/species';
 import type { Frame } from '../frame';
 import { FOLLOWER_MOTION } from '../species/motion';
-import { CALL_OPEN_S, callPose, lookYaw, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from '../species/owlMotion';
+import { callPose, lookYaw, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from '../species/owlMotion';
 import type { LimbPose } from '../species/types';
 import type { FollowerDraw } from './followerDraw';
 import type { FoxActor } from './fox';
 import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
-
-export const CALL_EVERY_S = 1.2;
-export const ARC_S = 0.9;
+import { RIDERS_3D } from '../../../config/look/actors/stage';
+import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
 
 /**
  * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's
@@ -132,9 +131,9 @@ export class Riders {
       rings.pushC(x, topY + 0.3, z, 1.2, 1.2, ACTOR_C.sweep, 0.45, 0, 0.12, 1, 0);
       return out;
     }
-    const age = (f.world.time + CALL_OPEN_S) % CALL_EVERY_S;
+    const age = (f.world.time + OWL_MOTION_3D.CALL_OPEN_S) % RIDERS_3D.CALL_EVERY_S;
     for (let a = 0; a < 2; a++) {
-      const k = (age - CALL_OPEN_S - 0.15 * a) / ARC_S;
+      const k = (age - OWL_MOTION_3D.CALL_OPEN_S - 0.15 * a) / RIDERS_3D.ARC_S;
       if (k < 0 || k >= 1) continue;
       const e = 1 - (1 - k) * (1 - k) * (1 - k);
       const rad = 0.25 + 0.85 * e;

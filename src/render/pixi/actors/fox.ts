@@ -1,6 +1,5 @@
 import { Graphics, Sprite, type Container } from 'pixi.js';
 import { valueNoise1D } from '../../../sim/noise';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
 import type { ViewFlags } from '../terrainView';
@@ -9,6 +8,7 @@ import { FoxShape } from './foxShape';
 import { FoxTail } from './foxTail';
 import { FoxTrail } from './foxTrail';
 import type { ActorFx } from './fx';
+import { PALETTE } from '../../../config/look/palette';
 
 /** The fox: gait, dash afterimages, soaked droplets and the ember carried at its snout. */
 export class Fox {
@@ -78,7 +78,7 @@ export class Fox {
     if (p.dashing && !flags.reducedMotion) {
       const alphas = [0.25, 0.15, 0.08];
       for (let i = 0; i < 3; i++) {
-        this.shape.draw(this.back, cam, p, S, rot, (alphas[i] ?? 0) * alpha, 0, 0, sxS, syS, bob, 0, -(i + 1) * 0.25 * this.shape.facing, FIXED.fox);
+        this.shape.draw(this.back, cam, p, S, rot, (alphas[i] ?? 0) * alpha, 0, 0, sxS, syS, bob, 0, -(i + 1) * 0.25 * this.shape.facing, PALETTE.FIXED.fox);
       }
     }
     this.tail.draw(cam, S, alpha);
@@ -107,9 +107,9 @@ export class Fox {
       eg.x = ex;
       eg.y = ey;
       eg.width = eg.height = glowR * 2.6;
-      eg.tint = fading ? FIXED.emberFade : FIXED.emberGlow;
+      eg.tint = fading ? PALETTE.FIXED.emberFade : PALETTE.FIXED.emberGlow;
       eg.alpha = Math.max(0, Math.min(1, (flags.reducedFlash && fading ? 0.5 : 0.8) * flick)) * alpha;
-      g.circle(ex, ey, Math.max(2, 0.05 * S * cam.ppm)).fill({ color: FIXED.emberCore, alpha: Math.min(1, flick) * alpha });
+      g.circle(ex, ey, Math.max(2, 0.05 * S * cam.ppm)).fill({ color: PALETTE.FIXED.emberCore, alpha: Math.min(1, flick) * alpha });
     } else {
       eg.visible = false;
     }

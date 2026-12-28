@@ -2,20 +2,20 @@ import { Color } from 'three';
 import { FIRE_ART, FIRE_FX } from '../../config/look/fire';
 import { LAYER } from '../../config/rules/engine';
 import { CELL_BURNT } from '../../sim/fire';
-import { FIXED } from '../shared/palette';
 import { Batch, createFlameFx } from './batch';
 import type { FlameFront } from './flameFront';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
+import { SMOKE_3D } from '../../config/look/three/fire';
+import { PALETTE } from '../../config/look/palette';
 
-const C_DARK = new Color(FIXED.smokeDark);
-const C_WARM = new Color(FIXED.smokeWarm);
-const C_WISP = new Color(FIXED.smolderSmoke);
+const C_DARK = new Color(PALETTE.FIXED.smokeDark);
+const C_WARM = new Color(PALETTE.FIXED.smokeWarm);
+const C_WISP = new Color(PALETTE.FIXED.smolderSmoke);
 /** Grey-violet top of the column. */
-export const C_TOP = new Color(0x4a4252);
-export const COLUMN_PUFFS = 46;
-export const COLUMN_Z = -66;
+export const C_TOP = new Color(SMOKE_3D.C_TOP);
+
 const PL = FIRE_ART.PLUME;
 /** Column rise curve: decelerating exponential (normaliser for FIRE_ART.PLUME.riseK). */
 const COLUMN_RISE_N = 1 - Math.exp(-PL.riseK);
@@ -150,7 +150,7 @@ export class SmokeView {
       const rmK = f.flags.reducedMotion ? 0.3 : 1;
       // Towering column, set back in depth so it stays in frame (and reads from far away):
       // stacked soft puffs rising 60+ m, curling and leaning downwind, lit from below.
-      const NC = Math.min(COLUMN_PUFFS, Math.floor(cap * 0.45));
+      const NC = Math.min(SMOKE_3D.COLUMN_PUFFS, Math.floor(cap * 0.45));
       const H = FIRE_FX.PLUME_HEIGHT * (0.6 + 0.4 * S);
       for (let i = 0; i < NC; i++) {
         const hs = h01(i, 5100);
@@ -160,7 +160,7 @@ export class SmokeView {
         const rise = (H * (1 - Math.exp(-PL.riseK * ph))) / COLUMN_RISE_N;
         const curl = Math.sin(ph * 7 + i * 1.7 + time * 0.25 * rmK) * (3 + 8 * ph);
         const x = this.cx + this.drift(ph * L, L, H, PL.riseK) + curl;
-        const z = COLUMN_Z - 8 * h01(i, 5101);
+        const z = SMOKE_3D.COLUMN_Z - 8 * h01(i, 5101);
         const size = 14 * (1 + FIRE_ART.SMOKE2.growth * Math.pow(ph, 0.6)) * (0.75 + 0.25 * S) * (0.85 + 0.3 * h01(i, 5102));
         const a = 0.95 * (0.6 + 0.4 * S) * Math.min(1, ph * 10) * (1 - Math.pow(ph, 4));
         const low = Math.max(0, 1 - rise / 28);

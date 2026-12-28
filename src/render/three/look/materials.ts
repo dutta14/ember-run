@@ -190,9 +190,6 @@ function contourMaterial(u: LookUniforms, key: string): MeshBasicMaterial {
   return patchContour(new MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: BackSide, fog: false }), u, key);
 }
 
-/** The default for a builder that declares no `look` (a small, tan animal). */
-export const DEFAULT_LOOK_SPEC: LookSpec = { contour: 'small', coat: 0x9a8064, length: 0.5 };
-
 /** One family's look. `contour: false` for families drawn with no line (the decorative parent owl). */
 export function createActorLook(fog: FogUniforms, spec: LookSpec, ember: Ember, key: string, contour = true): ActorLook {
   const uniforms = createUniforms(spec);

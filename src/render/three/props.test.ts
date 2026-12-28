@@ -4,8 +4,8 @@ import { Color, ShaderLib } from 'three';
 import { capPropLuma, chunkProps, inRunBand, patchPropLight, propAllowed, type PropSpec, type PropTerrain } from './props';
 import { PROP_BOULDER, PROP_LOG } from './propKinds';
 import { luminance } from './colorMath';
-import { BLOOM_THRESHOLD } from './flame';
 import { meander } from './terrain';
+import { FLAME_3D } from '../../config/look/three/fire';
 
 const P = GROUND_ART.PROPS;
 
@@ -83,6 +83,6 @@ describe('prop fire light limits (M4.96 QA: M96-5)', () => {
   it('keeps the fire-light gain near 0.5 and the capped colour below the bloom threshold', () => {
     expect(GROUND_ART.PROP_FIRE.lightK).toBeLessThanOrEqual(0.5);
     const c = capPropLuma(new Color(8, 6, 4));
-    expect(luminance([c.r, c.g, c.b])).toBeLessThan(BLOOM_THRESHOLD);
+    expect(luminance([c.r, c.g, c.b])).toBeLessThan(FLAME_3D.BLOOM_THRESHOLD);
   });
 });

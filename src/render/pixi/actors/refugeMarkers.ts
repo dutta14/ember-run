@@ -4,12 +4,13 @@ import { t } from '../../../copy';
 import { hash01 } from '../../../kernel/rng';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { refugeDanger, type Refuge } from '../../../sim/refuges';
-import { FIXED, lerp3, mix } from '../../shared/palette';
+import { lerp3, mix } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
 import type { ActorFx } from './fx';
 import { iconAway, iconCheck, iconDrop, iconFlame, iconHourglass } from './refugeIcons';
+import { PALETTE } from '../../../config/look/palette';
 
 const MAX_BADGES = 6;
 
@@ -45,7 +46,7 @@ export class RefugeMarkers {
       const g = new Graphics();
       const text = new Text({
         text: '',
-        style: { fontFamily: 'Manrope, system-ui, sans-serif', fontWeight: '700', fontSize: 12, fill: FIXED.plateInk },
+        style: { fontFamily: 'Manrope, system-ui, sans-serif', fontWeight: '700', fontSize: 12, fill: PALETTE.FIXED.plateInk },
       });
       text.anchor.set(0, 0.5);
       root.addChild(pill, g, text);
@@ -53,20 +54,20 @@ export class RefugeMarkers {
       this.badgeLayer.addChild(root);
       this.badges.push({ root, g, pill, text, shown: '' });
       const b = new Sprite(tex.beam);
-      b.tint = FIXED.coolRing;
+      b.tint = PALETTE.FIXED.coolRing;
       b.visible = false;
       glowLayer.addChild(b);
       this.beacons.push(b);
       const bl = new Sprite(tex.softDisc);
       bl.anchor.set(0.5);
-      bl.tint = FIXED.coolRing;
+      bl.tint = PALETTE.FIXED.coolRing;
       bl.visible = false;
       glowLayer.addChild(bl);
       this.blooms.push(bl);
     }
     this.edgeGlow = new Sprite(tex.softDisc);
     this.edgeGlow.anchor.set(0.5);
-    this.edgeGlow.tint = FIXED.coolRing;
+    this.edgeGlow.tint = PALETTE.FIXED.coolRing;
     this.edgeGlow.visible = false;
     glowLayer.addChild(this.edgeGlow);
   }
@@ -127,14 +128,14 @@ export class RefugeMarkers {
     const width = d.x1 - d.x0 + 1;
     // Light column.
     let colA = 0.3;
-    let colTint: number = FIXED.coolRing;
+    let colTint: number = PALETTE.FIXED.coolRing;
     if (r.state === 'idle') colA = 0.3 + (flags.reducedFlash ? 0 : 0.06 * Math.sin(time * 2));
     else if (r.state === 'sheltering') {
       colA = 0.36;
-      colTint = lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger);
+      colTint = lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, danger);
     } else if (r.state === 'banked') colA = 0.22 + 0.4 * Math.max(0, 1 - bankAge / 3);
     else {
-      colTint = FIXED.failedRing;
+      colTint = PALETTE.FIXED.failedRing;
       colA = 0.25 * Math.max(0, 1 - failAge / 2);
     }
     beacon.visible = colA > 0.01;
@@ -148,7 +149,7 @@ export class RefugeMarkers {
     if (r.state === 'banked' && bankAge < 3.5) {
       const k = bankAge / 3.5;
       bloom.visible = true;
-      bloom.tint = FIXED.coolRing;
+      bloom.tint = PALETTE.FIXED.coolRing;
       bloom.x = cam.sx(midX);
       bloom.y = cam.sy(d.waterY + 1);
       bloom.width = (width + 6) * cam.ppm * (0.7 + 0.5 * k);
@@ -164,7 +165,7 @@ export class RefugeMarkers {
         const ph = ((time + k * 0.4) % 1.2) / 1.2;
         const sxm = d.x0 + hash01(cyc * 3 + k, d.id + 41) * (d.x1 - d.x0);
         const sa = Math.sin(ph * Math.PI);
-        this.fx.g.circle(cam.sx(sxm), cam.sy(d.waterY + 0.02), Math.max(1.2, 0.05 * cam.ppm)).fill({ color: FIXED.waterSparkle, alpha: sa });
+        this.fx.g.circle(cam.sx(sxm), cam.sy(d.waterY + 0.02), Math.max(1.2, 0.05 * cam.ppm)).fill({ color: PALETTE.FIXED.waterSparkle, alpha: sa });
       }
     }
   }
@@ -176,7 +177,7 @@ export class RefugeMarkers {
     // Danger ring on the water around the huddle.
     if (r.state === 'sheltering' || (r.state === 'banked' && bankAge < 3) || (r.state === 'failed' && failAge < 1.5)) {
       const pulse = r.state === 'sheltering' && danger >= 0.6 && !flags.reducedFlash ? 0.5 + 0.5 * Math.sin(time * 3 * Math.PI) : 0;
-      const color = r.state === 'sheltering' ? lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger) : r.state === 'banked' ? FIXED.coolRing : FIXED.failedRing;
+      const color = r.state === 'sheltering' ? lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, danger) : r.state === 'banked' ? PALETTE.FIXED.coolRing : PALETTE.FIXED.failedRing;
       const ra = r.state === 'failed' ? 1 - failAge / 1.5 : r.state === 'banked' ? 1 - bankAge / 3 : 0.9;
       const rx = (width / 2 + 0.6) * cam.ppm;
       const ry = 0.45 * cam.ppm;
@@ -205,17 +206,17 @@ export class RefugeMarkers {
     g.clear();
     pill.clear();
     const R = 15 * u;
-    g.circle(0, 0, R).fill({ color: FIXED.plate, alpha: 0.78 });
+    g.circle(0, 0, R).fill({ color: PALETTE.FIXED.plate, alpha: 0.78 });
     let label = '';
     if (r.state === 'idle') {
-      g.circle(0, 0, R).stroke({ width: 2.5, color: FIXED.coolRing });
+      g.circle(0, 0, R).stroke({ width: 2.5, color: PALETTE.FIXED.coolRing });
       iconDrop(g, 8 * u);
     } else if (r.state === 'sheltering') {
       const pulse = danger >= 0.7 && !flags.reducedFlash ? Math.sin(time * 3 * Math.PI) : 0;
-      g.circle(0, 0, R).stroke({ width: 2.5 + 1.5 * danger + pulse, color: lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger) });
+      g.circle(0, 0, R).stroke({ width: 2.5 + 1.5 * danger + pulse, color: lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, danger) });
       const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);
       if (sweep > 0.01) {
-        g.arc(0, 0, R + 3 * u, -Math.PI / 2, -Math.PI / 2 + sweep * Math.PI * 2).stroke({ width: 4, color: FIXED.sweep });
+        g.arc(0, 0, R + 3 * u, -Math.PI / 2, -Math.PI / 2 + sweep * Math.PI * 2).stroke({ width: 4, color: PALETTE.FIXED.sweep });
       }
       iconHourglass(g, 8 * u);
       if (danger >= 0.7) iconFlame(g, R * 0.75, -R * 0.75, 5 * u);
@@ -228,15 +229,15 @@ export class RefugeMarkers {
         root.alpha = 0.7;
       }
       root.scale.set(sc);
-      g.circle(0, 0, R).fill({ color: mix(FIXED.plate, FIXED.coolRing, 0.25), alpha: 0.9 });
-      g.circle(0, 0, R).stroke({ width: 3, color: FIXED.coolRing });
+      g.circle(0, 0, R).fill({ color: mix(PALETTE.FIXED.plate, PALETTE.FIXED.coolRing, 0.25), alpha: 0.9 });
+      g.circle(0, 0, R).stroke({ width: 3, color: PALETTE.FIXED.coolRing });
       iconCheck(g, 8 * u);
       label = `${t('world.refuge.safe')} ${r.count}`;
     } else {
       if (failAge > 3) root.alpha = 0.5;
       for (let k = 0; k < 10; k++) {
         const a0 = (k / 10) * Math.PI * 2;
-        g.arc(0, 0, R, a0, a0 + (Math.PI * 2) / 10 * 0.6).stroke({ width: 2.5, color: FIXED.failedRing });
+        g.arc(0, 0, R, a0, a0 + (Math.PI * 2) / 10 * 0.6).stroke({ width: 2.5, color: PALETTE.FIXED.failedRing });
       }
       iconAway(g, 8 * u);
     }
@@ -249,7 +250,7 @@ export class RefugeMarkers {
       text.visible = true;
       const pw = text.width + 12 * u;
       const ph = text.height + 4 * u;
-      pill.roundRect(R + 2 * u, -ph / 2, pw, ph, ph / 2).fill({ color: FIXED.plate, alpha: 0.78 });
+      pill.roundRect(R + 2 * u, -ph / 2, pw, ph, ph / 2).fill({ color: PALETTE.FIXED.plate, alpha: 0.78 });
       text.x = R + 8 * u;
       text.y = 0;
     } else {

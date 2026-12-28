@@ -1,9 +1,9 @@
 import { Graphics, Sprite, type Container } from 'pixi.js';
 import type { Drift } from '../../../sim/embers';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
+import { PALETTE } from '../../../config/look/palette';
 
 const MAX_DRIFT_GLOWS = 8;
 
@@ -16,7 +16,7 @@ export class Drifts {
     for (let i = 0; i < MAX_DRIFT_GLOWS; i++) {
       const s = new Sprite(tex.softDisc);
       s.anchor.set(0.5);
-      s.tint = FIXED.driftGlow;
+      s.tint = PALETTE.FIXED.driftGlow;
       s.visible = false;
       glowLayer.addChild(s);
       this.glows.push(s);
@@ -46,8 +46,8 @@ export class Drifts {
       const h = 0.18 * S * cam.ppm * scale;
       const w = 0.12 * S * cam.ppm * scale;
       g.poly([sx, sy - h / 2, sx + w / 2, sy, sx, sy + h / 2, sx - w / 2, sy])
-        .fill({ color: FIXED.driftCore, alpha: a })
-        .stroke({ width: 1.5, color: FIXED.driftLine, alpha: a });
+        .fill({ color: PALETTE.FIXED.driftCore, alpha: a })
+        .stroke({ width: 1.5, color: PALETTE.FIXED.driftLine, alpha: a });
       const s = this.glows[gi++];
       if (s) {
         s.visible = true;

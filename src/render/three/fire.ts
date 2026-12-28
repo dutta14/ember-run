@@ -6,39 +6,37 @@ import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../si
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
 import { Batch, createFlameFx, encodeCardSeed, FLAME_CARD_MODE, type FlameCardMode, type FlameFx } from './batch';
 import { FlameFront, frontSpan, preheatK, smoothNoise1, tailK, type EntrySide } from './flameFront';
-import { BACK_GAIN } from './flame';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
+import { FIRE_3D, FLAME_3D } from '../../config/look/three/fire';
 
-export const LAYER_W = [1, 1.6, 3] as const;
-export const C_GROUND = new Color(0xff8a3d);
-export const C_SHRUB = new Color(0xff7a2a);
-export const C_CANOPY = new Color(0xff6a20);
+export const C_GROUND = new Color(FIRE_3D.C_GROUND);
+export const C_SHRUB = new Color(FIRE_3D.C_SHRUB);
+export const C_CANOPY = new Color(FIRE_3D.C_CANOPY);
 const C_BACK = new Color(FIRE_ART.FIRELIGHT.back);
-export const C_GLOW = new Color(0xff6a2a);
-export const C_SPARK0 = new Color(0xffd27a);
-export const C_SPARK1 = new Color(0xff6a2a);
-export const C_DRIFT = new Color(0xffd27a);
-export const C_RING = new Color(0xfff3d6);
+export const C_GLOW = new Color(FIRE_3D.C_GLOW);
+export const C_SPARK0 = new Color(FIRE_3D.C_SPARK0);
+export const C_SPARK1 = new Color(FIRE_3D.C_SPARK1);
+export const C_DRIFT = new Color(FIRE_3D.C_DRIFT);
+export const C_RING = new Color(FIRE_3D.C_RING);
 /** §D.1: backburn flames use their own ramp, are 0.45× as tall and never bloom; wildfire × 1.1. */
 const BACK_HK = FIRE_ART.FLAME.backH;
 const WILD_HK = FIRE_ART.FLAME.wildH;
 /** Flame-card kinds (iMisc.x) for the §D.1 ramps. */
 const K_WILD = 0;
 const K_BACK = 1;
-/** §D.3 ember streak: length = |v|·0.035 s, aspect ≤ 4:1. */
-export const STREAK_S = 0.035;
+
 const CT = FIRE_ART.CROWN_TONGUE;
 const SS = FIRE_ART.SPARK_STREAK;
-export const C_FIZZLE = new Color(0xb8a898);
+export const C_FIZZLE = new Color(FIRE_3D.C_FIZZLE);
 /** D7b: a spark that jumped a gap gets a brighter, longer arc. */
-export const C_JUMP = new Color(0xffe2a0);
+export const C_JUMP = new Color(FIRE_3D.C_JUMP);
 // M4.5 T-fix F1 ember bed: a desaturated (sat ≤ 0.6) ember base and sparse hot spots.
-export const C_BED = new Color(0xc8703e);
+export const C_BED = new Color(FIRE_3D.C_BED);
 const STRIP = FIRE_FX.GLOW_STRIP;
 const C_STRIP = new Color(STRIP.col);
-export const C_HOT = new Color(0xffa04a);
+export const C_HOT = new Color(FIRE_3D.C_HOT);
 
 interface Arc {
   active: boolean;
@@ -173,7 +171,7 @@ export class FireView {
     for (let l = 0; l < 3; l++) {
       const I = f.layerIntensity(col, l);
       if (I <= 0) continue;
-      s += I * (LAYER_W[l] ?? 1) * (f.cellKind(col, l) === KIND_BACKBURN ? 0.7 : 1);
+      s += I * (FIRE_3D.LAYER_W[l] ?? 1) * (f.cellKind(col, l) === KIND_BACKBURN ? 0.7 : 1);
     }
     return s;
   }
@@ -233,7 +231,7 @@ export class FireView {
           // Gutter: intensity drops easeInQuad-style as the front hits burnt ground.
           const heat = back ? Math.min(1, 0.5 + 0.4 * I) : Math.min(1, (0.55 + 0.45 * I) * (1 - 0.6 * gk * gk));
           const kind = back ? K_BACK : K_WILD;
-          const gain = back ? BACK_GAIN : 1 + 0.15 * I;
+          const gain = back ? FLAME_3D.BACK_GAIN : 1 + 0.15 * I;
           for (let k = 0; k < nCards; k++) {
             if (fl.count >= flameCap) break;
             const s1 = h01(col * 3 + l, k);
@@ -374,7 +372,7 @@ export class FireView {
               const vx = wind * ED.k * lag + 2 * 0.4 * Math.cos(age * 5 + s1 * 9) * rm;
               const vy = rise * decay * (1 - age / 2.5) * (1 - 0.7 * fz);
               // M4.5 T-fix: always a streak (3–5× its width), stretched by speed.
-              len = Math.min(sz * SS.lenMax, sz * SS.lenMin + Math.hypot(vx, vy) * STREAK_S);
+              len = Math.min(sz * SS.lenMax, sz * SS.lenMin + Math.hypot(vx, vy) * FIRE_3D.STREAK_S);
               rot = Math.atan2(vy, vx) - Math.PI / 2;
             }
             sp.push(px, py, (tree ? treeZ(tree.height) : -0.5) + 0.8, sz, len, this.c.r, this.c.g, this.c.b, a, rot, u < 0.25 ? 4 + 2 * (1 - u * 4) : 4, 0, 0);

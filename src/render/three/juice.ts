@@ -1,10 +1,11 @@
 import { Color } from 'three';
 import type { Surface } from '../../game/feel';
 import { FIRE_ART } from '../../config/look/fire';
-import { FIXED } from '../shared/palette';
 import { Batch } from './batch';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
+import { JUICE_3D } from '../../config/look/three/fire';
+import { PALETTE } from '../../config/look/palette';
 
 /** Particle families, one draw call each. */
 const GLOW = 0;
@@ -13,16 +14,16 @@ const RING = 2;
 
 const CAP = 360;
 
-export const C_DUST_GRASS = new Color(0x9c9374);
-const C_DUST_ASH = new Color(FIXED.ashTop);
-const C_DROP = new Color(FIXED.droplet);
-export const C_STREAK = new Color(0xfff3e0);
-const C_EMBER = new Color(FIXED.emberCore);
-const C_EMBER_GLOW = new Color(FIXED.emberGlow);
-const C_COOL = new Color(FIXED.coolRing);
-export const C_MOTE = new Color(0xe9fbff);
-export const C_PALE = new Color(0xc9c4bc);
-export const C_BACKBURN = new Color(0xffb070);
+export const C_DUST_GRASS = new Color(JUICE_3D.C_DUST_GRASS);
+const C_DUST_ASH = new Color(PALETTE.FIXED.ashTop);
+const C_DROP = new Color(PALETTE.FIXED.droplet);
+export const C_STREAK = new Color(JUICE_3D.C_STREAK);
+const C_EMBER = new Color(PALETTE.FIXED.emberCore);
+const C_EMBER_GLOW = new Color(PALETTE.FIXED.emberGlow);
+const C_COOL = new Color(PALETTE.FIXED.coolRing);
+export const C_MOTE = new Color(JUICE_3D.C_MOTE);
+export const C_PALE = new Color(JUICE_3D.C_PALE);
+export const C_BACKBURN = new Color(JUICE_3D.C_BACKBURN);
 
 /**
  * M3 juice: short-lived one-shot particles (landing dust, dash/speed streaks, ember pickup

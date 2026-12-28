@@ -4,6 +4,7 @@ import { TERRAIN } from '../../config/rules/world';
 import type { ActorFx } from './actorsFx';
 import type { Frame } from './frame';
 import { DEG } from './species/kit';
+import { ACTORS_WATER_3D } from '../../config/look/actors/stage';
 
 type Terrain = Frame['world']['terrain'];
 
@@ -37,9 +38,6 @@ function wakeGeometry(): BufferGeometry {
   return g;
 }
 
-/** Beyond this depth (+z, toward the camera) the stream bed drops with `floorOffset`, so a flat cut is wrong. */
-export const FLAT_BED_Z = 3;
-
 /**
  * M4.5 A2 (A8 swim / soak): the stream nearest the fox, one waterline cut shared by every actor material,
  * the wake V instances and the per-species soak.
@@ -50,7 +48,7 @@ export const FLAT_BED_Z = 3;
  * before they fade.
  */
 export class ActorWater {
-  readonly clip = [new Plane(new Vector3(0, 1, 0), 1e5), new Plane(new Vector3(-1, 0, 0), 0), new Plane(new Vector3(1, 0, 0), 0), new Plane(new Vector3(0, 0, 1), -FLAT_BED_Z)];
+  readonly clip = [new Plane(new Vector3(0, 1, 0), 1e5), new Plane(new Vector3(-1, 0, 0), 0), new Plane(new Vector3(1, 0, 0), 0), new Plane(new Vector3(0, 0, 1), -ACTORS_WATER_3D.FLAT_BED_Z)];
   readonly span = { on: false, x0: 0, x1: 0, y: 0 };
   readonly mesh: InstancedMesh;
   /** Eased 0..1 wetness per follower family (drives its look's soak). */

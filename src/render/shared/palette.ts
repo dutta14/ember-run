@@ -1,5 +1,6 @@
 /** Colour maths and the fire-nearness atmosphere (design spec §A2). Pure: no Pixi. */
 import type { BiomePresentation } from '../../biomes/presentation';
+import { PALETTE } from '../../config/look/palette';
 
 export type RGB = number; // 0xRRGGBB
 
@@ -29,57 +30,6 @@ export function smoothstep(e0: number, e1: number, x: number): number {
 export function cssHex(c: RGB): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
-
-export const DEPTH_WEIGHT = [1.0, 0.75, 0.5, 0.3] as const;
-
-export const FIXED = {
-  ashBody: 0x1c1a1b,
-  /** §4.1b: burnt ground reads as grey-white ash (was near-black, which read as "no ash"). */
-  ashTop: 0xb6afa5,
-  ashFloor: 0x8c857c,
-  stubble: 0x141110,
-  ashSpeck: 0x8a837c,
-  smolder: 0xff7a2e,
-  charcoal: 0x1b1716,
-  burnTint: 0xff8a3d,
-  fox: 0xe07a3a,
-  foxCream: 0xf6e6d2,
-  foxDark: 0x3a241a,
-  foxTailTip: 0xfbf3e8,
-  ink: 0x1a120d,
-  rim: 0xffb36b,
-  soak: 0x8fd3dc,
-  droplet: 0xbfe9ef,
-  rabbit: 0xd8c8b0,
-  rabbitBelly: 0xefe6d8,
-  rabbitEar: 0xe7b7a8,
-  rabbitTail: 0xfbf6ee,
-  emberCore: 0xfff1c2,
-  emberGlow: 0xff9a3d,
-  emberFade: 0xc2562a,
-  driftCore: 0xffd27a,
-  driftLine: 0xfff3d6,
-  driftGlow: 0xff8a3d,
-  plate: 0x0d161c,
-  plateInk: 0xf5efe4,
-  coolRing: 0x8fd3dc,
-  hotRing: 0xffb36b,
-  dangerRing: 0xff6a3d,
-  failedRing: 0x9a948c,
-  sweep: 0xfff3d6,
-  spark0: 0xffd27a,
-  spark1: 0xff6a2a,
-  smokeDark: 0x2b2224,
-  smokeWarm: 0x6b4a3e,
-  smolderSmoke: 0x8a837c,
-  frontGlow: 0xff6a2a,
-  frontCore: 0xffd27a,
-  vignette: 0x1a0806,
-  waterSparkle: 0xdff6f8,
-  // M4 T1 (design spec §1, §2): the deer coat and the parent owl's back are the only new actor colours.
-  deerCoat: 0xbc9a72,
-  owlBack: 0x6a4a36,
-} as const;
 
 export interface Atmosphere {
   n: number;
@@ -116,7 +66,7 @@ export function atmosphere(n: number, pal: AtmosPalette, out?: Atmosphere): Atmo
   const hazeAmount = 0.15 + 0.45 * n;
   const layer = (i: 0 | 1 | 2 | 3): RGB => {
     const p = pal.parallax[i];
-    return mix(lerp3(p[0], p[1], p[2], n), haze, hazeAmount * DEPTH_WEIGHT[i]);
+    return mix(lerp3(p[0], p[1], p[2], n), haze, hazeAmount * PALETTE.DEPTH_WEIGHT[i]);
   };
   const nt = n * 0.6;
   const S = pal.sky;
@@ -153,16 +103,6 @@ export function nearnessFromGap(gap: number, range = 90): number {
   return Math.min(1, Math.max(0, 1 - gap / range));
 }
 
-/** Flame colour/alpha/scale over particle life (§A5.1), baked into a 64-entry LUT. */
-export const FLAME_KEYS: readonly (readonly [number, RGB, number, number])[] = [
-  [0.0, 0xfff6d5, 0.0, 0.6],
-  [0.08, 0xffeaa8, 0.9, 0.75],
-  [0.25, 0xffd36b, 0.9, 1.0],
-  [0.55, 0xff9a3d, 0.75, 0.9],
-  [0.8, 0xe2462a, 0.4, 0.7],
-  [1.0, 0x7a1f1a, 0.0, 0.5],
-];
-
 export const LUT_SIZE = 64;
 export const FLAME_LUT_COLOR = new Uint32Array(LUT_SIZE);
 export const FLAME_LUT_ALPHA = new Float32Array(LUT_SIZE);
@@ -172,9 +112,9 @@ export const FLAME_LUT_SCALE = new Float32Array(LUT_SIZE);
   for (let i = 0; i < LUT_SIZE; i++) {
     const tt = i / (LUT_SIZE - 1);
     let k = 0;
-    while (k < FLAME_KEYS.length - 2 && (FLAME_KEYS[k + 1]?.[0] ?? 1) < tt) k++;
-    const a = FLAME_KEYS[k];
-    const b = FLAME_KEYS[k + 1];
+    while (k < PALETTE.FLAME_KEYS.length - 2 && (PALETTE.FLAME_KEYS[k + 1]?.[0] ?? 1) < tt) k++;
+    const a = PALETTE.FLAME_KEYS[k];
+    const b = PALETTE.FLAME_KEYS[k + 1];
     if (!a || !b) continue;
     const u = (tt - a[0]) / (b[0] - a[0] || 1);
     FLAME_LUT_COLOR[i] = mix(a[1], b[1], u);

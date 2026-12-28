@@ -6,7 +6,8 @@ import { hash01 } from '../../kernel/rng';
 import type { RefugeDef, Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
 import { drawOf, ROCK_TOP, type RefugeDrawCtx } from './refugeKinds';
-import { FIXED, mix, type Atmosphere } from '../shared/palette';
+import { mix, type Atmosphere } from '../shared/palette';
+import { PALETTE } from '../../config/look/palette';
 
 const TRAMPLE_FLAT = 0.35;
 const TRAMPLE_TINT = 0.35;
@@ -90,14 +91,14 @@ export class TerrainView {
           const char: number[] = [];
           for (let c = a; c <= b + 1; c++) char.push(cam.sx(c), cam.sy(terrain.heightAt(c) - d0 * taper(c)));
           for (let c = b + 1; c >= a; c--) char.push(cam.sx(c), cam.sy(terrain.heightAt(c) - d1 * taper(c)));
-          g.poly(char).fill({ color: FIXED.ashBody, alpha });
+          g.poly(char).fill({ color: PALETTE.FIXED.ashBody, alpha });
         }
       }
       const band: number[] = [];
       for (let c = a; c <= b + 1; c++) band.push(cam.sx(c), cam.sy(terrain.heightAt(c)));
       for (let c = b + 1; c >= a; c--) band.push(cam.sx(c), cam.sy(terrain.heightAt(c) - 0.3));
       const top =
-        kind === Ground.Ash ? FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : kind === Ground.Rock ? ROCK_TOP : atm.groundTop;
+        kind === Ground.Ash ? PALETTE.FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : kind === Ground.Rock ? ROCK_TOP : atm.groundTop;
       g.poly(band).fill(top);
     };
     for (let c = c0 + 1; c <= c1; c++) {
@@ -141,7 +142,7 @@ export class TerrainView {
         const fade = Math.min(1, age / 0.6);
         // Charcoal skeleton: narrowed trunk + three pairs of bare branches.
         const tw = tree.trunkW * 0.8 * ppm;
-        g.rect(x - tw / 2, cam.sy(baseY + 0.92 * H), tw, 0.92 * H * ppm).fill(FIXED.charcoal);
+        g.rect(x - tw / 2, cam.sy(baseY + 0.92 * H), tw, 0.92 * H * ppm).fill(PALETTE.FIXED.charcoal);
         for (const f of [0.45, 0.62, 0.78]) {
           const y = cam.sy(baseY + f * H);
           const len = 0.18 * H * ppm;
@@ -149,8 +150,8 @@ export class TerrainView {
           const dy = Math.sin((35 * Math.PI) / 180) * len;
           g.moveTo(x, y).lineTo(x - dx, y - dy).moveTo(x, y).lineTo(x + dx, y - dy);
         }
-        g.stroke({ width: Math.max(2, 0.12 * ppm), color: FIXED.charcoal, alpha: 0.4 + 0.6 * fade, cap: 'round' });
-        if (fade < 1) this.foliage(g, cam, tree.x, baseY, H, 0, FIXED.charcoal, 1 - fade);
+        g.stroke({ width: Math.max(2, 0.12 * ppm), color: PALETTE.FIXED.charcoal, alpha: 0.4 + 0.6 * fade, cap: 'round' });
+        if (fade < 1) this.foliage(g, cam, tree.x, baseY, H, 0, PALETTE.FIXED.charcoal, 1 - fade);
         const cool = 1 - age / FIRE_FX.CRACK_COOL_S;
         if (cool > 0) this.cracks(glow, cam, tree.x, tree.col, baseY, H, cool, time);
         continue;
@@ -163,12 +164,12 @@ export class TerrainView {
         const f0 = fire.cellFuel0(tree.col, LAYER.CANOPY) || 1;
         const burnFrac = 1 - fire.cellFuel(tree.col, LAYER.CANOPY) / f0;
         // Scorching: the crown darkens towards charcoal while its edges glow.
-        color = mix(mix(color, FIXED.burnTint, 0.3), FIXED.charcoal, 0.2 + 0.6 * burnFrac);
+        color = mix(mix(color, PALETTE.FIXED.burnTint, 0.3), PALETTE.FIXED.charcoal, 0.2 + 0.6 * burnFrac);
         this.foliage(g, cam, tree.x, baseY, H, swayX, color, 1);
         const flick = 0.75 + 0.25 * Math.sin(time * 11 + tree.x * 3.1);
-        this.foliage(glow, cam, tree.x, baseY, H, swayX, FIXED.burnTint, 0.22 * flick);
+        this.foliage(glow, cam, tree.x, baseY, H, swayX, PALETTE.FIXED.burnTint, 0.22 * flick);
         this.foliageEdge(glow, cam, tree.x, baseY, H, swayX, 0.5 * flick);
-        glow.rect(x - tw * 0.15, cam.sy(baseY + 0.3 * H), tw * 0.3, 0.3 * H * ppm).fill({ color: FIXED.smolder, alpha: 0.6 * flick });
+        glow.rect(x - tw * 0.15, cam.sy(baseY + 0.3 * H), tw * 0.3, 0.3 * H * ppm).fill({ color: PALETTE.FIXED.smolder, alpha: 0.6 * flick });
         continue;
       }
       this.foliage(g, cam, tree.x, baseY, H, swayX, color, 1);
@@ -187,13 +188,13 @@ export class TerrainView {
         .lineTo(cam.sx(tx + sway * (1 + 0.3 * k)), cam.sy(baseY + ay))
         .lineTo(cam.sx(tx + half), cam.sy(baseY + by));
     }
-    g.stroke({ width: Math.max(1.5, 0.08 * cam.ppm), color: FIXED.smolder, alpha, join: 'round' });
+    g.stroke({ width: Math.max(1.5, 0.08 * cam.ppm), color: PALETTE.FIXED.smolder, alpha, join: 'round' });
   }
 
   /** Cooling cracks along a burnt trunk and its branches: bright at first, fading over CRACK_COOL_S. */
   private cracks(g: Graphics, cam: Camera, tx: number, col: number, baseY: number, H: number, cool: number, time: number): void {
     const a = cool * cool * (0.75 + 0.25 * Math.sin(time * 3 + col));
-    const color = mix(FIXED.emberFade, FIXED.spark0, cool * 0.7);
+    const color = mix(PALETTE.FIXED.emberFade, PALETTE.FIXED.spark0, cool * 0.7);
     let y = baseY + 0.05 * H;
     let x = tx;
     g.moveTo(cam.sx(x), cam.sy(y));
@@ -210,7 +211,7 @@ export class TerrainView {
     }
     g.stroke({ width: Math.max(1.5, 0.07 * cam.ppm), color, alpha: a, cap: 'round' });
     // Glowing coals at the base.
-    g.circle(cam.sx(tx), cam.sy(baseY + 0.1), Math.max(2, 0.35 * cam.ppm)).fill({ color: FIXED.smolder, alpha: 0.5 * a });
+    g.circle(cam.sx(tx), cam.sy(baseY + 0.1), Math.max(2, 0.35 * cam.ppm)).fill({ color: PALETTE.FIXED.smolder, alpha: 0.5 * a });
   }
 
   private foliage(g: Graphics, cam: Camera, tx: number, baseY: number, H: number, sway: number, color: number, alpha: number): void {
@@ -279,14 +280,14 @@ export class TerrainView {
           const sh = 0.15 + 0.15 * hash01(c, 80 + i);
           g.rect(cam.sx(sx) - 0.75, cam.sy(gy + sh), 1.5, sh * cam.ppm);
         }
-        g.fill(FIXED.charcoal);
+        g.fill(PALETTE.FIXED.charcoal);
         continue;
       }
       const r = 0.35 + 0.35 * sf;
       let color = atm.shrub;
       if (st === CELL_BURNING && fire) {
         const burnFrac = 1 - fire.cellFuel(c, LAYER.SHRUB) / sf;
-        color = mix(color, FIXED.burnTint, 0.25 + 0.35 * burnFrac);
+        color = mix(color, PALETTE.FIXED.burnTint, 0.25 + 0.35 * burnFrac);
       }
       // M4 A1: deer-trampled brush lies flat (design spec §1: ×0.35 height, tinted toward litter brown).
       const flat = fire?.isTrampled(c) ? TRAMPLE_FLAT : 1;
@@ -320,7 +321,7 @@ export class TerrainView {
         specks = true;
       }
     }
-    if (specks) g.fill({ color: FIXED.ashSpeck, alpha: 0.5 });
+    if (specks) g.fill({ color: PALETTE.FIXED.ashSpeck, alpha: 0.5 });
     // §4.1b: black stubble where the grass was, standing on the pale ash.
     let stub = false;
     for (let c = c0; c <= c1; c++) {
@@ -333,7 +334,7 @@ export class TerrainView {
         stub = true;
       }
     }
-    if (stub) g.fill(FIXED.stubble);
+    if (stub) g.fill(PALETTE.FIXED.stubble);
     for (let c = c0; c <= c1; c++) {
       const bt = fire.burntAt[fire.terrain.idx(c)] ?? -1;
       if (bt < 0) continue;
@@ -342,7 +343,7 @@ export class TerrainView {
       const a = 0.7 * (1 - age / 6);
       const x = c + 0.3 + hash01(c, 23) * 0.4;
       const y = terrain.heightAt(x) - 0.05;
-      g.circle(cam.sx(x), cam.sy(y), Math.max(1.2, 0.06 * cam.ppm)).fill({ color: FIXED.smolder, alpha: a });
+      g.circle(cam.sx(x), cam.sy(y), Math.max(1.2, 0.06 * cam.ppm)).fill({ color: PALETTE.FIXED.smolder, alpha: a });
     }
   }
 }

@@ -5,13 +5,14 @@ import { SKY_ART } from '../../../config/look/sky';
 import { LAYER } from '../../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../../sim/fire';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
-import { FIXED } from '../../shared/palette';
 import { LUMA_GLSL, smoothstep } from '../colorMath';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, NOISE_GLSL, type FogUniforms } from '../materials';
 import { farFogCut } from '../treeMaterial';
-import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, floorOffset, setGroundLook, glf, GRID_COLS, meander, TRAMPLE_TINT, trampleK, type StreamSpan } from './shared';
+import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, floorOffset, setGroundLook, glf, GRID_COLS, meander, trampleK, type StreamSpan } from './shared';
 import { bankWeight, easeBank } from './water';
+import { GROUND_3D, TERRAIN_SHARED_3D } from '../../../config/look/three/terrain';
+import { PALETTE } from '../../../config/look/palette';
 
 /** Ground grid rows (z, m): back floor −70…−3, gameplay strip −3…+3, front apron +3…+24 (W fix3 P1-3: +4 m so no pale clear-colour sliver shows at the frame bottom;
  * denser apron rows so the jittered burn edge bends every ≤4 m instead of running straight for 12 m). */
@@ -27,11 +28,11 @@ const A = GROUND_ART.ASH;
 // M96-1: ember warmth on ash near still-burning cells (colour mix and a steady emissive).
 const C_ASH_EMBER = new Color(A.ember);
 const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
-export const C_SCORCH = new Color(0x4a2c1c);
+export const C_SCORCH = new Color(GROUND_3D.C_SCORCH);
 // M4.5 W1: stream beds are wet mud; the bank above the wet band is dry dirt (ground litter), never near-black.
 const C_BANK = new Color(GROUND_ART.WATER.mud);
 const C_BANK_DRY = new Color(PINE_PRESENTATION.GROUND.litter[0]);
-const C_SMOLDER = new Color(FIXED.smolder);
+const C_SMOLDER = new Color(PALETTE.FIXED.smolder);
 
 // ── M3.7 B: near-ground detail ──
 /** Ground surface kind per vertex, written one-hot into `aSurf` (grass, ash, burning); bank = none. */
@@ -170,9 +171,6 @@ function edgeJitter(z: number): number {
   return GROUND_ART.EDGE.jitter * (2 * n - 1);
 }
 
-/** Fire warms the grass this many columns either side of a burning column. */
-export const WARM_R = 7;
-
 /** Starts as pine's calm horizon; `GroundView.update` sets the frame's biome each frame. */
 const C_HZ_CALM = new Color(PINE_PRESENTATION.SKY.horizon[0]);
 const C_HZ_FIRE = new Color(SKY_ART.SKY_FIRE.horizon);
@@ -304,10 +302,10 @@ export class GroundView {
       for (let col = lo; col <= hi; col++) {
         const I = fire.colIntensity[col - fire.minCol] ?? 0;
         if (I <= 0) continue;
-        for (let d = -WARM_R; d <= WARM_R; d++) {
+        for (let d = -GROUND_3D.WARM_R; d <= GROUND_3D.WARM_R; d++) {
           const i = col + d - c0;
           if (i < 0 || i > GRID_COLS) continue;
-          const k = Math.min(1, I) * (1 - Math.abs(d) / (WARM_R + 1));
+          const k = Math.min(1, I) * (1 - Math.abs(d) / (GROUND_3D.WARM_R + 1));
           if (k > (W[i] ?? 0)) W[i] = k;
         }
       }
@@ -453,7 +451,7 @@ export class GroundView {
               else if (z > 3) c.lerp(body, 0.25);
               // W fix2: the per-vertex soil hash and ±3% HSL jitter are gone (long z spikes = fanning stripes);
               // the fragment shader's blade-scale value noise and soil pockets replace them in world space.
-              if (fire?.isTrampled(col)) c.lerp(C_TRAMPLE, TRAMPLE_TINT * trampleK(z));
+              if (fire?.isTrampled(col)) c.lerp(C_TRAMPLE, TERRAIN_SHARED_3D.TRAMPLE_TINT * trampleK(z));
               // Fire light pooling on the grass near the flames (gameplay strip and just behind).
               const wk = (W[iw] ?? 0) * (z > -14 && z < 7 ? (1 - Math.max(0, -z - 3) / 11) * (1 - Math.max(0, z - 3) / 4) : 0) * GROUND_ART.EMBER_BED.warm;
               if (wk > 0) {

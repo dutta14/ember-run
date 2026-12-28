@@ -2,43 +2,28 @@ import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { GROUND_ART } from '../../../config/look/ground';
 import type { RefugeDefOf, RockBoulder } from '../../../sim/terrain';
 import { h01 } from '../frame';
-import { Z_HALF, Z_MID } from './rockFit';
+import { ROCK_FIT_3D, ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 
 /**
  * The rock clearing's outcrop (design-spec §4): one chunky low-poly granite block per sim boulder.
  * Each block's flat top IS the sim surface (`RockBoulder.top`), so the fox and the animals stand on
  * what is drawn. Facet jitter stays within ±0.05 m of it.
  */
-export const C_TOP = new Color(0x4a4844);
+export const C_TOP = new Color(ROCK_OUTCROP_3D.C_TOP);
 /** Weathered edge: a touch lighter and warmer than the top (catches the sky), never a pale stroke (audit W2). */
-export const C_LIP = new Color(0x5a5750);
-export const C_SHOULDER = new Color(0x6a6760);
-export const C_SIDE = new Color(0x4a4843);
-export const C_FOOT = new Color(0x34322e);
+export const C_LIP = new Color(ROCK_OUTCROP_3D.C_LIP);
+export const C_SHOULDER = new Color(ROCK_OUTCROP_3D.C_SHOULDER);
+export const C_SIDE = new Color(ROCK_OUTCROP_3D.C_SIDE);
+export const C_FOOT = new Color(ROCK_OUTCROP_3D.C_FOOT);
 const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(GROUND_ART.PROPS.colors.moss)] as const;
 const C_TUFT = [new Color(0x7a8a3a), new Color(0xa09050)] as const;
 /** Where the rock meets the ground: damp dark soil and a moss band (the skirt), and a crack colour for joints. */
-export const C_SOIL = new Color(0x2e2a22);
-export const C_MOSS = new Color(0x4f5a2a);
-export const C_CRACK = new Color(0x26241f);
-
-/** Self-light per band, so the granite holds its value under the fire-near grade; the lip is the rim. */
-export const GLOW_TOP = 0.35;
-export const GLOW_LIP = 0.3;
-export const GLOW_SIDE = 0.22;
+export const C_SOIL = new Color(ROCK_OUTCROP_3D.C_SOIL);
+export const C_MOSS = new Color(ROCK_OUTCROP_3D.C_MOSS);
+export const C_CRACK = new Color(ROCK_OUTCROP_3D.C_CRACK);
 
 /** Ring segments around a block; the top has a centre fan, a mid ring and an outer ring. */
 const SEG = 9;
-/** The lip band drops this far below the top; the sides run below the lowest ground. */
-export const LIP_DROP = 0.14;
-export const BURY = 0.35;
-/** The shoulder ring sits this fraction of the way down the side and bulges out, so blocks read as boulders. */
-export const SHOULDER_AT = 0.45;
-export const SHOULDER_OUT = 1.16;
-export const FOOT_OUT = 1.3;
-/** The base ring sits just above the ground and the skirt spreads out onto it (moss, soil, grass). */
-export const BASE_OUT = 1.24;
-export const SKIRT_OUT = 1.55;
 
 interface Out {
   pos: number[];
@@ -86,13 +71,13 @@ function block(o: Out, { cx, zc, hx, hz, top, foot: footY, salt }: BlockShape): 
   const centre = [cx, top + 0.03, zc];
   const mid = ring(0.5, (j) => top + (h01(salt + j, 21) - 0.5) * 0.06, 1);
   const rim = ring(0.92, (j) => top + (h01(salt + j, 23) - 0.5) * 0.08, 1);
-  const lip = ring(1.0, (j) => top - LIP_DROP + (h01(salt + j, 25) - 0.5) * 0.06, 1.04);
-  const sh = top - LIP_DROP - (top - footY) * SHOULDER_AT;
-  const shoulder = ring(SHOULDER_OUT, (j) => sh + (h01(salt + j, 27) - 0.5) * 0.12, SHOULDER_OUT);
+  const lip = ring(1.0, (j) => top - ROCK_OUTCROP_3D.LIP_DROP + (h01(salt + j, 25) - 0.5) * 0.06, 1.04);
+  const sh = top - ROCK_OUTCROP_3D.LIP_DROP - (top - footY) * ROCK_OUTCROP_3D.SHOULDER_AT;
+  const shoulder = ring(ROCK_OUTCROP_3D.SHOULDER_OUT, (j) => sh + (h01(salt + j, 27) - 0.5) * 0.12, ROCK_OUTCROP_3D.SHOULDER_OUT);
   // Irregular base: each point at its own height and spread, so no straight plinth edge meets the ground.
-  const base = ring(BASE_OUT, (j) => footY + 0.02 + h01(salt + j, 29) * 0.14, (j) => BASE_OUT * (0.94 + 0.12 * h01(salt + j, 47)));
-  const foot = ring(FOOT_OUT, () => footY - BURY, FOOT_OUT);
-  const skirt = ring(SKIRT_OUT, (j) => footY + (h01(salt + j, 49) - 0.6) * 0.06, (j) => SKIRT_OUT * (0.9 + 0.25 * h01(salt + j, 53)));
+  const base = ring(ROCK_OUTCROP_3D.BASE_OUT, (j) => footY + 0.02 + h01(salt + j, 29) * 0.14, (j) => ROCK_OUTCROP_3D.BASE_OUT * (0.94 + 0.12 * h01(salt + j, 47)));
+  const foot = ring(ROCK_OUTCROP_3D.FOOT_OUT, () => footY - ROCK_OUTCROP_3D.BURY, ROCK_OUTCROP_3D.FOOT_OUT);
+  const skirt = ring(ROCK_OUTCROP_3D.SKIRT_OUT, (j) => footY + (h01(salt + j, 49) - 0.6) * 0.06, (j) => ROCK_OUTCROP_3D.SKIRT_OUT * (0.9 + 0.25 * h01(salt + j, 53)));
   // Vertical joint cracks at roughly every third facet (dark vertex lines down the side).
   const crack = (k: number): boolean => h01(salt + k, 61) < 0.34;
   for (let j = 0; j < SEG; j++) {
@@ -104,27 +89,27 @@ function block(o: Out, { cx, zc, hx, hz, top, foot: footY, salt }: BlockShape): 
       if (lh < 0.3) tmp.lerp(C_LICHEN[Math.floor(lh * 10) % 3] ?? C_TOP, 0.75);
       return tmp;
     };
-    tri(o, centre, get(mid, n), get(mid, j), topCol(0), GLOW_TOP);
-    tri(o, get(mid, j), get(mid, n), get(rim, n), topCol(1), GLOW_TOP);
-    tri(o, get(mid, j), get(rim, n), get(rim, j), topCol(2), GLOW_TOP);
+    tri(o, centre, get(mid, n), get(mid, j), topCol(0), ROCK_OUTCROP_3D.GLOW_TOP);
+    tri(o, get(mid, j), get(mid, n), get(rim, n), topCol(1), ROCK_OUTCROP_3D.GLOW_TOP);
+    tri(o, get(mid, j), get(rim, n), get(rim, j), topCol(2), ROCK_OUTCROP_3D.GLOW_TOP);
     tmp.copy(C_LIP).offsetHSL(0, 0, (h01(salt + j, 41) - 0.5) * 0.06);
-    tri(o, get(rim, j), get(rim, n), get(lip, n), tmp, GLOW_LIP);
-    tri(o, get(rim, j), get(lip, n), get(lip, j), tmp, GLOW_LIP);
+    tri(o, get(rim, j), get(rim, n), get(lip, n), tmp, ROCK_OUTCROP_3D.GLOW_LIP);
+    tri(o, get(rim, j), get(lip, n), get(lip, j), tmp, ROCK_OUTCROP_3D.GLOW_LIP);
     tmp.copy(C_SHOULDER).offsetHSL(0, 0, (h01(salt + j, 43) - 0.5) * 0.1);
-    tri(o, get(lip, j), get(lip, n), get(shoulder, n), tmp, GLOW_SIDE);
-    tri(o, get(lip, j), get(shoulder, n), get(shoulder, j), tmp, GLOW_SIDE);
+    tri(o, get(lip, j), get(lip, n), get(shoulder, n), tmp, ROCK_OUTCROP_3D.GLOW_SIDE);
+    tri(o, get(lip, j), get(shoulder, n), get(shoulder, j), tmp, ROCK_OUTCROP_3D.GLOW_SIDE);
     tmp.copy(C_SIDE).lerp(C_FOOT, h01(salt + j, 45) * 0.7);
     if (crack(j)) tmp.lerp(C_CRACK, 0.55);
-    tri(o, get(shoulder, j), get(shoulder, n), get(base, n), tmp, GLOW_SIDE * 0.7);
-    tri(o, get(shoulder, j), get(base, n), get(base, j), tmp, GLOW_SIDE * 0.7);
+    tri(o, get(shoulder, j), get(shoulder, n), get(base, n), tmp, ROCK_OUTCROP_3D.GLOW_SIDE * 0.7);
+    tri(o, get(shoulder, j), get(base, n), get(base, j), tmp, ROCK_OUTCROP_3D.GLOW_SIDE * 0.7);
     // Base band: ambient-occluded rock going into damp soil, mossy in patches.
     tmp.copy(C_FOOT).lerp(C_SOIL, 0.5).lerp(C_MOSS, h01(salt + j, 63) < 0.45 ? 0.6 : 0);
-    tri(o, get(base, j), get(base, n), get(foot, n), tmp, GLOW_SIDE * 0.4);
-    tri(o, get(base, j), get(foot, n), get(foot, j), tmp, GLOW_SIDE * 0.4);
+    tri(o, get(base, j), get(base, n), get(foot, n), tmp, ROCK_OUTCROP_3D.GLOW_SIDE * 0.4);
+    tri(o, get(base, j), get(foot, n), get(foot, j), tmp, ROCK_OUTCROP_3D.GLOW_SIDE * 0.4);
     // Skirt: soil and moss spreading out onto the ground from the base.
     tmp.copy(C_MOSS).lerp(C_SOIL, h01(salt + j, 65) * 0.6);
-    tri(o, get(base, j), get(skirt, n), get(base, n), tmp, GLOW_SIDE * 0.5);
-    tri(o, get(base, j), get(skirt, j), get(skirt, n), tmp, GLOW_SIDE * 0.5);
+    tri(o, get(base, j), get(skirt, n), get(base, n), tmp, ROCK_OUTCROP_3D.GLOW_SIDE * 0.5);
+    tri(o, get(base, j), get(skirt, j), get(skirt, n), tmp, ROCK_OUTCROP_3D.GLOW_SIDE * 0.5);
   }
 }
 
@@ -133,9 +118,9 @@ function simBlock(o: Out, b: RockBoulder, id: number, i: number, end: boolean): 
   const salt = id * 17 + i * 5;
   block(o, {
     cx: (b.x0 + b.x1 - 1) / 2,
-    zc: Z_MID + (h01(salt, 2) - 0.5) * 0.4,
+    zc: ROCK_FIT_3D.Z_MID + (h01(salt, 2) - 0.5) * 0.4,
     hx: (b.x1 - b.x0) / 2 + (end ? 0.15 : 0.1),
-    hz: Z_HALF * (0.9 + 0.2 * h01(salt, 1)),
+    hz: ROCK_FIT_3D.Z_HALF * (0.9 + 0.2 * h01(salt, 1)),
     top: b.top,
     foot: b.foot,
     salt,
@@ -154,7 +139,7 @@ function satellites(o: Out, def: RefugeDefOf<'rock'>): void {
     const s = 0.45 + 0.35 * h01(salt, 2);
     block(o, {
       cx: x,
-      zc: front ? Z_MID + Z_HALF + 0.5 + s * 0.6 : Z_MID - Z_HALF - 0.4 - s * 0.6,
+      zc: front ? ROCK_FIT_3D.Z_MID + ROCK_FIT_3D.Z_HALF + 0.5 + s * 0.6 : ROCK_FIT_3D.Z_MID - ROCK_FIT_3D.Z_HALF - 0.4 - s * 0.6,
       hx: s * (1.1 + 0.6 * h01(salt, 3)),
       hz: s,
       top: b.foot + (front ? 0.3 : 0.55) * s + 0.25,
@@ -167,7 +152,7 @@ function satellites(o: Out, def: RefugeDefOf<'rock'>): void {
 /** A few hardy grass blades (thin 3-sided spikes) in the crack at x, between heights. */
 function tufts(o: Out, x: number, y: number, id: number, salt: number): void {
   for (let k = 0; k < 4; k++) {
-    const z = Z_MID + (h01(id * 7 + salt, k + 51) - 0.5) * 3.2;
+    const z = ROCK_FIT_3D.Z_MID + (h01(id * 7 + salt, k + 51) - 0.5) * 3.2;
     const bx = x + (h01(id * 7 + salt, k + 53) - 0.5) * 0.25;
     const h = 0.22 + 0.2 * h01(id * 7 + salt, k + 55);
     const lean = (h01(id * 7 + salt, k + 57) - 0.5) * 0.2;

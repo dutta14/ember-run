@@ -3,13 +3,14 @@ import { LAYER } from '../../../config/rules/engine';
 import { FIRE_FX } from '../../../config/look/fire';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../../sim/fire';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED, mix } from '../../shared/palette';
+import { mix } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
 import type { CrownFlares } from './crownFlares';
 import { visIntensity } from './intensity';
 import { capFor, PKind, Pool, range, rnd, stepPool } from './particles';
+import { PALETTE } from '../../../config/look/palette';
 
 /** Turns spawn rates (per second) into whole particles, carrying the fraction to the next frame. */
 export class SpawnRates {
@@ -203,14 +204,14 @@ export class Emitters {
       p.life = range(2, 3);
       p.size0 = 0.8;
       p.size1 = 2.5;
-      p.color = FIXED.smolderSmoke;
+      p.color = PALETTE.FIXED.smolderSmoke;
     } else {
       p.vx = wind * 0.6;
       p.vy = range(1.4, 2.4);
       p.life = range(5, 8);
       p.size0 = 2;
       p.size1 = range(9, 14);
-      p.color = mix(FIXED.smokeDark, FIXED.smokeWarm, Math.min(1, Math.max(0, Math.abs(distFromFront) / 40)));
+      p.color = mix(PALETTE.FIXED.smokeDark, PALETTE.FIXED.smokeWarm, Math.min(1, Math.max(0, Math.abs(distFromFront) / 40)));
     }
     p.sprite.tint = p.color;
   }

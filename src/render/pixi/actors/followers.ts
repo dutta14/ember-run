@@ -8,13 +8,14 @@ import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { refugeDanger, type Refuge } from '../../../sim/refuges';
 import { SPECIES } from '../../../sim/species';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED, smoothstep } from '../../shared/palette';
+import { smoothstep } from '../../shared/palette';
 import type { Camera } from '../camera';
 import { drawOf } from '../refugeKinds';
 import { SPECIES_PAINTERS } from '../speciesDraw';
 import type { ViewFlags } from '../terrainView';
 import type { ActorFx } from './fx';
 import { callArcs, createDrawPose, drawCarried, drawFetched, setPose } from './riders';
+import { PALETTE } from '../../../config/look/palette';
 
 /** Seconds for a rabbit's hop from the bank into its huddle slot. */
 const HOP_IN_S = 0.6;
@@ -236,7 +237,7 @@ export class Followers {
         const half = 0.26 * S * cam.ppm;
         const bx = cam.sx(x);
         wo.rect(bx - half, top, half * 2, cam.sy(y - 0.2) - top).fill({ color: water, alpha: 0.82 });
-        wo.rect(bx - half, top - 1, half * 2, 2).fill({ color: FIXED.waterSparkle, alpha: 0.55 });
+        wo.rect(bx - half, top - 1, half * 2, 2).fill({ color: PALETTE.FIXED.waterSparkle, alpha: 0.55 });
       }
     }
   }

@@ -1,7 +1,7 @@
 import './overlay.css';
 import { t, type TextKey } from '../../copy';
 import type { Refuge } from '../../sim/refuges';
-import { cssHex, FIXED, lerp3 } from '../shared/palette';
+import { cssHex, lerp3 } from '../shared/palette';
 import { insetLabel } from '../shared/refugeLabel';
 import { ICON_GRID, ICONS, type IconName } from '../../iconPaths';
 import { rulesOf } from '../../sim/refugeKinds';
@@ -11,6 +11,8 @@ import type { Display } from './display';
 import type { InsetPass } from './inset';
 import type { RefugeLayer } from './refuge';
 import type { CameraRig } from './rig';
+import { OVERLAY_3D } from '../../config/look/three/scene';
+import { PALETTE } from '../../config/look/palette';
 
 const NS = 'http://www.w3.org/2000/svg';
 const POOL = 6;
@@ -19,9 +21,6 @@ const POOL = 6;
 const KIND_GLYPH: Readonly<Record<RefugeKind, IconName>> = { stream: 'droplet', rock: 'rock', meadow: 'meadow' };
 const STATE_GLYPH: Readonly<Partial<Record<Refuge['state'], IconName>>> = { banked: 'check', failed: 'arrowAway' };
 const glyphPath = (name: IconName): string => ICONS[name].paths.join(' ');
-
-/** U5 countdown ring radius in the 40-unit marker frame (sits on the plate's dark backing ring). */
-export const ARC_R = 17.5;
 
 /** Shelter countdown 1 → 0: time left until the kind's safety valve resolves it (render-facing read only). */
 function shelterLeft(r: Refuge): number {
@@ -83,14 +82,14 @@ export class Overlay {
       svg.setAttribute('viewBox', `0 0 ${ICON_GRID.size} ${ICON_GRID.size}`);
       const path = document.createElementNS(NS, 'path');
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', cssHex(FIXED.plateInk));
+      path.setAttribute('stroke', cssHex(PALETTE.FIXED.plateInk));
       path.setAttribute('stroke-width', String(ICON_GRID.stroke));
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(path);
       const flame = document.createElement('span');
       flame.className = 'er3d-flame';
-      flame.innerHTML = `<svg viewBox="-6 -6 12 12" width="9" height="9"><path d="M0 -5 Q5 0 2.5 4 L-2.5 4 Q-5 0 0 -5 Z" fill="${cssHex(FIXED.dangerRing)}"/></svg>`;
+      flame.innerHTML = `<svg viewBox="-6 -6 12 12" width="9" height="9"><path d="M0 -5 Q5 0 2.5 4 L-2.5 4 Q-5 0 0 -5 Z" fill="${cssHex(PALETTE.FIXED.dangerRing)}"/></svg>`;
       // U5: the countdown is a thin arc around the plate (no separate bubble); the count rides on the plate.
       const ring = document.createElementNS(NS, 'svg');
       ring.setAttribute('class', 'er3d-arc');
@@ -100,7 +99,7 @@ export class Overlay {
       const arc = document.createElementNS(NS, 'circle');
       arc.setAttribute('class', 'er3d-arc-fill');
       for (const c of [track, arc]) {
-        c.setAttribute('r', String(ARC_R));
+        c.setAttribute('r', String(OVERLAY_3D.ARC_R));
         c.setAttribute('pathLength', '1');
       }
       ring.append(track, arc);
@@ -158,7 +157,7 @@ export class Overlay {
       mk.label = label;
       mk.pill.textContent = label;
     }
-    if (state === 'sheltering') mk.root.style.setProperty('--er-ring', cssHex(lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, m.danger)));
+    if (state === 'sheltering') mk.root.style.setProperty('--er-ring', cssHex(lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, m.danger)));
     else mk.root.style.removeProperty('--er-ring');
     let sc = Math.max(0.8, uiScale);
     let op = 1;
@@ -204,7 +203,7 @@ export class Overlay {
       this.insetState = state;
       el.dataset.state = state;
     }
-    const ring = state === 'sheltering' ? lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, danger) : state === 'failed' ? FIXED.failedRing : FIXED.coolRing;
+    const ring = state === 'sheltering' ? lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, danger) : state === 'failed' ? PALETTE.FIXED.failedRing : PALETTE.FIXED.coolRing;
     el.style.setProperty('--er-ring', cssHex(ring));
     const text = insetLabel(ref, danger);
     if (text !== this.insetText) {

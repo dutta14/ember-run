@@ -2,10 +2,10 @@ import type { Vector3, Vector4, Color } from 'three';
 import type { Drift } from '../../sim/embers';
 import { FIRE_ART } from '../../config/look/fire';
 import { valueNoise1D } from '../../sim/noise';
-import { FIXED } from '../shared/palette';
 import type { Batch } from './batch';
 import type { Frame } from './frame';
 import { lin } from './species/kit';
+import { PALETTE } from '../../config/look/palette';
 
 const EC = FIRE_ART.EMBER_CARRY;
 /** M96-4: carried-ember halo quad side at actor scale `S` (smaller and behind the head; the face is never hidden). */
@@ -15,14 +15,14 @@ export const emberHaloSide = (S: number, fading: boolean): number => (fading ? 0
 export const MAX_FX = 48;
 
 const C = {
-  emberCore: lin(FIXED.emberCore),
-  emberGlow: lin(FIXED.emberGlow),
-  emberFade: lin(FIXED.emberFade),
-  driftCore: lin(FIXED.driftCore),
-  driftGlow: lin(FIXED.driftGlow),
+  emberCore: lin(PALETTE.FIXED.emberCore),
+  emberGlow: lin(PALETTE.FIXED.emberGlow),
+  emberFade: lin(PALETTE.FIXED.emberFade),
+  driftCore: lin(PALETTE.FIXED.driftCore),
+  driftGlow: lin(PALETTE.FIXED.driftGlow),
   splash: lin(0xdff6f8),
   drop: lin(0xbfe9ef),
-  ring: lin(FIXED.rabbitTail),
+  ring: lin(PALETTE.FIXED.rabbitTail),
 };
 
 type FxKind = 'ring' | 'drop' | 'splash' | 'droplet';

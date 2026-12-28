@@ -1,5 +1,6 @@
 import { TREE_ART } from '../../../config/look/trees';
-import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, tube, TRUNK_W, type Lod, type Rng, type V3 } from './builder';
+import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, tube, type Lod, type Rng, type V3 } from './builder';
+import { BUILDER_3D } from '../../../config/look/three/trees';
 
 /**
  * Aspen (M4.95 design spec §4, §6.3): the white S-bent trunk and forks (part 0, the burnt skeleton), fine
@@ -47,7 +48,7 @@ interface ForkLine {
 
 function forkLine(f: Fork, fi: number, rng: Rng): ForkLine {
   const [h, a, L, upDeg] = f;
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   const up = (upDeg + 8 * rng(60 + fi)) * DEG;
   const p: V3 = [bend(h), h, 0];
   const d: V3 = [Math.cos(a) * Math.sin(up), Math.cos(up), Math.sin(a) * Math.sin(up)];
@@ -179,7 +180,7 @@ function forkTube(b: Builder, fl: ForkLine, sides: number): void {
 
 /** LOD0 (§4.1–§4.3): trunk, 6 forks, 17 twigs, 30 clusters, 3 stubs. */
 function aspen0(b: Builder, rng: Rng): void {
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   const tt = AS.twigs;
   trunk(b, 6, 4, 0.8, tw / 2, tw / 4.5, 1.15, bend);
   const forks = FORKS0.map((f, fi) => forkLine(f, fi, rng));
@@ -247,7 +248,7 @@ function aspen0(b: Builder, rng: Rng): void {
 
 /** LOD1 (§6.3): trunk, 3 forks, 9 clusters of 5 cards. */
 function aspen1(b: Builder, rng: Rng): void {
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   const L1 = AS.lod1;
   trunk(b, 4, 2, 0.8, tw / 2, tw / 4.5, 1.15, bend);
   const forks = FORKS1.map((f, fi) => forkLine(f, fi, rng));
@@ -270,7 +271,7 @@ function aspen1(b: Builder, rng: Rng): void {
 
 /** LOD2 (§6.3): trunk and 4 clusters of 2 crossed vertical cards at the M4.5 blob centres. */
 function aspen2(b: Builder, rng: Rng): void {
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   trunk(b, 3, 1, 0.7, tw / 2, tw / 4, 1);
   const s = AS.lod2.size;
   const w = TC.normal.aspen[2];

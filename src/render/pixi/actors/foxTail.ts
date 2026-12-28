@@ -1,7 +1,7 @@
 import { Graphics } from 'pixi.js';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
+import { PALETTE } from '../../../config/look/palette';
 
 const TAIL_N = 8;
 const TAIL_LEN = 0.55;
@@ -97,9 +97,9 @@ export class FoxTail {
     const tipY = cam.sy(this.y[TAIL_N - 1] ?? 0);
     const pts = [...left, tipX, tipY];
     for (let i = 0; i < right.length; i += 2) pts.push(right[i] ?? 0, right[i + 1] ?? 0);
-    g.poly(pts).fill({ color: FIXED.fox, alpha });
+    g.poly(pts).fill({ color: PALETTE.FIXED.fox, alpha });
     const tip = [...tipLeft, tipX, tipY];
     for (let i = 0; i < tipRight.length; i += 2) tip.push(tipRight[i] ?? 0, tipRight[i + 1] ?? 0);
-    g.poly(tip).fill({ color: FIXED.foxTailTip, alpha });
+    g.poly(tip).fill({ color: PALETTE.FIXED.foxTailTip, alpha });
   }
 }

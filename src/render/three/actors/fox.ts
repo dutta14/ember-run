@@ -14,7 +14,8 @@ import { DEG } from '../species/kit';
 import { RIDE_SEATS } from '../species/owlMotion';
 import { AuthoredFox } from './foxSwap';
 import { FoxTrail } from './foxTrail';
-import { FOX_Z, type ActorInput, type ActorParts } from './parts';
+import { type ActorInput, type ActorParts } from './parts';
+import { PARTS_3D } from '../../../config/look/actors/stage';
 
 const N_BONES = FOX_BONE.tail + FOX_TAIL_N;
 type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
@@ -125,7 +126,7 @@ export class FoxActor {
     this.yawK = ramp01(this.yawK, p.facing < 0, dt / 0.16);
     const yk = 0.5 - 0.5 * Math.cos(this.yawK * Math.PI);
     root.rotation.set(0, -Math.PI * yk, 0);
-    root.position.set(p.x, p.y, FOX_Z);
+    root.position.set(p.x, p.y, PARTS_3D.FOX_Z);
     root.scale.setScalar(S);
 
     // Jump squash / stretch (volume-preserving).
@@ -217,8 +218,8 @@ export class FoxActor {
     this.authored?.apply((out) => this.sample(out));
 
     // Feet / ear tip for the on-screen size check.
-    this.feet.set(p.x, p.y, FOX_Z);
-    this.top.set(p.x, p.y + 0.77 * S, FOX_Z);
+    this.feet.set(p.x, p.y, PARTS_3D.FOX_Z);
+    this.top.set(p.x, p.y + 0.77 * S, PARTS_3D.FOX_Z);
     this.trail.update(f, input, dt, parts, speed, facingSign);
   }
 

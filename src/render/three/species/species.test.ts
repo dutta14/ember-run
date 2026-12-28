@@ -6,15 +6,17 @@ import { OWLET } from '../../../config/rules/animals';
 import { SPECIES_ORDER } from '../../../sim/species';
 import { deer } from './deer';
 import { foxGeometry } from './fox';
-import { FOX_HOCK, FOX_LIMB, FOX_REACH } from './foxSkeleton';
+import { FOX_LIMB, FOX_REACH } from './foxSkeleton';
 import { crouchFor, followerHz, followerStride, foxDuty, foxGaitHz, landDrop, landSquash, legIK, pawPath, stepAir, wadePitch, type AirState } from './gait';
 import { lin, loft } from './kit';
 import { emberHaloSide } from '../actorsFx';
 import { FOLLOWER_MOTION } from './motion';
-import { CALL_OPEN_S, callPose, RIDE_SEATS, swoopPose } from './owlMotion';
+import { callPose, RIDE_SEATS, swoopPose } from './owlMotion';
 import { owlet, parentOwl } from './owlet';
 import { rabbit } from './rabbit';
 import { restPose } from './types';
+import { FOX_SKELETON_3D } from '../../../config/look/actors/fox';
+import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
 
 /** Follower geometry (what the `batch` generators build) by species. */
 const PARTS = { rabbit, deer, owlet } as const;
@@ -85,8 +87,8 @@ describe('species render table', () => {
   it('reproduces the hind rest pose from its rest paw position', () => {
     const g = FOX_LIMB.hind;
     const L = legIK(g.x0, -FOX_REACH.hind, g.l1, g.l2, 1, { a: 0, k: 0 });
-    expect(L.a).toBeCloseTo(FOX_HOCK.up, 4);
-    expect(L.k).toBeCloseTo(FOX_HOCK.lo, 4);
+    expect(L.a).toBeCloseTo(FOX_SKELETON_3D.FOX_HOCK.up, 4);
+    expect(L.k).toBeCloseTo(FOX_SKELETON_3D.FOX_HOCK.lo, 4);
   });
 
   it('caps the gallop cadence so stride length carries top speed, and slows the cycle with the ground speed', () => {
@@ -171,7 +173,7 @@ describe('species render table', () => {
   it('opens the calling owlet beak on the call beat and closes it between calls', () => {
     const out = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
     expect(callPose(0, out).call).toBe(0);
-    expect(callPose(CALL_OPEN_S + 0.08, out).call).toBeGreaterThan(0.8);
+    expect(callPose(OWL_MOTION_3D.CALL_OPEN_S + 0.08, out).call).toBeGreaterThan(0.8);
     expect(out.stretch).toBeGreaterThan(1);
     expect(callPose(1.1, out).call).toBe(0);
   });

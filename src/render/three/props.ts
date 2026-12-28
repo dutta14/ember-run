@@ -23,6 +23,7 @@ import { emissiveLambert, type FogUniforms } from './materials';
 import { packProps, PROP_IDS, type PropHandle, type PropId } from './propPack';
 import { boulderVariant, KIND_ATTR, PROP_BOULDER, PROP_LOG, PROP_STUMP, type PropKind } from './propKinds';
 import { floorY, meander } from './terrain';
+import { PROPS_3D } from '../../config/look/three/scene';
 
 /**
  * §C.7 props: boulders, rock clusters, fallen logs and stumps, placed deterministically per 64 m
@@ -138,7 +139,7 @@ function patchKind(shader: WebGLProgramParametersWithUniforms): void {
 const CAP = P.cap;
 const C_CHAR = new Color(P.colors.char);
 const C_FIRE_TINT = new Color(P.colors.fireTint);
-export const C_EMBER = new Color(0xff5a1e);
+export const C_EMBER = new Color(PROPS_3D.C_EMBER);
 const C_ROCK_FIRE = new Color(GROUND_ART.ROCK_FIRE.tint);
 const C_ROCK_SOOT = new Color(GROUND_ART.ROCK_FIRE.soot);
 const PF = GROUND_ART.PROP_FIRE;
