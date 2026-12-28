@@ -193,12 +193,13 @@ test.describe.serial('M9 the static tree, crate and rock swapped in as pine, log
 
   test('(33, c) each fixture draws in its gameplay view with copies on screen and no error', async () => {
     test.setTimeout(240_000);
-    for (const id of ['pine', 'log', 'refuge-rock']) await untilDrawn(page, id);
-    const d = await drawn(page);
-    expect(d.pine).toMatchObject({ form: 'kit', kind: 'authored' });
-    expect(d.log).toMatchObject({ form: 'model', kind: 'authored' });
-    expect(d['refuge-rock']).toMatchObject({ form: 'model', kind: 'authored' });
-    expect(d.fir?.kind, 'an id without a swap keeps its procedural entry').toBe('procedural');
+    // Each id checked in the snapshot that saw its copies drawn: scenery scrolls in and out of view, so a later
+    // read can find an id with none on screen.
+    for (const [id, form] of [['pine', 'kit'], ['log', 'model'], ['refuge-rock', 'model']] as const) {
+      const d = await untilDrawn(page, id);
+      expect(d[id], id).toMatchObject({ form, kind: 'authored' });
+      if (id === 'pine') expect(d.fir?.kind, 'an id without a swap keeps its procedural entry').toBe('procedural');
+    }
     const c = await content(page);
     expect(c.placed, 'no debug placement: the swap draws in gameplay').toBeNull();
     expect(c.errors).toEqual([]);
@@ -361,18 +362,22 @@ test.describe.serial('M9 authored swaps across a quality change (criterion 39f, 
     await page.getByRole('button', { name: 'Back', exact: true }).press('Enter', { timeout: 60_000 });
     await page.getByRole('button', { name: 'Resume', exact: true }).press('Enter', { timeout: 60_000 });
     await expect(page.locator('.pause[role="dialog"]')).toHaveCount(0, { timeout: 60_000 });
-    // An authored entry's Low file loads while its High keeps drawing (decision 31), so poll until every rebuild lands.
+    // An authored entry's Low file loads while its High keeps drawing (decision 31), so poll until every rebuild
+    // lands. Tier, kind and the drawn copies come from one snapshot per poll: the run plays on, so pines (and the
+    // fox's view) change between reads. Each poll lists what is still off.
     await expect
-      .poll(async () => {
-        const d = await drawn(page);
-        return AUTHORED.filter((id) => d[id]?.tier !== 'low');
-      }, { timeout: 90_000 })
+      .poll(
+        async () => {
+          const d = await drawn(page);
+          const off = AUTHORED.filter((id) => d[id]?.tier !== 'low' || d[id]?.kind !== 'authored').map((id) => `${id}: ${d[id]?.kind}/${d[id]?.tier}`);
+          if (d.fox?.instances !== 1) off.push(`fox instances ${d.fox?.instances}`);
+          if (!((d.pine?.instances ?? 0) > 0)) off.push(`pine instances ${d.pine?.instances}`);
+          return off;
+        },
+        { timeout: 90_000, message: 'every authored entry is on its Low tier, still authored, with the fox and pines drawn' },
+      )
       .toEqual([]);
     await nextFrames(page, 3);
-    const d = await drawn(page);
-    for (const id of AUTHORED) expect(d[id], id).toMatchObject({ kind: 'authored', tier: 'low' });
-    expect(d.fox?.instances).toBe(1);
-    expect(d.pine?.instances).toBeGreaterThan(0);
     const c = await content(page);
     expect(c.errors).toEqual([]);
     expect(watch.glErrors()).toEqual([]);
