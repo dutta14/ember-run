@@ -62,6 +62,8 @@ async function openGame(page: Page, { query = '', settings = {} }: { query?: str
 async function startRun(page: Page, plan: AutopilotPlan | null = null): Promise<void> {
   if (plan) await page.evaluate((p) => window.__ember!.autopilot(p), plan);
   const howto = page.locator('#title-howto');
+  // A one-shot read is safe: the title opens How to play on mount (first launch only) and only player input closes
+  // it, so it cannot change between this read and the Escape.
   if (await howto.isVisible()) {
     await page.keyboard.press('Escape');
     await expect(howto).toBeHidden();
@@ -351,18 +353,18 @@ test.describe.serial('M4.5 seed-1 stay run: stream, toast stack and refuge marke
   test('a banked stream marker reads "Safe N" with the number of animals saved', async () => {
     const id = await page.evaluate(() => (window as unknown as { __marker: MarkerRec }).__marker.id);
     expect(id, 'the line sheltered').toBeGreaterThanOrEqual(0);
-    const state = await untilArg(
+    // The outcome and its count from the same snapshot.
+    const { state, count } = await untilArg(
       page,
       (rid) => {
         const r = window.__ember!.world.refuges.all().find((x) => x.def.id === rid);
-        return r && (r.state === 'banked' || r.state === 'failed') ? r.state : null;
+        return r && (r.state === 'banked' || r.state === 'failed') ? { state: r.state, count: r.count } : null;
       },
       id,
       30_000,
       'the stream to resolve',
     );
     expect(state, 'the seed-1 stay plan banks its stream').toBe('banked');
-    const count = await page.evaluate((rid) => window.__ember!.world.refuges.all().find((x) => x.def.id === rid)!.count, id);
     await expect(page.locator('.er3d-marker[data-state="banked"] .er3d-pill')).toHaveText(`Safe ${count}`);
     watch.expectClean();
   });
