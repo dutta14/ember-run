@@ -37,8 +37,21 @@ A `?debug=1` overlay that shows this frame against its budget: frame ms (p50/p95
 
 | Check | Result |
 | --- | --- |
-| Bundle per load path (`gzip -9`, sum of the JS each path downloads) | `cb6d847` → M9.8: 3D 362,732 → 362,780 B, 2D 207,292 → 207,348 B. With chunk hashes masked (they change the gzip size by a few bytes) both paths grow by **47 B**, all in `index`: 31 B for the clock probe (113 B minified) and 16 B for the changed lazy import and its call (21 B minified) |
-| Other chunks | `ThreeRenderer`, `Renderer`, `weather` and the player stylesheet are identical apart from chunk hashes. The overlay is only in `budgetProbe` (1,776 B, was `renderTiming` 573 B), loaded with `?debug=1` |
+| Bundle per load path (`gzip -9`, sum of the JS each path downloads) | `cb6d847` → M9.8: 3D 362,732 → 362,781 B, 2D 207,292 → 207,343 B. With chunk hashes masked (they change the gzip size by a few bytes) both paths grow by **47 B**, all in `index`: 31 B for the clock probe (113 B minified) and 16 B for the changed lazy import and its call (21 B minified) |
+| Other chunks | `ThreeRenderer`, `Renderer`, `weather` and the player stylesheet are identical apart from chunk hashes. The overlay is only in `budgetProbe` (1,835 B, was `renderTiming` 573 B), loaded with `?debug=1` |
+
+### Target sources
+
+The base of each count target in `src/game/frameBudget/targets.ts`: the highest value per tier over every local `*-perf.txt` log, leaving out samples with extra animals placed. The logs sit in gitignored `docs/milestones/*/screens/` folders, so their lines are quoted here in full ([decision 16](decisions.md)). M8's committed table gives means of three runs (High fire 55.7 draws, Low fire 30.7), which is why it reads lower.
+
+| Tier | Base | Log line | Run | Viewport | Text |
+| --- | --- | --- | --- | --- | --- |
+| High | draws 56 | `m8/screens/c48-perf.txt:12` | M8 skinned stress, fire, no animals placed; line 19 also reads 56 | 1280×720, DPR 1 | `c48 high 1 fire none r1 load 11.2: mean 31.07 ms, p50 31.00 ms, p95 36.50 ms, n 304, draws 56, tris 166844` |
+| High | triangles 190,404 | `m8/screens/c48-perf.txt:17` | M8 skinned stress, calm, no animals placed | 1280×720, DPR 1 | `c48 high 1 calm none r2 load 8.4: mean 33.63 ms, p50 33.10 ms, p95 41.00 ms, n 281, draws 54, tris 190404` |
+| Medium | draws 47, triangles 101,586 | `m4.96/screens/m496-after2-perf.txt:6` | M4.96 final, fire; every Medium line reads 47 draws | 1280×720, DPR 1 | `m496-after2 medium 1 fire: mean 22.13 ms, p95 26.60 ms, n 432, draws 47, tris 101586` |
+| Low | draws 31 | `m8/screens/c48-perf.txt:16` | M8 skinned stress, fire, no animals placed; line 23 also reads 31 | 1280×720, DPR 1 | `c48 low 1 fire none r1 load 8.5: mean 15.66 ms, p50 15.50 ms, p95 18.50 ms, n 614, draws 31, tris 34222` |
+| Low | triangles 35,868 | `m8/screens/c48-perf.txt:5` | M8 skinned stress, calm, no animals placed | 1280×720, DPR 1 | `c48 low 1 calm none r0 load 14.0: mean 20.20 ms, p50 20.10 ms, p95 23.80 ms, n 472, draws 29, tris 35868` |
+| Low, phone (not a base) | draws 24, triangles 13,756 | `m4.96/screens/m496-after2-perf.txt:7` | M4.96 final, calm | 390×844, DPR 2 | `m496-after2 low mobile calm: mean 10.47 ms, p95 11.90 ms, n 925, draws 24, tris 13756` |
 
 ## Defect ledger (R2)
 

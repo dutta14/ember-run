@@ -12,11 +12,8 @@ const HEADROOM = 1.5;
 /**
  * The highest value measured per tier, calm and full fire. `null`: never measured, so no target
  * (a cap in `config/engine.ts` is not a measurement; M9.8 decision 8).
- *
- * - High: draws 56, triangles 190,404. M8 skinned stress run, `none` rows, 1280×720
- *   (draws in docs/milestones/m8/README.md; triangles only in its local log `screens/c48*-perf.txt`).
- * - Medium: draws 47 (docs/milestones/m4.96/README.md); triangles 101,586 (its local log `screens/m496-after*-perf.txt`).
- * - Low: draws 31, triangles 35,868. Same M8 run as High; the 390×844 phone draws less (24 and 13,756, M4.96).
+ * The exact log line behind each value is in docs/milestones/m9.8/README.md, "Target sources" (decision 16):
+ * High and Low from the M8 skinned stress run without its placed animals, Medium from M4.96's final runs.
  */
 const MEASURED: Readonly<Record<QualityTier, Readonly<Record<BudgetCount, number | null>>>> = {
   high: { drawCalls: 56, triangles: 190_404, particles: null, lights: null },
