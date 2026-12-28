@@ -160,7 +160,7 @@ The rain is the ending's main event, so it's built to the same fidelity bar as t
   - Where rain meets flame, the flames shrink and gutter, and **steam** rises white in place of black smoke.
   - Embers hiss out mid-air. The smoke column breaks up and thins as the storm passes.
 - **The fire dies in front of you:** cells go out in the order the sim puts them out, so the player watches the front collapse: crowns first, then shrubs, then the last ground fire flickering out into steam. The final flames die where the player can see them.
-- **The fox and animals:** the fox's fur darkens with wet and it shakes itself once the fire near it is out (the shake M9.98 builds for leaving a stream). The followers huddle in close, then lift their heads.
+- **The fox and animals:** the fox's fur darkens with wet and it shakes itself once the fire near it is out (the shake M9.99 builds for leaving a stream). The followers huddle in close, then lift their heads.
 - **Light:** the colour grade moves from fire amber to a storm blue-grey, and the vignette relaxes. After the last flame, a break in the clouds lets light through over the route.
 - **Sound:** the rain grows from patter to a downpour, with drops on leaves, rock and water. Flames hiss and sizzle where they go out, and the fire's roar fades out under the storm. The tense and urgent music layers fall away to the calm bed.
 - **Readability:** the rain must never hide the fox, the followers or the last flames. Rain layers sit behind and around them, not over them.
