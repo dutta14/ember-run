@@ -39,6 +39,11 @@ A seeded batch runner that plays N seeds under named policies and writes one JSO
 
 | Check | Result |
 | --- | --- |
+| 1,000-seed forager batch (`autopilot`, seeds 1–1000, in-process) | **7.1 s** wall time including the bundle step (3,372,740 steps); a second run gives the same bytes. MacBook Air (M1, 8 GB), macOS 26.6.2, Node 22.21.0 |
+| The same over the external protocol | Slower: `sample_agent.py` takes 47.9 s for 300 seeds on that machine, so 1,000 would take about 2 min 40 s. Its rows match in-process `greedy` byte for byte |
+| Byte-identical batches | CI's `build` job compares with `cmp`: forager `autopilot` twice, `greedy` in TypeScript against Python (40 seeds each), Ember Run `random` in-process against a Node agent over the protocol (24 seeds, 3,600 steps). All equal locally |
+| Protocol errors | Unit tests for every case; also run through the CLI: malformed line, unknown key, early exit and timeout each exit 1 and name the seed and step, and write no rows |
+| Player bundles (`gzip -9`, sum of the JS each load path downloads) | `5f3b91d` → M9.95: 3D 362,784 → 362,784 B, 2D 207,374 → 207,374 B. Built in sibling folders the two `dist/` trees are identical, file names and hashes included |
 
 ## Defect ledger (R2)
 
