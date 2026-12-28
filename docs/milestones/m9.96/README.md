@@ -38,8 +38,10 @@ The 2D (Pixi) renderer, the low-end fallback, was frozen as "byte-identical" at 
 | --- | --- |
 | Parity test | `src/render/pixi/renderParity.test.ts`, committed first against the untouched code (`4ec9bd3`): 18 pinned hashes, from building the stage through 16 scenes to destroying it. Unchanged after each of the three splits; only its two import paths moved |
 | The parity test can fail | 41 single-value changes to the untouched code (colours, alphas, sizes, positions, camera shakes and holds), one at a time in a copy outside the repo. The first draft missed 5; scenes were added before pinning, and all 41 now fail it |
+| QA fail-proof (against the split code) | 42 single-value changes across the new modules (plume tint, vignette alpha, fox vertex, framing spring, refuge icon size, `frame.ts` order swaps, missing `reactions.ts` calls, `sceneGraph` layer swaps, `resetRun` lines), one at a time in a scratch worktree. 37 failed it. Of the 5 that passed, 2 are equivalent order swaps (`smokeVeil`/shimmer; glows/plume), 1 is the near-miss threshold 0.7 → 0.69 (finer than the frame step), and 2 were real gaps (R2 #1). Two scenes were added, pinned from `4ec9bd3`; both gaps now fail it |
+| QA-added scenes | `caughtTwice` and `nearMissRestart`, run on a second renderer after `destroy`, so no existing pin moved. `runReset.test.ts` adds 5 focused checks of what `resetRun` clears (leave arc, framing holds, heat shake, spring snap, near-miss pulse) |
 | GOLDEN (`world.test.ts`) | Unchanged |
-| Unit suite | 134 files, 2,633 tests → 135 files, 2,637 tests, all passing; typecheck, `typecheck:e2e` and knip clean |
+| Unit suite | 134 files, 2,633 tests → 136 files, 2,644 tests, all passing (3 runs); typecheck, `typecheck:e2e`, knip and build clean |
 | Hub lines | `Renderer.ts` 486 → 144; actors 1,060 → 101 (`actors/view.ts`); fire 697 → 93 (`fire/view.ts`); `inset.ts` 178 → 175 |
 | Player bundles (`gzip -9`, sum of the JS each load path downloads) | `c1385af` → M9.96: 3D 362,781 → 362,774 B; 2D 207,343 → 208,738 B (+1,395 B, 0.7%, module overhead) |
 | E2E | All 8 shards pass in CI run [52395131396](https://github.com/dutta14/ember-run/actions/runs/52395131396) at `28a9200`; the parity hashes, written on ARM, pass there on x64 too |
@@ -48,6 +50,7 @@ The 2D (Pixi) renderer, the low-end fallback, was frozen as "byte-identical" at 
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M9.96 | Game QA | QA | Minor | 2D parity test | None | The parity test couldn't see `resetRun` dropping `leave.reset()` (a second game over would leap from the first catch's origin) or `screen.reset()` (a near-miss pulse would carry across a restart within 0.7 s). The code was correct; the proof had a hole | `c2f4c3d` |
 
 ## Effort (R3)
 
