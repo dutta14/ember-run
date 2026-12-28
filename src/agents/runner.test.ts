@@ -7,6 +7,9 @@ import { decodeAct, decodeReady, decodeRunner } from './protocol';
 import { parseSeeds, runBatch } from './runner';
 import { runExternalBatch, serveAgent, type Link } from './session';
 
+// Whole seeded runs take up to ~3 s alone, so the 5 s default timed out under a loaded full suite (QA, M9.95).
+vi.setConfig({ testTimeout: 20_000 });
+
 const BUILD = { build: 'abc1234' };
 const SEEDS = [1, 2, 3];
 const jsonl = (rows: readonly unknown[]): string => rows.map((r) => JSON.stringify(r)).join('\n');
@@ -144,5 +147,82 @@ describe('external protocol', () => {
   it('fills an action in from the keys it was given', () => {
     expect(decodeAct<{ a: boolean; b: boolean }>('{"type":"act","act":{"b":true}}', ['a', 'b'])).toEqual({ a: false, b: true });
     expect(decodeReady('{"type":"ready","name":"mine"}')).toBe('mine');
+  });
+});
+
+describe('batch runner and protocol (QA)', () => {
+  it('writes rows that do not depend on the clock: no wall-clock value, the same bytes at another time', () => {
+    vi.useFakeTimers({ now: new Date('2001-02-03T04:05:06Z') });
+    try {
+      const early = jsonl(runBatch(new EmberEnv(600), ember.autopilot(), [4], BUILD));
+      vi.setSystemTime(new Date('2099-12-31T23:59:59Z'));
+      vi.advanceTimersByTime(123_456);
+      expect(jsonl(runBatch(new EmberEnv(600), ember.autopilot(), [4], BUILD))).toBe(early);
+      const now = Date.now();
+      for (const value of Object.values(JSON.parse(early) as Record<string, unknown>)) {
+        if (typeof value === 'number') expect(Math.abs(value - now)).toBeGreaterThan(1e9);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes only finite numbers, strings and the cause in a row, so every row is valid JSON with all its keys', () => {
+    for (const row of [...runBatch(new ForagerEnv(), forager.random(), [1, 2], BUILD), ...runBatch(new EmberEnv(1200), ember.random(), [1, 2], BUILD)]) {
+      expect(JSON.parse(JSON.stringify(row))).toEqual(row);
+      for (const value of Object.values(row)) expect(typeof value === 'string' || Number.isFinite(value)).toBe(true);
+      expect(['chill', 'heat', 'maxSteps']).toContain(row.cause);
+    }
+  });
+
+  it('gives different rows for different seeds, and the same rows for the same seeds in a new batch', () => {
+    const a = runBatch(new ForagerEnv(), forager.greedy(), [1, 2, 1], BUILD);
+    expect(a[0]).toEqual(a[2]);
+    expect(a[0]).not.toEqual({ ...a[1], seed: 1 });
+    expect(jsonl(runBatch(new ForagerEnv(), forager.greedy(), [1, 2, 1], BUILD))).toBe(jsonl(a));
+  });
+
+  const READY = '{"type":"ready","name":"x"}';
+  const ACT = '{"type":"act","act":{}}';
+  it('names the second seed and restarts the step count when a run after the first goes wrong', async () => {
+    await expect(runExternalBatch(new ForagerEnv(2), scripted(READY, ACT, ACT, 'garbage'), [7, 8], BUILD)).rejects.toThrow(
+      'seed 8, step 1: not JSON: garbage',
+    );
+  });
+
+  it('names the seed and step when the agent times out', async () => {
+    const lines = [READY, ACT, ACT, ACT];
+    const hung: Link = {
+      send: () => {},
+      receive: () => {
+        const line = lines.shift();
+        return line === undefined ? Promise.reject(new Error('no message from the agent in 10 s')) : Promise.resolve(line);
+      },
+    };
+    await expect(runExternalBatch(new ForagerEnv(), hung, [9], BUILD)).rejects.toThrow('seed 9, step 4: no message from the agent in 10 s');
+  });
+
+  it('stops before the first run when the agent acts before saying ready', async () => {
+    await expect(runExternalBatch(new ForagerEnv(), scripted(ACT), [1], BUILD)).rejects.toThrow('before the first run: expected "ready", got "act"');
+  });
+
+  it('stops on an empty line, null, or a message with no type', async () => {
+    for (const bad of ['', 'null', '{}']) {
+      await expect(runExternalBatch(new ForagerEnv(), scripted(READY, bad), [3], BUILD)).rejects.toThrow('seed 3, step 1:');
+    }
+  });
+
+  it('rejects an Ember Run action key on the forager, since each game announces its own keys', async () => {
+    await expect(runExternalBatch(new ForagerEnv(), scripted(READY, '{"type":"act","act":{"emberPressed":true}}'), [5], BUILD)).rejects.toThrow(
+      'seed 5, step 1: unknown action key "emberPressed"',
+    );
+  });
+
+  it('makes the agent side refuse a runner of another protocol or contract version before it plays', async () => {
+    const sent: string[] = [];
+    const hello = { type: 'hello', protocol: 2, contract: 1, game: 'forager', actions: [] };
+    const link: Link = { send: (l) => void sent.push(l), receive: () => Promise.resolve(JSON.stringify(hello)) };
+    await expect(serveAgent(forager.greedy(), 'forager', link)).rejects.toThrow('version mismatch');
+    expect(sent).toEqual([]);
   });
 });

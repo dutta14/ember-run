@@ -26,6 +26,12 @@ describe('external agent process', () => {
     kill();
   });
 
+  it('waits for a slow agent when the timeout is too long for a Node timer, instead of timing out at once', async () => {
+    const { link, finish } = agent('setTimeout(()=>console.log("late"),50)', 1e10);
+    expect(await link.receive()).toBe('late');
+    finish();
+  });
+
   it('reports a command that does not exist', async () => {
     await expect(openAgent('no-such-agent-command', 10).link.receive()).rejects.toThrow('could not start the agent');
   });

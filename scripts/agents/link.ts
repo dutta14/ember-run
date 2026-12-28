@@ -9,6 +9,9 @@ interface AgentProcess {
   kill(): void;
 }
 
+/** Node fires a longer timer at once (TimeoutOverflowWarning), so a huge `--timeout` waits about 24.8 days instead. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 /** Start an external agent and wrap its pipes as a `Link`. Its standard error is passed through. */
 export function openAgent(command: string, timeoutS: number): AgentProcess {
   const [file = '', ...args] = command.trim().split(/\s+/);
@@ -37,7 +40,7 @@ export function openAgent(command: string, timeoutS: number): AgentProcess {
       const timer = setTimeout(() => {
         wake = () => {};
         reject(new Error(`no message from the agent in ${timeoutS} s`));
-      }, timeoutS * 1000);
+      }, Math.min(timeoutS * 1000, MAX_TIMER_MS));
       wake = () => {
         const line = lines.shift();
         if (line === undefined && failure === null) return;
