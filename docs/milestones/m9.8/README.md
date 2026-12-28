@@ -44,6 +44,9 @@ A `?debug=1` overlay that shows this frame against its budget: frame ms (p50/p95
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M9.8 | qa | QA | Minor | tools | QA | A GPU-fenced `timeRender` window stalled each frame, so the overlay's frame ms (and the frame after the window) read OVER while it was open; decision 10 kept only render ms clean | `a4e2c0f` |
+| 2 | M9.8 | qa | QA | Minor | tools | QA | The first frame after a hidden tab comes back carries the whole hidden time as one frame-ms sample (the clock resyncs only on resume); it can't move p95 once the 120-frame window is full | open |
+| 3 | M9.8 | qa | QA | Minor | docs | QA | Every triangle base (190,404, 101,586, 35,868, 13,756) and the High 56 / Low 31 draw maxima exist only in gitignored `screens/*-perf.txt`; the committed M8 table has means 55.7 and 30.7 (Low × 1.5 = 46, not the 47 in `targets.ts` and the E2E) | open |
 
 ## Effort (R3)
 
