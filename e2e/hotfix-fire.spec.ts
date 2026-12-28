@@ -95,7 +95,9 @@ async function playUntilInsetDone(page: Page): Promise<void> {
     });
 }
 
-const readWatch = (page: Page): Promise<Watch> => page.evaluate(() => (window as unknown as { __hotfix: Watch }).__hotfix);
+/** The watch and the live fire gap in one page snapshot (call while paused, so `burning` and `gap` are the same step). */
+const readWatch = (page: Page): Promise<Watch & { gap: number }> =>
+  page.evaluate(() => ({ ...(window as unknown as { __hotfix: Watch }).__hotfix, gap: window.__ember!.world.snapshot().fireGap }));
 
 test.describe('Hotfix: the wildfire never stops, sheltering always resolves', () => {
   test('after a backburn starves the fire at a gap, it relights within seconds, the refuge banks and the inset frames the refuge', async ({ page }) => {
@@ -113,7 +115,8 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
         const r = w.refuges.get(0);
         return !!r && r.state !== 'sheltering' && w.fox.x > r.def.x1 + 250;
       },
-      { max: 200, label: 'the refuge to resolve and the fox to run 250 m past it' },
+      // Paused on that step: playing on, the fire could die down or fall back between the reads below.
+      { max: 200, pause: true, label: 'the refuge to resolve and the fox to run 250 m past it' },
     );
 
     const s = await readWatch(page);
@@ -122,8 +125,7 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     expect(s.resolvedAt - s.shelteredAt, 'it banks within the safety valve').toBeLessThanOrEqual(SAFETY_VALVE_S + 0.5);
     expect(s.maxExtinct, `the fire was never out longer than ${MAX_EXTINCT_S} s`).toBeLessThanOrEqual(MAX_EXTINCT_S + 0.5);
     expect(s.burning, 'the wildfire is burning behind the fox').toBeGreaterThan(0);
-    const gap = await page.evaluate(() => window.__ember!.world.snapshot().fireGap);
-    expect(gap, 'the fire is back on the fox’s heels (HUD indicator range)').toBeLessThan(95);
+    expect(s.gap, 'the fire is back on the fox’s heels (HUD indicator range)').toBeLessThan(95);
     expect(s.insetShown, 'the inset showed the sheltering refuge').toBeGreaterThan(0);
     expect(s.insetSky, 'the inset never framed unbuilt ground (sky)').toBe(0);
     watch.expectClean();
@@ -144,7 +146,7 @@ test.describe('Hotfix: the wildfire never stops, sheltering always resolves', ()
     // per-step record rather than a Node-side poll for 'sheltering'.
     await fastForwardUntil(page, () => (window as unknown as { __hotfix: Watch }).__hotfix.shelteredAt >= 0, { max: 60, label: 'rabbits to shelter in stream 1' });
     await playUntilInsetDone(page);
-    await fastForwardUntil(page, (w) => w.fox.x > w.refuges.get(0)!.def.x1 + 200, { max: 120, label: 'the fox to run 200 m past the refuge' });
+    await fastForwardUntil(page, (w) => w.fox.x > w.refuges.get(0)!.def.x1 + 200, { max: 120, pause: true, label: 'the fox to run 200 m past the refuge' });
 
     const s = await readWatch(page);
     expect(s.from, 'the close call was set up from the run’s first step').toBeLessThan(0.1);
