@@ -162,7 +162,7 @@ test.describe('M3.6 title: play prompt', () => {
     await seedReturning(page);
     await open2d(page);
     // innerText skips the closed flyout: Space is only named inside How to play's controls list.
-    expect(await page.locator('.title-col').innerText()).not.toMatch(/space/i);
+    await expect(page.locator('.title-col')).not.toContainText(/space/i, { useInnerText: true });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Space');
     await runStarted(page);
@@ -394,19 +394,25 @@ for (const vp of [
         await (name === 'Goals' ? goals(page) : howTo(page)).click();
         const panel = page.locator(`#${id}`);
         await expect(panel).toBeVisible();
-        // Poll: the entrance animation (and the sheet slide) can run long while the scene stalls frames.
+        // Placement and fit in one snapshot, polled until both hold: the entrance animation (and the sheet slide)
+        // can run long while the scene stalls frames, and Manrope swapping in from Google Fonts (the Linux fallback
+        // is wider) re-lays the panel, so a box read before the swap says nothing about the fit read after it.
+        // Each poll reports what is off; '' means the panel is inside the viewport and does not scroll.
         await expect
-          .poll(async () => {
-            const b = (await panel.boundingBox())!;
-            return b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 0.5 && b.y + b.height <= vp.height + 0.5;
-          }, { message: `#${id} lies inside ${vp.width}×${vp.height}` })
-          .toBe(true);
-        // Measure the laid-out panel in its web font (Manrope swaps in from Google Fonts; the Linux fallback is wider).
-        const fit = await panel.evaluate(async (el) => {
-          await document.fonts.ready;
-          return { over: el.scrollHeight - el.clientHeight, scroll: el.scrollHeight, client: el.clientHeight, manrope: document.fonts.check('500 15px Manrope') };
-        });
-        expect(fit.over, `#${id} scrolls: ${JSON.stringify(fit)}`).toBeLessThanOrEqual(1);
+          .poll(
+            () =>
+              panel.evaluate(async (el, v) => {
+                await document.fonts.ready;
+                const b = el.getBoundingClientRect();
+                const fit = { over: el.scrollHeight - el.clientHeight, scroll: el.scrollHeight, client: el.clientHeight, manrope: document.fonts.check('500 15px Manrope') };
+                const inside = b.left >= 0 && b.top >= 0 && b.right <= v.width + 0.5 && b.bottom <= v.height + 0.5;
+                return [inside ? '' : `outside: ${b.left},${b.top} ${b.width}×${b.height}`, fit.over <= 1 ? '' : `scrolls: ${JSON.stringify(fit)}`]
+                  .filter(Boolean)
+                  .join('; ');
+              }, vp),
+            { message: `#${id} lies inside ${vp.width}×${vp.height} with all its content shown without scrolling` },
+          )
+          .toBe('');
         if (name === 'How to play') {
           await expect(panel.locator('ol > li').last()).toBeInViewport({ ratio: 1 });
           await expect(panel.locator('.title-controls-list li').last()).toBeInViewport({ ratio: 1 });
