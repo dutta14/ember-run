@@ -1,0 +1,63 @@
+import { defineMeta } from './meta';
+import type { UI, FEEL, HAPTICS } from './ui';
+
+export const UI_META = defineMeta<typeof UI>('ui', {
+  STORE_HZ: { label: 'Store hz', unit: 'Hz', range: [10, 40] },
+  TOAST_MS: { label: 'Toast ms', unit: 'ms', range: [1200, 4800] },
+  OBJECTIVE_TOAST_MS: { label: 'Objective toast ms', unit: 'ms', range: [1750, 7000] },
+  MAX_TOASTS: { label: 'Max toasts', kind: 'int', range: [0, 4], step: 1 },
+  MERGE_WINDOW_MS: { label: 'Merge window ms', unit: 'ms', range: [750, 3000] },
+  TOAST_EXIT_MS: { label: 'Toast exit ms', unit: 'ms', range: [80, 320] },
+  ANNOUNCE_GAP_MS: { label: 'Announce gap ms', unit: 'ms', range: [750, 3000] },
+  HINT_MS: { label: 'Hint ms', unit: 'ms', range: [2000, 8000] },
+  RUN_OVER_DELAY_MS: { label: 'Run over delay ms', unit: 'ms', range: [300, 1200] },
+  RUN_OVER_LOCKOUT_MS: { label: 'Run over lockout ms', unit: 'ms', range: [300, 1200] },
+  DASH_HINT_DELAY_S: { label: 'Dash hint delay s', unit: 's', range: [2, 8] },
+});
+
+export const FEEL_META = defineMeta<typeof FEEL>('feel', {
+  LAND_MEDIUM: { label: 'Land medium', range: [3.5, 14] },
+  LAND_HARD: { label: 'Land hard', range: [5.5, 22] },
+  LAND_I0: { label: 'Land i0', range: [3, 12] },
+  LAND_I_RANGE: { label: 'Land i range', range: [4.5, 18] },
+  SPEED_MIN: { label: 'Speed min', range: [5, 20] },
+  SPEED_MAX: { label: 'Speed max', range: [6.5, 26] },
+  LINES_ON: { label: 'Lines on', range: [5.25, 21] },
+  LINES_OFF: { label: 'Lines off', range: [5, 20] },
+  LINES_ARM_S: { label: 'Lines arm s', unit: 's', range: [0.075, 0.3] },
+  NEAR_MISS_CLEARANCE: { label: 'Near miss clearance', range: [1, 4] },
+  NEAR_MISS_INTENSITY: { label: 'Near miss intensity', range: [0.1, 0.4] },
+  NEAR_MISS_COOLDOWN: { label: 'Near miss cooldown', range: [0.75, 3] },
+  HEAT_ON: { label: 'Heat on', range: [0.375, 1.5] },
+  HEAT_OFF: { label: 'Heat off', range: [0.35, 1.4] },
+  KICK_LAND_PX: { label: 'Kick land px', unit: 'px', range: [2.5, 10] },
+  KICK_LAND_MIN_I: { label: 'Kick land min i', range: [0.175, 0.7] },
+  FOV_DASH_DEG: { label: 'Fov dash deg', unit: '°', range: [0.6, 2.4] },
+  FOV_SPEED_DEG: { label: 'Fov speed deg', unit: '°', range: [0.75, 3] },
+  VIGNETTE_PEAK: { label: 'Vignette peak', range: [0.11, 0.44] },
+  VIGNETTE_PEAK_RF: { label: 'Vignette peak rf', range: [0.06, 0.24] },
+  GAP_MIN: { label: 'Gap min', range: [1.5, 6] },
+  STALL_HOLD_S: { label: 'Stall hold s', unit: 's', range: [0.6, 2.4] },
+});
+
+export const HAPTICS_META = defineMeta<typeof HAPTICS>('haptics', {
+  'LAND_HARD.0': { label: 'Land hard #1', range: [7, 28] },
+  'DASH.0': { label: 'Dash #1', range: [4, 16] },
+  'DASH.1': { label: 'Dash #2', range: [15, 60] },
+  'DASH.2': { label: 'Dash #3', range: [6, 24] },
+  'EMBER.0': { label: 'Ember #1', range: [3, 12] },
+  'EMBER.1': { label: 'Ember #2', range: [20, 80] },
+  'EMBER.2': { label: 'Ember #3', range: [3, 12] },
+  'BANKED.0': { label: 'Banked #1', range: [5, 20] },
+  'BANKED.1': { label: 'Banked #2', range: [50, 200] },
+  'BANKED.2': { label: 'Banked #3', range: [5, 20] },
+  'BANKED.3': { label: 'Banked #4', range: [50, 200] },
+  'BANKED.4': { label: 'Banked #5', range: [5, 20] },
+  'BANKED.5': { label: 'Banked #6', range: [50, 200] },
+  'BANKED.6': { label: 'Banked #7', range: [12, 48] },
+  'RUN_OVER.0': { label: 'Run over #1', range: [10, 40] },
+  'RUN_OVER.1': { label: 'Run over #2', range: [70, 280] },
+  'RUN_OVER.2': { label: 'Run over #3', range: [20, 80] },
+  'SAMPLE.0': { label: 'Sample #1', range: [5, 20] },
+  MIN_GAP_MS: { label: 'Min gap ms', unit: 'ms', range: [75, 300] },
+});

@@ -1,17 +1,13 @@
 import { posix } from 'node:path';
 
 /**
- * M7 layering guard (architecture §4.3, PM criterion 39): scans source text, so a forbidden import fails here even
+ * M7 layering guard (architecture §4.3, PM criterion 39), with M9.97's meta and registry edges: scans source text, so a forbidden import fails here even
  * when it would type-check. Keys are paths relative to `src/`.
  */
 const strip = (files: Record<string, string>, from: string): Record<string, string> =>
   Object.fromEntries(Object.entries(files).map(([k, v]) => [posix.join(from, k), v]));
 
-const SOURCES: Record<string, string> = {
-  ...strip(import.meta.glob<string>('./**/*.ts', { query: '?raw', import: 'default', eager: true }), 'biomes'),
-  ...strip(import.meta.glob<string>('../sim/**/*.ts', { query: '?raw', import: 'default', eager: true }), 'biomes'),
-  ...strip(import.meta.glob<string>('../config/**/*.ts', { query: '?raw', import: 'default', eager: true }), 'biomes'),
-};
+const SOURCES: Record<string, string> = strip(import.meta.glob<string>('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }), 'biomes');
 
 const IMPORT = /(?:^|\n)\s*(import|export)\s+(type\s+)?[^'"]*?from\s+'([^']+)'|import\('([^']+)'\)/g;
 const isTest = (f: string): boolean => /\.test\.tsx?$/.test(f);
@@ -47,7 +43,8 @@ export function layeringViolations(files: Record<string, string>): string[] {
         if (GAMEPLAY_HALF.has(file) && /presentation$/.test(e.to)) bad('the gameplay half never reads presentation');
       }
       if (file.startsWith('sim/') && PRESENTATION.has(e.to)) bad('the sim never reads presentation');
-      if (file.startsWith('config/') && !e.to.startsWith('config/')) {
+      if (!isTest(file) && file !== 'config/registry.ts' && (e.to.endsWith('.meta') || e.to === 'config/registry')) bad('only the registry imports meta; game code never imports either');
+      if (file.startsWith('config/') && !isTest(file) && !e.to.startsWith('config/')) {
         const speciesType = file === 'config/art/actors.ts' && e.to === 'sim/model' && e.typeOnly;
         if (!speciesType) bad('config/ imports only config/');
       }
@@ -57,8 +54,10 @@ export function layeringViolations(files: Record<string, string>): string[] {
 }
 
 describe('M7 layering guard', () => {
-  it('scans biomes/, sim/ and config/ sources', () => {
+  it('scans every source under src/', () => {
     const files = Object.keys(SOURCES);
+    expect(files).toContain('game/loop.ts');
+    expect(files).toContain('config/registry.ts');
     expect(files).toContain('biomes/presentation.ts');
     expect(files).toContain('biomes/pine/fire.ts');
     expect(files).toContain('sim/terrain.ts');
@@ -77,6 +76,9 @@ describe('M7 layering guard', () => {
         'sim/terrain.ts': "import type { BiomePresentation } from '../biomes/presentation';",
         'config/view.ts': "import { SIM } from '../sim/types';",
         'config/art/actors.ts': "import { Species } from '../../sim/model';",
+        'render/three/actors/rabbit.ts': "import { RABBIT_META } from '../../../config/look/actors/rabbit.meta';",
+        'game/loop.ts': "import { listTunables } from '../config/registry';",
+        'config/fox.ts': "import type { FOX_META } from './fox.meta';",
       }),
     ).toEqual([
       'biomes/schedule.ts → sim/world: biomes/ is a leaf',
@@ -85,6 +87,9 @@ describe('M7 layering guard', () => {
       'sim/terrain.ts → biomes/presentation: the sim never reads presentation',
       'config/view.ts → sim/types: config/ imports only config/',
       'config/art/actors.ts → sim/model: config/ imports only config/',
+      'render/three/actors/rabbit.ts → config/look/actors/rabbit.meta: only the registry imports meta; game code never imports either',
+      'game/loop.ts → config/registry: only the registry imports meta; game code never imports either',
+      'config/fox.ts → config/fox.meta: only the registry imports meta; game code never imports either',
     ]);
   });
 });
