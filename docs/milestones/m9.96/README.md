@@ -42,7 +42,7 @@ The 2D (Pixi) renderer, the low-end fallback, was frozen as "byte-identical" at 
 | Unit suite | 134 files, 2,633 tests → 135 files, 2,637 tests, all passing; typecheck, `typecheck:e2e` and knip clean |
 | Hub lines | `Renderer.ts` 486 → 144; actors 1,060 → 101 (`actors/view.ts`); fire 697 → 93 (`fire/view.ts`); `inset.ts` 178 → 175 |
 | Player bundles (`gzip -9`, sum of the JS each load path downloads) | `c1385af` → M9.96: 3D 362,781 → 362,774 B; 2D 207,343 → 208,738 B (+1,395 B, 0.7%, module overhead) |
-| E2E | In CI only: see the milestone's CI run |
+| E2E | All 8 shards pass in CI run [52395131396](https://github.com/dutta14/ember-run/actions/runs/52395131396) at `28a9200`; the parity hashes, written on ARM, pass there on x64 too |
 
 ## Defect ledger (R2)
 
