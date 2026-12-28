@@ -45,3 +45,4 @@ None.
 | 2026-12-27 | R6 re-pointed from M9.9 to M15.5: the owner moved the outside playtest to after the first-minute onboarding; the protocol is piloted on the owner's own sessions (M10 onward) first | Owner: "wouldn't M9.9 make more sense after M15?" |
 | 2026-12-27 | RD17: full-pass procedure fixed before coding (838 decision units in 17 batches, 40 defects in one) | M9.8 kickoff (decision 5) |
 | 2026-12-27 | Full pass coded on v1.4 (838 decision units, 40 defects; 36 coder sessions); RD18: blind third-model adjudication, 51/49 split; supersedes unreliable (κ 0.52); v1.5 gap list | M9.8 research work |
+| 2026-12-27 | M9.8 closeout: re-extracted through M9.8 (699 + 164, 43 R2 rows); new units coded as A18 and B02 and adjudicated blind (9 disagreements, 4–5) | M9.8 research closeout |
