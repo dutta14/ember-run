@@ -300,11 +300,11 @@ test.describe('M1 touch controls (phone landscape)', () => {
     await playPrompt(page).tap();
     await until(page, () => window.__ember!.world.time > 0.5, 30_000, 'the run');
     await expect(page.locator('.touch[data-visible="true"]')).toBeVisible();
-    await until(page, () => window.__ember!.world.fox.grounded, 10_000);
-    const j0 = await page.evaluate(() => window.__ember!.world.fox.jumps);
+    // The jump count from the same snapshot that saw the fox grounded, and the count the tap moved it to.
+    const { j0 } = await until(page, () => (window.__ember!.world.fox.grounded ? { j0: window.__ember!.world.fox.jumps } : null), 10_000, 'the fox on the ground');
     await page.touchscreen.tap(420, 170);
-    await until(page, () => window.__ember!.world.fox.jumps > 0, 10_000, 'a jump from the tap');
-    expect(await page.evaluate(() => window.__ember!.world.fox.jumps)).toBe(j0 + 1);
+    const jumps = await (await page.waitForFunction((j) => window.__ember!.world.fox.jumps > j && window.__ember!.world.fox.jumps, j0, { timeout: 10_000, polling: 50 })).jsonValue();
+    expect(jumps, 'one tap is one jump').toBe(j0 + 1);
     await expect(page.getByRole('button', { name: /dash/i })).toBeVisible();
   });
 });
