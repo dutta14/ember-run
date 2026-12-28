@@ -53,13 +53,19 @@ const placedWithTier = async (page: Page): Promise<{ p: Placed; tier: string }> 
   return { p, tier: d.tier };
 };
 
-/** Hold the fire close (5–9 m) by braking with ArrowLeft while the fox pulls away; released by `releaseFire`. */
+/**
+ * Hold the fire close (5–9 m) by braking with ArrowLeft while the fox pulls away; released by `releaseFire`. Records
+ * in `__overDuringHold` whether the run ended on any held step, so the check doesn't depend on when it's read.
+ */
 async function holdFireClose(page: Page): Promise<void> {
   await page.evaluate(() => {
     const e = window.__ember!;
+    const g = window as unknown as { __overDuringHold: boolean };
+    g.__overDuringHold = false;
     let held = false;
     const send = (type: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
     e.onStep((w) => {
+      if (w.over) g.__overDuringHold = true;
       const brake = !w.over && w.fox.x - w.fire.frontX > 7;
       if (brake !== held) send(brake ? 'keydown' : 'keyup');
       held = brake;
@@ -134,11 +140,18 @@ for (const c of CASES) {
           .catch(async (e: Error) => {
             throw new Error(`calm ${calm.join(',')} → fire ${(await placedNow(page)).rgb.join(',')}: ${e.message.split('\n')[0]}`);
           });
-        expect(await ended.jsonValue(), 'the colour moved with the fox alive (a dead run would leave (g) and (d) nothing to test)').toBe('moved');
+        expect(await ended.jsonValue(), 'the colour moved with the fox alive').toBe('moved');
       } finally {
         // Always lift the brake, or a failed (f) leaves ArrowLeft held under the later steps.
         await releaseFire(page);
       }
+      // The fox survived the whole hold and the run is still on after the release, in one snapshot (a dead run
+      // would leave (g) and (d) nothing to test).
+      const after = await page.evaluate(() => ({
+        overDuringHold: (window as unknown as { __overDuringHold: boolean }).__overDuringHold,
+        over: window.__ember!.world.over != null,
+      }));
+      expect(after, 'the fox survived the hold (a dead run would leave (g) and (d) nothing to test)').toEqual({ overDuringHold: false, over: false });
     });
 
     test('(g) Quality → Low mid-run swaps every instance to the Low model with no missing frame', async () => {
