@@ -140,7 +140,7 @@ const announcerSettled = (page: Page): Promise<void> =>
         let t = setTimeout(done, 300);
         const mo = new MutationObserver(() => {
           clearTimeout(t);
-          // settled: restarts the quiet window (see above).
+          // settled: restarts the 300 ms quiet window on each live-region mutation (see above).
           t = setTimeout(done, 300);
         });
         function done(): void {

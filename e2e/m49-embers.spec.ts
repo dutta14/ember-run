@@ -343,6 +343,7 @@ test.describe('M4.9 embers: keyboard copy', () => {
     await expect(panel).toBeVisible();
     await expect(panel.locator('.title-controls-list li').filter({ hasText: /E\s*drop ember/ })).toHaveCount(1);
     await expect(panel.locator('p.sr-only')).toContainText('E to drop an ember');
+    // The positive checks above anchor this negative one on the rendered copy (it passes on the first sample without it).
     await expect(panel).not.toContainText(/grab|pick up/i, { useInnerText: true });
   });
 });
