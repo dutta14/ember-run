@@ -38,12 +38,12 @@ interface Policy<Obs, Act> { readonly name: string; reset(seed: number): void; a
 - **Step:** one fixed sim step (`SIM.DT`, 1/60 s) per `step` for both games.
 - **Action:** the game's own input booleans: the forager's `BodyInput` (`right`, `left`, `jumpHeld`, `jumpPressed`, `dashPressed`), Ember Run's `Input` (the same plus `emberPressed`). Edge-triggered keys (`jumpPressed`, `dashPressed`, `emberPressed`) count only on the step they are true, as with a keyboard. Missing keys are `false`; unknown keys are an error.
 - **Observation (decision 3):** a plain JSON object, positions relative to the body (metres, + ahead):
-  - `self`: `vx`, `vy`, `grounded`, `stamina`, plus the game's exposure (forager `chill`, Ember Run `heat`) and what's carried (basket berries; ember held, owlets carried).
-  - `ground`: heights relative to the body, one sample per metre across the window, and a parallel `water` array.
+  - `self`: `vx`, `vy`, `grounded`, `dashing` (decision 12), `stamina`, plus the game's exposure (forager `chill`, Ember Run `heat`) and what's carried (basket berries; ember held, owlets carried).
+  - `ground`: `dx`, the offset of the first sample (sample *i* sits at `dx + i`, on a whole-metre column edge); heights relative to the body, one sample per metre across the window; and a parallel `water` array.
   - `front`: distance to the hazard front (nightfall or fire) if it is inside the window, else `null`.
   - `wind` (Ember Run): the HUD's cue, a strength band and the trend phase (`warning` / `active` gust or lull), not the raw value.
   - `entities`: what is inside the window, each `{ kind, dx, … }` with only what the screen shows (bushes and berries; camps; animals and whether they follow; embers on the ground; refuges with their kind).
-  - **Window:** 18 m behind to 35 m ahead, the calm 2D camera's framing (about 53 m with the body at 35% from the left). The engineer derives the exact numbers from the 2D camera constants and cites them.
+  - **Window:** 18 m behind to 35 m ahead: the camera's base scale (`RENDER.BASE_PX_PER_M` 24 across 1,280 px, body at `FOX_ANCHOR` 0.35; decision 11). This is not the calm framing: a player sees about 11 m / 21 m in calm play and up to about 29 m / 56 m when the fire is close, so the fixed window sits inside what a player can see (decision 18).
   - **Never included:** the seed, generator or RNG state, anything beyond the window, hidden timers, director state.
 - **Reward:** the step's change in the game's own score (decision 6). **Done:** the run is over, or `maxSteps` reached.
 
@@ -73,7 +73,7 @@ Line-delimited JSON over the agent's stdin and stdout; the runner owns the sim a
 ## 5. Policies
 
 - **Forager:** `autopilot` (the M9.5 seeded bot, unchanged), `random` (seeded per run: holds `right`, jumps and dashes at random), `greedy` (deterministic and simple enough to port line for line to Python: stops at every full bush in reach, jumps water and drops, dashes when the front is close). `greedy` is the TypeScript twin of `sample_agent.py`.
-- **Ember Run:** `random`, and a fair `autopilot`: runs on, jumps water it isn't sheltering in, picks embers up at the fire edge or a drift when in reach, drops one before a stream refuge with followers, shelters there. It never calls debug hooks (decision 8). Personas wait for M13 (decision 2).
+- **Ember Run:** `random`, and a fair `autopilot`: runs on, jumps water it isn't sheltering in, picks embers up at the fire edge or a drift when in reach, drops one before a stream refuge with followers, shelters at streams and rock refuges (rocks with a half-second stop; decision 15). Ember pickup is automatic in the game; `emberPressed` only drops. It never calls debug hooks (decision 8). Personas wait for M13 (decision 2).
 
 ## 6. Tests and checks
 
