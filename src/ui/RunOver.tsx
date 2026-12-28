@@ -27,8 +27,8 @@ export function runOverCopy(stats: RunStats, newBest: boolean): Copyset {
   return { heading: t('runOver.heading.heat'), sub };
 }
 
-const COUNT_MS = 500;
-const STAGGER_MS = 60;
+export const COUNT_MS = 500;
+export const STAGGER_MS = 60;
 
 function CountUp(props: { value: number; delay: number; instant: boolean; suffix?: string }): JSX.Element {
   const [shown, setShown] = createSignal(props.instant ? props.value : 0);

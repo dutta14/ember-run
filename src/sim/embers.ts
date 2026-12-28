@@ -43,7 +43,7 @@ export function createEmbers(): EmberState {
   return { carried: null, drifts: [], backburns: [], nextDriftId: 1, noEmberCooldown: 0, repickLock: 0 };
 }
 
-const FOX_MOUTH_Y = 0.45;
+export const FOX_MOUTH_Y = 0.45;
 
 /**
  * Index of a drift the fox is touching, or −1. The reach is a column: up to DRIFT_REACH_ABOVE over the

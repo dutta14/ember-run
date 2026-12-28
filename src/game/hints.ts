@@ -132,8 +132,8 @@ function aheadHints(): HintDef[] {
 }
 
 /** "On screen" for the first-deer hint (m from the fox). */
-const HINT_DEER_NEAR_M = 30;
-const HINT_TRAMPLE_AFTER_S = 3;
+export const HINT_DEER_NEAR_M = 30;
+export const HINT_TRAMPLE_AFTER_S = 3;
 
 /** In priority order: earlier entries win when several are eligible. */
 const HINTS: readonly HintDef[] = [

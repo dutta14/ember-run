@@ -10,14 +10,14 @@ import { speciesGroups, speciesList } from './speciesList';
 import { SPECIES } from '../sim/species';
 import { REFUGE_PILLS } from './refugePill';
 
-const FIRE_HIDDEN_GAP = 90;
+export const FIRE_HIDDEN_GAP = 90;
 /**
  * M4 A2 left-edge caller marker: shown once the caller is likely off screen (the HUD has no camera, so by
  * distance; the fox sits left of centre and ~10 m behind it is the left edge on a phone) or hidden by smoke.
  */
-const CALLER_MARKER_M = 10;
-const FIRE_NEAR_GAP = 20;
-const STREAM_NEAR = 40;
+export const CALLER_MARKER_M = 10;
+export const FIRE_NEAR_GAP = 20;
+export const STREAM_NEAR = 40;
 
 interface HudProps {
   state: AppState;

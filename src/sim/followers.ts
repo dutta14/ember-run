@@ -48,7 +48,7 @@ export interface FollowerState {
 }
 
 const CRUMB_CAP = Math.ceil(FOLLOWER.CRUMB_SECONDS / SIM.DT);
-const SPAWN_AHEAD = 120;
+export const SPAWN_AHEAD = 120;
 /** Room on the fox's back: every carried species at its own max at once (`canJoin` enforces each species' max). */
 const BACK_CAPACITY = SPECIES_ORDER.reduce((n, k) => (SPECIES[k].carried ? n + SPECIES[k].max : n), 0);
 

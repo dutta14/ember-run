@@ -32,8 +32,8 @@ interface HostHooks {
 }
 
 const NOTICES_KEY = 'emberrun.notices';
-const LOADING_SHOW_MS = 300;
-const LOADING_SLOW_MS = 4000;
+export const LOADING_SHOW_MS = 300;
+export const LOADING_SLOW_MS = 4000;
 
 /**
  * Owns the renderer: choosing and loading it (stale loads dropped by sequence number), Play pressed while loading,

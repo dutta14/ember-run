@@ -16,13 +16,13 @@ interface FlyoutProps {
 }
 
 /** Keep a popover at least this far inside the viewport edge (design spec §4.1). */
-const EDGE = 16;
+export const EDGE = 16;
 /** Gap between the trigger row and the popover. */
-const GAP = 12;
+export const GAP = 12;
 /** U6: at this width and up, a panel that can't sit below its trigger docks in the right third. */
-const SIDE_MIN_W = 992;
+export const SIDE_MIN_W = 992;
 /** Gap between a docked panel and the viewport's right edge (matches title.css `--title-side`). */
-const SIDE_EDGE = 48;
+export const SIDE_EDGE = 48;
 
 /**
  * Non-modal popover anchored under its trigger (the trigger owns aria-expanded/controls and the

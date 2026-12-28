@@ -1,8 +1,8 @@
 import { t } from '../copy';
 import type { AppStore } from '../ui/store';
 
-const LOST_FINAL_MS = 5000;
-const RESTORED_SHOW_MS = 3000;
+export const LOST_FINAL_MS = 5000;
+export const RESTORED_SHOW_MS = 3000;
 
 /** The 3D view's GPU context was lost: the "lost → restored / 2D offer" state, its two timers and announcements. */
 export class ViewLoss {
