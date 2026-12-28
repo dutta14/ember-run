@@ -145,7 +145,8 @@ test.describe('M4.5 A1 actor look: legacy halo off by default, only behind ?halo
     await startRun(page);
     await approachFire(page);
     await nextFrames(page, 2);
-    expect(await page.evaluate(() => window.__ember!.info()!.fireLeadX), 'the wildfire is drawn').not.toBeNull();
+    // `fireLeadX` is recomputed every frame and is null while nothing burns: wait for a frame that draws the fire.
+    await until(page, () => window.__ember!.info()?.fireLeadX != null, 30_000, 'the wildfire drawn');
     const l = await actorLayers(page);
     expect(haloFamilies(l), JSON.stringify(l)).toEqual([]);
     expect(l.fox.contour).toBe(true);
