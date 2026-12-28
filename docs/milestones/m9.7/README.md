@@ -1,12 +1,12 @@
 # M9.7: Flake sweep
 
-**Status:** in progress · **Branch / merge:** `game/m9.7` · **Record:** light (tests, CI and docs only; adds: none)
+**Status:** ✅ shipped · **Branch / merge:** `game/m9.7` · PR pending · **Record:** light (tests, CI and docs only; adds: none)
 
 ## Scope
 
 Find every E2E assertion that reads timing-dependent state in two steps, before a hazard can change it (`isVisible()` then assert; sampling a count mid-burst; reading after a wall-clock wait), and rewrite each as one page snapshot or a poll on a settled state, as in M9's R2 rows 15–16 and M9.5's row 2. Add the rule and the fixed examples to CONTRIBUTING.md, with a guard test that enforces it.
 
-**Exit test:** "Every match is fixed or justified. The full E2E suite runs 5 times in CI with 0 flaky. CONTRIBUTING.md has the rule" → pending
+**Exit test:** "Every match is fixed or justified. The full E2E suite runs 5 times in CI with 0 flaky. CONTRIBUTING.md has the rule" → **met** (58 matches: 29 fixed, 29 justified; CI run 52196165174 ran the full suite 5 times, 905 tests, 0 flaky, 0 failed; the rule and its guard are in CONTRIBUTING "Tests")
 
 ## Kickoff checks
 
@@ -106,6 +106,17 @@ Not the pattern, but possible flakes for the orchestrator:
 
 Hub-file line counts: not applicable. No `src/` change besides the new guard test.
 
+### CI runs
+
+| Run | Code | Result |
+| --- | --- | --- |
+| [52192675585](https://github.com/dutta14/ember-run/actions/runs/52192675585), `repeat=5` | First pass (`dc96570`), before the review fixes | Success: all 8 shards, 0 flaky. A baseline: the pre-review code was already stable over 5 runs |
+| [52196165174](https://github.com/dutta14/ember-run/actions/runs/52196165174), `repeat=5` | After the fix pass (`c65a466`) | **Exit test:** 905 tests (181 × 5), 0 flaky, 0 failed (`failOnFlakyTests` on). Slowest shard 29.9 min, inside the 60 min job limit |
+
+E2E: every changed spec ran in both runs. No E2E spec was added (the milestone rewrites existing ones); the guard is a unit test.
+
+**Architecture guide:** tech.md §5.9 reviewed; it now points to the CONTRIBUTING rule (`a3ed541`). No boundary, ownership or contract changed.
+
 ### Guard and CI
 
 - `src/e2e.guard.test.ts` (`0a0315f`, reworked `dbf0b27`) scans whole files (comments and strings blanked, matches mapped back to lines) and fails on:
@@ -121,21 +132,66 @@ Hub-file line counts: not applicable. No `src/` change besides the new guard tes
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M3 (found in M9.7) | ci | CI (earlier PRs, flaky) | Minor | tests | merged | `3820220` |
+| 2 | M3.6 (found in M9.7) | ci | CI (earlier PRs, flaky) | Minor | tests | merged | `9922311`, `9ccc661` |
+| 3 | M9.7 | code-review | code review | Minor | tests | engineer | `dbf0b27` |
+| 4 | M9.7 | qa | QA | Minor | tests | engineer | `9ccc661` |
+| 5 | M3.6 (found in M9.7) | qa | QA | Minor | tests | merged | `9ccc661` |
+| 6 | M9 (found in M9.7) | qa | QA | Minor | tests | merged | `faa3584` |
+| 7 | M9.7 | qa | QA | Minor | tests | engineer | `dbf0b27` |
+| 8 | M9.7 | qa | QA | Minor | tests | engineer | `dbf0b27` |
+| 9 | M9.7 | qa | QA | Minor | tests | engineer | `dbf0b27`, `1cded7f` |
+| 10 | M4.5 (found in M9.7) | qa | QA | Minor | tests | merged | `fd99fcc` |
+| 11 | M1 (found in M9.7) | qa | QA | Minor | tests | merged | `46c26bc` |
+| 12 | M9.7 | qa | QA | Minor | docs | engineer | `c65a466` |
+| 13 | M9.7 | qa | QA | Minor | tests | engineer | `5eb5073` |
+| 14 | M9.7 | qa | QA | Minor | tests | engineer | `9ccc661` |
+| 15 | M9.7 | qa | QA | Minor | build-ci | engineer | `2355aa8` |
+
+What each row is (the R2 table has no description column, so earlier ledgers put descriptions in `Escaped-to`; the [research pilot](../../research/pilot.md#a6-owner-unit-and-part-b-pilot-v13) found that, so here `Escaped-to` holds only the last stage passed and the notes are below):
+
+1. `m3-feel` Firebreak label flaked on earlier PRs: the backburn check and the label records were read across awaits on a live run. Fixed by pausing first and reading the records in one snapshot.
+2. `m36-title` How to play flyout flaked on earlier PRs: placement and fit read separately while the panel animated in. Fixed by polling both in one snapshot, then (row 4) after the entrance finishes.
+3. The guard's one-shot rule flagged correct one-snapshot `evaluate` reads (which it couldn't exempt) and missed `expect(await x.textContent() ?? '')`.
+4. M9.7's own flyout poll could pass mid-animation (`scale(0.98)` shrinks the box) and put `document.fonts.ready` inside a 15 s poll.
+5. `m36:325` read the Goals panel's box once, mid-animation, before the font swap; missed by the first audit.
+6. `m9-registry` read drawn copies once after a tier poll on a live run (two spots); missed by the first audit.
+7. The guard missed wrapped `expect(\n await …)`, `expect.soft`, stored reads, `boundingBox` and `setInterval`.
+8. The guard flagged `test.info().setTimeout(…)` as a wall-clock wait.
+9. A bare `// settled:` silenced the guard with no reason; exemptions are now pinned in the guard.
+10. `m45:148` was justified as "`fireLeadX` stays non-null once lit"; it's recomputed each frame and can go null.
+11. `m1:165` read the follower count after a fast-forward that plays on; justified wrongly.
+12. Audit row 28's justification said "polled"; the read is safe because `open` waits for ready.
+13. M9.7's `m8` rewrite proved only that the fox was alive when the colour moved, not that it survived the hold.
+14. A negative retrying matcher (`not.toContainText`) could pass before the copy rendered.
+15. The new `repeat` CI input reached Playwright unvalidated.
+
+Rows 1–2 failed in CI before this milestone. The other 27 fixed audit rows are latent races the audit found before they failed; they're in the audit table, not counted here. Review stages ran in parallel (QA and code review on the same commit), so neither escaped the other.
 
 ## Effort (R3)
 
 | Item | Record |
 | --- | --- |
-| Dates | Kickoff 2026-12-27 |
-| Owner hours | |
-| Agent sessions | |
-| Models | |
-| Review/fix loops | |
+| Dates | Kickoff and ship 2026-12-27 |
+| Owner hours | About 20 minutes: the five kickoff answers, and two ROADMAP decisions taken during the milestone (decision 7, the rigor-first direction) |
+| Agent sessions | Orchestrator (Architect, research lane); game engineer (two passes); game QA engineer; two code reviews (first pass, fix pass); two research coders |
+| Models | Research coders pinned: `claude-opus-5.6` (coder 1) and `gpt-6.1-sol` (research coder). The orchestrator ran in Auto mode and the engineer, QA and review agents on the harness default; their models weren't recorded |
+| Review/fix loops | One (QA 10 findings and code review 1, fixed in one pass; the fix pass's own review found nothing) |
 
 ## Research closeout
 
-Pending.
+| Item | Record |
+| --- | --- |
+| Units extracted | 682 `decisions.md` units through M9.7 (+7); 156 owner-level units (2 retired by this milestone's ROADMAP edits, kept so no label loses its unit); 40 R2 rows (M9.7 adds 15) |
+| Coded | The A6, owner-unit and Part B pilot: 30 decision units and 25 defects, both coders on pinned models, blind. κ before adjudication: origin 0.96, trigger 0.86, kind 0.83, authority 0.77, **A6 level 0.53**, **multi 0.55**; found by and fixed 1.0, area 0.74, **severity 0.37**, **escaped 0.05**. Each low dimension traced to a gap both coders named; codebook v1.4 adds 13 rules ([pilot report](../../research/pilot.md#a6-owner-unit-and-part-b-pilot-v13), RD16). M9.7's own units are **not coded yet**: the full pass with M9.8 codes every milestone so far on v1.4 |
+| Roadmap research work | Done: the A6 and owner-unit pilot (sample stratified by source, first draw disclosed, RD15; E6 pre-registered before coding) and the Part B pilot. New tools: `extract-defects.mjs`, `draw-a6-pilot.mjs`; `agreement.mjs` now scores A6 and Part B. R6 re-pointed to M15.5 with the playtest |
+| Paper data status | Papers 1 and 2 refreshed |
+| Research request for M9.8's kickoff | R2's light-template table gets a description column, so `Escaped-to` holds only a stage |
 
 ## Still weak
 
-- Pending.
+- **The guard is a pattern match, not a parser.** It blanks strings and comments (checked against the TypeScript parser on every spec) but can't see a two-step read through a helper function; review still has to.
+- **29 reads are justified by judgment** (paused game, finished run, static markup). Each has its reason in the audit table; a later change to those states could make one live again.
+- **Three possible flakes with other causes** (engineer's first hand-off): `m3-feel:244` could see the Firebreak label re-shown as the camera eases near the edge; `m4-refuges`' Burnt ground label timed out once (2026-12-22); `m8 (a)` assumes the High tier stays put. None appeared in either 5× run.
+- **`75e9fbb` doesn't build on its own** (the next two commits finish its change). Not squashed, because the audit table cites these hashes and merge commits keep them.
+- **The light record's first use:** it held up; its R2 table lacks a description column (research request above).
