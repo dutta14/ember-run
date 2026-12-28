@@ -162,7 +162,8 @@ test.describe('M1 core loop', () => {
     await startRun(page);
     await expect(page.locator('.hud-following')).toContainText('Following 0');
     // Seed 1, hands-off: the first rabbit joins at about 6 s of sim time.
-    await fastForwardUntil(page, (w) => w.snapshot().following > 0, { max: 45, label: 'a rabbit to follow' });
+    // Paused on that step: playing on, the rabbit could drop out of the line before the sim and HUD are read.
+    await fastForwardUntil(page, (w) => w.snapshot().following > 0, { max: 45, pause: true, label: 'a rabbit to follow' });
     const n = await page.evaluate(() => window.__ember!.world.snapshot().following);
     expect(n).toBeGreaterThanOrEqual(1);
     await expect(page.locator('.hud-following')).toContainText(/Following [1-9]/);
