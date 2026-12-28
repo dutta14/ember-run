@@ -35,16 +35,25 @@ const drawn = async (page: Page): Promise<Record<string, ContentDrawn>> => {
 };
 
 /**
- * Wait until content id `id` draws at least one copy (gameplay, not the debug placement). `id` goes in as the page
- * function's argument: `until` serialises its function, so a closed-over `id` doesn't exist in the page.
+ * Wait until content id `id` draws at least one copy (gameplay, not the debug placement), and return the whole
+ * `drawn` record from that same snapshot: followers run in and out of view, so a second read can find none drawn.
+ * `id` goes in as the page function's argument: `until` serialises its function, so a closed-over `id` doesn't
+ * exist in the page.
  */
-const untilDrawn = async (page: Page, id: string): Promise<number> => {
+const untilDrawn = async (page: Page, id: string): Promise<Record<string, ContentDrawn>> => {
   const h = await page
-    .waitForFunction((i) => (window.__ember!.diagnostics({ content: true }) as ThreeDiagnostics | null)?.content?.drawn?.[i]?.instances ?? 0, id, { timeout: 90_000, polling: 50 })
+    .waitForFunction(
+      (i) => {
+        const d = (window.__ember!.diagnostics({ content: true }) as ThreeDiagnostics | null)?.content?.drawn;
+        return (d?.[i]?.instances ?? 0) > 0 ? d : null;
+      },
+      id,
+      { timeout: 90_000, polling: 50 },
+    )
     .catch((e: Error) => {
       throw new Error(`timed out waiting for ${id} drawn: ${e.message.split('\n')[0]}`);
     });
-  return Number(await h.jsonValue());
+  return (await h.jsonValue())!;
 };
 
 interface Outcome {
@@ -86,8 +95,7 @@ test.describe.serial('M9 every visual on a plain seeded run (criteria 19, 39a, 3
   });
 
   test('(a, b) every visual draws a procedural handle: the fox a model, the followers batches, the scenery kits', async () => {
-    await untilDrawn(page, 'rabbit');
-    const d = await drawn(page);
+    const d = await untilDrawn(page, 'rabbit');
     expect(Object.keys(d).sort()).toEqual(VISUAL);
     for (const id of VISUAL) expect(d[id]?.kind, id).toBe('procedural');
     for (const id of SCENERY) expect(d[id]?.form, id).toBe(id === 'refuge-rock' ? 'model' : 'kit');
@@ -122,8 +130,7 @@ test.describe.serial('M9 test-quadruped swapped in as the fox and the rabbits (c
   });
 
   test('(33, c) the fox and the rabbits draw the authored fixture in their gameplay views, with no error', async () => {
-    await untilDrawn(page, 'rabbit');
-    const d = await drawn(page);
+    const d = await untilDrawn(page, 'rabbit');
     expect(d.fox).toMatchObject({ form: 'model', kind: 'authored', instances: 1 });
     expect(d.rabbit).toMatchObject({ form: 'model', kind: 'authored' });
     expect(d.rabbit?.instances).toBeGreaterThan(0);
