@@ -44,7 +44,7 @@ await page.keyboard.up('ArrowRight');
 
 // Stand still (walk back if needed) until the fire is close; uses the ?debug=1 overlay when present.
 const gap = async () => {
-  const t = (await page.locator('.app-debug').textContent().catch(() => null)) ?? '';
+  const t = (await page.locator('.app-debug:not(.app-budget)').textContent().catch(() => null)) ?? '';
   const m = /gap (-?[\d.]+)/.exec(t);
   return m ? Number(m[1]) : null;
 };

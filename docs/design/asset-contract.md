@@ -143,7 +143,7 @@ With `motion: "clips"`, the manifest lists the clip names (`"clips": ["idle", "f
 
 ## 12. Art direction
 
-*Grounded stylized* ([D8](decisions.md)): real-world forms, proportions and materials, rendered painterly rather than photorealistic. Faceted geometry is fine and real detail is expected; noisy photo textures and photoreal skin are not. The look is Alto's Odyssey's palette with Firewatch's colour blocking: an animal reads by its silhouette and one or two flat colour masses, against both calm daylight and the fire's orange. Check a new model against the fox in the calm and fire preview shots (§16).
+*Painterly realism* ([D13](decisions.md), 2026-12-27, superseding D8's *grounded stylized*): smooth-shaded, richly detailed, painted rather than photographic. Readable fur, coat colour that changes across the body, wet catchlights in the eyes; dense, layered foliage. Photo-scanned textures with baked light are still out: the game relights everything. An animal must still read by its silhouette against both calm daylight and the fire's orange. Check a new model against the fox in the calm and fire preview shots (§16).
 
 ## 13. Gameplay values never in assets
 

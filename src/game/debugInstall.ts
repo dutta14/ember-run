@@ -67,8 +67,8 @@ export class DebugOverlay {
 /** Install `window.__ember` (synchronously, so E2E can use it as soon as the page has loaded). */
 export function installDebugHook(d: DebugDeps): void {
   const { run, clock, host } = d;
-  // The render timer is debug-only: loaded with the hook, kept out of the main chunk.
-  const timing = import('./renderTiming').then(({ RenderTimer }) => (host.timer = new RenderTimer()));
+  // The render timer and the frame budget overlay are debug-only: loaded with the hook, kept out of the main chunk.
+  const timing = import('./frameBudget/budgetProbe').then(({ installFrameBudget }) => (host.timer = installFrameBudget(clock, host)));
   window.__ember = {
     get world() {
       return run.world;
@@ -117,7 +117,7 @@ export function installDebugHook(d: DebugDeps): void {
       const go = (timer: RenderTimer) =>
         timer.start(opts).then((s) => {
           const i = host.renderer?.debugInfo;
-          return { ...s, gpuSynced: timer.gpuSync && !!r.syncGpu, tier: i?.tier ?? null, mode: timer.mode, drawCalls: i?.drawCalls ?? 0, triangles: i?.triangles ?? 0 };
+          return { ...s, gpuSynced: timer.fenced && !!r.syncGpu, tier: i?.tier ?? null, mode: timer.mode, drawCalls: i?.drawCalls ?? 0, triangles: i?.triangles ?? 0 };
         });
       return host.timer ? go(host.timer) : timing.then(go);
     },

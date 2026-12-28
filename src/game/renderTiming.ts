@@ -32,14 +32,22 @@ export class RenderTimer {
   private warmup: number | undefined;
   private done: ((s: TimingStats) => void) | null = null;
   private end: ReturnType<typeof setTimeout> | undefined;
-  /** Fence the GPU after each timed draw (from the window's options). */
-  gpuSync = true;
+  /** The last window's `gpuSync` option; still readable once it has closed. */
+  fenced = true;
   /** Render mode of the last timed draw. */
   mode: RenderMode = 'title';
 
-  /** A timing window is open: the loop times its draws. */
+  /** `sink` gets every unfenced draw's CPU time, window or not (the frame budget overlay). */
+  constructor(private readonly sink: ((ms: number) => void) | null = null) {}
+
+  /** A timing window is open or a sink listens: the loop times its draws. */
   get active(): boolean {
-    return this.done !== null;
+    return this.done !== null || this.sink !== null;
+  }
+
+  /** Fence the GPU after this draw: only inside a window that asked for it. */
+  get gpuSync(): boolean {
+    return this.done !== null && this.fenced;
   }
 
   /** Open a window that closes itself after `seconds` (or early, by `finish`). Rejects while one is already open, or for `seconds` outside 0.5..30. */
@@ -49,7 +57,7 @@ export class RenderTimer {
     if (!(s >= TIMING_SECONDS.min && s <= TIMING_SECONDS.max)) return Promise.reject(new RangeError(`timeRender: seconds must be ${TIMING_SECONDS.min}..${TIMING_SECONDS.max}, got ${s}`));
     this.samples = [];
     this.warmup = opts.warmupFrames;
-    this.gpuSync = opts.gpuSync ?? true;
+    this.fenced = opts.gpuSync ?? true;
     this.end = setTimeout(() => this.finish(), s * 1000);
     return new Promise((res) => {
       this.done = res;
@@ -57,6 +65,7 @@ export class RenderTimer {
   }
 
   sample(ms: number, mode: RenderMode): void {
+    if (!this.gpuSync) this.sink?.(ms);
     if (!this.done) return;
     this.samples.push(ms);
     this.mode = mode;

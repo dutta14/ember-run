@@ -47,7 +47,20 @@ The game pauses automatically when the tab is hidden.
 - **Getting harder over distance:** wind strength, dryness and how often crown fires happen all increase the further you go.
 - **Backburns are their own kind of fire:** lower and slower, easier to control, and they never throw spot fires. This makes your own fire predictable.
 
-## 3.3 Embers
+### 3.2.1 Heading and world wind (M15.7)
+
+*Owner, 2026-12-27: "I don't want it always moving left to right, the camera could be in different angles making it feel that the path is north east or north or others, not just east." Chosen scope: look **and** rules.*
+
+- **The rules stay on a line.** The fox, animals, fire and terrain still live on one track measured in metres. What's new is a seeded **heading** for every point on it: the compass direction the trail runs there.
+- **The route:** heading comes from its own seeded stream, so existing streams don't shift. Bends are gentle (at most about 45° per 100 m). The trail runs straight through refuges and through M15's seeded first minute. Over a run the heading wanders across at least three compass directions, but it never points straight into the wind for long.
+- **The wind is fixed to the world:** it has a compass direction and a strength. The existing gusts, lulls, wind changes and growth over distance keep working on the strength, and a wind change (world.md §3.8) now turns the direction.
+  - **Along the trail:** strength × cos(wind direction − heading) is the wind every existing rule reads: spread, backing fires, spot fires, the director and heat exposure. A tailwind (wind blowing the way you're running) drives the fire at your back faster; turn across it and the chase eases. The kernel's `wind` stays one number per position, so no system changes shape.
+  - **Across the trail:** the rest of the wind moves smoke and sways vegetation sideways. In M15.7 it's visual only; whether it fans the fire's flank is a physics-consultant call for M17's fuel tables.
+- **Reading it:** the HUD's wind cue shows the wind relative to the trail (behind, across or ahead), not as a compass arrow. The camera shows a bend early enough to plan around it, and a bend that will put the wind behind you is signalled the way wind changes are: leaves and smoke turn.
+- **Camera (3D):** it follows the trail and angles in by up to about 35° from side-on, eased with critical damping, so the trail recedes diagonally (north-east, north-west and so on) while the fox still moves broadly left to right on screen. It never looks straight up or down the trail in play, because the fire would hide behind the fox and jumps couldn't be timed. Head-on or overhead views are kept for D2's refuge moments. Reduced motion holds the angle within about 10°. The sun is world-fixed too, so shadows and light shift as you turn.
+- **2D fallback:** the rules are the same. The view stays side-on and shows the relative wind cue.
+- **Determinism:** the route and the wind projection are pure and seeded. GOLDEN is re-pinned in its own commit, and the seed sweep re-runs against M13's curve, including decision variety, because heading is a new source of it.
+
 - **Where they come from:** grab one at the edge of a fire, or pick up a glowing ember that the wind carried ahead.
 - **Carrying:** an ember lasts about 14 seconds. Water puts it out.
 - **Dropping:** it lights the ground under you if there's fuel there. If there's no fuel, the ember stays in your mouth.

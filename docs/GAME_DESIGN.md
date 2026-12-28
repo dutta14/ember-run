@@ -9,6 +9,7 @@ This is the source of truth for the whole game. We build it one milestone at a t
 A fox runs ahead of a wildfire through a forest. Along the way it gathers animals and leads them to places the fire can't reach. It can also use the fire itself: it carries embers in its mouth and burns a gap in the forest so the main fire has nothing left to burn when it arrives.
 
 - **Feel:** it moves and looks like Alto's Adventure, with the strategy of a fire-management game layered on top.
+- **Closest comparable (owner, 2026-12-27):** *Endling: Extinction is Forever* (2022) also puts a fox in a burning forest, so anyone who sees our screenshots will think of it. Ember Run differs in three ways, and screenshots and store copy should lead with them rather than a fox fleeing flames: the fire is a **tool** (the backburn), the tone is **hopeful** (no animal is shown dying), and the forest **recovers** (Zen mode).
 - **Tone:** hopeful and calm, never grim. No animal is ever shown dying. Lost animals run off; the fox's run ends when the heat turns it back.
 - **Why the fox helps (owner, 2026-12-23):** this forest is the fox's home, and these animals are its neighbours. The fox isn't a hero; it's fleeing the fire like everyone else, and it slows down for the ones who can't. This is shown, never told: no narration, cutscene or text explains it. It's set up in the first seconds of the first run (M15), deepened by the fleeing wildlife around that moment (M22–M23), and paid off when the season ends with the fox home among the neighbours it saved (M27).
 

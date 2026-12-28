@@ -70,6 +70,25 @@ describe('RenderTimer', () => {
     }
   });
 
+  it('gives its sink every draw outside a fenced window, and never fences for the sink alone', async () => {
+    const got: number[] = [];
+    const t = new RenderTimer((ms) => got.push(ms));
+    expect(t.active).toBe(true);
+    expect(t.gpuSync).toBe(false);
+    t.sample(1, 'play');
+    const synced = t.start({ seconds: 1, warmupFrames: 0 });
+    expect(t.gpuSync).toBe(true);
+    t.sample(20, 'play');
+    t.finish();
+    expect(t.gpuSync).toBe(false);
+    const plain = t.start({ seconds: 1, warmupFrames: 0, gpuSync: false });
+    t.sample(2, 'play');
+    t.finish();
+    expect(got).toEqual([1, 2]);
+    expect(await synced).toMatchObject({ frames: 1, maxMs: 20 });
+    expect(await plain).toMatchObject({ frames: 1, maxMs: 2 });
+  });
+
   it('defaults gpuSync to true and takes the window option', () => {
     const t = new RenderTimer();
     void t.start({ seconds: 1, gpuSync: false });

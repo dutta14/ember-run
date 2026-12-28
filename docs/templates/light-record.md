@@ -45,8 +45,10 @@
 
 ## Defect ledger (R2)
 
-| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Fix commit |
-| --- | --- | --- | --- | --- | --- | --- | --- |
+| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+<Description: one plain sentence on what went wrong and what a player or developer would have seen (added in M9.8, decision 7).>
 
 <"None found." when empty.>
 

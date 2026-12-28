@@ -217,7 +217,7 @@ The debug hook is a test seam, not a public game API. It is installed only with 
 
 Since M5, the hook has no renderer handle. Specs and dev scripts read renderer state only through `__ember.diagnostics(opts?)`:
 - It returns a typed, plain-JSON snapshot of the last drawn frame: `{ kind: '2d' }`, or the 3D facts (tier, mode, effects, layers, actor look layers and drawn counts, sky, inset, labels).
-- The contract is `src/render/diagnostics.ts`, which has no three.js import. The 3D producer, `src/render/three/diagnostics.ts`, is its own chunk: `ThreeRenderer.create` loads it only with `?debug=1` (`RendererOptions.debug`), so players never fetch it. The render timer (`src/game/renderTiming.ts`) is likewise loaded with the hook.
+- The contract is `src/render/diagnostics.ts`, which has no three.js import. The 3D producer, `src/render/three/diagnostics.ts`, is its own chunk: `ThreeRenderer.create` loads it only with `?debug=1` (`RendererOptions.debug`), so players never fetch it. The render timer (`src/game/renderTiming.ts`) and the frame budget overlay (`src/game/frameBudget/`, M9.8) are likewise one lazy chunk loaded with the hook. The overlay is fed by `FrameClock.probe`, which is null for players, and by the render timer's sink; only a `timeRender` window fences the GPU.
 - `{ detail: true }` adds per-instance arrays (shrub x, prop z, ground surface counts). They cost O(instances), so ask for them only when a check needs them.
 - **`content` (M8)** appears only with `?asset=<id>`, so a plain snapshot is unchanged. It holds the loader's facts (`preloaded` ids, `gltfLoaded`, `errors` lines) and `placed`: the entry drawn by the debug placement (`id`, `kind` authored or procedural, `tier`, `triangles`, `bones`, each listed socket in the scene, the probed mean `rgb` of the first instance, `missingFrames`: play frames after the first install whose drawn scene reached no placed mesh, counted on the finished frame, and per instance `x`, `visible` and `sampleBoneZ`). `e2e/m8-assets.spec.ts` asserts through it.
 
@@ -291,6 +291,7 @@ Where new content goes, so neither hub is the file you edit:
 | `src/game/hints.ts` | Hint policy and the pure `hintContextOf()` |
 | `src/game/urlOptions.ts` | `parseUrlOptions`: `?seed=`, `?debug=1`, `?feel=0`, `?catchup=1`, and with debug `?asset=`, `?count=`, `?turn=` (M8 debug placement) |
 | `src/game/input.ts` | Keyboard/pointer/touch normalization and edge consumption |
+| `src/game/frameBudget/` | `?debug=1` frame budget overlay (lazy): the rolling model, the provisional per-tier targets, the text view, and the entry that installs the clock probe and the render timer |
 | `src/game/debugHook.ts`, `src/game/debugInstall.ts`, `src/game/renderTiming.ts` | `?debug=1` hook types (`window.__ember`), its synchronous install with the FPS/overlay text (`DebugOverlay`), and the render-timing window behind `timeRender` |
 | `src/sim/world.ts` | Authoritative run state; `step` runs the system list (§5.3) |
 | `src/sim/worldSystems.ts`, `src/sim/worldCtx.ts` | `WORLD_SYSTEMS`, the 20 systems in pinned order, and `createWorldCtx`; `WorldCtx`, the world's one per-step context, and `WorldState`, the interface systems read the world through |

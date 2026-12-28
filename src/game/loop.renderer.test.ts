@@ -668,6 +668,53 @@ describe('GameController renderer lifecycle', () => {
       expect(fence).toHaveBeenCalledTimes(5);
     });
 
+    describe('frame budget overlay', () => {
+      const overlay = (): string | null | undefined => document.querySelector('.app-budget')?.textContent;
+      beforeEach(() => {
+        document.body.innerHTML = '<div class="app"></div>';
+      });
+      afterEach(() => {
+        document.body.innerHTML = '';
+      });
+
+      it('shows the loop frame, sim and render times and the renderer counts, without fencing the GPU', async () => {
+        const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+        const { r } = await f.finish();
+        Object.assign(r.debugInfo, { drawCalls: 200, triangles: 1000, lights: 3 });
+        const fence = vi.fn();
+        r.syncGpu = fence;
+        game.play();
+        for (let i = 0; i < 40; i++) game.tick(1000 + i * 16);
+        const text = overlay();
+        expect(text).toMatch(/^budget high /);
+        expect(text).toMatch(/frame +16\.0 +16\.0 +16\.7 +ok\nsim +\d+\.\d +\d+\.\d +-\nrender +\d+\.\d +\d+\.\d +-\n/);
+        expect(text).toMatch(/draws +200 +84 +OVER\n/);
+        expect(fence).not.toHaveBeenCalled();
+      });
+
+      it.each(['paused', 'playing'])('leaves the time a tab was hidden while %s out of the frame times', async (screen) => {
+        const { game, store, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+        await f.finish();
+        game.play();
+        for (let i = 0; i < 5; i++) game.tick(1000 + i * 16);
+        if (screen === 'paused') game.pause();
+        document.dispatchEvent(new Event('visibilitychange'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        for (let i = 0; i < 20; i++) game.tick(61_064 + i * 16);
+        expect(store[0].screen).toBe(screen);
+        expect(overlay()).toMatch(/frame +16\.0 +16\.0 +16\.7 +ok\n/);
+      });
+
+      it('is absent without ?debug=1', async () => {
+        const { game, f } = setup();
+        await f.finish();
+        game.play();
+        for (let i = 0; i < 40; i++) game.tick(1000 + i * 16);
+        await vi.runOnlyPendingTimersAsync();
+        expect(overlay()).toBeUndefined();
+      });
+    });
+
     it('timeRender rejects a window outside 0.5..30 s and closes early on restart', async () => {
       const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
       await f.finish();

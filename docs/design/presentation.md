@@ -82,7 +82,7 @@ We compared three options:
   - Behind it: forest rows and ridges at real distances (5–300 m back). Parallax comes from the camera's perspective instead of being faked.
   - In front of it: a few close trunks and grass clumps that briefly pass between the camera and the fox, for a sense of depth.
 - **Camera:**
-  - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°.
+  - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°. **From M15.7** it follows a winding trail and angles in by up to about 35° from side-on, eased, never looking straight along the trail in play ([systems.md §3.2.1](systems.md#321-heading-and-world-wind-m157), D14).
   - Zooming is a dolly: the camera moves closer or further away. It reuses the same framing rules as the 2D camera (§4.1): pull back when the fire is close or a refuge has a moment.
   - Refuge picture-in-picture is a second camera drawing into a corner of the screen.
 - **Terrain:** a faceted ground strip about 6 m deep, built from the rules' heightfield, with flat shading and vertex colors. (Since M4.5 it is split into ground, water and understorey layers; see `src/render/three/terrain/`.)
@@ -130,9 +130,12 @@ We compared three options:
 Reduced-motion and reduced-flash settings apply in every tier.
 
 ## 4.3 Art direction (applies to every option)
-- **Look:** *grounded stylized* (D8), held to the high-fidelity bar of the north star. Real-world forms, lighting and fire behaviour, rendered painterly rather than photorealistic, with a smoky sky that gives a sense of distance. Inspired by Alto's Odyssey palette and Firewatch's color blocking.
-  - **Stylized is not low-detail.** Geometry is faceted (flat-shaded, low-poly meshes), but every asset carries real detail: correct anatomy and proportions, layered and irregular forms, material variation, and contact with the ground. Nothing may read as a placeholder, a sticker or a children's drawing.
-  - **The bar:** each asset is judged against the reference photos and the best piece already in the game ([GAME_DESIGN north star](../GAME_DESIGN.md#north-star-owner-2026-12-20); [fidelity audit](../fidelity-audit.md)).
+- **Look:** *painterly realism* ([D13](decisions.md), 2026-12-27, superseding D8's *grounded stylized*). Smooth-shaded and richly detailed, painted rather than photographic, held to the north star's high-fidelity bar. The smoky sky still gives a sense of distance, and the palette still follows Alto's Odyssey.
+  - **Animals:** fur detail you can read, coats whose colour changes across the body, wet catchlights in the eyes, real anatomy (the rabbit reference in D13).
+  - **Environment:** dense layered foliage, moss and roots with volume, deep atmospheric fog and light shafts, water that reflects and glows (the stream reference).
+  - **Fire as seen from above or at a distance:** thin glowing fire lines, smoke in wide downwind plumes, burnt strips dark with a sharp edge against green forest (the aerial backburn reference). A backburn must read this way.
+  - **Not photographic:** no photo-scanned textures with baked light; the game relights everything.
+  - **The bar:** each asset is judged against the D13 references, the reference photos and the best piece already in the game ([GAME_DESIGN north star](../GAME_DESIGN.md#north-star-owner-2026-12-20); [fidelity audit](../fidelity-audit.md)). What is in the game today was built faceted under D8 (§4.2) and is rebuilt to this bar from M16.
 - **Color journey:** cool dawn teal → amber → deep red → smoky violet at night.
 - **Fire:** a bright yellow-white core, orange flames and red at the tips. Light from the fire falls on the trees and characters. Embers rise, and burnt trees turn to charcoal with glowing cracks that cool over time.
 - **Characters:** readable silhouettes with real anatomy, built to the actor standard ([M4 actor fidelity spec](../milestones/m4/actor-fidelity-spec.md)): species-correct proportions, coat markings, eyes with catchlights, and lit bodies with no sticker halo. The fox's tail flows as it runs, rabbits have ears and a hop, and every character has idle and huddle animations.

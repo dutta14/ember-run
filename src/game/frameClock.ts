@@ -22,6 +22,14 @@ interface ClockHooks {
   frame(w: World, screen: Screen, t: number, steps: number, frameDt: number, frameMs: number, draw: boolean): void;
 }
 
+/** Debug-only frame probe, installed by the lazy frame budget chunk (`frameBudget/budgetProbe.ts`). */
+interface FrameProbe {
+  /** After each `World.step`, with its duration (ms). */
+  step(ms: number): void;
+  /** After each frame: the time since the previous one (ms, 0 after a resync), and false for a fast-forwarded one. */
+  frame(ms: number, drawn: boolean): void;
+}
+
 /**
  * The fixed-step clock: rAF scheduling and its error trap, the accumulator and catch-up caps,
  * the step loop, and the debug fast-forward (`advance`) with its clock skew.
@@ -29,6 +37,8 @@ interface ClockHooks {
 export class FrameClock {
   /** `__ember.onStep`: called after every sim step. */
   tap: ((world: World) => void) | null = null;
+  /** Null for players: nothing is timed. */
+  probe: FrameProbe | null = null;
   acc = 0;
   private lastT = -1;
   private raf = 0;
@@ -99,7 +109,10 @@ export class FrameClock {
       this.acc += frameDt;
       // Re-check the screen each step: a pause raised during a step (e.g. from onStep) stops the frame there.
       while (this.acc >= SIM.DT && steps < maxSteps && !w.over && !this.hit && this.store[0].screen === 'playing') {
-        w.step(h.sample(w));
+        const input = h.sample(w);
+        const t0 = this.probe ? performance.now() : 0;
+        w.step(input);
+        this.probe?.step(performance.now() - t0);
         this.tap?.(w);
         this.acc -= SIM.DT;
         steps++;
@@ -111,6 +124,7 @@ export class FrameClock {
       h.idle();
     }
     h.frame(w, screen, t, steps, frameDt, frameMs, draw);
+    this.probe?.frame(frameMs, draw);
   }
 
   /**
