@@ -5,7 +5,7 @@ import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import { PALETTE } from '../../../config/look/palette';
 
-const WALL_DARK = 0x8a1c0a;
+export const WALL_DARK = 0x8a1c0a;
 
 export const enum PKind {
   Flame = 0,

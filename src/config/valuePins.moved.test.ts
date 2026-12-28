@@ -1,4 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import * as render_pixi_actors_followers from '../render/pixi/actors/followers';
+import * as render_pixi_actors_foxTail from '../render/pixi/actors/foxTail';
+import * as render_pixi_actors_riders from '../render/pixi/actors/riders';
+import * as render_pixi_fire_particles from '../render/pixi/fire/particles';
+import * as render_pixi_fire_plume from '../render/pixi/fire/plume';
+import * as render_pixi_foxPose from '../render/pixi/foxPose';
+import * as render_pixi_frame from '../render/pixi/frame';
+import * as render_pixi_parallax from '../render/pixi/parallax';
+import * as render_pixi_refugeKinds from '../render/pixi/refugeKinds';
+import * as render_pixi_smokeVeil from '../render/pixi/smokeVeil';
+import * as render_pixi_speciesDraw from '../render/pixi/speciesDraw';
+import * as render_pixi_terrainView from '../render/pixi/terrainView';
 import * as render_three_backdrop from '../render/three/backdrop';
 import * as render_three_fire from '../render/three/fire';
 import * as render_three_flora_aspen from '../render/three/flora/aspen';
@@ -229,6 +241,37 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/trees.ts:C_CRACK_HOT', render_three_trees.C_CRACK_HOT, '4b8e365f'],
   ['render/three/trees.ts:C_CRACK_MID', render_three_trees.C_CRACK_MID, 'c414456d'],
   ['render/three/trees.ts:C_CRACK_COLD', render_three_trees.C_CRACK_COLD, '5a2077f8'],
+  // pixi
+  ['render/pixi/actors/followers.ts:HOP_IN_S', render_pixi_actors_followers.HOP_IN_S, '5380b33f'],
+  ['render/pixi/actors/followers.ts:CHEER_S', render_pixi_actors_followers.CHEER_S, '2c1e150f'],
+  ['render/pixi/actors/followers.ts:SCATTER_S', render_pixi_actors_followers.SCATTER_S, '2c1e150f'],
+  ['render/pixi/actors/followers.ts:SLOT_DX', render_pixi_actors_followers.SLOT_DX, '4e80ab60'],
+  ['render/pixi/actors/foxTail.ts:TAIL_LEN', render_pixi_actors_foxTail.TAIL_LEN, 'ed9cc7a5'],
+  ['render/pixi/actors/riders.ts:CALL_OPEN_S', render_pixi_actors_riders.CALL_OPEN_S, '6d9303c9'],
+  ['render/pixi/foxPose.ts:TITLE_FOX_X', render_pixi_foxPose.TITLE_FOX_X, '17eb23f8'],
+  ['render/pixi/foxPose.ts:LEAVE_S', render_pixi_foxPose.LEAVE_S, '5380b33f'],
+  ['render/pixi/frame.ts:TITLE_RABBIT_X', render_pixi_frame.TITLE_RABBIT_X, '14eb1f3f'],
+  ['render/pixi/speciesDraw.ts:DEER_UPPER', render_pixi_speciesDraw.DEER_UPPER, 'e88ff3d3'],
+  ['render/pixi/speciesDraw.ts:DEER_CANNON', render_pixi_speciesDraw.DEER_CANNON, 'ed8ffbb2'],
+  ['render/pixi/speciesDraw.ts:DEER_HOCK', render_pixi_speciesDraw.DEER_HOCK, '5580b665'],
+  ['render/pixi/fire/particles.ts:WALL_DARK', render_pixi_fire_particles.WALL_DARK, 'b515a347'],
+  ['render/pixi/fire/plume.ts:PLUME_LIT', render_pixi_fire_plume.PLUME_LIT, '3e6163f4'],
+  ['render/pixi/fire/plume.ts:PLUME_DARK', render_pixi_fire_plume.PLUME_DARK, '652ca7d0'],
+  ['render/pixi/fire/plume.ts:PLUME_TOP', render_pixi_fire_plume.PLUME_TOP, 'c94ea23d'],
+  ['render/pixi/parallax.ts:DEPTH', render_pixi_parallax.DEPTH, 'e60f1638'],
+  ['render/pixi/parallax.ts:LAYERS', render_pixi_parallax.LAYERS, '21f73f78'],
+  ['render/pixi/smokeVeil.ts:RAMP_M', render_pixi_smokeVeil.RAMP_M, '330ca589'],
+  ['render/pixi/smokeVeil.ts:MAX_ALPHA', render_pixi_smokeVeil.MAX_ALPHA, 'e99efff0'],
+  ['render/pixi/terrainView.ts:TRAMPLE_FLAT', render_pixi_terrainView.TRAMPLE_FLAT, 'e98db6cf'],
+  ['render/pixi/terrainView.ts:TRAMPLE_TINT', render_pixi_terrainView.TRAMPLE_TINT, 'e98db6cf'],
+  ['render/pixi/terrainView.ts:TUFT_LEANS', render_pixi_terrainView.TUFT_LEANS, 'b94ccf4e'],
+  ['render/pixi/terrainView.ts:TRAMPLE_LEANS', render_pixi_terrainView.TRAMPLE_LEANS, '2fc5d62f'],
+  ['render/pixi/refugeKinds.ts:ROCK_TOP', render_pixi_refugeKinds.ROCK_TOP, '1546c188'],
+  ['render/pixi/refugeKinds.ts:ROCK_LIP', render_pixi_refugeKinds.ROCK_LIP, '6ed14334'],
+  ['render/pixi/refugeKinds.ts:ROCK_SIDE', render_pixi_refugeKinds.ROCK_SIDE, 'c615d19d'],
+  ['render/pixi/refugeKinds.ts:ROCK_LICHEN', render_pixi_refugeKinds.ROCK_LICHEN, '8a60a6ca'],
+  ['render/pixi/refugeKinds.ts:ROCK_TUFT', render_pixi_refugeKinds.ROCK_TUFT, 'db6fa00c'],
+  ['render/pixi/refugeKinds.ts:MEADOW_LINE', render_pixi_refugeKinds.MEADOW_LINE, '79a3087c'],
 ];
 
 describe('M9.97 value pins: tables moved from outside config', () => {

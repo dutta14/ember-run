@@ -78,9 +78,9 @@ const DEER_LEGS = [
   { hx: -0.25, fore: false, far: false, off: Math.PI },
   { hx: -0.29, fore: false, far: true, off: 0 },
 ] as const;
-const DEER_UPPER = 0.22;
-const DEER_CANNON = 0.25;
-const DEER_HOCK = 0.4;
+export const DEER_UPPER = 0.22;
+export const DEER_CANNON = 0.25;
+export const DEER_HOCK = 0.4;
 
 /**
  * Design spec §8, owner M4 v2: a curved doe silhouette (deep chest, tucked waist, rounded haunch), a tapered

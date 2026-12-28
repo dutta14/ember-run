@@ -5,8 +5,8 @@ import type { Camera } from './camera';
 
 /** Bands in the short ramp from the clear zone to full haze (one Graphics, one draw call). */
 const BANDS = 12;
-const RAMP_M = 6;
-const MAX_ALPHA = 0.45;
+export const RAMP_M = 6;
+export const MAX_ALPHA = 0.45;
 
 /**
  * M4 A11 Pixi smoke veil (design spec §8): `HAZE` alpha += 0.45·s beyond fox + 14 m at s = 1 (the 3D

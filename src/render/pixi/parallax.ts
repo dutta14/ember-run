@@ -5,7 +5,7 @@ import { hash01 } from '../../kernel/rng';
 /** Layer-space tile width in base pixels (720-px-tall viewport). */
 const TILE = 2048;
 /** How far each layer polygon extends below its baseline (base px). */
-const DEPTH = 1400;
+export const DEPTH = 1400;
 
 interface LayerSpec {
   baseline: number;
@@ -19,7 +19,7 @@ interface LayerSpec {
 }
 
 /** Design spec §A3. */
-const LAYERS: readonly LayerSpec[] = [
+export const LAYERS: readonly LayerSpec[] = [
   { baseline: 0.58, amp: 70, wavelength: 900, octaves: 3, gain: 0.45, factor: 0.05, reducedFactor: 0.05, trees: null },
   { baseline: 0.64, amp: 55, wavelength: 600, octaves: 3, gain: 0.5, factor: 0.15, reducedFactor: 0.15, trees: { gapMin: 40, gapMax: 90, hMin: 10, hMax: 18, kind: 'tip' } },
   { baseline: 0.7, amp: 30, wavelength: 420, octaves: 2, gain: 0.5, factor: 0.3, reducedFactor: 0.3, trees: { gapMin: 10, gapMax: 22, hMin: 24, hMax: 48, kind: 'single' } },

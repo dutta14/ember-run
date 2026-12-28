@@ -18,13 +18,13 @@ import { callArcs, createDrawPose, drawCarried, drawFetched, setPose } from './r
 import { PALETTE } from '../../../config/look/palette';
 
 /** Seconds for a rabbit's hop from the bank into its huddle slot. */
-const HOP_IN_S = 0.6;
+export const HOP_IN_S = 0.6;
 /** Banked rabbits cheer for this long. */
-const CHEER_S = 2.4;
+export const CHEER_S = 2.4;
 /** Scattering rabbits run off for this long, fading at the end. */
-const SCATTER_S = 2.4;
+export const SCATTER_S = 2.4;
 /** Huddle spacing in rabbit-scale units (≈ 0.6 m at the main view's scale). */
-const SLOT_DX = 0.3;
+export const SLOT_DX = 0.3;
 
 /** World position of huddle slot `k` of `total` in a refuge (two staggered rows). */
 function slot(d: Refuge['def'], k: number, total: number, S: number, out: { x: number; y: number; row: number }): void {

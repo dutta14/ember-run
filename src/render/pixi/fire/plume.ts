@@ -9,9 +9,9 @@ import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
 import { PALETTE } from '../../../config/look/palette';
 
-const PLUME_LIT = 0xb2603a;
-const PLUME_DARK = 0x2a2124;
-const PLUME_TOP = 0x5a4d4e;
+export const PLUME_LIT = 0xb2603a;
+export const PLUME_DARK = 0x2a2124;
+export const PLUME_TOP = 0x5a4d4e;
 
 interface PlumePuff {
   sprite: Sprite;

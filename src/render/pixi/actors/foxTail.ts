@@ -4,7 +4,7 @@ import type { FoxPose } from '../foxPose';
 import { PALETTE } from '../../../config/look/palette';
 
 const TAIL_N = 8;
-const TAIL_LEN = 0.55;
+export const TAIL_LEN = 0.55;
 
 /** The fox's tail: a chain of points springing after its root, drawn as one bushy shape with a pale tip. */
 export class FoxTail {

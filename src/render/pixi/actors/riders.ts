@@ -7,7 +7,7 @@ import type { ViewFlags } from '../terrainView';
 import { PALETTE } from '../../../config/look/palette';
 
 /** Pre-call lean before the beak opens (s), as the 3D owlet's CALL_OPEN_S. */
-const CALL_OPEN_S = 0.15;
+export const CALL_OPEN_S = 0.15;
 
 export const createDrawPose = (): DrawPose => ({ x: 0, y: 0, S: 1, f: 1, ear: 0, a: 1, outlineA: 0, sq: 1, phase: 0, fold: 0, call: 0 });
 

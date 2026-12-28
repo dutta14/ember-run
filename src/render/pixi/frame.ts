@@ -9,7 +9,7 @@ import type { SceneViews } from './sceneGraph';
 import type { ScreenFx } from './screenFx';
 import type { ViewFlags } from './terrainView';
 
-const TITLE_RABBIT_X = 19;
+export const TITLE_RABBIT_X = 19;
 
 /** What the renderer remembers between frames, shared with the reactions. Mutated in place. */
 export interface ViewState {

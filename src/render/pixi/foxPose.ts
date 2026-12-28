@@ -34,7 +34,7 @@ export function poseFromSim(f: FoxState, alpha: number, terrain: Terrain, out: F
 }
 
 export const TITLE_FOX_X = 14;
-const LEAVE_S = 0.6;
+export const LEAVE_S = 0.6;
 
 export const createFoxPose = (): FoxPose => ({ x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0 });
 

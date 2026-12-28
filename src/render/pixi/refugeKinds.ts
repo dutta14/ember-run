@@ -47,10 +47,10 @@ function drawStream({ g, cam, atm, time, reducedMotion }: RefugeDrawCtx, r: Refu
 }
 
 export const ROCK_TOP = 0x4a4844;
-const ROCK_LIP = 0xa8a398;
-const ROCK_SIDE = 0x3a3834;
-const ROCK_LICHEN = [0xa4a868, 0xb89a52] as const;
-const ROCK_TUFT = 0x7a8a3a;
+export const ROCK_LIP = 0xa8a398;
+export const ROCK_SIDE = 0x3a3834;
+export const ROCK_LICHEN = [0xa4a868, 0xb89a52] as const;
+export const ROCK_TUFT = 0x7a8a3a;
 
 /**
  * The outcrop: one faceted granite block per sim boulder (its flat top is the column height the fox
@@ -84,7 +84,7 @@ function drawRock({ g, cam }: RefugeDrawCtx, r: RefugeDefOf<'rock'>): void {
   });
 }
 
-const MEADOW_LINE = 0xe6e0d6;
+export const MEADOW_LINE = 0xe6e0d6;
 
 /** Burnt ground: a dashed line along the span (0.6 m on, 0.4 m off). */
 function drawMeadow({ g, cam }: RefugeDrawCtx, r: RefugeDefOf<'meadow'>): void {

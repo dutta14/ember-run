@@ -9,11 +9,11 @@ import { drawOf, ROCK_TOP, type RefugeDrawCtx } from './refugeKinds';
 import { mix, type Atmosphere } from '../shared/palette';
 import { PALETTE } from '../../config/look/palette';
 
-const TRAMPLE_FLAT = 0.35;
-const TRAMPLE_TINT = 0.35;
-const TUFT_LEANS = [-0.27, 0, 0.21] as const;
+export const TRAMPLE_FLAT = 0.35;
+export const TRAMPLE_TINT = 0.35;
+export const TUFT_LEANS = [-0.27, 0, 0.21] as const;
 /** Trampled tufts lie over ~55° toward +x (design spec §1). */
-const TRAMPLE_LEANS = [0.85, 0.96, 1.05] as const;
+export const TRAMPLE_LEANS = [0.85, 0.96, 1.05] as const;
 
 export interface ViewFlags {
   reducedMotion: boolean;
