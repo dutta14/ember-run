@@ -74,6 +74,11 @@ export class FrameBudget {
     this.renderMs = ms;
   }
 
+  /** The next frame's time will include a wait that isn't the game's (a hidden tab): it isn't a sample. */
+  skipFrame(): void {
+    this.skipNext = true;
+  }
+
   /**
    * End of a frame: `ms` since the previous one (0: the clock restarted). Undrawn frames are the debug
    * fast-forward; they and the frame after them, which waited for it, aren't samples.

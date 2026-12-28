@@ -28,5 +28,7 @@ export function installFrameBudget(clock: Pick<FrameClock, 'probe'>, host: Pick<
       view.show(budgetText(budget.read(info), info));
     },
   };
+  // The clock restarts its timing only on resume, so a paused tab's first frame back carries the whole hidden time.
+  document.addEventListener('visibilitychange', () => budget.skipFrame());
   return timer;
 }

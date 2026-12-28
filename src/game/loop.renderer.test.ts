@@ -692,6 +692,19 @@ describe('GameController renderer lifecycle', () => {
         expect(fence).not.toHaveBeenCalled();
       });
 
+      it.each(['paused', 'playing'])('leaves the time a tab was hidden while %s out of the frame times', async (screen) => {
+        const { game, store, f } = setup(manualFactory(), memoryBacking(), { debug: true });
+        await f.finish();
+        game.play();
+        for (let i = 0; i < 5; i++) game.tick(1000 + i * 16);
+        if (screen === 'paused') game.pause();
+        document.dispatchEvent(new Event('visibilitychange'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        for (let i = 0; i < 20; i++) game.tick(61_064 + i * 16);
+        expect(store[0].screen).toBe(screen);
+        expect(overlay()).toMatch(/frame +16\.0 +16\.0 +16\.7 +ok\n/);
+      });
+
       it('is absent without ?debug=1', async () => {
         const { game, f } = setup();
         await f.finish();
