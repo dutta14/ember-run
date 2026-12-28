@@ -18,6 +18,12 @@ test('ledgerRows flags a reused row number instead of dropping either row', () =
   assert.deepEqual(rows.map((r) => Boolean(r.localIdReused)), [false, true, true]);
 });
 
+test('ledgerRows reads the M9.8 layout with a Description column', () => {
+  const md = ['| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |', '| 1 | M9.8 | qa | QA | Minor | tests | review | The overlay hid the HUD | `abc` |'].join('\n');
+  const [r] = ledgerRows(md);
+  assert.deepEqual([r.description, r.fixCommit, Boolean(r.cellMismatch)], ['The overlay hid the HUD', '`abc`', false]);
+});
+
 test('the repo extraction finds the M9-M9.6 ledgers with unique ids', () => {
   const units = extractDefects(join(dirname(fileURLToPath(import.meta.url)), '..', '..'));
   const by = (m) => units.filter((u) => u.milestone === m).length;
