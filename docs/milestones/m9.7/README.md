@@ -63,8 +63,8 @@ All 22 `e2e/*.spec.ts` files and `e2e/helpers.ts` were read test by test. Lines 
 | 22 | m45-fidelity:67 | Local `startRun` | `howto.isVisible()` then act | justified | Same as row 21 (comment added in `1c3d46f`) |
 | 23 | m3-feel:140 | `announcerSettled` | `setTimeout` in an evaluate | justified | A quiet-period detector, not a sleep: each live-region mutation restarts it. `// settled:` comments added in `3820220` |
 | 24 | m3-feel:37 | `recordLabel` | Label state read per frame | justified | One rAF read per frame into an in-page history |
-| 25 | m3-feel:390 | Sparks callout shown and announced once | Toasts, announcements and cue read in separate awaits after the run | justified | Append-only histories and a monotonic cue. A later read can only add a repeat, which is what the test hunts. Read after `announcerSettled` |
-| 26 | m3-feel:376 | Audio lifecycle, one AudioContext | `contexts` read after polling `state` | justified | `contexts` changes only on a gesture or restart, never on its own |
+| 25 | m3-feel:365 | Sparks callout shown and announced once | Toasts, announcements and cue read in separate awaits after the run | justified | Append-only histories and a monotonic cue. A later read can only add a repeat, which is what the test hunts. Read after `announcerSettled` |
+| 26 | m3-feel:388, 395 | Audio lifecycle, one AudioContext | `contexts` read after polling `state` | justified | `contexts` changes only on a gesture or restart, never on its own |
 | 27 | m36-title:353 | Tab order through the title / flyouts | `focusedName` read after each key press | justified | Focus moves synchronously in the key's default action; nothing timed moves it |
 | 28 | m2-renderer:34,77,104 | One canvas per renderer | `canvases()` count read once | justified | Read after the renderer kind has settled (polled); the count can't change without a swap |
 | 29 | m2-renderer:16 | `expectPlays` | Fox x read twice | justified | Compares monotonic progress: any later read is further on |
