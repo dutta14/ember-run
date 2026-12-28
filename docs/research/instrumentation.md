@@ -52,7 +52,7 @@ Every playtest (owner, M15.5 friends, and the M30 cold playtests) records: build
 
 **What M15.5 adds to the form** (from the Temple Run comparison, 2026-12-27, and the roadmap row): seconds from first input to the **first refuge banked**; whether they **could say why a run ended** (yes, partly, no, plus their words); whether they **asked for another run** unprompted; and the **moments of hesitation, confusion, boredom or being stuck**, each with a timestamp and what was on screen.
 
-**Data handling** (RD10 applies): raw notes and consent stay with the owner, outside the repo. The repo gets one anonymised row per session (`P1`…`P5`, device class, build commit, the form answers, the coded observations) in `research/data/playtests.jsonl`, plus the triage in the M9.9 README. No names, ages or contact details are recorded anywhere in the repo.
+**Data handling** (RD10 applies): raw notes and consent stay with the owner, outside the repo. The repo gets one anonymised row per session (`P1`…`P5`, device class, build commit, the form answers, the coded observations) in `research/data/playtests.jsonl`, plus the triage in the M15.5 README. No names, ages or contact details are recorded anywhere in the repo.
 
 ## R7 Fidelity judgment record
 
