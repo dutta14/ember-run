@@ -84,4 +84,6 @@ Named independently by both coders and the adjudicator; not applied during the p
 
 **Seen again at M9.95's closeout** (coders and adjudicator): 3 ("Engineer (open point 1), architect"), 4 (six same-day owner units recording one decision), 5 (bot and research-policy decisions), the Part B area for agent and research tooling (4 of 6 rows abstained), and two new ones: 8. an owner attribution that covers only a later amendment of a row, not its primary decision (A1, A2, A4); 9. `supersedes` for branch-scoped waivers, named exceptions to a guard, and enforcement updates that bring old gates in line with an earlier superseding decision.
 
+**Seen again at M9.96's closeout:** 1 (`supersedes` for rebuilding built behaviour, renumbering later milestones, or an implied reversal such as "was frozen as byte-identical"), 3 (`architect + owner`; coder 2 abstained on origin twice), 4, 6 (a unit mixing a feature, its new milestone and a standing guard) and 8, and two new ones: 10. A6 for a milestone-scoped process or record choice (light vs full record for one milestone: `local` or `plan`); 11. A3 `architecture` vs `scope` for an owner-created refactor milestone.
+
 v1.5 applies these and recodes only the affected dimension (supersedes for every unit; origin for the abstained units), as a later milestone's research work.
