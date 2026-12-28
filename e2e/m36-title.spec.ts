@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ConsoleWatch, nextFrames, open, playPrompt, until, type OpenOptions } from './helpers';
 
 /** The title screen's own prompt label (the How to play flyout has a second play button with the same label). */
@@ -51,6 +51,22 @@ const entranceDone = (page: Page): Promise<unknown> =>
     ),
   );
 
+/**
+ * `l`'s box in one snapshot taken once every finite animation on the page has finished (the title entrance, the
+ * flyout-in scale, the sheet slide): a box read mid-animation includes a transient transform.
+ */
+const settledBox = (l: Locator): Promise<{ x: number; y: number; width: number; height: number; right: number; bottom: number }> =>
+  l.evaluate(async (el) => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    );
+    const b = el.getBoundingClientRect();
+    return { x: b.x, y: b.y, width: b.width, height: b.height, right: b.right, bottom: b.bottom };
+  });
+
 /** Nothing started: the game loop has drawn two more frames and the title is still up with the sim at 0. */
 async function expectStillOnTitle(page: Page): Promise<void> {
   await nextFrames(page, 2);
@@ -93,7 +109,7 @@ test.describe('M3.6 title: layout and content (desktop)', () => {
     const logo = page.locator('.title-logo');
     await expect(logo).toHaveAttribute('aria-hidden', 'true');
     await expect(logo.locator('svg')).toHaveAttribute('focusable', 'false');
-    const box = (await logo.boundingBox())!;
+    const box = await settledBox(logo);
     expect(box.width).toBeGreaterThanOrEqual(32);
     expect(box.width).toBeLessThanOrEqual(48);
     expect(box.height).toBe(box.width);
@@ -102,6 +118,7 @@ test.describe('M3.6 title: layout and content (desktop)', () => {
 
   test('the SVG favicon is linked and served', async ({ page }) => {
     await open2d(page, { waitReady: false });
+    // settled: the favicon link is static markup in index.html; nothing at runtime changes it.
     const href = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href');
     expect(href).toBeTruthy();
     const res = await page.request.get(href!);
@@ -134,8 +151,7 @@ for (const vp of [
     await page.setViewportSize(vp);
     await seedReturning(page);
     await open2d(page);
-    await entranceDone(page);
-    const box = (await page.locator('.title-name').boundingBox())!;
+    const box = await settledBox(page.locator('.title-name'));
     expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThanOrEqual(4);
   });
 }
@@ -162,7 +178,9 @@ test.describe('M3.6 title: play prompt', () => {
     await seedReturning(page);
     await open2d(page);
     // innerText skips the closed flyout: Space is only named inside How to play's controls list.
-    expect(await page.locator('.title-col').innerText()).not.toMatch(/space/i);
+    // Anchor first: a negative matcher passes on the first sample without the text, possibly before the copy renders.
+    await expect(page.locator('.title-col')).toContainText('Press Enter to play', { useInnerText: true });
+    await expect(page.locator('.title-col')).not.toContainText(/space/i, { useInnerText: true });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Space');
     await runStarted(page);
@@ -321,10 +339,16 @@ test.describe('M3.6 title: flyouts', () => {
     await expect(panel).toBeVisible();
     await expect(panel.getByRole('heading', { level: 2, name: 'Level 1' })).toBeVisible();
     await expect(panel.locator('.obj-item')).toHaveCount(3);
-    // The popover stays inside the viewport (clamped near the right edge).
-    const box = (await panel.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(15);
-    expect(box.x + box.width).toBeLessThanOrEqual(1280 - 15);
+    // The popover stays inside the viewport (clamped near the right edge). Measured once flyout-in has finished and
+    // the web font is in: the 0.98 entrance scale shrinks the box and could hide a clamp bug. Polled, as a font swap
+    // re-lays the panel.
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(async () => {
+        const b = await settledBox(panel);
+        return { x: b.x >= 15, right: b.right <= 1280 - 15, box: `${b.x}..${b.right}` };
+      }, { message: 'the Goals popover is clamped 15 px inside the viewport' })
+      .toMatchObject({ x: true, right: true });
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(link).toBeFocused();
@@ -394,19 +418,32 @@ for (const vp of [
         await (name === 'Goals' ? goals(page) : howTo(page)).click();
         const panel = page.locator(`#${id}`);
         await expect(panel).toBeVisible();
-        // Poll: the entrance animation (and the sheet slide) can run long while the scene stalls frames.
+        // Manrope swaps in from Google Fonts (the Linux fallback is wider) and re-lays the panel: wait for it first,
+        // outside the poll, so a slow font load doesn't eat the poll's timeout.
+        await page.evaluate(() => document.fonts.ready);
+        // Placement and fit in one snapshot, measured only once the entrance (flyout-in's translate and 0.98 scale,
+        // or the sheet slide) has finished, so no sample is a transient box. Each poll reports what is off; ''
+        // means the panel is inside the viewport and does not scroll.
         await expect
-          .poll(async () => {
-            const b = (await panel.boundingBox())!;
-            return b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 0.5 && b.y + b.height <= vp.height + 0.5;
-          }, { message: `#${id} lies inside ${vp.width}×${vp.height}` })
-          .toBe(true);
-        // Measure the laid-out panel in its web font (Manrope swaps in from Google Fonts; the Linux fallback is wider).
-        const fit = await panel.evaluate(async (el) => {
-          await document.fonts.ready;
-          return { over: el.scrollHeight - el.clientHeight, scroll: el.scrollHeight, client: el.clientHeight, manrope: document.fonts.check('500 15px Manrope') };
-        });
-        expect(fit.over, `#${id} scrolls: ${JSON.stringify(fit)}`).toBeLessThanOrEqual(1);
+          .poll(
+            () =>
+              panel.evaluate(async (el, v) => {
+                await Promise.all(
+                  document
+                    .getAnimations()
+                    .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+                    .map((a) => a.finished.catch(() => undefined)),
+                );
+                const b = el.getBoundingClientRect();
+                const fit = { over: el.scrollHeight - el.clientHeight, scroll: el.scrollHeight, client: el.clientHeight, manrope: document.fonts.check('500 15px Manrope') };
+                const inside = b.left >= 0 && b.top >= 0 && b.right <= v.width + 0.5 && b.bottom <= v.height + 0.5;
+                return [inside ? '' : `outside: ${b.left},${b.top} ${b.width}×${b.height}`, fit.over <= 1 ? '' : `scrolls: ${JSON.stringify(fit)}`]
+                  .filter(Boolean)
+                  .join('; ');
+              }, vp),
+            { message: `#${id} lies inside ${vp.width}×${vp.height} with all its content shown without scrolling` },
+          )
+          .toBe('');
         if (name === 'How to play') {
           await expect(panel.locator('ol > li').last()).toBeInViewport({ ratio: 1 });
           await expect(panel.locator('.title-controls-list li').last()).toBeInViewport({ ratio: 1 });
@@ -436,7 +473,7 @@ test.describe('M3.6 title: phone portrait', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'How to play' })).toBeFocused();
     await expect(panel).toContainText('Shift dash');
     // Tap the backdrop above the sheet, over the (covered) title column.
-    const top = (await panel.boundingBox())!.y;
+    const { y: top } = await settledBox(panel);
     await page.mouse.click(195, Math.min(top - 40, 200));
     await expect(panel).toBeHidden();
     await expectStillOnTitle(page);

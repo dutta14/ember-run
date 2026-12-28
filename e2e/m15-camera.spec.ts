@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { fastForwardUntil, frameTimeline, nextFrames, open, startRecorder, startRun, timeline, until, type FrameRow } from './helpers';
+import { fastForwardUntil, nextFrames, open, recordings, startRecorder, startRun, until, type FrameRow, type TimelineRow } from './helpers';
 
 /** FRAMING.FIRE_FRAME_DIST and the calm zoom at 1280×720 (FRAMING.ZOOM_CALM). */
 const FIRE_FRAME_DIST = 45;
@@ -141,8 +141,14 @@ test.describe('M1.5 camera and refuge inset', () => {
       60_000,
       'fire-far frames',
     );
-    const sim = await timeline(page);
-    const all = (await frameTimeline(page)).filter((r) => !r.paused);
+    // One page snapshot: the run plays on between reads, so a frame history read after the sim history would hold
+    // frames with no sim rows to judge them by (and `held` would pass them on an empty window).
+    const snap = await page.evaluate(() => {
+      const g = window as unknown as { __tl: TimelineRow[]; __tlf: FrameRow[]; __fireOut: [number, number][] };
+      return { sim: g.__tl, frames: g.__tlf, fireOut: g.__fireOut };
+    });
+    const { sim, fireOut } = snap;
+    const all = snap.frames.filter((r) => !r.paused);
     const rows = all.filter((r) => r.t > 3);
 
     /**
@@ -156,7 +162,6 @@ test.describe('M1.5 camera and refuge inset', () => {
       for (let j = all.indexOf(r) - 1; j >= 0 && inBand(all[j]!.t) && all[j]!.gap >= lo && all[j]!.gap <= hi; j--) from = all[j]!;
       return r.anim - from.anim;
     };
-    const fireOut = await page.evaluate(() => (window as unknown as { __fireOut: [number, number][] }).__fireOut);
     // Only judge frames with a burning front for the last 3 s (and the gap's band held): the camera frames the
     // burning front, and a 0.7 s spring needs ~3 s to settle after the fire relights.
     const held = (r: FrameRow, s: number, lo: number, hi: number): boolean =>
@@ -188,8 +193,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     await until(page, () => window.__ember!.info()!.inset === -1, 30_000, 'the inset to hide');
     // Let the frame recorder log the frame that hid it.
     await nextFrames(page, 2);
-    const sim = await timeline(page);
-    const rows = await frameTimeline(page);
+    const { sim, frames: rows } = await recordings(page);
     const stateOf = (r: { refuges: string }): string => r.refuges.split(',').find((s) => s.startsWith('1:'))?.slice(2) ?? '';
 
     const firstShown = rows.find((r) => r.inset === 1);

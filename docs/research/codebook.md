@@ -1,6 +1,6 @@
 # Codebook v1
 
-[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.3 (v1 committed 2026-12-26 **before any item was coded**; v1.1 was the pilot's version; v1.2 adds the pilot's rules, [R-a to R-j](#pilot-rules-v12); v1.3 adds owner-level units, [A6 level](#a6-level-how-far-it-reaches) and the `duplicate` flag, [RD13](decisions.md)). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
+[← Research lane](README.md) · **Author:** Principal Researcher. **Status:** v1.4 (v1 committed 2026-12-26 **before any item was coded**; v1.1 was the pilot's version; v1.2 adds the pilot's rules, [R-a to R-j](#pilot-rules-v12); v1.3 adds owner-level units, [A6 level](#a6-level-how-far-it-reaches) and the `duplicate` flag, [RD13](decisions.md); v1.4 adds the second pilot's rules, [R-k to R-r and B-a to B-e](#pilot-rules-v14), [RD16](decisions.md)). Changes after the pilot create v1.1, recorded in the [change log](#change-log); each coding pass names the version it used.
 
 Used for papers 1 (what the human did), 2 (where defects get caught) and 7 (specs as shared memory). Two coders apply it: the Principal Researcher first, then the research coder persona blind ([AGENTS.md](../../AGENTS.md#research-coder)).
 
@@ -106,6 +106,26 @@ Added after the v1.1 pilot (30 units, 2026-12-27, [pilot report](pilot.md)). Eac
 | R-i | A2 | **Items carried from an earlier audit** into this milestone's plan are `spec` here; `review` means a review inside this milestone raised it |
 | R-j | A1, A2 | **"X (Y review)":** Y's review raised it and X made the change, so origin is Y and trigger `review` |
 
+### Pilot rules (v1.4)
+
+Added after the A6, owner-unit and Part B pilot (30 decision units and 25 defects, 2026-12-27, [pilot report](pilot.md#a6-owner-unit-and-part-b-pilot-v13)). The full pass uses v1.4.
+
+| Rule | Dimension | Rule |
+| --- | --- | --- |
+| R-k | A6 | **`plan` means the decision adds, cuts, defers or moves milestone work,** or sets a milestone's gate or baseline. A local decision that only notes a later milestone will revisit it ("tuned when A2 arrives", "M12 replaces them") stays `local` |
+| R-l | A6 | **A standing code constraint enforced by a check** (a layering guard, an import rule) binds every later milestone: `rule` |
+| R-m | A5 | **A list that spells out one decision** (a milestone's scope items, a rule's clauses, an ordering) is not `multi` |
+| R-n | A4 | **Kickoff answers the owner confirmed** (accepted "as recommended", or approved provisional answers before merge) are `owner`. Answers given under the owner's delegation with no later confirmation are `agent` |
+| R-o | A2 | **The owner reviewing a spec or design document** (not the build, which is R-f's `playtest`) is `owner-request` |
+| R-p | A1, A2 | **Units under a heading that quotes the owner's request:** origin `owner`; trigger `spec` when the request is the milestone's planned scope |
+| R-q | A5 | **`duplicate`** applies when another unit records this unit's primary decision, even among other decisions |
+| R-r | A5 | **Amending a proposal before it was decided** (an owner amending a kickoff recommendation) is not `supersedes` |
+| B-a | B4 | **Escaped is the last stage the defect passed undetected, never the stage that found it** (found by CI: `code-review`; found by QA: `unit`; on a light record with no QA, found by code review: `engineer`). A defect older than the milestone that found it is `merged`. The R2 ledger's `Escaped-to` column is evidence, not the code |
+| B-b | B3 | **Severity for defects no player meets:** `blocker` only when CI is red on every run or the build breaks; a flaky failure that passes on rerun, a test that can't fail, and a docs or rule defect are `minor`; a broken link or wrong text alone is `cosmetic`. The ledger's own words ("Medium", "Major") are evidence, not the code |
+| B-c | B2 | **Area is where the wrong thing was:** when a row names two areas, code the one whose code was wrong; a wrong test or assertion alone is `tests`; CI tooling is `build-ci` |
+| B-d | B5 | **Fixed counts from the milestone that found the defect,** not the one that introduced it |
+| B-e | Part B | **`duplicate`:** the id of a ledger row that records the same defect, or `no` (M9's rows 2 and 7). Analyses count the pair once |
+
 ## Part B: defects
 
 **Unit:** one defect: something that was wrong in the built game, tests, tooling or docs, and was found. Extracted from QA reports, review fix sections, decision logs and commit messages. Spec changes are not defects unless the record calls the earlier behaviour a bug.
@@ -121,7 +141,7 @@ Added after the v1.1 pilot (30 units, 2026-12-27, [pilot report](pilot.md)). Eac
 ## Procedure
 
 1. **Pilot.** The extraction script draws 30 decision units at random (fixed seed 20261226). Both coders code them; disagreements are discussed and rules clarified. Any change creates a new version, logged below, before the full pass (the pilot ran on v1.1 and produced v1.2).
-2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model (RD6). From v1.3 both are fixed (RD14): coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, recorded with every label. After the full pass, each milestone's research closeout codes its new units the same way, and κ is reported per batch
+2. **Full pass.** The Principal Researcher codes every unit; the research coder codes every unit blind, on a different model (RD6). From v1.3 both are fixed (RD14): coder 1 on `claude-opus-5.6`, the research coder on `gpt-6.1-sol`, recorded with every label. After the full pass, each milestone's research closeout codes its new units the same way, and κ is reported per batch.
 3. **Agreement.** Cohen's κ per dimension, reported **before** adjudication. Target κ ≥ 0.6 on A1–A4; a dimension below it is reported as unreliable, not dropped silently.
 4. **Adjudication.** The Principal Researcher resolves disagreements and logs each with its reason. Because the adjudicator is also the primary coder, papers report both pre- and post-adjudication results.
 
@@ -136,6 +156,7 @@ Written before coding; papers report whether each held, without changing it.
 | E3 | `playtest`- and `review`-triggered decisions are mostly `design` (fidelity and readability) | 1 |
 | E4 | Automated stages (`unit-test`, `e2e`, `ci`) and `code-review` find mostly `sim`, `tests` and `build-ci` defects; the owner finds mostly `render`, `ui` and feel defects that every earlier stage passed | 2 |
 | E5 | Most defects are fixed in the same milestone | 2 |
+| E6 | (Added 2026-12-27 with v1.3, committed before any unit was coded on A6.) Owner-level units, and units with `owner` authority, concentrate in `direction` and `rule`; units with `agent` authority are mostly `local` | 1 |
 
 ## Change log
 
@@ -145,3 +166,4 @@ Written before coding; papers report whether each held, without changing it.
 | v1.1 | 2026-12-27 | Context rule: light-record milestones (M9.6) have only `README.md` (and an optional `architecture.md`), which stands in for the PM spec and architecture. Still before any coding; no coded unit is affected |
 | v1.2 | 2026-12-27 | Pilot rules R-a to R-j from the 30-unit pilot ([pilot report](pilot.md)); the full pass uses v1.2 |
 | v1.3 | 2026-12-27 | Owner-level units from five sources outside `decisions.md` (RD13), A6 level, the `duplicate` flag, context for owner-level units. A6 needs its own pilot before the full pass. Procedure (RD14, no code change): both coders on fixed models (coder 1 `claude-opus-5.6`, research coder `gpt-6.1-sol`); each milestone's research closeout codes its new units |
+| v1.4 | 2026-12-27 | Rules R-k to R-r (Part A: A6 plan vs local, guard-enforced rules, multi lists, confirmed kickoff answers, owner design reviews, owner-quoted headings, partial duplicates, amended proposals) and B-a to B-e (Part B: escaped stage, severity for defects no player meets, primary area, fixed, a `duplicate` flag) from the A6, owner-unit and Part B pilot ([report](pilot.md#a6-owner-unit-and-part-b-pilot-v13), RD16). The full pass uses v1.4 |

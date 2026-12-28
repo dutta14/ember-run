@@ -4,9 +4,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-export const DIMENSIONS = ['origin', 'trigger', 'kind', 'authority', 'multi', 'supersedes'];
-/** Category counts per dimension (codebook Part A), for PABAK. */
-export const CATEGORIES = { origin: 11, trigger: 9, kind: 7, authority: 4, multi: 2, supersedes: 2 };
+/** Category counts per dimension, for PABAK: Part A (A1–A6 and flags, `level` from v1.3) and Part B (B1–B5). */
+export const CATEGORIES = {
+  origin: 11, trigger: 9, kind: 7, authority: 4, level: 4, multi: 2, supersedes: 2,
+  found_by: 10, area: 10, severity: 4, escaped: 7, fixed: 4,
+};
 
 /** Observed agreement, Cohen's kappa and PABAK for two equal-length label lists with `k` possible categories. */
 export function agreement(a, b, k) {
@@ -23,13 +25,15 @@ export function agreement(a, b, k) {
   return { n, po, kappa, pabak };
 }
 
-/** Per-dimension agreement for two coders' records, matched by id. Abstentions are reported, then excluded. */
+/** Per-dimension agreement for two coders' records, matched by id, over every known dimension both files carry.
+ * Abstentions are reported, then excluded. */
 export function compare(recsA, recsB) {
   const byId = new Map(recsB.map((r) => [r.id, r]));
   const pairs = recsA.map((r) => [r, byId.get(r.id)]);
   if (pairs.some(([, r]) => !r) || recsA.length !== recsB.length) throw new Error('the two files must code the same ids');
   const out = {};
-  for (const d of DIMENSIONS) {
+  const dims = Object.keys(CATEGORIES).filter((d) => pairs.every(([x, y]) => d in x && d in y));
+  for (const d of dims) {
     const all = agreement(pairs.map(([x]) => x[d]), pairs.map(([, y]) => y[d]), CATEGORIES[d]);
     const kept = pairs.filter(([x, y]) => x[d] !== 'abstain' && y[d] !== 'abstain');
     const abstained = pairs.length - kept.length;

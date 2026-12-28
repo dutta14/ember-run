@@ -49,9 +49,55 @@ The hooks:
 
   ```bash
   gh workflow run ci.yml --ref <branch> -f grep="<title pattern>"
+  # Hunting a flake: run each matching test 5 times
+  gh workflow run ci.yml --ref <branch> -f grep="<title pattern>" -f repeat=5
   ```
 
   Spec patterns live in `e2e/helpers.ts`. The full testing approach is in [tech.md §5.9](docs/design/tech.md#59-testing-architecture).
+- **Read changing state once, or poll until it settles.** The game runs in real time in the page: sim steps, spreading fire, audio voices, UI transitions and the 3D view loading all move on between two `await`s. So read every value an assertion depends on in **one page snapshot** (one `page.evaluate`, one `until`), or **poll on a settled state** (a retrying `expect(locator)` assertion, `expect.poll`, `until`, or `fastForwardUntil(..., { pause: true })` so the run stops on the step). Never read state in one `await` and assert on it, or act on it, in another while it can still change. A single read is fine only when the state is frozen (paused game, finished run) or can't change (static copy, a monotonic count), and the spec says why. Fixed examples (M9.7):
+
+  ```ts
+  // Before: the 3D view can finish loading between the two awaits, and the busy prompt is gone.
+  if (await busy.isVisible()) await expect(busy).toHaveAttribute('aria-busy', 'true');
+  // After (m36): the pending state in one page snapshot.
+  const pending = await page.evaluate(() => {
+    const p = document.querySelector('.title-prompt:not(.title-flyout-play)');
+    return p?.getAttribute('aria-busy') === 'true' ? { label: p.textContent?.trim() } : null;
+  });
+
+  // Before: sampled audio nodes right after a fast-forward's burst of one-shots (how many still sound is machine speed).
+  const rows = [await audio()];
+  // After (m6): paused, poll until the one-shot voices drain, then sample.
+  await expect.poll(async () => (await audio()).voices).toBe(0);
+  const rows = [await audio()];
+
+  // Before: the backburn could land in the CI frame between the fast-forward and the read.
+  await fastForwardUntil(page, beforeBackburn);
+  expect(await page.evaluate(() => window.__ember!.cues.firebreak ?? 0)).toBe(0);
+  // After (m3): stop on the step, read, then resume.
+  await fastForwardUntil(page, beforeBackburn, { pause: true });
+
+  // Before: a one-shot read asserted directly.
+  expect(await panel.innerText()).not.toMatch(/grab|pick up/i);
+  // After (m49): a retrying assertion, anchored on copy that must be there first.
+  await expect(panel.locator('p.sr-only')).toContainText('E to drop an ember');
+  await expect(panel).not.toContainText(/grab|pick up/i, { useInnerText: true });
+
+  // Before: a box read mid-entrance (flyout-in scales from 0.98) and before the web font swaps in.
+  const box = (await panel.boundingBox())!;
+  // After (m36): fonts first, then poll one evaluate that waits for the entrance to finish and measures.
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(async () => (await settledBox(panel)).right <= 1280 - 15).toBe(true);
+  ```
+
+  A negative retrying matcher (`not.toBeVisible()`, `not.toContainText()`) passes on the first sample without the thing, which can be before it renders. Anchor it: first assert something that must be there (the copy, the panel), then the absence.
+
+  `src/e2e.guard.test.ts` fails `npm run test:run` on the mechanical forms, wrapped over lines or not:
+  - `expect(await <locator>.isVisible()/count()/innerText()/getAttribute(…)/boundingBox()…)` (also `expect.soft`, and with `?? ''` or arithmetic after the read). A read inside an `evaluate` callback or an `expect.poll` callback is fine.
+  - `const x = await <locator>.<one-shot read>(…)`, a read stored to assert or act on later.
+  - `waitForTimeout(`, and `setTimeout(` / `setInterval(`.
+
+  The stored read and the timers can be justified only by a `// settled: <reason>` comment on the line or the line above, and the reason must be listed in the guard's `EXEMPT`. A new exemption is a guard edit, so it gets reviewed.
 
 ## Visual checks
 

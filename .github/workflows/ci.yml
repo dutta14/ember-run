@@ -11,6 +11,11 @@ on:
         description: Only run E2E tests whose title matches this pattern (empty runs all)
         required: false
         default: ''
+      repeat:
+        description: Run each E2E test this many times (--repeat-each, 1-99), to hunt a flake; 5 repeats of the slowest shard fit the 60 min job timeout
+        required: false
+        type: number
+        default: 1
 
 permissions:
   contents: read
@@ -68,7 +73,13 @@ jobs:
       - name: E2E
         env:
           E2E_GREP: ${{ inputs.grep }}
-        run: npm run e2e -- --shard=${{ matrix.shard }}/8 --workers=1 ${E2E_GREP:+--grep "$E2E_GREP"} --pass-with-no-tests
+          E2E_REPEAT: ${{ inputs.repeat }}
+        run: |
+          if [[ -n "$E2E_REPEAT" && ! "$E2E_REPEAT" =~ ^[1-9][0-9]?$ ]]; then
+            echo "::error::repeat must be a whole number from 1 to 99, got '$E2E_REPEAT'"
+            exit 1
+          fi
+          npm run e2e -- --shard=${{ matrix.shard }}/8 --workers=1 ${E2E_GREP:+--grep "$E2E_GREP"} ${E2E_REPEAT:+--repeat-each="$E2E_REPEAT"} --pass-with-no-tests
 
   # Asset previews (M8 decision 1): only when a push or PR changes assets/** or content/**; otherwise the filter step
   # finds nothing and every later step is skipped, so the job ends green in seconds. Read-only token, no PR comment,

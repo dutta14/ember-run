@@ -125,6 +125,8 @@ export const playPrompt = (page: Page) => page.getByRole('button', { name: /^(Pr
  */
 export async function closeTitleSheet(page: Page): Promise<void> {
   const covering = page.locator('.title-sheet-backdrop, .title-flyout:not([hidden])');
+  // A one-shot read is safe here: the flyout's open state is set when the UI mounts (before `open` returns) and
+  // changes only on player input, so nothing can open or close it between this read and the Escape.
   if (await covering.first().isVisible()) {
     await page.keyboard.press('Escape');
     await expect(covering).toHaveCount(0);
@@ -382,8 +384,15 @@ export async function startRecorder(page: Page): Promise<void> {
   });
 }
 
-export const timeline = (page: Page): Promise<TimelineRow[]> => page.evaluate(() => (window as unknown as { __tl: TimelineRow[] }).__tl ?? []);
-export const frameTimeline = (page: Page): Promise<FrameRow[]> => page.evaluate(() => (window as unknown as { __tlf: FrameRow[] }).__tlf ?? []);
+/**
+ * Both `startRecorder` histories in one page snapshot. The game plays on between two reads, so separate reads of
+ * the sim and the frame history can disagree (frames drawn after the sim history was read, or the reverse).
+ */
+export const recordings = (page: Page): Promise<{ sim: TimelineRow[]; frames: FrameRow[] }> =>
+  page.evaluate(() => {
+    const g = window as unknown as { __tl?: TimelineRow[]; __tlf?: FrameRow[] };
+    return { sim: g.__tl ?? [], frames: g.__tlf ?? [] };
+  });
 
 /** Number of separate times `pred` went from false to true across the rows. */
 export function risingEdges<R>(rows: R[], pred: (r: R) => boolean): number {
@@ -428,7 +437,6 @@ export async function recordToasts(page: Page): Promise<void> {
 }
 
 export const toasts = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts ?? []);
-export const toastRemounts = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __toastRemounts: string[] }).__toastRemounts ?? []);
 
 /**
  * Pause once the sim reaches `step` (checked every sim step via onStep). The pause key lands in the step

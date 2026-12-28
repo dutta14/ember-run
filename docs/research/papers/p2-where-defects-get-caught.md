@@ -1,7 +1,7 @@
 # Paper 2: Where defects get caught
 
 **Working title:** *Where defects get caught in a human-directed AI agent pipeline*
-**Target venues:** MSR; FSE industry track. **Gate:** M12 (enough milestones under the R2 ledger). **Status (2026-12-27):** R2 ledger live from M9 (25 defects across M9, M9.5, M9.6); M1–M8 extraction next.
+**Target venues:** MSR; FSE industry track. **Gate:** M12 (enough milestones under the R2 ledger). **Status (2026-12-27, M9.7 closeout):** R2 ledger live from M9 (40 defects across M9–M9.7, extracted by `extract-defects.mjs`). Part B pilot on M9–M9.6's 25 rows: found by and fixed κ 1.0, area 0.74, severity 0.37, escaped 0.05, the last two traced to missing rules (B-a, B-b in codebook v1.4; [report](../pilot.md#a6-owner-unit-and-part-b-pilot-v13)). M1–M8 extraction next.
 
 ## Question
 

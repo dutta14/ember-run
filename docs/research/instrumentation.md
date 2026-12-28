@@ -9,7 +9,7 @@
 | R3 | Effort and cost record | 1 | Next kickoff (docs only) | Small, per milestone |
 | R4 | Headless playtest harness | 4 | M9.95 (was M13; re-pointed 2026-12-27) | Medium |
 | R5 | Pinned-test failure log | 3 | M9 / M9.5 | Small |
-| R6 | Playtest protocol | 4, 5 | **M9.9** (first outside playtest; was M10, re-pointed 2026-12-27) | Small |
+| R6 | Playtest protocol | 4, 5 | **M15.5** (first outside playtest; was M10, then M9.9; re-pointed 2026-12-27) | Small |
 | R7 | Fidelity judgment record | 6 | M16 | Small |
 | R8 | Kickoff conflict record | 7 | Next kickoff | Small |
 
@@ -46,13 +46,13 @@ During refactor milestones (M9, M9.5, and any later), every failure of GOLDEN, t
 
 ## R6 Playtest protocol
 
-**Re-pointed to M9.9 (2026-12-27).** M9.9, the outside playtest with the owner's friends, is the first playtest anyone outside has done, and a session can't be observed again later. So R6 must be ready at the M9.9 kickoff, not M10. M10's phone runs and every later owner playtest use the same protocol.
+**Re-pointed to M9.9, then M15.5 (2026-12-27).** The outside playtest with the owner's friends is the first playtest anyone outside has done, and a session can't be observed again later. The owner moved it from M9.9 to **M15.5**, right after the first-minute onboarding, because a friend's first play is single-use. R6 must be ready at the M15.5 kickoff. M10's phone runs and every owner playtest before then use the same protocol, so it's piloted on the owner's own sessions first.
 
-Every playtest (owner, M9.9 friends, and the M30 cold playtests) records: build commit, device, duration, a fixed 5-question form (felt difficulty 1–7, readability of fire, of animals, what confused you, moment you'd remember), and free notes. Cold playtesters sign a consent note before any data is kept.
+Every playtest (owner, M15.5 friends, and the M30 cold playtests) records: build commit, device, duration, a fixed 5-question form (felt difficulty 1–7, readability of fire, of animals, what confused you, moment you'd remember), and free notes. Cold playtesters sign a consent note before any data is kept.
 
-**What M9.9 adds to the form** (from the Temple Run comparison, 2026-12-27, and the roadmap row): seconds from first input to the **first refuge banked**; whether they **could say why a run ended** (yes, partly, no, plus their words); whether they **asked for another run** unprompted; and the **moments of hesitation, confusion, boredom or being stuck**, each with a timestamp and what was on screen.
+**What M15.5 adds to the form** (from the Temple Run comparison, 2026-12-27, and the roadmap row): seconds from first input to the **first refuge banked**; whether they **could say why a run ended** (yes, partly, no, plus their words); whether they **asked for another run** unprompted; and the **moments of hesitation, confusion, boredom or being stuck**, each with a timestamp and what was on screen.
 
-**Data handling** (RD10 applies): raw notes and consent stay with the owner, outside the repo. The repo gets one anonymised row per session (`P1`…`P5`, device class, build commit, the form answers, the coded observations) in `research/data/playtests.jsonl`, plus the triage in the M9.9 README. No names, ages or contact details are recorded anywhere in the repo.
+**Data handling** (RD10 applies): raw notes and consent stay with the owner, outside the repo. The repo gets one anonymised row per session (`P1`…`P5`, device class, build commit, the form answers, the coded observations) in `research/data/playtests.jsonl`, plus the triage in the M15.5 README. No names, ages or contact details are recorded anywhere in the repo.
 
 ## R7 Fidelity judgment record
 

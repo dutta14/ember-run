@@ -20,9 +20,12 @@ test.describe('M4 refuges', () => {
     expect(rockId, 'seed 6 has a rock clearing before 1200 m').not.toBeNull();
     await startRun(page, { refuge: rockId ?? -1, backburnOffset: 12, mode: 'stay', holdS: 1 });
 
-    // The HUD pill names the nearest refuge ahead; the HUD updates on the step the fast-forward stops on.
-    await fastForwardUntil(page, (w) => w.snapshot().nearestRefugeAhead?.kind === 'rock', { max: 120, label: 'the rock to be the next refuge' });
+    // The HUD pill names the nearest refuge ahead; the HUD updates on the step the fast-forward stops on. Paused
+    // there: playing on, one CI frame (up to ~3 s of sim) could carry the fox past the rock before the pill is read.
+    await fastForwardUntil(page, (w) => w.snapshot().nearestRefugeAhead?.kind === 'rock', { max: 120, pause: true, label: 'the rock to be the next refuge' });
     await expect(page.locator('.hud-refuge[data-kind="rock"]')).toContainText('Rocks');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeHidden();
 
     await fastForwardUntil(
       page,

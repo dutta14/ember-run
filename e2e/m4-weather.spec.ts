@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ConsoleWatch, diag3, open, startRun, until } from './helpers';
+import { ConsoleWatch, diag3, fastForwardUntil, open, startRun, until } from './helpers';
 
 /**
  * M4 A10/A11: wind shifts and smoke visibility.
@@ -93,7 +93,9 @@ test.describe('M4 weather', () => {
     await page.evaluate(() => {
       window.__ember!.world.weather.untilNext = 0.2;
     });
-    await until(page, () => window.__ember!.world.weather.shift !== null, 30_000, 'a wind warning');
+    // Paused on the step the warning starts: playing on, the whole shift (~20 s of sim) can pass in a few CI
+    // frames, and the row hides again before a live check sees it.
+    await fastForwardUntil(page, (w) => w.weather.shift !== null, { max: 30, pause: true, label: 'a wind warning' });
     await expect(page.locator('.hud-wind[data-trend]')).toBeVisible();
   });
 
