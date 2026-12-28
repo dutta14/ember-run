@@ -229,7 +229,7 @@ interface FdnReverb {
 }
 
 /** Line lengths (s): mutually prime-ish so the echoes never line up into a pitch. */
-const FDN_LINES = [0.0531, 0.0673, 0.0797, 0.0919] as const;
+export const FDN_LINES = [0.0531, 0.0673, 0.0797, 0.0919] as const;
 
 /**
  * Convolution-free reverb (M3.5): a 4-line feedback delay network with a Householder

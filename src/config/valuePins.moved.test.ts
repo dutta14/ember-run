@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as audio_music from '../audio/music';
+import * as audio_scene from '../audio/scene';
+import * as audio_synth from '../audio/synth';
 import * as render_three_backdrop from '../render/three/backdrop';
 import * as render_three_fire from '../render/three/fire';
 import * as render_three_flora_aspen from '../render/three/flora/aspen';
@@ -263,6 +266,14 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/pixi/refugeKinds.ts:ROCK_LICHEN', REFUGE_KINDS_2D.ROCK_LICHEN, '8a60a6ca'],
   ['render/pixi/refugeKinds.ts:ROCK_TUFT', REFUGE_KINDS_2D.ROCK_TUFT, 'db6fa00c'],
   ['render/pixi/refugeKinds.ts:MEADOW_LINE', REFUGE_KINDS_2D.MEADOW_LINE, '79a3087c'],
+  // audio
+  ['audio/music.ts:CHORDS', audio_music.CHORDS, 'c945e030'],
+  ['audio/music.ts:PENTATONIC', audio_music.PENTATONIC, 'f8c05539'],
+  ['audio/music.ts:CS5', audio_music.CS5, '8ee5cf1f'],
+  ['audio/scene.ts:SCENE', audio_scene.SCENE, 'fa260450'],
+  ['audio/scene.ts:FOLLOWER_STEP', audio_scene.FOLLOWER_STEP, 'ca6debc1'],
+  ['audio/scene.ts:FOLLOWER_FOLEY', audio_scene.FOLLOWER_FOLEY, 'bb401800'],
+  ['audio/synth.ts:FDN_LINES', audio_synth.FDN_LINES, 'd1c190e8'],
 ];
 
 describe('M9.97 value pins: tables moved from outside config', () => {

@@ -171,7 +171,7 @@ export class Footsteps {
 }
 
 /** S2: per-species follower footfall voice (null = silent, e.g. owlets fly). `hz` scales the gait rate. */
-const FOLLOWER_STEP = {
+export const FOLLOWER_STEP = {
   rabbit: { id: 'stepThump', hz: 1.6, db: -2 },
   deer: { id: 'stepHoof', hz: 0.8, db: 0 },
   owlet: null,

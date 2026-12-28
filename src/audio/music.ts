@@ -35,7 +35,7 @@ export const CHORDS: readonly ChordDef[] = [
 
 /** D major pentatonic in octaves 4–5 (inside D Lydian, so it never clashes). */
 export const PENTATONIC: readonly number[] = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83];
-const CS5 = 73;
+export const CS5 = 73;
 const DMAJ9_FALLBACK: ChordDef = { name: 'Dmaj9', weight: 1, notes: [38, 45, 54, 61, 64], cs5: true };
 const IONIAN: ChordName = 'Gmaj7/D';
 
