@@ -30,7 +30,7 @@ The hooks:
 
 - **`?seed=12345`** fixes the world seed, so every run is the same level.
 - **`?renderer=3d`** (the default) or **`?renderer=2d`** forces a renderer. A view chosen in Settings → View outranks the URL.
-- **`?debug=1`** shows an overlay with fps, fox, front, wind, refuge state, camera zoom, the inset refuge and the fire particle count. It also installs `window.__ember`, a debug-only hook. The hook never exists without `?debug=1`. It provides:
+- **`?debug=1`** shows an overlay with fps, fox, front, wind, refuge state, camera zoom, the inset refuge and the fire particle count. A second block on the right is the frame budget (M9.8): frame, sim and render CPU ms (p50 and p95 over the last 120 frames), draw calls, triangles, particles and lights, each with its target and `ok` or `OVER`. The count targets (`src/game/frameBudget/targets.ts`) are provisional until M12 and never enforced; `-` means no target yet, `n/a` that this view doesn't report it. `?debug=1` also installs `window.__ember`, a debug-only hook. The hook never exists without `?debug=1`. It provides:
   - `world`: the live world.
   - `autopilot({ refuge, backburnOffset, mode: 'runOn' | 'stay', holdS })`: a deterministic scripted run. `autopilot(null)` hands control back.
   - `phase`: the autopilot's current phase.

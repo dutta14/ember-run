@@ -31,10 +31,14 @@ A `?debug=1` overlay that shows this frame against its budget: frame ms (p50/p95
 5. Bundle and asset-plan checks show the player paths unchanged except decision 4's hook.
 6. The owner's phone check over the local network (calm and full-fire scenes).
 
+**Code architecture:** `src/game/frameBudget/` is one lazy chunk with the render timer. `budgetProbe.ts` (the entry) installs `FrameClock.probe` and the timer's sink; `frameBudget.ts` is the pure model; `targets.ts` holds the provisional targets; `budgetView.ts` writes the text into its own element ([decisions 8–13](decisions.md)).
+
 ## Evidence
 
 | Check | Result |
 | --- | --- |
+| Bundle per load path (`gzip -9`, sum of the JS each path downloads) | `cb6d847` → M9.8: 3D 362,732 → 362,780 B, 2D 207,292 → 207,348 B. With chunk hashes masked (they change the gzip size by a few bytes) both paths grow by **47 B**, all in `index`: 31 B for the clock probe (113 B minified) and 16 B for the changed lazy import and its call (21 B minified) |
+| Other chunks | `ThreeRenderer`, `Renderer`, `weather` and the player stylesheet are identical apart from chunk hashes. The overlay is only in `budgetProbe` (1,776 B, was `renderTiming` 573 B), loaded with `?debug=1` |
 
 ## Defect ledger (R2)
 
