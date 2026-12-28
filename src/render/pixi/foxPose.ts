@@ -32,3 +32,48 @@ export function poseFromSim(f: FoxState, alpha: number, terrain: Terrain, out: F
   out.slope = terrain.slopeAt(out.x);
   return out;
 }
+
+export const TITLE_FOX_X = 14;
+const LEAVE_S = 0.6;
+
+export const createFoxPose = (): FoxPose => ({ x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0 });
+
+/** The title's fox, standing still. */
+export function poseForTitle(terrain: Terrain, pose: FoxPose): void {
+  pose.x = TITLE_FOX_X;
+  pose.y = terrain.heightAt(TITLE_FOX_X);
+  pose.vx = pose.vy = 0;
+  pose.grounded = true;
+  pose.dashing = false;
+  pose.soakT = 0;
+  pose.inWater = false;
+  pose.leaveT = -1;
+  pose.slope = terrain.slopeAt(TITLE_FOX_X);
+}
+
+/** Once the run is over the fox leaps up and away, fading, from where it was caught. */
+export class LeaveArc {
+  private leaveT = -1;
+  private leaveX = 0;
+  private leaveY = 0;
+
+  reset(): void {
+    this.leaveT = -1;
+  }
+
+  apply(pose: FoxPose, dt: number): void {
+    if (this.leaveT < 0) {
+      this.leaveT = 0;
+      this.leaveX = pose.x;
+      this.leaveY = pose.y;
+    }
+    this.leaveT = Math.min(LEAVE_S, this.leaveT + dt);
+    const t = this.leaveT;
+    pose.x = this.leaveX + 6 * t;
+    pose.y = this.leaveY + 7 * t - 4 * t * t;
+    pose.vx = 6;
+    pose.vy = 7 - 8 * t;
+    pose.grounded = false;
+    pose.leaveT = t / LEAVE_S;
+  }
+}

@@ -11,7 +11,7 @@ import { FrontGlow } from './front';
 import { Glows } from './glows';
 import { Plume } from './plume';
 
-interface FireViewOptions {
+export interface FireViewOptions {
   onCrownFlare(x: number): void;
   /** Particle-cap multiplier (the picture-in-picture inset uses a smaller budget). */
   budget?: number;
