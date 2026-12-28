@@ -15,7 +15,7 @@ An asset is done when all of these are true. Only then does it replace the proce
 
 1. **Contract:** it passes the CI contract check in [design/asset-contract.md](design/asset-contract.md) (contract v1, M8): scale, axes, origin, standard skeleton, sockets, animation clips, per-tier budgets, PBR materials (exported as-is; the game draws their base colour and normal map in its own look, [M8 decision 9](milestones/m8/decisions.md)).
 2. **Fidelity:** it passes the M4.5 art-direction gate at 1× and 2×, calm and fire-lit, at High, Medium and Low. Low is a lighter version of the same asset, not a second design.
-3. **Consistency:** it reads as the same world as the assets around it: grounded stylized (D8), the shared palette, and matching detail levels.
+3. **Consistency:** it reads as the same world as the assets around it: painterly realism ([D13](design/decisions.md)), the shared palette, and matching detail levels.
 4. **Readability:** the player can still read it in play: silhouette against smoke and fire, size at gameplay zoom, and the state it shows (following, carried, sheltering, fleeing).
 5. **No gameplay change:** hitboxes, speeds and fuel values live in rules tables, never in the asset. The seeded golden tests and E2E pass unchanged.
 6. **Licence recorded:** the repo is public, so every asset's source and licence go in its manifest entry (authored here, generated and by which tool, or licensed and under what terms). No asset without a licence that allows public redistribution.
