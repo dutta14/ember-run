@@ -65,6 +65,8 @@ import * as soundMix from './sound/mix';
 import * as soundMixMeta from './sound/mix.meta';
 import * as soundMusic from './sound/music';
 import * as soundMusicMeta from './sound/music.meta';
+import * as soundScene from './sound/scene';
+import * as soundSceneMeta from './sound/scene.meta';
 import * as uiFeel from './ui/feel';
 import * as uiFeelMeta from './ui/feel.meta';
 import * as uiHaptics from './ui/haptics';
@@ -130,6 +132,7 @@ export const CONFIG_MODULES: readonly ConfigModule[] = [
   { module: 'look/trees', group: 'look', tables: lookTrees, meta: lookTreesMeta },
   { module: 'sound/mix', group: 'sound', tables: soundMix, meta: soundMixMeta },
   { module: 'sound/music', group: 'sound', tables: soundMusic, meta: soundMusicMeta },
+  { module: 'sound/scene', group: 'sound', tables: soundScene, meta: soundSceneMeta },
   { module: 'ui/feel', group: 'ui', tables: uiFeel, meta: uiFeelMeta },
   { module: 'ui/haptics', group: 'ui', tables: uiHaptics, meta: uiHapticsMeta },
   { module: 'ui/hud', group: 'ui', tables: uiHud, meta: uiHudMeta },

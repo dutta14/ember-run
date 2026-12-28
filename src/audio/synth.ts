@@ -1,3 +1,4 @@
+import { REVERB } from '../config/sound/mix';
 import { createRng, type Rng } from '../kernel/rng';
 
 /** Synthesis building blocks (design spec D.2). Everything here is context-agnostic. */
@@ -228,8 +229,6 @@ interface FdnReverb {
   readonly nodes: AudioNode[];
 }
 
-/** Line lengths (s): mutually prime-ish so the echoes never line up into a pitch. */
-export const FDN_LINES = [0.0531, 0.0673, 0.0797, 0.0919] as const;
 
 /**
  * Convolution-free reverb (M3.5): a 4-line feedback delay network with a Householder
@@ -259,9 +258,9 @@ export function fdnReverb(ctx: BaseAudioContext, out: AudioNode, rt60: number, p
     nodes.push(n);
     return n;
   });
-  const house = gain(-2 / FDN_LINES.length);
-  const sums = FDN_LINES.map(() => gain(1));
-  FDN_LINES.forEach((len, i) => {
+  const house = gain(-2 / REVERB.FDN_LINES.length);
+  const sums = REVERB.FDN_LINES.map(() => gain(1));
+  REVERB.FDN_LINES.forEach((len, i) => {
     const sum = sums[i];
     const side = sides[i % 2];
     if (!sum || !side) return;

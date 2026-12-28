@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import * as audio_music from '../audio/music';
-import * as audio_scene from '../audio/scene';
-import * as audio_synth from '../audio/synth';
 import * as render_three_backdrop from '../render/three/backdrop';
 import * as render_three_fire from '../render/three/fire';
 import * as render_three_flora_aspen from '../render/three/flora/aspen';
@@ -33,6 +30,9 @@ import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, S
 import { FRAME_3D, GRADE_3D, LIGHTING_3D, MATERIALS_3D, OVERLAY_3D, PERIMETER_3D, RIG_3D, SHADOWS_3D } from './look/three/scene';
 import { GROUND_3D, RIDGES_3D, TERRAIN_SHARED_3D } from './look/three/terrain';
 import { BACKDROP_ROWS_3D, BUILDER_3D, CONIFER_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, TREES_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D } from './look/three/trees';
+import { REVERB } from './sound/mix';
+import { HARMONY } from './sound/music';
+import { FOLLOWER_FOLEY, FOLLOWER_STEP, SOUND_SCENE } from './sound/scene';
 
 /**
  * M9.97 (decision 9): module-level tables outside config that M9.97 moves into config, pinned at their kickoff path
@@ -267,13 +267,13 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/pixi/refugeKinds.ts:ROCK_TUFT', REFUGE_KINDS_2D.ROCK_TUFT, 'db6fa00c'],
   ['render/pixi/refugeKinds.ts:MEADOW_LINE', REFUGE_KINDS_2D.MEADOW_LINE, '79a3087c'],
   // audio
-  ['audio/music.ts:CHORDS', audio_music.CHORDS, 'c945e030'],
-  ['audio/music.ts:PENTATONIC', audio_music.PENTATONIC, 'f8c05539'],
-  ['audio/music.ts:CS5', audio_music.CS5, '8ee5cf1f'],
-  ['audio/scene.ts:SCENE', audio_scene.SCENE, 'fa260450'],
-  ['audio/scene.ts:FOLLOWER_STEP', audio_scene.FOLLOWER_STEP, 'ca6debc1'],
-  ['audio/scene.ts:FOLLOWER_FOLEY', audio_scene.FOLLOWER_FOLEY, 'bb401800'],
-  ['audio/synth.ts:FDN_LINES', audio_synth.FDN_LINES, 'd1c190e8'],
+  ['audio/music.ts:CHORDS', HARMONY.CHORDS, 'c945e030'],
+  ['audio/music.ts:PENTATONIC', HARMONY.PENTATONIC, 'f8c05539'],
+  ['audio/music.ts:CS5', HARMONY.CS5, '8ee5cf1f'],
+  ['audio/scene.ts:SCENE', SOUND_SCENE, 'fa260450'],
+  ['audio/scene.ts:FOLLOWER_STEP', FOLLOWER_STEP, 'ca6debc1'],
+  ['audio/scene.ts:FOLLOWER_FOLEY', FOLLOWER_FOLEY, 'bb401800'],
+  ['audio/synth.ts:FDN_LINES', REVERB.FDN_LINES, 'd1c190e8'],
 ];
 
 describe('M9.97 value pins: tables moved from outside config', () => {

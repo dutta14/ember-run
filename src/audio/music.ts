@@ -1,4 +1,4 @@
-import { MUSIC } from '../config/sound/music';
+import { HARMONY, MUSIC } from '../config/sound/music';
 import { createRng, type Rng } from '../kernel/rng';
 import { dbToGain, fdnReverb, type NoiseBank, VoiceGraph } from './synth';
 
@@ -23,19 +23,6 @@ interface ChordDef {
   readonly cs5: boolean;
 }
 
-/** Design spec I palette. Gmaj7 is the Ionian "home" drift (at most 1 change in 6). */
-export const CHORDS: readonly ChordDef[] = [
-  { name: 'Dmaj9', weight: 30, notes: [38, 45, 54, 61, 64], cs5: true },
-  { name: 'E/D', weight: 22, notes: [38, 52, 56, 59, 64], cs5: false },
-  { name: 'Aadd9', weight: 15, notes: [45, 52, 57, 59, 61], cs5: true },
-  { name: 'F#m7/D', weight: 13, notes: [38, 54, 57, 61, 64], cs5: false },
-  { name: 'Bm9', weight: 10, notes: [47, 54, 57, 61, 66], cs5: false },
-  { name: 'Gmaj7/D', weight: 10, notes: [38, 55, 59, 62, 66], cs5: false },
-];
-
-/** D major pentatonic in octaves 4–5 (inside D Lydian, so it never clashes). */
-export const PENTATONIC: readonly number[] = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83];
-export const CS5 = 73;
 const DMAJ9_FALLBACK: ChordDef = { name: 'Dmaj9', weight: 1, notes: [38, 45, 54, 61, 64], cs5: true };
 const IONIAN: ChordName = 'Gmaj7/D';
 
@@ -193,7 +180,7 @@ export class Music {
 
   private pickChord(): ChordDef {
     const prev = this.chord;
-    const ok = CHORDS.filter((c) => c !== prev && (c.name !== IONIAN || this.sinceIonian >= 5) && !(c.name === 'Bm9' && prev?.name === 'Bm9'));
+    const ok = HARMONY.CHORDS.filter((c) => c !== prev && (c.name !== IONIAN || this.sinceIonian >= 5) && !(c.name === 'Bm9' && prev?.name === 'Bm9'));
     let total = 0;
     for (const c of ok) total += c.weight;
     let r = this.rng.next() * total;
@@ -202,7 +189,7 @@ export class Music {
       if (r < 0) return c;
     }
     // Floating-point leftovers land on the last allowed chord (the filter always keeps ≥ 4).
-    return ok[ok.length - 1] ?? CHORDS[0] ?? DMAJ9_FALLBACK;
+    return ok[ok.length - 1] ?? HARMONY.CHORDS[0] ?? DMAJ9_FALLBACK;
   }
 
   /** Start a pad chord at `at`; returns when the next one starts. */
@@ -270,7 +257,7 @@ export class Music {
    * over an octave. Inside a figure (`above` ≥ 0) it only rises; null when there's nowhere to go.
    */
   private pickNote(above: number): number | null {
-    const set = this.chord?.cs5 ? [...PENTATONIC, CS5].sort((a, b) => a - b) : PENTATONIC;
+    const set = this.chord?.cs5 ? [...HARMONY.PENTATONIC, HARMONY.CS5].sort((a, b) => a - b) : HARMONY.PENTATONIC;
     const from = above >= 0 ? above : this.lastNote;
     const opts: { m: number; w: number }[] = [];
     for (const m of set) {

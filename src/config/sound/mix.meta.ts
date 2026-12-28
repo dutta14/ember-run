@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { AUDIO } from './mix';
+import type { AUDIO, REVERB } from './mix';
 
 export const AUDIO_META = defineMeta<typeof AUDIO>('audio', {
   MAX_VOICES: { label: 'Max voices', kind: 'int', range: [0, 48], step: 1 },
@@ -26,4 +26,11 @@ export const AUDIO_META = defineMeta<typeof AUDIO>('audio', {
   VOL_MASTER: { label: 'Vol master', range: [40, 160] },
   VOL_EFFECTS: { label: 'Vol effects', range: [40, 160] },
   VOL_AMBIENCE: { label: 'Vol ambience', range: [30, 120] },
+});
+
+export const REVERB_META = defineMeta<typeof REVERB>('reverb', {
+  'FDN_LINES.0': { label: 'Fdn lines #1', range: [0.02655, 0.1062] },
+  'FDN_LINES.1': { label: 'Fdn lines #2', range: [0.03365, 0.1346] },
+  'FDN_LINES.2': { label: 'Fdn lines #3', range: [0.03985, 0.1594] },
+  'FDN_LINES.3': { label: 'Fdn lines #4', range: [0.04595, 0.1838] },
 });

@@ -1,6 +1,7 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
 import { OWLET } from '../config/rules/animals';
 import { AUDIO } from '../config/sound/mix';
+import { FOLLOWER_FOLEY, FOLLOWER_STEP, SOUND_SCENE } from '../config/sound/scene';
 import { DIRECTOR, WEATHER } from '../config/rules/fire';
 import { EMBER } from '../config/rules/fox';
 import type { FeelCue, Surface } from '../game/feel';
@@ -90,7 +91,7 @@ export function fireNearness(gap: number, exposure: number): number {
 
 /** Screen x (0..1) of a world x given the fox at FOX_SX and a ~VIEW_M visible width. */
 function screenX(x: number, foxX: number): number {
-  return SCENE.FOX_SX + (x - foxX) / SCENE.VIEW_M;
+  return SOUND_SCENE.FOX_SX + (x - foxX) / SOUND_SCENE.VIEW_M;
 }
 
 /** World pan: never hard-panned (headphone comfort). */
@@ -98,12 +99,7 @@ export function worldPan(x: number, foxX: number): number {
   return Math.max(-1, Math.min(1, 2 * screenX(x, foxX) - 1)) * AUDIO.PAN_MAX;
 }
 
-export const foxPan = (): number => 0.5 * (2 * SCENE.FOX_SX - 1);
-
-export const SCENE = {
-  FOX_SX: 0.35,
-  VIEW_M: 36,
-} as const;
+export const foxPan = (): number => 0.5 * (2 * SOUND_SCENE.FOX_SX - 1);
 
 export function updateScene(i: SceneInput, s: AudioScene): AudioScene {
   const n = fireNearness(i.fireGap, i.exposure);
@@ -170,13 +166,6 @@ export class Footsteps {
   }
 }
 
-/** S2: per-species follower footfall voice (null = silent, e.g. owlets fly). `hz` scales the gait rate. */
-export const FOLLOWER_STEP = {
-  rabbit: { id: 'stepThump', hz: 1.6, db: -2 },
-  deer: { id: 'stepHoof', hz: 0.8, db: 0 },
-  owlet: null,
-} as const satisfies Record<Species, { id: SoundId; hz: number; db: number } | null>;
-
 export interface FollowerStepIn {
   id: number;
   kind: Species;
@@ -192,9 +181,6 @@ export interface FollowerStepOut {
   x: number;
   db: number;
 }
-
-/** S2: only the followers nearest the fox are voiced, and one voice id never restarts within `gapS`. */
-export const FOLLOWER_FOLEY = { voiced: 3, gapS: 0.09, rustleGapS: 0.35 } as const;
 
 interface FollowerGait {
   feet: Footsteps;
@@ -241,7 +227,7 @@ export class FollowerSteps {
     const seen = this.seen;
     seen.clear();
     for (const a of animals) {
-      const voice = FOLLOWER_STEP[a.kind];
+      const voice: { readonly id: SoundId; readonly hz: number; readonly db: number } | null = FOLLOWER_STEP[a.kind];
       if (voice === null) continue;
       seen.add(a.id);
       let g = this.gait.get(a.id);

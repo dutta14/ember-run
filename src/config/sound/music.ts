@@ -64,3 +64,19 @@ export const MUSIC = {
   DUCK_HOLD_S: 1.5,
   DUCK_RELEASE_S: 2,
 } as const;
+
+/** From `audio/music.ts` (M9.97): design spec I palette. MIDI note numbers. */
+export const HARMONY = {
+  /** Gmaj7 is the Ionian "home" drift (at most 1 change in 6). Notes D2–A4, no thirds below D3; `cs5`: C♯5 is allowed in the bells over this chord. */
+  CHORDS: [
+    { name: 'Dmaj9' as const, weight: 30, notes: [38, 45, 54, 61, 64], cs5: true },
+    { name: 'E/D' as const, weight: 22, notes: [38, 52, 56, 59, 64], cs5: false },
+    { name: 'Aadd9' as const, weight: 15, notes: [45, 52, 57, 59, 61], cs5: true },
+    { name: 'F#m7/D' as const, weight: 13, notes: [38, 54, 57, 61, 64], cs5: false },
+    { name: 'Bm9' as const, weight: 10, notes: [47, 54, 57, 61, 66], cs5: false },
+    { name: 'Gmaj7/D' as const, weight: 10, notes: [38, 55, 59, 62, 66], cs5: false },
+  ],
+  /** D major pentatonic in octaves 4–5 (inside D Lydian, so it never clashes). */
+  PENTATONIC: [62, 64, 66, 69, 71, 74, 76, 78, 81, 83] as const,
+  CS5: 73,
+};

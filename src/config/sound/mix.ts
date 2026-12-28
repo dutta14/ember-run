@@ -33,3 +33,9 @@ export const AUDIO = {
   VOL_EFFECTS: 80,
   VOL_AMBIENCE: 60,
 } as const;
+
+/** From `audio/synth.ts` (M9.97): the FDN reverb. */
+export const REVERB = {
+  /** Line lengths (s): mutually prime-ish so the echoes never line up into a pitch. */
+  FDN_LINES: [0.0531, 0.0673, 0.0797, 0.0919] as const,
+};

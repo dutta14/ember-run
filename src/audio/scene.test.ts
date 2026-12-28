@@ -1,7 +1,8 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
 import { AUDIO } from '../config/sound/mix';
+import { FOLLOWER_FOLEY, SOUND_SCENE } from '../config/sound/scene';
 import type { FeelCue } from '../game/feel';
-import { createScene, fireNearness, FOLLOWER_FOLEY, FollowerSteps, Footsteps, SCENE, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from './scene';
+import { createScene, fireNearness, FollowerSteps, Footsteps, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from './scene';
 
 const base: SceneInput = {
   foxX: 100,
@@ -53,7 +54,7 @@ describe('audio scene', () => {
   it('never hard-pans a world sound', () => {
     expect(Math.abs(worldPan(-1000, 100))).toBeLessThanOrEqual(AUDIO.PAN_MAX);
     expect(Math.abs(worldPan(1000, 100))).toBeLessThanOrEqual(AUDIO.PAN_MAX);
-    expect(worldPan(100 + SCENE.VIEW_M * (0.5 - SCENE.FOX_SX), 100)).toBeCloseTo(0);
+    expect(worldPan(100 + SOUND_SCENE.VIEW_M * (0.5 - SOUND_SCENE.FOX_SX), 100)).toBeCloseTo(0);
   });
 
   it('plays the stream only when one is near, louder when the fox stands in it', () => {
