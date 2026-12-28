@@ -14,10 +14,10 @@ type PosedBone = (typeof POSED)[number];
 const TROT = [0, Math.PI, Math.PI, 0] as const;
 const BOUND = [0, 0, Math.PI, Math.PI] as const;
 /** Peak hip swing (rad) at stride 1; a hopper's reach and tuck in the air where its spec has no leg keys. */
-const SWING = 0.42;
-const REACH = { fore: -0.6, hind: 0.6 } as const;
+export const SWING = 0.42;
+export const REACH = { fore: -0.6, hind: 0.6 } as const;
 /** Lying down: forearms fold back under the chest, thighs swing forward under the belly; the lower legs fold flat. */
-const FOLD = { fore: -0.25, hind: 1.25, foreLo: -2.5, hindLo: 2.5 } as const;
+export const FOLD = { fore: -0.25, hind: 1.25, foreLo: -2.5, hindLo: 2.5 } as const;
 
 interface Joint {
   readonly bone: Bone;

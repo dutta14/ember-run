@@ -35,8 +35,8 @@ interface SpruceForm {
   stubs: readonly number[];
 }
 
-const SPIRE: SpruceForm = { rMax: 0.115, yWide: 0.2, y0: 0.09, yLeader: 0.9, taper: 0.9, w0: 12, w1: 7, bias: 0.85, droopLo: 0.55, droopHi: 0.2, trunkTop: 0.82, stubs: [0.4, 0.55, 0.7] };
-const SKIRT: SpruceForm = { rMax: 0.145, yWide: 0.16, y0: 0.095, yLeader: 0.9, taper: 0.85, w0: 12, w1: 7, bias: 0.9, droopLo: 0.7, droopHi: 0.25, trunkTop: 0.8, stubs: [0.3, 0.48, 0.66] };
+export const SPIRE: SpruceForm = { rMax: 0.115, yWide: 0.2, y0: 0.09, yLeader: 0.9, taper: 0.9, w0: 12, w1: 7, bias: 0.85, droopLo: 0.55, droopHi: 0.2, trunkTop: 0.82, stubs: [0.4, 0.55, 0.7] };
+export const SKIRT: SpruceForm = { rMax: 0.145, yWide: 0.16, y0: 0.095, yLeader: 0.9, taper: 0.85, w0: 12, w1: 7, bias: 0.9, droopLo: 0.7, droopHi: 0.25, trunkTop: 0.8, stubs: [0.3, 0.48, 0.66] };
 
 function spruceR(f: SpruceForm, y: number): number {
   if (y <= f.yWide) return f.rMax * (0.78 + 0.22 * (y / f.yWide));

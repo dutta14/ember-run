@@ -10,8 +10,8 @@ import type { FollowerDraw } from './followerDraw';
 import type { FoxActor } from './fox';
 import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
 
-const CALL_EVERY_S = 1.2;
-const ARC_S = 0.9;
+export const CALL_EVERY_S = 1.2;
+export const ARC_S = 0.9;
 
 /**
  * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's

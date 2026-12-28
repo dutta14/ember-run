@@ -3,7 +3,7 @@ import { FG_TRUNK_H, FG_TRUNK_ROOT, fgTrunkRadius } from './fgTrunk';
 import { mergeOwned } from './geometry';
 
 /** Branch stubs (local +x, so the trunk is yawed to point them away from the screen centre). */
-const BRANCHES = [
+export const BRANCHES = [
   { y: 5.2, len: 2.4, r: 0.085, up: 0.35, yaw: 0.25 },
   { y: 8.4, len: 1.8, r: 0.07, up: 0.2, yaw: -0.35 },
   { y: 3.1, len: 0.7, r: 0.06, up: 0.5, yaw: 0.6 },

@@ -7,7 +7,7 @@ import type { RefugeView } from './types';
 
 const C_COOL = new Color(FIXED.coolRing);
 const C_HOT = new Color(FIXED.hotRing);
-const C_DUST = new Color(0x9a968c);
+export const C_DUST = new Color(0x9a968c);
 const c = new Color();
 
 /**

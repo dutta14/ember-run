@@ -40,14 +40,14 @@ const cream = (c: Color, w: number): Color => c.lerp(C.cream, Math.min(1, Math.m
 
 // ───────────── skeleton (bind pose: every rotation zero; the tables are in foxSkeleton.ts) ─────────────
 
-const FOX_TAIL_SEG = 0.042;
+export const FOX_TAIL_SEG = 0.042;
 
-const BODY: readonly [number, number] = [-0.04, 0.42];
-const HEAD_AT = [0.36, 0.13, 0] as const;
-const EAR_AT = [-0.005, 0.075, 0.042] as const;
-const FORE_HIP = [0.22, -0.08, 0.062] as const;
-const HIND_HIP = [-0.2, -0.04, 0.062] as const;
-const TAIL_AT = [-0.31, 0.045, 0] as const;
+export const BODY: readonly [number, number] = [-0.04, 0.42];
+export const HEAD_AT = [0.36, 0.13, 0] as const;
+export const EAR_AT = [-0.005, 0.075, 0.042] as const;
+export const FORE_HIP = [0.22, -0.08, 0.062] as const;
+export const HIND_HIP = [-0.2, -0.04, 0.062] as const;
+export const TAIL_AT = [-0.31, 0.045, 0] as const;
 
 type V3 = readonly [number, number, number];
 /** Bone table: parent index (−1 = the fox root) and the parent-relative position. */

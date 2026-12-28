@@ -30,7 +30,7 @@ export function cssHex(c: RGB): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-const DEPTH_WEIGHT = [1.0, 0.75, 0.5, 0.3] as const;
+export const DEPTH_WEIGHT = [1.0, 0.75, 0.5, 0.3] as const;
 
 export const FIXED = {
   ashBody: 0x1c1a1b,
@@ -154,7 +154,7 @@ export function nearnessFromGap(gap: number, range = 90): number {
 }
 
 /** Flame colour/alpha/scale over particle life (§A5.1), baked into a 64-entry LUT. */
-const FLAME_KEYS: readonly (readonly [number, RGB, number, number])[] = [
+export const FLAME_KEYS: readonly (readonly [number, RGB, number, number])[] = [
   [0.0, 0xfff6d5, 0.0, 0.6],
   [0.08, 0xffeaa8, 0.9, 0.75],
   [0.25, 0xffd36b, 0.9, 1.0],

@@ -4,8 +4,8 @@ import { createFoxPose, foxPose } from '../shared/view3d';
 import type { RenderMode } from '../types';
 import type { CameraRig } from './rig';
 
-const TITLE_FOX_X = 14;
-const LEAVE_S = 0.6;
+export const TITLE_FOX_X = 14;
+export const LEAVE_S = 0.6;
 
 /**
  * Camera direction: the fox pose (title stand, interpolated run, the leave arc at run over), the follow framing with

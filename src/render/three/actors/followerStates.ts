@@ -17,9 +17,9 @@ import type { Riders } from './riders';
 /** M4.9 airborne pose tuning, and the hardest landing's squash (normalises the follower touchdown dip). */
 const AIR = ACTOR_ART.MOTION.air;
 const LAND_MAX = ACTOR_ART.MOTION.land.base + ACTOR_ART.MOTION.land.perImpact;
-const HOP_IN_S = 0.45;
-const CHEER_S = 2.4;
-const SCATTER_S = 1.1;
+export const HOP_IN_S = 0.45;
+export const CHEER_S = 2.4;
+export const SCATTER_S = 1.1;
 
 /**
  * The follower states (architecture §3.5, `FollowerMotion`): each writes a `Placement` from the sim state and the

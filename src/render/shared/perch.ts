@@ -2,10 +2,10 @@ import { boulderAt } from '../../sim/refugeTerrain';
 import type { RefugeDefOf } from '../../sim/terrain';
 
 /** Rows behind the fox's lane (z 0.15), so a sheltered animal never overlaps the fox. */
-const BACK_ROWS = [-0.95, -1.65] as const;
+export const BACK_ROWS = [-0.95, -1.65] as const;
 
 /** Half-width kept clear around the fox: its body (~1.4 m) plus the parallax of the back rows. */
-const FOX_CLEAR = 1.25;
+export const FOX_CLEAR = 1.25;
 
 /**
  * Spread `total` perches evenly over [x0, x1] at distinct x, alternating two rows behind the fox.

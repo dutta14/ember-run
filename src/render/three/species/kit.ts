@@ -175,7 +175,7 @@ export function loft(rings: readonly Ring[], sides: number, paint: Color | LoftP
 }
 
 /** Catchlight colour (spec §3.3, `#fff8ec`). */
-const GLINT = 0xfff8ec;
+export const GLINT = 0xfff8ec;
 
 /**
  * An eye on the side of a head (spec §3.3): a dark almond disc (`len` × `h`), an optional ring and iris, and a

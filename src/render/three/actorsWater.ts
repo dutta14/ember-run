@@ -38,7 +38,7 @@ function wakeGeometry(): BufferGeometry {
 }
 
 /** Beyond this depth (+z, toward the camera) the stream bed drops with `floorOffset`, so a flat cut is wrong. */
-const FLAT_BED_Z = 3;
+export const FLAT_BED_Z = 3;
 
 /**
  * M4.5 A2 (A8 swim / soak): the stream nearest the fox, one waterline cut shared by every actor material,

@@ -24,7 +24,7 @@ export function snapTexel(v: number, texel: number): number {
   return Math.round(v / texel) * texel;
 }
 
-const DIST = 120;
+export const DIST = 120;
 
 /**
  * High tier: one directional shadow map fitted to the view (x camX ± 32 m, y ground−6 … +24 m,

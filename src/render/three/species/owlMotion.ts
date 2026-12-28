@@ -90,19 +90,19 @@ interface SwoopPose {
   owlet: number;
 }
 
-const P = [
+export const P = [
   [-3, 7, -6],
   [-1, 1.2, -2],
   [1.5, 0.6, -1],
   [5, 8, -9],
 ] as const;
-const PICK_S = 0.5;
+export const PICK_S = 0.5;
 /** P3: two 0.28 s wingbeats, after the M96-10 spread-wing hold at the pickup (± OWL_WING.holdS). */
-const BEAT_S = 0.28;
+export const BEAT_S = 0.28;
 const HOLD_S = ACTOR_ART.OWL_WING.holdS;
 const BEATS_AT = PICK_S + HOLD_S;
 /** Glide dihedral eases to flat over this long either side of the hold (no snap). */
-const HOLD_EASE_S = 0.1;
+export const HOLD_EASE_S = 0.1;
 
 const bez = (u: number, i: 0 | 1 | 2): number => {
   const v = 1 - u;

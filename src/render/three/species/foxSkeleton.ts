@@ -27,7 +27,7 @@ export const FOX_HOCK = { up: -0.32, lo: 0.52 } as const;
 // ───────────── motion helpers (pure; actors/fox.ts drives the bones with them) ─────────────
 
 /** Rotary gallop footfalls (spec §5.1): LH 0, RH 0.10, LF 0.45, RF 0.55, in FOX_BONE.leg order (LF, RF, LH, RH). */
-const FOX_FOOTFALL = [0.45, 0.55, 0, 0.1] as const;
+export const FOX_FOOTFALL = [0.45, 0.55, 0, 0.1] as const;
 
 const ROT = new Euler();
 const QT = new Quaternion();

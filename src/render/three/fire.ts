@@ -11,16 +11,16 @@ import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
 
-const LAYER_W = [1, 1.6, 3] as const;
-const C_GROUND = new Color(0xff8a3d);
-const C_SHRUB = new Color(0xff7a2a);
-const C_CANOPY = new Color(0xff6a20);
+export const LAYER_W = [1, 1.6, 3] as const;
+export const C_GROUND = new Color(0xff8a3d);
+export const C_SHRUB = new Color(0xff7a2a);
+export const C_CANOPY = new Color(0xff6a20);
 const C_BACK = new Color(FIRE_ART.FIRELIGHT.back);
-const C_GLOW = new Color(0xff6a2a);
-const C_SPARK0 = new Color(0xffd27a);
-const C_SPARK1 = new Color(0xff6a2a);
-const C_DRIFT = new Color(0xffd27a);
-const C_RING = new Color(0xfff3d6);
+export const C_GLOW = new Color(0xff6a2a);
+export const C_SPARK0 = new Color(0xffd27a);
+export const C_SPARK1 = new Color(0xff6a2a);
+export const C_DRIFT = new Color(0xffd27a);
+export const C_RING = new Color(0xfff3d6);
 /** §D.1: backburn flames use their own ramp, are 0.45× as tall and never bloom; wildfire × 1.1. */
 const BACK_HK = FIRE_ART.FLAME.backH;
 const WILD_HK = FIRE_ART.FLAME.wildH;
@@ -28,17 +28,17 @@ const WILD_HK = FIRE_ART.FLAME.wildH;
 const K_WILD = 0;
 const K_BACK = 1;
 /** §D.3 ember streak: length = |v|·0.035 s, aspect ≤ 4:1. */
-const STREAK_S = 0.035;
+export const STREAK_S = 0.035;
 const CT = FIRE_ART.CROWN_TONGUE;
 const SS = FIRE_ART.SPARK_STREAK;
-const C_FIZZLE = new Color(0xb8a898);
+export const C_FIZZLE = new Color(0xb8a898);
 /** D7b: a spark that jumped a gap gets a brighter, longer arc. */
-const C_JUMP = new Color(0xffe2a0);
+export const C_JUMP = new Color(0xffe2a0);
 // M4.5 T-fix F1 ember bed: a desaturated (sat ≤ 0.6) ember base and sparse hot spots.
-const C_BED = new Color(0xc8703e);
+export const C_BED = new Color(0xc8703e);
 const STRIP = FIRE_FX.GLOW_STRIP;
 const C_STRIP = new Color(STRIP.col);
-const C_HOT = new Color(0xffa04a);
+export const C_HOT = new Color(0xffa04a);
 
 interface Arc {
   active: boolean;

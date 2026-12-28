@@ -16,14 +16,14 @@ interface Anticipation {
   leanActive: number;
 }
 
-const ANTICIPATION = {
+export const ANTICIPATION = {
   gust: { sway: 0.35, shear: 0.4, leanWarn: 0.21, leanActive: 0.31 },
   lull: { sway: -0.5, shear: -0.8, leanWarn: 0, leanActive: 0 },
 } as const satisfies Record<WindShiftKind, Anticipation>;
 
 /** Renderer smoothing of the sim smoke (s) and its slew limit under reduced flash (/s), design spec §6/§H. */
-const SMOKE_TAU = 0.6;
-const SMOKE_SLEW_RF = 0.25;
+export const SMOKE_TAU = 0.6;
+export const SMOKE_SLEW_RF = 0.25;
 
 export interface WeatherVisual {
   /** Signed wind for sway (trees, grass, backdrop, clouds): the effective wind, led by the warning. */

@@ -9,15 +9,15 @@ import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
 import { viewOf, type RefugeFx } from './refugeKinds';
 
-const AHEAD = 120;
-const BEHIND = 40;
+export const AHEAD = 120;
+export const BEHIND = 40;
 
 const C_COOL = new Color(FIXED.coolRing);
 const C_FAILED = new Color(FIXED.failedRing);
 const C_SWEEP = new Color(FIXED.sweep);
-const C_SPARK = new Color(0xdff6f8);
+export const C_SPARK = new Color(0xdff6f8);
 const NEVER = -99;
-const C_GLINT = new Color(0xffc27a);
+export const C_GLINT = new Color(0xffc27a);
 
 /**
  * Refuges in 3D: a danger ring that warms with exposure (plus the fail-sweep arc), the

@@ -42,17 +42,17 @@ export function createRowTrees(cap = 256): RowTrees {
   return { n: 0, x: new Float64Array(cap), h: new Float64Array(cap), slot: new Int32Array(cap) };
 }
 
-const DENSE = 0.65;
-const FINE = 0.7;
+export const DENSE = 0.65;
+export const FINE = 0.7;
 /** Keep rates on the fine lattice: dense stands, normal forest, thin stretch next to a clearing value. */
-const KEEP_DENSE = 1;
-const KEEP = 0.62;
-const KEEP_THIN = 0.4;
-const THIN_BAND = 0.12;
-const EDGE_BAND = 0.08;
-const WARM = 8;
+export const KEEP_DENSE = 1;
+export const KEEP = 0.62;
+export const KEEP_THIN = 0.4;
+export const THIN_BAND = 0.12;
+export const EDGE_BAND = 0.08;
+export const WARM = 8;
 /** Clearings keep this margin (m) inside their cell, so two neighbouring clearings never merge. */
-const CELL_MARGIN = 3;
+export const CELL_MARGIN = 3;
 
 function vnoise(x: number, key: number): number {
   const i = Math.floor(x);
@@ -85,7 +85,7 @@ export function clearingAt(p: RowParams, key: number, x: number, out: [number, n
 const clr: [number, number] = [0, 0];
 const clr2: [number, number] = [0, 0];
 /** Longest run (× spacing, ÷ tier density) thinning may leave between two trees outside a clearing. */
-const MAX_GAP = 2.2;
+export const MAX_GAP = 2.2;
 
 function inClearing(p: RowParams, key: number, x: number): boolean {
   clearingAt(p, key, x, clr2);
@@ -115,12 +115,12 @@ function slotX(p: RowParams, key: number, j: number, step: number): number {
  * Instance budget (decision 18): at most BLOCK_MAX of every world-fixed BLOCK lattice slots stand, so no
  * stretch is denser than one tree per `spacing` (the old even row) and a window never needs edge trimming.
  */
-const BLOCK = 6;
-const BLOCK_MAX = 4;
+export const BLOCK = 6;
+export const BLOCK_MAX = 4;
 /** How far back (slots) the gap cap looks for the last planned tree before falling back to a world-fixed phase. */
 const LOOK = 64;
-const TWIN_UP = 1.11;
-const TWIN_DOWN = 0.9;
+export const TWIN_UP = 1.11;
+export const TWIN_DOWN = 0.9;
 const NONE = 0;
 const BASE = 1;
 const EDGE = 2;

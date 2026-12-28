@@ -9,36 +9,36 @@ import { Z_HALF, Z_MID } from './rockFit';
  * Each block's flat top IS the sim surface (`RockBoulder.top`), so the fox and the animals stand on
  * what is drawn. Facet jitter stays within ±0.05 m of it.
  */
-const C_TOP = new Color(0x4a4844);
+export const C_TOP = new Color(0x4a4844);
 /** Weathered edge: a touch lighter and warmer than the top (catches the sky), never a pale stroke (audit W2). */
-const C_LIP = new Color(0x5a5750);
-const C_SHOULDER = new Color(0x6a6760);
-const C_SIDE = new Color(0x4a4843);
-const C_FOOT = new Color(0x34322e);
+export const C_LIP = new Color(0x5a5750);
+export const C_SHOULDER = new Color(0x6a6760);
+export const C_SIDE = new Color(0x4a4843);
+export const C_FOOT = new Color(0x34322e);
 const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(GROUND_ART.PROPS.colors.moss)] as const;
 const C_TUFT = [new Color(0x7a8a3a), new Color(0xa09050)] as const;
 /** Where the rock meets the ground: damp dark soil and a moss band (the skirt), and a crack colour for joints. */
-const C_SOIL = new Color(0x2e2a22);
-const C_MOSS = new Color(0x4f5a2a);
-const C_CRACK = new Color(0x26241f);
+export const C_SOIL = new Color(0x2e2a22);
+export const C_MOSS = new Color(0x4f5a2a);
+export const C_CRACK = new Color(0x26241f);
 
 /** Self-light per band, so the granite holds its value under the fire-near grade; the lip is the rim. */
-const GLOW_TOP = 0.35;
-const GLOW_LIP = 0.3;
-const GLOW_SIDE = 0.22;
+export const GLOW_TOP = 0.35;
+export const GLOW_LIP = 0.3;
+export const GLOW_SIDE = 0.22;
 
 /** Ring segments around a block; the top has a centre fan, a mid ring and an outer ring. */
 const SEG = 9;
 /** The lip band drops this far below the top; the sides run below the lowest ground. */
-const LIP_DROP = 0.14;
-const BURY = 0.35;
+export const LIP_DROP = 0.14;
+export const BURY = 0.35;
 /** The shoulder ring sits this fraction of the way down the side and bulges out, so blocks read as boulders. */
-const SHOULDER_AT = 0.45;
-const SHOULDER_OUT = 1.16;
-const FOOT_OUT = 1.3;
+export const SHOULDER_AT = 0.45;
+export const SHOULDER_OUT = 1.16;
+export const FOOT_OUT = 1.3;
 /** The base ring sits just above the ground and the skirt spreads out onto it (moss, soil, grass). */
-const BASE_OUT = 1.24;
-const SKIRT_OUT = 1.55;
+export const BASE_OUT = 1.24;
+export const SKIRT_OUT = 1.55;
 
 interface Out {
   pos: number[];

@@ -18,10 +18,10 @@ import { probeActors } from './look/probe';
 import type { RefugeLayer } from './refuge';
 import type { CameraRig } from './rig';
 
-const TITLE_RABBIT_X = 19;
+export const TITLE_RABBIT_X = 19;
 const NO_REFUGES: RefugeLookup = { get: () => undefined };
 // ── M4.5 A2: box widths come from each family's look row (`senseW`), no species literals ──
-const SENSE_W = 0.6;
+export const SENSE_W = 0.6;
 
 /**
  * The actor stage: fox, rabbits and refuges (or the title cast), the M4.5 contrast sensor and debug perimeter

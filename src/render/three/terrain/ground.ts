@@ -27,7 +27,7 @@ const A = GROUND_ART.ASH;
 // M96-1: ember warmth on ash near still-burning cells (colour mix and a steady emissive).
 const C_ASH_EMBER = new Color(A.ember);
 const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
-const C_SCORCH = new Color(0x4a2c1c);
+export const C_SCORCH = new Color(0x4a2c1c);
 // M4.5 W1: stream beds are wet mud; the bank above the wet band is dry dirt (ground litter), never near-black.
 const C_BANK = new Color(GROUND_ART.WATER.mud);
 const C_BANK_DRY = new Color(PINE_PRESENTATION.GROUND.litter[0]);
@@ -171,7 +171,7 @@ function edgeJitter(z: number): number {
 }
 
 /** Fire warms the grass this many columns either side of a burning column. */
-const WARM_R = 7;
+export const WARM_R = 7;
 
 /** Starts as pine's calm horizon; `GroundView.update` sets the frame's biome each frame. */
 const C_HZ_CALM = new Color(PINE_PRESENTATION.SKY.horizon[0]);

@@ -12,15 +12,15 @@ import { smooth01 } from './colorMath';
 import type { Frame } from './frame';
 import { GAP_WHORL, pickSpecies, treeHash, type Species } from './treeSpecies';
 
-const IGNITE_S = 1.2;
-const COLLAPSE_S = 0.9;
+export const IGNITE_S = 1.2;
+export const COLLAPSE_S = 0.9;
 const TAU = Math.PI * 2;
 
-const C_EM_IGNITE = new Color(0xff7a2e);
-const C_EM_BURN = new Color(0xff6a20);
-const C_CRACK_HOT = new Color(0xffb060);
-const C_CRACK_MID = new Color(0xff5a1e);
-const C_CRACK_COLD = new Color(0x8a1a10);
+export const C_EM_IGNITE = new Color(0xff7a2e);
+export const C_EM_BURN = new Color(0xff6a20);
+export const C_CRACK_HOT = new Color(0xffb060);
+export const C_CRACK_MID = new Color(0xff5a1e);
+export const C_CRACK_COLD = new Color(0x8a1a10);
 
 /** z of a sim tree: taller trees stand further back so crowns don't cover the strip. */
 export function treeZ(H: number): number {

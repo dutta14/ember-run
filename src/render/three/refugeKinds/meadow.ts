@@ -6,14 +6,14 @@ import { floorY } from '../terrain';
 import { spreadPerch } from '../../shared/perch';
 import type { RefugeView } from './types';
 
-const C_LINE = new Color(0xe6e0d6);
-const C_WISP = new Color(0xb8b0a4);
+export const C_LINE = new Color(0xe6e0d6);
+export const C_WISP = new Color(0xb8b0a4);
 /** design-spec §5: the outline spans z −2.2…+1.8 and draws on over 600 ms. */
-const Z0 = -2.2;
-const Z1 = 1.8;
-const DRAW_ON = 0.6;
+export const Z0 = -2.2;
+export const Z1 = 1.8;
+export const DRAW_ON = 0.6;
 /** 0.6 m dashes / 0.4 m gaps: one dash per metre of perimeter. */
-const DASH_M = 1;
+export const DASH_M = 1;
 
 /** Burnt ground: a dashed outline (the player's own safe ground) and fading smoulder wisps. */
 export const meadowView: RefugeView<'meadow'> = {

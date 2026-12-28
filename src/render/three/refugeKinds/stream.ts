@@ -2,8 +2,8 @@ import { Color } from 'three';
 import { h01 } from '../frame';
 import type { RefugeView } from './types';
 
-const C_SPARK = new Color(0xdff6f8);
-const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
+export const C_SPARK = new Color(0xdff6f8);
+export const HUDDLE_Z = [-0.8, -0.3, 0.3, 0.8] as const;
 
 /** Stream: water sparkles while it's live, and the water bloom when it banks. */
 export const streamView: RefugeView<'stream'> = {

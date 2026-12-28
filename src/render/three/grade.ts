@@ -160,9 +160,9 @@ function createGradeLuts(): { calm: Data3DTexture; fire: Data3DTexture } {
 
 // M4.5 T-fix: ash-neutral mask (see GRADE_FRAG). Below ASH_SAT_LO saturation the fire grade's
 // chroma is undone by ASH_NEUTRAL_K·g; above ASH_SAT_HI it applies in full.
-const ASH_NEUTRAL_K = 0.8;
-const ASH_SAT_LO = 0.1;
-const ASH_SAT_HI = 0.28;
+export const ASH_NEUTRAL_K = 0.8;
+export const ASH_SAT_LO = 0.1;
+export const ASH_SAT_HI = 0.28;
 
 /** CPU mirror of the shader's ash-neutral weight for an input saturation and fire blend g. */
 export function ashNeutralK(sat: number, g: number): number {

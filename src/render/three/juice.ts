@@ -13,16 +13,16 @@ const RING = 2;
 
 const CAP = 360;
 
-const C_DUST_GRASS = new Color(0x9c9374);
+export const C_DUST_GRASS = new Color(0x9c9374);
 const C_DUST_ASH = new Color(FIXED.ashTop);
 const C_DROP = new Color(FIXED.droplet);
-const C_STREAK = new Color(0xfff3e0);
+export const C_STREAK = new Color(0xfff3e0);
 const C_EMBER = new Color(FIXED.emberCore);
 const C_EMBER_GLOW = new Color(FIXED.emberGlow);
 const C_COOL = new Color(FIXED.coolRing);
-const C_MOTE = new Color(0xe9fbff);
-const C_PALE = new Color(0xc9c4bc);
-const C_BACKBURN = new Color(0xffb070);
+export const C_MOTE = new Color(0xe9fbff);
+export const C_PALE = new Color(0xc9c4bc);
+export const C_BACKBURN = new Color(0xffb070);
 
 /**
  * M3 juice: short-lived one-shot particles (landing dust, dash/speed streaks, ember pickup

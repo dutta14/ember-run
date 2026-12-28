@@ -13,9 +13,9 @@ const C_DARK = new Color(FIXED.smokeDark);
 const C_WARM = new Color(FIXED.smokeWarm);
 const C_WISP = new Color(FIXED.smolderSmoke);
 /** Grey-violet top of the column. */
-const C_TOP = new Color(0x4a4252);
-const COLUMN_PUFFS = 46;
-const COLUMN_Z = -66;
+export const C_TOP = new Color(0x4a4252);
+export const COLUMN_PUFFS = 46;
+export const COLUMN_Z = -66;
 const PL = FIRE_ART.PLUME;
 /** Column rise curve: decelerating exponential (normaliser for FIRE_ART.PLUME.riseK). */
 const COLUMN_RISE_N = 1 - Math.exp(-PL.riseK);

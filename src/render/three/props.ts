@@ -138,7 +138,7 @@ function patchKind(shader: WebGLProgramParametersWithUniforms): void {
 const CAP = P.cap;
 const C_CHAR = new Color(P.colors.char);
 const C_FIRE_TINT = new Color(P.colors.fireTint);
-const C_EMBER = new Color(0xff5a1e);
+export const C_EMBER = new Color(0xff5a1e);
 const C_ROCK_FIRE = new Color(GROUND_ART.ROCK_FIRE.tint);
 const C_ROCK_SOOT = new Color(GROUND_ART.ROCK_FIRE.soot);
 const PF = GROUND_ART.PROP_FIRE;

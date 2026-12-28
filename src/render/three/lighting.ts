@@ -18,7 +18,7 @@ const MAX_LIGHTS = 6;
  * spec's hemisphere/sun values so a lit face lands on its M1 hex at n = 0 (calibration rule).
  */
 const HEMI_CAL = Math.PI * 0.62;
-const SUN_CAL = 0.42;
+export const SUN_CAL = 0.42;
 const SMOKE_FOG = new Color();
 
 /**

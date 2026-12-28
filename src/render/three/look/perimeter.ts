@@ -27,7 +27,7 @@ export interface PerimeterResult {
 }
 
 /** Revised gate (art review 2 §2). */
-const RULE = { lum: 3, de: 0.15, share: 0.9, median: 2.5, weakLum: 2, weakDe: 0.1, run: 6 } as const;
+export const RULE = { lum: 3, de: 0.15, share: 0.9, median: 2.5, weakLum: 2, weakDe: 0.1, run: 6 } as const;
 
 const contrastRatio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 

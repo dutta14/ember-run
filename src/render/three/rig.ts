@@ -9,7 +9,7 @@ import { basePpmFor, dollyDistance, groundTrend, visibleWidth2d, zoomRange3d, ty
 
 const DEG = Math.PI / 180;
 /** M4.5 M2: a handheld drift in calm framing only (fidelity audit M2). */
-const DRIFT = { DEG: 0.04, HZ: 0.15, FADE_S: 1.2 } as const;
+export const DRIFT = { DEG: 0.04, HZ: 0.15, FADE_S: 1.2 } as const;
 
 /** Inputs for one framing update (play mode). */
 interface RigTargets {

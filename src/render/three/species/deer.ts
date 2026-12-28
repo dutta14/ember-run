@@ -12,7 +12,7 @@ import type { FollowerParts, Limb, LimbPose } from './types';
  * a tapered head with large ears, and jointed legs (forearm + cannon, a backward hind hock, dark hooves).
  */
 // M4.5 art review A4: back #8a5a3a → flank #c9a27a, belly #e8dcc8 only below 35% of the body height.
-const coat = lin(0xc9a27a);
+export const coat = lin(0xc9a27a);
 /** Spec D3: dorsal #94704c, flank #bc9a72 (the M4 coat), ventral #efe6d8; white throat, rump, eye ring, muzzle band. */
 const C = {
   coat,
@@ -43,10 +43,10 @@ const coatPaint: Painter = (_x, _y, _z, _nx, ny) =>
     .clone();
 
 /** Forearm / gaskin and cannon lengths; leg pivots sit inside the chest and the haunch. */
-const UPPER = 0.24;
-const CANNON = 0.27;
+export const UPPER = 0.24;
+export const CANNON = 0.27;
 const AIR = ACTOR_ART.MOTION.air.deer.legs;
-const HIND_Y = 0.535;
+export const HIND_Y = 0.535;
 /** Resting gaskin slope (backward) and the cannon's matching forward angle: the hock points back. */
 const HOCK = 25 * DEG;
 

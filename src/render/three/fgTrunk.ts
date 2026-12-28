@@ -13,10 +13,10 @@ import { applyDepthFog, NOISE_GLSL, type FogUniforms } from './materials';
 /** Inner edge of the central keep-out band in NDC (|x| < 0.64 = the central 64% of the width). */
 export const FG_BAND = 0.66;
 /** NDC over which a trunk grows from nothing to full width outside the band. */
-const FG_BAND_RAMP = 0.12;
+export const FG_BAND_RAMP = 0.12;
 /** Fox keep-out (NDC from the fox's screen x to the trunk's near edge) and its ramp. */
-const FG_FOX_NDC = 0.14;
-const FG_FOX_NDC_RAMP = 0.1;
+export const FG_FOX_NDC = 0.14;
+export const FG_FOX_NDC_RAMP = 0.1;
 
 function smooth01(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -50,8 +50,8 @@ export function fgTrunkAlpha(scale: number, px: number): number {
 }
 
 /** Narrow/portrait frames (aspect < 1) have no room for edge framing: trunks fade out by aspect 1.0. */
-const FG_ASPECT_OFF = 1.0;
-const FG_ASPECT_FULL = 1.15;
+export const FG_ASPECT_OFF = 1.0;
+export const FG_ASPECT_FULL = 1.15;
 export function fgAspectScale(aspect: number): number {
   return smooth01(FG_ASPECT_OFF, FG_ASPECT_FULL, aspect);
 }
@@ -157,7 +157,7 @@ const P = new Vector3();
 /** Trunk anchors sit this far below the floor; the visible base is where the floor (drawn nearer) covers it. */
 export const FG_SINK = 0.5;
 /** The ground contact must project at least this far below the frame bottom (NDC). */
-const FG_BASE_MARGIN = 0.04;
+export const FG_BASE_MARGIN = 0.04;
 
 /**
  * Owner rule (no floating trunk): the depth at which a trunk at world x meets the floor BELOW the frame.

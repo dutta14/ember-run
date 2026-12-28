@@ -10,8 +10,8 @@ import { emissiveLambert, type FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
 
 /** Build ahead / drop behind the camera window (m), like the light columns. */
-const AHEAD = 160;
-const BEHIND = 60;
+export const AHEAD = 160;
+export const BEHIND = 60;
 
 interface Placed {
   readonly node: Object3D;

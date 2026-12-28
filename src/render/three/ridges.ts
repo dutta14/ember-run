@@ -12,8 +12,8 @@ type RidgeDef = (typeof SKY_ART.RIDGES)[number];
  * for a wider frame) is scaled to keep the far range inside the sky band; `BASE` lifts each
  * layer like M2's parallax rows did. Far → near (R4, R3, R2, R1).
  */
-const H_SCALE = [0.26, 0.28, 0.34, 0.42] as const;
-const BASE = [2, 0, 0, 0] as const;
+export const H_SCALE = [0.26, 0.28, 0.34, 0.42] as const;
+export const BASE = [2, 0, 0, 0] as const;
 /** Max columns per strip (the step coarsens past it). */
 const COLS = 160;
 const ROWS = 6;

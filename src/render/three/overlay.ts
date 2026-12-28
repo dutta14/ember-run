@@ -21,7 +21,7 @@ const STATE_GLYPH: Readonly<Partial<Record<Refuge['state'], IconName>>> = { bank
 const glyphPath = (name: IconName): string => ICONS[name].paths.join(' ');
 
 /** U5 countdown ring radius in the 40-unit marker frame (sits on the plate's dark backing ring). */
-const ARC_R = 17.5;
+export const ARC_R = 17.5;
 
 /** Shelter countdown 1 → 0: time left until the kind's safety valve resolves it (render-facing read only). */
 function shelterLeft(r: Refuge): number {

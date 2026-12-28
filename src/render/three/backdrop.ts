@@ -25,7 +25,7 @@ const ROWS: readonly PineRow[] = [
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);
 
-const C_EMIT = new Color(0xff6a20);
+export const C_EMIT = new Color(0xff6a20);
 
 function smooth(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));

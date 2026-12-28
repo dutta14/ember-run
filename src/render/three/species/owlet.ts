@@ -96,11 +96,11 @@ function owletBody(): Shape {
 }
 
 /** Head pivot on the chick's body. */
-const NECK = [0.006, 0.165, 0] as const;
+export const NECK = [0.006, 0.165, 0] as const;
 /** O1: the chick is top-heavy, its head as wide as its body, so the face reads at gameplay zoom. */
-const HEAD_S = 1.3;
+export const HEAD_S = 1.3;
 /** Lower beak hinge in head-local space. */
-const BEAK_HINGE = [0.08, 0.03, 0] as const;
+export const BEAK_HINGE = [0.08, 0.03, 0] as const;
 
 const headLimb = (s: number, salt: number, neck: readonly [number, number, number]): Limb => {
   const h = head(s, salt);
@@ -133,7 +133,7 @@ const barred =
   };
 
 /** Wing: arm card from the shoulder (along +z), the hand segment carries 5 separate primaries. */
-const ARM = 0.17;
+export const ARM = 0.17;
 /** M96-10: the dark leading edge card (0.014 thick, 0.02 deep) along the front of the arm / hand. */
 const leadingEdge = (x: number, z: number, len: number): BufferGeometry => part(new BoxGeometry(1, 1, 1), 0.02, 0.014, len, x, 0, z, C.edge);
 /** M96-10: dark primaries with paler tips (the outer end, local +z). */
