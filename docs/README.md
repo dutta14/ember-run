@@ -66,7 +66,7 @@ A milestone isn't done until:
 > *"The whole design of this app needs to be high fidelity. That is the sole USP of this app, since the game itself is simple."*
 
 Every milestone with visible output passes an **art-direction review before it ships**:
-- **Compare the screens:** an art director (designer agent) compares close-ups of every new or changed asset at 1× and 2×, in calm and fire-lit scenes, against the reference photos and against the best existing asset.
+- **Compare the screens:** an art director (designer agent) compares close-ups of every new or changed asset at 1× and 2×, in calm and fire-lit scenes, against the [D13](design/decisions.md) references first (painterly realism, not photographic). An existing asset counts as a second anchor only once it has passed D13; the faceted assets from before D13 never do.
 - **The verdict:** **pass**, or **fail with specific fixes**. Failures are fixed in the milestone. "Still weak" lists may not contain anything the owner would call placeholder-looking.
 - **Wide calm scene (owner, 2026-12-23):** close-ups aren't enough. The art director also reviews a wide calm view of the run (full sky, ridges, far and near forest, no fire) at High, Medium and Low, at 1× and the shipped desktop pixel ratio. Stair-stepped edges, haze that doesn't match the sky, or rows of identical shapes fail it.
 - **Engineers view their own close-ups first.** A model is not done until its zoomed screenshot reads as the real animal or object at the same fidelity as its neighbours.
