@@ -210,7 +210,7 @@ describe('2D Renderer render parity (M9.96, pinned before any move)', () => {
       Parallax: (await import('./parallax')).Parallax,
       TerrainView: (await import('./terrainView')).TerrainView,
       SmokeVeil: (await import('./smokeVeil')).SmokeVeil,
-      FireView: (await import('./fireView')).FireView,
+      FireView: (await import('./fire/view')).FireView,
       ActorsView: (await import('./actorsView')).ActorsView,
       RefugeInset: (await import('./inset')).RefugeInset,
     };

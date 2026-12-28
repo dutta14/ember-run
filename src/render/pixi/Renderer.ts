@@ -12,7 +12,7 @@ import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';
 import { ActorsView, type FoxPose } from './actorsView';
 import { Camera } from './camera';
-import { FireView } from './fireView';
+import { FireView } from './fire/view';
 import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from '../shared/framing';
 import { RefugeInset } from './inset';
 import { atmosphere, nearnessFromGap, type Atmosphere } from '../shared/palette';
