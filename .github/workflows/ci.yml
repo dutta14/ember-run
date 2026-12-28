@@ -44,6 +44,20 @@ jobs:
       - run: npm run knip
       - run: npm run assets:check
       - run: npm run test:run
+      # M9.95 exit test: the same batch gives the same bytes, in-process, over the protocol and in another language.
+      - name: Agent batches are byte-identical
+        run: |
+          mkdir -p scripts/out && cd scripts/out
+          run() { node ../agents/run.mjs "$@"; }
+          run --game forager --policy autopilot --seeds 1-40 --out forager-1.jsonl
+          run --game forager --policy autopilot --seeds 1-40 --out forager-2.jsonl
+          cmp forager-1.jsonl forager-2.jsonl
+          run --game forager --policy greedy --seeds 1-40 --out greedy-ts.jsonl
+          run --game forager --external "python3 ../agents/sample_agent.py" --seeds 1-40 --out greedy-py.jsonl
+          cmp greedy-ts.jsonl greedy-py.jsonl
+          run --game ember --policy random --seeds 1-24 --max-steps 3600 --out ember-ts.jsonl
+          run --game ember --external "node ../agents/policy_agent.mjs ember random" --seeds 1-24 --max-steps 3600 --out ember-ext.jsonl
+          cmp ember-ts.jsonl ember-ext.jsonl
       - run: npm run build
       # M8 criterion 17: fixtures are dev-only, so the production build carries no fixture file, URL or name.
       - name: No fixtures in dist
