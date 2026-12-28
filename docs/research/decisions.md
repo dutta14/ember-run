@@ -40,3 +40,4 @@ None.
 | 2026-12-27 | RD14: research closeout joins every milestone's definition of done; coder models fixed; catch-up folded into PR #16 as M9.6's closeout | Owner: "This should be a part of the coding process, both workstreams should go hand-in-hand" |
 | 2026-12-27 | RD15: A6 pilot drawn (stratified owner pool, first draw disclosed); E6 pre-registered; defect extractor (25 R2 rows, M9–M9.6) | M9.7 research closeout |
 | 2026-12-27 | RD16: A6, owner-unit and Part B pilot coded by both pinned coders; κ before adjudication; codebook v1.4 | M9.7 research closeout |
+| 2026-12-27 | R6 re-pointed from M9.9 to M15.5: the owner moved the outside playtest to after the first-minute onboarding; the protocol is piloted on the owner's own sessions (M10 onward) first | Owner: "wouldn't M9.9 make more sense after M15?" |

@@ -27,7 +27,7 @@ Does Ember Run's fire director keep pressure in its intended band across seeds, 
 | Autopilot | Exists (`src/game/autopilot.ts`: `runOn` and `stay` modes) |
 | Seed-check precedent | M4.9 decision log (200 seeds) |
 | Harness | Not built; R4 requested for M9.95 (batch runner with an agent interface; covers Ember Run's headless sim) |
-| Playtest protocol | R6 requested for M9.9 (first outside playtest, the owner's friends); then M10 and every owner playtest |
+| Playtest protocol | R6 requested for M15.5 (first outside playtest, the owner's friends; moved from M9.9, 2026-12-27); M10 and every owner playtest use it first |
 
 ## Results
 
