@@ -1,5 +1,5 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3, type DirectionalLight } from 'three';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import type { QualityTier } from '../types';
 
 

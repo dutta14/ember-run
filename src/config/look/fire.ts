@@ -68,3 +68,36 @@ export const FIRE_ART = {
   /** M4.9 Track P: sparks and embers relax toward the wind (×k) at `rate` (1/s), the way light embers are carried; ground dust toward the slower near-ground wind (×dustK). */
   EMBER_DRIFT: { k: 0.9, rate: 1.6, dustK: 0.35, dustRate: 3 },
 } as const;
+
+/** Fire spectacle budget and look (M1.5). Particle caps are per view (main / inset). */
+export const FIRE_FX = {
+  FLAME_CAP: 520,
+  WALL_CAP: 240,
+  SPARK_CAP: 220,
+  SMOKE_CAP: 170,
+  INSET_SCALE: 0.35,
+  /** Towering plume: puffs cycling up a wind-bent column above the main fire. */
+  PLUME_PUFFS: 18,
+  PLUME_HEIGHT: 70,
+  PLUME_RISE: 5,
+  /** Burnt trees' glowing cracks cool over this many seconds (M4.9 Track P: 14 → 30, audit §3.5: trunks smoulder 15–40 s). */
+  CRACK_COOL_S: 30,
+  /** Heat shimmer strength (px at 720 p) and reach ahead of / behind the front (m). M96-2: 8 / 16 → 4 / 4. */
+  SHIMMER_PX: 9,
+  SHIMMER_AHEAD: 4,
+  SHIMMER_BEHIND: 4,
+  /** M96-2: flame-top height above the ground used to project the band (m), UV amplitude at full strength, spatial frequency ×. */
+  SHIMMER_TOP_M: 4,
+  SHIMMER_AMP: 0.0006,
+  SHIMMER_FREQ: 3,
+  /** M96-2: vertical band around the projected flame tops (screen UV, below / above), feather (UV), luminance gate [lo, hi]. */
+  SHIMMER_BAND: [-0.03, 0.05] as readonly [number, number],
+  SHIMMER_FEATHER: 0.015,
+  SHIMMER_LUMA: [0.5, 1.0] as readonly [number, number],
+  /** M96-3: sheet-card base erosion (bottom `band` of the card ± `erode`, noise freq across x) and stable per-card jitter (± m). */
+  SHEET_BASE: { band: 0.18, erode: 0.1, noiseFreq: 5, jitterY: 0.15, jitterZ: 0.3 },
+  /** M96-3: steady additive ember strip under odd burning ground columns (in the glows batch): size, height, z, α·(aI[0] + aI[1]·I). */
+  GLOW_STRIP: { col: 0xff6a2a, w: 2.8, h: 0.45, y: 0.08, z: -0.3, a: 0.3, aI: [0.6, 0.4] as readonly [number, number] },
+  /** M96-3: glows batch capacity (was 80; one strip per odd burning column). */
+  GLOWS_CAP: 120,
+} as const;

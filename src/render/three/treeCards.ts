@@ -1,4 +1,4 @@
-import { TREE_ART } from '../../config/art/trees';
+import { TREE_ART } from '../../config/look/trees';
 
 /**
  * M4.95 procedural needle, crown-tier and leaf patterns for tree cards (design spec §3, §5, §6.5), shared by the tree colour and

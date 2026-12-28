@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { OWLET } from '../config/animals';
-import { LAYER } from '../config/engine';
+import { OWLET } from '../config/rules/animals';
+import { LAYER } from '../config/rules/engine';
 import { FireGrid } from './fire';
 import { createFollowers, type FollowerState } from './followers';
 import { createOwletState, owletCandidates, stepOwlets, type OwletState } from './owlets';

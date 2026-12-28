@@ -1,4 +1,4 @@
-import { AUDIO } from '../config/audio';
+import { AUDIO } from '../config/sound/mix';
 import type { NoiseBank } from './synth';
 import type { AudioScene } from './scene';
 

@@ -1,6 +1,6 @@
 import { Color, Data3DTexture, LinearFilter, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { clamp01, LUMA_GLSL, luminance, smoothstep, type Rgb } from './colorMath';
 
 /** One grade's parameters (design spec §E.3; SKY_ART.GRADE.calm / .fire). */

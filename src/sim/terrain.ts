@@ -1,6 +1,6 @@
 import type { BiomeGameplay } from '../biomes/gameplay';
 import type { BiomeSampler } from '../biomes/sampler';
-import { DEER, TERRAIN, WORLD } from '../config/world';
+import { DEER, TERRAIN, WORLD } from '../config/rules/world';
 import type { Ground } from '../kernel/ground';
 import type { DropZone } from '../kernel/zone';
 import { fbm1D, valueNoise1D } from './noise';

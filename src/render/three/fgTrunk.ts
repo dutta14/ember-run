@@ -1,5 +1,5 @@
 import { Color, type Camera, MeshLambertMaterial, Vector3 } from 'three';
-import { TREE_ART } from '../../config/art/trees';
+import { TREE_ART } from '../../config/look/trees';
 import { applyDepthFog, NOISE_GLSL, type FogUniforms } from './materials';
 
 /**

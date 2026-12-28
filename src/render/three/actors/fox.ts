@@ -1,5 +1,5 @@
 import { Bone, Group, Matrix4, Object3D, SkinnedMesh, Vector3, type Material } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { springStep, tailDroop, type SpringState } from '../../shared/view3d';
 import { smooth01 } from '../colorMath';
 import type { ContentRegistry } from '../../../content/registry';

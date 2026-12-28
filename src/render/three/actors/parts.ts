@@ -1,4 +1,4 @@
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { FIXED } from '../../shared/palette';
 import type { Rabbit } from '../../../sim/followers';
 import type { FoxPose } from '../../shared/view3d';

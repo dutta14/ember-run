@@ -1,4 +1,4 @@
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { DEG, hash3 } from './kit';
 
 /** Owl motion (no geometry): carried-owlet seats, look-arounds, the calling idle and the parent's swoop. */

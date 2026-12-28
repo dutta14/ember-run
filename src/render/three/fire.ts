@@ -1,7 +1,7 @@
 import { Color, type PointLight } from 'three';
-import { FIRE_ART } from '../../config/art/fire';
-import { LAYER } from '../../config/engine';
-import { FIRE_FX, RENDER3D } from '../../config/view';
+import { FIRE_ART, FIRE_FX } from '../../config/look/fire';
+import { LAYER } from '../../config/rules/engine';
+import { RENDER3D } from '../../config/look/camera';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
 import { Batch, createFlameFx, encodeCardSeed, FLAME_CARD_MODE, type FlameCardMode, type FlameFx } from './batch';

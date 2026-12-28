@@ -1,5 +1,5 @@
 import { Application } from 'pixi.js';
-import { RENDER } from '../../config/view';
+import { RENDER } from '../../config/look/camera';
 import type { FeelCue } from '../../game/feel';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';

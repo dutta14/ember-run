@@ -1,5 +1,5 @@
-import { OWLET } from '../config/animals';
-import { LAYER } from '../config/engine';
+import { OWLET } from '../config/rules/animals';
+import { LAYER } from '../config/rules/engine';
 // FireGrid, not Hazard: owlets read layer history (canopy/ground cell states).
 import { CELL_BURNT, CELL_UNBURNED, type FireGrid } from './fire';
 import { addAnimal, type FollowerState } from './followers';

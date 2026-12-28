@@ -1,7 +1,6 @@
 import { Color } from 'three';
-import { FIRE_ART } from '../../config/art/fire';
-import { LAYER } from '../../config/engine';
-import { FIRE_FX } from '../../config/view';
+import { FIRE_ART, FIRE_FX } from '../../config/look/fire';
+import { LAYER } from '../../config/rules/engine';
 import { CELL_BURNT } from '../../sim/fire';
 import { FIXED } from '../shared/palette';
 import { Batch, createFlameFx } from './batch';

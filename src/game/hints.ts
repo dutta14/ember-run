@@ -1,5 +1,5 @@
-import { OWLET } from '../config/animals';
-import { UI } from '../config/ui';
+import { OWLET } from '../config/rules/animals';
+import { UI } from '../config/ui/hud';
 import { summarize, type FollowerSummary } from '../sim/followers';
 import { SPECIES, SPECIES_ORDER, type Species, type SpeciesRules } from '../sim/species';
 import { t, type TextKey } from '../copy';

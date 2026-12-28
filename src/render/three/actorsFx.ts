@@ -1,6 +1,6 @@
 import type { Vector3, Vector4, Color } from 'three';
 import type { Drift } from '../../sim/embers';
-import { FIRE_ART } from '../../config/art/fire';
+import { FIRE_ART } from '../../config/look/fire';
 import { valueNoise1D } from '../../sim/noise';
 import { FIXED } from '../shared/palette';
 import type { Batch } from './batch';

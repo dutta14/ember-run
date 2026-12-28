@@ -1,4 +1,4 @@
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import type { Species } from '../../../sim/species';
 import { FIXED } from '../../shared/palette';
 import type { LookSpec } from '../look/types';

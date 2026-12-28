@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { REFUGE } from '../../../config/animals';
+import { REFUGE } from '../../../config/rules/animals';
 import { t } from '../../../copy';
 import { hash01 } from '../../../kernel/rng';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';

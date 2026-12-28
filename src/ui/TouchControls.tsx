@@ -1,5 +1,5 @@
 import { createSignal, type JSX } from 'solid-js';
-import { EMBER, FOX } from '../config/fox';
+import { EMBER, FOX } from '../config/rules/fox';
 import { t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Icon, type IconName } from './icons';

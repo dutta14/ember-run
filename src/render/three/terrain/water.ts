@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, ShaderMaterial, Vector2 } from 'three';
-import { GROUND_ART } from '../../../config/art/ground';
+import { GROUND_ART } from '../../../config/look/ground';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { LUMA_GLSL, smoothstep } from '../colorMath';
 import type { Frame } from '../frame';

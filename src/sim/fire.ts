@@ -1,6 +1,6 @@
 import type { FireTable } from '../biomes/gameplay';
-import { LAYERS } from '../config/engine';
-import { FIRE } from '../config/fire';
+import { LAYERS } from '../config/rules/engine';
+import { FIRE } from '../config/rules/fire';
 import { backburnSpreadMult, backingRos, capArrival, spreadMult, upwindFactor, windFactor } from './fireBehaviour';
 import type { Hazard } from '../kernel/hazard';
 import type { Rng } from '../kernel/rng';

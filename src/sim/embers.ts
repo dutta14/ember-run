@@ -1,5 +1,5 @@
-import { LAYERS } from '../config/engine';
-import { EMBER } from '../config/fox';
+import { LAYERS } from '../config/rules/engine';
+import { EMBER } from '../config/rules/fox';
 import { drop, take, type HandSlot } from '../kernel/carry';
 // FireGrid, not Hazard: embers ignite cells and read their fuel and state.
 import { CELL_UNBURNED, KIND_BACKBURN, type FireGrid } from './fire';

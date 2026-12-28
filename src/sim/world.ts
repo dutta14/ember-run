@@ -1,9 +1,9 @@
 import { BIOME_GAMEPLAY, mixGameplay } from '../biomes/gameplay';
 import { BiomeSampler } from '../biomes/sampler';
 import { PINE_ONLY, type BiomeSchedule } from '../biomes/schedule';
-import { SIM } from '../config/engine';
-import { EMBER, MOVE, MOVE_M2 } from '../config/fox';
-import { LEVEL_1_OBJECTIVES, WORLD, type ObjectiveId } from '../config/world';
+import { SIM } from '../config/rules/engine';
+import { EMBER, MOVE, MOVE_M2 } from '../config/rules/fox';
+import { LEVEL_1_OBJECTIVES, WORLD, type ObjectiveId } from '../config/rules/world';
 import type { BodyTuning } from '../kernel/body';
 import type { Rng } from '../kernel/rng';
 import { runSystems, type System } from '../kernel/system';

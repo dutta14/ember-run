@@ -2,33 +2,43 @@
  * M9.97 (architecture §4, decision 7): every tunable, built at load from the config modules and their `.meta.ts`
  * declarations. Only tests and, from S1, `src/studio-api/` import this file; game code never does (layering guard).
  */
-import * as animals from './animals';
-import * as animalsMeta from './animals.meta';
-import * as actorsArt from './art/actors';
-import * as actorsArtMeta from './art/actors.meta';
-import * as fireArt from './art/fire';
-import * as fireArtMeta from './art/fire.meta';
-import * as groundArt from './art/ground';
-import * as groundArtMeta from './art/ground.meta';
-import * as skyArt from './art/sky';
-import * as skyArtMeta from './art/sky.meta';
-import * as treesArt from './art/trees';
-import * as treesArtMeta from './art/trees.meta';
-import * as audio from './audio';
-import * as audioMeta from './audio.meta';
-import * as engine from './engine';
-import * as engineMeta from './engine.meta';
-import * as fire from './fire';
-import * as fireMeta from './fire.meta';
-import * as fox from './fox';
-import * as foxMeta from './fox.meta';
+import * as lookActorsShared from './look/actors/shared';
+import * as lookActorsSharedMeta from './look/actors/shared.meta';
+import * as lookCamera from './look/camera';
+import * as lookCameraMeta from './look/camera.meta';
+import * as lookFire from './look/fire';
+import * as lookFireMeta from './look/fire.meta';
+import * as lookFraming from './look/framing';
+import * as lookFramingMeta from './look/framing.meta';
+import * as lookGround from './look/ground';
+import * as lookGroundMeta from './look/ground.meta';
+import * as lookQuality from './look/quality';
+import * as lookQualityMeta from './look/quality.meta';
+import * as lookSky from './look/sky';
+import * as lookSkyMeta from './look/sky.meta';
+import * as lookTrees from './look/trees';
+import * as lookTreesMeta from './look/trees.meta';
 import type { Meta, TableMeta } from './meta';
-import * as ui from './ui';
-import * as uiMeta from './ui.meta';
-import * as view from './view';
-import * as viewMeta from './view.meta';
-import * as world from './world';
-import * as worldMeta from './world.meta';
+import * as rulesAnimals from './rules/animals';
+import * as rulesAnimalsMeta from './rules/animals.meta';
+import * as rulesEngine from './rules/engine';
+import * as rulesEngineMeta from './rules/engine.meta';
+import * as rulesFire from './rules/fire';
+import * as rulesFireMeta from './rules/fire.meta';
+import * as rulesFox from './rules/fox';
+import * as rulesFoxMeta from './rules/fox.meta';
+import * as rulesWorld from './rules/world';
+import * as rulesWorldMeta from './rules/world.meta';
+import * as soundMix from './sound/mix';
+import * as soundMixMeta from './sound/mix.meta';
+import * as soundMusic from './sound/music';
+import * as soundMusicMeta from './sound/music.meta';
+import * as uiFeel from './ui/feel';
+import * as uiFeelMeta from './ui/feel.meta';
+import * as uiHaptics from './ui/haptics';
+import * as uiHapticsMeta from './ui/haptics.meta';
+import * as uiHud from './ui/hud';
+import * as uiHudMeta from './ui/hud.meta';
 
 export type TunableGroup = 'rules' | 'look' | 'sound' | 'ui';
 
@@ -57,19 +67,24 @@ export interface ConfigModule {
 
 /** Every config module with its meta. `registry.test.ts` fails if a module under `src/config/` is missing here. */
 export const CONFIG_MODULES: readonly ConfigModule[] = [
-  { module: 'animals', group: 'rules', tables: animals, meta: animalsMeta },
-  { module: 'engine', group: 'rules', tables: engine, meta: engineMeta },
-  { module: 'fire', group: 'rules', tables: fire, meta: fireMeta },
-  { module: 'fox', group: 'rules', tables: fox, meta: foxMeta },
-  { module: 'world', group: 'rules', tables: world, meta: worldMeta },
-  { module: 'art/actors', group: 'look', tables: actorsArt, meta: actorsArtMeta },
-  { module: 'art/fire', group: 'look', tables: fireArt, meta: fireArtMeta },
-  { module: 'art/ground', group: 'look', tables: groundArt, meta: groundArtMeta },
-  { module: 'art/sky', group: 'look', tables: skyArt, meta: skyArtMeta },
-  { module: 'art/trees', group: 'look', tables: treesArt, meta: treesArtMeta },
-  { module: 'view', group: 'look', tables: view, meta: viewMeta },
-  { module: 'audio', group: 'sound', tables: audio, meta: audioMeta },
-  { module: 'ui', group: 'ui', tables: ui, meta: uiMeta },
+  { module: 'rules/animals', group: 'rules', tables: rulesAnimals, meta: rulesAnimalsMeta },
+  { module: 'rules/engine', group: 'rules', tables: rulesEngine, meta: rulesEngineMeta },
+  { module: 'rules/fire', group: 'rules', tables: rulesFire, meta: rulesFireMeta },
+  { module: 'rules/fox', group: 'rules', tables: rulesFox, meta: rulesFoxMeta },
+  { module: 'rules/world', group: 'rules', tables: rulesWorld, meta: rulesWorldMeta },
+  { module: 'look/actors/shared', group: 'look', tables: lookActorsShared, meta: lookActorsSharedMeta },
+  { module: 'look/camera', group: 'look', tables: lookCamera, meta: lookCameraMeta },
+  { module: 'look/fire', group: 'look', tables: lookFire, meta: lookFireMeta },
+  { module: 'look/framing', group: 'look', tables: lookFraming, meta: lookFramingMeta },
+  { module: 'look/ground', group: 'look', tables: lookGround, meta: lookGroundMeta },
+  { module: 'look/quality', group: 'look', tables: lookQuality, meta: lookQualityMeta },
+  { module: 'look/sky', group: 'look', tables: lookSky, meta: lookSkyMeta },
+  { module: 'look/trees', group: 'look', tables: lookTrees, meta: lookTreesMeta },
+  { module: 'sound/mix', group: 'sound', tables: soundMix, meta: soundMixMeta },
+  { module: 'sound/music', group: 'sound', tables: soundMusic, meta: soundMusicMeta },
+  { module: 'ui/feel', group: 'ui', tables: uiFeel, meta: uiFeelMeta },
+  { module: 'ui/haptics', group: 'ui', tables: uiHaptics, meta: uiHapticsMeta },
+  { module: 'ui/hud', group: 'ui', tables: uiHud, meta: uiHudMeta },
 ];
 
 const META_SUFFIX = '_META';

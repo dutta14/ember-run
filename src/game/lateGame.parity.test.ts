@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { LAYERS } from '../config/engine';
+import { LAYERS } from '../config/rules/engine';
 import { NO_INPUT, type GameEvent, type Input } from '../sim/types';
 import { World } from '../sim/world';
 import { Autopilot } from './autopilot';

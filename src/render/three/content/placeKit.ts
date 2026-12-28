@@ -1,5 +1,5 @@
 import { BufferAttribute, Group, Mesh, type BufferGeometry } from 'three';
-import { TREE_ART } from '../../../config/art/trees';
+import { TREE_ART } from '../../../config/look/trees';
 import { createActorLook, DEFAULT_LOOK_SPEC, type ActorLook } from '../look';
 import { lin } from '../species/kit';
 import { kitGeometry, type HandleOf } from './kit';

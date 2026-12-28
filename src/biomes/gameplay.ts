@@ -6,7 +6,7 @@ type Curve = readonly (readonly [number, number])[];
 /**
  * A biome's fuel physics (architecture §5.5): the heat model and the fire-behaviour multipliers. `World` resolves one
  * table per world and passes it to `FireGrid` and the `sim/fireBehaviour.ts` functions; fairness limits stay global
- * in `config/fire.ts`. Never mixed: a blend of two calibrated spread curves is not a calibrated curve.
+ * in `config/rules/fire.ts`. Never mixed: a blend of two calibrated spread curves is not a calibrated curve.
  */
 export interface FireTable {
   /** Fuel consumed per second, per layer (fuel is 0..1). */

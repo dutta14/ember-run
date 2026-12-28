@@ -11,7 +11,7 @@ const HEADROOM = 1.5;
 
 /**
  * The highest value measured per tier, calm and full fire. `null`: never measured, so no target
- * (a cap in `config/engine.ts` is not a measurement; M9.8 decision 8).
+ * (a cap in `config/look/quality.ts` is not a measurement; M9.8 decision 8).
  * The exact log line behind each value is in docs/milestones/m9.8/README.md, "Target sources" (decision 16):
  * High and Low from the M8 skinned stress run without its placed animals, Medium from M4.96's final runs.
  */

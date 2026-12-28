@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GROUND_ART } from '../../../config/art/ground';
+import { GROUND_ART } from '../../../config/look/ground';
 import { h01 } from '../frame';
 
 // ── M4.5 W6 grass and understorey geometry (builder only; the Understorey view instances it) ──

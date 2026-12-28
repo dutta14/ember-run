@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3, type MeshLambertMaterial } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { mapSpecies, SPECIES_ORDER, type Species } from '../../../sim/species';

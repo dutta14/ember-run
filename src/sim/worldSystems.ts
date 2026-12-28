@@ -1,5 +1,5 @@
-import { FIRE } from '../config/fire';
-import { LEVEL_1_OBJECTIVES, WORLD } from '../config/world';
+import { FIRE } from '../config/rules/fire';
+import { LEVEL_1_OBJECTIVES, WORLD } from '../config/rules/world';
 import type { System } from '../kernel/system';
 import { stepZones } from '../kernel/zone';
 import { wildFrontX } from './burnKind';

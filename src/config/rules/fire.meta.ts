@@ -1,4 +1,4 @@
-import { defineMeta } from './meta';
+import { defineMeta } from '../meta';
 import type { FIRE, DIRECTOR, WEATHER, SMOKE } from './fire';
 
 export const FIRE_META = defineMeta<typeof FIRE>('fire', {

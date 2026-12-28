@@ -1,4 +1,4 @@
-import { FOLLOWER } from '../config/animals';
+import { FOLLOWER } from '../config/rules/animals';
 import type { IconName } from '../iconPaths';
 import type { Load } from '../kernel/body';
 import type { Species } from './model';

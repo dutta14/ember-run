@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, NormalBlending, ShaderMaterial, Vector3 } from 'three';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { halfWidthAt, h01, type Frame } from './frame';
 import { LUMA_GLSL } from './colorMath';
 import { COVERAGE_GLSL, NOISE_GLSL } from './materials';

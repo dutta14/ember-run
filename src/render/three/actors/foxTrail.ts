@@ -1,5 +1,5 @@
 import { type Object3D, Vector3 } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { h01, type Frame } from '../frame';
 import { airborneShadow, type ActorLook } from '../look';
 import type { ActorUniforms } from '../materials';

@@ -1,5 +1,5 @@
 // M4.5 A2: type-only, so config stays import-free at runtime.
-import type { Species } from '../../sim/model';
+import type { Species } from '../../../sim/model';
 
 /**
  * Art direction (M4.5 actor-fidelity spec): outlines, halos, actor looks and airborne motion.

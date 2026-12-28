@@ -1,4 +1,4 @@
-import { defineMeta } from './meta';
+import { defineMeta } from '../meta';
 import type { WORLD, TERRAIN, SCORE, LEVEL_1_OBJECTIVES, DEER } from './world';
 
 export const WORLD_META = defineMeta<typeof WORLD>('world', {

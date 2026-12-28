@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WebGLRenderTarget } from 'three';
-import { FIRE_FX } from '../../config/view';
+import { FIRE_FX } from '../../config/look/fire';
 import { rayAirMask, rayGroundMask, rayVertMask, setSamples, shimmerWeight } from './post';
 
 describe('setSamples', () => {

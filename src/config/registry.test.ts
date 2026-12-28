@@ -57,6 +57,10 @@ describe('M9.97 registry', () => {
     expect(CONFIG_MODULES.map((m) => m.module).sort()).toEqual(moduleFiles);
   });
 
+  it('files every config module under its group folder (rules/, look/, sound/, ui/)', () => {
+    for (const m of CONFIG_MODULES) expect(m.module.split('/')[0], m.module).toBe(m.group);
+  });
+
   it('declares meta for every numeric leaf of every exported table, and for nothing else', () => {
     const problems: string[] = [];
     for (const m of CONFIG_MODULES) {
@@ -82,7 +86,8 @@ describe('M9.97 registry', () => {
       if (!e.label.trim()) problems.push(`${e.key}: empty label`);
       if (e.kind === 'color' && e.range) problems.push(`${e.key}: colours have no range`);
       if (e.kind === 'int' && !Number.isInteger(e.value)) problems.push(`${e.key}: int kind, value ${e.value}`);
-      if (e.range && !(e.range[0] < e.range[1] && e.value >= e.range[0] && e.value <= e.range[1])) problems.push(`${e.key}: ${e.value} outside [${e.range.join(', ')}]`);
+      if (e.range && !(e.range[0] < e.range[1] && e.value >= e.range[0] && e.value <= e.range[1]))
+        problems.push(`${e.key}: ${e.value} outside [${e.range.join(', ')}]`);
       if (e.tunable && e.kind !== 'color' && !e.range) problems.push(`${e.key}: tunable with no range`);
       if (!e.tunable && !e.note) problems.push(`${e.key}: read-only with no note`);
     }

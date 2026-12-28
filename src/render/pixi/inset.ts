@@ -1,5 +1,7 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
-import { FIRE_FX, INSET, RENDER } from '../../config/view';
+import { FIRE_FX } from '../../config/look/fire';
+import { INSET } from '../../config/look/framing';
+import { RENDER } from '../../config/look/camera';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
 import { Camera } from './camera';

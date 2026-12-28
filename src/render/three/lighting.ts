@@ -1,8 +1,8 @@
 import { Color, DirectionalLight, HemisphereLight, PointLight, Vector3, type WebGLRenderer } from 'three';
 import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
-import { FIRE_ART } from '../../config/art/fire';
-import { SKY_ART } from '../../config/art/sky';
-import { RENDER3D } from '../../config/view';
+import { FIRE_ART } from '../../config/look/fire';
+import { SKY_ART } from '../../config/look/sky';
+import { RENDER3D } from '../../config/look/camera';
 import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
 import { l3 } from './colorMath';
 import type { Frame } from './frame';

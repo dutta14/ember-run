@@ -1,4 +1,4 @@
-import { FIRE_ART } from '../../config/art/fire';
+import { FIRE_ART } from '../../config/look/fire';
 import { hexLin, type Rgb } from './colorMath';
 
 /**

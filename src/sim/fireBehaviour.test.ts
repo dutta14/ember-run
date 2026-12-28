@@ -1,8 +1,8 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
 import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
-import { LAYERS } from '../config/engine';
-import { DIRECTOR, FIRE } from '../config/fire';
-import { FOX, MOVE } from '../config/fox';
+import { LAYERS } from '../config/rules/engine';
+import { DIRECTOR, FIRE } from '../config/rules/fire';
+import { FOX, MOVE } from '../config/rules/fox';
 import { CELL_UNBURNED, FireGrid, KIND_BACKBURN, KIND_WILD, type FireKind } from './fire';
 import { backingRos, capArrival, moistureDamping, slopeFactor, spreadMult, windFactor } from './fireBehaviour';
 import { createRng } from '../kernel/rng';

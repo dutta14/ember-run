@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, OctahedronGeometry } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { airKey } from './gait';
 import { FIXED } from '../../shared/palette';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';

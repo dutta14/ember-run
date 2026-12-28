@@ -1,6 +1,6 @@
-import { FOLLOWER } from '../config/animals';
-import { SIM } from '../config/engine';
-import { FOX } from '../config/fox';
+import { FOLLOWER } from '../config/rules/animals';
+import { SIM } from '../config/rules/engine';
+import { FOX } from '../config/rules/fox';
 import { join, leave, type BackSlot, type Line } from '../kernel/carry';
 import { wadingAt } from '../kernel/ground';
 import { inZone } from '../kernel/zone';

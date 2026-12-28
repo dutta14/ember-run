@@ -1,6 +1,6 @@
 import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
-import { REFUGE_KINDS } from '../config/animals';
-import { DEER, TERRAIN, WORLD } from '../config/world';
+import { REFUGE_KINDS } from '../config/rules/animals';
+import { DEER, TERRAIN, WORLD } from '../config/rules/world';
 import type { RefugeDefOf } from './terrain';
 import { pineTerrain } from './testHelpers';
 

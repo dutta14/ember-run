@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import type { Surface } from '../../game/feel';
-import { FIRE_ART } from '../../config/art/fire';
+import { FIRE_ART } from '../../config/look/fire';
 import { FIXED } from '../shared/palette';
 import { Batch } from './batch';
 import type { Frame } from './frame';

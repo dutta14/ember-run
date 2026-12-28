@@ -1,5 +1,5 @@
 import { BufferAttribute, type BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, Vector3 } from 'three';
-import { GROUND_ART } from '../../config/art/ground';
+import { GROUND_ART } from '../../config/look/ground';
 import { h01 } from './frame';
 import { KIND_ATTR, PROP_BOULDER, PROP_BOULDER_B, PROP_BOULDER_C, PROP_LOG, PROP_STUMP } from './propKinds';
 

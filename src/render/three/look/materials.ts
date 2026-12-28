@@ -1,5 +1,5 @@
 import { BackSide, Color, MeshBasicMaterial, MeshLambertMaterial, Vector2, Vector3 } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { applyDepthFog, type ActorUniforms, type FogUniforms } from '../materials';
 import { hexLin, LUMA_GLSL } from '../colorMath';
 import type { ActorLook, LookSpec, LookUniforms } from './types';

@@ -1,5 +1,5 @@
-import { defineMeta } from '../meta';
-import type { ACTOR_ART } from './actors';
+import { defineMeta } from '../../meta';
+import type { ACTOR_ART } from './shared';
 
 export const ACTOR_ART_META = defineMeta<typeof ACTOR_ART>('actorArt', {
   'OUTLINE.fox.0': { label: 'Outline fox #1', range: [0.005, 0.02] },

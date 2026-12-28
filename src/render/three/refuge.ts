@@ -1,5 +1,5 @@
 import { Color, Group } from 'three';
-import { REFUGE } from '../../config/animals';
+import { REFUGE } from '../../config/rules/animals';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import { FIXED, lerp3 } from '../shared/palette';
 import { Batch } from './batch';

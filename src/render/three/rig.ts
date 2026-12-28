@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { ScreenPoint } from '../../game/debugHook';
-import { FRAMING, RENDER, RENDER3D } from '../../config/view';
+import { FRAMING } from '../../config/look/framing';
+import { RENDER, RENDER3D } from '../../config/look/camera';
 import { valueNoise1D } from '../../sim/noise';
 import type { Terrain } from '../../sim/terrain';
 import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from '../shared/framing';

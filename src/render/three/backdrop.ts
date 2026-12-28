@@ -1,7 +1,7 @@
 import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { pickSide } from '../../biomes/schedule';
-import { TREE_ART } from '../../config/art/trees';
-import { LAYER } from '../../config/engine';
+import { TREE_ART } from '../../config/look/trees';
+import { LAYER } from '../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { type HandleOf, kitGeometry } from './content/kit';
 import type { Forest } from './forest';

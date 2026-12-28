@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { FOLLOWER } from '../config/animals';
-import { LAYER } from '../config/engine';
+import { FOLLOWER } from '../config/rules/animals';
+import { LAYER } from '../config/rules/engine';
 import { FireGrid } from './fire';
 import { addAnimal, commitLine, createFollowers, dismountCarried, hasAnimals, shelteredWeight, stepFollowers, summarize, type FollowerState } from './followers';
 import { createFox, moveFox, type FoxState } from './fox';

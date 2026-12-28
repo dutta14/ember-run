@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshLambertMaterial, Vector2, Vector3, Vector4 } from 'three';
 import { PINE_PRESENTATION } from '../../../biomes/pine/presentation';
-import { GROUND_ART } from '../../../config/art/ground';
-import { SKY_ART } from '../../../config/art/sky';
-import { LAYER } from '../../../config/engine';
+import { GROUND_ART } from '../../../config/look/ground';
+import { SKY_ART } from '../../../config/look/sky';
+import { LAYER } from '../../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../../sim/fire';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { FIXED } from '../../shared/palette';

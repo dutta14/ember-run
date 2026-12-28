@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { OWLET } from '../../../config/animals';
+import { OWLET } from '../../../config/rules/animals';
 import type { Rabbit } from '../../../sim/followers';
 import type { Species } from '../../../sim/species';
 import type { Frame } from '../frame';

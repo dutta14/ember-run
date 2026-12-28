@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { FOLLOWER, OWLET, REFUGE, REFUGE_KINDS } from './animals';
-import { ACTOR_ART } from './art/actors';
-import { FIRE_ART } from './art/fire';
-import { GROUND_ART } from './art/ground';
-import { SKY_ART } from './art/sky';
-import { TREE_ART } from './art/trees';
-import { AUDIO, MUSIC } from './audio';
-import { HIGH_RETINA_DPR, LAYER, LAYERS, QUALITY, SIM } from './engine';
-import { DIRECTOR, FIRE, SMOKE, WEATHER } from './fire';
-import { EMBER, FOX, LANDING, MOVE, MOVE_M2 } from './fox';
-import { FEEL, HAPTICS, UI } from './ui';
-import { FIRE_FX, FRAMING, INSET, RENDER, RENDER3D } from './view';
-import { DEER, LEVEL_1_OBJECTIVES, SCORE, TERRAIN, WORLD } from './world';
+import { FOLLOWER, OWLET, REFUGE, REFUGE_KINDS } from './rules/animals';
+import { ACTOR_ART } from './look/actors/shared';
+import { FIRE_ART, FIRE_FX } from './look/fire';
+import { GROUND_ART } from './look/ground';
+import { SKY_ART } from './look/sky';
+import { TREE_ART } from './look/trees';
+import { AUDIO } from './sound/mix';
+import { MUSIC } from './sound/music';
+import { HIGH_RETINA_DPR, QUALITY } from './look/quality';
+import { LAYER, LAYERS, SIM } from './rules/engine';
+import { DIRECTOR, FIRE, SMOKE, WEATHER } from './rules/fire';
+import { EMBER, FOX, LANDING, MOVE, MOVE_M2 } from './rules/fox';
+import { FEEL } from './ui/feel';
+import { HAPTICS } from './ui/haptics';
+import { UI } from './ui/hud';
+import { FRAMING, INSET } from './look/framing';
+import { RENDER, RENDER3D } from './look/camera';
+import { DEER, LEVEL_1_OBJECTIVES, SCORE, TERRAIN, WORLD } from './rules/world';
 
 /**
  * M9.97 step 0 (architecture §5, §6): every value a config module exported at kickoff (`bb4d245`), two levels deep,

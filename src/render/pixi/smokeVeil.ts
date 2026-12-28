@@ -1,5 +1,5 @@
 import { Graphics } from 'pixi.js';
-import { FIRE_ART } from '../../config/art/fire';
+import { FIRE_ART } from '../../config/look/fire';
 import { smoothstep } from '../shared/palette';
 import type { Camera } from './camera';
 

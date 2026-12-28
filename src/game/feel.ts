@@ -1,6 +1,6 @@
-import { OWLET, REFUGE } from '../config/animals';
-import { FEEL } from '../config/ui';
-import { FRAMING } from '../config/view';
+import { OWLET, REFUGE } from '../config/rules/animals';
+import { FEEL } from '../config/ui/feel';
+import { FRAMING } from '../config/look/framing';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD } from '../sim/fire';
 import type { FoxState } from '../sim/fox';
 import type { GameEvent, RefugeKind } from '../sim/types';

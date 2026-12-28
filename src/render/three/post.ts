@@ -4,8 +4,8 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { SKY_ART } from '../../config/art/sky';
-import { FIRE_FX } from '../../config/view';
+import { SKY_ART } from '../../config/look/sky';
+import { FIRE_FX } from '../../config/look/fire';
 import type { TierCaps } from './frame';
 import { LUMA_GLSL, luminance, smoothstep } from './colorMath';
 import { GradePass } from './grade';

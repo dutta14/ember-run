@@ -12,8 +12,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Container, Filter, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import { SIM } from '../../config/engine';
-import { EMBER } from '../../config/fox';
+import { SIM } from '../../config/rules/engine';
+import { EMBER } from '../../config/rules/fox';
 import { Autopilot } from '../../game/autopilot';
 import { Feel } from '../../game/feel';
 import { addAnimal } from '../../sim/followers';

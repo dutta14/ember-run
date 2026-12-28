@@ -1,6 +1,6 @@
 import { Color, Vector3, type Camera, type Vector2, type Vector4 } from 'three';
 import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 
 /**
  * M4.94 calm-scene fidelity (design spec §2–§4): the sky gradient is anchored to the projected crest of the

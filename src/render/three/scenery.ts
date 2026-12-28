@@ -1,5 +1,5 @@
 import { type Camera, Vector3 } from 'three';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import type { QualityTier } from '../types';
 import type { Backdrop } from './backdrop';
 import { l3 } from './colorMath';

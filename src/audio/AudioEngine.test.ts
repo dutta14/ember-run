@@ -1,4 +1,5 @@
-import { AUDIO, MUSIC } from '../config/audio';
+import { AUDIO } from '../config/sound/mix';
+import { MUSIC } from '../config/sound/music';
 import { AudioEngine } from './AudioEngine';
 import { dbToGain } from './synth';
 import { Ambience } from './ambience';

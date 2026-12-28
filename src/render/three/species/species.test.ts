@@ -1,8 +1,8 @@
 import { Euler, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ACTOR_ART } from '../../../config/art/actors';
-import { FIRE_ART } from '../../../config/art/fire';
-import { OWLET } from '../../../config/animals';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
+import { FIRE_ART } from '../../../config/look/fire';
+import { OWLET } from '../../../config/rules/animals';
 import { SPECIES_ORDER } from '../../../sim/species';
 import { deer } from './deer';
 import { foxGeometry } from './fox';

@@ -1,5 +1,5 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { LAYER } from '../config/engine';
+import { LAYER } from '../config/rules/engine';
 import { FireGrid } from './fire';
 import { createRng } from '../kernel/rng';
 import { flatTerrain, setColumn } from './testHelpers';

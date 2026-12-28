@@ -1,4 +1,5 @@
-import { FRAMING, RENDER } from '../../config/view';
+import { FRAMING } from '../../config/look/framing';
+import { RENDER } from '../../config/look/camera';
 import { valueNoise1D } from '../../sim/noise';
 import type { Terrain } from '../../sim/terrain';
 

@@ -1,5 +1,5 @@
 import { batch } from 'solid-js';
-import { UI } from '../config/ui';
+import { UI } from '../config/ui/hud';
 import type { GameEvent, RunStats, Snapshot } from '../sim/types';
 import type { AppState, AppStore, HudState } from '../ui/store';
 import type { FireWatch } from './feel';

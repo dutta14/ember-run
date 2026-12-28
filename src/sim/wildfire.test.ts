@@ -1,7 +1,7 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { REFUGE } from '../config/animals';
-import { SIM } from '../config/engine';
-import { DIRECTOR } from '../config/fire';
+import { REFUGE } from '../config/rules/animals';
+import { SIM } from '../config/rules/engine';
+import { DIRECTOR } from '../config/rules/fire';
 import { Autopilot, type AutopilotPlan } from '../game/autopilot';
 import { createDirector, stepDirector } from './director';
 import { createEmbers } from './embers';

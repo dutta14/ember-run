@@ -1,6 +1,6 @@
 import { type DirectionalLight, Vector3, type WebGLRenderer } from 'three';
-import { SKY_ART } from '../../config/art/sky';
-import { HIGH_RETINA_DPR, QUALITY } from '../../config/engine';
+import { SKY_ART } from '../../config/look/sky';
+import { HIGH_RETINA_DPR, QUALITY } from '../../config/look/quality';
 import type { RendererOptions } from '../types';
 import { coarsePointer, TierManager } from '../shared/tierManager';
 import type { QualitySetting, QualityTier, RendererCallbacks } from '../types';

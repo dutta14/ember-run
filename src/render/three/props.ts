@@ -13,9 +13,9 @@ import {
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { GROUND_ART } from '../../config/art/ground';
-import { LAYER } from '../../config/engine';
-import { FIRE_FX } from '../../config/view';
+import { GROUND_ART } from '../../config/look/ground';
+import { LAYER } from '../../config/rules/engine';
+import { FIRE_FX } from '../../config/look/fire';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { LUMA_GLSL, luminance } from './colorMath';
 import { h01, halfWidthAt, type Frame } from './frame';

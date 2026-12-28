@@ -1,7 +1,7 @@
-import { FOLLOWER } from '../../../config/animals';
-import { ACTOR_ART } from '../../../config/art/actors';
-import { SIM } from '../../../config/engine';
-import { TERRAIN } from '../../../config/world';
+import { FOLLOWER } from '../../../config/rules/animals';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
+import { SIM } from '../../../config/rules/engine';
+import { TERRAIN } from '../../../config/rules/world';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { refugeDanger } from '../../../sim/refuges';
 import { SPECIES, type Species } from '../../../sim/species';

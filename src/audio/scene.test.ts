@@ -1,5 +1,5 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
-import { AUDIO } from '../config/audio';
+import { AUDIO } from '../config/sound/mix';
 import type { FeelCue } from '../game/feel';
 import { createScene, fireNearness, FOLLOWER_FOLEY, FollowerSteps, Footsteps, SCENE, stepDb, stingersFor, updateScene, windSwell, worldPan, type FollowerStepIn, type FollowerStepOut, type SceneInput, type Stinger } from './scene';
 

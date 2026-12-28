@@ -1,4 +1,4 @@
-import { LAYER } from '../../../config/engine';
+import { LAYER } from '../../../config/rules/engine';
 import { KIND_BACKBURN, type FireGrid } from '../../../sim/fire';
 
 /** Trees whose canopy has just caught: more sparks and a brighter glow for 1.5 s, and a callback for the camera. */

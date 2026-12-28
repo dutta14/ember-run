@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIM } from '../config/engine';
+import { SIM } from '../config/rules/engine';
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
 import { Autopilot } from '../game/autopilot';
 import { Feel, surfaceAt } from '../game/feel';

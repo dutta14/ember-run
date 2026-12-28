@@ -1,5 +1,5 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, OctahedronGeometry, SphereGeometry, type BufferGeometry } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';

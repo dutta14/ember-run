@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { LAYER } from '../config/engine';
-import { DIRECTOR } from '../config/fire';
+import { LAYER } from '../config/rules/engine';
+import { DIRECTOR } from '../config/rules/fire';
 import { capIgnitionX, createDirector, stepDirector, updatePressure } from './director';
 import { createEmbers } from './embers';
 import { FireGrid } from './fire';

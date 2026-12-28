@@ -1,4 +1,4 @@
-import { LAYER, LAYERS } from '../config/engine';
+import { LAYER, LAYERS } from '../config/rules/engine';
 // FireGrid, not Hazard: burn kind reads per-layer cell kinds and states.
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD, type FireGrid } from './fire';
 

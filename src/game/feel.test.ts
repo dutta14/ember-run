@@ -1,7 +1,7 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { LAYER } from '../config/engine';
-import { FEEL } from '../config/ui';
-import { FRAMING } from '../config/view';
+import { LAYER } from '../config/rules/engine';
+import { FEEL } from '../config/ui/feel';
+import { FRAMING } from '../config/look/framing';
 import { CELL_BURNT, FireGrid, KIND_BACKBURN } from '../sim/fire';
 import { createFox, type FoxState } from '../sim/fox';
 import { createRng } from '../kernel/rng';

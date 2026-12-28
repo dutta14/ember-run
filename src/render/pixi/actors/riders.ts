@@ -1,5 +1,5 @@
 import type { Graphics } from 'pixi.js';
-import { OWLET } from '../../../config/animals';
+import { OWLET } from '../../../config/rules/animals';
 import type { Rabbit } from '../../../sim/followers';
 import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';

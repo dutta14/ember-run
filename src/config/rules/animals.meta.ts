@@ -1,4 +1,4 @@
-import { defineMeta } from './meta';
+import { defineMeta } from '../meta';
 import type { FOLLOWER, REFUGE, REFUGE_KINDS, OWLET } from './animals';
 
 export const FOLLOWER_META = defineMeta<typeof FOLLOWER>('follower', {

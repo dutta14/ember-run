@@ -1,4 +1,4 @@
-import { TREE_ART } from '../../../config/art/trees';
+import { TREE_ART } from '../../../config/look/trees';
 import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, tube, TRUNK_W, type Lod, type Rng, type V3 } from './builder';
 
 /**

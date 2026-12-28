@@ -1,7 +1,7 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type MeshLambertMaterial, type PointLight } from 'three';
-import { SKY_ART } from '../../config/art/sky';
-import { TREE_ART } from '../../config/art/trees';
-import { RENDER3D } from '../../config/view';
+import { SKY_ART } from '../../config/look/sky';
+import { TREE_ART } from '../../config/look/trees';
+import { RENDER3D } from '../../config/look/camera';
 import type { QualityTier } from '../types';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';

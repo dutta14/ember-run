@@ -1,6 +1,6 @@
-import { OWLET } from '../config/animals';
-import { UI } from '../config/ui';
-import type { ObjectiveId } from '../config/world';
+import { OWLET } from '../config/rules/animals';
+import { UI } from '../config/ui/hud';
+import type { ObjectiveId } from '../config/rules/world';
 import { COPY, fmt, formatInt, pickVariantIndex, plural, t, type TextKey, type VariantKey } from '../copy';
 import type { GameEvent, RefugeKind, RunStats } from '../sim/types';
 import type { IconName } from '../iconPaths';

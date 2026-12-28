@@ -1,5 +1,5 @@
-import { FIRE_ART } from '../../config/art/fire';
-import { SIM } from '../../config/engine';
+import { FIRE_ART } from '../../config/look/fire';
+import { SIM } from '../../config/rules/engine';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 
 /**

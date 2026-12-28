@@ -1,6 +1,6 @@
 import type { BiomeGameplay } from '../biomes/gameplay';
-import { REFUGE_KINDS } from '../config/animals';
-import { TERRAIN } from '../config/world';
+import { REFUGE_KINDS } from '../config/rules/animals';
+import { TERRAIN } from '../config/rules/world';
 import { hash01, type Rng } from '../kernel/rng';
 import type { RefugeDefOf, RockBoulder, TerrainRefugeKind } from './terrain';
 

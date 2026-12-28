@@ -1,6 +1,6 @@
 import { Graphics } from 'pixi.js';
-import { FOLLOWER, OWLET } from '../../../config/animals';
-import { RENDER } from '../../../config/view';
+import { FOLLOWER, OWLET } from '../../../config/rules/animals';
+import { RENDER } from '../../../config/look/camera';
 import { hash01 } from '../../../kernel/rng';
 import type { Rabbit } from '../../../sim/followers';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';

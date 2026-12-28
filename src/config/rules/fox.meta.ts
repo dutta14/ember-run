@@ -1,4 +1,4 @@
-import { defineMeta } from './meta';
+import { defineMeta } from '../meta';
 import type { FOX, MOVE, MOVE_M2, LANDING, EMBER } from './fox';
 
 export const FOX_META = defineMeta<typeof FOX>('fox', {

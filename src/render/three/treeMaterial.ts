@@ -1,7 +1,7 @@
 import { Color, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking, Vector3, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
-import { GROUND_ART } from '../../config/art/ground';
-import { SKY_ART } from '../../config/art/sky';
-import { TREE_ART } from '../../config/art/trees';
+import { GROUND_ART } from '../../config/look/ground';
+import { SKY_ART } from '../../config/look/sky';
+import { TREE_ART } from '../../config/look/trees';
 import { LUMA_GLSL } from './colorMath';
 import { applyDepthFog, COVERAGE_GLSL, NOISE_GLSL, type FogUniforms } from './materials';
 import { CARD_GLSL } from './treeCards';

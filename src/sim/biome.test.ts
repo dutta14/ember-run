@@ -8,7 +8,7 @@ import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { BiomeSampler } from '../biomes/sampler';
 import { PINE_ONLY, type BiomeSchedule } from '../biomes/schedule';
 import { TEST_GAMEPLAY, TEST_SCHEDULE } from '../biomes/testBiome.fixture';
-import { TERRAIN } from '../config/world';
+import { TERRAIN } from '../config/rules/world';
 import { createDirector, updatePressure } from './director';
 import { createRng } from '../kernel/rng';
 import { Terrain } from './terrain';

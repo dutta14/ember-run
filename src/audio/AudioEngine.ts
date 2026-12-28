@@ -1,5 +1,6 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
-import { AUDIO, MUSIC } from '../config/audio';
+import { AUDIO } from '../config/sound/mix';
+import { MUSIC } from '../config/sound/music';
 import { createRng } from '../kernel/rng';
 import { Ambience } from './ambience';
 import { Music, type MusicState } from './music';

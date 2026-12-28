@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import { smoulderFloor } from '../../../sim/refugeKinds';
-import { REFUGE_KINDS } from '../../../config/animals';
+import { REFUGE_KINDS } from '../../../config/rules/animals';
 import { h01 } from '../frame';
 import { floorY } from '../terrain';
 import { spreadPerch } from '../../shared/perch';

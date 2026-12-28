@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { FIRE_ART } from './fire';
+import type { FIRE_ART, FIRE_FX } from './fire';
 
 export const FIRE_ART_META = defineMeta<typeof FIRE_ART>('fireArt', {
   'FLAME.wild.0': { label: 'Flame wild #1', kind: 'color' },
@@ -129,4 +129,41 @@ export const FIRE_ART_META = defineMeta<typeof FIRE_ART>('fireArt', {
   'EMBER_DRIFT.rate': { label: 'Ember drift rate', range: [0.8, 3.2] },
   'EMBER_DRIFT.dustK': { label: 'Ember drift dust k', range: [0.175, 0.7] },
   'EMBER_DRIFT.dustRate': { label: 'Ember drift dust rate', range: [1.5, 6] },
+});
+
+export const FIRE_FX_META = defineMeta<typeof FIRE_FX>('fireFx', {
+  FLAME_CAP: { label: 'Flame cap', kind: 'int', range: [0, 1040], step: 1 },
+  WALL_CAP: { label: 'Wall cap', kind: 'int', range: [0, 480], step: 1 },
+  SPARK_CAP: { label: 'Spark cap', kind: 'int', range: [0, 440], step: 1 },
+  SMOKE_CAP: { label: 'Smoke cap', kind: 'int', range: [0, 340], step: 1 },
+  INSET_SCALE: { label: 'Inset scale', range: [0.175, 0.7] },
+  PLUME_PUFFS: { label: 'Plume puffs', kind: 'int', range: [0, 36], step: 1 },
+  PLUME_HEIGHT: { label: 'Plume height', range: [35, 140] },
+  PLUME_RISE: { label: 'Plume rise', range: [2.5, 10] },
+  CRACK_COOL_S: { label: 'Crack cool s', unit: 's', range: [15, 60] },
+  SHIMMER_PX: { label: 'Shimmer px', unit: 'px', range: [4.5, 18] },
+  SHIMMER_AHEAD: { label: 'Shimmer ahead', range: [2, 8] },
+  SHIMMER_BEHIND: { label: 'Shimmer behind', range: [2, 8] },
+  SHIMMER_TOP_M: { label: 'Shimmer top m', unit: 'm', range: [2, 8] },
+  SHIMMER_AMP: { label: 'Shimmer amp', range: [0.0003, 0.0012] },
+  SHIMMER_FREQ: { label: 'Shimmer freq', range: [1.5, 6] },
+  'SHIMMER_BAND.0': { label: 'Shimmer band #1', range: [-0.06, -0.015] },
+  'SHIMMER_BAND.1': { label: 'Shimmer band #2', range: [0.025, 0.1] },
+  SHIMMER_FEATHER: { label: 'Shimmer feather', range: [0.0075, 0.03] },
+  'SHIMMER_LUMA.0': { label: 'Shimmer luma #1', range: [0.25, 1] },
+  'SHIMMER_LUMA.1': { label: 'Shimmer luma #2', range: [0.5, 2] },
+  'SHEET_BASE.band': { label: 'Sheet base band', range: [0.09, 0.36] },
+  'SHEET_BASE.erode': { label: 'Sheet base erode', range: [0.05, 0.2] },
+  'SHEET_BASE.noiseFreq': { label: 'Sheet base noise freq', range: [2.5, 10] },
+  'SHEET_BASE.jitterY': { label: 'Sheet base jitter y', range: [0.075, 0.3] },
+  'SHEET_BASE.jitterZ': { label: 'Sheet base jitter z', range: [0.15, 0.6] },
+  'GLOW_STRIP.col': { label: 'Glow strip col', kind: 'color' },
+  'GLOW_STRIP.w': { label: 'Glow strip w', range: [1.4, 5.6] },
+  'GLOW_STRIP.h': { label: 'Glow strip h', range: [0.225, 0.9] },
+  'GLOW_STRIP.y': { label: 'Glow strip y', range: [0.04, 0.16] },
+  'GLOW_STRIP.z': { label: 'Glow strip z', range: [-0.6, -0.15] },
+  'GLOW_STRIP.a': { label: 'Glow strip a', range: [0, 1] },
+  'GLOW_STRIP.aI.0': { label: 'Glow strip a i #1', range: [0.3, 1.2] },
+  'GLOW_STRIP.aI.1': { label: 'Glow strip a i #2', range: [0.2, 0.8] },
+  GLOWS_CAP: { label: 'Glows cap', kind: 'int', range: [0, 240], step: 1 },
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUND_ART } from '../../config/art/ground';
+import { GROUND_ART } from '../../config/look/ground';
 import { Color, ShaderLib } from 'three';
 import { capPropLuma, chunkProps, inRunBand, patchPropLight, propAllowed, type PropSpec, type PropTerrain } from './props';
 import { PROP_BOULDER, PROP_LOG } from './propKinds';

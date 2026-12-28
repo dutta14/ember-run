@@ -1,4 +1,4 @@
-import { REFUGE, REFUGE_KINDS } from '../config/animals';
+import { REFUGE, REFUGE_KINDS } from '../config/rules/animals';
 import type { Hazard } from '../kernel/hazard';
 import { wildBurning } from './burnKind';
 // FireGrid, not Hazard: the meadow rules read burn provenance (`wildBurning`) and the fire clock (smoulder floor).

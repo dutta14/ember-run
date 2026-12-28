@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
 /**
- * M7 layering guard (architecture §4.3, PM criterion 39), with M9.97's meta and registry edges: scans source text, so a forbidden import fails here even
+ * M7 layering guard (architecture §4.3, PM criterion 39), with M9.97's meta, registry and config-group edges: scans source text, so a forbidden import fails here even
  * when it would type-check. Keys are paths relative to `src/`.
  */
 const strip = (files: Record<string, string>, from: string): Record<string, string> =>
@@ -43,11 +43,15 @@ export function layeringViolations(files: Record<string, string>): string[] {
         if (GAMEPLAY_HALF.has(file) && /presentation$/.test(e.to)) bad('the gameplay half never reads presentation');
       }
       if (file.startsWith('sim/') && PRESENTATION.has(e.to)) bad('the sim never reads presentation');
-      if (!isTest(file) && file !== 'config/registry.ts' && (e.to.endsWith('.meta') || e.to === 'config/registry')) bad('only the registry imports meta; game code never imports either');
+      if (!isTest(file) && file !== 'config/registry.ts' && (e.to.endsWith('.meta') || e.to === 'config/registry'))
+        bad('only the registry imports meta; game code never imports either');
       if (file.startsWith('config/') && !isTest(file) && !e.to.startsWith('config/')) {
-        const speciesType = file === 'config/art/actors.ts' && e.to === 'sim/model' && e.typeOnly;
+        const speciesType = file === 'config/look/actors/shared.ts' && e.to === 'sim/model' && e.typeOnly;
         if (!speciesType) bad('config/ imports only config/');
       }
+      if (file.startsWith('config/rules/') && !isTest(file) && e.to.startsWith('config/') && !e.to.startsWith('config/rules/') && e.to !== 'config/meta')
+        bad('config/rules/ imports only config/rules/');
+      if (file.startsWith('sim/') && /^config\/(look|sound|ui)\//.test(e.to)) bad('the sim reads only config/rules/');
     }
   }
   return out;
@@ -61,7 +65,7 @@ describe('M7 layering guard', () => {
     expect(files).toContain('biomes/presentation.ts');
     expect(files).toContain('biomes/pine/fire.ts');
     expect(files).toContain('sim/terrain.ts');
-    expect(files).toContain('config/art/actors.ts');
+    expect(files).toContain('config/look/actors/shared.ts');
   });
 
   it('finds no layering violation', () => {
@@ -74,22 +78,26 @@ describe('M7 layering guard', () => {
         'biomes/schedule.ts': "import { World } from '../sim/world';\nimport * as T from 'three';",
         'biomes/pine/fire.ts': "import { PINE_PRESENTATION } from './presentation';",
         'sim/terrain.ts': "import type { BiomePresentation } from '../biomes/presentation';",
-        'config/view.ts': "import { SIM } from '../sim/types';",
-        'config/art/actors.ts': "import { Species } from '../../sim/model';",
+        'config/look/camera.ts': "import { SIM } from '../../sim/types';",
+        'config/look/actors/shared.ts': "import { Species } from '../../../sim/model';",
+        'config/rules/fox.ts': "import { RENDER } from '../look/camera';",
+        'sim/fire.ts': "import { FIRE_FX } from '../config/look/fire';",
         'render/three/actors/rabbit.ts': "import { RABBIT_META } from '../../../config/look/actors/rabbit.meta';",
         'game/loop.ts': "import { listTunables } from '../config/registry';",
-        'config/fox.ts': "import type { FOX_META } from './fox.meta';",
+        'config/rules/world.ts': "import type { FOX_META } from './fox.meta';",
       }),
     ).toEqual([
       'biomes/schedule.ts → sim/world: biomes/ is a leaf',
       'biomes/schedule.ts → three: biomes/ is a leaf',
       'biomes/pine/fire.ts → biomes/pine/presentation: the gameplay half never reads presentation',
       'sim/terrain.ts → biomes/presentation: the sim never reads presentation',
-      'config/view.ts → sim/types: config/ imports only config/',
-      'config/art/actors.ts → sim/model: config/ imports only config/',
+      'config/look/camera.ts → sim/types: config/ imports only config/',
+      'config/look/actors/shared.ts → sim/model: config/ imports only config/',
+      'config/rules/fox.ts → config/look/camera: config/rules/ imports only config/rules/',
+      'sim/fire.ts → config/look/fire: the sim reads only config/rules/',
       'render/three/actors/rabbit.ts → config/look/actors/rabbit.meta: only the registry imports meta; game code never imports either',
       'game/loop.ts → config/registry: only the registry imports meta; game code never imports either',
-      'config/fox.ts → config/fox.meta: only the registry imports meta; game code never imports either',
+      'config/rules/world.ts → config/rules/fox.meta: only the registry imports meta; game code never imports either',
     ]);
   });
 });

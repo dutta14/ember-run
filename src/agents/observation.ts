@@ -4,7 +4,7 @@ import type { Ground } from '../kernel/ground';
 /**
  * What an agent sees around the body (m): 18 behind to 35 ahead (decision 3). Source: the 2D camera at its base scale,
  * `RENDER.BASE_PX_PER_M` = 24 px/m across 1280 px = 53 m, with the fox at `RENDER.FOX_ANCHOR` = 35% from the left
- * (config/view.ts). Copied, not derived, so a camera change can't silently change contract v1.
+ * (config/look/camera.ts). Copied, not derived, so a camera change can't silently change contract v1.
  */
 export const OBS_WINDOW = { BEHIND: 18, AHEAD: 35 } as const;
 const COLUMNS = OBS_WINDOW.BEHIND + OBS_WINDOW.AHEAD;

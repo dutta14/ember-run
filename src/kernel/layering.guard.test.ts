@@ -40,7 +40,7 @@ describe('M9.5 kernel layering guard', () => {
   });
 
   it('flags each forbidden kind of import and allows kernel and test imports', () => {
-    const forbidden = ['sim/world', 'render/types', 'audio/sounds', 'game/loop', 'ui/hud', 'config/fox', 'biomes/schedule', 'content/registry', 'games/forager/game', 'copy/strings'];
+    const forbidden = ['sim/world', 'render/types', 'audio/sounds', 'game/loop', 'ui/hud', 'config/rules/fox', 'biomes/schedule', 'content/registry', 'games/forager/game', 'copy/strings'];
     expect(
       kernelViolations({
         'kernel/body.ts': [
@@ -63,7 +63,7 @@ describe('M9.5 kernel layering guard', () => {
           "import { body } from '../kernel/body';",
         ].join('\n'),
         'kernel/view.tsx': "import { Hud } from '../ui/hud';",
-        'kernel/body.test.ts': "import { FOX } from '../config/fox';",
+        'kernel/body.test.ts': "import { FOX } from '../config/rules/fox';",
       }),
     ).toEqual([
       ...forbidden.map((p) => `kernel/body.ts → ${p}`),

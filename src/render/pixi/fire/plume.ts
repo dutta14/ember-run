@@ -1,5 +1,5 @@
 import { Sprite, type Container } from 'pixi.js';
-import { FIRE_FX } from '../../../config/view';
+import { FIRE_FX } from '../../../config/look/fire';
 import type { FireGrid } from '../../../sim/fire';
 import { valueNoise1D } from '../../../sim/noise';
 import type { Terrain } from '../../../sim/terrain';

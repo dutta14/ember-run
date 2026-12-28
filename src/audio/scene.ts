@@ -1,8 +1,8 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
-import { OWLET } from '../config/animals';
-import { AUDIO } from '../config/audio';
-import { DIRECTOR, WEATHER } from '../config/fire';
-import { EMBER } from '../config/fox';
+import { OWLET } from '../config/rules/animals';
+import { AUDIO } from '../config/sound/mix';
+import { DIRECTOR, WEATHER } from '../config/rules/fire';
+import { EMBER } from '../config/rules/fox';
 import type { FeelCue, Surface } from '../game/feel';
 import type { WindShiftKind, WindTrend } from '../sim/weather';
 import type { SoundId, SoundParams } from './soundBank';

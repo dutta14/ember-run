@@ -1,4 +1,5 @@
-import { FRAMING, RENDER } from '../../config/view';
+import { FRAMING } from '../../config/look/framing';
+import { RENDER } from '../../config/look/camera';
 import type { Terrain } from '../../sim/terrain';
 import type { World } from '../../sim/world';
 import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from '../shared/framing';

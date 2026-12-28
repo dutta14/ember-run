@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
-import { GROUND_ART } from '../../../config/art/ground';
+import { GROUND_ART } from '../../../config/look/ground';
 import type { RefugeDefOf, RockBoulder } from '../../../sim/terrain';
 import { h01 } from '../frame';
 import { Z_HALF, Z_MID } from './rockFit';

@@ -35,7 +35,7 @@ export const PINE_FIRE = {
     /** Upwind emission: equal to the head in calm air, sub-threshold once there is wind (backing is the creep). */
     UPWIND: [[0, 0.62], [0.5, 0.45]],
   },
-  /** Ceiling on wind × slope emission (≈ 13.85 m/s head ROS). The global hard limit lives in `config/fire.ts`. */
+  /** Ceiling on wind × slope emission (≈ 13.85 m/s head ROS). The global hard limit lives in `config/rules/fire.ts`. */
   SPREAD_CAP: 3.35,
   /** slope s = rise/run: exp(K_UP·s) uphill (≈ 2× ROS at 10°), exp(K_DN·s) downhill, clamped to [MIN, MAX]. */
   SLOPE: { K_UP: 3.0, K_DN: 2.5, MIN: 0.3, MAX: 3 },

@@ -9,8 +9,8 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { GROUND_ART } from '../../../config/art/ground';
-import { LAYER } from '../../../config/engine';
+import { GROUND_ART } from '../../../config/look/ground';
+import { LAYER } from '../../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../../sim/fire';
 import { type HandleOf, kitGeometry } from '../content/kit';
 import { h01, type Frame } from '../frame';

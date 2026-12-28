@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { ObjectiveId } from '../config/world';
+import type { ObjectiveId } from '../config/rules/world';
 import type { BaseEvent } from '../kernel/events';
 import type { Species, WindShiftKind } from './model';
 import type { CoreEvent, EmberOutReason, FireEvent, GameEvent, RefugeKind } from './types';

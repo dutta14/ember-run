@@ -1,6 +1,6 @@
 import type { Container } from 'pixi.js';
-import { LAYER } from '../../../config/engine';
-import { FIRE_FX } from '../../../config/view';
+import { LAYER } from '../../../config/rules/engine';
+import { FIRE_FX } from '../../../config/look/fire';
 import { CELL_BURNING, KIND_BACKBURN, type FireGrid } from '../../../sim/fire';
 import type { Terrain } from '../../../sim/terrain';
 import { FIXED, mix } from '../../shared/palette';

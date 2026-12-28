@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, CircleGeometry, Color, Euler, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { smoothstep } from '../colorMath';
 import { mergeOwned, withOutlineNormals } from '../geometry';
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext } from '../audio/fakeAudio';
-import { AUDIO, MUSIC } from '../config/audio';
+import { AUDIO } from '../config/sound/mix';
+import { MUSIC } from '../config/sound/music';
 import { createAppStore } from '../ui/store';
 import { GameController } from './loop';
 import { SafeStorage, type KeyValueStore } from './storage';
