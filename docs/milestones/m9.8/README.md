@@ -39,6 +39,7 @@ A `?debug=1` overlay that shows this frame against its budget: frame ms (p50/p95
 | --- | --- |
 | Bundle per load path (`gzip -9`, sum of the JS each path downloads) | `cb6d847` → M9.8: 3D 362,732 → 362,781 B, 2D 207,292 → 207,343 B. With chunk hashes masked (they change the gzip size by a few bytes) both paths grow by **47 B**, all in `index`: 31 B for the clock probe (113 B minified) and 16 B for the changed lazy import and its call (21 B minified) |
 | Other chunks | `ThreeRenderer`, `Renderer`, `weather` and the player stylesheet are identical apart from chunk hashes. The overlay is only in `budgetProbe` (1,835 B, was `renderTiming` 573 B), loaded with `?debug=1` |
+| **Exit test: phone over the local network** | **Met (owner, 2026-12-27):** production build (`npm run build`, `vite preview --host`, `game/m9.8` at `4672afa`) on the owner's phone over Wi-Fi, `?seed=3&debug=1&renderer=3d`, calm and full-fire scenes. Owner: *"things look good."* The overlay showed the frame breakdown and stayed clear of the HUD. No screenshots or numbers were kept, so this records the owner's visual check, not a measurement |
 
 ### Target sources
 
