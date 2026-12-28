@@ -10,8 +10,9 @@ import type { Rabbit } from '../../sim/followers';
 import type { Terrain } from '../../sim/terrain';
 import type { GameEvent } from '../../sim/types';
 import type { World } from '../../sim/world';
-import { ActorsView, type FoxPose } from './actorsView';
+import { ActorsView } from './actors/view';
 import { Camera } from './camera';
+import { poseFromSim, type FoxPose } from './foxPose';
 import { FireView } from './fire/view';
 import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from '../shared/framing';
 import { RefugeInset } from './inset';
@@ -302,7 +303,7 @@ export class Renderer implements GameRenderer {
       cam.y = Camera.targetY(terrain, TITLE_FOX_X);
       cam.trauma = 0;
     } else {
-      ActorsView.pose(world.fox, alpha, terrain, pose);
+      poseFromSim(world.fox, alpha, terrain, pose);
       if (world.over) {
         if (this.leaveT < 0) {
           this.leaveT = 0;
