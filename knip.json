@@ -3,6 +3,9 @@
   "entry": [
     "scripts/*.{mjs,ts}",
     "scripts/assets/*.ts",
+    "scripts/agents/*.mjs",
+    "scripts/agents/*.test.ts",
+    "src/agents/index.ts",
     "e2e/**/*.ts",
     "src/**/*.test.{ts,tsx}"
   ],

@@ -41,7 +41,7 @@ Every asset follows the same pipeline:
      - remove baked lighting and shadows from the base colour
      - decimate to the per-tier triangle budgets and rebuild the UVs
      - conform the palette to the shared one
-   - **Style anchor:** review every generated asset side by side with the accepted fox, so detail level and saturation don't drift between generations.
+   - **Style anchor:** review every generated asset side by side with the D13 references and, once M16 ships it, the D13 fox (never the faceted fox from before D13), so detail level and saturation don't drift between generations.
    - **Trees and foliage are not expected to come from image-to-3D:** it produces solid, blob-like crowns and can't express burn stages. Use a branch-and-leaf-card generator, scripted Blender or a licensed set.
 3. **Conform:** rig to the standard skeleton, add sockets and clips, export High, Medium and Low, and write the manifest entry.
 4. **Pull request:** CI checks the contract and budgets and uploads the previews as `asset-preview-<id>-<tier>` artifacts. The art director role reviews against the gate.

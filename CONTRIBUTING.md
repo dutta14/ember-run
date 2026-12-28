@@ -26,6 +26,19 @@ The hooks:
 | `npm run build` | Typecheck plus production build to `dist/` |
 | `npm run preview` | Serves `dist/` on http://localhost:4173 |
 
+## Running agents
+
+`scripts/agents/run.mjs` plays seeded runs of either game without a browser and writes one JSON row per run (M9.95). The same arguments give the same bytes.
+
+```sh
+node scripts/agents/run.mjs --game forager --policy greedy --seeds 1-1000 --out rows.jsonl
+node scripts/agents/run.mjs --game forager --external "python3 scripts/agents/sample_agent.py" --seeds 1-20
+```
+
+- **Built-in policies:** the forager has `autopilot`, `random` and `greedy`; Ember Run (`--game ember`) has `autopilot` and `random`. Every option and default is in the script's header. Leave out `--out` to print the rows; `scripts/out/` is ignored by git.
+- **Your own agent, in any language:** pass its command as `--external`. It answers one JSON message per line on its standard input and output; write logs to standard error. The messages are in [the protocol](docs/milestones/m9.95/architecture.md#4-external-protocol-v1), and `scripts/agents/sample_agent.py` is a complete example. The exact observation fields are the `ForagerObs` and `EmberObs` types in `src/agents/*/env.ts`.
+- **Changing a policy or the contract:** `sample_agent.py` and the TypeScript `greedy` are the same policy, and CI compares their rows, so change both. A change to an observation, an action or the reward needs a new `CONTRACT_VERSION`.
+
 ## URL parameters
 
 - **`?seed=12345`** fixes the world seed, so every run is the same level.

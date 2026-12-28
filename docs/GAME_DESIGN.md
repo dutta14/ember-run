@@ -28,7 +28,7 @@ What this means in practice; it overrides everything else in this doc:
 
   - **Scope:** every visible thing is held to the same bar: animals, world, fire, UI, motion and sound.
   - **No placeholders:** nothing ships looking like a placeholder, a sticker or a children's drawing.
-  - **Reference first:** a new asset is judged against the reference photos and the best piece already in the game. A feature that can't reach the bar in its milestone is cut or held back; it doesn't ship rough.
+  - **Reference first:** a new asset is judged against the [D13](design/decisions.md) references (painterly realism, not photographic) and against pieces already in the game that have passed D13. A feature that can't reach the bar in its milestone is cut or held back; it doesn't ship rough.
 - **The test for every spec:** *does this make the world deeper or the experience better, without making the game harder to understand?* If a feature only adds rules, simplify it or cut it.
 
 ### Pillars

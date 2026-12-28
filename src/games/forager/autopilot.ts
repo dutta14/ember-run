@@ -1,13 +1,25 @@
-import type { BodyInput } from '../../kernel/body';
+import type { BodyInput, BodyState } from '../../kernel/body';
+import type { HandSlot } from '../../kernel/carry';
+import type { Ground } from '../../kernel/ground';
+import type { Hazard } from '../../kernel/hazard';
 import { createRng, type Rng } from '../../kernel/rng';
 import type { Bush } from './berries';
 import { BASKET, FORAGER_BODY } from './tuning';
-import { IDLE, type ForagerWorld } from './world';
+import { IDLE } from './world';
 
 /** How far ahead (m) a step down this deep counts as a ditch worth jumping. */
 const DITCH_DROP = 0.6;
 /** Dash once the dark is this close behind. */
 const DASH_NEAR = 8;
+
+/** What the bot reads: a `ForagerWorld`, or the same facts rebuilt from an agent's observation (M9.95). */
+export interface AutopilotView {
+  readonly body: Readonly<Pick<BodyState, 'x' | 'vx' | 'vy' | 'grounded' | 'stamina' | 'dashT'>>;
+  readonly ground: Pick<Ground, 'heightAt' | 'isWater'>;
+  readonly bushes: readonly Readonly<Bush>[];
+  readonly hand: Readonly<HandSlot<number>>;
+  readonly night: Pick<Hazard, 'front'>;
+}
 
 /**
  * A seeded bot: runs on, brakes to a stop at the next full bush when the basket is empty, jumps ponds and ditches
@@ -26,7 +38,7 @@ export class Autopilot {
   }
 
   /** This step's input (one reused object). */
-  next(w: ForagerWorld): BodyInput {
+  next(w: AutopilotView): BodyInput {
     const { body, ground } = w;
     const ahead = body.x + this.jumpLook;
     const ditch = ground.heightAt(body.x) - ground.heightAt(ahead) > DITCH_DROP;
