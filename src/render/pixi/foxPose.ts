@@ -1,5 +1,6 @@
 import type { FoxState } from '../../sim/fox';
 import type { Terrain } from '../../sim/terrain';
+import { FOX_POSE_2D } from '../../config/look/pixi/actors';
 
 /** The fox as drawn this frame: the sim's fox interpolated, or the title and leaving poses. Mutated in place. */
 export interface FoxPose {
@@ -33,22 +34,19 @@ export function poseFromSim(f: FoxState, alpha: number, terrain: Terrain, out: F
   return out;
 }
 
-export const TITLE_FOX_X = 14;
-export const LEAVE_S = 0.6;
-
 export const createFoxPose = (): FoxPose => ({ x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0 });
 
 /** The title's fox, standing still. */
 export function poseForTitle(terrain: Terrain, pose: FoxPose): void {
-  pose.x = TITLE_FOX_X;
-  pose.y = terrain.heightAt(TITLE_FOX_X);
+  pose.x = FOX_POSE_2D.TITLE_FOX_X;
+  pose.y = terrain.heightAt(FOX_POSE_2D.TITLE_FOX_X);
   pose.vx = pose.vy = 0;
   pose.grounded = true;
   pose.dashing = false;
   pose.soakT = 0;
   pose.inWater = false;
   pose.leaveT = -1;
-  pose.slope = terrain.slopeAt(TITLE_FOX_X);
+  pose.slope = terrain.slopeAt(FOX_POSE_2D.TITLE_FOX_X);
 }
 
 /** Once the run is over the fox leaps up and away, fading, from where it was caught. */
@@ -67,13 +65,13 @@ export class LeaveArc {
       this.leaveX = pose.x;
       this.leaveY = pose.y;
     }
-    this.leaveT = Math.min(LEAVE_S, this.leaveT + dt);
+    this.leaveT = Math.min(FOX_POSE_2D.LEAVE_S, this.leaveT + dt);
     const t = this.leaveT;
     pose.x = this.leaveX + 6 * t;
     pose.y = this.leaveY + 7 * t - 4 * t * t;
     pose.vx = 6;
     pose.vy = 7 - 8 * t;
     pose.grounded = false;
-    pose.leaveT = t / LEAVE_S;
+    pose.leaveT = t / FOX_POSE_2D.LEAVE_S;
   }
 }

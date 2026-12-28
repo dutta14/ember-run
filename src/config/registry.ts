@@ -28,6 +28,12 @@ import * as lookMotion from './look/motion';
 import * as lookMotionMeta from './look/motion.meta';
 import * as lookPalette from './look/palette';
 import * as lookPaletteMeta from './look/palette.meta';
+import * as lookPixiActors from './look/pixi/actors';
+import * as lookPixiActorsMeta from './look/pixi/actors.meta';
+import * as lookPixiFire from './look/pixi/fire';
+import * as lookPixiFireMeta from './look/pixi/fire.meta';
+import * as lookPixiScene from './look/pixi/scene';
+import * as lookPixiSceneMeta from './look/pixi/scene.meta';
 import * as lookQuality from './look/quality';
 import * as lookQualityMeta from './look/quality.meta';
 import * as lookSky from './look/sky';
@@ -111,6 +117,9 @@ export const CONFIG_MODULES: readonly ConfigModule[] = [
   { module: 'look/ground', group: 'look', tables: lookGround, meta: lookGroundMeta },
   { module: 'look/motion', group: 'look', tables: lookMotion, meta: lookMotionMeta },
   { module: 'look/palette', group: 'look', tables: lookPalette, meta: lookPaletteMeta },
+  { module: 'look/pixi/actors', group: 'look', tables: lookPixiActors, meta: lookPixiActorsMeta },
+  { module: 'look/pixi/fire', group: 'look', tables: lookPixiFire, meta: lookPixiFireMeta },
+  { module: 'look/pixi/scene', group: 'look', tables: lookPixiScene, meta: lookPixiSceneMeta },
   { module: 'look/quality', group: 'look', tables: lookQuality, meta: lookQualityMeta },
   { module: 'look/sky', group: 'look', tables: lookSky, meta: lookSkyMeta },
   { module: 'look/three/fire', group: 'look', tables: lookThreeFire, meta: lookThreeFireMeta },

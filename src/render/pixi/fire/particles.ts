@@ -4,8 +4,7 @@ import { FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import { PALETTE } from '../../../config/look/palette';
-
-export const WALL_DARK = 0x8a1c0a;
+import { PARTICLES_2D } from '../../../config/look/pixi/fire';
 
 export const enum PKind {
   Flame = 0,
@@ -122,7 +121,7 @@ export function stepPool(pool: Pool, cam: Camera, dt: number, flags: ViewFlags):
         const li = Math.min(LUT_SIZE - 1, (t * (LUT_SIZE - 1)) | 0);
         const flick = flags.reducedFlash ? 1 : 0.8 + 0.2 * valueNoise1D(p.seed + p.age * 6, 5);
         const size = p.size0 * (0.75 + 0.45 * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5)) * ppm;
-        s.tint = mix(FLAME_LUT_COLOR[li] ?? 0xffffff, WALL_DARK, 0.3 + 0.4 * t);
+        s.tint = mix(FLAME_LUT_COLOR[li] ?? 0xffffff, PARTICLES_2D.WALL_DARK, 0.3 + 0.4 * t);
         s.alpha = 0.55 * (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85) * flick;
         s.width = size * 0.42;
         s.height = size;

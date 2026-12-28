@@ -16,15 +16,7 @@ import type { ViewFlags } from '../terrainView';
 import type { ActorFx } from './fx';
 import { callArcs, createDrawPose, drawCarried, drawFetched, setPose } from './riders';
 import { PALETTE } from '../../../config/look/palette';
-
-/** Seconds for a rabbit's hop from the bank into its huddle slot. */
-export const HOP_IN_S = 0.6;
-/** Banked rabbits cheer for this long. */
-export const CHEER_S = 2.4;
-/** Scattering rabbits run off for this long, fading at the end. */
-export const SCATTER_S = 2.4;
-/** Huddle spacing in rabbit-scale units (≈ 0.6 m at the main view's scale). */
-export const SLOT_DX = 0.3;
+import { FOLLOWERS_2D } from '../../../config/look/pixi/actors';
 
 /** World position of huddle slot `k` of `total` in a refuge (two staggered rows). */
 function slot(d: Refuge['def'], k: number, total: number, S: number, out: { x: number; y: number; row: number }): void {
@@ -32,7 +24,7 @@ function slot(d: Refuge['def'], k: number, total: number, S: number, out: { x: n
   const row = k % 2;
   const i = k >> 1;
   const cx = (d.x0 + d.x1 + 1) / 2 - 0.4;
-  const dx = SLOT_DX * S;
+  const dx = FOLLOWERS_2D.SLOT_DX * S;
   out.x = cx + (i - (cols - 1) / 2) * dx + (row === 1 ? dx / 2 : 0);
   out.y = d.waterY - 0.2 + row * 0.1;
   out.row = row;
@@ -120,7 +112,7 @@ export class Followers {
       if (st === 'scattered' || st === 'fled') {
         // Run off downstream (away from the fire), hopping hard, then fade.
         const t = simTime - r.stateT;
-        if (t > SCATTER_S) continue;
+        if (t > FOLLOWERS_2D.SCATTER_S) continue;
         const x0 = this.lastX.get(r.id) ?? x;
         const y0 = this.lastY.get(r.id) ?? y;
         x = x0 + 6.5 * t;
@@ -131,7 +123,7 @@ export class Followers {
         y = ground + lift;
         sq = 1 + 0.25 * Math.sin(ph * 2) * calm;
         earTilt = 0.6;
-        a = t > SCATTER_S - 0.5 ? (SCATTER_S - t) / 0.5 : 1;
+        a = t > FOLLOWERS_2D.SCATTER_S - 0.5 ? (FOLLOWERS_2D.SCATTER_S - t) / 0.5 : 1;
       } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
         const ref = refuges.get(r.refugeId);
         if (!ref) continue;
@@ -151,7 +143,7 @@ export class Followers {
           this.hopFromX.set(r.id, this.lastX.get(r.id) ?? ref.def.x0 - 0.4);
           this.hopFromY.set(r.id, this.lastY.get(r.id) ?? terrain.heightAt(ref.def.x0 - 1));
         }
-        const ht = (simTime - r.stateT) / HOP_IN_S;
+        const ht = (simTime - r.stateT) / FOLLOWERS_2D.HOP_IN_S;
         if (st === 'sheltered' && ht < 1) {
           // Hop down the bank into the water.
           const fx = this.hopFromX.get(r.id) ?? sx;
@@ -184,8 +176,8 @@ export class Followers {
             facing = 1;
           } else {
             const age = time - (this.bankedAt.get(r.refugeId) ?? -99);
-            if (age < CHEER_S) {
-              const c = Math.abs(Math.sin(age * 7 + r.id * 0.9)) * (1 - age / CHEER_S);
+            if (age < FOLLOWERS_2D.CHEER_S) {
+              const c = Math.abs(Math.sin(age * 7 + r.id * 0.9)) * (1 - age / FOLLOWERS_2D.CHEER_S);
               hopY = 0.55 * c * calm;
               sq = 1 + 0.2 * c;
               earTilt = -0.15;

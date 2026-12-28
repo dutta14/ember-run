@@ -2,9 +2,9 @@ import { Graphics } from 'pixi.js';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
 import { PALETTE } from '../../../config/look/palette';
+import { FOX_TAIL_2D } from '../../../config/look/pixi/actors';
 
 const TAIL_N = 8;
-export const TAIL_LEN = 0.55;
 
 /** The fox's tail: a chain of points springing after its root, drawn as one bushy shape with a pale tip. */
 export class FoxTail {
@@ -30,7 +30,7 @@ export class FoxTail {
     const f = facing;
     const rootX = pose.x + -0.32 * S * f;
     const rootY = pose.y + 0.45 * S;
-    const seg = (TAIL_LEN * S) / (TAIL_N - 1);
+    const seg = (FOX_TAIL_2D.TAIL_LEN * S) / (TAIL_N - 1);
     if (!this.ready) {
       for (let i = 0; i < TAIL_N; i++) {
         this.x[i] = rootX - i * seg * f;

@@ -5,15 +5,10 @@ import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import { hash01 } from '../../kernel/rng';
 import type { RefugeDef, Terrain } from '../../sim/terrain';
 import type { Camera } from './camera';
-import { drawOf, ROCK_TOP, type RefugeDrawCtx } from './refugeKinds';
+import { drawOf, type RefugeDrawCtx } from './refugeKinds';
 import { mix, type Atmosphere } from '../shared/palette';
 import { PALETTE } from '../../config/look/palette';
-
-export const TRAMPLE_FLAT = 0.35;
-export const TRAMPLE_TINT = 0.35;
-export const TUFT_LEANS = [-0.27, 0, 0.21] as const;
-/** Trampled tufts lie over ~55° toward +x (design spec §1). */
-export const TRAMPLE_LEANS = [0.85, 0.96, 1.05] as const;
+import { REFUGE_KINDS_2D, TERRAIN_VIEW_2D } from '../../config/look/pixi/scene';
 
 export interface ViewFlags {
   reducedMotion: boolean;
@@ -98,7 +93,7 @@ export class TerrainView {
       for (let c = a; c <= b + 1; c++) band.push(cam.sx(c), cam.sy(terrain.heightAt(c)));
       for (let c = b + 1; c >= a; c--) band.push(cam.sx(c), cam.sy(terrain.heightAt(c) - 0.3));
       const top =
-        kind === Ground.Ash ? PALETTE.FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : kind === Ground.Rock ? ROCK_TOP : atm.groundTop;
+        kind === Ground.Ash ? PALETTE.FIXED.ashTop : kind === Ground.Bed ? mix(atm.groundBody, 0x000000, 0.25) : kind === Ground.Rock ? REFUGE_KINDS_2D.ROCK_TOP : atm.groundTop;
       g.poly(band).fill(top);
     };
     for (let c = c0 + 1; c <= c1; c++) {
@@ -248,12 +243,12 @@ export class TerrainView {
       const fuel = terrain.groundFuel[terrain.idx(c)] ?? 0;
       if (fuel <= 0) continue;
       const trampled = fire?.isTrampled(c) === true;
-      const h = (0.18 + 0.17 * fuel) * (trampled ? TRAMPLE_FLAT : 1);
+      const h = (0.18 + 0.17 * fuel) * (trampled ? TERRAIN_VIEW_2D.TRAMPLE_FLAT : 1);
       for (let k = 0; k < 2; k++) {
         const x = c + 0.25 + k * 0.5 + (hash01(c, k + 3) - 0.5) * 0.24;
         const gy = terrain.heightAt(x) - 0.04;
         const tip = swayAmt * Math.sin(time * 2 + x);
-        for (const lean of trampled ? TRAMPLE_LEANS : TUFT_LEANS) {
+        for (const lean of trampled ? TERRAIN_VIEW_2D.TRAMPLE_LEANS : TERRAIN_VIEW_2D.TUFT_LEANS) {
           const bx = cam.sx(x);
           const by = cam.sy(gy);
           const tx = cam.sx(x + Math.sin(lean) * h + tip);
@@ -290,8 +285,8 @@ export class TerrainView {
         color = mix(color, PALETTE.FIXED.burnTint, 0.25 + 0.35 * burnFrac);
       }
       // M4 A1: deer-trampled brush lies flat (design spec §1: ×0.35 height, tinted toward litter brown).
-      const flat = fire?.isTrampled(c) ? TRAMPLE_FLAT : 1;
-      if (flat < 1) color = mix(color, litter, TRAMPLE_TINT);
+      const flat = fire?.isTrampled(c) ? TERRAIN_VIEW_2D.TRAMPLE_FLAT : 1;
+      if (flat < 1) color = mix(color, litter, TERRAIN_VIEW_2D.TRAMPLE_TINT);
       const ky = flat * cam.ppm;
       g.ellipse(cam.sx(x - 0.6 * r), cam.sy(gy + 0.55 * r * flat), r * 0.8 * cam.ppm, r * 0.8 * ky)
         .ellipse(cam.sx(x), cam.sy(gy + 0.8 * r * flat), r * cam.ppm, r * ky)

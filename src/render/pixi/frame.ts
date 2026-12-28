@@ -3,13 +3,12 @@ import type { World } from '../../sim/world';
 import type { RenderMode } from '../types';
 import type { AtmosphereStage } from './atmosphereStage';
 import type { Camera } from './camera';
-import { createFoxPose, poseForTitle, poseFromSim, TITLE_FOX_X, type FoxPose, type LeaveArc } from './foxPose';
+import { createFoxPose, poseForTitle, poseFromSim, type FoxPose, type LeaveArc } from './foxPose';
 import type { CameraFraming } from './framing';
 import type { SceneViews } from './sceneGraph';
 import type { ScreenFx } from './screenFx';
 import type { ViewFlags } from './terrainView';
-
-export const TITLE_RABBIT_X = 19;
+import { FOX_POSE_2D, FRAME_2D } from '../../config/look/pixi/actors';
 
 /** What the renderer remembers between frames, shared with the reactions. Mutated in place. */
 export interface ViewState {
@@ -35,7 +34,7 @@ export const createViewState = (): ViewState => ({
 /** Draws one frame: pose, camera, atmosphere, playfield, actors, screen, inset. The order matters throughout. */
 export class FramePainter {
   private readonly titleRabbit: Rabbit[] = [
-    { id: 9999, kind: 'rabbit', x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
+    { id: 9999, kind: 'rabbit', x: FRAME_2D.TITLE_RABBIT_X, y: 0, prevX: FRAME_2D.TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
   ];
 
   constructor(
@@ -58,7 +57,7 @@ export class FramePainter {
     // ── actor pose & camera ──
     if (title) {
       poseForTitle(terrain, pose);
-      this.framing.frameTitle(terrain, TITLE_FOX_X);
+      this.framing.frameTitle(terrain, FOX_POSE_2D.TITLE_FOX_X);
     } else {
       poseFromSim(world.fox, alpha, terrain, pose);
       if (world.over) this.leave.apply(pose, dt);
@@ -93,7 +92,7 @@ export class FramePainter {
     if (title) {
       const r = this.titleRabbit[0];
       if (r) {
-        r.y = r.prevY = terrain.heightAt(TITLE_RABBIT_X);
+        r.y = r.prevY = terrain.heightAt(FRAME_2D.TITLE_RABBIT_X);
       }
       actors.drawRabbits(cam, this.titleRabbit, world.refuges, terrain, 0, 1, 0, dt, flags);
       actors.drawDrifts(cam, [], 0, flags);

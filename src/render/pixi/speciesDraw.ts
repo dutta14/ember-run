@@ -2,6 +2,7 @@ import type { Graphics } from 'pixi.js';
 import type { Species } from '../../sim/species';
 import type { Camera } from './camera';
 import { PALETTE } from '../../config/look/palette';
+import { SPECIES_DRAW_2D } from '../../config/look/pixi/actors';
 
 /** Where and how to draw one animal this frame (S = rabbit scale; `f` = facing ±1). */
 export interface DrawPose {
@@ -78,9 +79,6 @@ const DEER_LEGS = [
   { hx: -0.25, fore: false, far: false, off: Math.PI },
   { hx: -0.29, fore: false, far: true, off: 0 },
 ] as const;
-export const DEER_UPPER = 0.22;
-export const DEER_CANNON = 0.25;
-export const DEER_HOCK = 0.4;
 
 /**
  * Design spec §8, owner M4 v2: a curved doe silhouette (deep chest, tucked waist, rounded haunch), a tapered
@@ -100,12 +98,12 @@ function deer(g: Graphics, cam: Camera, p: DrawPose): void {
     const ph = p.phase + l.off;
     const lift = Math.max(0, Math.cos(ph)) * stand;
     const swing = Math.sin(ph) * 0.38 * stand;
-    const t1 = (l.fore ? swing : -DEER_HOCK + swing) * stand + 1.35 * p.fold;
-    const t2 = (l.fore ? -1.0 * lift : DEER_HOCK + 0.7 * lift) * stand - 2.7 * p.fold;
-    const kx = l.hx + Math.sin(t1) * DEER_UPPER;
-    const ky = 0.48 - Math.cos(t1) * DEER_UPPER;
-    const fx = kx + Math.sin(t1 + t2) * DEER_CANNON;
-    const fy = ky - Math.cos(t1 + t2) * DEER_CANNON;
+    const t1 = (l.fore ? swing : -SPECIES_DRAW_2D.DEER_HOCK + swing) * stand + 1.35 * p.fold;
+    const t2 = (l.fore ? -1.0 * lift : SPECIES_DRAW_2D.DEER_HOCK + 0.7 * lift) * stand - 2.7 * p.fold;
+    const kx = l.hx + Math.sin(t1) * SPECIES_DRAW_2D.DEER_UPPER;
+    const ky = 0.48 - Math.cos(t1) * SPECIES_DRAW_2D.DEER_UPPER;
+    const fx = kx + Math.sin(t1 + t2) * SPECIES_DRAW_2D.DEER_CANNON;
+    const fy = ky - Math.cos(t1 + t2) * SPECIES_DRAW_2D.DEER_CANNON;
     g.moveTo(X(l.hx), Y(0.5)).lineTo(X(kx), Y(ky)).stroke({ width: 0.06 * P + grow, color, alpha, cap: 'round' });
     g.moveTo(X(kx), Y(ky)).lineTo(X(fx), Y(fy)).stroke({ width: 0.032 * P + grow, color, alpha, cap: 'round' });
     const hx = fx + Math.sin(t1 + t2) * 0.035;
