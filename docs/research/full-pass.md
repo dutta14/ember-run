@@ -82,4 +82,6 @@ Named independently by both coders and the adjudicator; not applied during the p
 6. **A6** for asset-contract terms no check enforces (`rule` or `local`), and whether a `multi` unit's level follows its primary or widest decision.
 7. **Part B:** a `duplicate` field was missing from the task schema (coder 1 omitted it, coder 2 coded it; the adjudicated file carries coder 2's single-coded value), parallel QA and code review on light records, and defects masked by an earlier CI failure.
 
+**Seen again at M9.95's closeout** (coders and adjudicator): 3 ("Engineer (open point 1), architect"), 4 (six same-day owner units recording one decision), 5 (bot and research-policy decisions), the Part B area for agent and research tooling (4 of 6 rows abstained), and two new ones: 8. an owner attribution that covers only a later amendment of a row, not its primary decision (A1, A2, A4); 9. `supersedes` for branch-scoped waivers, named exceptions to a guard, and enforcement updates that bring old gates in line with an earlier superseding decision.
+
 v1.5 applies these and recodes only the affected dimension (supersedes for every unit; origin for the abstained units), as a later milestone's research work.

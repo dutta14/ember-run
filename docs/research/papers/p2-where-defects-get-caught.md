@@ -30,6 +30,7 @@ In a pipeline of engineer, unit tests, QA, code review, CI and owner playtests, 
 | Owner-found defects | Present ("owner bug", "owner-found") in several decision logs and the fidelity audit |
 | From M9 | R2 ledger accepted and live: **25 defects** (M9 16, M9.5 3, M9.6 6). Finder: CI 8, code review 8, QA 6, unit test 2, E2E 1. All 8 CI finds came after the PR push (M9 7, M9.5 1), past every local stage. 3 were flaky E2E tests: one a real M9 bug (M9 row 15), two older than M9 (M9 row 16, M9.5 row 2). The Part B pilot should decide how a defect older than the milestone that finds it is counted |
 | **Full pass (M9.8)** | **Coded:** all 40 R2 rows (M9–M9.7) on codebook v1.4, both pinned coders, blind ([full-pass report](../full-pass.md)). κ: found by 1.00, area 1.00, severity 1.00, escaped 0.87, fixed 1.00; 4 disagreements adjudicated (RD18). Severity's 1.00 likely reflects B-b mapping the ledger's own word; `duplicate` is single-coded. Data: `research/data/defects.*.v1.4-full.jsonl`. From M9.8 the ledger carries a Description column (M9.8 decision 7) |
+| Milestone closeouts | **M9.8:** 3 rows. **M9.95:** 6 rows (5 from M9.95's QA and review, 1 found in M9.95 but older), both coders in full agreement on every coded dimension; 4 rows keep area `abstain` because no B2 area fits agent and research tooling (a v1.5 gap). `duplicate` set to `no` by the Principal Researcher, as TASK's Part B schema omits it. Data: `research/data/defects.*.v1.4-m9.95.jsonl` |
 
 ## Results
 
