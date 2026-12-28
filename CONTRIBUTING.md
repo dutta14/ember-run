@@ -78,12 +78,26 @@ The hooks:
   await fastForwardUntil(page, beforeBackburn, { pause: true });
 
   // Before: a one-shot read asserted directly.
-  expect(await panel.innerText()).not.toMatch(/grab/i);
-  // After (m49): a retrying assertion.
-  await expect(panel).not.toContainText(/grab/i, { useInnerText: true });
+  expect(await panel.innerText()).not.toMatch(/grab|pick up/i);
+  // After (m49): a retrying assertion, anchored on copy that must be there first.
+  await expect(panel.locator('p.sr-only')).toContainText('E to drop an ember');
+  await expect(panel).not.toContainText(/grab|pick up/i, { useInnerText: true });
+
+  // Before: a box read mid-entrance (flyout-in scales from 0.98) and before the web font swaps in.
+  const box = (await panel.boundingBox())!;
+  // After (m36): fonts first, then poll one evaluate that waits for the entrance to finish and measures.
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(async () => (await settledBox(panel)).right <= 1280 - 15).toBe(true);
   ```
 
-  `src/e2e.guard.test.ts` fails `npm run test:run` on the mechanical forms: `expect(await <locator>.isVisible()/count()/innerText()/getAttribute(…)…)`, `waitForTimeout(`, and `setTimeout(` unless the same or previous line has a `// settled:` comment saying why the wait is on settled state.
+  A negative retrying matcher (`not.toBeVisible()`, `not.toContainText()`) passes on the first sample without the thing, which can be before it renders. Anchor it: first assert something that must be there (the copy, the panel), then the absence.
+
+  `src/e2e.guard.test.ts` fails `npm run test:run` on the mechanical forms, wrapped over lines or not:
+  - `expect(await <locator>.isVisible()/count()/innerText()/getAttribute(…)/boundingBox()…)` (also `expect.soft`, and with `?? ''` or arithmetic after the read). A read inside an `evaluate` callback or an `expect.poll` callback is fine.
+  - `const x = await <locator>.<one-shot read>(…)`, a read stored to assert or act on later.
+  - `waitForTimeout(`, and `setTimeout(` / `setInterval(`.
+
+  The stored read and the timers can be justified only by a `// settled: <reason>` comment on the line or the line above, and the reason must be listed in the guard's `EXEMPT`. A new exemption is a guard edit, so it gets reviewed.
 
 ## Visual checks
 
