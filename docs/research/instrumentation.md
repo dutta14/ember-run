@@ -38,6 +38,7 @@ A script that runs the autopilot headlessly over N seeds × biomes × personas (
 
 - **Ember Run, not only the forager.** The runner covers Ember Run's headless sim from the start ("where it's cheap" in the row is the minimum the research lane accepts: seed, policy, distance, animals saved, cause of end).
 - **Per-run row fields:** seed, game, policy (the R4 personas map to named policies: cautious, greedy, fast, plus autopilot and random), build commit, distance, animals saved, deliveries, cause of end, steps; heat over time, close calls and director interventions where the sim exposes them, as summary numbers (min, max, time above a threshold), not traces.
+- **Accepted at the M9.95 kickoff (2026-12-27), with one change:** Ember Run is covered at the minimum above (a `random` policy and a fair `autopilot`), and its cautious, greedy and fast personas move to **M13**, where paper 4's analysis gate is ([M9.95 decision 2](../milestones/m9.95/decisions.md)). Agents observe what a player could see, not the full world state ([decision 3](../milestones/m9.95/decisions.md)).
 - **Biomes** join when M17+ adds them; paper 4's analysis gate stays at M13 (difficulty curve), with a re-run at M20.
 
 ## R5 Pinned-test failure log
