@@ -1,7 +1,7 @@
 # Paper 1: What the human did
 
 **Working title:** *What the human did: directing an AI engineering team through a 30-milestone game*
-**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** backfill coding with M9.7–M9.8, then each milestone's research closeout codes its own units (RD14); final analysis at M30. **Status (2026-12-27):** 675 milestone units and 154 owner-level units extracted (RD13); pilot coded and adjudicated (κ: origin 0.77, trigger 0.70, kind 0.86, authority 0.48, unreliable by prevalence); codebook v1.3; A6 pilot with M9.7, full pass with M9.8.
+**Target venues:** CSCW; CHI; ICSE SEIS. **Gate:** backfill coding with M9.7–M9.8, then each milestone's research closeout codes its own units (RD14); final analysis at M30. **Status (2026-12-27, M9.7 closeout):** 682 milestone units and 156 owner-level units extracted (2 retired, RD13–RD14). Two pilots done: v1.1 (κ origin 0.77, trigger 0.70, kind 0.86, authority 0.48) and the A6 and owner-unit pilot on pinned coders (origin 0.96, trigger 0.86, kind 0.83, authority 0.77, A6 level 0.53, multi 0.55; [report](../pilot.md#a6-owner-unit-and-part-b-pilot-v13)). E6 pre-registered. Codebook v1.4; full pass with M9.8.
 
 ## Question
 
