@@ -35,7 +35,7 @@ Find every E2E assertion that reads timing-dependent state in two steps, before 
 
 ### Audit: two-step reads of timing-dependent state
 
-All 22 `e2e/*.spec.ts` files and `e2e/helpers.ts` were read test by test. Lines are on the fixed suite. **47 matches: 20 fixed, 27 justified.** The guard (`src/e2e.guard.test.ts`, `0a0315f`) catches the mechanical forms. On the pre-fix suite (`b673e3b`) it flags 4 lines: rows 7 and 15 and two `setTimeout` lines in row 23, which now carry `// settled:` comments.
+All 22 `e2e/*.spec.ts` files and `e2e/helpers.ts` were read test by test. Lines are on the fixed suite. **58 matches: 29 fixed, 29 justified.** Rows 37b, 47b and 48–56 and the corrections to rows 8, 17, 28, 37 and 47 came from the QA and code review of the first pass. The guard (`src/e2e.guard.test.ts`, first `0a0315f`, reworked `dbf0b27`) catches the mechanical forms. The first version flagged rows 7 and 15 and the two `setTimeout` lines in row 23 on the pre-fix suite (`b673e3b`). The reworked guard's first run on the fixed suite also flagged the stored `boundingBox`/`getAttribute` reads in m36 (rows 48–50, 52), which the first version missed.
 
 | # | Spec:line | Test | Read pattern | Verdict | Why |
 | --- | --- | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ All 22 `e2e/*.spec.ts` files and `e2e/helpers.ts` were read test by test. Lines 
 | 5 | m15-camera:146 | Camera pulls back when the fire is near | Sim history, frame history and `__fireOut` read in 3 evaluates while the run plays on | fixed `c2e70de` | One evaluate. Frames read later had no sim rows, so `held` passed on an empty window |
 | 6 | m15-camera:196 | Refuge inset appears and hides | Sim and frame histories read in two evaluates | fixed `c2e70de` | `recordings(page)` |
 | 7 | m36-title:165 | Space starts a run but is never advertised | `expect(await innerText())` one-shot (guard form) | fixed `9922311` | `await expect(...).not.toContainText(/space/i, { useInnerText: true })` |
-| 8 | m36-title:402 | Flyouts inside the viewport (×4 viewports ×2 flyouts) | Box polled; then the fit read once after `fonts.ready`. A Manrope swap between them re-lays the panel | fixed `9922311` | One polled evaluate awaits fonts, then returns placement and fit together. Overflow still fails (poll times out) |
+| 8 | m36-title:423 | Flyouts inside the viewport (×4 viewports ×2 flyouts) | Box polled; then the fit read once after `fonts.ready`. A Manrope swap between them re-lays the panel. The first fix could still pass on a sample taken mid-`flyout-in` (scale 0.98) | fixed `9922311`, `9ccc661` | `fonts.ready` awaited before the poll (a slow font load no longer eats it). Each sample waits for every finite document animation to finish, then returns placement and fit in one evaluate. Overflow still fails (poll times out) |
 | 9 | hotfix-fire:119,128 | Backburn-starved fire relights | Watch record read, then the live `fireGap` read separately while playing on | fixed `12ed016` | `pause: true` on the final fast-forward; `readWatch` returns the watch and the gap in one snapshot |
 | 10 | hotfix-fire:149 | Close-call refuge banks by the safety valve | Live `burning` read while playing on | fixed `12ed016` | `pause: true` on the final fast-forward |
 | 11 | m1-core:304 | A tap makes the fox jump (touch) | `grounded` polled, then `jumps` read; waited `jumps > 0`, then read `jumps` again | fixed `c50ae99` | `j0` comes from the grounded snapshot. The wait returns the count that passed `> j0` and asserts `j0 + 1` |
@@ -55,7 +55,7 @@ All 22 `e2e/*.spec.ts` files and `e2e/helpers.ts` were read test by test. Lines 
 | 14 | m45-fidelity:357 | Banked stream marker reads "Safe N" | Outcome polled, then `count` read separately | fixed `1c3d46f` | One `untilArg` snapshot returns `{ state, count }`. The count is frozen once banked; this is belt and braces |
 | 15 | m49-embers:346 | How to play lists "E drop ember" | `expect(await panel.innerText())` one-shot (guard form; the copy is static) | fixed `60427f2` | Retrying `not.toContainText(..., { useInnerText: true })` |
 | 16 | m8-assets:96 | (a, b, c, e) places two visible instances at High | Placed facts and `diag3().tier` read in two diagnostics calls | fixed `f18283a` | `placedWithTier`: one diagnostics snapshot |
-| 17 | m8-assets:137 | (f) probed colour changes near the fire | Wait ended on "over or moved", then `world.over` read separately; the run can end after the colour moved | fixed `f18283a` | The wait returns `'over'`/`'moved'` from its own snapshot; asserts `'moved'` |
+| 17 | m8-assets:143, 150 | (f) probed colour changes near the fire | Wait ended on "over or moved", then `world.over` read separately; the run can end after the colour moved | fixed `f18283a`, `5eb5073` | The wait returns `'over'`/`'moved'` from its own snapshot; asserts `'moved'`. `f18283a` dropped the "survived the hold" proof, so `5eb5073` records `__overDuringHold` on every held step and, after the release, checks it and `world.over` in one evaluate |
 | 18 | m8-assets:158 | (g) Quality → Low swaps every instance | Placed facts and tier read in two calls | fixed `f18283a` | `placedWithTier` |
 | 19 | m9-registry:98 | (a, b) every visual draws a procedural handle | `untilDrawn('rabbit')` then a second `drawn` read; rabbits run in and out of view | fixed `01f4428` | `untilDrawn` returns the `drawn` record from the snapshot that saw the rabbits drawn |
 | 20 | m9-registry:133 | (33, c) fox and rabbits draw the authored fixture | Same as row 19; `rabbit.instances > 0` asserted on the second read | fixed `01f4428` | Same as row 19 |
@@ -66,43 +66,56 @@ All 22 `e2e/*.spec.ts` files and `e2e/helpers.ts` were read test by test. Lines 
 | 25 | m3-feel:365 | Sparks callout shown and announced once | Toasts, announcements and cue read in separate awaits after the run | justified | Append-only histories and a monotonic cue. A later read can only add a repeat, which is what the test hunts. Read after `announcerSettled` |
 | 26 | m3-feel:388, 395 | Audio lifecycle, one AudioContext | `contexts` read after polling `state` | justified | `contexts` changes only on a gesture or restart, never on its own |
 | 27 | m36-title:353 | Tab order through the title / flyouts | `focusedName` read after each key press | justified | Focus moves synchronously in the key's default action; nothing timed moves it |
-| 28 | m2-renderer:34,77,104 | One canvas per renderer | `canvases()` count read once | justified | Read after the renderer kind has settled (polled); the count can't change without a swap |
+| 28 | m2-renderer:32, 75, 104 | One canvas per renderer | `canvases()` count read once | justified | `open` waits for the renderer to be ready before returning, so the kind and its canvas are settled; the count can't change without a swap |
 | 29 | m2-renderer:16 | `expectPlays` | Fox x read twice | justified | Compares monotonic progress: any later read is further on |
 | 30 | m2-renderer:246 | Lost WebGL context auto-pauses and restores | Several reads around context loss | justified | Read while paused (auto-pause, or the 2D offer dialog pauses the game) |
 | 31 | m35-visual:111 | Music voices | `musicVoices ≤ 8` read once | justified | A cap that must hold at every instant, so any read is valid |
 | 32 | m35-visual:109–122, 262 | Music bus fades; key scenes | Bus reads; scene reads | justified | Buses are polled. Key-scene reads happen inside the `pauseWhen` pause. The 10.5 s time read is monotonic |
 | 33 | m37-visual:122, 410 | Probe rows; props | Probe reads | justified | Each probe is one snapshot and rows are a history; the props test is paused |
-| 34 | m4-followers | Watch on the step | Watch fields read in separate awaits | justified | Paused on the step; `outcome` is set once |
+| 34 | m4-followers:61 | Watch on the step | Watch fields read in separate awaits | justified | Paused on the step; `outcome` is set once |
 | 35 | m4-refuges:137 | Burnt ground label | Label record then refuge state | justified | Recorded history; `r` is read after its outcome is set (frozen) |
 | 36 | m4-weather:58, 67 | Warning leads the shift; smoke veils | Logs, then reads | justified | Recorded logs; the smoke test polls, then takes one snapshot |
-| 37 | m45-fidelity:148, 263, 411 | Fire drawn; row max; wordmark overlap | One-shot reads | justified | `fireLeadX` stays non-null once lit; `__rows.max` is monotonic; overlap is polled |
+| 37 | m45-fidelity:149 | Fire-lit scene draws no legacy halo | `fireLeadX` read once after `nextFrames(2)` | fixed `fd99fcc` | First-pass justification was wrong: `fireLeadX` is recomputed every frame and is null when nothing burns (`flameFront.ts:210`). Now `until(… fireLeadX != null …)` |
+| 37b | m45-fidelity:263, 411 | Row max; wordmark overlap | One-shot reads | justified | `__rows.max` is monotonic; overlap is polled |
 | 38 | m49-embers:402–415 | Pickup, drop and touch loop | Separate reads of carried and jumps | justified | In-page per-step records. `noPickup` freezes `carried`. `jumps` changes only with input. The touch loop handles a stale read (`'lost'`) |
-| 39 | m49-physics | Run outcomes | Reads after the run | justified | The run is over: state is frozen |
+| 39 | m49-physics:67 | Run outcomes | Reads after the run | justified | `__death` resolves on the step the run ends; the run is over and state is frozen |
 | 40 | m494-calm-scene:126 | Clouds hold still under reduced motion | Two drift reads | justified | Drift is constant under reduced motion. The wrap was already fixed (`11d3c5f`, circular compare). The other reads are paused or single snapshots |
 | 41 | m495-trees:36, 74 | Tree forest state | `forest()` makes two reads | justified | Both read the same paused frame |
 | 42 | m496-ui:76, 101 | Back button hit; reduced-motion opacity | `textContent`, computed-style reads | justified | Static copy and static styles. The opacity read right after Back deliberately proves instantaneity; a poll would weaken it |
 | 43 | m6-lifecycle:72 | Audio nodes over restarts | Sample after burst | justified | Already fixed in `665bfa5`: paused, voices polled to 0, then sampled |
 | 44 | m8-assets:166, 203 | (d) skeleton animates; `?asset=nope` | Before and after reads | justified | (d) samples before and after on purpose; `asset=nope` time is monotonic |
-| 45 | m9-registry:222, 354 | Outcome; Quality → Low | Outcome; `before` tiers | justified | Outcome read paused. `before` asserts only kind and tier, which are fixed until the swap. Quality is polled |
-| 46 | journey | Full journey | Reads | justified | Paused reads |
-| 47 | m1-core (others) | Run, objectives, HUD | Reads | justified | Monotonic counts or frozen (paused or finished run) |
+| 45 | m9-registry:222, 346–352 | Outcome; Quality → Low | Outcome; `before` tiers | justified | Outcome read paused. `before` asserts only kind and tier, which are fixed until the swap. Quality is polled |
+| 46 | journey:113, 117, 121, 138 | Full journey | Fresh-run and Enter-mid-run reads | justified | `__fresh` is recorded in-page on the new run's first step. Line 117 reads `over` a few frames into a fresh run, far from the fire. `before`/`after` are one snapshot each and compare monotonic `steps` |
+| 47 | m1-core:166 | Rabbits raise the Following count | `following` read after a `fastForwardUntil` that plays on; the rabbit can drop out before the sim and HUD reads | fixed `46c26bc` | `pause: true`; the sim and HUD are read on the frozen step |
+| 47b | m1-core:268, 272, 282, 284 | Heat, objectives | Reads after a fast-forward | justified | `__built` is recorded in-page; heat is read on the finished run (frozen); objectives and the save only ever gain entries |
+| 48 | m36-title:112 | Logo fills its box | `boundingBox()` read right after `toBeVisible()`, mid-entrance | fixed `9ccc661` | `settledBox`: waits for the finite document animations, then measures in one evaluate |
+| 49 | m36-title:121 | Favicon link | Stored `getAttribute` | justified | Static markup in `index.html`; nothing at runtime changes it. Listed in the guard's `EXEMPT` |
+| 50 | m36-title:154 | Wordmark centred | `boundingBox()` after a separate entrance wait | fixed `9ccc661` | `settledBox` |
+| 51 | m36-title:348 | Goals flyout clamps inside the viewport | `boundingBox()` read once, mid-`flyout-in` (scale 0.98 could hide a clamp bug) and before the font swap | fixed `9ccc661` | `fonts.ready` first, then `expect.poll(settledBox)` on `{ x, right }` |
+| 52 | m36-title:476 | Sheet sits at the top | `boundingBox()` mid-slide | fixed `9ccc661` | `settledBox` |
+| 53 | m36-title:182 | Space is never advertised | Negative retrying matcher can pass before the copy renders | fixed `9ccc661` | Positive anchor first: `toContainText('Press Enter to play', { useInnerText: true })` |
+| 54 | m49-embers:346 | How to play: nothing about grabbing | Negative retrying matcher | justified | Already anchored by the two positive checks above it; comment added in `1cded7f` |
+| 55 | m9-registry:199 | Static swap: pine, log, refuge rock | Three `untilDrawn`, then one separate `drawn` read; scenery scrolls out of view | fixed `faa3584` | Each id is asserted on the snapshot that saw it drawn |
+| 56 | m9-registry:372 | Quality → Low swaps authored entries | Tier polled; then `fox.instances === 1` and `pine.instances > 0` read once on a playing run | fixed `faa3584` | Tiers, kinds and drawn copies checked in the same polled snapshot |
 
 Not the pattern, but possible flakes for the orchestrator:
 
 - m3-feel:244, `risingEdges(frames, fb) === 1`: the camera eases near the screen edge, so the Firebreak label could be culled and shown again.
-- m36-title:402: the measurement runs during the `flyout-in` transform. The poll now covers it.
+- m36-title:423: the first fix polled during the `flyout-in` transform and could pass on a transient box. Fixed in `9ccc661` (row 8).
 - m4-refuges, Burnt ground label timeout (seen Dec 22): the label may be off screen or never drawn. This is a fixture or timing issue.
 
 Hub-file line counts: not applicable. No `src/` change besides the new guard test.
 
 ### Guard and CI
 
-- `src/e2e.guard.test.ts` (`0a0315f`) fails on:
-  - `expect(await <locator>.isVisible()/count()/innerText()/getAttribute(…)…)`;
+- `src/e2e.guard.test.ts` (`0a0315f`, reworked `dbf0b27`) scans whole files (comments and strings blanked, matches mapped back to lines) and fails on:
+  - `expect(await <locator>.<one-shot>(…)…)` and `expect.soft(…)`, wrapped over lines, with `?? ''`, `||` or arithmetic after the read. One-shot reads: `isVisible`, `isHidden`, `isEnabled`, `isDisabled`, `isChecked`, `isEditable`, `count`, `textContent`, `innerText`, `innerHTML`, `inputValue`, `getAttribute`, `allTextContents`, `allInnerTexts`, `boundingBox`. A read inside an `evaluate(…)` or `expect.poll(…)` callback is not flagged;
+  - `const|let x = await <locator>.<one-shot>(…)` (a read stored for later);
   - `waitForTimeout(`;
-  - `setTimeout(` with no `// settled:` comment on that line or the line before.
+  - `setTimeout(` / `setInterval(` (not `test.setTimeout` or `testInfo.setTimeout`).
+- Stored reads and timers pass only with `// settled: <reason>` (16+ characters) on that line or the line before, and the reason must start with an entry in the guard's `EXEMPT` list. There are 3 today (m3 ×2, m36 favicon); a stale entry fails the guard.
 - Rule and examples: CONTRIBUTING "Tests", with a pointer in tech.md §5.9 (`a3ed541`).
-- `ci.yml` (`c01c740`): `workflow_dispatch` takes `repeat` (default `1`), passed as `--repeat-each`. 5 repeats of the slowest shard (~7.6 min each, ~38 min) fit the 60 min job timeout.
+- `ci.yml` (`c01c740`): `workflow_dispatch` takes `repeat` (default `1`), a number validated as 1–99 before use, passed as `--repeat-each`. 5 repeats of the slowest shard (~7.6 min each, ~38 min) fit the 60 min job timeout.
 
 ## Defect ledger (R2)
 
