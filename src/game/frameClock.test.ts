@@ -42,4 +42,17 @@ describe('FrameClock probe', () => {
     clock.tick(1060, false);
     expect(calls).toEqual([[0, true], 2, 2, [40, true], 2, [20, false]]);
   });
+
+  it('reports every fast-forward chunk as an undrawn frame, with each of its steps timed', () => {
+    const { clock, world } = setup();
+    const frames: [number, boolean][] = [];
+    let steps = 0;
+    clock.probe = { step: () => steps++, frame: (ms, drawn) => frames.push([ms, drawn]) };
+    clock.tick(1000);
+    const r = clock.advance(1, undefined);
+    expect(r.steps).toBeGreaterThan(0);
+    expect(steps).toBe(world.steps);
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.slice(1).every(([ms, drawn]) => ms > 0 && !drawn)).toBe(true);
+  });
 });

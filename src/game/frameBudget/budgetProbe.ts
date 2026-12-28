@@ -14,11 +14,13 @@ const REFRESH_MS = 250;
 export function installFrameBudget(clock: Pick<FrameClock, 'probe'>, host: Pick<RendererHost, 'renderer'>): RenderTimer {
   const budget = new FrameBudget();
   const view = new BudgetView();
+  const timer = new RenderTimer((ms) => budget.render(ms));
   let sinceMs = REFRESH_MS;
   clock.probe = {
     step: (ms) => budget.step(ms),
     frame: (ms, drawn) => {
-      budget.frame(ms, drawn);
+      // A `timeRender` window's GPU fence stalls this frame and the next: like a fast-forward, they aren't samples.
+      budget.frame(ms, drawn && !(timer.gpuSync && host.renderer?.syncGpu));
       sinceMs += ms;
       if (!drawn || sinceMs < REFRESH_MS) return;
       sinceMs = 0;
@@ -26,5 +28,5 @@ export function installFrameBudget(clock: Pick<FrameClock, 'probe'>, host: Pick<
       view.show(budgetText(budget.read(info), info));
     },
   };
-  return new RenderTimer((ms) => budget.render(ms));
+  return timer;
 }
