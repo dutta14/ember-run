@@ -194,9 +194,11 @@ describe('GameController call trace (M6 parity proof)', () => {
       },
     );
   });
-  afterEach(() => {
+  afterEach(async () => {
     delete window.__ember;
     vi.useRealTimers();
+    // The debug hook loads its timing chunk without awaiting it: let it land before the test's DOM is torn down.
+    await vi.dynamicImportSettled();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });

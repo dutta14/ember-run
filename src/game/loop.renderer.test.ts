@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RENDER } from '../config/view';
 import { t } from '../copy';
 import { selectRenderer, type LoadedRenderer, type RendererParam } from '../render/createRenderer';
@@ -78,6 +78,8 @@ function setup(f = manualFactory(), backing = memoryBacking(), url: { debug?: bo
 const toastTexts = (store: AppStore): string[] => store[0].toasts.map((x) => x.text);
 
 describe('GameController renderer lifecycle', () => {
+  // The debug hook's lazy timing chunk must land before the file's DOM is torn down.
+  afterAll(() => vi.dynamicImportSettled());
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', () => 1);

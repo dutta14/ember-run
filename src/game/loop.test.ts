@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUDIO } from '../config/audio';
 import { SIM } from '../config/engine';
 import { FakeAudioContext } from '../audio/fakeAudio';
@@ -32,6 +32,8 @@ function frames(game: GameController, from: number, n: number): number {
 }
 
 describe('GameController', () => {
+  // The debug hook's lazy timing chunk must land before the file's DOM is torn down.
+  afterAll(() => vi.dynamicImportSettled());
   beforeEach(() => {
     vi.stubGlobal('requestAnimationFrame', () => 1);
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
