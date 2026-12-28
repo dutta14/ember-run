@@ -1,7 +1,7 @@
 /**
  * M9.5 forager guard (PM criteria 10–11): every file under `src/games/forager/`, tests included, imports only
  * `src/kernel/` and its own files; no file outside it, tests included, imports from `src/games/`, so it never
- * reaches a player build. Scans source text (M7 pattern). Keys are paths relative to `src/`. Paths are joined here
+ * reaches a player build. The one exception is `src/agents/` (M9.95), which its own guard keeps out of player builds. Scans source text (M7 pattern). Keys are paths relative to `src/`. Paths are joined here
  * because this folder may not import `node:path` either. This file is left out of the scan: its fixtures are
  * forbidden imports on purpose.
  */
@@ -35,7 +35,7 @@ export function foragerViolations(files: Record<string, string>): string[] {
       if (file.startsWith('games/forager/') && !to.startsWith('kernel/') && !to.startsWith('games/forager/')) {
         out.push(`${file} → ${to}: the forager imports only the kernel and itself`);
       }
-      if (!file.startsWith('games/forager/') && to.startsWith('games/')) {
+      if (!file.startsWith('games/forager/') && !file.startsWith('agents/') && to.startsWith('games/')) {
         out.push(`${file} → ${to}: games never reach a player build`);
       }
     }
@@ -56,7 +56,7 @@ describe('M9.5 forager guard', () => {
     expect(foragerViolations(SRC)).toEqual([]);
   });
 
-  it('flags each forbidden kind of import and allows the kernel and its own files', () => {
+  it('flags each forbidden kind of import and allows the kernel, its own files and the agents', () => {
     expect(
       foragerViolations({
         'games/forager/world.ts': [
@@ -76,6 +76,7 @@ describe('M9.5 forager guard', () => {
         'game/loop.ts': "import { ForagerWorld } from '../games/forager/world';",
         'main.tsx': "const f = import('./games/forager/world');\nconst all = import.meta.glob(\"./games/**/*.ts\");",
         'sim/world.test.ts': "import { ForagerWorld } from '../games/forager/world';",
+        'agents/forager/env.ts': "import { ForagerWorld } from '../../games/forager/world';",
       }),
     ).toEqual([
       'games/forager/world.ts → sim/world: the forager imports only the kernel and itself',
