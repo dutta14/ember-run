@@ -82,7 +82,7 @@ We compared three options:
   - Behind it: forest rows and ridges at real distances (5–300 m back). Parallax comes from the camera's perspective instead of being faked.
   - In front of it: a few close trunks and grass clumps that briefly pass between the camera and the fox, for a sense of depth.
 - **Camera:**
-  - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°.
+  - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°. **From M15.7** it follows a winding trail and angles in by up to about 35° from side-on, eased, never looking straight along the trail in play ([systems.md §3.2.1](systems.md#321-heading-and-world-wind-m157), D14).
   - Zooming is a dolly: the camera moves closer or further away. It reuses the same framing rules as the 2D camera (§4.1): pull back when the fire is close or a refuge has a moment.
   - Refuge picture-in-picture is a second camera drawing into a corner of the screen.
 - **Terrain:** a faceted ground strip about 6 m deep, built from the rules' heightfield, with flat shading and vertex colors. (Since M4.5 it is split into ground, water and understorey layers; see `src/render/three/terrain/`.)
