@@ -67,7 +67,9 @@ Line-delimited JSON over the agent's stdin and stdout; the runner owns the sim a
 | runner → agent | `{"type":"end","row":{…}}` (after `done`; then the next `reset`, or `bye`) |
 | runner → agent | `{"type":"bye"}` |
 
-- A malformed line, an unknown action key, a version mismatch or the agent exiting early stops the batch with a message naming the seed and step, and a non-zero exit. A `--timeout` (wall-clock, default 10 s per message) catches a hung agent; it affects only failure, never output.
+- One reply per message: exactly one `ready`, then exactly one `act` for each `reset` and each `step` that isn't `done`. An extra line is an error, even one that arrives after `bye`.
+- After `bye` the runner closes the agent's input and waits up to `--timeout` for it to exit, then kills it; the rows still count.
+- A malformed or extra line, an unknown action key, a version mismatch or the agent exiting early stops the batch with a message naming the seed and step, and a non-zero exit. A `--timeout` (wall-clock, default 10 s per message) catches a hung agent; it affects only failure, never output.
 - The rows the runner writes are identical whether the policy ran in-process or over the protocol.
 
 ## 5. Policies

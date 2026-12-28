@@ -50,8 +50,11 @@ A seeded batch runner that plays N seeds under named policies and writes one JSO
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | M9.95 | game QA | QA | Minor | agents CLI | none | `--timeout` above 2,147,483 s (for example `1e10`) overflowed Node's 32-bit timer, which fires at once: every external batch failed with "no message from the agent" before the first run | `8bf67fa` |
-| 2 | M9.95 | game QA | QA | Minor | agents protocol | none | An agent that sends two `act` lines per message is not caught: the runner reads the spare line as the next step's action, so the batch exits 0 with rows played one step out of sync. Repro: an agent answering each `reset`/`step` with two acts, `--seeds 1-2 --max-steps 50` | open (engineer) |
-| 3 | M9.95 | game QA | QA | Minor | agents CLI | none | `--seeds 1-4294967295` passes `parseSeeds` and builds a 4-billion-entry array: Node aborts out of memory after about 14 s (exit 134) instead of a clean error | open (engineer) |
+| 2 | M9.95 | game QA | QA | Minor | agents protocol | none | An agent that sends two `act` lines per message is not caught: the runner reads the spare line as the next step's action, so the batch exits 0 with rows played one step out of sync. Repro: an agent answering each `reset`/`step` with two acts, `--seeds 1-2 --max-steps 50` | `82035d0` |
+| 3 | M9.95 | game QA | QA | Minor | agents CLI | none | `--seeds 1-4294967295` passes `parseSeeds` and builds a 4-billion-entry array: Node aborts out of memory after about 14 s (exit 134) instead of a clean error | `82035d0` |
+| 4 | M9.95 | code review | Review | Medium | agents CLI | none | After a successful external batch the runner only closed the agent's input: an agent that ignores that (a Python loop on `readline()` returning `''`) kept the runner alive for good. It now waits up to `--timeout`, then kills the agent | `82035d0` |
+| 5 | M9.95 | code review | Review | Medium | agents tests | none | The Ember Run env tests played up to 18,000 steps (about 3 s alone) and passed the 5 s default timeout on a loaded machine. They now play 1,800 or 3,600 steps, which still reach a pickup and a save, on the default timeout | `82035d0` |
+| 6 | before M9.95 | game QA | CI | Minor | debug hook tests | none | `loop.trace.test.ts` never waited for the debug hook's lazy timing chunk; when it landed after teardown CI failed with "document is not defined" (run 52234506373, first attempt). Test-only race, older than M9.95; `loop.test.ts` and `loop.renderer.test.ts` had the same gap | `b256521` |
 
 ## Effort (R3)
 
