@@ -25,16 +25,18 @@ Written and committed **first**, against the untouched code (decision 2). File: 
 
 ## 3. Module maps
 
-Each split mirrors its 3D counterpart. Names may change if the engineer finds a better seam; the record says why.
+Each split mirrors its 3D counterpart. These are the maps as shipped; decisions 8, 9 and 11 say where they differ from the plan.
 
 ### `pixi/fire/` (from `fireView.ts`)
 
 ```
 fire/
-  view.ts       FireView: the hub. Owns the layers (glow, flame, wall, plume, smoke, front glow)
-                and the parts; update() orders them; reset(); particleCount
+  view.ts       FireView: the hub. Owns the layers (glow, flame, wall, plume, smoke, front glow),
+                the clock and the parts; update() orders them; reset(); particleCount
   particles.ts  particle kinds, Particle, Pool (spawn, kill, clear), stepping (motion, fade, colour)
-  emitters.ts   flame, spark, wall, smoke and smoulder spawners; emit-rate accumulation
+  emitters.ts   flame, spark, wall, smoke and smoulder spawners; emit-rate accumulation (SpawnRates)
+  crownFlares.ts  trees whose crown just caught, read by the emitters and the glows
+  intensity.ts  how strongly a cell shows, shared by the emitters and the glows
   arcs.ts       spot-fire arcs (spotArc, stepping) and landing flashes
   glows.ts      the 64 glow slots under burning cells
   plume.ts      the smoke plume and its colours
@@ -45,12 +47,16 @@ fire/
 
 ```
 actors/
-  view.ts           ActorsView: the hub. Owns the shared layers; beginFrame, reset, hideFoxExtras;
-                    forwards draw calls to the parts; the static pose() helper
-  fox.ts            the fox: body and shape, flip, tail spring and tail drawing
+  view.ts           ActorsView: the hub. Owns the layer order and the clock; beginFrame, reset;
+                    forwards draw calls to the parts
+  fox.ts            the fox: gait, dash afterimages, droplets, the ember at its snout
+  foxShape.ts       its silhouette, and turning to face the way it runs
+  foxTail.ts        the tail's spring and drawing
   foxTrail.ts       the dash trail
-  followers.ts      drawRabbits: slots, pose, call arcs, per-state drawing (sheltered, banked, escaping)
-  refugeMarkers.ts  drawRefuges and the five icons
+  followers.ts      drawRabbits: slots, hops, per-state drawing (sheltered, banked, escaping)
+  riders.ts         owlets carried and fetched, call arcs
+  refugeMarkers.ts  drawRefuges: beacon, sparkles, danger ring, badge, edge glow
+  refugeIcons.ts    the badge's five icons
   drifts.ts         ember drifts
   fx.ts             dust, rings, ember flash, refuge banked and failed effects
 ```
@@ -62,12 +68,13 @@ actors/
 ```
 pixi/
   Renderer.ts     create(), construction through sceneGraph, setFlags, setTouchLayout,
-                  resetRun, render() → frame, debug and diagnostics, destroy. About 150–200 lines
-  sceneGraph.ts   builds the views and layers and adds them to the stage in the pinned order;
-                  the inset builds its views through the same helpers
-  frame.ts        the ordered frame: pose → camera → atmosphere → playfield → actors → screen → inset
+                  resetRun, render() → frame, debug and diagnostics, destroy
+  sceneGraph.ts   builds the views and layers and adds them to the stage in the pinned order
+  playViews.ts    the terrain, fire and actors views, built the same way for the main scene and the inset
+  frame.ts        the ordered frame: pose → camera → atmosphere → playfield → actors → screen → inset;
+                  ViewState, what the frame and the reactions share
   reactions.ts    onEvent and cue: game events and feel cues into views, framing holds and the vignette pulse
-  foxPose.ts      the title pose and the leaving arc at game over
+  foxPose.ts      FoxPose; the sim's fox interpolated, the title pose, the leaving arc at game over
   framing.ts      zoom, anchor and wide springs, spot and focus holds, shake triggers (heat, dash)
   atmosphereStage.ts  nearness smoothing, the biome sampler, sky repaint, parallax, back haze
   screenFx.ts     front haze, the vignette and near-miss pulse, heat shimmer

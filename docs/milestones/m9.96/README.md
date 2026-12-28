@@ -30,13 +30,19 @@ The 2D (Pixi) renderer, the low-end fallback, was frozen as "byte-identical" at 
 5. After each step: the parity test, GOLDEN, the full unit suite, typecheck and knip pass, in their own commits.
 6. Bundles measured before and after; hub line counts reported.
 
-**Code architecture:** see [architecture.md](architecture.md): the module maps, the seams, the dependency direction (hubs construct and order; parts draw; nothing imports a hub) and the hub line counts before and after.
+**Code architecture:** see [architecture.md](architecture.md): the module maps, the seams and the dependency direction (hubs construct and order; parts draw; no part imports a hub). Hub lines before → after: `Renderer.ts` 486 → 144; `actorsView.ts` 1,060 → `actors/view.ts` 101; `fireView.ts` 697 → `fire/view.ts` 93. The largest parts are `actors/refugeMarkers.ts` (274), `actors/followers.ts` (243) and `fire/emitters.ts` (217).
 
 ## Evidence
 
 | Check | Result |
 | --- | --- |
-| — | To be filled |
+| Parity test | `src/render/pixi/renderParity.test.ts`, committed first against the untouched code (`4ec9bd3`): 18 pinned hashes, from building the stage through 16 scenes to destroying it. Unchanged after each of the three splits; only its two import paths moved |
+| The parity test can fail | 41 single-value changes to the untouched code (colours, alphas, sizes, positions, camera shakes and holds), one at a time in a copy outside the repo. The first draft missed 5; scenes were added before pinning, and all 41 now fail it |
+| GOLDEN (`world.test.ts`) | Unchanged |
+| Unit suite | 134 files, 2,633 tests → 135 files, 2,637 tests, all passing; typecheck, `typecheck:e2e` and knip clean |
+| Hub lines | `Renderer.ts` 486 → 144; actors 1,060 → 101 (`actors/view.ts`); fire 697 → 93 (`fire/view.ts`); `inset.ts` 178 → 175 |
+| Player bundles (`gzip -9`, sum of the JS each load path downloads) | `c1385af` → M9.96: 3D 362,781 → 362,774 B; 2D 207,343 → 208,738 B (+1,395 B, 0.7%, module overhead) |
+| E2E | In CI only: see the milestone's CI run |
 
 ## Defect ledger (R2)
 
@@ -56,4 +62,6 @@ The 2D (Pixi) renderer, the low-end fallback, was frozen as "byte-identical" at 
 
 ## Still weak
 
-- To be filled at closeout.
+- **The parity test pins what Pixi is told to draw, not pixels.** A GPU or driver difference wouldn't show; the 2D E2E specs in CI are the only check that runs a real renderer.
+- **`Followers.draw` is still one long method** with a branch per animal state. Splitting it by state, as `three/actors/followerStates.ts` does, means rewriting shared locals rather than moving code, so it was left whole.
+- **2D tuning numbers are still inline** in the new modules; M9.97 moves them (decision 3).
