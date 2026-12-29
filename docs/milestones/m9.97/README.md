@@ -40,6 +40,16 @@ Every tunable value (anything adjusted by eye, ear or feel) moves into `src/conf
 
 | Check | Result |
 | --- | --- |
+| Render parity (3D M6, 2D M9.96) | `src/render/three/renderParity.test.ts` and `src/render/pixi/renderParity.test.ts` pass unchanged at every commit; only their config import paths changed (step 2). No pinned-test failure (R5 table empty) |
+| Audio parity | `src/audio/audioParity.test.ts`, committed with `fakeAudio.ts`'s trace against the untouched code (`8f6f038`): 47 pinned hashes (unlock graph and buffers, all 41 cues in 5 parameter variants, voice pressure, a footstep speed sweep, the lifecycle, 200 s of music, a seeded 4,800-step run). Unchanged after every move |
+| The parity tests can fail | Audio parity: 18 single-value changes to the untouched audio code, one at a time; the first draft missed 3, sections were added, then all 18 failed before pinning (decision 15). Config value pins: 8/8 failed. Pins for moved tables, each proven before its move: 3D 4/4, 2D 5/5, audio 4/4, sim/game/UI sweep 4/4 |
+| Value pins | `src/config/valuePins.test.ts`: 450 rows, every config export two levels deep at its kickoff path (step 0). `src/config/valuePins.moved.test.ts`: 224 rows for module-level tables that lived outside config, each pinned in an export-only commit before its move (decision 9). Moves re-pointed column 2 only; no hash edited |
+| GOLDEN (`world.test.ts`) | Unchanged (import paths only) |
+| Unit suite | 136 files, 2,644 tests → 141 files, 3,340 tests, all passing; typecheck, `typecheck:e2e`, knip and build clean |
+| Registry | 35 config modules, 1,996 entries (1,971 editable, 25 read-only): `rules` 219 (202 editable), `look` 1,573 (1,566; 256 colours), `sound` 136 (135), `ui` 68 (68). Checked by `src/config/registry.test.ts` (meta complete, ranges hold values, unique keys and prefixes, editable leaves are number literals via the TypeScript parser, every module registered, `locate` round-trips) and the meta/registry edges in `src/biomes/layering.guard.test.ts` |
+| Ratchet (`src/config/ratchet.guard.test.ts`) | Tunable-looking top-level constants outside `config/` and `biomes/`: 457 at kickoff → 234; 214 allowlisted implementation constants, each with a reason; 20 genuine tunables still inline, named and counted (`PINNED = 20`, decision 16). Adding `export const NEW_GLOW = { radius: 0.4 }` to `render/three/fire.ts` fails it (shown, then reverted); an in-test fixture keeps that proof permanent |
+| Player bundles (`gzip -9`, sum of the JS each load path downloads) | `bb4d245` → M9.97: 3D 364,748 → 367,117 B (+2,369 B, 0.6%); 2D 209,545 → 209,994 B (+449 B, 0.2%). The cost is table property names that a local `const` let the minifier rename; meta and the registry are not in either path |
+| E2E | CI_PLACEHOLDER |
 
 ## Defect ledger (R2)
 
