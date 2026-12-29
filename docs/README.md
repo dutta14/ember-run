@@ -16,7 +16,7 @@
 
 ## How each milestone is documented
 
-Each milestone gets a folder, `milestones/<id>/`. Which files it holds depends on its record: the **full record** below, or the **light record** ([Which record](#which-record)).
+Each milestone gets a folder, `milestones/<id>/`; studio rows ([STUDIO_ROADMAP.md](STUDIO_ROADMAP.md)) get theirs in `studio-milestones/<row id>/` (owner, 2026-12-28), with the same records. Which files it holds depends on its record: the **full record** below, or the **light record** ([Which record](#which-record)).
 
 **Full record:**
 

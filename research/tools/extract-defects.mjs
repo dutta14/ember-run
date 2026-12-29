@@ -4,10 +4,12 @@
 // From M9.8 the light template adds a Description column before Fix commit (M9.8 decision 7).
 // Ids are `<milestone>:r2#<n>` by row order in the file. Milestone docs are frozen once merged, so order is stable;
 // the row's own number is kept as `localId` and flagged when the ledger reuses it.
-import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitRow } from './extract-decisions.mjs';
+import { splitRow, milestoneDirs } from './extract-decisions.mjs';
+
+const rootRank = (d) => (d.rel.startsWith('docs/milestones/') ? 0 : 1);
 
 const LAYOUTS = [
   { header: ['#', 'Milestone', 'Finder', 'Stage found', 'Severity', 'Area', 'Escaped-to', 'Fix commit'], fields: ['localId', 'milestoneRaw', 'finder', 'stageFound', 'severity', 'area', 'escapedTo', 'fixCommit'] },
@@ -44,15 +46,16 @@ export function ledgerRows(md) {
   return rows;
 }
 
-/** Every R2 row in docs/milestones/<id>/{qa-report.md, README.md}, in milestone order. */
+/** Every R2 row in docs/{milestones,studio-milestones}/<id>/{qa-report.md, README.md}, in milestone order. */
 export function extractDefects(repo) {
-  const root = join(repo, 'docs', 'milestones');
-  return readdirSync(root)
-    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-    .flatMap((m) =>
+  const docs = join(repo, 'docs');
+  const dirs = new Map([...milestoneDirs(docs, 'qa-report.md'), ...milestoneDirs(docs, 'README.md')].map((d) => [d.rel, d]));
+  return [...dirs.values()]
+    .sort((a, b) => rootRank(a) - rootRank(b) || a.id.localeCompare(b.id, 'en', { numeric: true }))
+    .flatMap(({ id: m, dir, rel }) =>
       ['qa-report.md', 'README.md']
-        .filter((f) => existsSync(join(root, m, f)))
-        .flatMap((f) => ledgerRows(readFileSync(join(root, m, f), 'utf8')).map((r) => ({ ...r, milestone: m, file: `docs/milestones/${m}/${f}` }))),
+        .filter((f) => existsSync(join(dir, f)))
+        .flatMap((f) => ledgerRows(readFileSync(join(dir, f), 'utf8')).map((r) => ({ ...r, milestone: m, file: `${rel}/${f}` }))),
     )
     .map((r, _i, all) => ({ id: `${r.milestone}:r2#${all.filter((x) => x.milestone === r.milestone).indexOf(r) + 1}`, ...r }));
 }
