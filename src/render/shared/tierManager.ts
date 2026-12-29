@@ -19,7 +19,7 @@ export function startTier(setting: QualitySetting, coarsePointer: boolean): Qual
 /**
  * Auto quality (design spec §9): a rolling `WINDOW_S` average of frame time, counted
  * only while playing and visible. Over `DOWN_MS` steps down one tier; on Low, over
- * `FALLBACK_MS` for `FALLBACK_HOLD_S` asks for the 2D view. Never steps back up.
+ * `FALLBACK_MS` for `FALLBACK_HOLD_S` reports it is still too slow (`onTooSlow`). Never steps back up.
  * Frames are ignored for `SETTLE_S` after a run start, resize, tier change or tab return.
  */
 export class TierManager {

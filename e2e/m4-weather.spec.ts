@@ -12,10 +12,9 @@ import { ConsoleWatch, diag3, fastForwardUntil, open, startRun, until } from './
  */
 test.describe('M4 weather', () => {
   test('the HUD wind row warns before the wind shifts', async ({ page }) => {
-    // 2D: the wind row is the Solid HUD, the same in both views, and 2D draws ~3× faster frames on CI.
     // Real frames, not a fast-forward: the warning is ~4 s of sim, and the row's DOM is only read between frames.
     const watch = new ConsoleWatch(page);
-    await open(page, { seed: 7, query: 'renderer=2d' });
+    await open(page, { seed: 7 });
     // Every data-phase the HUD wind row takes, with the sim's phase at that moment. The 4 s warning (WEATHER.WARN_S)
     // is one or two drawn frames on CI (a frame carries up to 4 s of sim), so a Node-side check that first polls
     // the sim and then the DOM can land after the next frame has already moved the row on to "active".
@@ -88,7 +87,7 @@ test.describe('M4 weather', () => {
 
   test('the wind row stays visible at 430 px while a shift is active', async ({ page }) => {
     await page.setViewportSize({ width: 430, height: 860 });
-    await open(page, { seed: 7, query: 'renderer=2d' });
+    await open(page, { seed: 7 });
     await startRun(page);
     await page.evaluate(() => {
       window.__ember!.world.weather.untilNext = 0.2;

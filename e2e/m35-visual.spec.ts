@@ -100,9 +100,9 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
 }
 
 test.describe('M3.5 music bed', () => {
-  // 2D: the music runs on the game loop and the audio clock, not the renderer, and 2D frames are cheap on CI.
+  // Low: the music runs on the game loop and the audio clock, not the renderer, and Low frames are the cheapest on CI.
   test('no music exists before a gesture; after Play the music bus fades in and the scheduler plays notes', async ({ page }) => {
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     expect(await page.evaluate(() => window.__ember!.audio()!.music)).toBeNull();
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.music?.active ?? false)).toBe(true);
@@ -112,9 +112,9 @@ test.describe('M3.5 music bed', () => {
   });
 
   test('pause lowers the music by about 6 dB and resume restores it', async ({ page }) => {
-    // 2D: the fades run on the audio clock, which falls behind when slow 3D frames on CI's software WebGL
+    // Low: the fades run on the audio clock, which falls behind when slow High frames on CI's software WebGL
     // hog the CPU; this test is about the music bus, not the picture.
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.busMusic), { timeout: 8_000 }).toBeGreaterThan(0.9);
     await page.keyboard.press('Escape');
@@ -131,7 +131,7 @@ test.describe('M3.5 music bed', () => {
   });
 
   test('the Music slider at 0 stops the music on its own; raising it brings the music back', async ({ page }) => {
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     await startRun(page);
     await expect.poll(() => page.evaluate(() => window.__ember!.audio()!.music?.active ?? false)).toBe(true);
     await page.keyboard.press('Escape');

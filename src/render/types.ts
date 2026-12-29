@@ -10,8 +10,6 @@ export type { DiagnosticsOptions, RenderDiagnostics, ThreeDiagnostics } from './
 /** What the game loop is showing: drives camera behaviour and whether animation advances. */
 export type RenderMode = 'title' | 'play' | 'paused' | 'over';
 
-export type RendererKind = '3d' | '2d';
-
 /** 3D quality tiers (design spec §9). */
 export type QualityTier = 'high' | 'medium' | 'low';
 export type QualitySetting = QualityTier | 'auto';
@@ -28,7 +26,8 @@ export interface RendererDebugInfo {
   /** 3D: the inset refuge's water and near bank are inside the built scene columns (null = no inset). */
   insetFramed?: boolean | null;
   particles: number;
-  kind: RendererKind;
+  /** Always '3d' since M9.975 retired the 2D view; kept so scripts and specs that read it don't change. */
+  kind: '3d';
   /** 3D only. */
   tier?: QualityTier;
   drawCalls?: number;
@@ -54,20 +53,16 @@ export interface RendererDebugInfo {
 
 /** Notifications from a renderer back to the game controller. */
 export interface RendererCallbacks {
-  /** Auto quality is on Low and still too slow: swap to 2D at the next run boundary. */
-  onFallbackRequest(): void;
+  /** Auto quality is already on Low and still too slow. The host only tells the player (`notice.lowest`). */
+  onTooSlow(): void;
   onContextLost(): void;
   onContextRestored(): void;
   /** Auto tier changed (for the Settings "Now: {tier}" line). */
   onTierChange(tier: QualityTier): void;
 }
 
-/**
- * The game loop's view of a renderer. Both the Pixi 2D renderer and the Three.js 2.5D
- * renderer implement it; the loop never touches either library directly.
- */
+/** The game loop's view of the Three.js renderer; the loop never touches the library directly. */
 export interface GameRenderer {
-  readonly kind: RendererKind;
   readonly debugInfo: RendererDebugInfo;
   /**
    * `dt`: animation step in seconds (clamped to 0.25 s by the loop; 0 while paused).
@@ -99,6 +94,7 @@ export interface GameRenderer {
 export interface RendererOptions {
   quality: QualitySetting;
   flags: RenderFlags;
+  /** Auto may report `onTooSlow` once it is on Low and still too slow. */
   autoFallback: boolean;
   callbacks: RendererCallbacks;
   /** `?debug=1`: also load the 3D diagnostics producer (debug-only code players never fetch). */

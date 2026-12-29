@@ -84,10 +84,10 @@ describe('budgetText', () => {
     ]);
   });
 
-  it('marks what the 2D view does not report as n/a', () => {
-    const info = { kind: '2d', particles: 7 } as const;
+  it('marks what a view does not report as n/a', () => {
+    const info = { kind: '3d', particles: 7 } as const;
     const text = budgetText(new FrameBudget().read(info), info);
-    expect(text).toMatch(/^budget 2d /);
+    expect(text).toMatch(/^budget 3d /);
     expect(text).toMatch(/draws +n\/a +-\ntris +n\/a +-\nparts +7 +-\nlights +n\/a +-$/);
   });
 });

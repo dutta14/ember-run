@@ -90,7 +90,7 @@ async function boot(): Promise<{ r: Awaited<ReturnType<typeof import('./ThreeRen
   Object.defineProperty(host, 'clientHeight', { value: 540, configurable: true });
   document.body.appendChild(host);
   let lostN = 0;
-  const callbacks = { onFallbackRequest: () => undefined, onContextLost: () => lostN++, onContextRestored: () => undefined, onTierChange: () => undefined };
+  const callbacks = { onTooSlow: () => undefined, onContextLost: () => lostN++, onContextRestored: () => undefined, onTierChange: () => undefined };
   const r = await ThreeRenderer.create(host, { quality: 'high', flags: { reducedMotion: false, reducedFlash: false }, autoFallback: true, callbacks, debug: false });
   return { r, host, lost: () => lostN };
 }

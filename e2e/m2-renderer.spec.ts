@@ -1,17 +1,34 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ConsoleWatch, RUN_ON, fastForward, nextFrames, open, recordToasts, simAdvance, startRun, toasts, until } from './helpers';
+import { ConsoleWatch, RUN_ON, announcements, closeTitleSheet, fastForward, nextFrames, open, playPrompt, recordAnnouncements, simAdvance, startRun, until } from './helpers';
 
 const kind = (page: Page): Promise<string | undefined> => page.evaluate(() => window.__ember!.info()?.kind);
 const steps = (page: Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
 const canvases = (page: Page): Promise<number> => page.locator('canvas').count();
-const NOTICE = 'Using the 2D view on this device';
 /** Vite dev serves the lazy 3D chunk as this module. */
 const THREE_MODULE = /\/src\/render\/three\/ThreeRenderer\.ts/;
+const CANT_START = "The forest can't be drawn here";
 
-/** The toast can come and go during a 2D warm-up stall, so it is read from the toast recorder. */
-async function expectNoticeShown(page: Page): Promise<void> {
-  await expect.poll(async () => (await toasts(page)).filter((t) => t.includes(NOTICE)).length, { message: 'the 2D notice toast shows once' }).toBe(1);
+/** `getContext('webgl2')` returns null while `window.__noWebGL2` is true (starts as `on`). */
+async function switchableNoWebGL2(page: Page, on: boolean): Promise<void> {
+  await page.addInitScript((startOn) => {
+    const w = window as unknown as { __noWebGL2: boolean };
+    w.__noWebGL2 = startOn;
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type === 'webgl2' && w.__noWebGL2) return null;
+      return (orig as (...a: unknown[]) => RenderingContext | null).call(this, type, ...rest);
+    } as typeof orig;
+  }, on);
 }
+const setNoWebGL2 = (page: Page, on: boolean): Promise<void> =>
+  page.evaluate((v) => {
+    (window as unknown as { __noWebGL2: boolean }).__noWebGL2 = v;
+  }, on);
+const kept = (page: Page) =>
+  page.evaluate(() => {
+    const snap = window.__ember!.world.snapshot();
+    return { score: snap.score, distance: snap.distance, following: snap.following, saved: snap.saved, steps: window.__ember!.world.steps };
+  });
 
 async function expectPlays(page: Page): Promise<void> {
   const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
@@ -23,8 +40,8 @@ async function expectPlays(page: Page): Promise<void> {
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
 
-test.describe('M2 renderer selection and fallback', () => {
-  test('a fresh session loads the 3D renderer by default', async ({ page }) => {
+test.describe('M2 renderer start and failure', () => {
+  test('a fresh session loads the 3D renderer', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     const requested: string[] = [];
     page.on('request', (r) => requested.push(r.url()));
@@ -36,12 +53,10 @@ test.describe('M2 renderer selection and fallback', () => {
     await expectPlays(page);
     const i = await page.evaluate(() => window.__ember!.info()!);
     expect(i.drawCalls).toBeGreaterThan(0);
-    await expect(page.getByText(NOTICE, { exact: true })).toHaveCount(0);
     watch.expectClean();
   });
 
-  test('without WebGL2 the game falls back to 2D, says so at run start, disables 3D in Settings and still plays', async ({ page }) => {
-    await recordToasts(page);
+  test('without WebGL2 the game shows the can\'t-start screen with Try again focused, never a blank page', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await page.addInitScript(() => {
       const orig = HTMLCanvasElement.prototype.getContext;
@@ -52,37 +67,114 @@ test.describe('M2 renderer selection and fallback', () => {
     });
     const requested: string[] = [];
     page.on('request', (r) => requested.push(r.url()));
-    await open(page, { query: 'renderer=3d' });
-    expect(await kind(page)).toBe('2d');
+    await open(page, { waitReady: false });
+    const screen = page.getByRole('alertdialog', { name: CANT_START });
+    await expect(screen).toBeVisible({ timeout: 30_000 });
+    await expect(screen).toContainText('Ember Run needs WebGL 2.');
+    await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeFocused();
     expect(requested.some((u) => THREE_MODULE.test(u)), 'no WebGL2 never requests the Three chunk').toBe(false);
-
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeDisabled();
-    await expect(page.getByRole('radio', { name: 'High', exact: true })).toHaveAttribute('aria-disabled', 'true');
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-
-    await startRun(page);
-    await expectNoticeShown(page);
-    await expectPlays(page);
+    expect(await canvases(page)).toBe(0);
     watch.expectClean();
   });
 
-  test('when the 3D chunk fails to load the game falls back to 2D with one warning', async ({ page }) => {
-    await recordToasts(page);
-    const watch = new ConsoleWatch(page, [/Failed to fetch dynamically imported module|404|Failed to load resource/i]);
-    await page.route(THREE_MODULE, (r) => r.fulfill({ status: 404, body: '' }));
-    await open(page);
-    expect(await kind(page)).toBe('2d');
-    expect(watch.warnings.filter((w) => /Falling back|2D/i.test(w)).length, watch.warnings.join(' | ')).toBe(1);
+  test('Try again re-checks WebGL2: a failed retry says so and keeps focus, and once WebGL2 is back it reaches the title', async ({ page }) => {
+    const watch = new ConsoleWatch(page);
+    await switchableNoWebGL2(page, true);
+    await recordAnnouncements(page);
+    await open(page, { waitReady: false });
+    const screen = page.getByRole('alertdialog', { name: CANT_START });
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    await expect(screen).toBeVisible({ timeout: 30_000 });
+    await expect(retry).toBeFocused();
+    await expect(screen).not.toContainText('Still not working');
+
+    await retry.click();
+    await expect(screen).toContainText('Still not working. Try a fix above first.');
+    await expect(retry).toBeFocused();
+    await expect
+      .poll(() => announcements(page), { message: 'the failed retry is announced' })
+      .toContain("Still can't draw the forest. Update your browser or turn on hardware acceleration, then try again.");
+    expect(await canvases(page)).toBe(0);
+
+    await setNoWebGL2(page, false);
+    await retry.click();
+    await expect(screen).toHaveCount(0, { timeout: 30_000 });
+    await expect(playPrompt(page)).toBeVisible();
+    await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 30_000 });
+    expect(await kind(page)).toBe('3d');
     expect(await canvases(page)).toBe(1);
     await startRun(page);
-    await expectNoticeShown(page);
     await expectPlays(page);
     watch.expectClean();
   });
 
-  test('when the first 3D frame throws the game falls back to 2D with one warning and no error screen', async ({ page }) => {
-    await recordToasts(page);
+  test('a 3D load that never finishes times out to the can\'t-start screen, and Try again then starts the view', async ({ page }) => {
+    const watch = new ConsoleWatch(page, [/took too long to load/]);
+    const held: { continue: () => Promise<void> }[] = [];
+    let holding = true;
+    await page.route(THREE_MODULE, (r) => (holding ? void held.push(r) : r.continue()));
+    await open(page, { waitReady: false });
+    // The load timeout (RENDER3D.LOAD_TIMEOUT_MS, 10 s) plus 5 s (PM criterion 5); never a blank stage.
+    await expect(page.getByRole('alertdialog', { name: CANT_START })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeFocused();
+    expect(await canvases(page)).toBe(0);
+    expect(held.length, 'the Three chunk was requested and held').toBeGreaterThan(0);
+
+    holding = false;
+    for (const r of held) await r.continue();
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(page.getByRole('alertdialog', { name: CANT_START })).toHaveCount(0, { timeout: 30_000 });
+    await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 30_000 });
+    // The timed-out load is dropped when its chunk finally arrives: exactly one view.
+    await nextFrames(page, 2);
+    expect(await canvases(page)).toBe(1);
+    await startRun(page);
+    await expectPlays(page);
+    watch.expectClean();
+  });
+
+  test('an old ?renderer=2d link and a saved view: 2d load 3D at the saved level, with no View group, and the next save drops view', async ({ page }) => {
+    const watch = new ConsoleWatch(page);
+    const requested: string[] = [];
+    page.on('request', (r) => requested.push(r.url()));
+    await open(page, { query: 'renderer=2d', settings: { quality: 'low', view: '2d' } });
+    expect(await kind(page)).toBe('3d');
+    expect(await page.evaluate(() => window.__ember!.info()!.tier)).toBe('low');
+    expect(requested.some((u) => THREE_MODULE.test(u)), 'the Three chunk is loaded').toBe(true);
+    expect(await canvases(page)).toBe(1);
+
+    await closeTitleSheet(page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Low', exact: true })).toBeChecked();
+    await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /2D|3D/ })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Reduced flashing' }).check();
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings')!) as Record<string, unknown>))
+      .toMatchObject({ reducedFlash: true, quality: 'low' });
+    expect(await page.evaluate(() => 'view' in JSON.parse(localStorage.getItem('emberrun.settings')!))).toBe(false);
+    await page.keyboard.press('Escape');
+
+    await startRun(page);
+    await expectPlays(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Low', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
+    watch.expectClean();
+  });
+
+  test('when the 3D chunk fails to load the game shows the can\'t-start screen', async ({ page }) => {
+    const watch = new ConsoleWatch(page, [/Failed to fetch dynamically imported module|404|Failed to load resource/i]);
+    await page.route(THREE_MODULE, (r) => r.fulfill({ status: 404, body: '' }));
+    await open(page, { waitReady: false });
+    await expect(page.getByRole('alertdialog', { name: CANT_START })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeFocused();
+    expect(await canvases(page)).toBe(0);
+    watch.expectClean();
+  });
+
+  test('when the first 3D frame throws the game rebuilds the 3D view once and keeps playing, with no error screen', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await page.addInitScript(() => {
       let thrown = false;
@@ -98,25 +190,40 @@ test.describe('M2 renderer selection and fallback', () => {
         };
       }
     });
-    await open(page, { query: 'renderer=3d', waitReady: false });
-    await page.waitForFunction(() => window.__ember?.info()?.kind === '2d', null, { timeout: 30_000 });
-    expect(watch.warnings.filter((w) => /3D view failed while drawing/.test(w))).toHaveLength(1);
-    expect(await canvases(page)).toBe(1);
+    await open(page);
     await startRun(page);
-    await expectNoticeShown(page);
     await expectPlays(page);
+    expect(await kind(page)).toBe('3d');
+    expect(await canvases(page)).toBe(1);
     watch.expectClean();
   });
 
-  test('?renderer=2d starts the 2D view without loading Three, and it plays', async ({ page }) => {
-    const watch = new ConsoleWatch(page);
-    const requested: string[] = [];
-    page.on('request', (r) => requested.push(r.url()));
-    await open(page, { query: 'renderer=2d' });
-    expect(await kind(page)).toBe('2d');
-    expect(requested.some((u) => THREE_MODULE.test(u))).toBe(false);
+  test('when 3D frames keep throwing after the one rebuild the game shows the generic error screen with Reload', async ({ page }) => {
+    const watch = new ConsoleWatch(page, [/simulated GPU failure/]);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __breakDraws: boolean };
+      w.__breakDraws = false;
+      const proto = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+      for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+        const orig = proto[name]!;
+        proto[name] = function (this: unknown, ...a: unknown[]) {
+          if (w.__breakDraws) throw new Error('simulated GPU failure');
+          return orig.apply(this, a);
+        };
+      }
+    });
+    await open(page);
     await startRun(page);
-    await expectPlays(page);
+    await page.evaluate(() => {
+      (window as unknown as { __breakDraws: boolean }).__breakDraws = true;
+    });
+    const screen = page.getByRole('alertdialog', { name: 'Something went wrong' });
+    await expect(screen).toBeVisible({ timeout: 30_000 });
+    await expect(screen).toContainText('Your saved progress is safe.');
+    await expect(page.getByRole('button', { name: 'Reload', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+    expect(watch.warnings.filter((t) => /rebuilding it once/.test(t)), 'one rebuild, one warning').toHaveLength(1);
+    expect(await canvases(page)).toBeLessThanOrEqual(1);
     watch.expectClean();
   });
 });
@@ -243,7 +350,7 @@ test.describe('M2 graphics tiers and resources', () => {
 });
 
 test.describe('M2 context loss', () => {
-  test('a lost WebGL context auto-pauses and restores; a second loss offers 2D and the run continues there', async ({ page }) => {
+  test('a lost WebGL context auto-pauses and restores; a second loss shows the dialog and Redraw keeps the run', async ({ page }) => {
     const watch = new ConsoleWatch(page, [/CONTEXT_LOST|context lost/i]);
     // Low: context loss and restore are the same on every tier.
     await open(page);
@@ -273,36 +380,77 @@ test.describe('M2 context loss', () => {
 
     const seed = await page.evaluate(() => window.__ember!.world.seed);
     await lose();
-    const offer = page.getByRole('alertdialog', { name: "The 3D view couldn't restart" });
-    await expect(offer).toBeVisible();
-    const s2 = await steps(page);
-    await page.getByRole('button', { name: 'Continue in 2D' }).click();
-    await page.waitForFunction(() => window.__ember!.info()?.kind === '2d', null, { timeout: 15_000 });
+    const dialog = page.getByRole('alertdialog', { name: "The view didn't come back" });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Redraw', exact: true })).toBeFocused();
+    // Escape and P under the dialog must not resume the paused run underneath (decision 12).
+    const before = await kept(page);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('KeyP');
+    await nextFrames(page, 2);
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Redraw', exact: true })).toBeFocused();
+    expect(await kept(page), 'Escape and P do not resume under the dialog').toEqual(before);
+
+    await page.getByRole('button', { name: 'Redraw', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.__ember!.info()?.drawCalls ?? 0), { timeout: 30_000 }).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.__ember!.world.seed)).toBe(seed);
-    expect(await steps(page), 'the same paused run is kept').toBe(s2);
+    expect(await kept(page), 'the same paused run is kept: score, distance, followers, saved and steps').toEqual(before);
     expect(await canvases(page)).toBe(1);
     expect(await page.evaluate(() => window.__ember!.world.over !== null), 'the run is still on').toBe(false);
-    await expect(page.getByRole('button', { name: 'Resume', exact: true }), 'the kept run is paused').toBeVisible();
+    const resume = page.getByRole('button', { name: 'Resume', exact: true });
+    await expect(resume, 'the kept run is paused, with Resume focused').toBeFocused();
+
+    // A later loss after a successful Redraw starts the cycle again at "Redrawing…", not at the dialog.
+    await lose();
+    await expect(page.getByText('The view paused. Redrawing…')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(() => (window as unknown as { __lose: WEBGL_lose_context }).__lose.restoreContext());
+    await expect(page.getByText('View restored. Still paused.')).toBeVisible();
     await page.keyboard.press('Escape');
-    const stalled = await expect
-      .poll(() => steps(page), { timeout: 45_000 })
-      .toBeGreaterThan(s2 + 20)
-      .then(
-        () => null,
-        (e: Error) => e,
-      );
-    if (stalled) {
-      // Surface why the 2D run didn't move (a render error, still paused, an error screen) before failing.
-      watch.expectClean();
-      const state = await page.evaluate(() => ({
-        steps: window.__ember!.world.steps,
-        over: window.__ember!.world.over,
-        kind: window.__ember!.info()?.kind ?? null,
-        paused: document.querySelector('.pause') !== null,
-        dialogs: [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].map((d) => d.textContent?.slice(0, 80)),
-      }));
-      throw new Error(`the run didn't continue in 2D: ${JSON.stringify(state)}\n${stalled.message}`);
-    }
+    await expect.poll(() => steps(page), { timeout: 45_000 }).toBeGreaterThan(before.steps + 20);
+    watch.expectClean();
+  });
+
+  test('a Redraw that cannot build shows the can\'t-start screen, and Try again brings back the same paused run', async ({ page }) => {
+    const watch = new ConsoleWatch(page, [/CONTEXT_LOST|context lost/i]);
+    await switchableNoWebGL2(page, false);
+    await open(page);
+    await startRun(page, RUN_ON);
+    await until(page, () => window.__ember!.world.time > 0.8, 30_000, 'some play');
+    await page.evaluate(() => {
+      const w = window as unknown as { __lose: WEBGL_lose_context };
+      w.__lose = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+      w.__lose.loseContext();
+    });
+    await expect(page.getByText('The view paused. Redrawing…')).toBeVisible();
+    await page.evaluate(() => (window as unknown as { __lose: WEBGL_lose_context }).__lose.restoreContext());
+    await expect(page.getByText('View restored. Still paused.')).toBeVisible();
+    // A second loss in the same cycle goes straight to the dialog.
+    await page.evaluate(() => (window as unknown as { __lose: WEBGL_lose_context }).__lose.loseContext());
+    const dialog = page.getByRole('alertdialog', { name: "The view didn't come back" });
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    const before = await kept(page);
+
+    await setNoWebGL2(page, true);
+    await page.getByRole('button', { name: 'Redraw', exact: true }).click();
+    const screen = page.getByRole('alertdialog', { name: CANT_START });
+    await expect(screen).toBeVisible({ timeout: 30_000 });
+    await expect(dialog, 'the view-lost dialog does not come back over the error screen').toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeFocused();
+    await nextFrames(page, 2);
+    expect(await kept(page), 'the sim is held with no view').toEqual(before);
+
+    await setNoWebGL2(page, false);
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(screen).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => window.__ember!.info()?.drawCalls ?? 0), { timeout: 30_000 }).toBeGreaterThan(0);
+    expect(await kept(page), 'the same run, still paused').toEqual(before);
+    expect(await canvases(page)).toBe(1);
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => steps(page), { timeout: 45_000 }).toBeGreaterThan(before.steps + 20);
     watch.expectClean();
   });
 });

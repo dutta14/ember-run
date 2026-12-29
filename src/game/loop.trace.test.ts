@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SIM } from '../config/rules/engine';
 import { FakeAudioContext } from '../audio/fakeAudio';
-import { selectRenderer, type LoadedRenderer } from '../render/createRenderer';
-import type { GameRenderer, RendererCallbacks, RendererKind } from '../render/types';
+import type { GameRenderer, RendererCallbacks } from '../render/types';
 import type { World } from '../sim/world';
 import { createAppStore, type AppStore } from '../ui/store';
 import { Haptics } from './haptics';
@@ -12,9 +11,10 @@ import type { RendererFactory } from './rendererHost';
 import { SafeStorage } from './storage';
 
 /**
- * M6 WP-0 parity proof (decision 5): a seeded run with pause, hidden tab, context loss, restart, a slow-device swap
+ * M6 WP-0 parity proof (decision 5): a seeded run with pause, hidden tab, context loss, restart, a too-slow report
  * and quit, recording every call the controller makes on the renderer, audio, haptics, store and storage, in order.
- * The pinned hash is the behaviour. Never re-pin it during M6: a changed hash means a reordered fan-out.
+ * The pinned hash is the behaviour: a changed hash means a reordered fan-out. Re-pinned once in M9.975 (decision 15)
+ * when the 2D swap became the too-slow notice; every other difference was ruled out entry by entry.
  */
 
 type Entry = readonly unknown[];
@@ -57,11 +57,10 @@ function recordingStore(trace: Entry[]): AppStore {
   return [state, rec];
 }
 
-function recordingRenderer(kind: RendererKind, trace: Entry[]): GameRenderer {
-  const log = (name: string, ...args: unknown[]): void => void trace.push([`r.${name}`, kind, ...args.map((a) => plain(a))]);
+function recordingRenderer(trace: Entry[]): GameRenderer {
+  const log = (name: string, ...args: unknown[]): void => void trace.push([`r.${name}`, ...args.map((a) => plain(a))]);
   return {
-    kind,
-    debugInfo: { zoom: 1, inset: -1, particles: 0, kind, tier: kind === '3d' ? 'high' : undefined },
+    debugInfo: { zoom: 1, inset: -1, particles: 0, kind: '3d', tier: 'high' },
     render: (_w: World, mode, alpha, dt, frameMs) => log('render', mode, alpha, dt, frameMs),
     resetRun: (w: World) => log('resetRun', w.seed, w.steps),
     onEvent: (e) => log('onEvent', e),
@@ -70,7 +69,9 @@ function recordingRenderer(kind: RendererKind, trace: Entry[]): GameRenderer {
     setFlags: (f) => log('setFlags', f),
     setTouchLayout: (touch) => log('setTouchLayout', touch),
     setQuality: (q) => log('setQuality', q),
-    diagnostics: () => ({ kind: '2d' as const }),
+    diagnostics: () => {
+      throw new Error('the trace never reads diagnostics');
+    },
     destroy: () => log('destroy'),
   };
 }
@@ -102,12 +103,11 @@ async function recordRun(): Promise<Entry[]> {
   });
   const callbacks: RendererCallbacks[] = [];
   const factory: RendererFactory = {
-    webgl2: true,
-    choose: (view, sessionFallback) => selectRenderer({ param: null, view, webgl2: true, sessionFallback }),
-    load: (_host, kind, opts) => {
-      trace.push(['load', kind, plain({ ...opts, callbacks: null })]);
+    probe: () => true,
+    load: (_host, opts) => {
+      trace.push(['load', plain({ ...opts, callbacks: null })]);
       callbacks.push(opts.callbacks);
-      return Promise.resolve<LoadedRenderer>({ renderer: recordingRenderer(kind, trace), notice: null });
+      return Promise.resolve(recordingRenderer(trace));
     },
   };
   const store = recordingStore(trace);
@@ -157,7 +157,7 @@ async function recordRun(): Promise<Entry[]> {
   game.restart();
   hook.autopilot(plan);
   frames(5);
-  cb().onFallbackRequest();
+  cb().onTooSlow();
   game.setReducedMotion(true);
   game.setVibration(false);
   game.quitToTitle();
@@ -203,7 +203,7 @@ describe('GameController call trace (M6 parity proof)', () => {
     vi.restoreAllMocks();
   });
 
-  it('makes the same calls in the same order over a seeded run with pause, hidden tab, context loss, restart, swap and quit', async () => {
+  it('makes the same calls in the same order over a seeded run with pause, hidden tab, context loss, restart, too-slow report and quit', async () => {
     const trace = await recordRun();
     const count = (prefix: string): number => trace.filter((e) => String(e[0]).startsWith(prefix)).length;
     expect({
@@ -214,6 +214,6 @@ describe('GameController call trace (M6 parity proof)', () => {
       haptics: count('haptics.'),
       storage: count('storage'),
       hash: fnv1a(JSON.stringify(trace)),
-    }).toEqual({ entries: 19508, store: 5759, renderer: 8619, audio: 5044, haptics: 60, storage: 23, hash: '9975fc25' });
+    }).toEqual({ entries: 19495, store: 5750, renderer: 8617, audio: 5044, haptics: 60, storage: 22, hash: 'a02c2884' });
   }, 60_000);
 });

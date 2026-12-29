@@ -72,7 +72,7 @@ describe('studio registry', () => {
     for (const k of shared) for (const a of k.placement?.animals ?? []) expect(under.get(a)?.has(k.key), `${k.key} under ${a}`).toBe(true);
   });
 
-  it('leaves out excluded and 2D-only keys', () => {
+  it('leaves out excluded keys', () => {
     expect(placementOf('actorArt.LOOK.sensor')).toBeNull();
     expect(Object.keys(EXCLUDED).every((p) => !keys.some((k) => (k === p || k.startsWith(`${p}.`)) && placementOf(k)) || RULES.some(([r]) => r.startsWith(`${p}.`)))).toBe(true);
   });

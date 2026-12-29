@@ -10,7 +10,7 @@ describe('dollyDistance', () => {
     [1920, 1080, 1],
     [1280, 720, 0.6],
     [844, 390, 1.3],
-  ])('shows the same width as the 2D camera within 2%% at %ix%i zoom %f', (w, h, zoom) => {
+  ])('shows the same width as the retired 2D camera within 2%% at %ix%i zoom %f', (w, h, zoom) => {
     const width2d = visibleWidth2d(w, basePpmFor(h), zoom);
     const d = dollyDistance(width2d, w / h);
     const width3d = visibleWidthAt(d, w / h);
@@ -23,7 +23,7 @@ describe('dollyDistance', () => {
 });
 
 describe('zoomRange3d', () => {
-  it('keeps the 2D calm zoom on desktop-sized viewports', () => {
+  it('keeps the retired 2D camera calm zoom on desktop-sized viewports', () => {
     expect(zoomRange3d(1280, 720, 1.1, 0.6)).toEqual({ calm: 1.1, min: 0.6 });
   });
 

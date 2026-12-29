@@ -378,16 +378,9 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['ui:UI.RUN_OVER_DELAY_MS', UI.RUN_OVER_DELAY_MS, '889bd751'],
   ['ui:UI.RUN_OVER_LOCKOUT_MS', UI.RUN_OVER_LOCKOUT_MS, '889bd751'],
   ['ui:UI.DASH_HINT_DELAY_S', UI.DASH_HINT_DELAY_S, '310ca263'],
-  ['view:FIRE_FX.FLAME_CAP', FIRE_FX.FLAME_CAP, 'b79dfc42'],
-  ['view:FIRE_FX.WALL_CAP', FIRE_FX.WALL_CAP, '2bdd6db9'],
-  ['view:FIRE_FX.SPARK_CAP', FIRE_FX.SPARK_CAP, '2fec7e8f'],
-  ['view:FIRE_FX.SMOKE_CAP', FIRE_FX.SMOKE_CAP, 'e130c313'],
-  ['view:FIRE_FX.INSET_SCALE', FIRE_FX.INSET_SCALE, 'e98db6cf'],
   ['view:FIRE_FX.PLUME_PUFFS', FIRE_FX.PLUME_PUFFS, '13eb1dac'],
   ['view:FIRE_FX.PLUME_HEIGHT', FIRE_FX.PLUME_HEIGHT, '8fe5d0b2'],
-  ['view:FIRE_FX.PLUME_RISE', FIRE_FX.PLUME_RISE, '300ca0d0'],
   ['view:FIRE_FX.CRACK_COOL_S', FIRE_FX.CRACK_COOL_S, '87f05176'],
-  ['view:FIRE_FX.SHIMMER_PX', FIRE_FX.SHIMMER_PX, '3c0cb3b4'],
   ['view:FIRE_FX.SHIMMER_AHEAD', FIRE_FX.SHIMMER_AHEAD, '310ca263'],
   ['view:FIRE_FX.SHIMMER_BEHIND', FIRE_FX.SHIMMER_BEHIND, '310ca263'],
   ['view:FIRE_FX.SHIMMER_TOP_M', FIRE_FX.SHIMMER_TOP_M, '310ca263'],
@@ -414,8 +407,6 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['view:FRAMING.SHELTER_MARGIN', FRAMING.SHELTER_MARGIN, '310ca263'],
   ['view:FRAMING.SMOOTH_S', FRAMING.SMOOTH_S, '5280b1ac'],
   ['view:FRAMING.SMOOTH_S_REDUCED', FRAMING.SMOOTH_S_REDUCED, 'ec421d85'],
-  ['view:FRAMING.BASELINE_CALM', FRAMING.BASELINE_CALM, '7e979bba'],
-  ['view:FRAMING.BASELINE_WIDE', FRAMING.BASELINE_WIDE, '74978bfc'],
   ['view:INSET.WIDTH_FRAC', INSET.WIDTH_FRAC, '4e80ab60'],
   ['view:INSET.MIN_W', INSET.MIN_W, 'f32ea0d2'],
   ['view:INSET.MAX_W', INSET.MAX_W, 'aa3008db'],
@@ -424,9 +415,6 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['view:INSET.TOUCH_CLEAR', INSET.TOUCH_CLEAR, '6333ce50'],
   ['view:INSET.MIN_VIEW_H', INSET.MIN_VIEW_H, '454ff132'],
   ['view:INSET.FOX_CLEAR', INSET.FOX_CLEAR, '89f0549c'],
-  ['view:INSET.VIEW_BEHIND', INSET.VIEW_BEHIND, '1aeb28b1'],
-  ['view:INSET.VIEW_AHEAD', INSET.VIEW_AHEAD, '300ca0d0'],
-  ['view:INSET.ACTOR_BOOST', INSET.ACTOR_BOOST, '370cabd5'],
   ['view:INSET.LINGER_S', INSET.LINGER_S, '2b1e137c'],
   ['view:INSET.FADE_S', INSET.FADE_S, 'ed8ffbb2'],
   ['view:INSET.CONTENT_BEHIND', INSET.CONTENT_BEHIND, '8fe5d0b2'],
@@ -443,10 +431,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['view:RENDER.FOX_ANCHOR', RENDER.FOX_ANCHOR, 'e98db6cf'],
   ['view:RENDER.FOX_ANCHOR_NARROW', RENDER.FOX_ANCHOR_NARROW, '4e80ab60'],
   ['view:RENDER.NARROW_ASPECT', RENDER.NARROW_ASPECT, 'e74215a6'],
-  ['view:RENDER.NEARNESS_RANGE', RENDER.NEARNESS_RANGE, '0bfe98cc'],
   ['view:RENDER.NEARNESS_TAU', RENDER.NEARNESS_TAU, '5380b33f'],
-  ['view:RENDER.MAX_DPR', RENDER.MAX_DPR, '370cabd5'],
-  ['view:RENDER.RABBIT_SCALE', RENDER.RABBIT_SCALE, 'ea421a5f'],
   ['view:RENDER3D.FOV', RENDER3D.FOV, '87f05176'],
   ['view:RENDER3D.PITCH', RENDER3D.PITCH, '0bccfc00'],
   ['view:RENDER3D.NEAR', RENDER3D.NEAR, '5480b4d2'],
@@ -461,7 +446,6 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['view:RENDER3D.INSET_ANCHOR_SMALL', RENDER3D.INSET_ANCHOR_SMALL, 'f09f0af5'],
   ['view:RENDER3D.ACTOR_SCALE', RENDER3D.ACTOR_SCALE, 'f4422a1d'],
   ['view:RENDER3D.ACTOR_SCALE_SMALL', RENDER3D.ACTOR_SCALE_SMALL, '2a1e11e9'],
-  ['view:RENDER3D.RABBIT_SCALE', RENDER3D.RABBIT_SCALE, 'e8421739'],
   ['view:RENDER3D.TITLE_DIST', RENDER3D.TITLE_DIST, '89e388a9'],
   ['view:RENDER3D.TITLE_PITCH', RENDER3D.TITLE_PITCH, '19cd120a'],
   ['view:RENDER3D.TITLE_FOX_FRAC', RENDER3D.TITLE_FOX_FRAC, '8099dd77'],
@@ -505,7 +489,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
 
 describe('M9.97 value pins', () => {
   it('covers every kickoff path exactly once', () => {
-    expect(VALUES).toHaveLength(450);
+    expect(VALUES).toHaveLength(434); // 450 at kickoff; M9.975 deleted the 16 keys only the 2D renderer read
     expect(new Set(VALUES.map((r) => r[0])).size).toBe(VALUES.length);
   });
 

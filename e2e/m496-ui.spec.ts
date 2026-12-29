@@ -1,15 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { ConsoleWatch, SHELTER_NO_BURN, fastForwardUntil, open, simAdvance, startRun, until, type OpenOptions } from './helpers';
+import { ConsoleWatch, SHELTER_NO_BURN, fastForwardUntil, open, simAdvance, startRun, until } from './helpers';
 
 /**
  * M4.96 work package E (UI): pm-spec criteria 37–50 (M96-11 to M96-14). UI, layout, focus and toast checks
- * run on the 2D view: the Solid DOM is the same over either renderer and a 2D frame is cheap on CI.
+ * run on the 3D view at Low (the helpers' default), the cheapest frame on CI.
  * Touch checks use a touch-emulated phone in landscape (844×390): a coarse pointer in portrait shows the
  * rotate prompt. The 390×844 panel checks use a fine pointer, like the audit shots.
  */
 
 const sheetPlay = (page: Page) => page.locator('#title-howto .title-flyout-play');
-const open2d = (page: Page, opts: OpenOptions = {}): Promise<void> => open(page, { ...opts, query: 'renderer=2d' });
 
 /** A returning player: How to play starts closed. */
 async function seedReturning(page: Page): Promise<void> {
@@ -82,7 +81,7 @@ test.describe('M4.96 Settings from the title (desktop)', () => {
   test('dims the inert title column behind an opaque panel and restores it on Esc with focus back on Settings', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await seedReturning(page);
-    await open2d(page);
+    await open(page);
     await settingsBtn(page).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -98,7 +97,7 @@ test.describe('M4.96 Settings from the title (desktop)', () => {
 
   test('restores the title instantly under reduced motion', async ({ page }) => {
     await seedReturning(page);
-    await open2d(page, { settings: { reducedMotion: true } });
+    await open(page, { settings: { reducedMotion: true } });
     await settingsBtn(page).click();
     expect(await titleCol(page).evaluate((el) => getComputedStyle(el).transitionDuration)).toMatch(/^0s/);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -106,7 +105,7 @@ test.describe('M4.96 Settings from the title (desktop)', () => {
   });
 
   test('keeps the keyboard controls and "Press Enter to play" on a fine pointer', async ({ page }) => {
-    await open2d(page);
+    await open(page);
     await expect(page.locator('#title-howto .title-controls-list kbd').first()).toBeAttached();
     // First launch: How to play is open and the title prompt is hidden (M4.5 U-10), so the sheet's Play button is the prompt.
     await expect(sheetPlay(page)).toHaveAccessibleName(/^Press Enter to play/);
@@ -120,7 +119,7 @@ test.describe('M4.96 phone portrait panels (390×844)', () => {
   test('title Settings: dimmed title, cue while there is more below, and a clickable Back at the bottom', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await seedReturning(page);
-    await open2d(page);
+    await open(page);
     await settingsBtn(page).click();
     const panel = page.locator('.pause--title .pause-panel');
     await expect(panel).toBeVisible();
@@ -141,7 +140,7 @@ test.describe('M4.96 phone portrait panels (390×844)', () => {
 
   test('pause → Settings shows the scroll cue on an opaque panel', async ({ page }) => {
     await seedReturning(page);
-    await open2d(page);
+    await open(page);
     await startRun(page);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -158,7 +157,7 @@ test.describe('M4.96 touch phone (landscape 844×390)', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
   test('lists the touch controls and says "Tap to play" from first load, before any input', async ({ page }) => {
-    await open2d(page);
+    await open(page);
     const list = page.locator('#title-howto .title-controls-list');
     await expect(list).toContainText('Tap to jump');
     await expect(list.locator('kbd')).toHaveCount(0);
@@ -168,7 +167,7 @@ test.describe('M4.96 touch phone (landscape 844×390)', () => {
   });
 
   test('first launch focuses the sheet\'s play button without a focus ring', async ({ page }) => {
-    await open2d(page);
+    await open(page);
     const play = page.locator('.title-flyout-play');
     await expect(play).toBeFocused();
     expect(await play.evaluate((el) => el.matches(':focus-visible'))).toBe(false);
@@ -176,7 +175,7 @@ test.describe('M4.96 touch phone (landscape 844×390)', () => {
 
   test('the How to play heading has no ring when opened by tap, and a ring when opened by keyboard', async ({ page }) => {
     await seedReturning(page);
-    await open2d(page);
+    await open(page);
     const howTo = page.getByRole('button', { name: 'How to play', exact: true });
     const heading = page.locator('#title-howto-heading');
     await howTo.tap();
@@ -198,7 +197,7 @@ for (const vp of [
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
     test('every stat label is on one line and values in a row share a top edge', async ({ page }) => {
-      await open2d(page);
+      await open(page);
       await startRun(page);
       await page.evaluate(() => {
         const e = window.__ember!;
@@ -246,7 +245,7 @@ test.describe('M4.96 one Soaked toast', () => {
       };
       requestAnimationFrame(tick);
     });
-    await open2d(page);
+    await open(page);
     await startRun(page, SHELTER_NO_BURN);
     // Fast-forward to the first stream, then watch the shelter (soak, hop, re-soak) in real frames.
     await fastForwardUntil(page, (w) => w.fox.x > w.refuges.all()[0]!.def.x0 - 30, { max: 90, label: 'the first stream ahead' });

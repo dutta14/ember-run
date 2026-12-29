@@ -1,4 +1,4 @@
-// M4 T3 wind and smoke: screenshots of a wind warning, a gust and thick smoke (3D High, plus the 2D veil).
+// M4 T3 wind and smoke: screenshots of a wind warning, a gust and thick smoke (3D High; M9.975 retired the 2D veil shot).
 // Usage: npx vite build --outDir node_modules/.dist-t3 && npx vite preview --outDir node_modules/.dist-t3 --port 4329 --strictPort &
 //        node scripts/m4-weather-shots.mjs docs/milestones/m4/screens http://localhost:4329/
 import { chromium } from 'playwright';
@@ -12,14 +12,14 @@ const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', ...glArgs] });
 const errors = [];
 
-async function open(renderer) {
+async function open() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: false, vibration: false }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: false, vibration: false }));
   });
-  await page.goto(`${base}?seed=7&debug=1&renderer=${renderer}`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=7&debug=1`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 20000 });
   await page.keyboard.press('Enter');
@@ -36,7 +36,7 @@ const state = (page) => page.evaluate(() => {
   return { t: w.time.toFixed(1), x: w.fox.x.toFixed(0), wind: s.wind.toFixed(2), smoke: s.smoke.toFixed(2), trend: s.windTrend, info: window.__ember.info() };
 });
 
-const p3 = await open('3d');
+const p3 = await open();
 await p3.evaluate(() => {
   const w = window.__ember.world.weather;
   w.untilNext = 0.1;
@@ -63,15 +63,5 @@ await p3.evaluate(() => {
 await p3.waitForTimeout(2500);
 console.log('smoke', await state(p3));
 await p3.screenshot({ path: join(out, 't3-smoke-3d.png') });
-const p2 = await open('2d');
-await p2.evaluate(() => {
-  const pin = () => {
-    window.__ember.world.smoke.value = 1;
-    requestAnimationFrame(pin);
-  };
-  pin();
-});
-await p2.waitForTimeout(2500);
-await p2.screenshot({ path: join(out, 't3-smoke-2d.png') });
 console.log('errors', errors);
 await browser.close();

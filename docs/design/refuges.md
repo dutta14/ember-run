@@ -21,7 +21,7 @@
 
 **How to build it:**
 - **Code:** add `kind: 'stream' | 'rock' | 'meadow' | 'pond'` to `RefugeDef`. Per-type tuning goes in a new `REFUGE_KINDS` config block. Per-type logic stays in pure functions in `refuges.ts`.
-- **Renderer:** 3D draws each kind (`render/three/refuge.ts`); 2D uses a simple flat version.
+- **Renderer:** 3D draws each kind (`render/three/refuge.ts`).
 - **HUD and copy:** keys like `refuge.<kind>.name` in `copy.ts` ("Stream", "Rocks", "Pond", "Burnt ground").
 - **Tests:** each kind gets unit tests (banking, failing, capacity, generation determinism) and at least one [E2E] test.
 

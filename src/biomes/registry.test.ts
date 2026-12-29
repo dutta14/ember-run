@@ -248,7 +248,7 @@ describe('mixPresentation', () => {
   });
 });
 
-describe('sampler history independence (3D→2D fallback mid-transition)', () => {
+describe('sampler history independence (a renderer rebuild mid-transition)', () => {
   const XS = [500, 800, 801, 920, 1039.5, 1040, 1300, 1600, 1720, 1840];
   const snap = (v: unknown): Leaf[] => leaves(v);
 

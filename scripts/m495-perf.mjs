@@ -60,9 +60,9 @@ async function sample(tier, S, sc, v) {
   try {
     page.on('pageerror', (e) => log(`[pageerror] ${e.message}`));
     await page.addInitScript((q) => {
-      localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, view: '3d', sound: false, vibration: false }));
+      localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, sound: false, vibration: false }));
     }, tier);
-    await page.goto(`${base}?seed=${sc.seed}&debug=1&renderer=3d${v.query ? `&${v.query}` : ''}`, { waitUntil: 'networkidle' });
+    await page.goto(`${base}?seed=${sc.seed}&debug=1${v.query ? `&${v.query}` : ''}`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 60000 });
     await page.evaluate(() => window.__ember.restart());
     await page.waitForTimeout(400);

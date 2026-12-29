@@ -20,9 +20,9 @@ async function open(seed = 4, dpr = 2, clock = false) {
   if (clock) await page.clock.install();
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: false, vibration: false }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: false, vibration: false }));
   });
-  await page.goto(`${base}?seed=${seed}&debug=1&renderer=3d`, { waitUntil: 'load' });
+  await page.goto(`${base}?seed=${seed}&debug=1`, { waitUntil: 'load' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.world, null, { timeout: 30000 });
   await page.waitForTimeout(800);

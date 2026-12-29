@@ -21,7 +21,7 @@ export interface Staged<R> {
  * WebGL setup, canvas attach, then in order (architecture §3.1): the critical-content preload (`ready`), the views
  * attach (built from the loaded handles, in the pre-M9 allocation and add order; the title screen waits behind it),
  * the up-front compile, and the debug-only diagnostics chunk. `signal` aborts a slow start at any step (load timeout),
- * and a failed critical entry fails the start (`createRenderer` falls back to 2D): either way the partial renderer
+ * and a failed critical entry fails the start (the host shows the can't-start screen): either way the partial renderer
  * (or the staged loader) is torn down and the promise rejects.
  */
 export async function bootThree<R extends Bootable>(host: HTMLElement, debug: boolean | undefined, signal: AbortSignal | undefined, make: (gl: WebGLRenderer) => Staged<R>): Promise<R> {
@@ -76,7 +76,7 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
     if (debug) r.diag = await import('./diagnostics');
     return r;
   } catch (err) {
-    // Leave no partial 3D state behind: the 2D fallback must be the only canvas.
+    // Leave no partial 3D state behind: the error screen or a rebuild must not find a stale canvas.
     if (r) r.destroy();
     else {
       staged?.abandon();

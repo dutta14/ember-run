@@ -71,7 +71,7 @@ export class RenderTimer {
     this.mode = mode;
   }
 
-  /** Close the window (on time, or early on restart, renderer swap or 2D fallback) with the samples so far. */
+  /** Close the window (on time, or early on restart, renderer swap or rebuild) with the samples so far. */
   finish(): void {
     const done = this.done;
     if (!done) return;

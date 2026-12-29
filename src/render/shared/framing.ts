@@ -2,8 +2,7 @@ import { FRAMING, INSET } from '../../config/look/framing';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 
 /**
- * Renderer-agnostic camera-framing and refuge-inset logic (no Pixi), shared by the
- * 2D renderer and reusable by the planned Three.js renderer. Pure and unit-tested.
+ * Camera-framing and refuge-inset logic for the 3D camera rig and inset. Pure and unit-tested.
  */
 
 export interface FramingInput {

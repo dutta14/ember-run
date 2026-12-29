@@ -13,43 +13,54 @@ describe('settings', () => {
   });
 
   it('lets an explicit user choice override the OS preference', () => {
-    expect(effectiveReducedMotion(S({ reducedMotion: false, reducedFlash: false, quality: 'auto', view: null }), true)).toBe(false);
+    expect(effectiveReducedMotion(S({ reducedMotion: false, reducedFlash: false, quality: 'auto' }), true)).toBe(false);
   });
 
   it('round-trips saved settings', () => {
     const st = new SafeStorage(null);
-    saveSettings(st, S({ reducedMotion: true, reducedFlash: true, quality: 'auto', view: null }));
-    expect(loadSettings(st)).toEqual(S({ reducedMotion: true, reducedFlash: true, quality: 'auto', view: null }));
+    saveSettings(st, S({ reducedMotion: true, reducedFlash: true, quality: 'auto' }));
+    expect(loadSettings(st)).toEqual(S({ reducedMotion: true, reducedFlash: true, quality: 'auto' }));
   });
 
   it('falls back to defaults for corrupt or wrongly typed values', () => {
     const st = new SafeStorage(null);
     st.set(SETTINGS_KEY, JSON.stringify({ reducedMotion: 'on', reducedFlash: 1 }));
-    expect(loadSettings(st)).toEqual(S({ reducedMotion: null, reducedFlash: false, quality: 'auto', view: null }));
+    expect(loadSettings(st)).toEqual(S({ reducedMotion: null, reducedFlash: false, quality: 'auto' }));
     st.set(SETTINGS_KEY, 'not json');
     expect(loadSettings(st).reducedFlash).toBe(false);
   });
 
-  it('saves and restores the chosen graphics level and view', () => {
+  it('saves and restores the chosen graphics level, with no view field', () => {
     const st = new SafeStorage(null);
-    saveSettings(st, S({ reducedMotion: null, reducedFlash: false, quality: 'low', view: '2d' }));
-    const s = loadSettings(st);
-    expect(s.quality).toBe('low');
-    expect(s.view).toBe('2d');
+    saveSettings(st, S({ reducedMotion: null, reducedFlash: false, quality: 'low' }));
+    expect(loadSettings(st).quality).toBe('low');
+    expect(JSON.parse(st.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('view');
+    expect(DEFAULT_SETTINGS).not.toHaveProperty('view');
   });
 
-  it('treats an unknown graphics level or view as Auto', () => {
+  it('loads a pre-M9.975 record that still carries view, keeps every other field and drops view on the next save', () => {
+    for (const view of ['2d', '3d']) {
+      const st = new SafeStorage(null);
+      st.set(SETTINGS_KEY, JSON.stringify({ v: 1, reducedMotion: true, reducedFlash: true, quality: 'high', view, volMusic: 25 }));
+      const s = loadSettings(st);
+      expect(s).toEqual(S({ reducedMotion: true, reducedFlash: true, quality: 'high', volMusic: 25 }));
+      expect(s).not.toHaveProperty('view');
+      saveSettings(st, s);
+      expect(JSON.parse(st.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('view');
+      expect(loadSettings(st)).toEqual(s);
+    }
+  });
+
+  it('treats an unknown graphics level as Auto', () => {
     const st = new SafeStorage(null);
-    st.set(SETTINGS_KEY, JSON.stringify({ v: 1, quality: 'ultra', view: '4d' }));
-    const s = loadSettings(st);
-    expect(s.quality).toBe('auto');
-    expect(s.view).toBeNull();
+    st.set(SETTINGS_KEY, JSON.stringify({ v: 1, quality: 'ultra' }));
+    expect(loadSettings(st).quality).toBe('auto');
   });
 
   it('keeps comfort settings saved before graphics settings existed', () => {
     const st = new SafeStorage(null);
     st.set(SETTINGS_KEY, JSON.stringify({ v: 1, reducedMotion: true, reducedFlash: true }));
-    expect(loadSettings(st)).toEqual(S({ reducedMotion: true, reducedFlash: true, quality: 'auto', view: null }));
+    expect(loadSettings(st)).toEqual(S({ reducedMotion: true, reducedFlash: true, quality: 'auto' }));
   });
 
   it('defaults sound on with 80/80/60 volumes and vibration on', () => {

@@ -25,9 +25,9 @@ async function open() {
     if (m.type() === 'error') log.push(`[console] ${m.text()}`);
   });
   await page.addInitScript((s) => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: s.rm, reducedFlash: s.rm, quality: s.quality, view: '3d', sound: false, vibration: false }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: s.rm, reducedFlash: s.rm, quality: s.quality, sound: false, vibration: false }));
   }, { rm, quality });
-  await page.goto(`${base}?seed=1&debug=1&renderer=3d`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=1&debug=1`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 20000 });
   await page.waitForTimeout(800);

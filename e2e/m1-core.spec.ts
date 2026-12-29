@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ConsoleWatch, STAY, closeTitleSheet, fastForward, fastForwardUntil, nextFrames, open, playPrompt, startRun, until } from './helpers';
 
-/** The M1 flow is the Solid UI and the sim, the same in both views: 2D draws ~3× faster frames on CI. */
-const TWO_D = { query: 'renderer=2d' };
-
 /**
  * `walkIntoFire` from the helpers, fast-forwarded: the same per-step steering into the fire (onStep), but the sim
  * runs to the end of the run without drawing instead of in real time.
@@ -93,7 +90,7 @@ async function jump(page: Page, holdS: number): Promise<{ rise: number; jumps: n
 
 test.describe('M1 core loop', () => {
   test('pressing Space makes the fox jump once', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     await startRun(page);
     const r = await jump(page, 0.04);
     expect(r.jumps).toBe(1);
@@ -101,7 +98,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('holding Space leaps clearly higher than a tap', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     await startRun(page);
     await until(page, () => window.__ember!.world.time >= 0.5, 10_000, 'half a second of play');
     const tap = await jump(page, 0.04);
@@ -112,7 +109,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('a dash drains about 0.3 stamina and bursts the fox forward', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     // All per sim step (onStep; CI draws ~1 frame a second): on the first step with full stamina on the ground,
     // note the state and press Shift (reaches the next step), then track peak speed and lowest stamina over 1.2 s of sim time.
     // Installed on the title, so it runs from the first step whatever the runner does after Play.
@@ -158,7 +155,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('running past rabbits raises the Following count in the sim and the HUD', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     await startRun(page);
     await expect(page.locator('.hud-following')).toContainText('Following 0');
     // Seed 1, hands-off: the first rabbit joins at about 6 s of sim time.
@@ -233,7 +230,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('heat rises near the fire, ends the run and shows the run-over screen', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     // Hold Left (brake, then walk back toward the fire) and let go on the first sim step with heat above 0.3.
     // Per step (onStep): polled from Node, one CI frame (~180 steps) could carry the fox from 0.3 straight to death.
     // Installed on the title (the key goes down on the first step, not on the title), so it runs from the first step.
@@ -275,7 +272,7 @@ test.describe('M1 core loop', () => {
   });
 
   test('banking rabbits behind a backburn completes and saves the matching objectives', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     await startRun(page, STAY);
     // Seed 1 STAY: the backburn objective completes at about 55 s of sim time.
     await fastForwardUntil(page, (w) => w.snapshot().objectives.backburnRefuge, { max: 120, label: 'the backburn objective' });
@@ -296,7 +293,7 @@ test.describe('M1 touch controls (phone landscape)', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
   test('a tap on the play area makes the fox jump and shows the touch layout', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     await closeTitleSheet(page);
     await playPrompt(page).tap();
     await until(page, () => window.__ember!.world.time > 0.5, 30_000, 'the run');

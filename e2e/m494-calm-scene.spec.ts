@@ -12,7 +12,7 @@ import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, unti
  * inset's own anchoring, recorded when it draws: the main view re-anchors the shared sky right after it). The frame
  * check reads the WebGL canvas right after the game's frame: an all-transparent canvas (e.g. a NaN spread by bloom)
  * shows only the page background. High is asked for where the feature is High-only (5 cloud octaves, rim light);
- * Low covers the fallback path.
+ * Low covers the cheapest tier, which is what a slow device ends up on.
  */
 
 const A = SKY_ART.SKY_ANCHOR;

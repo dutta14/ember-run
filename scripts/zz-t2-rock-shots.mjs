@@ -14,10 +14,10 @@ const errors = [];
 async function open(view) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(`[${view}] ${e.message}`));
-  await page.addInitScript((v) => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: v, sound: false, vibration: false }));
-  }, view);
-  await page.goto(`${base}?seed=${seed}&debug=1&renderer=${view}`, { waitUntil: 'networkidle' });
+  await page.addInitScript(() => {
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: false, vibration: false }));
+  });
+  await page.goto(`${base}?seed=${seed}&debug=1`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__ember?.world, null, { timeout: 20000 });
   await page.waitForTimeout(800);
   await page.keyboard.press('Enter');

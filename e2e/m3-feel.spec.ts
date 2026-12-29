@@ -319,12 +319,12 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
 test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
   test('"Sparks jumped the gap!" is shown and announced once when a spot fire lands near the fox', async ({ page }) => {
     // The sim is fast-forwarded; only the paused announcement wait runs in real time. Nothing drawn is under test,
-    // so the 2D view (same UI, cheaper frames).
+    // so the helpers' default Low (cheapest frames).
     test.setTimeout(150_000);
     const watch = new ConsoleWatch(page);
     await recordAnnouncements(page);
     await recordToastsEveryStep(page);
-    await open(page, { seed: 3, query: 'renderer=2d' });
+    await open(page, { seed: 3 });
     await scanToastsEveryStep(page);
     await startRun(page, null);
     // The announcer releases one queued message per frame, ≥ 1.5 s apart and highest priority first. At CI frame
@@ -374,7 +374,7 @@ test.describe('M3 sparks callout (seed 3, fox standing still)', () => {
 test.describe('M3 audio lifecycle', () => {
   test('no AudioContext exists before a gesture, and exactly one, running, after Play and restarts', async ({ page }) => {
     const watch = new ConsoleWatch(page);
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     await page.mouse.move(300, 300);
     // A few game frames after the (non-gesture) mouse move.
     await nextFrames(page, 3);
@@ -397,7 +397,7 @@ test.describe('M3 audio lifecycle', () => {
   });
 
   test('pause fades the game buses and keeps the context running for UI sounds; resume restores them', async ({ page }) => {
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     await startRun(page);
     await fastForward(page, 1.2);
     await page.keyboard.press('Escape');

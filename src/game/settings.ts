@@ -1,7 +1,7 @@
 import { AUDIO } from '../config/sound/mix';
 import { MUSIC } from '../config/sound/music';
 import { COPY } from '../copy';
-import type { GameRenderer, QualitySetting, RendererKind } from '../render/types';
+import type { GameRenderer, QualitySetting } from '../render/types';
 import type { AppState, AppStore } from '../ui/store';
 import { parseRecord, type SafeStorage } from './storage';
 
@@ -14,8 +14,6 @@ export interface Settings {
   reducedFlash: boolean;
   /** 3D graphics level ('auto' adapts to the device). */
   quality: QualitySetting;
-  /** Chosen view; null = automatic (3D when the device can run it). */
-  view: RendererKind | null;
   /** M3: sound on/off (also the M key) and the three volume sliders (0..100). */
   sound: boolean;
   volMaster: number;
@@ -32,7 +30,6 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   reducedMotion: null,
   reducedFlash: false,
   quality: 'auto',
-  view: null,
   sound: true,
   get volMaster(): number {
     return AUDIO.VOL_MASTER;
@@ -56,7 +53,10 @@ function readVolume(v: unknown): number | null {
 
 const QUALITY_VALUES: readonly QualitySetting[] = ['auto', 'high', 'medium', 'low'];
 
-/** Load settings; corrupt or unknown-version data falls back to defaults with a field-wise merge. */
+/**
+ * Load settings; corrupt or unknown-version data falls back to defaults with a field-wise merge.
+ * Unknown fields are ignored, including the `view` that records from before M9.975 carry.
+ */
 export function loadSettings(storage: SafeStorage): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
   const rec = parseRecord(storage.get(SETTINGS_KEY));
@@ -65,7 +65,6 @@ export function loadSettings(storage: SafeStorage): Settings {
   if (typeof rec.reducedFlash === 'boolean') out.reducedFlash = rec.reducedFlash;
   const q = QUALITY_VALUES.find((v) => v === rec.quality);
   if (q) out.quality = q;
-  if (rec.view === '3d' || rec.view === '2d') out.view = rec.view;
   if (typeof rec.sound === 'boolean') out.sound = rec.sound;
   if (typeof rec.vibration === 'boolean') out.vibration = rec.vibration;
   out.volMaster = readVolume(rec.volMaster) ?? out.volMaster;
@@ -152,7 +151,6 @@ export class SettingsSession {
       reducedMotion: effectiveReducedMotion(s, osPrefersReducedMotion()),
       reducedFlash: s.reducedFlash,
       quality: s.quality,
-      view: s.view,
       sound: s.sound,
       volMaster: s.volMaster,
       volEffects: s.volEffects,

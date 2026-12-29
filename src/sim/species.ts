@@ -29,7 +29,7 @@ export interface SpeciesRules {
   calls: boolean;
   /** Terrain spawn list, or null when placed by the caller scheduler (`owlets.ts`). */
   spawns: ((t: Terrain) => readonly number[]) | null;
-  /** HUD glyph, toast icon and Pixi marker. */
+  /** HUD glyph and toast icon. */
   icon: IconName;
 }
 

@@ -40,7 +40,7 @@ export function layeringViolations(files: Record<string, string>): string[] {
     for (const e of edges(file, src)) {
       const bad = (why: string): number => out.push(`${file} → ${e.to}: ${why}`);
       if (file.startsWith('biomes/') && !isTest(file)) {
-        if (/^(sim|render|audio|game|ui)\//.test(e.to) || /^(three|pixi\.js)$/.test(e.to)) bad('biomes/ is a leaf');
+        if (/^(sim|render|audio|game|ui)\//.test(e.to) || /^three$/.test(e.to)) bad('biomes/ is a leaf');
         if (GAMEPLAY_HALF.has(file) && /presentation$/.test(e.to)) bad('the gameplay half never reads presentation');
       }
       if (file.startsWith('sim/') && PRESENTATION.has(e.to)) bad('the sim never reads presentation');

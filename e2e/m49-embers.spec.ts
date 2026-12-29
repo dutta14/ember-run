@@ -19,12 +19,10 @@ import { ConsoleWatch, closeTitleSheet, fastForwardUntil, nextFrames, open, reco
  * Play) removes every drift the test didn't place, every sim step, and `noPickup` holds the re-pick lock so no
  * pickup can happen at all while a test needs the fox empty-mouthed.
  *
- * Tests of the HUD, toasts, copy and touch controls run in the 2D view (the Solid UI is the same in both views,
- * and 2D draws ~3× faster frames on CI). Taking a drift from the air is a sim rule with nothing on screen: it is
+ * Tests of the HUD, toasts, copy and touch controls run in the 3D view at Low (the helpers' default, the cheapest
+ * frame on CI). Taking a drift from the air is a sim rule with nothing on screen: it is
  * replayed on the same seed and inputs in src/sim/world.test.ts ('M4.9 seed-1 journeys (moved from E2E)').
  */
-
-const TWO_D = { query: 'renderer=2d' };
 
 const PICKED_TOASTS = ['Ember in mouth', 'Ember carried. Find fuel.', 'Got an ember'];
 const DROPPED_TOASTS = ['Backburn lit', 'Burn line started'];
@@ -86,7 +84,7 @@ async function startCruising(page: Page): Promise<void> {
 test.describe('M4.9 embers: automatic pickup', () => {
   test('running through a landed ember drift puts the ember in the mouth without any key press', async ({ page }) => {
     await recordToasts(page);
-    await open(page, TWO_D);
+    await open(page);
     await installQa(page, { stopAfterPick: true });
     // On the first cruising step, lay a drift 6 m ahead; on the pickup step, record what the pickup did.
     // Seed 1, headless: placed at 1.00 s, taken at 1.62 s with 13.98 s of life left.
@@ -143,7 +141,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
   });
 
   test('walking back to within reach of the wildfire flames takes an ember from them without any key press', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     await installQa(page, { stopAfterPick: true });
     // From the first cruising step, hold brake (walk back toward the fire) until the pickup step, then let go.
     // Every other drift is removed each step, so the flames are the only source, and `stopAfterPick` stops any
@@ -198,7 +196,7 @@ test.describe('M4.9 embers: automatic pickup', () => {
 test.describe('M4.9 embers: E only drops', () => {
   test('pressing E with no ember shows "No ember yet. Run through one to carry it." and lights nothing', async ({ page }) => {
     await recordToasts(page);
-    await open(page, TWO_D);
+    await open(page);
     // No pickup at all in this test (the fox must have no ember when E lands, however late that is).
     await installQa(page, { noPickup: true });
     await startCruising(page);
@@ -338,7 +336,7 @@ test.describe('M4.9 embers: E only drops', () => {
 
 test.describe('M4.9 embers: keyboard copy', () => {
   test('How to play lists "E drop ember" and nothing about grabbing an ember', async ({ page }) => {
-    await open(page, TWO_D);
+    await open(page);
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.title-controls-list li').filter({ hasText: /E\s*drop ember/ })).toHaveCount(1);
@@ -353,11 +351,11 @@ test.describe('M4.9 embers: touch (phone landscape)', () => {
 
   test('the touch button is labelled "Drop", never shows an "available" state, and tapping it drops the carried ember', async ({ page }) => {
     // Two phases of real taps at CI's pace (CI run 51196456392: the no-ember half alone took ~2 min at High).
-    // Nothing here depends on the renderer: the 2D view draws the fastest frames.
+    // Nothing here depends on the renderer: Low draws the fastest frames.
     test.setTimeout(330_000);
     const watch = new ConsoleWatch(page);
     await recordToasts(page);
-    await open(page, TWO_D);
+    await open(page);
     // Close the first-launch How to play with the keyboard first, then touch so the game switches to
     // touch input (the same switch m36-title relies on).
     await closeTitleSheet(page);

@@ -4,7 +4,7 @@ import type { RefugeKind, RunStats } from '../sim/types';
 import type { WindTrend } from '../sim/weather';
 import { perSpecies, type Species } from '../sim/species';
 import type { InputMode } from '../game/input';
-import type { QualitySetting, QualityTier, RendererKind } from '../render/types';
+import type { QualitySetting, QualityTier } from '../render/types';
 import type { IconName } from './icons';
 
 export type Screen = 'title' | 'playing' | 'paused' | 'runOver';
@@ -87,13 +87,12 @@ export interface AppState {
   debug: string | null;
   /** Stored Graphics setting (3D quality). */
   quality: QualitySetting;
-  /** Stored View setting; null = automatic. */
-  view: RendererKind | null;
-  /** The renderer running now (null while loading). */
-  rendererKind: RendererKind | null;
-  /** The tier Auto is using right now (3D only). */
+  /** The tier Auto is using right now (null until the view is up). */
   autoTier: QualityTier | null;
-  webgl2: boolean;
+  /** A view is being built (first load, Retry, Redraw or the frame-throw rebuild): Retry shows "Trying…", Resume waits. */
+  viewBuilding: boolean;
+  /** The last Retry failed again (the error screen's status line); cleared when Retry is pressed. */
+  retryFailed: boolean;
   /** 3D view loading text: shown after 300 ms, "slow" after 4 s. */
   loading: 'none' | 'loading' | 'slow';
   /** Play was pressed before the view was ready; the run starts once it is. */
@@ -174,10 +173,9 @@ function initialAppState(overrides: Partial<AppState> = {}): AppState {
     rotate: false,
     debug: null,
     quality: 'auto',
-    view: null,
-    rendererKind: null,
     autoTier: null,
-    webgl2: true,
+    viewBuilding: false,
+    retryFailed: false,
     loading: 'none',
     playPending: false,
     viewLost: null,
@@ -207,7 +205,7 @@ export function setToasts(set: SetStoreFunction<AppState>, list: ToastItem[]): v
   set('toasts', reconcile(list, { key: 'id' }));
 }
 
-/** Everything the UI can ask the game to do. The UI never touches the sim or Pixi directly. */
+/** Everything the UI can ask the game to do. The UI never touches the sim or the renderer directly. */
 export interface GameActions {
   play(): void;
   pause(): void;
@@ -219,7 +217,6 @@ export interface GameActions {
   setReducedMotion(v: boolean): void;
   setReducedFlash(v: boolean): void;
   setQuality(q: QualitySetting): void;
-  setView(v: RendererKind): void;
   /** M3: sound on/off (Settings switch; the M key goes through the loop directly). */
   setSound(on: boolean): void;
   /** Volume slider: `commit` false on `input` (live), true on `change` (persist + preview). */
@@ -227,8 +224,8 @@ export interface GameActions {
   /** Keyboard step on a volume slider: a pitched tick. */
   volumeTick(kind: VolumeKind, v: number): void;
   setVibration(on: boolean): void;
-  /** After the 3D view couldn't restart: switch to 2D and keep the run paused. */
-  continueIn2d(): void;
+  /** The view didn't come back: rebuild it and keep the same run, paused (or the screen as it was). */
+  redraw(): void;
   retryRenderer(): void;
   attachStage(el: HTMLElement): void;
   /** Keys held right now (run-over lockout ignores them). */

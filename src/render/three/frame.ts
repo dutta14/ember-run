@@ -48,7 +48,7 @@ export interface Frame {
   weather: WeatherVisual;
   /** Rightmost burning x + 1, or null. */
   frontX: number | null;
-  /** Ridge rows follow the camera height (parallax like the 2D backdrop). */
+  /** Ridge rows follow the camera height (parallax). */
   camY: number;
   camX: number;
   /** Main camera distance to its target (m), aspect and tan(fov/2). */

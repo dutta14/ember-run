@@ -1,6 +1,6 @@
 import { batch } from 'solid-js';
 import { SIM } from '../config/rules/engine';
-import type { QualitySetting, RendererKind } from '../render/types';
+import type { QualitySetting } from '../render/types';
 import type { GameEvent } from '../sim/types';
 import type { World } from '../sim/world';
 import { setToasts, type AppStore, type GameActions, type Screen, type VolumeKind } from '../ui/store';
@@ -88,7 +88,7 @@ export class GameController implements GameActions {
     const hud = { onEvent: (e: GameEvent) => this.hud.onEvent(e) };
     const router = (this.router = new EventRouter({ store, storage, progress, session, feedback, audio, view, hud, run, feelOn }));
     this.hud = new HudProjector({ store, run, hints, input, progress, fireWatch: router.fireWatch });
-    const env = { storageOk: storage.available, debug: url.debug ? '' : null, webgl2: createRenderer?.webgl2 ?? true, vibrationSupported: router.vibrationSupported };
+    const env = { storageOk: storage.available, debug: url.debug ? '' : null, vibrationSupported: router.vibrationSupported };
     set({ ...progressProjection(progress, store[0].objectives), ...session.projection(), ...env });
     input.onModeChange = (m) => set('input', m);
     const overlay = (this.overlay = new DebugOverlay(store, url.debug, run, view));
@@ -116,6 +116,7 @@ export class GameController implements GameActions {
 
   readonly attachStage = (el: HTMLElement): void => this.view.attach(el);
   readonly retryRenderer = (): void => this.view.retry();
+  readonly redraw = (): void => this.view.redraw();
 
   // ───────────────────────── input ─────────────────────────
 
@@ -163,7 +164,8 @@ export class GameController implements GameActions {
   }
 
   resume(): void {
-    if (this.store[0].screen !== 'paused') return;
+    // Resume waits for a view that is still being built (Redraw): the run stays paused until it is up.
+    if (this.store[0].screen !== 'paused' || this.store[0].viewBuilding) return;
     this.input.clear();
     this.clock.resync();
     this.audio.resume();
@@ -208,8 +210,6 @@ export class GameController implements GameActions {
   readonly setReducedMotion = (v: boolean): void => this.session.setReducedMotion(v, this.view.renderer);
   readonly setReducedFlash = (v: boolean): void => this.session.setReducedFlash(v, this.view.renderer);
   readonly setQuality = (q: QualitySetting): void => this.view.setQuality(q);
-  readonly setView = (v: RendererKind): void => this.view.setView(v);
-  readonly continueIn2d = (): void => this.view.continueIn2d();
   readonly setSound = (on: boolean): void => this.audio.setSound(on);
   readonly setVolume = (kind: VolumeKind, v: number, commit: boolean): void => this.audio.setVolume(kind, v, commit);
   readonly volumeTick = (kind: VolumeKind, v: number): void => this.audio.volumeTick(kind, v);

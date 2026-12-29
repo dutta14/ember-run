@@ -5,12 +5,12 @@ import type { Terrain } from '../../sim/terrain';
 
 /**
  * Pure 3D-view maths shared by the Three.js renderer and its tests (no three imports):
- * dolly distance that reproduces the 2D framing, fire-light clustering and the fox gait.
+ * dolly distance that reproduces the flat framing (pixels per metre), fire-light clustering and the fox gait.
  */
 
 const DEG = Math.PI / 180;
 
-/** World metres the 2D camera shows across the viewport at `zoom`. */
+/** World metres the flat framing shows across the viewport at `zoom`. */
 export function visibleWidth2d(viewW: number, basePpm: number, zoom: number): number {
   return viewW / (basePpm * zoom);
 }
@@ -25,7 +25,7 @@ export function dollyDistance(widthM: number, aspect: number, fovDeg: number = R
   return widthM / (2 * Math.tan((fovDeg * DEG) / 2) * Math.max(1e-3, aspect));
 }
 
-/** 2D pixels-per-metre at zoom 1 for a viewport height (same rule as the Pixi camera). */
+/** Flat-framing pixels-per-metre at zoom 1 for a viewport height. */
 export function basePpmFor(viewH: number): number {
   const ui = Math.min(RENDER.SCALE_MAX, Math.max(RENDER.SCALE_MIN, viewH / RENDER.BASE_VIEW_H));
   return RENDER.BASE_PX_PER_M * ui;
@@ -38,7 +38,7 @@ export interface ZoomRange {
 }
 
 /**
- * Calm and minimum zoom for the 3D view. Desktop keeps the 2D calm zoom; small (phone
+ * Calm and minimum zoom for the 3D view. Desktop keeps the framing's calm zoom; small (phone
  * landscape) viewports show `CALM_W_SMALL` metres calm and never more than `MAX_W_SMALL`.
  */
 export function zoomRange3d(viewW: number, viewH: number, desktopCalm: number, minZoom: number, out: ZoomRange = { calm: 1, min: 1 }): ZoomRange {
@@ -56,7 +56,7 @@ export function zoomRange3d(viewW: number, viewH: number, desktopCalm: number, m
 // ───────────────────────────── nearness ─────────────────────────────
 
 /**
- * 3D fire-nearness from the fox–front gap (m). Steeper than the 2D `1 − gap/90` so the
+ * 3D fire-nearness from the fox–front gap (m). Steeper than the retired 2D view's `1 − gap/90` so the
  * 3D forest stays cool teal/green until the fire is close (barely warm at 30 m, full
  * amber by ~10 m, fully "near" at the front). Depth already sells distance in 3D.
  */
@@ -182,7 +182,7 @@ export function createFoxPose(): FoxPose {
   return { x: 0, y: 0, vx: 0, vy: 0, grounded: true, dashing: false, soakT: 0, inWater: false, leaveT: -1, facing: 1, slope: 0, landImpact: 0 };
 }
 
-/** Interpolated fox pose for rendering (same as the 2D renderer's). */
+/** Interpolated fox pose for rendering. */
 export function foxPose(f: FoxState, alpha: number, terrain: Terrain, out: FoxPose): FoxPose {
   out.x = f.prevX + (f.x - f.prevX) * alpha;
   out.y = f.prevY + (f.y - f.prevY) * alpha;

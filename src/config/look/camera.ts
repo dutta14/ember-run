@@ -13,11 +13,7 @@ export const RENDER = {
   FOX_ANCHOR: 0.35,
   FOX_ANCHOR_NARROW: 0.3,
   NARROW_ASPECT: 1.4,
-  NEARNESS_RANGE: 90,
   NEARNESS_TAU: 0.6,
-  MAX_DPR: 2,
-  /** Rabbits are drawn this much larger than `ACTOR_SCALE` so ears and tail read. */
-  RABBIT_SCALE: 1.3,
 } as const;
 
 /** 2.5D Three.js renderer (M2). 3D-only values; shared framing still comes from FRAMING/INSET. */
@@ -41,8 +37,6 @@ export const RENDER3D = {
   INSET_ANCHOR_SMALL: 0.42,
   ACTOR_SCALE: 1.9,
   ACTOR_SCALE_SMALL: 2.2,
-  /** Rabbits are this much larger than the fox scale. */
-  RABBIT_SCALE: 1.5,
   /** Title camera. */
   TITLE_DIST: 40,
   TITLE_PITCH: -6,
@@ -55,6 +49,6 @@ export const RENDER3D = {
   LIGHT_BIN_M: 4,
   LIGHT_DISTANCE: 26,
   LIGHT_Z: 1.5,
-  /** Milliseconds allowed for the 3D chunk + scene build before falling back to 2D. */
+  /** Milliseconds allowed for the 3D chunk + scene build before the start counts as failed (the can't-start screen). */
   LOAD_TIMEOUT_MS: 10000,
 } as const;

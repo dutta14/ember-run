@@ -1,5 +1,6 @@
 import { render } from 'solid-js/web';
 import './index.css';
+import './ui/overlays.css';
 import './ui/hud.css';
 import './ui/title.css';
 import './ui/dialogs.css';
@@ -10,20 +11,13 @@ import { GameController } from './game/loop';
 import type { RendererFactory } from './game/rendererHost';
 import { parseUrlOptions } from './game/urlOptions';
 import { initialInputMode } from './game/input';
-import { loadRenderer, parseRendererParam, probeWebGL2, selectRenderer } from './render/createRenderer';
+import { loadRenderer, probeWebGL2 } from './render/createRenderer';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app root element missing');
 
 const store = createAppStore({ input: initialInputMode() });
-const param = parseRendererParam(window.location.search);
-const webgl2 = probeWebGL2();
-const factory: RendererFactory = {
-  webgl2,
-  choose: (view, sessionFallback, viewChosen) =>
-    selectRenderer({ param: viewChosen ? null : param, view, webgl2, sessionFallback }),
-  load: loadRenderer,
-};
+const factory: RendererFactory = { probe: probeWebGL2, load: loadRenderer };
 const game = new GameController(store, parseUrlOptions(window.location.search), factory);
 
 window.addEventListener('error', () => store[1]('error', (e) => e ?? 'generic'));

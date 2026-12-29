@@ -610,13 +610,14 @@
     /* 600px: How to play's steps and controls fit without scrolling on a 430×860 phone (they needed ~582px). */
     max-height: min(75dvh, 600px);
     margin: 0 auto;
-    padding: 12px 20px calc(24px + var(--safe-b));
+    --scroll-pad-b: calc(max(24px, var(--scroll-cue-h)) + var(--safe-b));
+    padding: 12px 20px var(--scroll-pad-b);
     border-bottom: 0;
     border-radius: var(--r-xl) var(--r-xl) 0 0;
     /* M96-11: the title behind the sheet must not read through (blur kept) */
     background: var(--c-panel-opaque);
     --panel-pad: 20px;
-    scroll-padding-bottom: 56px;
+    scroll-padding-bottom: calc(var(--scroll-cue-h) + 16px);
     transform: none;
     animation: sheet-in var(--dur-med) var(--ease-out) both;
   }

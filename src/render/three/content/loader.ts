@@ -14,7 +14,7 @@ const keyOf = (id: string, tier: Tier): string => `${id}/${tier}`;
 /**
  * Loads content entries into handles (architecture §3.2): one per (id, tier), cached and ref-counted, so two requests
  * fetch or generate once and a handle shared by two consumers stays drawable until both release it. A non-critical
- * entry that fails retries once, then records one error; a critical one rejects (3D boot falls back to 2D). `preload`
+ * entry that fails retries once, then records one error; a critical one rejects (the start fails). `preload`
  * acquires every critical entry for the starting tier for the renderer's life, and the debug swaps' fixtures; views
  * then `claim` what each id draws. After `destroy` nothing is installed: late results are disposed.
  */

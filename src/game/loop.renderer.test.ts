@@ -1,9 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RENDER } from '../config/look/camera';
 import { t } from '../copy';
-import { selectRenderer, type LoadedRenderer, type RendererParam } from '../render/createRenderer';
-import type { RendererOptions } from '../render/types';
-import type { GameRenderer, RendererCallbacks, RendererKind } from '../render/types';
+import type { GameRenderer, RendererCallbacks, RendererOptions } from '../render/types';
 import { createAppStore, type AppStore } from '../ui/store';
 import { GameController } from './loop';
 import type { RendererFactory } from './rendererHost';
@@ -16,51 +14,57 @@ import type { QualitySetting } from '../render/types';
 
 type FakeRenderer = GameRenderer & { destroy: Mock<() => void>; resetRun: Mock<(w: World) => void>; setQuality: Mock<(q: QualitySetting) => void> };
 
-function fakeRenderer(kind: RendererKind): FakeRenderer {
+function fakeRenderer(): FakeRenderer {
   return {
-    kind,
-    debugInfo: { zoom: 1, inset: -1, particles: 0, kind, tier: kind === '3d' ? 'high' : undefined },
+    debugInfo: { zoom: 1, inset: -1, particles: 0, kind: '3d', tier: 'high' },
     render: vi.fn(),
     resetRun: vi.fn<(w: World) => void>(),
     onEvent: vi.fn(),
     setFlags: vi.fn(),
     setTouchLayout: vi.fn(),
     setQuality: vi.fn<(q: QualitySetting) => void>(),
-    diagnostics: vi.fn(() => ({ kind: '2d' as const })),
+    diagnostics: vi.fn(),
     destroy: vi.fn<() => void>(),
-  };
+  } as unknown as FakeRenderer;
 }
 
 interface Pending {
-  kind: RendererKind;
   opts: RendererOptions;
-  resolve(r: LoadedRenderer): void;
+  resolve(r: GameRenderer): void;
   reject(e: unknown): void;
 }
 
-/** A renderer factory whose loads resolve only when the test says so. */
-function manualFactory(opts: { webgl2?: boolean; param?: RendererParam } = {}) {
-  const webgl2 = opts.webgl2 ?? true;
+/** A renderer factory whose WebGL 2 probe the test controls and whose loads settle only when the test says so. */
+function manualFactory(opts: { webgl2?: boolean } = {}) {
+  const state = { webgl2: opts.webgl2 ?? true, probes: 0 };
   const loads: Pending[] = [];
   const factory: RendererFactory = {
-    webgl2,
-    choose: (view, sessionFallback, viewChosen) =>
-      selectRenderer({ param: viewChosen ? null : (opts.param ?? null), view, webgl2, sessionFallback }),
-    load: (_host, kind, o) =>
-      new Promise<LoadedRenderer>((resolve, reject) => {
-        loads.push({ kind, opts: o, resolve, reject });
+    probe: () => {
+      state.probes++;
+      return state.webgl2;
+    },
+    load: (_host, o) =>
+      new Promise<GameRenderer>((resolve, reject) => {
+        loads.push({ opts: o, resolve, reject });
       }),
   };
-  /** Resolve the latest pending load with a fresh fake renderer of its kind. */
-  const finish = async (notice: 'fallback2d' | null = null): Promise<{ r: FakeRenderer; callbacks: RendererCallbacks }> => {
+  /** Resolve the latest pending load with a fresh fake renderer. */
+  const finish = async (): Promise<{ r: FakeRenderer; callbacks: RendererCallbacks }> => {
     const p = loads[loads.length - 1];
     if (!p) throw new Error('no pending load');
-    const r = fakeRenderer(notice ? '2d' : p.kind);
-    p.resolve({ renderer: r, notice });
+    const r = fakeRenderer();
+    p.resolve(r);
     await vi.runOnlyPendingTimersAsync();
     return { r, callbacks: p.opts.callbacks };
   };
-  return { factory, loads, finish };
+  /** Reject the latest pending load. */
+  const fail = async (): Promise<void> => {
+    const p = loads[loads.length - 1];
+    if (!p) throw new Error('no pending load');
+    p.reject(new Error('3D view could not start'));
+    await vi.runOnlyPendingTimersAsync();
+  };
+  return { factory, loads, finish, fail, state };
 }
 
 function memoryBacking(): KeyValueStore & { data: Map<string, string> } {
@@ -68,7 +72,20 @@ function memoryBacking(): KeyValueStore & { data: Map<string, string> } {
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 }
 
-function setup(f = manualFactory(), backing = memoryBacking(), url: { debug?: boolean; catchup?: boolean } = {}): { game: GameController; store: AppStore; f: ReturnType<typeof manualFactory>; backing: typeof backing } {
+const brokenBacking: KeyValueStore = {
+  getItem: () => {
+    throw new Error('denied');
+  },
+  setItem: () => {
+    throw new Error('denied');
+  },
+};
+
+function setup<B extends KeyValueStore = KeyValueStore & { data: Map<string, string> }>(
+  f = manualFactory(),
+  backing: B = memoryBacking() as unknown as B,
+  url: { debug?: boolean; catchup?: boolean } = {},
+): { game: GameController; store: AppStore; f: ReturnType<typeof manualFactory>; backing: B } {
   const store = createAppStore();
   const game = new GameController(store, { seed: 7, debug: false, ...url }, f.factory, new SafeStorage(backing));
   game.attachStage(document.createElement('div'));
@@ -76,6 +93,15 @@ function setup(f = manualFactory(), backing = memoryBacking(), url: { debug?: bo
 }
 
 const toastTexts = (store: AppStore): string[] => store[0].toasts.map((x) => x.text);
+const NOTICES_KEY = 'emberrun.notices';
+const storedSettings = (backing: { data: Map<string, string> }): Record<string, unknown> => JSON.parse(backing.data.get(SETTINGS_KEY) ?? '{}');
+
+/** Step `frames` frames of 16.7 ms starting at `t0` ms; returns the last timestamp. */
+function run(game: GameController, t0: number, frames = 120): number {
+  let t = t0;
+  for (let i = 0; i < frames; i++) game.tick((t += 16.7));
+  return t;
+}
 
 describe('GameController renderer lifecycle', () => {
   // The debug hook's lazy timing chunk must land before the file's DOM is torn down.
@@ -117,25 +143,32 @@ describe('GameController renderer lifecycle', () => {
       expect(r.resetRun).toHaveBeenCalled();
     });
 
-    it('starts the queued run in 2D when the 3D view falls back while loading', async () => {
-      const { game, store, f } = setup();
-      game.play();
-      const { r } = await f.finish('fallback2d');
-      expect(r.kind).toBe('2d');
-      expect(store[0].screen).toBe('playing');
-    });
-
-    it('clears the busy Play state and shows the error screen when no view can start', async () => {
+    it('drops a run queued while loading and shows the error screen when the view cannot start', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const { game, store, f } = setup();
       game.play();
-      f.loads[0]?.reject(new Error('no 2D either'));
-      await vi.runOnlyPendingTimersAsync();
+      await f.fail();
       expect(store[0].error).toBe('webgl');
       expect(store[0].playPending).toBe(false);
+      game.retryRenderer();
+      await f.finish();
+      expect(store[0].error).toBeNull();
+      expect(store[0].screen).toBe('title');
     });
 
-    it('announces loading after a short delay and announces readiness when the 3D view is up', async () => {
+    it('leaves the first build unmarked: only a rebuild has a Retry or Resume waiting on it', async () => {
+      const { store, f } = setup();
+      expect(store[0].viewBuilding).toBe(false);
+      await f.finish();
+      expect(store[0].viewBuilding).toBe(false);
+    });
+
+    it('starts the 3D view with Auto allowed to report that Low is still too slow', () => {
+      const { f } = setup();
+      expect(f.loads[0]?.opts.autoFallback).toBe(true);
+    });
+
+    it('announces loading after a short delay and announces readiness when the view is up', async () => {
       const { store, f } = setup();
       vi.advanceTimersByTime(350);
       expect(store[0].loading).toBe('loading');
@@ -157,117 +190,72 @@ describe('GameController renderer lifecycle', () => {
       vi.advanceTimersByTime(4100);
       expect(store[0].loading).toBe('slow');
     });
+  });
 
-    it('shows no loading note at all when starting the 2D view', () => {
-      const { store, f } = setup(manualFactory({ param: '2d' }));
-      vi.advanceTimersByTime(1000);
-      expect(f.loads[0]?.kind).toBe('2d');
+  describe('the view cannot start', () => {
+    it('shows the error screen without loading the 3D view when there is no WebGL 2', async () => {
+      const { store, f } = setup(manualFactory({ webgl2: false }));
+      await vi.runOnlyPendingTimersAsync();
+      expect(store[0].error).toBe('webgl');
+      expect(f.loads).toHaveLength(0);
+      expect(store[0].viewBuilding).toBe(false);
       expect(store[0].loading).toBe('none');
     });
-  });
 
-  describe('fallback notice', () => {
-    it('tells the player once, at the first run, that the device is using the 2D view', async () => {
+    it('shows the error screen when the 3D load throws or times out, and does not mark it as a failed retry', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { store, f } = setup();
+      await f.fail();
+      expect(store[0].error).toBe('webgl');
+      expect(store[0].viewBuilding).toBe(false);
+      expect(store[0].retryFailed).toBe(false);
+    });
+
+    it('checks for WebGL 2 again on Retry and closes the error screen once the view is up', async () => {
       const { game, store, f } = setup(manualFactory({ webgl2: false }));
-      await f.finish();
-      expect(toastTexts(store)).toEqual([]);
-      game.play();
-      expect(toastTexts(store)).toContain(t('notice.fallback2d'));
-      game.tick(performance.now() + 16);
-      expect(store[0].announcement.text).toBe(t('notice.fallback2d.sr'));
-    });
-
-    it('does not repeat the 2D notice on the next run', async () => {
-      const { game, store, f } = setup(manualFactory({ webgl2: false }));
-      await f.finish();
-      game.play();
-      game.restart();
-      expect(toastTexts(store)).not.toContain(t('notice.fallback2d'));
-    });
-
-    it('does not repeat the 2D notice in a later visit sharing the same storage', async () => {
-      const backing = memoryBacking();
-      const first = setup(manualFactory({ webgl2: false }), backing);
-      await first.f.finish();
-      first.game.play();
-      const second = setup(manualFactory({ webgl2: false }), backing);
-      await second.f.finish();
-      second.game.play();
-      expect(toastTexts(second.store)).not.toContain(t('notice.fallback2d'));
-    });
-
-    it('shows no notice when 2D was chosen explicitly with ?renderer=2d', async () => {
-      const { game, store, f } = setup(manualFactory({ param: '2d' }));
-      await f.finish();
-      game.play();
-      expect(toastTexts(store)).not.toContain(t('notice.fallback2d'));
-    });
-
-    it('shows the 2D notice when the 3D view could not start and 2D took over', async () => {
-      const { game, store, f } = setup();
-      await f.finish('fallback2d');
-      game.play();
-      expect(toastTexts(store)).toContain(t('notice.fallback2d'));
-      expect(store[0].rendererKind).toBe('2d');
-    });
-  });
-
-  describe('slow-device fallback', () => {
-    it('keeps the 3D view for the rest of the run when a fallback is requested mid-run', async () => {
-      const { game, f } = setup();
-      const { r, callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      game.pause();
-      game.resume();
-      for (let i = 0; i < 10; i++) game.tick(i * 16.7);
-      expect(r.destroy).not.toHaveBeenCalled();
+      expect(f.state.probes).toBe(1);
+      f.state.webgl2 = true;
+      game.retryRenderer();
+      expect(f.state.probes).toBe(2);
       expect(f.loads).toHaveLength(1);
-    });
-
-    it('swaps to 2D at the next run start and tells the player once', async () => {
-      const { game, store, f } = setup();
-      const { r, callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      game.restart();
-      expect(r.destroy).toHaveBeenCalledTimes(1);
-      expect(f.loads[1]?.kind).toBe('2d');
+      expect(store[0].viewBuilding).toBe(true);
+      expect(store[0].error).toBe('webgl');
       await f.finish();
-      expect(store[0].screen).toBe('playing');
-      expect(toastTexts(store)).toContain(t('notice.fallbackSlow'));
+      expect(store[0].error).toBeNull();
+      expect(store[0].viewBuilding).toBe(false);
+      expect(store[0].screen).toBe('title');
     });
 
-    it('applies the pending swap on returning to the title', async () => {
-      const { game, f } = setup();
-      const { r, callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      game.quitToTitle();
-      expect(r.destroy).toHaveBeenCalledTimes(1);
-      expect(f.loads[1]?.kind).toBe('2d');
+    it('marks a Retry that fails again and announces it once per press', () => {
+      const { game, store } = setup(manualFactory({ webgl2: false }));
+      game.retryRenderer();
+      expect(store[0].error).toBe('webgl');
+      expect(store[0].retryFailed).toBe(true);
+      expect(store[0].announcement.text).toBe(t('error.webgl.retryFailed.sr'));
+      const id = store[0].announcement.id;
+      game.retryRenderer();
+      expect(store[0].announcement).toEqual({ id: id + 1, text: t('error.webgl.retryFailed.sr') });
     });
 
-    it('cancels a pending fallback when the player picks a fixed graphics level', async () => {
+    it('clears the failed mark as soon as Retry is pressed again', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
       const { game, store, f } = setup();
-      const { r, callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      game.pause();
-      game.setQuality('high');
-      game.restart();
-      expect(r.destroy).not.toHaveBeenCalled();
-      expect(r.setQuality).toHaveBeenCalledWith('high');
-      expect(store[0].view).toBeNull();
-      expect(toastTexts(store)).not.toContain(t('notice.fallbackSlow'));
+      await f.fail();
+      game.retryRenderer();
+      await f.fail();
+      expect(store[0].retryFailed).toBe(true);
+      game.retryRenderer();
+      expect(store[0].retryFailed).toBe(false);
+      expect(store[0].viewBuilding).toBe(true);
     });
 
-    it('saves the 2D view after a slow-device fallback so the next visit starts in 2D', async () => {
-      const { game, f, backing } = setup();
-      const { callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      expect(JSON.parse(backing.data.get(SETTINGS_KEY) ?? '{}').view).toBe('2d');
+    it('ignores Retry while a view is already being built', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { game, f } = setup();
+      await f.fail();
+      game.retryRenderer();
+      game.retryRenderer();
+      expect(f.loads).toHaveLength(2);
     });
   });
 
@@ -277,6 +265,15 @@ describe('GameController renderer lifecycle', () => {
       const loaded = await s.f.finish();
       s.game.play();
       return { ...s, ...loaded };
+    }
+
+    async function lostForGood() {
+      const s = await playing();
+      s.game.tick(0);
+      s.game.tick(200);
+      s.callbacks.onContextLost();
+      vi.advanceTimersByTime(5100);
+      return s;
     }
 
     it('auto-pauses the run and announces the interruption', async () => {
@@ -310,54 +307,18 @@ describe('GameController renderer lifecycle', () => {
       expect(store[0].viewLost).toBeNull();
     });
 
-    it('offers the 2D view when the view is not restored in time', async () => {
-      const { store, callbacks } = await playing();
-      callbacks.onContextLost();
-      vi.advanceTimersByTime(5100);
+    it('offers Redraw when the view is not restored in time', async () => {
+      const { store } = await lostForGood();
       expect(store[0].viewLost).toBe('final');
     });
 
-    it('continues the same paused run in 2D after the player accepts the offer', async () => {
-      const { game, store, f, r, callbacks } = await playing();
-      game.tick(0);
-      game.tick(200);
-      const world = game.currentWorld;
-      const steps = world.steps;
-      callbacks.onContextLost();
-      vi.advanceTimersByTime(5100);
-      game.continueIn2d();
-      expect(r.destroy).toHaveBeenCalledTimes(1);
-      expect(f.loads[1]?.kind).toBe('2d');
-      const next = await f.finish();
-      expect(next.r.resetRun).toHaveBeenCalledWith(world);
-      expect(game.currentWorld).toBe(world);
-      expect(world.steps).toBe(steps);
-      expect(store[0].screen).toBe('paused');
-      expect(store[0].viewLost).toBeNull();
-      expect(store[0].rendererKind).toBe('2d');
-    });
-
-    it('switches to 2D after the offer is accepted even when ?renderer=3d forced the 3D view', async () => {
-      const { game, store, f } = setup(manualFactory({ param: '3d' }));
-      const { callbacks } = await f.finish();
-      game.play();
-      callbacks.onContextLost();
-      vi.advanceTimersByTime(5100);
-      game.continueIn2d();
-      expect(f.loads[1]?.kind).toBe('2d');
-      await f.finish();
-      expect(store[0].rendererKind).toBe('2d');
-    });
-
-    it('ignores a restore that arrives after the 2D offer was shown', async () => {
-      const { store, callbacks } = await playing();
-      callbacks.onContextLost();
-      vi.advanceTimersByTime(5100);
+    it('ignores a restore that arrives after the Redraw offer was shown', async () => {
+      const { store, callbacks } = await lostForGood();
       callbacks.onContextRestored();
       expect(store[0].viewLost).toBe('final');
     });
 
-    it('goes straight to the 2D offer on a second interruption in the same session', async () => {
+    it('goes straight to the Redraw offer on a second interruption in the same cycle', async () => {
       const { game, store, callbacks } = await playing();
       callbacks.onContextLost();
       callbacks.onContextRestored();
@@ -372,18 +333,174 @@ describe('GameController renderer lifecycle', () => {
       callbacks.onContextLost();
       expect(store[0].screen).toBe('title');
     });
+
+    it('Redraw rebuilds the view and keeps the same paused run, with the sim held until it is up', async () => {
+      const { game, store, f, r } = await lostForGood();
+      const world = game.currentWorld;
+      const steps = world.steps;
+      game.redraw();
+      expect(store[0].viewLost).toBeNull();
+      expect(r.destroy).toHaveBeenCalledTimes(1);
+      expect(f.loads).toHaveLength(2);
+      expect(store[0].viewBuilding).toBe(true);
+      game.resume();
+      expect(store[0].screen).toBe('paused');
+      run(game, 1000);
+      expect(world.steps).toBe(steps);
+      const next = await f.finish();
+      expect(next.r.resetRun).toHaveBeenCalledWith(world);
+      expect(game.currentWorld).toBe(world);
+      expect(world.steps).toBe(steps);
+      expect(store[0].screen).toBe('paused');
+      expect(store[0].viewBuilding).toBe(false);
+      expect(store[0].announcement.text).toBe(t('view.restored.sr'));
+      game.resume();
+      game.tick(60_000);
+      run(game, 60_000, 6);
+      expect(world.steps).toBeGreaterThan(steps);
+      expect(world.steps).toBeLessThanOrEqual(steps + 8);
+    });
+
+    it('starts the loss cycle again after a successful Redraw', async () => {
+      const { game, store, f } = await lostForGood();
+      game.redraw();
+      const { callbacks } = await f.finish();
+      game.resume();
+      callbacks.onContextLost();
+      expect(store[0].viewLost).toBe('lost');
+    });
+
+    it('shows the error screen when the Redraw build fails, and a later Retry brings back the same paused run', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { game, store, f } = await lostForGood();
+      const world = game.currentWorld;
+      const steps = world.steps;
+      game.redraw();
+      await f.fail();
+      expect(store[0].error).toBe('webgl');
+      expect(store[0].viewLost).toBeNull();
+      game.retryRenderer();
+      const { r } = await f.finish();
+      expect(store[0].error).toBeNull();
+      expect(store[0].screen).toBe('paused');
+      expect(game.currentWorld).toBe(world);
+      expect(world.steps).toBe(steps);
+      expect(r.resetRun).toHaveBeenLastCalledWith(world);
+    });
+
+    it.each(['title', 'runOver'] as const)('Redraw on the %s screen rebuilds the view behind it and leaves the screen as it was', async (screen) => {
+      const { game, store, f } = setup();
+      const { callbacks } = await f.finish();
+      if (screen === 'runOver') store[1]('screen', 'runOver');
+      callbacks.onContextLost();
+      expect(store[0].screen).toBe(screen);
+      callbacks.onContextLost();
+      expect(store[0].viewLost).toBe('final');
+      game.redraw();
+      await f.finish();
+      expect(store[0].screen).toBe(screen);
+      expect(store[0].announcement.text).toBe(t('loading.done.sr'));
+    });
+
+    it('does not use up the once-per-session frame rebuild', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { game, store, f } = await lostForGood();
+      game.redraw();
+      const { r } = await f.finish();
+      game.resume();
+      (r.render as Mock).mockImplementation(() => {
+        throw new Error('shader link failed');
+      });
+      game.tick(90_000);
+      expect(store[0].error).toBeNull();
+      expect(f.loads).toHaveLength(3);
+    });
+  });
+
+  describe('Auto on Low is still too slow', () => {
+    async function slow(backing: KeyValueStore = memoryBacking()) {
+      const s = setup(manualFactory(), backing);
+      const loaded = await s.f.finish();
+      s.game.play();
+      loaded.callbacks.onTooSlow();
+      return { ...s, ...loaded };
+    }
+
+    it('changes nothing about the view or the settings', async () => {
+      const backing = memoryBacking();
+      const { game, store, f, r } = await slow(backing);
+      game.restart();
+      run(game, 0, 10);
+      expect(r.destroy).not.toHaveBeenCalled();
+      expect(f.loads).toHaveLength(1);
+      expect(store[0].quality).toBe('auto');
+      expect(backing.data.has(SETTINGS_KEY)).toBe(false);
+    });
+
+    it('tells the player once, at the start of the next run, that Graphics are on the lightest level', async () => {
+      const backing = memoryBacking();
+      const { game, store } = await slow(backing);
+      expect(toastTexts(store)).not.toContain(t('notice.lowest'));
+      game.quitToTitle();
+      expect(toastTexts(store)).not.toContain(t('notice.lowest'));
+      game.play();
+      expect(toastTexts(store)).toContain(t('notice.lowest'));
+      game.tick(performance.now() + 16);
+      expect(store[0].announcement.text).toBe(t('notice.lowest.sr'));
+      expect(backing.data.get(NOTICES_KEY)).toBe('lowest');
+      game.restart();
+      expect(toastTexts(store)).not.toContain(t('notice.lowest'));
+    });
+
+    it('does not tell the player again in a later visit', async () => {
+      const backing = memoryBacking();
+      const first = await slow(backing);
+      first.game.restart();
+      const second = await slow(backing);
+      second.game.restart();
+      expect(toastTexts(second.store)).not.toContain(t('notice.lowest'));
+    });
+
+    it('ignores the retired fallback notices already recorded by older versions', async () => {
+      const backing = memoryBacking();
+      backing.data.set(NOTICES_KEY, 'fallback2d,fallbackSlow');
+      const { game, store } = await slow(backing);
+      game.restart();
+      expect(toastTexts(store)).toContain(t('notice.lowest'));
+      expect(backing.data.get(NOTICES_KEY)).toBe('fallback2d,fallbackSlow,lowest');
+    });
+
+    it('cancels the notice, without marking it shown, when the player picks a fixed level first', async () => {
+      const backing = memoryBacking();
+      const { game, store } = await slow(backing);
+      game.pause();
+      game.setQuality('medium');
+      game.restart();
+      expect(toastTexts(store)).not.toContain(t('notice.lowest'));
+      expect(backing.data.has(NOTICES_KEY)).toBe(false);
+    });
+
+    it('shows the notice at most once per session when storage is unavailable', async () => {
+      const { game, store, callbacks } = await slow(brokenBacking);
+      game.restart();
+      expect(toastTexts(store)).toContain(t('notice.lowest'));
+      callbacks.onTooSlow();
+      game.restart();
+      expect(toastTexts(store)).not.toContain(t('notice.lowest'));
+    });
   });
 
   describe('settings', () => {
-    it('applies a quality change to the running 3D view immediately and saves it', async () => {
-      const { game, store, f, backing } = setup();
+    it('applies a quality change to the running view immediately and saves it', async () => {
+      const backing = memoryBacking();
+      const { game, store, f } = setup(manualFactory(), backing);
       const { r } = await f.finish();
       game.play();
       game.pause();
       game.setQuality('low');
       expect(r.setQuality).toHaveBeenCalledWith('low');
       expect(store[0].quality).toBe('low');
-      expect(JSON.parse(backing.data.get(SETTINGS_KEY) ?? '{}').quality).toBe('low');
+      expect(storedSettings(backing).quality).toBe('low');
     });
 
     it('starts the next visit with the saved quality level', async () => {
@@ -396,16 +513,8 @@ describe('GameController renderer lifecycle', () => {
     });
 
     it('keeps the quality choice in memory when storage is unavailable', async () => {
-      const broken: KeyValueStore = {
-        getItem: () => {
-          throw new Error('denied');
-        },
-        setItem: () => {
-          throw new Error('denied');
-        },
-      };
       const store = createAppStore();
-      const game = new GameController(store, { seed: 7, debug: false }, manualFactory().factory, new SafeStorage(broken));
+      const game = new GameController(store, { seed: 7, debug: false }, manualFactory().factory, new SafeStorage(brokenBacking));
       game.setQuality('low');
       expect(store[0].quality).toBe('low');
       expect(store[0].settingsNote).toBe(t('settings.savedSession'));
@@ -417,114 +526,6 @@ describe('GameController renderer lifecycle', () => {
       const { store } = setup(manualFactory(), backing);
       expect(store[0].quality).toBe('auto');
       expect(store[0].reducedFlash).toBe(true);
-    });
-
-    it('swaps the view straight away when changed on the title screen', async () => {
-      const { game, f } = setup();
-      const { r } = await f.finish();
-      game.setView('2d');
-      expect(r.destroy).toHaveBeenCalledTimes(1);
-      expect(f.loads[1]?.kind).toBe('2d');
-    });
-
-    it('lets a View choice in Settings outrank the ?renderer= URL override', async () => {
-      const { game, f } = setup(manualFactory({ param: '3d' }));
-      await f.finish();
-      game.setView('2d');
-      expect(f.loads[1]?.kind).toBe('2d');
-    });
-
-    it('waits for the next run to swap a view changed mid-run, and says so', async () => {
-      const { game, store, f } = setup();
-      const { r } = await f.finish();
-      game.play();
-      game.pause();
-      game.setView('2d');
-      expect(r.destroy).not.toHaveBeenCalled();
-      expect(store[0].announcement.text).toBe(t('settings.view.next.sr'));
-      game.restart();
-      expect(r.destroy).toHaveBeenCalledTimes(1);
-      expect(f.loads[1]?.kind).toBe('2d');
-    });
-
-    it('leaves the stored quality untouched when running with ?renderer=2d', async () => {
-      const backing = memoryBacking();
-      backing.data.set(SETTINGS_KEY, JSON.stringify({ v: 1, quality: 'high' }));
-      const { store, f } = setup(manualFactory({ param: '2d' }), backing);
-      await f.finish();
-      expect(store[0].rendererKind).toBe('2d');
-      expect(store[0].quality).toBe('high');
-      expect(JSON.parse(backing.data.get(SETTINGS_KEY) ?? '{}').quality).toBe('high');
-    });
-  });
-
-  describe('no sim without a view', () => {
-    /** Step 2 s of frames starting at `t0` ms; returns the last timestamp. */
-    function run(game: GameController, t0: number, frames = 120): number {
-      let t = t0;
-      for (let i = 0; i < frames; i++) game.tick((t += 16.7));
-      return t;
-    }
-
-    it('holds the run while a View change swaps renderers at Run again, then starts it on a fresh clock', async () => {
-      const { game, store, f } = setup();
-      await f.finish();
-      game.play();
-      game.setView('2d');
-      game.restart();
-      expect(store[0].playPending).toBe(true);
-      run(game, 0);
-      expect(game.currentWorld.steps).toBe(0);
-      const { r } = await f.finish();
-      expect(store[0].screen).toBe('playing');
-      // The first frame after the view is up only starts the clock: no catch-up burst.
-      game.tick(60_000);
-      expect(game.currentWorld.steps).toBe(0);
-      run(game, 60_000, 6);
-      expect(game.currentWorld.steps).toBeGreaterThan(0);
-      expect(game.currentWorld.steps).toBeLessThanOrEqual(8);
-      expect(r.resetRun).toHaveBeenCalled();
-    });
-
-    it('holds the run when a slow-device swap starts at the next run', async () => {
-      const { game, f } = setup();
-      const { callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      game.restart();
-      run(game, 0);
-      expect(game.currentWorld.steps).toBe(0);
-    });
-
-    it('does not step a resumed run while the 2D view started from the context-loss offer is loading', async () => {
-      const { game, f } = setup();
-      const { callbacks } = await f.finish();
-      game.play();
-      run(game, 0, 10);
-      const before = game.currentWorld.steps;
-      callbacks.onContextLost();
-      game.continueIn2d();
-      game.resume();
-      run(game, 1000);
-      expect(game.currentWorld.steps).toBe(before);
-      const { r } = await f.finish();
-      expect(r.kind).toBe('2d');
-      run(game, 5000, 10);
-      expect(game.currentWorld.steps).toBeGreaterThan(before);
-    });
-
-    it('starts a run queued on the title after a quit-to-title swap only once the new view is up', async () => {
-      const { game, store, f } = setup();
-      const { callbacks } = await f.finish();
-      game.play();
-      callbacks.onFallbackRequest();
-      game.quitToTitle();
-      game.play();
-      run(game, 0);
-      expect(game.currentWorld.steps).toBe(0);
-      expect(store[0].screen).toBe('title');
-      await f.finish();
-      expect(store[0].screen).toBe('playing');
     });
   });
 
@@ -551,45 +552,92 @@ describe('GameController renderer lifecycle', () => {
     });
   });
 
-  describe('3D fails while drawing', () => {
+  describe('a 3D frame throws', () => {
     function throwingOnRender(r: FakeRenderer): void {
       (r.render as Mock).mockImplementation(() => {
         throw new Error('shader link failed');
       });
     }
 
-    it('falls back to 2D with the notice instead of the error screen when the first 3D frame throws', async () => {
-      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    it('rebuilds the view once, quietly, and the run carries on without pausing', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { game, store, f } = setup();
+      const { r } = await f.finish();
+      game.play();
+      throwingOnRender(r);
+      game.tick(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(r.destroy).toHaveBeenCalledTimes(1);
+      expect(f.loads).toHaveLength(2);
+      expect(store[0].error).toBeNull();
+      expect(store[0].screen).toBe('playing');
+      run(game, 0);
+      expect(game.currentWorld.steps).toBe(0);
+      const world = game.currentWorld;
+      const { r: r2 } = await f.finish();
+      expect(r2.resetRun).toHaveBeenCalledWith(world);
+      expect(toastTexts(store)).toEqual([]);
+      expect(store[0].screen).toBe('playing');
+      game.tick(10_000);
+      run(game, 10_000, 6);
+      expect(game.currentWorld.steps).toBeGreaterThan(0);
+    });
+
+    it('rebuilds the view quietly when a frame throws on the title, and Play still starts a run', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const { game, store, f } = setup();
       const { r } = await f.finish();
       throwingOnRender(r);
-      game.play();
       game.tick(0);
+      expect(warn).toHaveBeenCalledTimes(1);
       expect(r.destroy).toHaveBeenCalledTimes(1);
+      expect(f.loads).toHaveLength(2);
+      expect(store[0].screen).toBe('title');
       expect(store[0].error).toBeNull();
-      expect(f.loads[1]?.kind).toBe('2d');
-      expect(toastTexts(store)).toContain(t('notice.fallback2d'));
-      const { r: r2 } = await f.finish();
-      expect(r2.kind).toBe('2d');
+      await f.finish();
+      expect(store[0].error).toBeNull();
+      game.play();
       expect(store[0].screen).toBe('playing');
+      expect(toastTexts(store)).toEqual([]);
     });
 
-    it('stays on 2D for the session even when ?renderer=3d asked for 3D', async () => {
+    it('shows the generic error screen on a second frame throw in the session', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const { game, f } = setup(manualFactory({ param: '3d' }));
+      const { game, f } = setup();
       const { r } = await f.finish();
       throwingOnRender(r);
       game.tick(0);
-      await f.finish();
-      game.setView('3d');
-      expect(f.loads[2]?.kind ?? '2d').toBe('2d');
+      const { r: r2 } = await f.finish();
+      throwingOnRender(r2);
+      expect(() => game.tick(16)).toThrow('shader link failed');
+      expect(f.loads).toHaveLength(2);
     });
 
-    it('rethrows when the 2D view fails while drawing, so the error screen shows', async () => {
-      const { game, f } = setup(manualFactory({ param: '2d' }));
+    it('shows the generic error screen when the rebuild itself fails', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { game, store, f } = setup();
       const { r } = await f.finish();
       throwingOnRender(r);
-      expect(() => game.tick(0)).toThrow('shader link failed');
+      game.tick(0);
+      await f.fail();
+      expect(store[0].error).toBe('generic');
+    });
+
+    it('does not use up the Redraw after a context loss', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { game, store, f } = setup();
+      const { r } = await f.finish();
+      game.play();
+      throwingOnRender(r);
+      game.tick(0);
+      const { callbacks } = await f.finish();
+      callbacks.onContextLost();
+      callbacks.onContextLost();
+      game.redraw();
+      await f.finish();
+      expect(store[0].error).toBeNull();
+      expect(store[0].screen).toBe('paused');
     });
   });
 
@@ -600,11 +648,19 @@ describe('GameController renderer lifecycle', () => {
     expect(r.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps exactly one renderer when the view is swapped while a load is still in flight', async () => {
+  it('keeps exactly one renderer when Redraw is pressed while a load is still in flight', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { game, f } = setup();
-    game.setView('2d');
-    const stale = fakeRenderer('3d');
-    f.loads[0]?.resolve({ renderer: stale, notice: null });
+    const { r: first, callbacks } = await f.finish();
+    callbacks.onContextLost();
+    callbacks.onContextLost();
+    game.redraw();
+    callbacks.onContextLost();
+    callbacks.onContextLost();
+    game.redraw();
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+    const stale = fakeRenderer();
+    f.loads[1]?.resolve(stale);
     const { r } = await f.finish();
     expect(stale.destroy).toHaveBeenCalledTimes(1);
     expect(r.destroy).not.toHaveBeenCalled();
@@ -632,9 +688,11 @@ describe('GameController renderer lifecycle', () => {
     });
 
     it('diagnostics passes through the renderer snapshot', async () => {
-      const { f } = setup(manualFactory({ param: '2d' }), memoryBacking(), { debug: true });
-      await f.finish();
-      expect(window.__ember!.diagnostics()).toEqual({ kind: '2d' });
+      const { f } = setup(manualFactory(), memoryBacking(), { debug: true });
+      const { r } = await f.finish();
+      const snap = { kind: '3d' };
+      (r.diagnostics as Mock).mockReturnValue(snap);
+      expect(window.__ember!.diagnostics()).toBe(snap);
     });
 
     it('advance with settle snaps the camera once after stepping; without it the camera is left alone', async () => {
@@ -728,19 +786,6 @@ describe('GameController renderer lifecycle', () => {
       expect(res).toMatchObject({ frames: 0, meanMs: 0, gpuSynced: false });
     });
 
-    it('on the 2D view snapCamera is false and leaves the sim alone, projectToScreen is null, and settle steps normally', async () => {
-      const { game, f } = setup(manualFactory({ param: '2d' }), memoryBacking(), { debug: true });
-      await f.finish();
-      game.play();
-      const h = window.__ember!;
-      const steps = game.currentWorld.steps;
-      expect(h.snapCamera()).toBe(false);
-      expect(game.currentWorld.steps).toBe(steps);
-      expect(h.projectToScreen([[0, 0, 0]])).toBeNull();
-      expect(h.advance(0.5, { settle: true })).toMatchObject({ reason: 'time' });
-      expect(game.currentWorld.steps).toBeGreaterThan(steps);
-    });
-
     it('advance with settle steps exactly as advance without it, and settle: false never snaps', async () => {
       const run = async (opts?: { settle: boolean }) => {
         const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
@@ -762,17 +807,7 @@ describe('GameController renderer lifecycle', () => {
       expect(off.at).toEqual(plain.at);
     });
 
-    it('timeRender on 2D reports no GPU sync, no tier and zero draw counts', async () => {
-      const { game, f } = setup(manualFactory({ param: '2d' }), memoryBacking(), { debug: true });
-      await f.finish();
-      game.play();
-      const win = window.__ember!.timeRender({ seconds: 1, warmupFrames: 0 })!;
-      for (let i = 0; i < 3; i++) game.tick(1000 + i * 16);
-      vi.advanceTimersByTime(1000);
-      expect(await win).toMatchObject({ frames: 3, gpuSynced: false, tier: null, drawCalls: 0, triangles: 0 });
-    });
-
-    it('timeRender closes early with the samples so far when the 3D view fails mid-window and 2D takes over', async () => {
+    it('timeRender closes early with the samples so far when a frame throws mid-window and the view is rebuilt', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
       const { r } = await f.finish();
@@ -789,42 +824,47 @@ describe('GameController renderer lifecycle', () => {
       expect(Number.isNaN(res.meanMs)).toBe(false);
     });
 
-    it('timeRender closes early when the view is swapped', async () => {
+    it('timeRender closes early when the view is redrawn', async () => {
       const { game, f } = setup(manualFactory(), memoryBacking(), { debug: true });
-      await f.finish();
+      const { callbacks } = await f.finish();
       const win = window.__ember!.timeRender({ seconds: 30 })!;
-      game.setView('2d');
+      callbacks.onContextLost();
+      callbacks.onContextLost();
+      game.redraw();
       await expect(win).resolves.toMatchObject({ frames: 0 });
     });
   });
 
   describe('resource hygiene (M6)', () => {
-    it('destroys every replaced renderer exactly once over ten 3D/2D swaps, one of them mid-load', async () => {
+    it('destroys every replaced renderer exactly once over ten redraws, one of them mid-load', async () => {
       const { game, f } = setup();
-      game.setView('2d');
-      const made = [fakeRenderer('3d')];
-      f.loads[0]?.resolve({ renderer: made[0]!, notice: null });
-      made.push((await f.finish()).r);
+      const lose = (cb: RendererCallbacks): void => {
+        cb.onContextLost();
+        cb.onContextLost();
+      };
+      const first = fakeRenderer();
+      lose(f.loads[0]!.opts.callbacks);
+      game.redraw();
+      f.loads[0]?.resolve(first);
+      const made = [first, (await f.finish()).r];
       for (let i = 1; i < 10; i++) {
-        game.setView(i % 2 ? '3d' : '2d');
+        lose(f.loads.at(-1)!.opts.callbacks);
+        game.redraw();
         made.push((await f.finish()).r);
       }
       const current = made.pop()!;
-      expect(current.kind).toBe('3d');
       expect(current.destroy).not.toHaveBeenCalled();
       for (const r of made) expect(r.destroy).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves no timer behind after context loss, the 2D offer, a pending load and destroy', async () => {
+    it('leaves no timer behind after context loss, Redraw, a pending load and destroy', async () => {
       const { game, f } = setup();
       const { callbacks } = await f.finish();
       game.play();
       callbacks.onContextLost();
       vi.advanceTimersByTime(5100);
-      game.continueIn2d();
-      await f.finish();
-      game.quitToTitle();
-      game.setView('3d');
+      game.redraw();
+      vi.advanceTimersByTime(350);
       game.destroy();
       expect(vi.getTimerCount()).toBe(0);
     });
@@ -857,17 +897,23 @@ describe('GameController renderer lifecycle', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it('stops the frame loop and shows the error screen when a frame throws, with no unhandled rejection', async () => {
+    it('stops the frame loop and shows the error screen when a frame throws again after the rebuild, with no unhandled rejection', async () => {
       const raf = vi.fn((_cb: FrameRequestCallback) => 7);
       const cancel = vi.fn();
       vi.stubGlobal('requestAnimationFrame', raf);
       vi.stubGlobal('cancelAnimationFrame', cancel);
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
       const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { game, store, f } = setup(manualFactory({ param: '2d' }));
+      const { game, store, f } = setup();
       const { r } = await f.finish();
       game.start();
       game.play();
       (r.render as Mock).mockImplementation(() => {
+        throw new Error('boom');
+      });
+      game.tick(0);
+      const { r: r2 } = await f.finish();
+      (r2.render as Mock).mockImplementation(() => {
         throw new Error('boom');
       });
       const frame = raf.mock.calls[0]![0];

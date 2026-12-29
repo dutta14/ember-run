@@ -245,7 +245,7 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     };
     size(960, 540);
     const callbacks = {
-      onFallbackRequest: () => tierEvents.push('fallback'),
+      onTooSlow: () => tierEvents.push('fallback'),
       onContextLost: () => tierEvents.push('lost'),
       onContextRestored: () => tierEvents.push('restored'),
       onTierChange: (t: QualityTier) => tierEvents.push(`tier:${t}`),

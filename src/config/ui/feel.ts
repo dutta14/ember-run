@@ -20,7 +20,7 @@ export const FEEL = {
   /** Heat-critical latch (HUD pulse + heartbeat). */
   HEAT_ON: 0.75,
   HEAT_OFF: 0.7,
-  /** Camera kicks (3D metres; 2D converts with ppm). */
+  /** Camera kicks (3D metres). */
   KICK_LAND_PX: 5,
   KICK_LAND_MIN_I: 0.35,
   FOV_DASH_DEG: 1.2,

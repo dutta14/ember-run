@@ -18,9 +18,9 @@ async function open() {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: false, vibration: false }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: false, vibration: false }));
   });
-  await page.goto(`${base}?seed=1&debug=1&renderer=3d`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=1&debug=1`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug,.title-col,.title-scrim,.title::before,.title::after{display:none !important;background:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 20000 });
   return page;

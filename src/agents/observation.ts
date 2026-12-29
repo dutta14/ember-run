@@ -2,7 +2,7 @@ import type { BodyState } from '../kernel/body';
 import type { Ground } from '../kernel/ground';
 
 /**
- * What an agent sees around the body (m): 18 behind to 35 ahead (decision 3). Source: the 2D camera at its base scale,
+ * What an agent sees around the body (m): 18 behind to 35 ahead (decision 3). Source: the retired 2D camera at its base scale,
  * `RENDER.BASE_PX_PER_M` = 24 px/m across 1280 px = 53 m, with the fox at `RENDER.FOX_ANCHOR` = 35% from the left
  * (config/look/camera.ts). Copied, not derived, so a camera change can't silently change contract v1.
  */

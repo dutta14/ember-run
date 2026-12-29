@@ -132,16 +132,9 @@ export const FIRE_ART_META = defineMeta<typeof FIRE_ART>('fireArt', {
 });
 
 export const FIRE_FX_META = defineMeta<typeof FIRE_FX>('fireFx', {
-  FLAME_CAP: { label: 'Flame cap', kind: 'int', range: [0, 1040], step: 1 },
-  WALL_CAP: { label: 'Wall cap', kind: 'int', range: [0, 480], step: 1 },
-  SPARK_CAP: { label: 'Spark cap', kind: 'int', range: [0, 440], step: 1 },
-  SMOKE_CAP: { label: 'Smoke cap', kind: 'int', range: [0, 340], step: 1 },
-  INSET_SCALE: { label: 'Inset scale', range: [0.175, 0.7] },
   PLUME_PUFFS: { label: 'Plume puffs', kind: 'int', range: [0, 36], step: 1 },
   PLUME_HEIGHT: { label: 'Plume height', range: [35, 140] },
-  PLUME_RISE: { label: 'Plume rise', range: [2.5, 10] },
   CRACK_COOL_S: { label: 'Crack cool s', unit: 's', range: [15, 60] },
-  SHIMMER_PX: { label: 'Shimmer px', unit: 'px', range: [4.5, 18] },
   SHIMMER_AHEAD: { label: 'Shimmer ahead', range: [2, 8] },
   SHIMMER_BEHIND: { label: 'Shimmer behind', range: [2, 8] },
   SHIMMER_TOP_M: { label: 'Shimmer top m', unit: 'm', range: [2, 8] },

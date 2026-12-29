@@ -28,15 +28,15 @@ export interface EmberDebugHook {
   /** Fire one feel cue through renderer/audio/haptics (moments the autopilot can't reach, e.g. ember pickup). */
   cue(c: FeelCue): void;
   /**
-   * M5: typed plain-data snapshot of the last drawn frame (`render/diagnostics.ts`); `{ kind: '2d' }` on the 2D
-   * view, null while no renderer is up. `detail` adds O(instances) arrays.
+   * M5: typed plain-data snapshot of the last drawn frame (`render/diagnostics.ts`), null while no
+   * renderer is up. `detail` adds O(instances) arrays.
    */
   diagnostics(opts?: DiagnosticsOptions): RenderDiagnostics | null;
   /** Measure every drawn actor's perimeter contrast on the next drawn frame (3D only; null otherwise). */
   probeActors(): Promise<ActorProbeResult> | null;
   /** Snap the camera to its settled framing now, without stepping the sim. False without a 3D camera rig. */
   snapCamera(): boolean;
-  /** World points → CSS px and NDC depth through the live camera, in input order. Null with no renderer or on 2D. */
+  /** World points → CSS px and NDC depth through the live camera, in input order. Null with no renderer. */
   projectToScreen(points: [number, number, number][]): ScreenPoint[] | null;
   /** Time the loop's own `renderer.render` calls over a wall-clock window. Null with no renderer. */
   timeRender(opts: RenderTimingOptions): Promise<RenderTiming> | null;
@@ -87,7 +87,7 @@ export interface RenderTiming {
   p50Ms: number;
   p95Ms: number;
   maxMs: number;
-  /** False if the renderer has no GPU fence (2D path). */
+  /** False if the renderer has no GPU fence. */
   gpuSynced: boolean;
   tier: QualityTier | null;
   mode: RenderMode;

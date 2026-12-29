@@ -69,21 +69,14 @@ export const FIRE_ART = {
   EMBER_DRIFT: { k: 0.9, rate: 1.6, dustK: 0.35, dustRate: 3 },
 } as const;
 
-/** Fire spectacle budget and look (M1.5). Particle caps are per view (main / inset). */
+/** Fire spectacle look (M1.5). */
 export const FIRE_FX = {
-  FLAME_CAP: 520,
-  WALL_CAP: 240,
-  SPARK_CAP: 220,
-  SMOKE_CAP: 170,
-  INSET_SCALE: 0.35,
   /** Towering plume: puffs cycling up a wind-bent column above the main fire. */
   PLUME_PUFFS: 18,
   PLUME_HEIGHT: 70,
-  PLUME_RISE: 5,
   /** Burnt trees' glowing cracks cool over this many seconds (M4.9 Track P: 14 → 30, audit §3.5: trunks smoulder 15–40 s). */
   CRACK_COOL_S: 30,
-  /** Heat shimmer strength (px at 720 p) and reach ahead of / behind the front (m). M96-2: 8 / 16 → 4 / 4. */
-  SHIMMER_PX: 9,
+  /** Heat shimmer reach ahead of / behind the front (m). M96-2: 8 / 16 → 4 / 4. */
   SHIMMER_AHEAD: 4,
   SHIMMER_BEHIND: 4,
   /** M96-2: flame-top height above the ground used to project the band (m), UV amplitude at full strength, spatial frequency ×. */
