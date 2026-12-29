@@ -1,7 +1,7 @@
 import { defineMeta } from '../../meta';
 import type { FOX_3D, FOX_SKELETON_3D, FOX_COLORS_3D, FOX_ANIM_3D, FOX_TRAIL_FX_3D } from './fox';
 
-export const FOX_3D_META = defineMeta<typeof FOX_3D>('fox3d', {
+export const FOX_3D_META = defineMeta<typeof FOX_3D>('foxLook', {
   FOX_TAIL_SEG: { label: 'Fox tail seg', range: [0.021, 0.084] },
   'BODY.0': { label: 'Body #1', range: [-0.08, -0.02] },
   'BODY.1': { label: 'Body #2', range: [0.21, 0.84] },
@@ -22,7 +22,7 @@ export const FOX_3D_META = defineMeta<typeof FOX_3D>('fox3d', {
   'TAIL_AT.2': { label: 'Tail at #3', range: [-0.31, 0.31] },
 });
 
-export const FOX_SKELETON_3D_META = defineMeta<typeof FOX_SKELETON_3D>('foxSkeleton3d', {
+export const FOX_SKELETON_3D_META = defineMeta<typeof FOX_SKELETON_3D>('foxSkeleton', {
   'FOX_LEG.foreUp': { label: 'Fox leg fore up', range: [0.085, 0.34] },
   'FOX_LEG.foreLo': { label: 'Fox leg fore lo', range: [0.075, 0.3] },
   'FOX_LEG.hindUp': { label: 'Fox leg hind up', range: [0.105, 0.42] },
@@ -35,7 +35,7 @@ export const FOX_SKELETON_3D_META = defineMeta<typeof FOX_SKELETON_3D>('foxSkele
   'FOX_FOOTFALL.3': { label: 'Fox footfall #4', range: [0.05, 0.2] },
 });
 
-export const FOX_COLORS_3D_META = defineMeta<typeof FOX_COLORS_3D>('foxColors3d', {
+export const FOX_COLORS_3D_META = defineMeta<typeof FOX_COLORS_3D>('foxColors', {
   dorsal: { label: 'Dorsal', kind: 'color' },
   flank: { label: 'Flank', kind: 'color' },
   cream: { label: 'Cream', kind: 'color' },
@@ -49,7 +49,7 @@ export const FOX_COLORS_3D_META = defineMeta<typeof FOX_COLORS_3D>('foxColors3d'
   earIn: { label: 'Ear in', kind: 'color' },
 });
 
-export const FOX_ANIM_3D_META = defineMeta<typeof FOX_ANIM_3D>('foxAnim3d', {
+export const FOX_ANIM_3D_META = defineMeta<typeof FOX_ANIM_3D>('foxAnim', {
   'air.landT': { label: 'Air land t', range: [4.5, 18] },
   'squashT.n': { label: 'Squash t n', kind: 'int', range: [0, 18], step: 1 },
   'stretchT.n': { label: 'Stretch t n', kind: 'int', range: [0, 18], step: 1 },
@@ -118,7 +118,7 @@ export const FOX_ANIM_3D_META = defineMeta<typeof FOX_ANIM_3D>('foxAnim3d', {
   'update.setY3': { label: 'Update set y3', range: [0.385, 1.54] },
 });
 
-export const FOX_TRAIL_FX_3D_META = defineMeta<typeof FOX_TRAIL_FX_3D>('foxTrailFx3d', {
+export const FOX_TRAIL_FX_3D_META = defineMeta<typeof FOX_TRAIL_FX_3D>('foxTrailFx', {
   'update.soakMinValues': { label: 'Update soak min values', range: [0.15, 0.6] },
   'update.soakMinValues2': { label: 'Update soak min values2', range: [3, 12] },
   'update.pushWakeX': { label: 'Update push wake x', range: [0.275, 1.1] },

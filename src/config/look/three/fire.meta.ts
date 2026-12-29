@@ -1,7 +1,7 @@
 import { defineMeta } from '../../meta';
 import type { FIRE_3D, FLAME_3D, JUICE_3D, SMOKE_3D } from './fire';
 
-export const FIRE_3D_META = defineMeta<typeof FIRE_3D>('fire3d', {
+export const FIRE_3D_META = defineMeta<typeof FIRE_3D>('fireLook', {
   'LAYER_W.0': { label: 'Layer w #1', range: [0.5, 2] },
   'LAYER_W.1': { label: 'Layer w #2', range: [0.8, 3.2] },
   'LAYER_W.2': { label: 'Layer w #3', range: [1.5, 6] },
@@ -20,11 +20,11 @@ export const FIRE_3D_META = defineMeta<typeof FIRE_3D>('fire3d', {
   C_HOT: { label: 'C hot', kind: 'color' },
 });
 
-export const FLAME_3D_META = defineMeta<typeof FLAME_3D>('flame3d', {
+export const FLAME_3D_META = defineMeta<typeof FLAME_3D>('flame', {
   BACK_GAIN: { label: 'Back gain', range: [0.4, 1.6] },
 });
 
-export const JUICE_3D_META = defineMeta<typeof JUICE_3D>('juice3d', {
+export const JUICE_3D_META = defineMeta<typeof JUICE_3D>('juice', {
   C_DUST_GRASS: { label: 'C dust grass', kind: 'color' },
   C_STREAK: { label: 'C streak', kind: 'color' },
   C_MOTE: { label: 'C mote', kind: 'color' },
@@ -32,7 +32,7 @@ export const JUICE_3D_META = defineMeta<typeof JUICE_3D>('juice3d', {
   C_BACKBURN: { label: 'C backburn', kind: 'color' },
 });
 
-export const SMOKE_3D_META = defineMeta<typeof SMOKE_3D>('smoke3d', {
+export const SMOKE_3D_META = defineMeta<typeof SMOKE_3D>('smokeLook', {
   C_TOP: { label: 'C top', kind: 'color' },
   COLUMN_PUFFS: { label: 'Column puffs', kind: 'int', range: [0, 92], step: 1 },
   COLUMN_Z: { label: 'Column z', range: [-132, -33] },

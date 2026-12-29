@@ -1,7 +1,7 @@
 import { defineMeta } from '../../meta';
 import type { RABBIT_COLORS_3D, RABBIT_POSE_3D } from './rabbit';
 
-export const RABBIT_COLORS_3D_META = defineMeta<typeof RABBIT_COLORS_3D>('rabbitColors3d', {
+export const RABBIT_COLORS_3D_META = defineMeta<typeof RABBIT_COLORS_3D>('rabbitColors', {
   back: { label: 'Back', kind: 'color' },
   flank: { label: 'Flank', kind: 'color' },
   cream: { label: 'Cream', kind: 'color' },
@@ -14,7 +14,7 @@ export const RABBIT_COLORS_3D_META = defineMeta<typeof RABBIT_COLORS_3D>('rabbit
   foot: { label: 'Foot', kind: 'color' },
 });
 
-export const RABBIT_POSE_3D_META = defineMeta<typeof RABBIT_POSE_3D>('rabbitPose3d', {
+export const RABBIT_POSE_3D_META = defineMeta<typeof RABBIT_POSE_3D>('rabbitPose', {
   'ears.splayNear': { label: 'Rabbit near ear splay, sideways tilt (rad)', range: [0.07, 0.28] },
   'ears.splayFar': { label: 'Rabbit far ear splay, sideways tilt (rad)', range: [-0.28, -0.07] },
   'ears.restNearDeg': { label: 'Rabbit ear angle at rest, near ear (°)', unit: '°', range: [4, 16] },

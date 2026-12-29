@@ -1,7 +1,7 @@
 import { defineMeta } from '../../meta';
 import type { POSE_QUADRUPED_3D } from './rig';
 
-export const POSE_QUADRUPED_3D_META = defineMeta<typeof POSE_QUADRUPED_3D>('poseQuadruped3d', {
+export const POSE_QUADRUPED_3D_META = defineMeta<typeof POSE_QUADRUPED_3D>('poseQuadruped', {
   SWING: { label: 'Swing', range: [0.21, 0.84] },
   'REACH.fore': { label: 'Reach fore', range: [-1.2, -0.3] },
   'REACH.hind': { label: 'Reach hind', range: [0.3, 1.2] },

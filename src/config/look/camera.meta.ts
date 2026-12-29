@@ -19,7 +19,7 @@ export const RENDER_META = defineMeta<typeof RENDER>('render', {
   RABBIT_SCALE: { label: 'Rabbit scale', range: [0.65, 2.6] },
 });
 
-export const RENDER3D_META = defineMeta<typeof RENDER3D>('render3d', {
+export const RENDER3D_META = defineMeta<typeof RENDER3D>('camera', {
   FOV: { label: 'Fov', range: [15, 60] },
   PITCH: { label: 'Pitch', range: [-16, -4] },
   NEAR: { label: 'Near', range: [0.25, 1] },

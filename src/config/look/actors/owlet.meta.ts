@@ -1,7 +1,7 @@
 import { defineMeta } from '../../meta';
 import type { OWL_MOTION_3D, OWLET_3D, OWLET_COLORS_3D, OWLET_RIDE_3D, OWLET_POSE_3D } from './owlet';
 
-export const OWL_MOTION_3D_META = defineMeta<typeof OWL_MOTION_3D>('owlMotion3d', {
+export const OWL_MOTION_3D_META = defineMeta<typeof OWL_MOTION_3D>('owlMotion', {
   CALL_OPEN_S: { label: 'Call open s', unit: 's', range: [0.075, 0.3] },
   'P.0.0': { label: 'P #1 #1', range: [-6, -1.5] },
   'P.0.1': { label: 'P #1 #2', range: [3.5, 14] },
@@ -20,7 +20,7 @@ export const OWL_MOTION_3D_META = defineMeta<typeof OWL_MOTION_3D>('owlMotion3d'
   HOLD_EASE_S: { label: 'Hold ease s', unit: 's', range: [0.05, 0.2] },
 });
 
-export const OWLET_3D_META = defineMeta<typeof OWLET_3D>('owlet3d', {
+export const OWLET_3D_META = defineMeta<typeof OWLET_3D>('owletLook', {
   'NECK.0': { label: 'Neck #1', range: [0.003, 0.012] },
   'NECK.1': { label: 'Neck #2', range: [0.0825, 0.33] },
   'NECK.2': { label: 'Neck #3', range: [0, 0.165] },
@@ -31,7 +31,7 @@ export const OWLET_3D_META = defineMeta<typeof OWLET_3D>('owlet3d', {
   ARM: { label: 'Arm', range: [0.085, 0.34] },
 });
 
-export const OWLET_COLORS_3D_META = defineMeta<typeof OWLET_COLORS_3D>('owletColors3d', {
+export const OWLET_COLORS_3D_META = defineMeta<typeof OWLET_COLORS_3D>('owletColors', {
   belly: { label: 'Belly', kind: 'color' },
   buff: { label: 'Buff', kind: 'color' },
   crown: { label: 'Crown', kind: 'color' },
@@ -46,7 +46,7 @@ export const OWLET_COLORS_3D_META = defineMeta<typeof OWLET_COLORS_3D>('owletCol
   under: { label: 'Under', kind: 'color' },
 });
 
-export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide3d', {
+export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide', {
   'seats.front.x': { label: 'Seats front x', range: [0.03, 0.12] },
   'seats.front.y': { label: 'Seats front y', range: [0.2775, 1.11] },
   'seats.front.z': { label: 'Seats front z', range: [-42, 42] },
@@ -62,7 +62,7 @@ export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide3d'
   'steady.leanDeg': { label: 'Steady lean deg', unit: '°', range: [3, 12] },
 });
 
-export const OWLET_POSE_3D_META = defineMeta<typeof OWLET_POSE_3D>('owletPose3d', {
+export const OWLET_POSE_3D_META = defineMeta<typeof OWLET_POSE_3D>('owletPose', {
   'headLimb.lower.pose.setZ': { label: 'Head limb lower pose set z', range: [-50, -12.5] },
   'wings.lower.pose.setX': { label: 'Wings lower pose set x', range: [0.275, 1.1] },
 });

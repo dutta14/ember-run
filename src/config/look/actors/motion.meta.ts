@@ -1,7 +1,7 @@
 import { defineMeta } from '../../meta';
 import type { FOLLOWER_MOTION_3D, OWLET_IDLE_3D, FOLLOWERS_VIEW_3D } from './motion';
 
-export const FOLLOWER_MOTION_3D_META = defineMeta<typeof FOLLOWER_MOTION_3D>('followerMotion3d', {
+export const FOLLOWER_MOTION_3D_META = defineMeta<typeof FOLLOWER_MOTION_3D>('followerMotion', {
   'owlet.hop': { label: 'Owlet hop', range: [0.01, 0.04] },
   'owlet.top': { label: 'Owlet top', range: [0.16, 0.64] },
   'owlet.foldDrop': { label: 'Owlet fold drop', range: [0, 1.5] },
@@ -38,7 +38,7 @@ export const FOLLOWER_MOTION_3D_META = defineMeta<typeof FOLLOWER_MOTION_3D>('fo
   'foxLook.senseW': { label: 'Fox look sense w', range: [0.45, 1.8] },
 });
 
-export const OWLET_IDLE_3D_META = defineMeta<typeof OWLET_IDLE_3D>('owletIdle3d', {
+export const OWLET_IDLE_3D_META = defineMeta<typeof OWLET_IDLE_3D>('owletIdle', {
   'lookYaw.period': { label: 'Look yaw period', range: [1.25, 5] },
   'lookYaw.period2': { label: 'Look yaw period2', range: [1.25, 5] },
   'lookYaw.amp': { label: 'Look yaw amp', range: [20, 80] },
@@ -78,7 +78,7 @@ export const OWLET_IDLE_3D_META = defineMeta<typeof OWLET_IDLE_3D>('owletIdle3d'
   'swoopPose.pick.maxValues': { label: 'Swoop pose pick max values', range: [0.05, 0.2] },
 });
 
-export const FOLLOWERS_VIEW_3D_META = defineMeta<typeof FOLLOWERS_VIEW_3D>('followersView3d', {
+export const FOLLOWERS_VIEW_3D_META = defineMeta<typeof FOLLOWERS_VIEW_3D>('followersView', {
   'update.sr': { label: 'Update sr', range: [0.75, 3] },
   'update.n': { label: 'Update n', range: [0.005, 0.02] },
   'update.visible': { label: 'Update visible', range: [0.005, 0.02] },

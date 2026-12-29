@@ -1,11 +1,11 @@
 import { defineMeta } from '../../meta';
 import type { BACKDROP_3D, BACKDROP_ROWS_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, BUILDER_3D, CONIFER_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D, TREES_3D, BACKDROP_PINE_ROWS_3D, ASPEN_FORKS_3D } from './trees';
 
-export const BACKDROP_3D_META = defineMeta<typeof BACKDROP_3D>('backdrop3d', {
+export const BACKDROP_3D_META = defineMeta<typeof BACKDROP_3D>('backdrop', {
   C_EMIT: { label: 'C emit', kind: 'color' },
 });
 
-export const BACKDROP_ROWS_3D_META = defineMeta<typeof BACKDROP_ROWS_3D>('backdropRows3d', {
+export const BACKDROP_ROWS_3D_META = defineMeta<typeof BACKDROP_ROWS_3D>('backdropRows', {
   DENSE: { label: 'Dense', range: [0.325, 1.3] },
   FINE: { label: 'Fine', range: [0.35, 1.4] },
   KEEP_DENSE: { label: 'Keep dense', range: [0.5, 2] },
@@ -22,7 +22,7 @@ export const BACKDROP_ROWS_3D_META = defineMeta<typeof BACKDROP_ROWS_3D>('backdr
   TWIN_DOWN: { label: 'Twin down', range: [0.45, 1.8] },
 });
 
-export const FG_TRUNK_3D_META = defineMeta<typeof FG_TRUNK_3D>('fgTrunk3d', {
+export const FG_TRUNK_3D_META = defineMeta<typeof FG_TRUNK_3D>('fgTrunk', {
   FG_BAND: { label: 'Fg band', range: [0.33, 1.32] },
   FG_BAND_RAMP: { label: 'Fg band ramp', range: [0.06, 0.24] },
   FG_FOX_NDC: { label: 'Fg fox ndc', range: [0.07, 0.28] },
@@ -35,7 +35,7 @@ export const FG_TRUNK_3D_META = defineMeta<typeof FG_TRUNK_3D>('fgTrunk3d', {
   FG_BASE_MARGIN: { label: 'Fg base margin', range: [0.02, 0.08] },
 });
 
-export const FG_TRUNK_GEOMETRY_3D_META = defineMeta<typeof FG_TRUNK_GEOMETRY_3D>('fgTrunkGeometry3d', {
+export const FG_TRUNK_GEOMETRY_3D_META = defineMeta<typeof FG_TRUNK_GEOMETRY_3D>('fgTrunkGeometry', {
   'BRANCHES.0.y': { label: 'Branches #1 y', range: [2.6, 10.4] },
   'BRANCHES.0.len': { label: 'Branches #1 len', range: [1.2, 4.8] },
   'BRANCHES.0.r': { label: 'Branches #1 r', range: [0.0425, 0.17] },
@@ -53,11 +53,11 @@ export const FG_TRUNK_GEOMETRY_3D_META = defineMeta<typeof FG_TRUNK_GEOMETRY_3D>
   'BRANCHES.2.yaw': { label: 'Branches #3 yaw', range: [0.3, 1.2] },
 });
 
-export const BUILDER_3D_META = defineMeta<typeof BUILDER_3D>('builder3d', {
+export const BUILDER_3D_META = defineMeta<typeof BUILDER_3D>('builder', {
   TRUNK_W: { label: 'Trunk w', range: [0.025, 0.1] },
 });
 
-export const CONIFER_3D_META = defineMeta<typeof CONIFER_3D>('conifer3d', {
+export const CONIFER_3D_META = defineMeta<typeof CONIFER_3D>('conifer', {
   'SPIRE.rMax': { label: 'Spire r max', range: [0.0575, 0.23] },
   'SPIRE.yWide': { label: 'Spire y wide', range: [0.1, 0.4] },
   'SPIRE.y0': { label: 'Spire y0', range: [0.045, 0.18] },
@@ -88,15 +88,15 @@ export const CONIFER_3D_META = defineMeta<typeof CONIFER_3D>('conifer3d', {
   'SKIRT.stubs.2': { label: 'Skirt stubs #3', range: [0.33, 1.32] },
 });
 
-export const TREE_MATERIAL_3D_META = defineMeta<typeof TREE_MATERIAL_3D>('treeMaterial3d', {
+export const TREE_MATERIAL_3D_META = defineMeta<typeof TREE_MATERIAL_3D>('treeMaterial', {
   TREE_FAR_FOG_CUT: { label: 'Tree far fog cut', range: [0.3, 1.2] },
 });
 
-export const TREE_SPECIES_3D_META = defineMeta<typeof TREE_SPECIES_3D>('treeSpecies3d', {
+export const TREE_SPECIES_3D_META = defineMeta<typeof TREE_SPECIES_3D>('treeSpecies', {
   GAP_WHORL: { label: 'Gap whorl', range: [2, 8] },
 });
 
-export const TREES_3D_META = defineMeta<typeof TREES_3D>('trees3d', {
+export const TREES_3D_META = defineMeta<typeof TREES_3D>('trees', {
   IGNITE_S: { label: 'Ignite s', unit: 's', range: [0.6, 2.4] },
   COLLAPSE_S: { label: 'Collapse s', unit: 's', range: [0.45, 1.8] },
   C_EM_IGNITE: { label: 'C em ignite', kind: 'color' },
@@ -106,7 +106,7 @@ export const TREES_3D_META = defineMeta<typeof TREES_3D>('trees3d', {
   C_CRACK_COLD: { label: 'C crack cold', kind: 'color' },
 });
 
-export const BACKDROP_PINE_ROWS_3D_META = defineMeta<typeof BACKDROP_PINE_ROWS_3D>('backdropPineRows3d', {
+export const BACKDROP_PINE_ROWS_3D_META = defineMeta<typeof BACKDROP_PINE_ROWS_3D>('backdropPineRows', {
   'far.z': { label: 'Far z', range: [-120, -30] },
   'far.spacing': { label: 'Far spacing', range: [1.3, 5.2] },
   'far.hMin': { label: 'Far h min', range: [3.5, 14] },
@@ -121,7 +121,7 @@ export const BACKDROP_PINE_ROWS_3D_META = defineMeta<typeof BACKDROP_PINE_ROWS_3
   'near.hMax': { label: 'Near h max', range: [6.5, 26] },
 });
 
-export const ASPEN_FORKS_3D_META = defineMeta<typeof ASPEN_FORKS_3D>('aspenForks3d', {
+export const ASPEN_FORKS_3D_META = defineMeta<typeof ASPEN_FORKS_3D>('aspenForks', {
   'young.0.0': { label: 'Young #1 #1', range: [0.24, 0.96] },
   'young.0.1': { label: 'Young #1 #2', range: [0.15, 0.6] },
   'young.0.2': { label: 'Young #1 #3', range: [0.1, 0.4] },

@@ -66,29 +66,29 @@ describe('S1 contract: a runtime tuning change shows after a rebuild (decision 2
   it('turns the rabbit\'s near and far ears by the rest angles', () => {
     const near = earZ(0, 0);
     const far = earZ(1, 0);
-    set('rabbitPose3d.ears.restNearDeg', get('rabbitPose3d.ears.restNearDeg') + 10);
-    set('rabbitPose3d.ears.restFarDeg', get('rabbitPose3d.ears.restFarDeg') - 4);
+    set('rabbitPose.ears.restNearDeg', get('rabbitPose.ears.restNearDeg') + 10);
+    set('rabbitPose.ears.restFarDeg', get('rabbitPose.ears.restFarDeg') - 4);
     expect(earZ(0, 0)).toBeCloseTo(near - 10 * DEG, 9);
     expect(earZ(1, 0)).toBeCloseTo(far + 4 * DEG, 9);
   });
 
   it('lays the ears back further at a run with the run lay-back', () => {
     const run = earZ(0, 1);
-    set('rabbitPose3d.ears.runLayBackDeg', get('rabbitPose3d.ears.runLayBackDeg') + 12);
+    set('rabbitPose.ears.runLayBackDeg', get('rabbitPose.ears.runLayBackDeg') + 12);
     expect(earZ(0, 1)).toBeCloseTo(run - 12 * DEG, 9);
   });
 
   it('raises the rabbit\'s hop with its hop height', () => {
     const h = scatterHop(0.4);
     expect(h).toBeGreaterThan(0);
-    set('followerMotion3d.rabbit.hop', get('followerMotion3d.rabbit.hop') * 2);
+    set('followerMotion.rabbit.hop', get('followerMotion.rabbit.hop') * 2);
     expect(scatterHop(0.4)).toBeCloseTo(2 * h, 12);
   });
 
   it('recolours the rabbit\'s coat when its body is rebuilt', () => {
     const colours = (): number[] => Array.from(rabbit.body().geo.getAttribute('color').array);
     const before = colours();
-    set('rabbitColors3d.back', 0x00ff00);
+    set('rabbitColors.back', 0x00ff00);
     expect(colours()).not.toEqual(before);
   });
 
@@ -96,7 +96,7 @@ describe('S1 contract: a runtime tuning change shows after a rebuild (decision 2
     const bed = C_BED();
     const sun = sunDir();
     const sunBefore = sun.clone();
-    set('fire3d.C_BED', 0x123456);
+    set('fireLook.C_BED', 0x123456);
     set('skyArt.SUN.dir.0', get('skyArt.SUN.dir.0') + 0.5);
     expect(C_BED()).toBe(bed);
     expect(C_BED().equals(new Color(0x123456))).toBe(true);
