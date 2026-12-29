@@ -1,0 +1,79 @@
+/**
+ * The registry check (S1 architecture §6.3): the studio names no key itself, every value it shows is a number the
+ * game reads, and every look value in the Characters modules is either shown under an animal or left out by name.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { listTunables, locate } from '../config/registry';
+import { ANIMALS, EXCLUDED, RULES, characterKeys, placementOf, tunables, valueOf } from './registry';
+
+const STUDIO_SRC = join(__dirname, '../../studio/src');
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? files(p) : /\.(ts|tsx)$/.test(n) ? [p] : [];
+  });
+}
+
+/** Any string literal in `text` that is a registry key or a key prefix ('foxColors.' or 'actorArt.LOOK'). */
+function hardCodedKeys(text: string, keys: readonly string[]): string[] {
+  const tables = new Set(keys.map((k) => k.split('.')[0]));
+  const all = new Set(keys);
+  const out: string[] = [];
+  for (const m of text.matchAll(/(['"`])([A-Za-z][\w.]*)\1/g)) {
+    const s = m[2] ?? '';
+    const head = s.split('.')[0] ?? '';
+    if (all.has(s) || (s.includes('.') && tables.has(head))) out.push(s);
+  }
+  return out;
+}
+
+describe('studio registry', () => {
+  const keys = listTunables().map((e) => e.key);
+
+  it('has no hard-coded keys in the studio app', () => {
+    // Tests name real keys on purpose (a fixture row); the app itself reads every key from the registry.
+    const app = files(STUDIO_SRC).filter((f) => !/\.test\.tsx?$|[\\/]test[\\/]/.test(f));
+    expect(app.length).toBeGreaterThan(10);
+    const found = app.flatMap((f) => hardCodedKeys(readFileSync(f, 'utf8'), keys).map((k) => `${f}: ${k}`));
+    expect(found).toEqual([]);
+  });
+
+  it('catches a hard-coded key (fixture)', () => {
+    expect(hardCodedKeys(`setValue('foxColors.rim', 1); const p = "actorArt.LOOK";`, keys)).toEqual(['foxColors.rim', 'actorArt.LOOK']);
+    expect(hardCodedKeys(`t('studio.save.title'); const s = 'fox';`, keys)).toEqual([]);
+  });
+
+  it('shows only numbers the game reads, each with its place in the file', () => {
+    for (const a of ANIMALS)
+      for (const t of tunables(a)) {
+        expect(Number.isFinite(valueOf(t.key)), t.key).toBe(true);
+        expect(locate(t.key).module).toMatch(/^look\//);
+      }
+  });
+
+  it('places or names the exclusion of every look value in the Characters modules', () => {
+    const missing = characterKeys().filter((k) => !k.placement && !Object.keys(EXCLUDED).some((p) => k.key === p || k.key.startsWith(`${p}.`)));
+    expect(missing.map((k) => k.key)).toEqual([]);
+  });
+
+  it('shows something for every animal, and every rule still matches a key', () => {
+    for (const a of ANIMALS) expect(tunables(a).length, a).toBeGreaterThan(20);
+    const unused = RULES.filter(([p]) => !keys.some((k) => k === p || k.startsWith(`${p}.`))).map(([p]) => p);
+    expect(unused).toEqual([]);
+  });
+
+  it('shows values shared by several animals under each of them', () => {
+    const shared = characterKeys().filter((k) => (k.placement?.animals.length ?? 0) > 1);
+    expect(shared.length).toBeGreaterThan(0);
+    const under = new Map(ANIMALS.map((a) => [a, new Set(tunables(a).map((t) => t.key))]));
+    for (const k of shared) for (const a of k.placement?.animals ?? []) expect(under.get(a)?.has(k.key), `${k.key} under ${a}`).toBe(true);
+  });
+
+  it('leaves out excluded and 2D-only keys', () => {
+    expect(placementOf('actorArt.LOOK.sensor')).toBeNull();
+    expect(Object.keys(EXCLUDED).every((p) => !keys.some((k) => (k === p || k.startsWith(`${p}.`)) && placementOf(k)) || RULES.some(([r]) => r.startsWith(`${p}.`)))).toBe(true);
+  });
+});

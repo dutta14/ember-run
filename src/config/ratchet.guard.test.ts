@@ -97,6 +97,7 @@ describe('M9.97 ratchet guard', () => {
 const COUNTED: readonly string[] = [];
 
 const ALLOW: Readonly<Record<string, string>> = {
+  'studio-api/settings.ts:STUDIO_STAGE': "the Character Studio's own stage numbers, never in the game's bundle (S1 decision 10)",
   'agents/contract.ts:CONTRACT_VERSION': 'protocol version',
   'agents/ember/env.ts:EMBER_MAX_STEPS': 'agent episode cap (bots, not players)',
   'agents/ember/policies.ts:DASH_NEAR': 'bot policy (agents, not players)',

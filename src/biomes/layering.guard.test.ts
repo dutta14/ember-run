@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
 /**
- * M7 layering guard (architecture §4.3, PM criterion 39), with M9.97's meta, registry and config-group edges: scans source text, so a forbidden import fails here even
+ * M7 layering guard (architecture §4.3, PM criterion 39), with M9.97's meta, registry and config-group edges and S1's studio API edge (only `studio-api/` reads the registry beside it; game code never imports `studio-api/`): scans source text, so a forbidden import fails here even
  * when it would type-check. Keys are paths relative to `src/`.
  */
 const strip = (files: Record<string, string>, from: string): Record<string, string> =>
@@ -44,8 +44,10 @@ export function layeringViolations(files: Record<string, string>): string[] {
         if (GAMEPLAY_HALF.has(file) && /presentation$/.test(e.to)) bad('the gameplay half never reads presentation');
       }
       if (file.startsWith('sim/') && PRESENTATION.has(e.to)) bad('the sim never reads presentation');
-      if (!isTest(file) && file !== 'config/registry.ts' && (e.to.endsWith('.meta') || e.to === 'config/registry'))
+      const studioApi = file.startsWith('studio-api/');
+      if (!isTest(file) && file !== 'config/registry.ts' && (e.to.endsWith('.meta') || (e.to === 'config/registry' && !studioApi)))
         bad('only the registry imports meta; game code never imports either');
+      if (!isTest(file) && !studioApi && e.to.startsWith('studio-api/')) bad("game code never imports the studio's API");
       if (file.startsWith('config/') && !isTest(file) && !e.to.startsWith('config/')) {
         const speciesType = file === 'config/look/actors/shared.ts' && e.to === 'sim/model' && e.typeOnly;
         if (!speciesType) bad('config/ imports only config/');
@@ -86,6 +88,8 @@ describe('M7 layering guard', () => {
         'render/three/actors/rabbit.ts': "import { RABBIT_META } from '../../../config/look/actors/rabbit.meta';",
         'game/loop.ts': "import { listTunables } from '../config/registry';",
         'config/rules/world.ts': "import type { FOX_META } from './fox.meta';",
+        'render/three/actors/view.ts': "import { tunables } from '../../../studio-api/registry';",
+        'studio-api/stage.ts': "import { FOX_META } from '../config/look/actors/fox.meta';",
       }),
     ).toEqual([
       'biomes/schedule.ts → sim/world: biomes/ is a leaf',
@@ -99,6 +103,8 @@ describe('M7 layering guard', () => {
       'render/three/actors/rabbit.ts → config/look/actors/rabbit.meta: only the registry imports meta; game code never imports either',
       'game/loop.ts → config/registry: only the registry imports meta; game code never imports either',
       'config/rules/world.ts → config/rules/fox.meta: only the registry imports meta; game code never imports either',
+      "render/three/actors/view.ts → studio-api/registry: game code never imports the studio's API",
+      'studio-api/stage.ts → config/look/actors/fox.meta: only the registry imports meta; game code never imports either',
     ]);
   });
 
