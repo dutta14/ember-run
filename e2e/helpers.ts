@@ -21,7 +21,7 @@ export const VIEWPORTS = {
 
 export interface OpenOptions {
   seed?: number;
-  /** Extra query string, e.g. `renderer=2d`. */
+  /** Extra query string, e.g. `halo=1`. */
   query?: string;
   /** Saved settings injected before load (merged over sane test defaults). */
   settings?: Record<string, unknown> | null;
@@ -30,11 +30,11 @@ export interface OpenOptions {
 }
 
 /**
- * Low quality by default: on CI's software WebGL a High frame takes ~3 s (Low ~1 s, 2D ~0.3 s), and every
+ * Low quality by default: on CI's software WebGL a High frame takes ~3 s (Low ~1 s), and every
  * Playwright action waits for frames. Tests of a High-only feature (LUT grade, god rays, shadow map, DPR
  * cap) or of the tier itself ask for `quality: 'high'`.
  */
-export const DEFAULT_SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', view: '3d', sound: true, vibration: false };
+export const DEFAULT_SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', sound: true, vibration: false };
 
 /**
  * Known-harmless driver messages from CI's software WebGL (SwiftShader). They describe missing
@@ -177,10 +177,10 @@ export const sample = (page: Page): Promise<Sample> =>
     };
   });
 
-/** The typed 3D snapshot of the last drawn frame (`__ember.diagnostics()`); fails naming the kind on 2D or no renderer. */
+/** The typed 3D snapshot of the last drawn frame (`__ember.diagnostics()`); fails if there is no renderer. */
 export async function diag3(page: Page, opts: DiagnosticsOptions = {}): Promise<ThreeDiagnostics> {
   const d = await page.evaluate((o) => window.__ember!.diagnostics(o), opts);
-  if (d?.kind !== '3d') throw new Error(`expected 3D diagnostics, got ${d ? `kind '${d.kind}'` : 'null (no renderer)'}`);
+  if (!d) throw new Error('expected 3D diagnostics, got null (no renderer)');
   return d;
 }
 

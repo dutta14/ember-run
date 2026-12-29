@@ -13,8 +13,7 @@ const KIND_WILD = 0 as FireKind;
 
 test.describe('M4.9 physics: heat in the flames', () => {
   test('a fox that stops in the open and waits for the wildfire to pass dies in the flames', async ({ page }) => {
-    // 2D: the run-over screen is the Solid UI, the same in both views.
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     // Hands-off to x 100 (open grass on seed 1), then stand still: brake while moving forward, let go once
     // walking back faster than 0.5 m/s, decided every sim step (onStep), so vx stays oscillating around 0
     // however slowly CI draws frames. Installed on the title, so it runs from the first step.

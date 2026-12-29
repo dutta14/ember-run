@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { ConsoleWatch, RUN_ON, fastForward, nextFrames, open, startRun } from './helpers';
 
 const steps = (page: Page): Promise<number> => page.evaluate(() => window.__ember!.world.steps);
-const kind = (page: Page): Promise<string | undefined> => page.evaluate(() => window.__ember!.info()?.kind);
 const gpu = (page: Page): Promise<{ geo: number; tex: number }> =>
   page.evaluate(() => {
     const i = window.__ember!.info()!;
@@ -43,30 +42,10 @@ test.describe('M6 lifecycle: no resource build-up after the hub split', () => {
     watch.expectClean();
   });
 
-  test('3D → 2D → 3D three times on the title keeps one canvas and returns to the first load’s geometry count', async ({ page }) => {
-    test.setTimeout(150_000);
-    const watch = new ConsoleWatch(page);
-    await open(page);
-    await nextFrames(page, 2);
-    const first = await gpu(page);
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    for (let i = 0; i < 3; i++) {
-      await page.getByRole('radio', { name: '2D', exact: true }).check();
-      await expect.poll(() => kind(page), { timeout: 30_000 }).toBe('2d');
-      await expect(page.locator('.app-stage canvas')).toHaveCount(1);
-      await page.getByRole('radio', { name: '3D', exact: true }).check();
-      await expect.poll(() => kind(page), { timeout: 45_000 }).toBe('3d');
-      await expect(page.locator('.app-stage canvas')).toHaveCount(1);
-    }
-    await nextFrames(page, 2);
-    expect((await gpu(page)).geo).toBe(first.geo);
-    watch.expectClean();
-  });
-
-  test('on the 2D view 5 restarts keep at most one audio context and a stable node count', async ({ page }) => {
+  test('5 restarts keep at most one audio context and a stable node count', async ({ page }) => {
     test.setTimeout(120_000);
     const watch = new ConsoleWatch(page);
-    await open(page, { query: 'renderer=2d' });
+    await open(page);
     await startRun(page, RUN_ON);
     await fastForward(page, 5, { pause: true });
     const audio = (): Promise<{ contexts: number; nodes: number; voices: number }> =>

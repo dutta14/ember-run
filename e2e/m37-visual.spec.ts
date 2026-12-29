@@ -465,20 +465,4 @@ test.describe('M3.7 world detail and scene health', () => {
     expect(watch.glErrors()).toEqual([]);
     watch.expectClean();
   });
-
-  test('the 2D renderer (?renderer=2d) still plays with no console errors and no Three grade', async ({ page }) => {
-    const watch = new ConsoleWatch(page);
-    const requested: string[] = [];
-    page.on('request', (r) => requested.push(r.url()));
-    await open(page, { query: 'renderer=2d' });
-    expect(await page.evaluate(() => window.__ember!.info()?.kind)).toBe('2d');
-    await startRun(page);
-    const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-    // 3 more sim seconds; hands-off the fox runs ~8.4 m/s on seed 1. Then draw on in 2D.
-    await fastForward(page, 3);
-    await nextFrames(page, 2);
-    expect(await page.evaluate(() => window.__ember!.world.fox.x)).toBeGreaterThan(x0 + 10);
-    expect(requested.some((u) => /\/src\/render\/three\/(grade|post|props|shadows)\.ts/.test(u)), 'no M3.7 Three modules load in 2D').toBe(false);
-    watch.expectClean();
-  });
 });

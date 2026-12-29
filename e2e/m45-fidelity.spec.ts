@@ -13,18 +13,15 @@ export type { EmberDebugHook } from '../src/game/debugHook';
  * - stream / refuge: the proven seed-1 "stay" autopilot, one shared run for the stream, toast and marker checks.
  * Sim stretches with nothing drawn under test are fast-forwarded (`fastForwardUntil`); drawn output is then
  * checked over real frames. Low quality: nothing here is High-only (the contour, actor and halo materials and
- * the understorey are built on every tier), and a Low frame is ~3× cheaper on CI. Pure title and HUD DOM
- * checks use the 2D view, which has the same Solid UI.
+ * the understorey are built on every tier), and a Low frame is ~3× cheaper on CI.
  * "The asset is in the scene" checks (docs/README.md, Definition of done (tests)) read the typed
  * `window.__ember.diagnostics()` snapshot (M5): `actors.layers` (lit, contour, legacy halo per family),
  * `actors.drawn`, `layers` (ground, water, shrubs, tufts) and `detail.groundSurface`; everything else is DOM or sim
  * state.
  */
 
-/** Title and HUD DOM checks: the Solid UI is the same over the 2D view, which draws ~3× faster on CI. */
-const TWO_D = 'renderer=2d';
 const STAY: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 };
-const SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', view: '3d', sound: true, vibration: false };
+const SETTINGS = { v: 1, reducedMotion: false, reducedFlash: false, quality: 'low', sound: true, vibration: false };
 
 class Console {
   readonly errors: string[] = [];
@@ -374,7 +371,7 @@ test.describe.serial('M4.5 seed-1 stay run: stream, toast stack and refuge marke
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test.describe('M4.5 U interface', () => {
   test('the HUD labels the score with a visual "Score" label hidden from screen readers', async ({ page }) => {
-    await openGame(page, { query: TWO_D });
+    await openGame(page);
     await startRun(page);
     const label = page.locator('.hud-score .hud-score-label');
     await expect(label).toBeVisible();
@@ -384,7 +381,7 @@ test.describe('M4.5 U interface', () => {
   });
 
   test('the title shows 24 animated ember motes around the wordmark', async ({ page }) => {
-    await openGame(page, { query: TWO_D });
+    await openGame(page);
     const motes = page.locator('.title-motes i');
     await expect(motes).toHaveCount(24);
     await expect(page.locator('.title-motes')).not.toHaveCSS('display', 'none');
@@ -392,14 +389,14 @@ test.describe('M4.5 U interface', () => {
   });
 
   test('with reduced motion the title shows no ember motes', async ({ page }) => {
-    await openGame(page, { query: TWO_D, settings: { reducedMotion: true } });
+    await openGame(page, { settings: { reducedMotion: true } });
     await expect(page.locator('.app')).toHaveAttribute('data-reduced-motion', 'true');
     await expect(page.locator('.title-motes')).toHaveCSS('display', 'none');
   });
 
   test('at 1280×720 the first-launch How to play sits beside the wordmark without covering it, and the duplicate prompt is hidden', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await openGame(page, { query: TWO_D });
+    await openGame(page);
     const panel = page.locator('#title-howto');
     await expect(panel).toBeVisible();
     const name = page.locator('.title-name');
@@ -416,13 +413,13 @@ test.describe('M4.5 U interface', () => {
   });
 
   test('the How to play controls show M as a keycap', async ({ page }) => {
-    await openGame(page, { query: TWO_D });
+    await openGame(page);
     await expect(page.locator('#title-howto')).toBeVisible();
     await expect(page.locator('#title-howto .title-controls-list kbd', { hasText: /^M$/ })).toHaveCount(1);
   });
 
   test('on first launch the How to play play button has focus and Enter starts the run', async ({ page }) => {
-    await openGame(page, { query: TWO_D });
+    await openGame(page);
     await expect(page.locator('#title-howto .title-flyout-play')).toBeFocused();
     await page.keyboard.press('Enter');
     await until(page, () => (window.__ember?.world.time ?? 0) > 0, 20_000, 'the run to start');
@@ -441,24 +438,5 @@ test.describe('M4.5 U interface', () => {
     await resume.click();
     await expect(page.locator('.hud-toasts')).toHaveCSS('visibility', 'visible');
     await expect(page.locator('.er3d-overlay')).toHaveCSS('visibility', 'visible');
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test.describe('M4.5 2D fallback', () => {
-  test('?renderer=2d still loads and plays a run with no console errors and no 3D overlay', async ({ page }) => {
-    const watch = new Console(page);
-    await openGame(page, { query: 'renderer=2d' });
-    expect(await page.evaluate(() => window.__ember!.info()!.kind)).toBe('2d');
-    await startRun(page);
-    const x0 = await page.evaluate(() => window.__ember!.world.fox.x);
-    await page.keyboard.down('ArrowRight');
-    try {
-      await untilArg(page, (x) => window.__ember!.world.fox.x > x + 2, x0, 30_000, 'the fox to move right');
-    } finally {
-      await page.keyboard.up('ArrowRight');
-    }
-    await expect(page.locator('.er3d-overlay')).toHaveCount(0);
-    watch.expectClean();
   });
 });
