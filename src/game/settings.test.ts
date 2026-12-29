@@ -38,6 +38,19 @@ describe('settings', () => {
     expect(DEFAULT_SETTINGS).not.toHaveProperty('view');
   });
 
+  it('loads a pre-M9.975 record that still carries view, keeps every other field and drops view on the next save', () => {
+    for (const view of ['2d', '3d']) {
+      const st = new SafeStorage(null);
+      st.set(SETTINGS_KEY, JSON.stringify({ v: 1, reducedMotion: true, reducedFlash: true, quality: 'high', view, volMusic: 25 }));
+      const s = loadSettings(st);
+      expect(s).toEqual(S({ reducedMotion: true, reducedFlash: true, quality: 'high', volMusic: 25 }));
+      expect(s).not.toHaveProperty('view');
+      saveSettings(st, s);
+      expect(JSON.parse(st.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('view');
+      expect(loadSettings(st)).toEqual(s);
+    }
+  });
+
   it('treats an unknown graphics level as Auto', () => {
     const st = new SafeStorage(null);
     st.set(SETTINGS_KEY, JSON.stringify({ v: 1, quality: 'ultra' }));

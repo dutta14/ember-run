@@ -583,6 +583,24 @@ describe('GameController renderer lifecycle', () => {
       expect(game.currentWorld.steps).toBeGreaterThan(0);
     });
 
+    it('rebuilds the view quietly when a frame throws on the title, and Play still starts a run', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { game, store, f } = setup();
+      const { r } = await f.finish();
+      throwingOnRender(r);
+      game.tick(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(r.destroy).toHaveBeenCalledTimes(1);
+      expect(f.loads).toHaveLength(2);
+      expect(store[0].screen).toBe('title');
+      expect(store[0].error).toBeNull();
+      await f.finish();
+      expect(store[0].error).toBeNull();
+      game.play();
+      expect(store[0].screen).toBe('playing');
+      expect(toastTexts(store)).toEqual([]);
+    });
+
     it('shows the generic error screen on a second frame throw in the session', async () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
       const { game, f } = setup();
