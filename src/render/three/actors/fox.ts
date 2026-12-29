@@ -138,7 +138,7 @@ export class FoxActor {
     this.stretchT += dt;
     // M4.9 (audit §8.3): the landing squash scales with the touchdown's impact speed (held, then eased back).
     let sy = 1 - landSquash(p.landImpact, load) * calm * landEnvelope(this.squashT);
-    if (this.stretchT < FOX_ANIM_3D.update.n) sy = 1 + FOX_ANIM_3D.update.sy * (1 - this.stretchT / FOX_ANIM_3D.update.sy2);
+    if (this.stretchT < FOX_ANIM_3D.update.n) sy = 1 + FOX_ANIM_3D.update.sy * (1 - this.stretchT / FOX_ANIM_3D.update.n);
     let sx = 1 / Math.sqrt(sy);
     if (p.dashing) {
       sx *= FOX_ANIM_3D.update.sx;
@@ -171,7 +171,7 @@ export class FoxActor {
     // Head stabilisation: counter 70% of the gait pitch and spine flex and most of the bob, so the eyes travel level.
     // Idle look-back toward the fire every ~6 s once still for 1.5 s (yaw 35° over 400 ms, hold 600, back 500).
     const head = this.bone(FOX_BONE.head);
-    const lookT = this.stillT > FOX_ANIM_3D.update.lookT && !f.flags.reducedMotion ? (this.stillT - FOX_ANIM_3D.update.lookT2) % 6 : FOX_ANIM_3D.update.lookT3;
+    const lookT = this.stillT > FOX_ANIM_3D.update.lookT && !f.flags.reducedMotion ? (this.stillT - FOX_ANIM_3D.update.lookT) % 6 : FOX_ANIM_3D.update.lookT3;
     const look = lookT < 0.4 ? smooth01(lookT / 0.4) : lookT < 1 ? 1 : lookT < FOX_ANIM_3D.update.look ? 1 - smooth01((lookT - 1) / 0.5) : 0;
     head.rotation.set(0, FOX_ANIM_3D.update.setY * DEG * look, -(pitch - G.gaitPitch) * FOX_ANIM_3D.update.setZ - G.gaitPitch * FOX_ANIM_3D.update.setZ2 - G.flex * FOX_ANIM_3D.update.setZ3 - FOX_ANIM_3D.update.setZ4 * DEG * load);
     head.position.y = FOX_ANIM_3D.update.y - G.bob * FOX_ANIM_3D.update.y2;
@@ -208,7 +208,7 @@ export class FoxActor {
 
     // Ears: springs on the head's bob, flat back 25° near the fire (n > 0.6), an idle flick every 3–7 s.
     for (let j = 0; j < 2; j++) {
-      const back = f.n > FOX_ANIM_3D.update.back ? FOX_ANIM_3D.update.back2 * DEG * Math.min(1, (f.n - FOX_ANIM_3D.update.backMinValues) / FOX_ANIM_3D.update.backMinValues2) : 0;
+      const back = f.n > FOX_ANIM_3D.update.back ? FOX_ANIM_3D.update.back2 * DEG * Math.min(1, (f.n - FOX_ANIM_3D.update.back) / FOX_ANIM_3D.update.backMinValues2) : 0;
       const period = FOX_ANIM_3D.update.period + FOX_ANIM_3D.update.period2 * h01(j, Math.floor(f.time / FOX_ANIM_3D.update.periodFloorX) + 11);
       const flick = !moving && (f.time + j * FOX_ANIM_3D.update.flick) % period < FOX_ANIM_3D.update.flick2 ? FOX_ANIM_3D.update.flick3 : 0;
       const target = back + flick - FOX_ANIM_3D.update.target10 * DEG * Math.max(-1, Math.min(1, G.bob * FOX_ANIM_3D.update.targetMinValues3)) * calm;

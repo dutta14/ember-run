@@ -72,7 +72,7 @@ export function lookYaw(t: number, salt: number, rest: number): number {
   const period = OWLET_IDLE_3D.lookYaw.period + OWLET_IDLE_3D.lookYaw.period2 * hash3(salt, 1, 2);
   const ph = (t + salt * 0.731) % period;
   const amp = (OWLET_IDLE_3D.lookYaw.amp + OWLET_IDLE_3D.lookYaw.amp2 * hash3(salt, Math.floor((t + salt * 0.731) / period), 3)) * DEG;
-  const k = ph < OWLET_IDLE_3D.lookYaw.k ? ph / OWLET_IDLE_3D.lookYaw.k2 : ph < OWLET_IDLE_3D.lookYaw.k3 ? 1 : ph < 1 ? 1 - (ph - OWLET_IDLE_3D.lookYaw.k4) / OWLET_IDLE_3D.lookYaw.k5 : 0;
+  const k = ph < OWLET_IDLE_3D.lookYaw.k ? ph / OWLET_IDLE_3D.lookYaw.k : ph < OWLET_IDLE_3D.lookYaw.k3 ? 1 : ph < 1 ? 1 - (ph - OWLET_IDLE_3D.lookYaw.k3) / (1 - OWLET_IDLE_3D.lookYaw.k3) : 0;
   const e = k * k * (3 - 2 * k);
   return rest - amp * e;
 }
@@ -149,9 +149,9 @@ function swoopFlap(t: number): number {
   const hold = Math.abs(t - OWL_MOTION_3D.PICK_S);
   if (hold <= holdS) return 0;
   if (b < 0) return OWLET_IDLE_3D.swoopFlap.ret * DEG * Math.min(1, (hold - holdS) / OWL_MOTION_3D.HOLD_EASE_S);
-  if (b < 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret2 * DEG * Math.min(1, b / OWL_MOTION_3D.HOLD_EASE_S) + OWLET_IDLE_3D.swoopFlap.ret3 * DEG * Math.cos((b / OWL_MOTION_3D.BEAT_S) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * OWL_MOTION_3D.BEAT_S))) ** OWLET_IDLE_3D.swoopFlap.ret4;
+  if (b < 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret * DEG * Math.min(1, b / OWL_MOTION_3D.HOLD_EASE_S) + OWLET_IDLE_3D.swoopFlap.ret3 * DEG * Math.cos((b / OWL_MOTION_3D.BEAT_S) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * OWL_MOTION_3D.BEAT_S))) ** OWLET_IDLE_3D.swoopFlap.ret4;
   if (b >= 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret5 * DEG + OWLET_IDLE_3D.swoopFlap.ret6 * DEG * Math.cos(((b - 2 * OWL_MOTION_3D.BEAT_S) / OWLET_IDLE_3D.swoopFlap.cosX) * Math.PI * 2);
-  return OWLET_IDLE_3D.swoopFlap.ret7 * DEG;
+  return OWLET_IDLE_3D.swoopFlap.ret * DEG;
 }
 
 /**
@@ -162,7 +162,7 @@ function swoopFlap(t: number): number {
 export function swoopPose(t: number, total: number, reducedMotion: boolean): SwoopPose {
   if (reducedMotion) {
     const fadeIn = Math.min(1, t / OWLET_IDLE_3D.swoopPose.fadeInMinValues);
-    const fadeOut = t < OWLET_IDLE_3D.swoopPose.fadeOut ? 1 : Math.max(0, 1 - (t - OWLET_IDLE_3D.swoopPose.fadeOutMaxValues) / OWLET_IDLE_3D.swoopPose.fadeOutMaxValues2);
+    const fadeOut = t < OWLET_IDLE_3D.swoopPose.fadeOut ? 1 : Math.max(0, 1 - (t - OWLET_IDLE_3D.swoopPose.fadeOut) / OWLET_IDLE_3D.swoopPose.fadeOutMaxValues2);
     return { px: OWLET_IDLE_3D.swoopPose.px, py: 0, pz: OWLET_IDLE_3D.swoopPose.pz, parent: fadeIn * fadeOut, flap: OWLET_IDLE_3D.swoopPose.flap * DEG, pick: 0, owlet: t < OWLET_IDLE_3D.swoopPose.owlet ? 1 : 0 };
   }
   const u = Math.min(1, Math.max(0, t / total));

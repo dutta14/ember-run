@@ -289,7 +289,7 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       f.frequency.exponentialRampToValueAtTime(SOUND_RECIPES.dash.build.expRampValue2 * k, at + SOUND_RECIPES.dash.build.expRampEndTime2);
       const p0 = v.panner.pan.value;
       v.panner.pan.setValueAtTime(Math.max(-1, p0 - SOUND_RECIPES.dash.build.maxValues), at);
-      v.panner.pan.linearRampToValueAtTime(Math.min(1, p0 + SOUND_RECIPES.dash.build.minValues), at + SOUND_RECIPES.dash.build.linRampEndTime);
+      v.panner.pan.linearRampToValueAtTime(Math.min(1, p0 + SOUND_RECIPES.dash.build.maxValues), at + SOUND_RECIPES.dash.build.linRampEndTime);
     },
   },
   dashDenied: {
@@ -727,7 +727,7 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       return SOUND_RECIPES.uiSlider.max;
     },
     bus: 'ui',
-    build: (v, p, at) => void tone(v, 'triangle', SOUND_RECIPES.uiSlider.build.toneF * Math.pow(SOUND_RECIPES.uiSlider.build.powX, Math.max(0, Math.min(SOUND_RECIPES.uiSlider.build.minValues, p.i ?? SOUND_RECIPES.uiSlider.build.minValues2)) / SOUND_RECIPES.uiSlider.build.powY), at, SOUND_RECIPES.uiSlider.build.toneA, SOUND_RECIPES.uiSlider.build.toneD, SOUND_RECIPES.uiSlider.build.toneDb),
+    build: (v, p, at) => void tone(v, 'triangle', SOUND_RECIPES.uiSlider.build.toneF * Math.pow(SOUND_RECIPES.uiSlider.build.powX, Math.max(0, Math.min(SOUND_RECIPES.uiSlider.build.minValues, p.i ?? SOUND_RECIPES.uiSlider.build.minValues2)) / SOUND_RECIPES.uiSlider.build.minValues), at, SOUND_RECIPES.uiSlider.build.toneA, SOUND_RECIPES.uiSlider.build.toneD, SOUND_RECIPES.uiSlider.build.toneDb),
   },
   uiPause: {
     get prio(): number {

@@ -160,8 +160,8 @@ export class Footsteps {
     const a = this.phase;
     const b = a + hz * dt;
     this.phase = b % 1;
-    if (Math.floor(b - SOUND_SCENE_CURVES.update.floorX) > Math.floor(a - SOUND_SCENE_CURVES.update.floorX2)) return 1;
-    if (Math.floor(b - SOUND_SCENE_CURVES.update.floorX3) > Math.floor(a - SOUND_SCENE_CURVES.update.floorX4)) return 2;
+    if (Math.floor(b - SOUND_SCENE_CURVES.update.floorX) > Math.floor(a - SOUND_SCENE_CURVES.update.floorX)) return 1;
+    if (Math.floor(b - SOUND_SCENE_CURVES.update.floorX3) > Math.floor(a - SOUND_SCENE_CURVES.update.floorX3)) return 2;
     return 0;
   }
 }
@@ -259,8 +259,8 @@ export class FollowerSteps {
 export function stepDb(v: number): number {
   const a = Math.abs(v);
   if (a < SOUND_SCENE_CURVES.stepDb.n) return SOUND_SCENE_CURVES.stepDb.ret;
-  if (a <= SOUND_SCENE_CURVES.stepDb.n2) return SOUND_SCENE_CURVES.stepDb.ret2 + (SOUND_SCENE_CURVES.stepDb.ret3 * (a - SOUND_SCENE_CURVES.stepDb.ret4)) / SOUND_SCENE_CURVES.stepDb.ret5;
-  return Math.min(SOUND_SCENE_CURVES.stepDb.minValues, (SOUND_SCENE_CURVES.stepDb.minValues2 * (a - SOUND_SCENE_CURVES.stepDb.minValues3)) / SOUND_SCENE_CURVES.stepDb.minValues4);
+  if (a <= SOUND_SCENE_CURVES.stepDb.n2) return SOUND_SCENE_CURVES.stepDb.ret + (-SOUND_SCENE_CURVES.stepDb.ret * (a - SOUND_SCENE_CURVES.stepDb.n)) / (SOUND_SCENE_CURVES.stepDb.n2 - SOUND_SCENE_CURVES.stepDb.n);
+  return Math.min(SOUND_SCENE_CURVES.stepDb.minValues, (SOUND_SCENE_CURVES.stepDb.minValues * (a - SOUND_SCENE_CURVES.stepDb.n2)) / SOUND_SCENE_CURVES.stepDb.minValues4);
 }
 
 export interface Stinger {

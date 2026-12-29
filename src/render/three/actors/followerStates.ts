@@ -45,7 +45,7 @@ export class FollowerStates {
     o.x = m.lastX + FOLLOWER_POSES_3D.scatter.x * tt;
     o.z = m.lastZ - FOLLOWER_POSES_3D.scatter.z * tt;
     const ground = floorY(f.world.terrain, o.x, o.z);
-    const lift = tt < FOLLOWER_POSES_3D.scatter.lift ? (1 - tt / FOLLOWER_POSES_3D.scatter.lift2) * (m.lastY - ground) : 0;
+    const lift = tt < FOLLOWER_POSES_3D.scatter.lift ? (1 - tt / FOLLOWER_POSES_3D.scatter.lift) * (m.lastY - ground) : 0;
     o.y = ground + lift;
     const hp = tt * FOLLOWER_POSES_3D.scatter.hopRate + r.id;
     o.hop = FOLLOWER_POSES_3D.scatter.hopHeightBy * b.hop * Sa * Math.abs(Math.sin(hp)) * calm;
@@ -53,7 +53,7 @@ export class FollowerStates {
     o.ear = FOLLOWER_POSES_3D.scatter.ear * DEG;
     o.stride = 1;
     m.phase = hp;
-    o.shrink = tt > FOLLOWER_POSES_3D.scatter.shrink ? Math.max(0, 1 - (tt - FOLLOWER_POSES_3D.scatter.shrinkMaxValues) / 0.5) : 1;
+    o.shrink = tt > FOLLOWER_POSES_3D.scatter.shrink ? Math.max(0, 1 - (tt - FOLLOWER_POSES_3D.scatter.shrink) / 0.5) : 1;
     return true;
   }
 
@@ -192,7 +192,7 @@ export class FollowerStates {
       o.sq = 1;
       o.sink = 1;
       water.markWet(r.kind);
-      water.pushWake(f, f.time, o.x + (r.vx < FOLLOWER_POSES_3D.follow.pushWakeX ? -1 : 1) * FOLLOWER_POSES_3D.follow.pushWakeX2 * b.top * Sa, o.z, r.vx < FOLLOWER_POSES_3D.follow.pushWakeDir ? -1 : 1, FOLLOWER_POSES_3D.follow.pushWakeLen * b.top * Sa, Math.abs(r.vx), 0);
+      water.pushWake(f, f.time, o.x + (r.vx < FOLLOWER_POSES_3D.follow.pushWakeX ? -1 : 1) * FOLLOWER_POSES_3D.follow.pushWakeX2 * b.top * Sa, o.z, r.vx < FOLLOWER_POSES_3D.follow.pushWakeX ? -1 : 1, FOLLOWER_POSES_3D.follow.pushWakeLen * b.top * Sa, Math.abs(r.vx), 0);
     } else if (water.inStream(o.x)) water.markWet(r.kind);
   }
 
