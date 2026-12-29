@@ -9,11 +9,23 @@ const root = document.documentElement;
 const visible = (el) => !!el && el.getClientRects().length > 0;
 const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
 
+// Narrow-only states that reuse another state's blocks; CSS reads root[data-s].
+const ALIASES = { 'tuning-open': 'default', 'drawers-closed': 'default' };
+
 function show() {
   const blocks = $$('.st-v[data-s]');
-  const known = blocks.some((b) => b.dataset.s.split(' ').includes(state));
-  const s = known ? state : 'default';
-  for (const b of blocks) b.hidden = !b.dataset.s.split(' ').includes(s);
+  const has = (b, name) => b.dataset.s.split(' ').includes(name);
+  const drawn = ALIASES[state] || state;
+  const known = blocks.some((b) => has(b, drawn));
+  const s = known ? drawn : 'default';
+  root.dataset.s = known ? state : 'default';
+  for (const b of blocks) b.hidden = !has(b, s);
+  for (const btn of $$('[data-narrow-strip]')) {
+    const right = btn.dataset.narrowStrip === 'right';
+    const open = root.dataset.s !== 'drawers-closed' && (root.dataset.s === 'tuning-open') === right;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.dataset.go = open ? 'drawers-closed' : right ? 'tuning-open' : 'default';
+  }
   const vp = $$('.st-viewport').find(visible) || $$('[data-zone-land]').find(visible);
   if (vp) vp.id = 'st-viewport';
   for (const sel of $$('select[data-go-select]')) {
