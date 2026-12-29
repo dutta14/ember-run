@@ -111,9 +111,8 @@ test.describe('M2 renderer start and failure', () => {
   test('a 3D load that never finishes times out to the can\'t-start screen, and Try again then starts the view', async ({ page }) => {
     const watch = new ConsoleWatch(page, [/took too long to load/]);
     const held: { continue: () => Promise<void> }[] = [];
-    await page.route(THREE_MODULE, (r) => {
-      held.push(r);
-    });
+    let holding = true;
+    await page.route(THREE_MODULE, (r) => (holding ? void held.push(r) : r.continue()));
     await open(page, { waitReady: false });
     // The load timeout (RENDER3D.LOAD_TIMEOUT_MS, 10 s) plus 5 s (PM criterion 5); never a blank stage.
     await expect(page.getByRole('alertdialog', { name: CANT_START })).toBeVisible({ timeout: 15_000 });
@@ -121,7 +120,7 @@ test.describe('M2 renderer start and failure', () => {
     expect(await canvases(page)).toBe(0);
     expect(held.length, 'the Three chunk was requested and held').toBeGreaterThan(0);
 
-    await page.unroute(THREE_MODULE);
+    holding = false;
     for (const r of held) await r.continue();
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page.getByRole('alertdialog', { name: CANT_START })).toHaveCount(0, { timeout: 30_000 });
