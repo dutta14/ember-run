@@ -1,6 +1,6 @@
 # S1: Character tuning
 
-**Status:** 🚧 in progress · **Branch / merge:** `studio/s1` · PR pending · **Record:** light plus `architecture.md` (S0 already wrote the full user-facing spec; S1 builds to it; [decision 1](decisions.md)) · [Studio roadmap](../../STUDIO_ROADMAP.md)
+**Status:** ✅ shipped · **Branch / merge:** `studio/s1` · PR pending · **Record:** light plus `architecture.md` (S0 already wrote the full user-facing spec; S1 builds to it; [decision 1](decisions.md)) · [Studio roadmap](../../STUDIO_ROADMAP.md)
 
 ## Scope
 
@@ -92,7 +92,21 @@ Engineer pass, branch `studio/s1` (base `3d012bb`), then a fix pass for QA rows 
 
 ## Effort (R3)
 
-_Filled at closeout._
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff 2026-12-29 00:10; build 01:12–01:17; QA and code review 01:46; fix pass 02:00; ship 2026-12-29 |
+| Owner hours | About 1 minute: one instruction, *"complete working through the entirety of S1, make best judgments, and once it's ready, push and merge it too"* (decision 3). Every kickoff question and every open judgment after it was the Architect's, recorded as decisions |
+| Agent sessions | Orchestrator (Architect, research lane); one explore session (the renderer map behind decision 4); game engineer (build, then fix pass); game QA engineer; one code review; 2 coder sessions; 1 adjudicator session |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
+| Review/fix loops | One: QA (16 findings, 11 fixed by QA) and code review (1 High, 2 Medium) in parallel, plus a CI break in the game E2E shards, then one fix pass for all of them |
+
+## Still weak
+
+- **The owner hasn't used it yet.** The exit test's rabbit tune is proved by the save round-trip tests (all 515 editable values saved to a copy and re-imported, the game's own code reading the new fox coat and rabbit hop) and a browser probe, not by the owner's hand. A preview was left running for him.
+- **Night is approximate** (decision 6): the game has no night, so the preset is the game's lighting at its darkest sky.
+- **The stage is not the game's renderer** (decision 4): actors, species, materials and lighting are the game's code, but the stage has no grade pass, terrain, fire grid or game camera. A look that depends on those (fire-lit grading, ground contact on slopes) can differ from the game.
+- **Pixels were checked on software rendering only** (SwiftShader in the browser probes and CI), and F6 only in Chromium.
+- **Fear's end is a copied number** (decision on C15): the 0.5 s despawn lead is copied from the game's code into the studio's settings, guarded by a frame-by-frame test rather than read from the game.
 
 ## Research closeout
 
