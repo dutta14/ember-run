@@ -9,15 +9,7 @@ import { ToastStack } from './ToastStack';
 import { speciesGroups, speciesList } from './speciesList';
 import { SPECIES } from '../sim/species';
 import { REFUGE_PILLS } from './refugePill';
-
-export const FIRE_HIDDEN_GAP = 90;
-/**
- * M4 A2 left-edge caller marker: shown once the caller is likely off screen (the HUD has no camera, so by
- * distance; the fox sits left of centre and ~10 m behind it is the left edge on a phone) or hidden by smoke.
- */
-export const CALLER_MARKER_M = 10;
-export const FIRE_NEAR_GAP = 20;
-export const STREAM_NEAR = 40;
+import { HUD_MARKERS } from '../config/ui/hud';
 
 interface HudProps {
   state: AppState;
@@ -36,12 +28,12 @@ export function Hud(props: HudProps): JSX.Element {
   const staminaLow = (): boolean => hud().stamina < FOX.DASH_COST;
   const emberFading = (): boolean => hud().emberLife <= EMBER.FADING_AT;
   const gap = (): number => Math.max(0, Math.round(hud().fireGap));
-  const closing = (): boolean => !hud().fireHeld && gap() < FIRE_NEAR_GAP;
+  const closing = (): boolean => !hud().fireHeld && gap() < HUD_MARKERS.FIRE_NEAR_GAP;
   const callerDist = (): number => Math.round(hud().callerBehind?.dist ?? 0);
   // Keyed on the species only, so the plate doesn't re-enter as the distance ticks.
   const callerMark = createMemo(() => {
     const c = hud().callerBehind;
-    return c && c.dist <= OWLET.ANNOUNCE_WITHIN && (c.dist >= CALLER_MARKER_M || hud().smoky) ? c.species : null;
+    return c && c.dist <= OWLET.ANNOUNCE_WITHIN && (c.dist >= HUD_MARKERS.CALLER_MARKER_M || hud().smoky) ? c.species : null;
   });
   const windN = (): number => Math.round(hud().wind * 10) / 10;
   const windChevrons = (): number => (hud().wind < 2.5 ? 1 : hud().wind < 4.5 ? 2 : 3);
@@ -203,7 +195,7 @@ export function Hud(props: HudProps): JSX.Element {
             <p
               class="hud-stat hud-stream hud-refuge"
               data-kind={refugePill().kind}
-              data-near={hud().carrying && (hud().nextRefuge ?? Infinity) <= STREAM_NEAR}
+              data-near={hud().carrying && (hud().nextRefuge ?? Infinity) <= HUD_MARKERS.STREAM_NEAR}
             >
               <Icon name={refugePill().icon} size={16} />
               <span aria-hidden="true">{t(refugePill().label, { n: Math.round(hud().nextRefuge ?? 0) })}</span>
@@ -213,7 +205,7 @@ export function Hud(props: HudProps): JSX.Element {
         </div>
       </div>
 
-      <Show when={gap() <= FIRE_HIDDEN_GAP}>
+      <Show when={gap() <= HUD_MARKERS.FIRE_HIDDEN_GAP}>
         <div
           class="hud-fire"
           role="img"

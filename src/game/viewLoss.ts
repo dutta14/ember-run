@@ -1,8 +1,6 @@
 import { t } from '../copy';
 import type { AppStore } from '../ui/store';
-
-export const LOST_FINAL_MS = 5000;
-export const RESTORED_SHOW_MS = 3000;
+import { VIEW_LOSS } from '../config/ui/hud';
 
 /** The 3D view's GPU context was lost: the "lost → restored / 2D offer" state, its two timers and announcements. */
 export class ViewLoss {
@@ -27,7 +25,7 @@ export class ViewLoss {
     clearTimeout(this.lostTimer);
     this.lostTimer = setTimeout(() => {
       if (this.store[0].viewLost === 'lost') set('viewLost', 'final');
-    }, LOST_FINAL_MS);
+    }, VIEW_LOSS.LOST_FINAL_MS);
   }
 
   restored(): void {
@@ -39,7 +37,7 @@ export class ViewLoss {
     clearTimeout(this.restoredTimer);
     this.restoredTimer = setTimeout(() => {
       if (this.store[0].viewLost === 'restored') set('viewLost', null);
-    }, RESTORED_SHOW_MS);
+    }, VIEW_LOSS.RESTORED_SHOW_MS);
   }
 
   /** The player took the 2D offer: the "final" timer no longer matters. */

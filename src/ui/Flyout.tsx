@@ -1,6 +1,7 @@
 import { createEffect, onCleanup, Show, type JSX } from 'solid-js';
 import { Icon } from './icons';
 import { ScrollCue } from './ScrollCue';
+import { FLYOUT } from '../config/ui/hud';
 
 interface FlyoutProps {
   id: string;
@@ -14,15 +15,6 @@ interface FlyoutProps {
   onClose(): void;
   children: JSX.Element;
 }
-
-/** Keep a popover at least this far inside the viewport edge (design spec §4.1). */
-export const EDGE = 16;
-/** Gap between the trigger row and the popover. */
-export const GAP = 12;
-/** U6: at this width and up, a panel that can't sit below its trigger docks in the right third. */
-export const SIDE_MIN_W = 992;
-/** Gap between a docked panel and the viewport's right edge (matches title.css `--title-side`). */
-export const SIDE_EDGE = 48;
 
 /**
  * Non-modal popover anchored under its trigger (the trigger owns aria-expanded/controls and the
@@ -44,29 +36,29 @@ export function Flyout(props: FlyoutProps): JSX.Element {
       // Collision-aware placement: below the trigger, else above it, else centred in the viewport.
       const vh = window.innerHeight;
       const h = r.height;
-      if (anchor.bottom + GAP + h > vh - EDGE && window.innerWidth >= SIDE_MIN_W) {
+      if (anchor.bottom + FLYOUT.GAP + h > vh - FLYOUT.EDGE && window.innerWidth >= FLYOUT.SIDE_MIN_W) {
         // U6: on wide screens a panel that can't drop below moves to the right third, so it never covers the
         // wordmark; the title column makes room for it (title.css `[data-place="side"]`).
         el.dataset.place = 'side';
         const a = (el.offsetParent ?? el.parentElement)?.getBoundingClientRect() ?? anchor;
         const s = el.getBoundingClientRect();
-        const top = Math.max(EDGE, (vh - s.height) / 2);
-        if (s.height > vh - 2 * EDGE) el.style.maxHeight = `${Math.floor(vh - 2 * EDGE)}px`;
+        const top = Math.max(FLYOUT.EDGE, (vh - s.height) / 2);
+        if (s.height > vh - 2 * FLYOUT.EDGE) el.style.maxHeight = `${Math.floor(vh - 2 * FLYOUT.EDGE)}px`;
         el.style.top = `${Math.round(top - a.top)}px`;
         const vw = document.documentElement.clientWidth;
-        el.style.setProperty('--flyout-shift', `${Math.round(vw - SIDE_EDGE - s.right)}px`);
+        el.style.setProperty('--flyout-shift', `${Math.round(vw - FLYOUT.SIDE_EDGE - s.right)}px`);
         return;
       }
-      if (anchor.bottom + GAP + h > vh - EDGE) {
+      if (anchor.bottom + FLYOUT.GAP + h > vh - FLYOUT.EDGE) {
         let top: number;
-        if (anchor.top - GAP - h >= EDGE) {
-          top = anchor.top - GAP - h;
+        if (anchor.top - FLYOUT.GAP - h >= FLYOUT.EDGE) {
+          top = anchor.top - FLYOUT.GAP - h;
           el.dataset.place = 'above';
         } else {
-          top = Math.max(EDGE, (vh - h) / 2);
+          top = Math.max(FLYOUT.EDGE, (vh - h) / 2);
           el.dataset.place = 'centre';
           // Last resort: the panel is taller than the viewport, so cap it and scroll inside.
-          if (h > vh - 2 * EDGE) el.style.maxHeight = `${Math.floor(vh - 2 * EDGE)}px`;
+          if (h > vh - 2 * FLYOUT.EDGE) el.style.maxHeight = `${Math.floor(vh - 2 * FLYOUT.EDGE)}px`;
         }
         el.style.top = `${Math.round(top - anchor.top)}px`;
       }
@@ -75,8 +67,8 @@ export function Flyout(props: FlyoutProps): JSX.Element {
     let shift = 0;
     // A centred panel is no longer tied to its trigger: centre it horizontally too.
     if (el.dataset.place === 'centre') shift = (vw - r.width) / 2 - r.left;
-    if (r.right + shift > vw - EDGE) shift = vw - EDGE - r.right;
-    if (r.left + shift < EDGE) shift = EDGE - r.left;
+    if (r.right + shift > vw - FLYOUT.EDGE) shift = vw - FLYOUT.EDGE - r.right;
+    if (r.left + shift < FLYOUT.EDGE) shift = FLYOUT.EDGE - r.left;
     el.style.setProperty('--flyout-shift', `${Math.round(shift)}px`);
   };
 

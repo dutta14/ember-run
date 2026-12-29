@@ -93,3 +93,8 @@ export const OWLET = {
   CALL_EVERY_S: 2.4,
   CALL_HEAR_M: 60,
 } as const;
+
+/** From `sim/followers.ts` (M9.97). */
+export const FOLLOWER_SPAWN = {
+  SPAWN_AHEAD: 120,
+};

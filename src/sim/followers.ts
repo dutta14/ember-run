@@ -1,4 +1,4 @@
-import { FOLLOWER } from '../config/rules/animals';
+import { FOLLOWER, FOLLOWER_SPAWN } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { join, leave, type BackSlot, type Line } from '../kernel/carry';
@@ -48,7 +48,6 @@ export interface FollowerState {
 }
 
 const CRUMB_CAP = Math.ceil(FOLLOWER.CRUMB_SECONDS / SIM.DT);
-export const SPAWN_AHEAD = 120;
 /** Room on the fox's back: every carried species at its own max at once (`canJoin` enforces each species' max). */
 const BACK_CAPACITY = SPECIES_ORDER.reduce((n, k) => (SPECIES[k].carried ? n + SPECIES[k].max : n), 0);
 
@@ -116,7 +115,7 @@ function spawnRabbits(f: FollowerState, terrain: Terrain, foxX: number, time: nu
     if (!list) continue;
     while (f.spawned[kind] < list.length) {
       const x = list[f.spawned[kind]];
-      if (x === undefined || x > foxX + SPAWN_AHEAD) break;
+      if (x === undefined || x > foxX + FOLLOWER_SPAWN.SPAWN_AHEAD) break;
       addAnimal(f, kind, x, terrain.heightAt(x), time);
       f.spawned[kind]++;
     }

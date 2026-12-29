@@ -33,7 +33,7 @@ export const DIRECTOR = {
   FUEL_SEARCH: 30,
 } as const;
 
-/** Wind-shift schedule (A10). Per-kind multipliers live in `sim/weather.ts` `SHIFT_RULES`. */
+/** Wind-shift schedule (A10). Per-kind multipliers live in `SHIFT_RULES` below. */
 export const WEATHER = {
   /** No shift before this distance (m). */
   FROM_M: 350,
@@ -64,3 +64,13 @@ export const SMOKE = {
   /** `fox.smoky` threshold. */
   SMOKY: 0.35,
 } as const;
+
+/**
+ * Per-kind wind shifts (from `sim/weather.ts`, M9.97), shaped as `sim/weather.ts` `ShiftRules`: `peak` is the effect at
+ * full strength, ramps in and out (s; gusts hit fast and die slowly, M4.9 audit §3.11), a hold drawn in
+ * [holdMinS, holdMaxS) (s), and relative odds `weight`.
+ */
+export const SHIFT_RULES = {
+  gust: { peak: { wind: 1.5 }, rampS: 1.2, rampOutS: 3, holdMinS: 8, holdMaxS: 12, weight: 1 },
+  lull: { peak: { wind: 0.3 }, rampS: 1.5, rampOutS: 1.5, holdMinS: 8, holdMaxS: 12, weight: 1 },
+};

@@ -133,3 +133,8 @@ export const EMBER = {
   REPICK_LOCK: 1.5,
   MAX_DRIFTS: 6,
 } as const;
+
+/** From `sim/embers.ts` (M9.97). */
+export const EMBER_PICKUP = {
+  FOX_MOUTH_Y: 0.45,
+};

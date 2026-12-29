@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import * as game_hints from '../game/hints';
-import * as game_rendererHost from '../game/rendererHost';
-import * as game_viewLoss from '../game/viewLoss';
 import * as render_three_backdrop from '../render/three/backdrop';
 import * as render_three_fire from '../render/three/fire';
 import * as render_three_flora_aspen from '../render/three/flora/aspen';
@@ -17,12 +14,6 @@ import * as render_three_species_deer from '../render/three/species/deer';
 import * as render_three_terrain_ground from '../render/three/terrain/ground';
 import * as render_three_terrain_shared from '../render/three/terrain/shared';
 import * as render_three_trees from '../render/three/trees';
-import * as sim_embers from '../sim/embers';
-import * as sim_followers from '../sim/followers';
-import * as sim_weather from '../sim/weather';
-import * as ui_Flyout_ from '../ui/Flyout';
-import * as ui_Hud_ from '../ui/Hud';
-import * as ui_RunOver_ from '../ui/RunOver';
 import { DEER_3D, DEER_FRAME_3D } from './look/actors/deer';
 import { FOX_3D, FOX_SKELETON_3D } from './look/actors/fox';
 import { KIT_3D } from './look/actors/kit';
@@ -39,9 +30,13 @@ import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, S
 import { FRAME_3D, GRADE_3D, LIGHTING_3D, MATERIALS_3D, OVERLAY_3D, PERIMETER_3D, RIG_3D, SHADOWS_3D } from './look/three/scene';
 import { GROUND_3D, RIDGES_3D, TERRAIN_SHARED_3D } from './look/three/terrain';
 import { BACKDROP_ROWS_3D, BUILDER_3D, CONIFER_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, TREES_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D } from './look/three/trees';
+import { FOLLOWER_SPAWN } from './rules/animals';
+import { SHIFT_RULES } from './rules/fire';
+import { EMBER_PICKUP } from './rules/fox';
 import { REVERB } from './sound/mix';
 import { HARMONY } from './sound/music';
 import { FOLLOWER_FOLEY, FOLLOWER_STEP, SOUND_SCENE } from './sound/scene';
+import { FLYOUT, HINT_TIMING, HUD_MARKERS, LOADING, RUN_OVER, VIEW_LOSS } from './ui/hud';
 
 /**
  * M9.97 (decision 9): module-level tables outside config that M9.97 moves into config, pinned at their kickoff path
@@ -284,25 +279,25 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['audio/scene.ts:FOLLOWER_FOLEY', FOLLOWER_FOLEY, 'bb401800'],
   ['audio/synth.ts:FDN_LINES', REVERB.FDN_LINES, 'd1c190e8'],
   // sweep
-  ['sim/embers.ts:FOX_MOUTH_Y', sim_embers.FOX_MOUTH_Y, 'e99efff0'],
-  ['sim/followers.ts:SPAWN_AHEAD', sim_followers.SPAWN_AHEAD, '733864ae'],
-  ['game/hints.ts:HINT_DEER_NEAR_M', game_hints.HINT_DEER_NEAR_M, '87f05176'],
-  ['game/hints.ts:HINT_TRAMPLE_AFTER_S', game_hints.HINT_TRAMPLE_AFTER_S, '360caa42'],
-  ['game/rendererHost.ts:LOADING_SHOW_MS', game_rendererHost.LOADING_SHOW_MS, '454ff132'],
-  ['game/rendererHost.ts:LOADING_SLOW_MS', game_rendererHost.LOADING_SLOW_MS, 'd49e09f1'],
-  ['game/viewLoss.ts:LOST_FINAL_MS', game_viewLoss.LOST_FINAL_MS, '2147cf80'],
-  ['game/viewLoss.ts:RESTORED_SHOW_MS', game_viewLoss.RESTORED_SHOW_MS, '1ed86626'],
-  ['ui/Flyout.tsx:EDGE', ui_Flyout_.EDGE, '19eb271e'],
-  ['ui/Flyout.tsx:GAP', ui_Flyout_.GAP, '1deb2d6a'],
-  ['ui/Flyout.tsx:SIDE_MIN_W', ui_Flyout_.SIDE_MIN_W, 'd1e0881f'],
-  ['ui/Flyout.tsx:SIDE_EDGE', ui_Flyout_.SIDE_EDGE, '91e39541'],
-  ['ui/Hud.tsx:FIRE_HIDDEN_GAP', ui_Hud_.FIRE_HIDDEN_GAP, '0bfe98cc'],
-  ['ui/Hud.tsx:CALLER_MARKER_M', ui_Hud_.CALLER_MARKER_M, '1beb2a44'],
-  ['ui/Hud.tsx:FIRE_NEAR_GAP', ui_Hud_.FIRE_NEAR_GAP, '8df2997f'],
-  ['ui/Hud.tsx:STREAM_NEAR', ui_Hud_.STREAM_NEAR, '89e388a9'],
-  ['ui/RunOver.tsx:COUNT_MS', ui_RunOver_.COUNT_MS, '2b98a2b0'],
-  ['ui/RunOver.tsx:STAGGER_MS', ui_RunOver_.STAGGER_MS, '15e8e23b'],
-  ['sim/weather.ts:SHIFT_RULES', sim_weather.SHIFT_RULES, 'e12126e8'],
+  ['sim/embers.ts:FOX_MOUTH_Y', EMBER_PICKUP.FOX_MOUTH_Y, 'e99efff0'],
+  ['sim/followers.ts:SPAWN_AHEAD', FOLLOWER_SPAWN.SPAWN_AHEAD, '733864ae'],
+  ['game/hints.ts:HINT_DEER_NEAR_M', HINT_TIMING.HINT_DEER_NEAR_M, '87f05176'],
+  ['game/hints.ts:HINT_TRAMPLE_AFTER_S', HINT_TIMING.HINT_TRAMPLE_AFTER_S, '360caa42'],
+  ['game/rendererHost.ts:LOADING_SHOW_MS', LOADING.LOADING_SHOW_MS, '454ff132'],
+  ['game/rendererHost.ts:LOADING_SLOW_MS', LOADING.LOADING_SLOW_MS, 'd49e09f1'],
+  ['game/viewLoss.ts:LOST_FINAL_MS', VIEW_LOSS.LOST_FINAL_MS, '2147cf80'],
+  ['game/viewLoss.ts:RESTORED_SHOW_MS', VIEW_LOSS.RESTORED_SHOW_MS, '1ed86626'],
+  ['ui/Flyout.tsx:EDGE', FLYOUT.EDGE, '19eb271e'],
+  ['ui/Flyout.tsx:GAP', FLYOUT.GAP, '1deb2d6a'],
+  ['ui/Flyout.tsx:SIDE_MIN_W', FLYOUT.SIDE_MIN_W, 'd1e0881f'],
+  ['ui/Flyout.tsx:SIDE_EDGE', FLYOUT.SIDE_EDGE, '91e39541'],
+  ['ui/Hud.tsx:FIRE_HIDDEN_GAP', HUD_MARKERS.FIRE_HIDDEN_GAP, '0bfe98cc'],
+  ['ui/Hud.tsx:CALLER_MARKER_M', HUD_MARKERS.CALLER_MARKER_M, '1beb2a44'],
+  ['ui/Hud.tsx:FIRE_NEAR_GAP', HUD_MARKERS.FIRE_NEAR_GAP, '8df2997f'],
+  ['ui/Hud.tsx:STREAM_NEAR', HUD_MARKERS.STREAM_NEAR, '89e388a9'],
+  ['ui/RunOver.tsx:COUNT_MS', RUN_OVER.COUNT_MS, '2b98a2b0'],
+  ['ui/RunOver.tsx:STAGGER_MS', RUN_OVER.STAGGER_MS, '15e8e23b'],
+  ['sim/weather.ts:SHIFT_RULES', SHIFT_RULES, 'e12126e8'],
 ];
 
 describe('M9.97 value pins: tables moved from outside config', () => {

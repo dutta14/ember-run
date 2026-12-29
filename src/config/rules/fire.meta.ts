@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { FIRE, DIRECTOR, WEATHER, SMOKE } from './fire';
+import type { FIRE, DIRECTOR, WEATHER, SMOKE, SHIFT_RULES } from './fire';
 
 export const FIRE_META = defineMeta<typeof FIRE>('fire', {
   SPOT_MIN: { label: 'Spot min', range: [7.5, 30] },
@@ -43,4 +43,19 @@ export const SMOKE_META = defineMeta<typeof SMOKE>('smoke', {
   SCALE: { label: 'Scale', range: [4, 16] },
   TAU_S: { label: 'Tau s', unit: 's', range: [0.75, 3] },
   SMOKY: { label: 'Smoky', range: [0.175, 0.7] },
+});
+
+export const SHIFT_RULES_META = defineMeta<typeof SHIFT_RULES>('shiftRules', {
+  'gust.peak.wind': { label: 'Gust peak wind', range: [0.75, 3] },
+  'gust.rampS': { label: 'Gust ramp s', unit: 's', range: [0.6, 2.4] },
+  'gust.rampOutS': { label: 'Gust ramp out s', unit: 's', range: [1.5, 6] },
+  'gust.holdMinS': { label: 'Gust hold min s', unit: 's', range: [4, 16] },
+  'gust.holdMaxS': { label: 'Gust hold max s', unit: 's', range: [6, 24] },
+  'gust.weight': { label: 'Gust weight', range: [0.5, 2] },
+  'lull.peak.wind': { label: 'Lull peak wind', range: [0.15, 0.6] },
+  'lull.rampS': { label: 'Lull ramp s', unit: 's', range: [0.75, 3] },
+  'lull.rampOutS': { label: 'Lull ramp out s', unit: 's', range: [0.75, 3] },
+  'lull.holdMinS': { label: 'Lull hold min s', unit: 's', range: [4, 16] },
+  'lull.holdMaxS': { label: 'Lull hold max s', unit: 's', range: [6, 24] },
+  'lull.weight': { label: 'Lull weight', range: [0.5, 2] },
 });

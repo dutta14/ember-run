@@ -1,5 +1,5 @@
 import { OWLET } from '../config/rules/animals';
-import { UI } from '../config/ui/hud';
+import { HINT_TIMING, UI } from '../config/ui/hud';
 import { summarize, type FollowerSummary } from '../sim/followers';
 import { SPECIES, SPECIES_ORDER, type Species, type SpeciesRules } from '../sim/species';
 import { t, type TextKey } from '../copy';
@@ -131,10 +131,6 @@ function aheadHints(): HintDef[] {
   });
 }
 
-/** "On screen" for the first-deer hint (m from the fox). */
-export const HINT_DEER_NEAR_M = 30;
-export const HINT_TRAMPLE_AFTER_S = 3;
-
 /** In priority order: earlier entries win when several are eligible. */
 const HINTS: readonly HintDef[] = [
   { id: 'followersDanger', key: 'hint.followersDanger', when: (c) => c.followerInDanger && c.following > 0 },
@@ -183,8 +179,8 @@ const HINTS: readonly HintDef[] = [
   },
   { id: 'owletLoad', key: 'hint.owletLoad', when: (c) => c.carried > 0 },
   { id: 'owletSwoop', key: 'hint.owletSwoop', when: (c) => c.parentFetched },
-  { id: 'deer', key: 'hint.deer', when: (c) => c.tramplerNear !== null && c.tramplerNear <= HINT_DEER_NEAR_M },
-  { id: 'trample', key: 'hint.trample', when: (c) => c.tramplerFollowingS !== null && c.tramplerFollowingS >= HINT_TRAMPLE_AFTER_S },
+  { id: 'deer', key: 'hint.deer', when: (c) => c.tramplerNear !== null && c.tramplerNear <= HINT_TIMING.HINT_DEER_NEAR_M },
+  { id: 'trample', key: 'hint.trample', when: (c) => c.tramplerFollowingS !== null && c.tramplerFollowingS >= HINT_TIMING.HINT_TRAMPLE_AFTER_S },
   { id: 'fireEndless', key: 'hint.fireEndless', when: (c) => c.bankedThisRun && !c.sheltering },
   ...aheadHints(),
   {
@@ -198,7 +194,6 @@ interface ActiveHint {
   id: string;
   text: string;
 }
-
 
 /** What the run has done that the world doesn't record (kept by `RunState`). */
 interface RunFacts {

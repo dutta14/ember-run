@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { FOLLOWER, REFUGE, REFUGE_KINDS, OWLET } from './animals';
+import type { FOLLOWER, REFUGE, REFUGE_KINDS, OWLET, FOLLOWER_SPAWN } from './animals';
 
 export const FOLLOWER_META = defineMeta<typeof FOLLOWER>('follower', {
   MAX_LINE: { label: 'Max line', kind: 'int', range: [0, 12], step: 1 },
@@ -69,4 +69,8 @@ export const OWLET_META = defineMeta<typeof OWLET>('owlet', {
   ANNOUNCE_WITHIN: { label: 'Announce within', range: [20, 80] },
   CALL_EVERY_S: { label: 'Call every s', unit: 's', range: [1.2, 4.8] },
   CALL_HEAR_M: { label: 'Call hear m', unit: 'm', range: [30, 120] },
+});
+
+export const FOLLOWER_SPAWN_META = defineMeta<typeof FOLLOWER_SPAWN>('followerSpawn', {
+  SPAWN_AHEAD: { label: 'Spawn ahead', range: [60, 240] },
 });

@@ -1,6 +1,6 @@
-import { WEATHER } from '../../config/rules/fire';
+import { SHIFT_RULES, WEATHER } from '../../config/rules/fire';
 import { smoothstep } from './palette';
-import { effectiveWind, SHIFT_RULES, windTrend, type WeatherState } from '../../sim/weather';
+import { effectiveWind, windTrend, type WeatherState } from '../../sim/weather';
 import { WEATHER_MOTION } from '../../config/look/motion';
 
 /**

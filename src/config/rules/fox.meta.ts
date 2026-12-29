@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { FOX, MOVE, MOVE_M2, LANDING, EMBER } from './fox';
+import type { FOX, MOVE, MOVE_M2, LANDING, EMBER, EMBER_PICKUP } from './fox';
 
 export const FOX_META = defineMeta<typeof FOX>('fox', {
   RUN_SPEED: { label: 'Run speed', range: [4.25, 17] },
@@ -92,4 +92,8 @@ export const EMBER_META = defineMeta<typeof EMBER>('ember', {
   NO_EMBER_TOAST_EVERY: { label: 'No ember toast every', range: [1, 4] },
   REPICK_LOCK: { label: 'Repick lock', range: [0.75, 3] },
   MAX_DRIFTS: { label: 'Max drifts', kind: 'int', range: [0, 12], step: 1 },
+});
+
+export const EMBER_PICKUP_META = defineMeta<typeof EMBER_PICKUP>('emberPickup', {
+  FOX_MOUTH_Y: { label: 'Fox mouth y', range: [0.225, 0.9] },
 });

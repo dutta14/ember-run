@@ -12,6 +12,7 @@ import type { SettingsSession } from './settings';
 import type { SafeStorage } from './storage';
 import type { UrlOptions } from './urlOptions';
 import { ViewLoss } from './viewLoss';
+import { LOADING } from '../config/ui/hud';
 
 /** How the controller picks and starts renderers (main.tsx wires the real one; tests pass null). */
 export interface RendererFactory {
@@ -32,8 +33,6 @@ interface HostHooks {
 }
 
 const NOTICES_KEY = 'emberrun.notices';
-export const LOADING_SHOW_MS = 300;
-export const LOADING_SLOW_MS = 4000;
 
 /**
  * Owns the renderer: choosing and loading it (stale loads dropped by sequence number), Play pressed while loading,
@@ -127,8 +126,8 @@ export class RendererHost {
           set('loading', 'loading');
           set('announcement', (a) => ({ id: a.id + 1, text: t('loading.view3d.sr') }));
         }
-      }, LOADING_SHOW_MS);
-      noteTimers.push(showT, setTimeout(() => seq === this.loadSeq && set('loading', 'slow'), LOADING_SLOW_MS));
+      }, LOADING.LOADING_SHOW_MS);
+      noteTimers.push(showT, setTimeout(() => seq === this.loadSeq && set('loading', 'slow'), LOADING.LOADING_SLOW_MS));
       for (const id of noteTimers) this.noteTimers.add(id);
     }
     try {
