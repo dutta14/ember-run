@@ -90,6 +90,11 @@ Every tunable value (anything adjusted by eye, ear or feel) moves into `src/conf
 
 | Item | Record |
 | --- | --- |
+| Units extracted | 765 `decisions.md` units through M9.97 (+34); 1 changed owner-level unit (the M9.97 roadmap row as amended at kickoff); 59 R2 rows (+9) |
+| Coded | Batches A21 (35 units) and B05 (9 rows), both pinned coders, blind. Decisions κ origin 1.00, trigger 0.85, kind 0.87, authority 1.00, level 0.76, multi 0.64, supersedes 1.00; defects κ area 0.44, escaped 0.60, others 1.00. 20 disputed codes on 16 units adjudicated blind (RD18, seed 20261238): 12 matched coder 1, 7 coder 2, 1 neither. No `abstain` left |
+| Roadmap research work | None for this milestone |
+| Paper data status | Papers 1 and 2: M9.97 closeout rows |
+| Research request for M9.975's kickoff | None new. Codebook v1.5 stays with M10; M9.97 adds four gaps (guard tests; accepting a measured cost; defects in a future internal tool; spec or build for implementation-time classification) and repeats the Part B area gap ([full-pass report](../../research/full-pass.md#gaps-for-codebook-v15)) |
 
 ## Still weak
 
