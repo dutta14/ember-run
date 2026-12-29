@@ -130,18 +130,9 @@
   --st-oneshot-hold: 500ms;
   --st-nudge-window: 1000ms;
 
-  /* Placeholder viewport art (mockups only; design-spec §5.6) */
-  --st-placeholder-floor: #474747;
-  --st-placeholder-silhouette: #9a9a9a;
   --st-skeleton-rest: 0.7;
-  --st-placeholder-tint-calm: rgba(0, 0, 0, 0);
-  --st-placeholder-tint-fire: rgba(255, 128, 48, 0.16);
-  --st-placeholder-tint-rain: rgba(96, 140, 180, 0.16);
-  --st-placeholder-tint-night: rgba(8, 16, 48, 0.42);
 
   /* Mockup-only sizes that derive from the spec's numbers */
-  --st-mock-h: 32px;
-  --st-mock-tab-h: 24px;
 }
 
 /* Reduced motion: every duration becomes 0ms; skeleton pulse stops at 0.7 (§2.8, §9.6). */

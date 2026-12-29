@@ -7,12 +7,14 @@
     "scripts/agents/*.test.ts",
     "src/agents/index.ts",
     "e2e/**/*.ts",
-    "src/**/*.test.{ts,tsx}"
+    "src/**/*.test.{ts,tsx}",
+    "studio/**/*.test.{ts,tsx}"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
     "scripts/**/*.{mjs,ts}",
-    "e2e/**/*.ts"
+    "e2e/**/*.ts",
+    "studio/**/*.{ts,tsx}"
   ],
   "playwright": false,
   "vitest": {

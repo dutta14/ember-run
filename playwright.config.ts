@@ -8,6 +8,8 @@ if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 
 }
 
 const PORT = 4324;
+// The Character Studio's own dev server (S1): `npm run studio`, fixed port.
+const STUDIO_PORT = 5180;
 const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 
 export default defineConfig({
@@ -38,6 +40,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: 'studio.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1280, height: 720 },
@@ -48,11 +51,30 @@ export default defineConfig({
         launchOptions: { args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', '--disable-gpu-vsync', ...glArgs] },
       },
     },
+    {
+      name: 'studio',
+      testMatch: 'studio.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: `http://localhost:${STUDIO_PORT}/`,
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 0.5,
+        launchOptions: { args: ['--enable-unsafe-swiftshader', '--disable-gpu-vsync', ...glArgs] },
+      },
+    },
   ],
-  webServer: {
-    command: `npx vite --config e2e/vite.e2e.config.ts --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npx vite --config e2e/vite.e2e.config.ts --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}/`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: 'npm run studio',
+      url: `http://localhost:${STUDIO_PORT}/`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });
