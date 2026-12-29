@@ -41,3 +41,18 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 3. Game engineer: the work packages in architecture §4, the E2E move in §5, then the docs in §6.
 4. Game QA engineer and code review in parallel, then the engineer's fix pass.
 5. Research closeout, then this README's closeout.
+
+## Evidence
+
+### WP-0 baselines (code at `de9d72a`; `16e1a78` changes only docs)
+
+| Check | Baseline |
+| --- | --- |
+| 3D load path (`gzip -9`, tech.md's method) | `index` 96,754 + `ThreeRenderer` 274,103 + `perch` 4,452 = **375,309 B**. `gltf` (authored assets only), `diagnostics`, `perimeter` and `budgetProbe` (debug only) are not on the player's path |
+| 2D load path | `index` 96,754 + `Renderer` (Pixi) 115,388 + `perch` 4,452 = **216,594 B**, plus Pixi's own lazy chunks at init (`browserAll`, `init`, `WebGLRenderer`, `getTexelRangeBoxes`, `RenderTargetSystem`) 54,350 B. Chunks naming Pixi: `Renderer`, `WebGLRenderer`, `WebGPURenderer`, `RenderTargetSystem`, `getTexelRangeBoxes` |
+| JS chunks | 16: `browserAll`, `budgetProbe`, `CanvasRenderer`, `diagnostics`, `getTexelRangeBoxes`, `gltf`, `index`, `init`, `perch`, `perimeter`, `Renderer`, `RenderTargetSystem`, `ThreeRenderer`, `WebGLRenderer`, `WebGPURenderer`, `webworkerAll` |
+| 2D source | `src/render/pixi/` + `src/config/look/pixi/`: 46 files, 5,874 lines |
+| Line counts | `rendererHost.ts` 349, `createRenderer.ts` 106, `viewLoss.ts` 52, `settings.ts` 164, `Settings.tsx` 368; hubs `loop.ts` 239, `ThreeRenderer.ts` 198, `pixi/Renderer.ts` 144 |
+| Unit suite | 162 files, 3,539 tests, all passing (`vitest run --maxWorkers=3`, 91 s) |
+| Pins (architecture §3, PM header) | All pass: `render/three/renderParity`, `audio/audioParity`, `config/valuePins`, `config/valuePins.moved`, `sim/world` (GOLDEN), `game/loop.trace`, `game/lateGame.parity`, `sim/terrainParity`, `biomes/pine.parity`, `game/rareBranches.parity` (10 files, 1,680 tests) |
+| E2E, main's run [52606264510](https://github.com/dutta14/ember-run/actions/runs/52606264510) at `de9d72a` | Job time (E2E step) per shard: 1: 402 s (358) · 2: 396 s (359) · 3: 90 s (38) · 4: 334 s (299) · 5: 132 s (97) · **6: 455 s (420), the slowest** · 7: 215 s (184) · 8: 288 s (235); e2e-studio 44 s. E2E wall time (first shard start to last shard end) 457 s. Rebalance trigger (architecture §5): a shard job over 569 s (455 × 1.25) |
