@@ -275,6 +275,11 @@ input {
   cursor: default;
 }
 
+/* Working, not unavailable: as the title prompt while a view loads. */
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+
 .btn--primary {
   height: 56px;
   background: var(--c-accent);
@@ -345,6 +350,8 @@ input {
   place-items: center;
   padding: 16px;
   background: #0d161c;
+  /* Scrolls rather than clips on a short landscape phone or with large text. */
+  overflow-y: auto;
 }
 
 .error-panel {
@@ -368,6 +375,37 @@ input {
 .error-body {
   color: var(--c-ink-2);
   margin-bottom: var(--sp-3);
+}
+
+/* The action row, as the run-over screen's. */
+.error-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+}
+
+.error-actions .btn--primary {
+  flex: 1;
+}
+
+/* After a failed Retry. Always rendered, so its reserved line keeps the panel from jumping. */
+.error-status {
+  min-height: 1.45em;
+  font-size: var(--fs-14);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--c-heat-warn);
+}
+
+@media (max-width: 480px) {
+  .error-actions {
+    flex-direction: column;
+  }
+
+  .error-actions .btn {
+    width: 100%;
+  }
 }
 
 /* ---------- Rotate overlay ---------- */

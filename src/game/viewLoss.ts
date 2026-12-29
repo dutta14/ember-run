@@ -2,7 +2,7 @@ import { t } from '../copy';
 import type { AppStore } from '../ui/store';
 import { VIEW_LOSS } from '../config/ui/hud';
 
-/** The 3D view's GPU context was lost: the "lost → restored / 2D offer" state, its two timers and announcements. */
+/** The 3D view's GPU context was lost: the "lost → restored / Redraw offer" state, its two timers and announcements. */
 export class ViewLoss {
   private losses = 0;
   private lostTimer: ReturnType<typeof setTimeout> | undefined;
@@ -15,7 +15,7 @@ export class ViewLoss {
     const [, set] = this.store;
     clearTimeout(this.restoredTimer);
     clearTimeout(this.lostTimer);
-    // A second loss in one session goes straight to the 2D offer: no loop of retries.
+    // A second loss in one cycle goes straight to the Redraw offer: no loop of retries.
     if (++this.losses > 1) {
       set('viewLost', 'final');
       return;
@@ -40,9 +40,11 @@ export class ViewLoss {
     }, VIEW_LOSS.RESTORED_SHOW_MS);
   }
 
-  /** The player took the 2D offer: the "final" timer no longer matters. */
-  accept2d(): void {
+  /** The player pressed Redraw: the offer's timers no longer matter, and the next loss starts a new cycle. */
+  acceptRedraw(): void {
     clearTimeout(this.lostTimer);
+    clearTimeout(this.restoredTimer);
+    this.losses = 0;
   }
 
   dispose(): void {

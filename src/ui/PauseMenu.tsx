@@ -3,12 +3,12 @@ import { formatInt, t } from '../copy';
 import type { AppState, GameActions } from './store';
 import { Objectives } from './Objectives';
 import { SettingsView, type SoundActionName } from './Settings';
-import { useDialogKeys } from './dialog';
+import { blockingOverlayOpen, useDialogKeys, useFocusAfterUnblock } from './dialog';
 import { ScrollCue } from './ScrollCue';
 
 interface PauseMenuProps {
   state: AppState;
-  actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
+  actions: Pick<GameActions, 'resume' | 'restart' | 'quitToTitle' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | SoundActionName>;
 }
 
 /** Pause dialog with an in-place Settings view. Esc/P resume; in Settings, Esc goes back. */
@@ -19,6 +19,13 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
   let settingsBtn: HTMLButtonElement | undefined;
 
   onMount(() => queueMicrotask(() => resumeBtn?.focus()));
+  // Back from the error screen or the view-lost dialog: Resume (or the open settings' first control) has focus again.
+  useFocusAfterUnblock(
+    () => props.state,
+    () => (resumeBtn?.isConnected ? resumeBtn : (panel?.querySelector<HTMLElement>('button, input') ?? undefined)),
+  );
+  // Resume waits for the rebuilt view: the run can't start with nothing on screen.
+  const building = (): boolean => props.state.viewBuilding;
 
   const back = (): void => {
     setView('menu');
@@ -56,6 +63,7 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
   return (
     <div
       class="pause"
+      inert={blockingOverlayOpen(props.state)}
       role="dialog"
       aria-modal="true"
       aria-labelledby={view() === 'menu' ? 'pause-heading' : 'settings-heading'}
@@ -75,7 +83,6 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
               onReducedFlash={(v) => props.actions.setReducedFlash(v)}
               display={props.state}
               onQuality={(q) => props.actions.setQuality(q)}
-              onView={(v) => props.actions.setView(v)}
               sound={{ state: props.state, actions: props.actions }}
               onBack={back}
             />
@@ -91,7 +98,14 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
               </Show>
               <p class="pause-stats">{stats()}</p>
               <div class="pause-actions">
-                <button ref={resumeBtn} type="button" class="btn btn--primary btn--block" onClick={() => props.actions.resume()}>
+                <button
+                  ref={resumeBtn}
+                  type="button"
+                  class="btn btn--primary btn--block"
+                  aria-disabled={building() ? 'true' : undefined}
+                  aria-busy={building() ? 'true' : undefined}
+                  onClick={() => !building() && props.actions.resume()}
+                >
                   {t('pause.resume')}
                 </button>
                 <button type="button" class="btn btn--ghost btn--block" onClick={() => props.actions.restart()}>

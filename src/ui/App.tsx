@@ -14,7 +14,7 @@ interface AppProps {
   actions: GameActions;
 }
 
-/** App shell: the Pixi stage plus DOM overlays. All game state arrives through `state`. */
+/** App shell: the stage plus DOM overlays. All game state arrives through `state`. */
 export function App(props: AppProps): JSX.Element {
   let stage: HTMLDivElement | undefined;
   const s = () => props.state;
@@ -112,12 +112,12 @@ export function App(props: AppProps): JSX.Element {
         <ViewStatus text={s().viewLost === 'lost' ? t('view.lost') : t('view.restored')} />
       </Show>
 
-      <Show when={s().viewLost === 'final'}>
-        <ViewLostDialog onContinue={() => props.actions.continueIn2d()} />
+      <Show when={s().viewLost === 'final' && !s().error}>
+        <ViewLostDialog onRedraw={() => props.actions.redraw()} />
       </Show>
 
       <Show when={s().error}>
-        {(kind) => <ErrorScreen kind={kind()} onRetry={() => props.actions.retryRenderer()} />}
+        {(kind) => <ErrorScreen kind={kind()} busy={s().viewBuilding} failed={s().retryFailed} onRetry={() => props.actions.retryRenderer()} />}
       </Show>
 
       <Show when={s().debug !== null}>

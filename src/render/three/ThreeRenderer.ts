@@ -25,7 +25,6 @@ import { Reactions } from './reactions';
  * M6: a hub that owns the parts (sceneGraph) and calls them in one fixed per-frame order.
  */
 export class ThreeRenderer implements GameRenderer {
-  readonly kind = '3d' as const;
   readonly scene: Scene;
   readonly camera: Camera;
   /** M5 typed test diagnostics: the producer chunk, loaded by `bootThree` only with ?debug=1; it reads only `diagSource`. */

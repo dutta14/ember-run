@@ -13,7 +13,6 @@ function renderPause(overrides: Partial<AppState> = {}) {
     setReducedMotion: vi.fn(),
     setReducedFlash: vi.fn(),
     setQuality: vi.fn(),
-    setView: vi.fn(),
     setSound: vi.fn(),
     setVolume: vi.fn(),
     volumeTick: vi.fn(),

@@ -156,7 +156,7 @@ beforeAll(async () => {
     },
   );
   const { ThreeRenderer } = await import('./ThreeRenderer');
-  r = await ThreeRenderer.create(host, { quality: 'high', flags: { reducedMotion: false, reducedFlash: false }, autoFallback: true, callbacks: { onFallbackRequest: () => {}, onContextLost: () => {}, onContextRestored: () => {}, onTierChange: () => {} } });
+  r = await ThreeRenderer.create(host, { quality: 'high', flags: { reducedMotion: false, reducedFlash: false }, autoFallback: true, callbacks: { onTooSlow: () => {}, onContextLost: () => {}, onContextRestored: () => {}, onTierChange: () => {} } });
 });
 
 afterAll(() => {

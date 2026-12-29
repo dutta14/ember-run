@@ -57,6 +57,14 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | Pins (architecture §3, PM header) | All pass: `render/three/renderParity`, `audio/audioParity`, `config/valuePins`, `config/valuePins.moved`, `sim/world` (GOLDEN), `game/loop.trace`, `game/lateGame.parity`, `sim/terrainParity`, `biomes/pine.parity`, `game/rareBranches.parity` (10 files, 1,680 tests) |
 | E2E, main's run [52606264510](https://github.com/dutta14/ember-run/actions/runs/52606264510) at `de9d72a` | Job time (E2E step) per shard: 1: 402 s (358) · 2: 396 s (359) · 3: 90 s (38) · 4: 334 s (299) · 5: 132 s (97) · **6: 455 s (420), the slowest** · 7: 215 s (184) · 8: 288 s (235); e2e-studio 44 s. E2E wall time (first shard start to last shard end) 457 s. Rebalance trigger (architecture §5): a shard job over 569 s (455 × 1.25) |
 
+### WP-1: failure handling (tests first)
+
+| Check | Result |
+| --- | --- |
+| Tests written first | Before any implementation, the rewritten tests failed: **99 tests in 7 files** (`game/loop.renderer`, `render/loadRenderer`, `game/settings`, `ui/App`, `ui/Settings`, `ui/TitleScreen`, `copy`). `render/createRenderer.test.ts` deleted (its 2D choice rules are gone) |
+| After implementation | All of them pass. Full suite: 161 files, 3,541 of 3,542 tests pass; the one failure is `game/loop.trace` (the re-pin, decision 15, in the next commit). Every other §3 pin passes untouched; `git diff de9d72a -- src/sim` is empty |
+| What changed | `loadRenderer(host, opts)` is 3D only and rejects on failure or timeout; the host probes and builds for four causes (boot, Retry, Redraw, frame-throw rebuild); `onFallbackRequest` → `onTooSlow` (a once-per-install notice, no swap); a saved 2D view → Graphics Low with a once-per-install notice; the View group is gone from Settings; the error screen gets a busy Retry, a failed-Retry status line and announcement; the lost-view dialog offers Redraw; the screens behind both are inert and Escape/P don't resume under them. Decisions 16–24 |
+
 ### P10: scroll cue (folded in after kickoff, [decision 14](decisions.md))
 
 | Check | Result |

@@ -5,7 +5,7 @@ import type { RunStats } from '../sim/types';
 import type { AppState, GameActions } from './store';
 import { Icon } from './icons';
 import { Objectives } from './Objectives';
-import { useDialogKeys } from './dialog';
+import { blockingOverlayOpen, useDialogKeys, useFocusAfterUnblock } from './dialog';
 
 interface RunOverProps {
   state: AppState;
@@ -77,6 +77,11 @@ export function RunOver(props: RunOverProps): JSX.Element {
     });
     queueMicrotask(() => againBtn?.focus());
   });
+  // Back from the error screen or the view-lost dialog: Run again has focus again.
+  useFocusAfterUnblock(
+    () => props.state,
+    () => againBtn,
+  );
 
   useDialogKeys(
     () => panel,
@@ -114,7 +119,7 @@ export function RunOver(props: RunOverProps): JSX.Element {
           { label: t('runOver.sheltering'), value: s.stillSheltering, visible: s.stillSheltering > 0 },
         ];
         return (
-          <div class="runover" role="dialog" aria-modal="true" aria-labelledby="runover-heading">
+          <div class="runover" inert={blockingOverlayOpen(props.state)} role="dialog" aria-modal="true" aria-labelledby="runover-heading">
             <div class="runover-scrim" aria-hidden="true" />
             <div class="runover-panel" ref={panel}>
               <div class="runover-main">

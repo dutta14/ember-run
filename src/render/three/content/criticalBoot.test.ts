@@ -1,10 +1,10 @@
 /**
  * M8 criteria 13 and 14 end to end, on the real `ThreeRenderer` against a no-op fake `WebGLRenderer`: the critical
  * `fox` entry resolves before `create` does (inside the 3D boot), and when it fails the 3D start rejects with no canvas
- * left behind, so `loadRenderer` starts 2D with `notice: 'fallback2d'`.
+ * left behind, so `loadRenderer` rejects and the host shows the error screen.
  */
 import { describe, expect, it, vi } from 'vitest';
-import type { GameRenderer, RendererOptions } from '../../types';
+import type { RendererOptions } from '../../types';
 
 const ctl = vi.hoisted(() => ({ foxFails: false, builds: 0 }));
 
@@ -55,15 +55,11 @@ vi.mock('./generators', async (importOriginal) => {
   };
 });
 
-vi.mock('../../pixi/Renderer', () => ({
-  Renderer: { create: async (): Promise<GameRenderer> => ({ kind: '2d', destroy: () => undefined }) as unknown as GameRenderer },
-}));
-
 const opts: RendererOptions = {
   quality: 'high',
   flags: { reducedMotion: false, reducedFlash: false },
   autoFallback: true,
-  callbacks: { onFallbackRequest: () => undefined, onContextLost: () => undefined, onContextRestored: () => undefined, onTierChange: () => undefined },
+  callbacks: { onTooSlow: () => undefined, onContextLost: () => undefined, onContextRestored: () => undefined, onTierChange: () => undefined },
   debug: false,
 };
 
@@ -102,17 +98,11 @@ describe('critical content at 3D boot (M8 criteria 13, 14)', () => {
     expect(host.querySelector('canvas')).toBeNull();
   });
 
-  it('falls back to the 2D view with the fallback notice when the critical fox fails', async () => {
+  it('rejects the 3D load with the fox error, leaving no canvas, when the critical fox fails', async () => {
     ctl.foxFails = true;
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { loadRenderer } = await import('../../createRenderer');
     const host = document.createElement('div');
-    const res = await loadRenderer(host, '3d', opts);
-    expect(res.renderer.kind).toBe('2d');
-    expect(res.notice).toBe('fallback2d');
+    await expect(loadRenderer(host, opts)).rejects.toThrow('fox High: generator exploded');
     expect(host.querySelector('canvas')).toBeNull();
-    const fallback = warn.mock.calls.find((c) => String(c[0]).startsWith('Falling back'));
-    expect(String(fallback?.[1])).toContain('fox High: generator exploded');
-    warn.mockRestore();
   });
 });

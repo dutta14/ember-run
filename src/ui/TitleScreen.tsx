@@ -6,14 +6,14 @@ import { Icon } from './icons';
 import { KbdText } from './KbdText';
 import { Objectives } from './Objectives';
 import { SettingsView, type SoundActionName } from './Settings';
-import { useDialogKeys } from './dialog';
+import { blockingOverlayOpen, useDialogKeys, useFocusAfterUnblock } from './dialog';
 import { EmberLogo } from './EmberLogo';
 import { Flyout } from './Flyout';
 import { ScrollCue } from './ScrollCue';
 
 interface TitleScreenProps {
   state: AppState;
-  actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | 'setView' | SoundActionName>;
+  actions: Pick<GameActions, 'play' | 'openTitleSettings' | 'setReducedMotion' | 'setReducedFlash' | 'setQuality' | SoundActionName>;
 }
 
 type FlyoutId = 'howto' | 'goals';
@@ -64,7 +64,12 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
   const pending = (): boolean => props.state.playPending;
   /** A modal (title Settings, rotate, error, view lost) owns the keyboard. */
   const modalOpen = (): boolean =>
-    props.state.titleSettingsOpen || props.state.rotate || props.state.error !== null || props.state.viewLost === 'final';
+    props.state.titleSettingsOpen || props.state.rotate || blockingOverlayOpen(props.state);
+  // Back from the error screen or the view-lost dialog: the title's prompt has focus again.
+  useFocusAfterUnblock(
+    () => props.state,
+    () => (props.state.titleSettingsOpen ? undefined : prompt),
+  );
 
   const goalsDone = (): number => LEVEL_1_OBJECTIVES.filter((o) => props.state.objectives[o.id]).length;
   const goalsTotal = LEVEL_1_OBJECTIVES.length;
@@ -211,6 +216,7 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
     <main
       ref={root}
       class="title"
+      inert={blockingOverlayOpen(props.state)}
       aria-labelledby="title-name"
       data-flyout={open() ?? undefined}
       data-settings={props.state.titleSettingsOpen ? 'open' : undefined}
@@ -381,7 +387,6 @@ function TitleSettingsDialog(props: {
           onReducedFlash={(v) => props.actions.setReducedFlash(v)}
           display={props.state}
           onQuality={(q) => props.actions.setQuality(q)}
-          onView={(v) => props.actions.setView(v)}
           sound={{ state: props.state, actions: props.actions }}
           onBack={() => props.onClose()}
         />

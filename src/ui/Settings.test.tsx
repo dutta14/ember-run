@@ -10,10 +10,9 @@ function renderSettings(display: Partial<DisplaySettings> = {}) {
     onReducedMotion: vi.fn(),
     onReducedFlash: vi.fn(),
     onQuality: vi.fn(),
-    onView: vi.fn(),
     onBack: vi.fn(),
   };
-  const d: DisplaySettings = { quality: 'auto', view: null, rendererKind: '3d', autoTier: 'high', webgl2: true, ...display };
+  const d: DisplaySettings = { quality: 'auto', autoTier: 'high', ...display };
   render(() => (
     <SettingsView headingId="s" reducedMotion={false} reducedMotionSetting={null} reducedFlash={false} note={null} display={d} {...props} />
   ));
@@ -21,9 +20,8 @@ function renderSettings(display: Partial<DisplaySettings> = {}) {
 }
 
 const graphics = () => screen.getByRole('group', { name: t('settings.graphics') });
-const viewGroup = () => screen.getByRole('group', { name: t('settings.view') });
 
-describe('Settings: Graphics and View', () => {
+describe('Settings: Graphics', () => {
   it('offers Auto, High, Medium and Low in that order as one radio group', () => {
     renderSettings();
     const radios = within(graphics()).getAllByRole('radio');
@@ -55,9 +53,9 @@ describe('Settings: Graphics and View', () => {
     expect(screen.queryByText(t('settings.graphics.autoNow', { tier: t('settings.graphics.high') }))).not.toBeInTheDocument();
   });
 
-  it('hides the live tier while the 2D view runs', () => {
-    renderSettings({ quality: 'auto', rendererKind: '2d', autoTier: 'high' });
-    expect(screen.queryByText(t('settings.graphics.autoNow', { tier: t('settings.graphics.high') }))).not.toBeInTheDocument();
+  it('hides the live tier until Auto knows it', () => {
+    renderSettings({ quality: 'auto', autoTier: null });
+    expect(screen.queryByText(/^Now:/)).not.toBeInTheDocument();
   });
 
   it('reports the chosen level when a quality radio is picked', () => {
@@ -66,74 +64,32 @@ describe('Settings: Graphics and View', () => {
     expect(props.onQuality).toHaveBeenCalledWith('low');
   });
 
-  it('marks every level aria-disabled but keeps it focusable and explained while the 2D view runs', () => {
-    renderSettings({ quality: 'high', rendererKind: '2d' });
-    const radios = within(graphics()).getAllByRole('radio');
-    for (const r of radios) {
-      expect(r).not.toHaveAttribute('disabled');
-      expect(r).toHaveAttribute('aria-disabled', 'true');
-      expect(r).toHaveAccessibleDescription(t('settings.graphics.only3d'));
-    }
-    expect(graphics()).toHaveAccessibleDescription(t('settings.graphics.only3d'));
-    const low = within(graphics()).getByRole('radio', { name: t('settings.graphics.low') });
-    low.focus();
-    expect(low).toHaveFocus();
-    expect(within(graphics()).getByRole('radio', { name: t('settings.graphics.high') })).toBeChecked();
-  });
-
-  it('ignores picking a level while the 2D view runs and keeps the stored choice checked', async () => {
-    const props = renderSettings({ quality: 'high', rendererKind: '2d' });
-    const low = within(graphics()).getByRole('radio', { name: t('settings.graphics.low') });
-    fireEvent.click(low);
-    await Promise.resolve();
-    expect(props.onQuality).not.toHaveBeenCalled();
-    expect(low).not.toBeChecked();
-    expect(within(graphics()).getByRole('radio', { name: t('settings.graphics.high') })).toBeChecked();
-  });
-
-  it('keeps graphics levels enabled while the 3D view runs', () => {
-    renderSettings({ rendererKind: '3d' });
+  it('never disables a graphics level and always describes the group the same way', () => {
+    renderSettings({ quality: 'high', autoTier: null });
+    expect(graphics()).not.toHaveAttribute('aria-disabled');
+    expect(graphics()).toHaveAccessibleDescription(t('settings.graphics.desc'));
     for (const r of within(graphics()).getAllByRole('radio')) {
       expect(r).toBeEnabled();
       expect(r).not.toHaveAttribute('aria-disabled');
     }
   });
 
-  it('tells the player that a View change starts with the next run', () => {
+  it('has no View group, no 3D or 2D choice and no View text', () => {
     renderSettings();
-    expect(viewGroup()).toHaveAccessibleDescription(t('settings.view.next'));
+    expect(screen.queryByRole('group', { name: 'View' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(document.body.textContent).not.toMatch(/\b(2D|3D)\b|next run/);
   });
 
-  it('checks the running view when no view was chosen', () => {
-    renderSettings({ view: null, rendererKind: '2d' });
-    expect(within(viewGroup()).getByRole('radio', { name: t('settings.view.2d') })).toBeChecked();
-  });
-
-  it('checks 2D and disables 3D with an explanation on a device without WebGL2', () => {
-    renderSettings({ view: null, rendererKind: null, webgl2: false });
-    const three = within(viewGroup()).getByRole('radio', { name: t('settings.view.3d') });
-    expect(three).toBeDisabled();
-    expect(three).toHaveAccessibleDescription(t('settings.view.3dUnavailable'));
-    expect(within(viewGroup()).getByRole('radio', { name: t('settings.view.2d') })).toBeChecked();
-  });
-
-  it('reports the chosen view when a View radio is picked', () => {
-    const props = renderSettings({ view: '3d' });
-    fireEvent.click(within(viewGroup()).getByRole('radio', { name: t('settings.view.2d') }));
-    expect(props.onView).toHaveBeenCalledWith('2d');
-  });
-
-  it('places Graphics and View after Reduced flashing and before Back in focus order', () => {
+  it('places Graphics after Reduced flashing and directly before Back in focus order', () => {
     renderSettings();
     const focusables = Array.from(document.querySelectorAll<HTMLElement>('input, button'));
     const flash = screen.getByRole('checkbox', { name: t('settings.reducedFlash') });
-    const firstQuality = within(graphics()).getAllByRole('radio')[0];
-    const lastView = within(viewGroup()).getAllByRole('radio')[1];
+    const radios = within(graphics()).getAllByRole('radio');
     const back = screen.getByRole('button', { name: t('settings.back') });
     const idx = (el: HTMLElement | undefined) => focusables.indexOf(el as HTMLElement);
-    expect(idx(flash)).toBeLessThan(idx(firstQuality));
-    expect(idx(firstQuality)).toBeLessThan(idx(lastView));
-    expect(idx(lastView)).toBeLessThan(idx(back));
+    expect(idx(flash)).toBeLessThan(idx(radios[0]));
+    expect(idx(back)).toBe(idx(radios[3]) + 1);
   });
 });
 
@@ -146,7 +102,6 @@ describe('TitleScreen: Play while the view loads', () => {
       setReducedMotion: vi.fn(),
       setReducedFlash: vi.fn(),
       setQuality: vi.fn(),
-      setView: vi.fn(),
       setSound: vi.fn(),
       setVolume: vi.fn(),
       volumeTick: vi.fn(),
@@ -183,7 +138,7 @@ describe('Settings: Sound', () => {
       touch: false,
       ...state,
     };
-    const d: DisplaySettings = { quality: 'auto', view: null, rendererKind: '3d', autoTier: 'high', webgl2: true };
+    const d: DisplaySettings = { quality: 'auto', autoTier: 'high' };
     render(() => (
       <SettingsView
         headingId="s"
@@ -195,7 +150,6 @@ describe('Settings: Sound', () => {
         onReducedMotion={vi.fn()}
         onReducedFlash={vi.fn()}
         onQuality={vi.fn()}
-        onView={vi.fn()}
         onBack={vi.fn()}
         sound={{ state: s, actions }}
       />

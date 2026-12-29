@@ -83,14 +83,14 @@ export class Display {
     }
   }
 
-  /** Feed one frame time; steps the tier down or asks for the 2D fallback. */
+  /** Feed one frame time; steps the tier down, or reports that Auto is on Low and still too slow. */
   sample(frameMs: number, counted: boolean): void {
     const ev = this.tiers.sample(frameMs, counted);
     if (ev === 'down' && this.tiers.tier !== this.tier) {
       this.tier = this.tiers.tier;
       this.applyTier();
       this.callbacks.onTierChange(this.tier);
-    } else if (ev === 'fallback') this.callbacks.onFallbackRequest();
+    } else if (ev === 'fallback') this.callbacks.onTooSlow();
   }
 
   private applyTier(): void {
@@ -146,7 +146,7 @@ export class Display {
     canvas.removeEventListener('webglcontextlost', this.onLost);
     canvas.removeEventListener('webglcontextrestored', this.onRestored);
     this.gl.dispose();
-    // Release the GL context now rather than at GC, so a swap or fallback never holds two.
+    // Release the GL context now rather than at GC, so a rebuild never holds two.
     this.gl.forceContextLoss();
     canvas.remove();
   }

@@ -206,7 +206,7 @@
   color: var(--c-cool);
 }
 
-/* graphics + view radio groups */
+/* graphics radio group */
 .pause-settings--radio {
   gap: 4px;
   margin-top: 20px;
@@ -239,14 +239,6 @@
 .pause-setting--radio input:checked {
   background: radial-gradient(circle, var(--c-ink-inverse) 0 4px, var(--c-accent) 5px);
   border-color: var(--c-accent);
-}
-
-.pause-setting input:disabled,
-.pause-setting input:disabled + .pause-setting-text,
-.pause-setting input[aria-disabled="true"],
-.pause-setting input[aria-disabled="true"] + .pause-setting-text {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* M3 sound group: switch rows + volume sliders */

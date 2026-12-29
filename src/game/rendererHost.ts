@@ -1,9 +1,8 @@
 import { batch } from 'solid-js';
 import { SIM } from '../config/rules/engine';
 import { RENDER } from '../config/look/camera';
-import { t } from '../copy';
-import type { LoadedRenderer, RendererChoice } from '../render/createRenderer';
-import type { GameRenderer, QualitySetting, RendererCallbacks, RendererKind, RendererOptions, RenderMode } from '../render/types';
+import { t, type TextKey } from '../copy';
+import type { GameRenderer, QualitySetting, RendererCallbacks, RendererOptions, RenderMode } from '../render/types';
 import type { World } from '../sim/world';
 import type { AppStore, Screen } from '../ui/store';
 import type { Feedback } from './feedback';
@@ -14,12 +13,12 @@ import type { UrlOptions } from './urlOptions';
 import { ViewLoss } from './viewLoss';
 import { LOADING } from '../config/ui/hud';
 
-/** How the controller picks and starts renderers (main.tsx wires the real one; tests pass null). */
+/** How the controller checks for WebGL 2 and loads the 3D view (main.tsx wires the real one; tests pass null). */
 export interface RendererFactory {
-  readonly webgl2: boolean;
-  /** `viewChosen`: the player picked a view this session, so it outranks a `?renderer=` URL override. */
-  choose(view: RendererKind | null, sessionFallback: boolean, viewChosen?: boolean): RendererChoice;
-  load(host: HTMLElement, kind: RendererKind, opts: RendererOptions): Promise<LoadedRenderer>;
+  /** Checked before every build (boot, Retry, Redraw, rebuild). */
+  probe(): boolean;
+  /** Rejects when the 3D view can't start (chunk, create or timeout). */
+  load(host: HTMLElement, opts: RendererOptions): Promise<GameRenderer>;
 }
 
 /** What the host needs from the controller: the run, the clock and the run lifecycle. */
@@ -34,10 +33,22 @@ interface HostHooks {
 
 const NOTICES_KEY = 'emberrun.notices';
 
+/** Why a view is being built: decides the error kind on failure and what is announced on success. */
+type BuildCause = 'boot' | 'retry' | 'redraw' | 'rebuild';
+
+/** One-time notices, shown at the start of a run in this order, at most once per install. */
+type NoticeKind = 'retired2d' | 'lowest';
+const NOTICE_ORDER: readonly NoticeKind[] = ['retired2d', 'lowest'];
+const NOTICE_TEXT: Record<NoticeKind, [TextKey, TextKey]> = {
+  retired2d: ['notice.retired2d', 'notice.retired2d.sr'],
+  lowest: ['notice.lowest', 'notice.lowest.sr'],
+};
+
 /**
- * Owns the renderer: choosing and loading it (stale loads dropped by sequence number), Play pressed while loading,
- * swaps at run boundaries, the slow-device / forced-2D / render-failure fallbacks and their once-per-install
- * notices, the view and quality settings, context loss (`ViewLoss`) and the per-frame draw.
+ * Owns the 3D view: probing and loading it (stale loads dropped by sequence number), Play pressed while loading,
+ * the three failure paths (can't start → error screen with Retry; context loss → `ViewLoss`, then Redraw; a frame
+ * throw → one quiet rebuild per session, then the generic error), the once-per-install notices, the quality
+ * setting and the per-frame draw.
  */
 export class RendererHost {
   renderer: GameRenderer | null = null;
@@ -46,20 +57,17 @@ export class RendererHost {
   private readonly viewLoss: ViewLoss;
   private host: HTMLElement | null = null;
   private loadSeq = 0;
-  private swapPending = false;
-  private sessionFallback = false;
-  private viewChosen = false;
-  private pendingNotice: 'fallback2d' | 'fallbackSlow' | null = null;
-  /** A renderer load is in flight (initial, retry or swap). */
+  /** A renderer build is in flight. */
   private loading = false;
   /** Play was pressed before the renderer was ready: start the run once it is. */
   private playQueued = false;
-  /** The 3D view failed while rendering: 2D for the rest of this session, whatever the settings or URL say. */
-  private forced2d = false;
-  /** View setting before a slow-device fallback, so a manual quality pick can cancel it. */
-  private slowFallbackPrev: { view: RendererKind | null } | null = null;
   private destroyed = false;
   private readonly noteTimers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly pendingNotices = new Set<NoticeKind>();
+  /** Notices shown this session (the once-per-install record when storage is unavailable). */
+  private readonly shownNotices = new Set<NoticeKind>();
+  /** The once-per-session rebuild after a frame throw has been used. */
+  private frameRebuilt = false;
 
   constructor(
     private readonly store: AppStore,
@@ -71,6 +79,7 @@ export class RendererHost {
     private readonly hooks: HostHooks,
   ) {
     this.viewLoss = new ViewLoss(store);
+    if (session.retired2d) this.queueNotice('retired2d');
   }
 
   /** The sim may step: a view is up (or there is no factory, as in headless tests). */
@@ -79,17 +88,8 @@ export class RendererHost {
   }
 
   private readonly callbacks: RendererCallbacks = {
-    onFallbackRequest: () => {
-      // Auto on Low is still too slow: 2D from the next run, told once at its start.
-      const settings = this.session.settings;
-      this.slowFallbackPrev = { view: settings.view };
-      this.sessionFallback = true;
-      settings.view = '2d';
-      this.session.persist();
-      this.store[1]('view', '2d');
-      this.swapPending = true;
-      this.queueNotice('fallbackSlow');
-    },
+    // Auto is already on Low: nothing lighter to switch to. Keep playing and tell the player once.
+    onTooSlow: () => this.queueNotice('lowest'),
     onContextLost: () => {
       this.hooks.autoPause();
       this.viewLoss.lost();
@@ -100,41 +100,48 @@ export class RendererHost {
 
   attach(el: HTMLElement): void {
     this.host = el;
-    void this.init();
+    void this.init('boot');
   }
 
+  /** The error screen's Retry: probe again and build a fresh view. Ignored while a build is in flight. */
   retry(): void {
-    void this.init();
+    if (this.store[0].viewBuilding) return;
+    this.store[1]('retryFailed', false);
+    void this.init('retry');
   }
 
-  private async init(): Promise<void> {
+  /** The view-lost dialog's Redraw: rebuild the view and keep the run (or the screen) as it was. */
+  redraw(): void {
+    this.viewLoss.acceptRedraw();
+    this.store[1]('viewLost', null);
+    this.swap('redraw');
+  }
+
+  private async init(cause: BuildCause): Promise<void> {
     if (!this.host || !this.factory) return;
     const [, set] = this.store;
     const seq = ++this.loadSeq;
-    this.swapPending = false;
-    this.slowFallbackPrev = null;
     this.loading = true;
+    set('viewBuilding', true);
     const f = this.factory;
-    const settings = this.session.settings;
-    const choice: RendererChoice = this.forced2d
-      ? { kind: '2d', notice: null, autoFallback: false }
-      : f.choose(settings.view, this.sessionFallback, this.viewChosen);
-    const noteTimers: ReturnType<typeof setTimeout>[] = [];
-    if (choice.kind === '3d') {
-      const showT = setTimeout(() => {
-        if (seq === this.loadSeq) {
-          set('loading', 'loading');
-          set('announcement', (a) => ({ id: a.id + 1, text: t('loading.view3d.sr') }));
-        }
-      }, LOADING.LOADING_SHOW_MS);
-      noteTimers.push(showT, setTimeout(() => seq === this.loadSeq && set('loading', 'slow'), LOADING.LOADING_SLOW_MS));
-      for (const id of noteTimers) this.noteTimers.add(id);
+    if (!f.probe()) {
+      this.fail(seq, cause);
+      return;
     }
+    const settings = this.session.settings;
+    const showT = setTimeout(() => {
+      if (seq === this.loadSeq) {
+        set('loading', 'loading');
+        set('announcement', (a) => ({ id: a.id + 1, text: t('loading.view3d.sr') }));
+      }
+    }, LOADING.LOADING_SHOW_MS);
+    const noteTimers = [showT, setTimeout(() => seq === this.loadSeq && set('loading', 'slow'), LOADING.LOADING_SLOW_MS)];
+    for (const id of noteTimers) this.noteTimers.add(id);
     try {
-      const { renderer: r, notice } = await f.load(this.host, choice.kind, {
+      const r = await f.load(this.host, {
         quality: settings.quality,
         flags: { reducedMotion: this.session.reducedMotion(), reducedFlash: settings.reducedFlash },
-        autoFallback: choice.autoFallback,
+        autoFallback: true,
         callbacks: this.callbacks,
         debug: this.url.debug,
         ...(this.url.asset ? { asset: this.url.asset } : {}),
@@ -144,40 +151,10 @@ export class RendererHost {
         r.destroy();
         return;
       }
-      this.loading = false;
-      this.renderer = r;
-      this.hooks.installed();
-      this.session.applyFlags(r);
-      r.resetRun(this.hooks.world());
-      const wasLoading = this.store[0].loading !== 'none';
-      batch(() => {
-        set('error', null);
-        set('loading', 'none');
-        set('rendererKind', r.kind);
-        set('autoTier', r.debugInfo.tier ?? null);
-      });
-      if (wasLoading) set('announcement', (a) => ({ id: a.id + 1, text: t('loading.done.sr') }));
-      const why = choice.notice ?? notice;
-      if (why) {
-        if (notice) this.sessionFallback = true;
-        this.queueNotice(why);
-      }
-      if (this.playQueued) {
-        this.playQueued = false;
-        set('playPending', false);
-        this.hooks.play();
-      }
+      this.install(r, cause);
     } catch (err) {
       console.error(err);
-      if (seq === this.loadSeq) {
-        this.loading = false;
-        this.playQueued = false;
-        batch(() => {
-          set('playPending', false);
-          set('loading', 'none');
-          set('error', 'webgl');
-        });
-      }
+      this.fail(seq, cause);
     } finally {
       for (const id of noteTimers) {
         clearTimeout(id);
@@ -186,22 +163,65 @@ export class RendererHost {
     }
   }
 
-  /** Tear down the current renderer and start the one the settings now call for. */
-  private swap(): void {
-    this.finishTimer();
-    this.renderer?.destroy();
-    this.renderer = null;
-    this.store[1]('rendererKind', null);
-    void this.init();
+  private install(r: GameRenderer, cause: BuildCause): void {
+    const [, set] = this.store;
+    this.loading = false;
+    this.renderer = r;
+    this.hooks.installed();
+    this.session.applyFlags(r);
+    r.resetRun(this.hooks.world());
+    const wasLoading = this.store[0].loading !== 'none';
+    batch(() => {
+      set('error', null);
+      set('loading', 'none');
+      set('viewBuilding', false);
+      set('retryFailed', false);
+      set('autoTier', r.debugInfo.tier ?? null);
+    });
+    const screen = this.store[0].screen;
+    // After Redraw in a run the player hears that the run is still paused; elsewhere there is no run to resume.
+    if (cause === 'redraw' && (screen === 'paused' || screen === 'playing')) set('announcement', (a) => ({ id: a.id + 1, text: t('view.restored.sr') }));
+    else if (wasLoading || cause === 'redraw') set('announcement', (a) => ({ id: a.id + 1, text: t('loading.done.sr') }));
+    if (this.playQueued) {
+      this.playQueued = false;
+      set('playPending', false);
+      this.hooks.play();
+    }
   }
 
-  /**
-   * Run start: apply a pending swap, and hold Play while a view is loading (it starts once the view is up).
-   * True when the run must not start now.
-   */
+  /** The build failed (no WebGL 2, or the load threw or timed out): show the error screen. Stale builds are ignored. */
+  private fail(seq: number, cause: BuildCause): void {
+    if (seq !== this.loadSeq) return;
+    const [, set] = this.store;
+    this.loading = false;
+    this.playQueued = false;
+    batch(() => {
+      set('playPending', false);
+      set('loading', 'none');
+      set('viewBuilding', false);
+      // The frame-throw rebuild failing too is a crash, not a missing feature: Reload, not Retry.
+      set('error', cause === 'rebuild' ? 'generic' : 'webgl');
+      if (cause === 'retry') set('retryFailed', true);
+    });
+    if (cause === 'retry') set('announcement', (a) => ({ id: a.id + 1, text: t('error.webgl.retryFailed.sr') }));
+  }
+
+  /** Tear down the current view and build a fresh one; the world is never reset here. */
+  private swap(cause: BuildCause): void {
+    this.finishTimer();
+    const r = this.renderer;
+    this.renderer = null;
+    try {
+      r?.destroy();
+    } catch (e) {
+      console.warn(e);
+    }
+    void this.init(cause);
+  }
+
+  /** Run start: hold Play while a view is loading (it starts once the view is up). True when the run must not start now. */
   holdPlay(): boolean {
     if (this.playQueued) return true;
-    if (this.swapPending) this.swap();
     if (!this.renderer && this.loading) {
       // Never run the sim with nothing on screen: start as soon as the view is ready.
       this.playQueued = true;
@@ -211,77 +231,48 @@ export class RendererHost {
     return false;
   }
 
-  /** Back on the title (a run boundary): a pending swap applies now, otherwise the view shows the new world. */
+  /** Back on the title: the view shows the new world. */
   toTitle(world: World): void {
-    if (this.swapPending) this.swap();
-    else this.renderer?.resetRun(world);
+    this.renderer?.resetRun(world);
   }
 
   finishTimer(): void {
     this.timer?.finish();
   }
 
-  /** A fallback notice shows once per install, at the start of the next run. */
-  private queueNotice(kind: 'fallback2d' | 'fallbackSlow'): void {
-    if (this.storage.get(NOTICES_KEY)?.includes(kind)) return;
-    this.pendingNotice = kind;
+  private noticeShown(kind: NoticeKind): boolean {
+    return this.shownNotices.has(kind) || (this.storage.get(NOTICES_KEY) ?? '').split(',').includes(kind);
   }
 
+  /** Queue a notice for the next run start, unless it was already shown on this install. */
+  private queueNotice(kind: NoticeKind): void {
+    if (!this.noticeShown(kind)) this.pendingNotices.add(kind);
+  }
+
+  /** Run start: show the first pending notice (one per run start) and record it as shown. */
   showPendingNotice(): void {
-    const kind = this.pendingNotice;
+    const kind = NOTICE_ORDER.find((k) => this.pendingNotices.has(k));
     if (!kind) return;
-    this.pendingNotice = null;
+    this.pendingNotices.delete(kind);
+    if (this.noticeShown(kind)) return;
+    this.shownNotices.add(kind);
     const prev = this.storage.get(NOTICES_KEY) ?? '';
     this.storage.set(NOTICES_KEY, prev ? `${prev},${kind}` : kind);
-    const now = this.hooks.now();
-    if (kind === 'fallback2d') this.feedback.notice(t('notice.fallback2d'), t('notice.fallback2d.sr'), now);
-    else this.feedback.notice(t('notice.fallbackSlow'), t('notice.fallbackSlow.sr'), now);
+    // The record still holds the retired `view` until the player has been told; rewrite it now.
+    if (kind === 'retired2d') this.session.persist();
+    const [text, sr] = NOTICE_TEXT[kind];
+    this.feedback.notice(t(text), t(sr), this.hooks.now());
   }
 
   setQuality(q: QualitySetting): void {
-    const settings = this.session.settings;
-    settings.quality = q;
-    const prev = this.slowFallbackPrev;
-    if (q !== 'auto' && prev) {
-      // A manual level pins the 3D view: cancel the not-yet-applied slow-device fallback.
-      this.slowFallbackPrev = null;
-      settings.view = prev.view;
-      this.sessionFallback = false;
-      this.swapPending = false;
-      if (this.pendingNotice === 'fallbackSlow') this.pendingNotice = null;
-      this.store[1]('view', prev.view);
-    }
+    // A manual level before the notice showed: it no longer describes the game, so drop it unshown.
+    if (q !== 'auto') this.pendingNotices.delete('lowest');
+    this.session.settings.quality = q;
     this.store[1]('quality', q);
     this.session.save();
     this.renderer?.setQuality?.(q);
     const tier = this.renderer?.debugInfo.tier;
     if (tier) this.store[1]('autoTier', tier);
-  }
-
-  /** The View setting swaps renderers between runs (straight away on the title screen). */
-  setView(v: RendererKind): void {
-    this.session.settings.view = v;
-    this.viewChosen = true;
-    if (v === '3d') this.sessionFallback = false;
-    this.store[1]('view', v);
-    this.session.save();
-    const want = this.factory?.choose(v, this.sessionFallback, true).kind ?? v;
-    this.swapPending = want !== (this.renderer?.kind ?? this.store[0].rendererKind);
-    if (this.swapPending && this.store[0].screen === 'title') this.swap();
-    else if (this.swapPending) this.store[1]('announcement', (a) => ({ id: a.id + 1, text: t('settings.view.next.sr') }));
-  }
-
-  continueIn2d(): void {
-    this.viewLoss.accept2d();
-    this.session.settings.view = '2d';
-    this.viewChosen = true;
-    this.sessionFallback = true;
-    this.session.persist();
-    batch(() => {
-      this.store[1]('view', '2d');
-      this.store[1]('viewLost', null);
-    });
-    this.swap();
   }
 
   /** Draw one frame of `w` as seen from `screen` (the screen at the start of the frame). */
@@ -309,31 +300,15 @@ export class RendererHost {
   }
 
   /**
-   * A 3D frame threw (e.g. a driver rejects a shader on the first draw): drop the 3D view,
-   * start 2D for the rest of the session and tell the player, instead of the error screen.
-   * The run carries on; the sim is held until the 2D view is up. 2D failures still throw.
+   * A 3D frame threw (e.g. a driver rejects a shader on the first draw): the first time in a session, rebuild the
+   * view quietly through the same path as Redraw. The run carries on, held until the new view is up. A second
+   * throw returns false: the draw rethrows and the frame clock shows the generic error.
    */
   private recoverFromRenderFailure(err: unknown): boolean {
-    const r = this.renderer;
-    if (!r || r.kind !== '3d' || !this.factory || this.forced2d) return false;
-    console.warn('The 3D view failed while drawing; switching to the 2D view:', err);
-    this.finishTimer();
-    this.renderer = null;
-    try {
-      r.destroy();
-    } catch (e) {
-      console.warn(e);
-    }
-    this.forced2d = true;
-    this.sessionFallback = true;
-    this.swapPending = false;
-    this.slowFallbackPrev = null;
-    this.store[1]('rendererKind', null);
-    this.queueNotice('fallback2d');
-    // Mid-run (or paused) the player should hear it now, not at the next run.
-    const screen = this.store[0].screen;
-    if (screen === 'playing' || screen === 'paused') this.showPendingNotice();
-    void this.init();
+    if (!this.renderer || !this.factory || this.frameRebuilt) return false;
+    console.warn('The 3D view failed while drawing; rebuilding it once:', err);
+    this.frameRebuilt = true;
+    this.swap('rebuild');
     return true;
   }
 

@@ -76,7 +76,7 @@ export async function bootThree<R extends Bootable>(host: HTMLElement, debug: bo
     if (debug) r.diag = await import('./diagnostics');
     return r;
   } catch (err) {
-    // Leave no partial 3D state behind: the 2D fallback must be the only canvas.
+    // Leave no partial 3D state behind: the error screen or a rebuild must not find a stale canvas.
     if (r) r.destroy();
     else {
       staged?.abandon();

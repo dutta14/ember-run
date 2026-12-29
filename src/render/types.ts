@@ -54,20 +54,16 @@ export interface RendererDebugInfo {
 
 /** Notifications from a renderer back to the game controller. */
 export interface RendererCallbacks {
-  /** Auto quality is on Low and still too slow: swap to 2D at the next run boundary. */
-  onFallbackRequest(): void;
+  /** Auto quality is already on Low and still too slow. The host only tells the player (`notice.lowest`). */
+  onTooSlow(): void;
   onContextLost(): void;
   onContextRestored(): void;
   /** Auto tier changed (for the Settings "Now: {tier}" line). */
   onTierChange(tier: QualityTier): void;
 }
 
-/**
- * The game loop's view of a renderer. Both the Pixi 2D renderer and the Three.js 2.5D
- * renderer implement it; the loop never touches either library directly.
- */
+/** The game loop's view of the Three.js renderer; the loop never touches the library directly. */
 export interface GameRenderer {
-  readonly kind: RendererKind;
   readonly debugInfo: RendererDebugInfo;
   /**
    * `dt`: animation step in seconds (clamped to 0.25 s by the loop; 0 while paused).
@@ -99,6 +95,7 @@ export interface GameRenderer {
 export interface RendererOptions {
   quality: QualitySetting;
   flags: RenderFlags;
+  /** Auto may report `onTooSlow` once it is on Low and still too slow. */
   autoFallback: boolean;
   callbacks: RendererCallbacks;
   /** `?debug=1`: also load the 3D diagnostics producer (debug-only code players never fetch). */

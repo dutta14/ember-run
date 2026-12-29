@@ -198,7 +198,7 @@ export const COPY = {
   'settings.vibration': 'Vibration',
   'settings.vibration.desc': 'A short pulse when you land, dash or save rabbits.',
 
-  // Settings: Graphics + View (M2)
+  // Settings: Graphics (M2)
   'settings.graphics': 'Graphics',
   'settings.graphics.desc': 'Higher looks richer. Lower runs smoother.',
   'settings.graphics.auto': 'Auto',
@@ -212,28 +212,19 @@ export const COPY = {
   'settings.graphics.autoNow': 'Now: {tier}',
   'settings.graphics.autoNow.sr': 'Auto is using {tier} right now',
   'settings.graphics.comfort': 'Reduced motion and flashing apply at every level.',
-  'settings.graphics.only3d': 'Graphics levels apply to the 3D view.',
-  'settings.view': 'View',
-  'settings.view.3d': '3D',
-  'settings.view.3d.desc': 'Depth, firelight and smoke. Best on newer devices.',
-  'settings.view.2d': '2D',
-  'settings.view.2d.desc': 'Flat and light. Runs on almost any device.',
-  'settings.view.next': 'Changes start with your next run.',
-  'settings.view.next.sr': 'View changes start with your next run',
-  'settings.view.3dUnavailable': "The 3D view isn't available on this device.",
 
-  // 3D view notices (M2)
-  'notice.fallback2d': 'Using the 2D view on this device',
-  'notice.fallback2d.sr': 'Using the 2D view on this device. The game plays the same.',
-  'notice.fallbackSlow': 'Now using 2D for a smoother run',
-  'notice.fallbackSlow.sr': 'Now using the 2D view for a smoother run. You can change this in Settings.',
+  // View notices (M2, M9.975)
+  'notice.lowest': 'Graphics are on Low, the lightest level',
+  'notice.lowest.sr': 'Graphics are on Low, the lightest level. The game may still run slowly on this device.',
+  'notice.retired2d': '2D view retired. Graphics set to Low in Settings',
+  'notice.retired2d.sr': 'The 2D view has been retired. Graphics are set to Low, the lightest level. You can change this in Settings.',
   'view.lost': 'The view paused. Redrawing…',
   'view.lost.sr': 'The view paused. Your run is paused while it redraws.',
   'view.restored': 'View restored. Still paused.',
   'view.restored.sr': 'View restored. Your run is paused. Resume when ready.',
-  'view.lostFinal.heading': "The 3D view couldn't restart",
-  'view.lostFinal.body': 'Switch to the 2D view to keep playing. Your saved progress is safe.',
-  'view.lostFinal.cta': 'Continue in 2D',
+  'view.lostFinal.heading': "The view didn't come back",
+  'view.lostFinal.body': 'Redraw keeps your run where it was. Reload starts a fresh run. Your saved progress is safe either way.',
+  'view.lostFinal.redraw': 'Redraw',
   'view.lostFinal.reload': 'Reload',
   'loading.view3d': 'Drawing the forest…',
   'loading.view3d.sr': 'Loading the 3D view',
@@ -275,8 +266,11 @@ export const COPY = {
 
   // Errors & device states
   'error.webgl.heading': "The forest can't be drawn here",
-  'error.webgl.body': 'Ember Run needs WebGL. Turn on hardware acceleration or try another browser.',
+  'error.webgl.body': 'Ember Run needs WebGL 2. Update your browser, or turn on hardware acceleration in its settings, then press Try again.',
   'error.webgl.retry': 'Try again',
+  'error.webgl.retrying': 'Trying…',
+  'error.webgl.retryFailed': 'Still not working. Try a fix above first.',
+  'error.webgl.retryFailed.sr': "Still can't draw the forest. Update your browser or turn on hardware acceleration, then try again.",
   'error.generic.heading': 'Something went wrong',
   'error.generic.body': 'Reload the page to start a fresh run. Your saved progress is safe.',
   'error.generic.reload': 'Reload',
