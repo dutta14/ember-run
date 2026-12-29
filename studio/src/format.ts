@@ -130,8 +130,9 @@ export function parseEntry(t: ShownTunable, text: string): Parsed {
   const s = text.trim();
   if (!s) return { ok: false, error: 'empty' };
   if (t.kind === 'color') {
-    const m = /^#?([0-9a-f]{6})$/i.exec(s);
-    return m?.[1] ? { ok: true, value: parseInt(m[1], 16) } : { ok: false, error: 'hex' };
+    const m = /^#?([0-9a-f]{6})$/i.exec(s) ?? /^#([0-9a-f]{3})$/i.exec(s);
+    const hex = m?.[1]?.length === 3 ? [...m[1]].map((c) => c + c).join('') : m?.[1];
+    return hex ? { ok: true, value: parseInt(hex, 16) } : { ok: false, error: 'hex' };
   }
   const plain = s.replace(MINUS, '-').replace(/[°]$/, '').trim();
   if (/^-?\d*,\d+$/.test(plain)) return { ok: false, error: 'comma' };

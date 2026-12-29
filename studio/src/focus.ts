@@ -4,7 +4,9 @@ const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 export function focusables(root: ParentNode): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest('[hidden]') && !el.closest('[inert]'));
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => el.getAttribute('tabindex') !== '-1' && !el.closest('[hidden]') && !el.closest('[inert]'),
+  );
 }
 
 /** Text entry has the keys: single-key shortcuts stay off (design-spec §8). Sliders and buttons don't count. */
@@ -22,8 +24,14 @@ export function cycleZone(dir: 1 | -1, doc: Document = document): void {
   if (!zones.length) return;
   const active = doc.activeElement;
   const at = zones.findIndex((z) => z === active || z.contains(active));
-  const next = zones[(at + dir + zones.length) % zones.length] ?? zones[0];
-  if (!next) return;
-  const land = next.matches('[data-zone-land]') ? next : (next.querySelector<HTMLElement>('[data-zone-land]') ?? focusables(next)[0] ?? next);
-  land.focus();
+  // A zone that can't take focus (not rendered, like the narrow strips at full width, or empty, like the toasts with
+  // none showing) is skipped: try the next one until focus actually moves.
+  for (let i = 1; i <= zones.length; i++) {
+    const next = zones[(at + dir * i + zones.length * 2) % zones.length];
+    if (!next || next === zones[at]) continue;
+    const mark = next.matches('[data-zone-land]') ? next : next.querySelector<HTMLElement>('[data-zone-land]');
+    const land = mark && mark.tabIndex >= 0 ? mark : ((mark && focusables(mark)[0]) ?? focusables(next)[0] ?? (next.tabIndex >= 0 ? next : null));
+    land?.focus();
+    if (land && doc.activeElement === land) return;
+  }
 }

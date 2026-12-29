@@ -88,6 +88,46 @@ describe('Row', () => {
     expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.043);
   });
 
+  it('moves Shift+Arrow ten steps from a value off the ten-step grid', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    s.commit('foxLook.FOX_TAIL_SEG', 0.042, 0.0421);
+    fireEvent.keyDown(within(row).getByRole('slider'), { key: 'ArrowRight', shiftKey: true });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.0431);
+  });
+
+  it('moves PageUp and PageDown ten steps', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    const slider = within(row).getByRole('slider');
+    fireEvent.keyDown(slider, { key: 'PageUp' });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.043);
+    fireEvent.keyDown(slider, { key: 'PageDown' });
+    fireEvent.keyDown(slider, { key: 'PageDown' });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.041);
+  });
+
+  it('never puts a fraction in a whole number with Alt+Arrow', () => {
+    const key = 'foxAnim.squashT.n';
+    const { s, row } = setup(key);
+    fireEvent.keyDown(within(row).getByRole('slider'), { key: 'ArrowRight', altKey: true });
+    expect(Number.isInteger(s.values.live[key])).toBe(true);
+  });
+
+  it('makes two quick slider drags two undo steps', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    const slider = within(row).getByRole('slider');
+    const drag = (to: string): void => {
+      fireEvent.pointerDown(slider);
+      fireEvent.input(slider, { target: { value: to } });
+      fireEvent.pointerUp(slider);
+      fireEvent.change(slider, { target: { value: to } });
+    };
+    drag('0.05');
+    drag('0.06');
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.06);
+    s.undo();
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.05);
+  });
+
   it('highlights the search match in the label', () => {
     const { row } = setup('foxLook.FOX_TAIL_SEG', 'tail');
     expect(row.querySelector('mark')).toHaveTextContent('Tail');

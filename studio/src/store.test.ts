@@ -88,6 +88,30 @@ describe('undo and redo', () => {
     expect(s.redoLabel()).toBeNull();
   });
 
+  it('makes reset-to-saved an undoable step', () => {
+    const { s } = studio();
+    s.commit(KEY, 0.042, 0.06);
+    s.reset(KEY);
+    expect(s.values.live[KEY]).toBe(0.042);
+    s.undo();
+    expect(s.values.live[KEY]).toBe(0.06);
+    s.redo();
+    expect(s.values.live[KEY]).toBe(0.042);
+  });
+
+  it('undoes an edit to another animal after the picked animal changed', () => {
+    const { s } = studio();
+    const RABBIT = 'followerMotion.rabbit.hop';
+    s.commit(KEY, 0.042, 0.06);
+    s.pickAnimal('rabbit');
+    const hop = s.values.live[RABBIT] ?? 0;
+    s.commit(RABBIT, hop, hop * 2);
+    s.undo();
+    s.undo();
+    expect(s.values.live[RABBIT]).toBe(hop);
+    expect(s.values.live[KEY]).toBe(0.042);
+  });
+
   it('refuses edits to a read-only value', () => {
     const { s } = studio();
     const ro = 'actorArt.MOTION.fox.nod';

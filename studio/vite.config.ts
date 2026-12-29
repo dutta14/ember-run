@@ -37,6 +37,19 @@ function saveEndpoints(): Plugin {
         const url = req.url?.split('?')[0];
         if (req.method !== 'POST' || (url !== '/save/preview' && url !== '/save')) return next();
         res.setHeader('content-type', 'application/json');
+        // Only the studio page may write: a page on another site can send a "simple" cross-site POST (text/plain, no
+        // preflight), so require JSON (which forces a preflight) and refuse a foreign Origin.
+        const origin = req.headers.origin;
+        if (origin !== undefined && origin !== `http://${req.headers.host ?? ''}`) {
+          res.statusCode = 403;
+          res.end(JSON.stringify({ error: 'forbidden' }));
+          return;
+        }
+        if (!req.headers['content-type']?.startsWith('application/json')) {
+          res.statusCode = 415;
+          res.end(JSON.stringify({ error: 'expected application/json' }));
+          return;
+        }
         try {
           const body: unknown = JSON.parse(await readBody(req));
           if (!isRequest(body)) {

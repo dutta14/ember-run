@@ -207,7 +207,7 @@ export const RULES: readonly Rule[] = [
   ['actorArt.MOTION.air.rabbit', 'rabbit', 'movement', 'wholeAnimal'],
   ['actorArt.MOTION.air.owlet', 'owlet', 'movement', 'wholeAnimal'],
   ['palette.FIXED.fox', 'fox', 'colour', 'wholeAnimal'],
-  ['palette.FIXED.foxCream', 'fox', 'colour', 'body'],
+  ['palette.FIXED.foxCream', 'fox deer', 'colour', 'body'],
   ['palette.FIXED.rabbit', 'rabbit', 'colour', 'wholeAnimal'],
   ['palette.FIXED.rabbitBelly', 'rabbit', 'colour', 'body'],
   ['palette.FIXED.rabbitTail', 'rabbit', 'colour', 'tail'],

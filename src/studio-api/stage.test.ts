@@ -3,7 +3,7 @@
  * recording fake `WebGLRenderer` (as `renderParity.test.ts` does) and renders the animal without error.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Camera, Mesh, Object3D, Scene } from 'three';
+import { Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D, type Scene } from 'three';
 
 const rec = vi.hoisted(() => ({ renders: [] as { scene: Scene; camera: Camera; exposure: number }[], onRender: null as (() => void) | null }));
 
@@ -123,5 +123,106 @@ describe('stage values', () => {
     await setValue(key, before);
     disposeStage(live);
     disposeStage(saved);
+  });
+});
+
+/** Every visible object's world transform and instance matrices in the last render: differs iff something drawn moved. */
+function pose(): string {
+  const scene = rec.renders.at(-1)?.scene;
+  if (!scene) return '';
+  scene.updateMatrixWorld(true);
+  const out: string[] = [];
+  scene.traverseVisible((o) => {
+    out.push(o.matrixWorld.elements.map((v) => v.toFixed(4)).join(','));
+    const inst = o as InstancedMesh;
+    if (inst.isInstancedMesh) out.push([...inst.instanceMatrix.array.slice(0, inst.count * 16)].map((v) => v.toFixed(4)).join(','));
+  });
+  return out.join(';');
+}
+
+describe('stage poses (S1 exit check 2)', () => {
+  it("draws a different rabbit when the near ear's rest angle changes, and the same one when it goes back", async () => {
+    const key = 'rabbitPose.ears.restNearDeg';
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit', state: 'huddle' });
+    stage.setTime(0.5);
+    stage.render();
+    const before = pose();
+    const was = valueOf(key);
+    await setValue(key, was + 20);
+    stage.setTime(0.5);
+    stage.render();
+    expect(pose()).not.toBe(before);
+    await setValue(key, was);
+    stage.setTime(0.5);
+    stage.render();
+    expect(pose()).toBe(before);
+    disposeStage(stage);
+  });
+
+  it("lifts the running rabbit higher when its hop height goes up", async () => {
+    const key = 'followerMotion.rabbit.hop';
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit', state: 'run' });
+    const lift = (): number => {
+      const ys: number[] = [];
+      for (let i = 0; i <= 20; i++) {
+        stage.setTime((stage.duration() * i) / 20);
+        ys.push(stage.drawn().followers[3] ?? 0);
+      }
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    const was = valueOf(key);
+    const low = lift();
+    await setValue(key, was * 3);
+    const high = lift();
+    await setValue(key, was);
+    expect(high).toBeGreaterThan(low * 1.5);
+    disposeStage(stage);
+  });
+
+  it('draws a different pose for every state an animal has (no state is a copy of another)', async () => {
+    const stage = await createStage(document.createElement('canvas'), {});
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      const seen = new Map<string, string>();
+      for (const s of states(animal).filter((x) => x.available)) {
+        stage.setState(s.id);
+        stage.setTime(Math.min(0.4, s.duration / 2));
+        stage.render();
+        const p = pose();
+        expect(seen.get(p), `${animal} ${s.id} is drawn like ${seen.get(p)}`).toBeUndefined();
+        seen.set(p, s.id);
+      }
+    }
+    disposeStage(stage);
+  });
+
+  it('lists only run, jump and wade for the fox, and puts the owlet on the fox in those three', async () => {
+    expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade']);
+    const stage = await createStage(document.createElement('canvas'), { animal: 'owlet' });
+    for (const s of states('owlet')) {
+      stage.setState(s.id);
+      stage.setTime(0.2);
+      expect(stage.drawn().fox, `owlet ${s.id}`).toBe(['run', 'jump', 'wade'].includes(s.id));
+    }
+    disposeStage(stage);
+  });
+
+  it('keeps an animal that travels (fear, climb out) in the camera while it is drawn', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit' });
+    stage.resize(640, 480);
+    for (const id of ['fear', 'climbOut'] as const) {
+      stage.setState(id);
+      for (const k of [0.25, 0.5, 0.75]) {
+        stage.setTime(stage.duration() * k);
+        stage.render();
+        const [x = 0, y = 0, z = 0] = stage.drawn().followers;
+        if (stage.drawn().followers.length < 4) continue;
+        const camera = rec.renders.at(-1)?.camera as Camera;
+        camera.updateMatrixWorld();
+        const p = new Vector3(x, y, z).project(camera);
+        expect(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1, `${id} at ${k}: ${p.toArray().map((v) => v.toFixed(2)).join(', ')}`).toBe(true);
+      }
+    }
+    disposeStage(stage);
   });
 });

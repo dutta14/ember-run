@@ -366,6 +366,7 @@ export class Stage {
 
   render(): void {
     if (!this.view || this.disposed) return;
+    this.follow();
     const o = this.orbit;
     const yaw = MathUtils.degToRad(o.yaw);
     const pitch = MathUtils.degToRad(o.pitch);
@@ -440,6 +441,14 @@ export class Stage {
       this.framedHeight = Math.max(S.minFrameH, top - y);
       this.target.set(x, (y + top) / 2, z);
     }
+  }
+
+  /** Keeps a follower that travels (fear, climb out) in view: the target tracks it across the ground, not up and down. */
+  private follow(): void {
+    const pts = this.view?.rabbitPts ?? [];
+    if (this.cur?.foxVisible || pts.length < 4) return;
+    this.target.x = pts[0] ?? this.target.x;
+    this.target.z = pts[2] ?? this.target.z;
   }
 
   dispose(): void {

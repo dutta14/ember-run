@@ -45,6 +45,13 @@ describe('tuning panel search', () => {
     expect(within(none).getByRole('button', { name: /^Owlet has \d+$/ })).toBeInTheDocument();
   });
 
+  it('finds a value by its config key in the body-part arrangement too', () => {
+    setup(() => <TuningPanel />);
+    fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'FOX_TAIL_SEG' } });
+    expect([...document.querySelectorAll('[data-key]')].map((r) => r.getAttribute('data-key'))).toContain('foxLook.FOX_TAIL_SEG');
+    expect(screen.queryByText(/No values match/)).toBeNull();
+  });
+
   it('arranges by config name with the keys shown', () => {
     const s = setup(() => <TuningPanel />);
     s.setView('arrange', 'config');

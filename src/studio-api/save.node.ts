@@ -104,7 +104,14 @@ function plan(req: SaveRequest, root: string): { preview: SavePreview; byFile: M
   const refused: SavePreview['refused'] = [];
   const byFile = new Map<string, { text: string; edits: Edit[] }>();
   const parsed = new Map<string, ts.SourceFile>();
+  const seen = new Set<string>();
   for (const c of req.changes) {
+    // Two edits to one literal would overlap and corrupt it.
+    if (seen.has(c.key)) {
+      refused.push({ key: c.key, reason: 'listed twice' });
+      continue;
+    }
+    seen.add(c.key);
     const meta = kinds.get(c.key);
     if (!meta || meta.group !== 'look' || !placementOf(c.key)) {
       refused.push({ key: c.key, reason: 'not a Characters value' });
@@ -116,6 +123,14 @@ function plan(req: SaveRequest, root: string): { preview: SavePreview; byFile: M
     }
     if (!Number.isFinite(c.to)) {
       refused.push({ key: c.key, reason: 'not a number' });
+      continue;
+    }
+    if ((meta.kind === 'int' || meta.kind === 'color') && !Number.isInteger(c.to)) {
+      refused.push({ key: c.key, reason: 'not a whole number' });
+      continue;
+    }
+    if (meta.kind === 'color' && (c.to & 0xffffff) !== c.to) {
+      refused.push({ key: c.key, reason: 'not a colour' });
       continue;
     }
     const at = locate(c.key);
@@ -137,6 +152,7 @@ function plan(req: SaveRequest, root: string): { preview: SavePreview; byFile: M
       conflicts.push({ key: c.key, expected: c.from, found: onDisk });
       continue;
     }
+    if (c.to === onDisk) continue;
     file.edits.push({ change: c, at: found, after: formatLiteral(c.to, found.text, meta.kind === 'color') });
   }
   const files: SaveFile[] = [];

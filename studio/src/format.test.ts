@@ -43,5 +43,7 @@ describe('parseEntry', () => {
     expect(parseEntry({ kind: 'int' }, '2.5')).toEqual({ ok: false, error: 'int' });
     expect(parseEntry(colour, '#12345')).toEqual({ ok: false, error: 'hex' });
     expect(parseEntry(colour, 'a0522d')).toEqual({ ok: true, value: 0xa0522d });
+    expect(parseEntry(colour, '#F0a')).toEqual({ ok: true, value: 0xff00aa });
+    expect(parseEntry(colour, 'f0a')).toEqual({ ok: false, error: 'hex' });
   });
 });

@@ -278,6 +278,8 @@ function Slider(props: { m: Tunable; id: string; live: number; saved: number; ch
   const s = useStudio();
   let before: number | null = null;
   let dragging = false;
+  // Set by a pointer press, cleared by a key: the native `change` that ends a drag comes after `pointerup`.
+  let viaPointer = false;
   const [drag, setDrag] = createSignal(false);
   const range = (): readonly [number, number] => shownRange(props.m) ?? [0, 1];
   const step = (): number => shownStep(props.m);
@@ -291,11 +293,15 @@ function Slider(props: { m: Tunable; id: string; live: number; saved: number; ch
   const read = (e: Event): number => toStored(props.m, Number((e.currentTarget as HTMLInputElement).value));
 
   function onKeyDown(e: KeyboardEvent): void {
-    const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
-    if (dir && (e.altKey || e.shiftKey)) {
+    viaPointer = false;
+    const arrow = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    const page = e.key === 'PageUp' ? 1 : e.key === 'PageDown' ? -1 : 0;
+    const fine = arrow !== 0 && e.altKey && props.m.kind !== 'int';
+    if (page || (arrow && (fine || e.shiftKey))) {
       e.preventDefault();
-      const by = e.altKey ? step() / 10 : step() * 10;
-      const next = snap(Math.min(range()[1], Math.max(range()[0], shown() + dir * by)), by);
+      const by = fine ? step() / 10 : step() * 10;
+      // Ten steps from where it is, on the step grid (not a ten-step grid); a tenth step is not snapped to the step.
+      const next = snap(Math.min(range()[1], Math.max(range()[0], shown() + (arrow || page) * by)), Math.min(by, step()));
       s.commit(props.m.key, props.live, toStored(props.m, next), props.m.key);
       return;
     }
@@ -322,6 +328,7 @@ function Slider(props: { m: Tunable; id: string; live: number; saved: number; ch
         aria-describedby={`${props.id}-desc`}
         onPointerDown={() => {
           dragging = true;
+          viaPointer = true;
           setDrag(true);
           before = props.live;
         }}
@@ -332,8 +339,9 @@ function Slider(props: { m: Tunable; id: string; live: number; saved: number; ch
         onChange={(e) => {
           const after = read(e);
           const from = before ?? props.live;
-          s.commit(props.m.key, from, after, dragging ? undefined : props.m.key);
+          s.commit(props.m.key, from, after, viaPointer ? undefined : props.m.key);
           before = null;
+          viaPointer = false;
           end();
         }}
       />

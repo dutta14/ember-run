@@ -76,4 +76,19 @@ describe('studio registry', () => {
     expect(placementOf('actorArt.LOOK.sensor')).toBeNull();
     expect(Object.keys(EXCLUDED).every((p) => !keys.some((k) => (k === p || k.startsWith(`${p}.`)) && placementOf(k)) || RULES.some(([r]) => r.startsWith(`${p}.`)))).toBe(true);
   });
+
+  it("places each animal colour under every animal whose species code reads it", () => {
+    for (const a of ['rabbit', 'deer', 'owlet'] as const) {
+      const text = readFileSync(join(__dirname, `../render/three/species/${a}.ts`), 'utf8');
+      for (const [, name] of text.matchAll(/PALETTE\.FIXED\.(\w+)/g)) {
+        const p = placementOf(`palette.FIXED.${name}`);
+        if (p) expect(p.animals, `palette.FIXED.${name} read by ${a}`).toContain(a);
+      }
+    }
+    expect(tunables('deer').map((t) => t.key)).toContain('palette.FIXED.foxCream');
+  });
+
+  it('shows the shared look values (actorArt.LOOK) under all four animals', () => {
+    for (const a of ANIMALS) expect(tunables(a).map((t) => t.key), a).toContain('actorArt.LOOK.warm.pow.1');
+  });
 });
