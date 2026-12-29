@@ -94,4 +94,6 @@ Named independently by both coders and the adjudicator; not applied during the p
 
 **Seen again at S1.1's closeout:** 14 (B3 severity for defects in a never-shipped tool: does the studio's user count as the player?), and two new ones: 24. B1 for defects caught by an automated check the engineer wrote and ran during the build, `unit-test` or `engineer-self` (it drove 15 of 27 disputed codes); 25. B5 for a defect fixed on the studio side while its game-side cause is deferred. Both coders also noted that B-e defines a Part B `duplicate` flag that the coding task's output schema omits.
 
+**Seen again at M9.975's closeout:** 25 (B5: one coder abstained on `fixed` for a defect worked around in the studio while its game cause was deferred) and 14 (B-b severity for tool defects). Two new gaps: 26. A3's line between `product` and `design` for player-facing recovery flows (error screens, settings migration), which drove 8 of 21 disputed codes; 27. the same R2 rows listed in both a milestone's README ledger and its `qa-report.md` are extracted twice, and Part B's output has no `duplicate` field to mark them.
+
 v1.5 applies these and recodes only the affected dimension (supersedes for every unit; origin for the abstained units), as a later milestone's research work.

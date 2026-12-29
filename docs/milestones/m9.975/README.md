@@ -1,6 +1,6 @@
 # M9.975: Retire the 2D renderer
 
-**Status:** 🚧 in progress · **Branch / merge:** `game/m9.975` · PR pending · **Record:** full (players see a new "can't start" screen, a new recovery after a lost view, and the View setting disappears; [decision 1](decisions.md))
+**Status:** ✅ shipped · **Branch / merge:** `game/m9.975` · PR pending · **Record:** full (players see a new "can't start" screen, a new recovery after a lost view, and the View setting disappears; [decision 1](decisions.md))
 
 ## Scope
 
@@ -11,7 +11,7 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 - any change to the 3D look, the sim or audio;
 - frozen milestone records under `docs/milestones/*`, which keep their 2D history.
 
-**Exit test:** No `pixi` dependency, import or file remains (`npm ls pixi.js` empty; a guard fails on a new one). On a browser with WebGL 2 disabled the game shows the message and never a blank screen; a forced context loss pauses the run and recovers or offers the reload. The 3D parity test, audio parity, value pins (3D) and GOLDEN unchanged. All unit and E2E tests pass on 3D; CI time reported. The 3D player bundle unchanged or smaller; the 2D load path no longer exists.
+**Exit test:** No `pixi` dependency, import or file remains (`npm ls pixi.js` empty; a guard fails on a new one). On a browser with WebGL 2 disabled the game shows the message and never a blank screen; a forced context loss pauses the run and recovers or offers the reload. The 3D parity test, audio parity, value pins (3D) and GOLDEN unchanged. All unit and E2E tests pass on 3D; CI time reported. The 3D player bundle unchanged or smaller; the 2D load path no longer exists. → **met** (no pixi anywhere and the guard proven; E2E covers the no-WebGL-2 screen and both lost-view paths, in CI run [52632562459](https://github.com/dutta14/ember-run/actions/runs/52632562459); every §3 pin is untouched except the one re-pin the owner approved, decision 15; the 3D bundle shrank 0.5%; CI wall time 457 s → 442 s on the fix-pass run)
 
 ## Kickoff checks
 
@@ -147,3 +147,34 @@ Rows 1–5 are test-coverage gaps that Game QA found and filled (details and CI 
 | 4 | M9.975 | Game QA | QA | Minor | E2E coverage | — | The context-loss E2E did not check followers or animals saved after Redraw (12), Escape/P under the dialog (decision 12), focus on Resume (35), the cycle restarting after a Redraw (13), or a Redraw that fails (14–15) | `e16ca71` |
 | 5 | M9.975 | Game QA | QA | Minor | Unit coverage | — | Decision 16 (an old `view` field loads and is dropped) had no unit test, and there was no explicit title-screen frame-throw rebuild test (PM 18) | `e16ca71` |
 | 6 | M9.975 | Code review | review | Low | UI focus | — | Closing the error screen or the view-lost dialog while title Settings was open dropped focus to `<body>`: the title's `useFocusAfterUnblock` target was empty while Settings was open (PM 35). Now targets the panel's first control ([decision 33](decisions.md)); 2 unit tests | `6610518` |
+
+## Effort (R3)
+
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff 2026-12-29 12:40; PM, design and copy 12:45–13:00; build 13:00–14:10 (stopped once for the `loop.trace` conflict); QA and code review 14:15; fix pass 14:55; ship 2026-12-29 |
+| Owner hours | A few minutes. "9.975? Let's go"; approved the `loop.trace` re-pin when asked (decision 15); cut the 2D settings migration (decision 16); asked for status marks on the polish list, which led to P10 being folded in. Also ruled that docs-only changes ride with the next work item and that "Fits best with" names a milestone ID |
+| Agent sessions | Orchestrator (Architect, research lane); one explore session (the 2D touchpoint map); PM; designer; copywriter; game engineer (build, then fix pass); game QA engineer; one code review; 2 coder sessions; 1 adjudicator session |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
+| Review/fix loops | One: QA (5 coverage gaps, all filled by QA) and code review (1 Low) in parallel, then one fix pass |
+
+## Still weak
+
+- **No real devices or screen readers.** Every failure path was checked in Chromium on software WebGL, in CI and with local scripts. The P10 cue was checked at phone sizes, not on a notched phone.
+- **Some paths are unit-tested only:**
+  - the "Graphics are on Low" notice;
+  - the timer path from "Redrawing…" to the dialog when the browser never restores;
+  - a load timeout after the canvas exists.
+- **Reload was reviewed, not run.** No test confirms that Reload actually reloads the page.
+- **E2E is slower per test:** the specs that used 2D now draw Low frames, and shard times vary by up to 140 s between runs. Wall time is within the rebalance limit.
+- **Leftovers kept on purpose:** the internal `'fallback'` event name and the `autoFallback` option, the studio mock's "a 2D-only name" text, and `view3d`/`observation` numbers that originally came from the 2D camera (decision 31).
+- **The lost-view count resets only on Redraw** (decision 34). After the browser restores the view by itself, the next loss goes straight to the dialog. This is deliberate, and the copy doesn't mention it.
+
+## Research closeout
+
+| Item | Record |
+| --- | --- |
+| Units extracted | 34 `decisions.md` units (M9.975's) and 4 new or changed owner-level units (D1's retirement note, the two owner rules on docs-only changes and "Fits best with" IDs, M9.985 gaining P16–P19). 15 R2 rows: 11 M9.975 rows, with QA's 5 listed in both the ledger and `qa-report.md`, plus S1.1 rows 15–18, changed by their P16–P19 links |
+| Coded | Batches A25 (38 units) and B09 (15 rows), both pinned coders, blind. Decisions κ origin 0.96, trigger 0.80, kind 0.74, authority 0.90, level 0.77, multi 1.00, supersedes 1.00. Defects κ found_by 1.00, area 1.00, severity 0.64, escaped 1.00, fixed 0.84. 21 disputed codes on 16 units were adjudicated blind (RD18, seed 20261242): 17 matched coder 1 and 4 coder 2. No `abstain` left. Most disputes were `kind` on recovery-flow decisions: `product` or `design` (v1.5 gap 26) |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2 have M9.975 closeout rows; `full-pass.md` gaps 26–27 |
