@@ -23,6 +23,8 @@ Items come from findings that are already documented (audits, art reviews, owner
 
 Each item names the milestone it **fits best with**: the one whose scope already covers that part of the game. This keeps the main roadmap clean:
 
+**"Fits best with" always names a milestone ID** (owner, 2026-12-29), never a description such as "the next milestone that touches the UI". An item that fits whichever matching milestone comes next gets that milestone's ID written in when it is logged. The kickoff check then matches IDs, and nothing is missed (P10 was, at M9.975's kickoff).
+
 - **At a milestone's kickoff,** the Architect checks this file for items that fit that milestone. An item still open is **folded into the milestone's scope** (and its row here is marked "→ M<n>"), so it's never done twice or lost. A done item is listed in the architecture doc as a baseline to keep, so the milestone builds on it rather than undoing it.
 - **On a polish day,** prefer items whose milestone is far off; an item whose milestone starts soon can simply wait for it.
 
