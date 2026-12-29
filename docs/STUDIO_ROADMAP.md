@@ -43,8 +43,9 @@ src/studio-api/          game-owned, the only door
 
 studio/                  never ships
   index.html             its own entry page
-  vite.config.ts         own root, port 5180, local endpoints
-                         POST /save/preview and POST /save → src/studio-api/save.node.ts
+  vite.config.ts         own root, localhost:5180, own dep cache, local endpoints
+  saveServer.ts          POST /save/preview and POST /save → src/studio-api/save.node.ts
+                         (same-origin, JSON, 1 MB cap; S1 decision 25)
   tsconfig.json          its own typecheck (check 1)
   src/
     main.tsx, App.tsx    Solid, like the game's UI (S1 decision 2)
