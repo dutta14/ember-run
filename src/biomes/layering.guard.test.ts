@@ -9,7 +9,7 @@ const strip = (files: Record<string, string>, from: string): Record<string, stri
 
 const SOURCES: Record<string, string> = strip(import.meta.glob<string>('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }), 'biomes');
 
-const IMPORT = /(?:^|\n)\s*(import|export)\s+(type\s+)?[^'"]*?from\s+'([^']+)'|import\('([^']+)'\)/g;
+const IMPORT = /(?:^|\n)\s*(import|export)\s+(type\s+)?[^'"]*?from\s+['"]([^'"]+)['"]|import\(['"]([^'"]+)['"]\)/g;
 const isTest = (f: string): boolean => /\.test\.tsx?$/.test(f);
 
 interface Edge {
@@ -23,7 +23,8 @@ function edges(file: string, src: string): Edge[] {
   const out: Edge[] = [];
   for (const m of src.matchAll(IMPORT)) {
     const spec = m[3] ?? m[4] ?? '';
-    const to = spec.startsWith('.') ? posix.join(posix.dirname(file), spec) : spec;
+    // `allowImportingTsExtensions` is on, so `./rabbit.meta.ts` must resolve like `./rabbit.meta`.
+    const to = spec.startsWith('.') ? posix.join(posix.dirname(file), spec).replace(/\.tsx?$/, '') : spec;
     out.push({ file, to, typeOnly: m[2] !== undefined });
   }
   return out;
@@ -98,6 +99,22 @@ describe('M7 layering guard', () => {
       'render/three/actors/rabbit.ts → config/look/actors/rabbit.meta: only the registry imports meta; game code never imports either',
       'game/loop.ts → config/registry: only the registry imports meta; game code never imports either',
       'config/rules/world.ts → config/rules/fox.meta: only the registry imports meta; game code never imports either',
+    ]);
+  });
+
+  it('flags a forbidden import written with a .ts extension or double quotes', () => {
+    expect(
+      layeringViolations({
+        'render/three/actors/rabbit.ts': "import { RABBIT_META } from '../../../config/look/actors/rabbit.meta.ts';",
+        'game/loop.ts': "import { listTunables } from '../config/registry.ts';",
+        'sim/fire.ts': 'import { FIRE_FX } from "../config/look/fire";',
+        'sim/terrain.ts': "import type { BiomePresentation } from '../biomes/presentation.ts';",
+      }),
+    ).toEqual([
+      'render/three/actors/rabbit.ts → config/look/actors/rabbit.meta: only the registry imports meta; game code never imports either',
+      'game/loop.ts → config/registry: only the registry imports meta; game code never imports either',
+      'sim/fire.ts → config/look/fire: the sim reads only config/rules/',
+      'sim/terrain.ts → biomes/presentation: the sim never reads presentation',
     ]);
   });
 });
