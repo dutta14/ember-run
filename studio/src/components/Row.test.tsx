@@ -82,6 +82,12 @@ describe('Row', () => {
     expect(s.undoLabel()).toBe('Undo: Fox, Tail segment length');
   });
 
+  it('lands a Shift+Arrow nudge on the step grid (what the save writes)', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    fireEvent.keyDown(within(row).getByRole('slider'), { key: 'ArrowRight', shiftKey: true });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.043);
+  });
+
   it('highlights the search match in the label', () => {
     const { row } = setup('foxLook.FOX_TAIL_SEG', 'tail');
     expect(row.querySelector('mark')).toHaveTextContent('Tail');

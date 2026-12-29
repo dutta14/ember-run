@@ -12,6 +12,7 @@ import {
   shownRange,
   shownStep,
   shownUnit,
+  snap,
   spokenRange,
   spokenValue,
   toShown,
@@ -294,7 +295,7 @@ function Slider(props: { m: Tunable; id: string; live: number; saved: number; ch
     if (dir && (e.altKey || e.shiftKey)) {
       e.preventDefault();
       const by = e.altKey ? step() / 10 : step() * 10;
-      const next = Math.min(range()[1], Math.max(range()[0], shown() + dir * by));
+      const next = snap(Math.min(range()[1], Math.max(range()[0], shown() + dir * by)), by);
       s.commit(props.m.key, props.live, toStored(props.m, next), props.m.key);
       return;
     }

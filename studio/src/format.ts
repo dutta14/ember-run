@@ -47,6 +47,11 @@ function decimals(step: number): number {
   return Math.min(6, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 }
 
+/** `v` on the step's decimal grid, so a nudge writes 0.043 and not 0.043000000000000003. */
+export function snap(v: number, step: number): number {
+  return Number(v.toFixed(decimals(step)));
+}
+
 /** A number with the step's decimals and a true minus. */
 function formatNumber(v: number, dp: number): string {
   const s = Math.abs(v) < 0.5 * 10 ** -dp ? (0).toFixed(dp) : v.toFixed(dp);
