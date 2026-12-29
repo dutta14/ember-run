@@ -25,11 +25,14 @@ function unwrap(n: ts.Expression): ts.Expression {
   return n;
 }
 
+const PARSED = new Map<string, ts.SourceFile>();
+
 /** The source node a leaf path names, in `module`'s exported `table`. */
 function sourceNode(module: string, table: string, path: string): ts.Expression | null {
   const src = SOURCES[`./${module}.ts`];
   if (src === undefined) return null;
-  const sf = ts.createSourceFile(`${module}.ts`, src, ts.ScriptTarget.ES2022, true);
+  let sf = PARSED.get(module);
+  if (!sf) PARSED.set(module, (sf = ts.createSourceFile(`${module}.ts`, src, ts.ScriptTarget.ES2022, true)));
   let node: ts.Expression | null = null;
   for (const st of sf.statements) {
     if (!ts.isVariableStatement(st)) continue;
@@ -49,6 +52,14 @@ function sourceNode(module: string, table: string, path: string): ts.Expression 
 
 const isNumberLiteral = (n: ts.Expression | null): boolean =>
   !!n && (ts.isNumericLiteral(n) || (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(n.operand)));
+
+/** The value a number literal spells, or undefined for anything else. */
+function literalValue(n: ts.Expression | null): number | undefined {
+  if (!n) return undefined;
+  if (ts.isNumericLiteral(n)) return Number(n.text);
+  if (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(n.operand)) return -Number(n.operand.text);
+  return undefined;
+}
 
 const entries = listTunables();
 
@@ -107,6 +118,17 @@ describe('M9.97 registry', () => {
       const { module, table, path } = locate(e.key);
       const literal = isNumberLiteral(sourceNode(module, table, path));
       if (e.tunable && !literal) problems.push(`${e.key}: tunable but not a number literal in ${module}.ts`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('reads every editable leaf from the literal S1 would rewrite (no later spread or assignment overrides it)', () => {
+    const problems: string[] = [];
+    for (const e of entries) {
+      if (!e.tunable) continue;
+      const { module, table, path } = locate(e.key);
+      const v = literalValue(sourceNode(module, table, path));
+      if (!Object.is(v, e.value)) problems.push(`${e.key}: source literal ${v}, runtime ${e.value}`);
     }
     expect(problems).toEqual([]);
   });
