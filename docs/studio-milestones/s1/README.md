@@ -56,11 +56,30 @@ Engineer pass, branch `studio/s1` (base `3d012bb`). Local runs on macOS; CI not 
 | Typecheck, knip, builds | `npm run typecheck`, `typecheck:studio`, `typecheck:e2e`, `knip` (clean, nothing ignored), `build`, `studio:build`: all pass |
 | Local browser check (Playwright script, 1440×900, port 5191) | All 4 animals render (530/390/287/581 colours sampled); fire-lit and night darker than calm; tiers switch; compare shows two panes; slider moves a value; save preview opens with the diff; Escape returns focus to Save…; ⌘Z returns to All saved; 0 console errors. Screenshots compared with the S0 mockups by eye. Bugs found and fixed: save middleware path, store created outside a Solid root, "Save failed" stuck after undo (decision 19), compare panes cropped, keyboard nudge float noise (decision 18) |
 | Real save round trip (dev server) | A stale `from` → conflict, nothing written. `foxLook.FOX_TAIL_SEG` 0.042 → 0.05 previewed and saved: exactly one line changed (`src/config/look/actors/fox.ts:6`); the page did not reload. A second stale save → conflict, `written: false`. File restored with `git checkout`; tree clean |
+| QA tests (`4000139`) | +27 tests, 1 new file (`studio/src/focus.test.ts`), each new test failing without its fix: save writer (duplicate key, colour range, int fraction, NaN/Infinity, equal-to-disk, negative literal, two equal literals on one line, partial conflict writes nothing, **all 515 editable values saved to a repo copy and re-imported**, and the game's own `motion.ts` reading saved `FOX_LOOK.coat` and `FOLLOWER_MOTION.rabbit.hop`); stage poses (ear angle and hop change the pose and restore, every state distinct, fox run/jump/wade only with the owlet riding, Fear and Climb out stay in camera); registry (palette colours under each reading animal, shared `actorArt.LOOK` under all four); slider, store (reset undoable, undo across animals), format, search by key, F6. Suite: **160 files, 3,497 tests**, all pass; `typecheck`, `typecheck:studio`, `knip`, `build` (no studio strings in `dist/`), `studio:build` pass |
+| QA browser walk (Playwright, 1440×900, port 5191) | All **288** animal × state × light × tier combinations driven: fox offers only Run, Jump, Wade; 0 console errors. Compare, slider edit and undo, typed out-of-range flag, Alt on an int, save preview (Tab/F6 trapped, focus back to Save…), F6/Shift+F6 round trip. The real `/save` was blocked in the script; save verified by unit tests on copies and curl of `/save/preview` (text/plain 415, foreign Origin 403, JSON 200). `src/config` clean |
 | Not verified | CI run; E2E in a browser via Playwright's config; port 5180 locally (held by an unrelated app; local runs used 5191); the owner's exit test (a rabbit tune seen in the game) beyond the dev-server round trip above; night is approximate (decision 6); grade pass not applied in the stage (decision 13); integer-like counts shown with two decimals because their meta kind is `number` |
 
 ## R2 defect ledger
 
-_Filled at closeout._
+| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | S1 | Game QA | QA | Major | Studio focus | None | F6 stuck on the viewport, never reached the left panel, and could land on a non-focusable zone; `focusables()` counted `tabindex=-1` radios, which also skewed the dialog Tab trap's first/last element | `4000139` |
+| 2 | S1 | Game QA | QA | Major | Stage | None | In Fear and Climb out the follower ran out of camera within about 0.4 s (the camera target was set only on reframe), so the animal was off-screen for most of the clip; the stage now follows the follower | `4000139` |
+| 3 | S1 | Game QA | QA | Minor | Studio slider | None | Two slider drags within 1 s merged into one undo step (merge keyed on a timer, not on a new pointer press) | `4000139` |
+| 4 | S1 | Game QA | QA | Minor | Studio slider | None | Shift+Arrow snapped to a 10×step grid (0.0421 → 0.05) instead of moving ten steps | `4000139` |
+| 5 | S1 | Game QA | QA | Minor | Studio slider | None | Alt+Arrow on an int posted a fraction (9 → 9.1) | `4000139` |
+| 6 | S1 | Game QA | QA | Minor | Studio slider | None | PageUp/PageDown moved the browser's ~10% of range instead of ten steps (design-spec §8) | `4000139` |
+| 7 | S1 | Game QA | QA | Minor | Studio colour | None | The hex field refused `#RGB` (S0 AC 40) | `4000139` |
+| 8 | S1 | Game QA | QA | Minor | Registry | None | `palette.FIXED.foxCream`, read by `deer.ts:26`, was not placed under Deer | `4000139` |
+| 9 | S1 | Game QA | QA | Minor | Save writer | None | A key listed twice in one save corrupted the literal | `4000139` |
+| 10 | S1 | Game QA | QA | Minor | Save writer | None | A colour outside 0–0xFFFFFF or a fractional int/colour was accepted; a value equal to disk still rewrote the literal | `4000139` |
+| 11 | S1 | Game QA | QA | Minor | Save middleware | None | `/save` accepted a cross-site `text/plain` simple POST; it now needs JSON and a same-host Origin (403/415 otherwise) | `4000139` |
+| 12 | S1 | Game QA | QA | Minor | Studio slider | None | The Alt fine step (1/10 step) is invisible at the shown decimals, so a press looks like nothing happened | Not fixed: UX call for the owner |
+| 13 | S1 | Game QA | QA | Minor | Studio number field | None | The number field has no ↑/↓ nudges (design-spec §8 table) | Not fixed |
+| 14 | S1 | Game QA | QA | Minor | Registry | None | `palette.FIXED.rabbitTail` is placed as Rabbit › Tail, but in 3D its only read is the water-ring colour for every wading animal (`actorsFx.ts:25`) | Not fixed: placement decision |
+| 15 | S1 | Game QA | QA | Minor | Stage | None | Fear shows an empty stage for its last ~0.4 s of each loop and Climb out ends empty, because the follower despawns (the game's own behaviour) | Not fixed: game behaviour |
+| 16 | S1 | Game QA | QA | Minor | Studio copy | None | Spoken units (`aria-valuetext`) lack m/s, m/s² and px; they are read as the raw symbol | Not fixed |
 
 ## Effort (R3)
 
