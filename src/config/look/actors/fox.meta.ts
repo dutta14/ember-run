@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { FOX_3D, FOX_SKELETON_3D } from './fox';
+import type { FOX_3D, FOX_SKELETON_3D, FOX_COLORS_3D } from './fox';
 
 export const FOX_3D_META = defineMeta<typeof FOX_3D>('fox3d', {
   FOX_TAIL_SEG: { label: 'Fox tail seg', range: [0.021, 0.084] },
@@ -33,4 +33,18 @@ export const FOX_SKELETON_3D_META = defineMeta<typeof FOX_SKELETON_3D>('foxSkele
   'FOX_FOOTFALL.1': { label: 'Fox footfall #2', range: [0.275, 1.1] },
   'FOX_FOOTFALL.2': { label: 'Fox footfall #3', range: [0, 0.55] },
   'FOX_FOOTFALL.3': { label: 'Fox footfall #4', range: [0.05, 0.2] },
+});
+
+export const FOX_COLORS_3D_META = defineMeta<typeof FOX_COLORS_3D>('foxColors3d', {
+  dorsal: { label: 'Dorsal', kind: 'color' },
+  flank: { label: 'Flank', kind: 'color' },
+  cream: { label: 'Cream', kind: 'color' },
+  sock: { label: 'Sock', kind: 'color' },
+  tailLine: { label: 'Tail line', kind: 'color' },
+  tip: { label: 'Tip', kind: 'color' },
+  lip: { label: 'Lip', kind: 'color' },
+  nose: { label: 'Nose', kind: 'color' },
+  iris: { label: 'Iris', kind: 'color' },
+  pupil: { label: 'Pupil', kind: 'color' },
+  earIn: { label: 'Ear in', kind: 'color' },
 });

@@ -19,3 +19,19 @@ export const DEER_FRAME_3D = {
   NECK_BASE: [0.3, 0.76, 0] as const,
   NECK_LEN: 0.32,
 };
+
+/** Deer coat colours (3D), linearised at load by `species/deer.ts`. */
+export const DEER_COLORS_3D = {
+  back: 0x6e452c,
+  belly: 0xe8dcc8,
+  white: 0xf6f1e8,
+  earIn: 0xe6cbb8,
+  earRim: 0x5a4232,
+  hoof: 0x4a362a,
+  shank: 0x9a7354,
+  inner: 0xe0d0b8,
+  nose: 0x1e1612,
+  eye: 0x140e0a,
+  glint: 0xfff8ec,
+  sideCreamMix: 0.12,
+};

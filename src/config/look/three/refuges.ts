@@ -77,3 +77,15 @@ export const STREAM_3D = {
   C_SPARK: 0xdff6f8,
   HUDDLE_Z: [-0.8, -0.3, 0.3, 0.8] as const,
 };
+
+/** Rock outcrop lichen and tuft colours (3D). */
+export const ROCK_OUTCROP_COLORS_3D = {
+  lichen: {
+    yellow: 0xa4a868,
+    ochre: 0xb89a52,
+  },
+  tuft: {
+    olive: 0x7a8a3a,
+    straw: 0xa09050,
+  },
+};

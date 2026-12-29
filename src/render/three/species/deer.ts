@@ -4,7 +4,7 @@ import { airKey } from './gait';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
 import { HEAD, NECK_UP } from './deerFrame';
 import type { FollowerParts, Limb, LimbPose } from './types';
-import { DEER_3D, DEER_FRAME_3D } from '../../../config/look/actors/deer';
+import { DEER_3D, DEER_FRAME_3D, DEER_COLORS_3D } from '../../../config/look/actors/deer';
 import { PALETTE } from '../../../config/look/palette';
 
 /**
@@ -18,19 +18,19 @@ export const coat = lin(DEER_3D.coat);
 export const C = {
   coat,
   // M4.5 final pass: a darker back for more value separation from the flank under fire light.
-  back: lin(0x6e452c),
-  side: coat.clone().lerp(new Color(PALETTE.FIXED.foxCream), 0.12),
-  belly: lin(0xe8dcc8),
-  white: lin(0xf6f1e8),
-  earIn: lin(0xe6cbb8),
-  earRim: lin(0x5a4232),
-  hoof: lin(0x4a362a),
+  back: lin(DEER_COLORS_3D.back),
+  side: coat.clone().lerp(new Color(PALETTE.FIXED.foxCream), DEER_COLORS_3D.sideCreamMix),
+  belly: lin(DEER_COLORS_3D.belly),
+  white: lin(DEER_COLORS_3D.white),
+  earIn: lin(DEER_COLORS_3D.earIn),
+  earRim: lin(DEER_COLORS_3D.earRim),
+  hoof: lin(DEER_COLORS_3D.hoof),
   // M4.5 final pass: lower leg / hock tone (lighter than the back) and the pale inner leg.
-  shank: lin(0x9a7354),
-  inner: lin(0xe0d0b8),
-  nose: lin(0x1e1612),
-  eye: lin(0x140e0a),
-  glint: lin(0xfff8ec),
+  shank: lin(DEER_COLORS_3D.shank),
+  inner: lin(DEER_COLORS_3D.inner),
+  nose: lin(DEER_COLORS_3D.nose),
+  eye: lin(DEER_COLORS_3D.eye),
+  glint: lin(DEER_COLORS_3D.glint),
 };
 const tmp = new Color();
 

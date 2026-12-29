@@ -128,18 +128,21 @@ export const SOUND_RECIPES = {
     },
   },
   stepHoof: {
+    prio: 0,
     max: 3,
     build: {
       hoofDb: -34,
     },
   },
   stepThump: {
+    prio: 0,
     max: 3,
     build: {
       thumpDb: -32,
     },
   },
   trample: {
+    prio: 0,
     max: 2,
     build: {
       rustleFrom: 900,
@@ -192,6 +195,7 @@ export const SOUND_RECIPES = {
     },
   },
   landHard: {
+    max: 1,
     prio: 3,
     build: {
       oToneF: 90,
@@ -225,6 +229,7 @@ export const SOUND_RECIPES = {
     },
   },
   landWater: {
+    max: 1,
     prio: 3,
     build: {
       fHitF: 1200,
@@ -250,6 +255,7 @@ export const SOUND_RECIPES = {
     },
   },
   landClean: {
+    max: 1,
     prio: 3,
     build: {
       fHitF: 2000,
@@ -267,6 +273,7 @@ export const SOUND_RECIPES = {
     },
   },
   dash: {
+    max: 1,
     prio: 3,
     build: {
       fHitF: 400,
@@ -287,6 +294,7 @@ export const SOUND_RECIPES = {
     },
   },
   dashDenied: {
+    max: 1,
     prio: 2,
     build: {
       varyX: 700,
@@ -298,6 +306,7 @@ export const SOUND_RECIPES = {
     },
   },
   emberPick: {
+    max: 1,
     prio: 4,
     build: {
       varyX: 3200,
@@ -324,6 +333,7 @@ export const SOUND_RECIPES = {
     },
   },
   emberOutWater: {
+    max: 1,
     prio: 3,
     build: {
       fHitF: 4000,
@@ -344,6 +354,7 @@ export const SOUND_RECIPES = {
     },
   },
   emberOutExpired: {
+    max: 1,
     prio: 2,
     build: {
       varyX: 900,
@@ -387,6 +398,7 @@ export const SOUND_RECIPES = {
     },
   },
   firebreak: {
+    max: 1,
     prio: 4,
     duck: [-3, 0.06, 0.5, 0.8] as const,
     build: {
@@ -405,6 +417,7 @@ export const SOUND_RECIPES = {
     },
   },
   fireStopped: {
+    max: 1,
     prio: 5,
     duck: [-6, 0.1, 1.0, 1.4] as const,
     build: {
@@ -444,6 +457,7 @@ export const SOUND_RECIPES = {
     },
   },
   emberDenied: {
+    max: 1,
     prio: 2,
     build: {
       toneA: 0.003,
@@ -499,6 +513,7 @@ export const SOUND_RECIPES = {
     },
   },
   lineFull: {
+    max: 1,
     prio: 3,
     build: {
       toneAt: 0.2,
@@ -530,6 +545,7 @@ export const SOUND_RECIPES = {
     },
   },
   owletFull: {
+    max: 1,
     prio: 2,
     build: {
       oToneA: 0.006,
@@ -540,6 +556,7 @@ export const SOUND_RECIPES = {
     },
   },
   swoop: {
+    max: 1,
     prio: 3,
     build: {
       rustleAt: 0.22,
@@ -569,6 +586,7 @@ export const SOUND_RECIPES = {
     },
   },
   shelterChord: {
+    max: 1,
     prio: 4,
     duck: [-4, 0.08, 0.8, 0.9] as const,
     build: {
@@ -580,6 +598,7 @@ export const SOUND_RECIPES = {
     },
   },
   banked: {
+    max: 1,
     prio: 5,
     duck: [-6, 0.06, 1.2, 1.2] as const,
     build: {
@@ -609,6 +628,7 @@ export const SOUND_RECIPES = {
     },
   },
   failed: {
+    max: 1,
     prio: 4,
     duck: [-3, 0.1, 0.6, 0.9] as const,
     build: {
@@ -669,6 +689,7 @@ export const SOUND_RECIPES = {
     },
   },
   smoulderHiss: {
+    max: 1,
     prio: 2,
     build: {
       fHitF: 3200,
@@ -717,6 +738,7 @@ export const SOUND_RECIPES = {
     },
   },
   closeCall: {
+    max: 1,
     prio: 3,
     build: {
       rustleFrom: 900,
@@ -729,6 +751,7 @@ export const SOUND_RECIPES = {
     },
   },
   runOver: {
+    max: 1,
     prio: 5,
     build: {
       toneA: 0.4,
@@ -742,6 +765,7 @@ export const SOUND_RECIPES = {
     },
   },
   objective: {
+    max: 1,
     prio: 4,
     duck: [-3, 0.06, 0.6, 0.8] as const,
     build: {
@@ -753,6 +777,7 @@ export const SOUND_RECIPES = {
     },
   },
   uiHover: {
+    prio: 1,
     max: 2,
     build: {
       toneF: 900,
@@ -764,6 +789,7 @@ export const SOUND_RECIPES = {
     },
   },
   uiClick: {
+    prio: 1,
     max: 2,
     build: {
       toneF: 520,
@@ -778,6 +804,7 @@ export const SOUND_RECIPES = {
     },
   },
   uiToggleOn: {
+    prio: 1,
     max: 2,
     build: {
       toneA: 0.002,
@@ -790,6 +817,7 @@ export const SOUND_RECIPES = {
     },
   },
   uiToggleOff: {
+    prio: 1,
     max: 2,
     build: {
       toneA: 0.002,
@@ -802,6 +830,7 @@ export const SOUND_RECIPES = {
     },
   },
   uiSlider: {
+    prio: 1,
     max: 2,
     build: {
       toneF: 392,
@@ -815,6 +844,7 @@ export const SOUND_RECIPES = {
     },
   },
   uiPause: {
+    prio: 1,
     max: 2,
     build: {
       hitF: 600,

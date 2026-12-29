@@ -3,7 +3,7 @@ import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
-import { OWLET_3D } from '../../../config/look/actors/owlet';
+import { OWLET_3D, OWLET_COLORS_3D } from '../../../config/look/actors/owlet';
 import { PALETTE } from '../../../config/look/palette';
 
 /**
@@ -16,21 +16,21 @@ const OL = ACTOR_ART.OWLET_LOOK;
 const OW = ACTOR_ART.OWL_WING;
 export const C = {
   // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
-  belly: lin(0x9a8a76),
-  buff: lin(0x7a6a58),
-  crown: lin(0x5e5042),
-  bar: lin(0x4a3c30),
+  belly: lin(OWLET_COLORS_3D.belly),
+  buff: lin(OWLET_COLORS_3D.buff),
+  crown: lin(OWLET_COLORS_3D.crown),
+  bar: lin(OWLET_COLORS_3D.bar),
   // M96-10: a paler disc (L* 86) is the lightest mass on the bird.
   disc: lin(OL.disc),
-  rim: lin(0x2e221a),
-  pupil: lin(0x120c08),
-  glint: lin(0xfff8ec),
-  beak: lin(0x4a423c),
-  beakLo: lin(0x5c544c),
-  feet: lin(0x7a7068),
+  rim: lin(OWLET_COLORS_3D.rim),
+  pupil: lin(OWLET_COLORS_3D.pupil),
+  glint: lin(OWLET_COLORS_3D.glint),
+  beak: lin(OWLET_COLORS_3D.beak),
+  beakLo: lin(OWLET_COLORS_3D.beakLo),
+  feet: lin(OWLET_COLORS_3D.feet),
   back: lin(PALETTE.FIXED.owlBack),
-  backBar: lin(0x4a3a2c),
-  under: lin(0xd8ccb8),
+  backBar: lin(OWLET_COLORS_3D.backBar),
+  under: lin(OWLET_COLORS_3D.under),
   tuft: lin(OL.tuftCol),
   edge: lin(OW.edge),
   primary: lin(OW.primary),

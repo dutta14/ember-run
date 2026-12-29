@@ -13,11 +13,16 @@ const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts
   eager: true,
 });
 
-/** Tunable-looking constants not yet moved into config (decision 16). Lower it when one moves; never raise it. */
-const PINNED = 20;
+/** Tunable-looking constants not yet moved into config (decision 16; 0 since the completion pass, decision 18). Never raise it. */
+const PINNED = 0;
+
+/** Literals that are indexing or a reciprocal's `1`, not values: `ROW[2]`, `1 / X.divisor` (decision 22). */
+const isStructural = (n: ts.NumericLiteral): boolean =>
+  (ts.isElementAccessExpression(n.parent) && n.parent.argumentExpression === n) ||
+  (n.text === '1' && ts.isBinaryExpression(n.parent) && n.parent.left === n && n.parent.operatorToken.kind === ts.SyntaxKind.SlashToken);
 
 const hasNumber = (node: ts.Node): boolean => {
-  if (ts.isNumericLiteral(node)) return true;
+  if (ts.isNumericLiteral(node)) return !isStructural(node);
   if (ts.isFunctionLike(node) || ts.isClassLike(node)) return false;
   return ts.forEachChild(node, (c) => (hasNumber(c) ? true : undefined)) ?? false;
 };
@@ -75,6 +80,7 @@ describe('M9.97 ratchet guard', () => {
         'export const make = (): number => 3;',
         'function f(): number { const inner = 2; return inner; }',
         'const SIZED = new Array(16);',
+        'const INDEXED = { a: ROWS[2], b: 1 / X.d };',
       ].join('\n'),
     });
     expect(found).toEqual(['render/three/added.ts:NEW_GLOW', 'render/three/added.ts:SIZED']);
@@ -85,31 +91,10 @@ describe('M9.97 ratchet guard', () => {
 
 /** Implementation constants (architecture §3): fixed by maths or machinery, so they stay beside their code. */
 /**
- * The counted ones: genuine tunables still inline beside their code. Each is a follow-up move; drop it here (and lower
- * `PINNED`) when it moves. Nothing new may join this list.
+ * The counted ones: genuine tunables still inline beside their code. Empty since the completion pass moved the last 20
+ * (decision 18); nothing may join it.
  */
-const COUNTED: readonly string[] = [
-  'audio/soundBank.ts:SOUNDS', // sound recipes: levels and priorities inline in build closures
-  'game/hints.ts:REFUGE_HINTS', // rock hint `within: 45`
-  'render/three/actors/parts.ts:ACTOR_C', // inline hex (streak) beside palette reads
-  'render/three/actorsFx.ts:C', // inline hexes (splash, drop)
-  'render/three/backdrop.ts:ROWS', // backdrop pine rows (z, spacing, heights)
-  'render/three/flora/aspen.ts:FORKS0', // aspen fork layout
-  'render/three/flora/aspen.ts:FORKS1', // aspen fork layout
-  'render/three/refugeKinds/rockOutcrop.ts:C_LICHEN', // lichen hexes
-  'render/three/refugeKinds/rockOutcrop.ts:C_TUFT', // tuft hexes
-  'render/three/species/deer.ts:C', // deer coat hexes
-  'render/three/species/fox.ts:C', // fox coat hexes
-  'render/three/species/motion.ts:FOLLOWER_MOTION', // hop, lanes, top, look length
-  'render/three/species/motion.ts:FOX_LOOK', // fox look length, senseW
-  'render/three/species/motion.ts:owlet', // owlet hop, lanes, look row
-  'render/three/species/owlMotion.ts:RIDE_SEATS', // owlet riding seats
-  'render/three/species/owlMotion.ts:RIDE_STEADY', // owlet riding steadiness
-  'render/three/species/owlet.ts:C', // owlet plumage hexes
-  'render/three/species/rabbit.ts:C', // rabbit coat hexes
-  'render/three/terrain/ground.ts:C_ASH_WARM', // warm-ash hex
-  'sim/species.ts:SPECIES', // per-species score weight, wading, trample, scare multipliers inline
-];
+const COUNTED: readonly string[] = [];
 
 const ALLOW: Readonly<Record<string, string>> = {
   'agents/contract.ts:CONTRACT_VERSION': 'protocol version',
@@ -220,7 +205,6 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/fire.ts:K_BACK': 'enum value',
   'render/three/fire.ts:K_WILD': 'enum value',
   'render/three/flame.ts:FLAME2_RAMP_GLSL': 'GLSL built from config ramp',
-  'render/three/flame.ts:FLAME_BLUE_GLSL': 'GLSL built from config',
   'render/three/flameFront.ts:LAYERS': 'fuel layer count (array size)',
   'render/three/flora/aspen.ts:ASPEN_SURVIVOR': 'card id offset marking survivor clusters (an id scheme)',
   'render/three/flora/aspen.ts:C': 'derived from config',
@@ -232,7 +216,6 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/flora/builder.ts:SOLID': 'card mask channel layout',
   'render/three/flora/conifer.ts:DEG': 'unit conversion',
   'render/three/forest.ts:CAP': 'instance pool sizes',
-  'render/three/forest.ts:CONTACT_CAP': 'derived from config',
   'render/three/grade.ts:GRADE_FRAG': 'GLSL source',
   'render/three/inset.ts:DEG': 'unit conversion',
   'render/three/juice.ts:CAP': 'particle pool size',
@@ -279,17 +262,12 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/species/foxSkeleton.ts:FOX_TAIL_N': 'bone count (skeleton topology)',
   'render/three/species/kit.ts:DEG': 'unit conversion',
   'render/three/terrain/ground.ts:ASH_WARM_R': 'derived from config',
-  'render/three/terrain/ground.ts:C_BANK_DRY': 'Color built from palette',
-  'render/three/terrain/ground.ts:C_HZ_CALM': 'Color built from palette',
   'render/three/terrain/ground.ts:DRY': 'sentinel distance',
-  'render/three/terrain/ground.ts:GROUND_DETAIL_COLOR': 'GLSL source',
-  'render/three/terrain/ground.ts:GROUND_DETAIL_EMISSIVE': 'GLSL source',
   'render/three/terrain/ground.ts:ROWS_Z': 'terrain mesh row spacing (mesh resolution)',
   'render/three/terrain/ground.ts:SURF_ASH': 'surface enum',
   'render/three/terrain/ground.ts:SURF_BANK': 'surface enum',
   'render/three/terrain/ground.ts:SURF_BURN': 'surface enum',
   'render/three/terrain/ground.ts:SURF_GRASS': 'surface enum',
-  'render/three/terrain/shared.ts:C_TRAMPLE': 'Color built from palette',
   'render/three/terrain/shared.ts:GRID_COLS': 'grid resolution',
   'render/three/terrain/shared.ts:TRAMPLE_TILT': 'flattened-grass angle (geometry)',
   'render/three/terrain/water.ts:WATER_ACROSS': 'mesh resolution',

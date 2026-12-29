@@ -12,16 +12,16 @@ import type { FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
 import { treeHash } from './treeSpecies';
 import { crackColor, easeInOutSine } from './trees';
-import { BACKDROP_3D, FG_TRUNK_3D, TREE_SPECIES_3D } from '../../config/look/three/trees';
+import { BACKDROP_3D, FG_TRUNK_3D, TREE_SPECIES_3D, BACKDROP_PINE_ROWS_3D } from '../../config/look/three/trees';
 
 interface PineRow extends RowParams {
   z: number;
 }
 /** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from TREE_ART.BACKDROP. */
 export const ROWS: readonly PineRow[] = [
-  { z: -60, spacing: 2.6, hMin: 7, hMax: 12, ...TREE_ART.BACKDROP[0] },
-  { z: -30, spacing: 2.4, hMin: 6, hMax: 11, ...TREE_ART.BACKDROP[1] },
-  { z: -12, spacing: 3.4, hMin: 7, hMax: 13, ...TREE_ART.BACKDROP[2] },
+  { z: BACKDROP_PINE_ROWS_3D.far.z, spacing: BACKDROP_PINE_ROWS_3D.far.spacing, hMin: BACKDROP_PINE_ROWS_3D.far.hMin, hMax: BACKDROP_PINE_ROWS_3D.far.hMax, ...TREE_ART.BACKDROP[0] },
+  { z: BACKDROP_PINE_ROWS_3D.mid.z, spacing: BACKDROP_PINE_ROWS_3D.mid.spacing, hMin: BACKDROP_PINE_ROWS_3D.mid.hMin, hMax: BACKDROP_PINE_ROWS_3D.mid.hMax, ...TREE_ART.BACKDROP[1] },
+  { z: BACKDROP_PINE_ROWS_3D.near.z, spacing: BACKDROP_PINE_ROWS_3D.near.spacing, hMin: BACKDROP_PINE_ROWS_3D.near.hMin, hMax: BACKDROP_PINE_ROWS_3D.near.hMax, ...TREE_ART.BACKDROP[2] },
 ];
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);

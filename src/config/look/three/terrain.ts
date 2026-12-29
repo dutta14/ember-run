@@ -24,3 +24,8 @@ export const TERRAIN_SHARED_3D = {
   TRAMPLE_TINT: 0.35,
   TRAMPLE_FLAT: 0.35,
 };
+
+/** Ground colours (3D): the warm-ash emissive tint. */
+export const GROUND_COLORS_3D = {
+  ashWarm: 0xff5a1e,
+};

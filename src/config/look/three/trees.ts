@@ -106,3 +106,45 @@ export const TREES_3D = {
   C_CRACK_MID: 0xff5a1e,
   C_CRACK_COLD: 0x8a1a10,
 };
+
+/** Backdrop pine rows (3D): depth, spacing and height range per row. */
+export const BACKDROP_PINE_ROWS_3D = {
+  far: {
+    z: -60,
+    spacing: 2.6,
+    hMin: 7,
+    hMax: 12,
+  },
+  mid: {
+    z: -30,
+    spacing: 2.4,
+    hMin: 6,
+    hMax: 11,
+  },
+  near: {
+    z: -12,
+    spacing: 3.4,
+    hMin: 7,
+    hMax: 13,
+  },
+};
+
+/**
+ * Aspen fork layouts (3D), per fork `[height on the trunk, azimuth (rad), length, upward angle (°)]`. The second fork of
+ * each tree points back across the trunk: 0.3 + 0.95π and 0.3 + π.
+ */
+export const ASPEN_FORKS_3D = {
+  young: [
+    [0.48, 0.3, 0.2, 40],
+    [0.55, 3.2845130209103033, 0.19, 44],
+    [0.63, 1.9, 0.16, 36],
+    [0.7, 4.4, 0.14, 34],
+    [0.76, 2.9, 0.1, 22],
+    [0.78, 5.6, 0.09, 26],
+  ],
+  old: [
+    [0.52, 0.3, 0.2, 42],
+    [0.62, 3.441592653589793, 0.18, 40],
+    [0.72, 1.9, 0.13, 32],
+  ],
+} as const;

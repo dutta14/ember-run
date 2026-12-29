@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { OWL_MOTION_3D, OWLET_3D } from './owlet';
+import type { OWL_MOTION_3D, OWLET_3D, OWLET_COLORS_3D, OWLET_RIDE_3D } from './owlet';
 
 export const OWL_MOTION_3D_META = defineMeta<typeof OWL_MOTION_3D>('owlMotion3d', {
   CALL_OPEN_S: { label: 'Call open s', unit: 's', range: [0.075, 0.3] },
@@ -29,4 +29,35 @@ export const OWLET_3D_META = defineMeta<typeof OWLET_3D>('owlet3d', {
   'BEAK_HINGE.1': { label: 'Beak hinge #2', range: [0.015, 0.06] },
   'BEAK_HINGE.2': { label: 'Beak hinge #3', range: [0, 0.08] },
   ARM: { label: 'Arm', range: [0.085, 0.34] },
+});
+
+export const OWLET_COLORS_3D_META = defineMeta<typeof OWLET_COLORS_3D>('owletColors3d', {
+  belly: { label: 'Belly', kind: 'color' },
+  buff: { label: 'Buff', kind: 'color' },
+  crown: { label: 'Crown', kind: 'color' },
+  bar: { label: 'Bar', kind: 'color' },
+  rim: { label: 'Rim', kind: 'color' },
+  pupil: { label: 'Pupil', kind: 'color' },
+  glint: { label: 'Glint', kind: 'color' },
+  beak: { label: 'Beak', kind: 'color' },
+  beakLo: { label: 'Beak lo', kind: 'color' },
+  feet: { label: 'Feet', kind: 'color' },
+  backBar: { label: 'Back bar', kind: 'color' },
+  under: { label: 'Under', kind: 'color' },
+});
+
+export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide3d', {
+  'seats.front.x': { label: 'Seats front x', range: [0.03, 0.12] },
+  'seats.front.y': { label: 'Seats front y', range: [0.2775, 1.11] },
+  'seats.front.z': { label: 'Seats front z', range: [-42, 42] },
+  'seats.front.yawDeg': { label: 'Seats front yaw deg', unit: '°', range: [-84, -21] },
+  'seats.back.x': { label: 'Seats back x', range: [-0.22, -0.055] },
+  'seats.back.y': { label: 'Seats back y', range: [0.275, 1.1] },
+  'seats.back.z': { label: 'Seats back z', range: [0.015, 0.06] },
+  'seats.back.scaleBy': { label: 'Seats back scale by', range: [0.46, 1.84] },
+  'seats.back.yawDeg': { label: 'Seats back yaw deg', unit: '°', range: [-110, -27.5] },
+  'steady.head': { label: 'Steady head', range: [0.45, 1.8] },
+  'steady.body': { label: 'Steady body', range: [0.275, 1.1] },
+  'steady.bob': { label: 'Steady bob', range: [0.35, 1.4] },
+  'steady.leanDeg': { label: 'Steady lean deg', unit: '°', range: [3, 12] },
 });

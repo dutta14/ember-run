@@ -1,6 +1,6 @@
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { DEG, hash3 } from './kit';
-import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
+import { OWL_MOTION_3D, OWLET_RIDE_3D } from '../../../config/look/actors/owlet';
 
 /** Owl motion (no geometry): carried-owlet seats, look-arounds, the calling idle and the parent's swoop. */
 const OL = ACTOR_ART.OWLET_LOOK;
@@ -11,12 +11,12 @@ const OL = ACTOR_ART.OWLET_LOOK;
  */
 export const RIDE_SEATS = [
   // M96-10: 0.92 → 0.80 seats (× the 1.3 render scale = 1.04× the old riding size; the fox's head and ears stay clear).
-  { x: 0.06, y: 0.555, z: 0, scale: OL.ride, yaw: -42 * DEG },
-  { x: -0.11, y: 0.55, z: 0.03, scale: OL.ride * 0.92, yaw: -55 * DEG },
+  { x: OWLET_RIDE_3D.seats.front.x, y: OWLET_RIDE_3D.seats.front.y, z: OWLET_RIDE_3D.seats.front.z, scale: OL.ride, yaw: OWLET_RIDE_3D.seats.front.yawDeg * DEG },
+  { x: OWLET_RIDE_3D.seats.back.x, y: OWLET_RIDE_3D.seats.back.y, z: OWLET_RIDE_3D.seats.back.z, scale: OL.ride * OWLET_RIDE_3D.seats.back.scaleBy, yaw: OWLET_RIDE_3D.seats.back.yawDeg * DEG },
 ] as const;
 
 /** O5: how much of the fox's pitch / bob the carried owlet's head and body cancel. */
-export const RIDE_STEADY = { head: 0.9, body: 0.55, bob: 0.7, lean: 6 * DEG } as const;
+export const RIDE_STEADY = { head: OWLET_RIDE_3D.steady.head, body: OWLET_RIDE_3D.steady.body, bob: OWLET_RIDE_3D.steady.bob, lean: OWLET_RIDE_3D.steady.leanDeg * DEG } as const;
 
 /**
  * O5 look-arounds: every 2.5–5 s the head turns 40–70° (toward the camera), 250 ms in, 500 ms hold,

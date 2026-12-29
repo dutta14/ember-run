@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { FOLLOWER, REFUGE, REFUGE_KINDS, OWLET, FOLLOWER_SPAWN } from './animals';
+import type { FOLLOWER, REFUGE, REFUGE_KINDS, OWLET, FOLLOWER_SPAWN, SPECIES_RULES } from './animals';
 
 export const FOLLOWER_META = defineMeta<typeof FOLLOWER>('follower', {
   MAX_LINE: { label: 'Max line', kind: 'int', range: [0, 12], step: 1 },
@@ -73,4 +73,20 @@ export const OWLET_META = defineMeta<typeof OWLET>('owlet', {
 
 export const FOLLOWER_SPAWN_META = defineMeta<typeof FOLLOWER_SPAWN>('followerSpawn', {
   SPAWN_AHEAD: { label: 'Spawn ahead', range: [60, 240] },
+});
+
+export const SPECIES_RULES_META = defineMeta<typeof SPECIES_RULES>('speciesRules', {
+  'rabbit.scoreWeight': { label: 'Rabbit score weight', range: [0.5, 2] },
+  'rabbit.water': { label: 'Rabbit water', range: [0.2, 0.8] },
+  'deer.scoreWeight': { label: 'Deer score weight', range: [1, 4] },
+  'deer.scareIntensity': { label: 'Deer scare intensity', range: [0.4, 1.6] },
+  'deer.max': { label: 'Deer max', range: [1, 4] },
+  'deer.water': { label: 'Deer water', range: [0.275, 1.1] },
+  'deer.trample': { label: 'Deer trample', range: [0.175, 0.7] },
+  'deer.scareTimeBy': { label: 'Deer scare time by', range: [1.25, 5] },
+  'owlet.scoreWeight': { label: 'Owlet score weight', range: [1.25, 5] },
+  'owlet.max': { label: 'Owlet max', range: [1, 4] },
+  'owlet.load.speed': { label: 'Owlet load speed', range: [0.035, 0.14] },
+  'owlet.load.jump': { label: 'Owlet load jump', range: [0.03, 0.12] },
+  'owlet.water': { label: 'Owlet water', range: [0.2, 0.8] },
 });

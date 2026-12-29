@@ -63,3 +63,12 @@ export const RUN_OVER = {
   COUNT_MS: 500,
   STAGGER_MS: 60,
 };
+
+/** Refuge hints: how near (m) the rock hint fires. */
+export const REFUGE_HINTS_UI = {
+  rock: {
+    ahead: {
+      within: 45,
+    },
+  },
+};

@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { REFUGE_3D, REFUGE_GROUND_3D, MEADOW_3D, ROCK_REFUGE_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, STREAM_3D } from './refuges';
+import type { REFUGE_3D, REFUGE_GROUND_3D, MEADOW_3D, ROCK_REFUGE_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, STREAM_3D, ROCK_OUTCROP_COLORS_3D } from './refuges';
 
 export const REFUGE_3D_META = defineMeta<typeof REFUGE_3D>('refuge3d', {
   AHEAD: { label: 'Ahead', range: [60, 240] },
@@ -58,4 +58,11 @@ export const STREAM_3D_META = defineMeta<typeof STREAM_3D>('stream3d', {
   'HUDDLE_Z.1': { label: 'Huddle z #2', range: [-0.6, -0.15] },
   'HUDDLE_Z.2': { label: 'Huddle z #3', range: [0.15, 0.6] },
   'HUDDLE_Z.3': { label: 'Huddle z #4', range: [0.4, 1.6] },
+});
+
+export const ROCK_OUTCROP_COLORS_3D_META = defineMeta<typeof ROCK_OUTCROP_COLORS_3D>('rockOutcropColors3d', {
+  'lichen.yellow': { label: 'Lichen yellow', kind: 'color' },
+  'lichen.ochre': { label: 'Lichen ochre', kind: 'color' },
+  'tuft.olive': { label: 'Tuft olive', kind: 'color' },
+  'tuft.straw': { label: 'Tuft straw', kind: 'color' },
 });

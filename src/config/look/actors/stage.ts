@@ -39,3 +39,14 @@ export const DIRECTOR_3D = {
   TITLE_FOX_X: 14,
   LEAVE_S: 0.6,
 };
+
+/** Shared actor effect colours (3D). */
+export const ACTOR_COLORS_3D = {
+  streak: 0xfff3d6,
+};
+
+/** Water splash and drop colours (3D). */
+export const ACTOR_FX_COLORS_3D = {
+  splash: 0xdff6f8,
+  drop: 0xbfe9ef,
+};

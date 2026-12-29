@@ -11,6 +11,7 @@ import type { AirState } from '../species/gait';
 import { lin } from '../species/kit';
 import type { FollowerMotionSpec } from '../species/motion';
 import { PALETTE } from '../../../config/look/palette';
+import { ACTOR_COLORS_3D } from '../../../config/look/actors/stage';
 
 /** Most followers drawn at once (instanced caps, shadow and backdrop budgets). */
 export const MAX_RABBITS = 48;
@@ -19,7 +20,7 @@ export const uniformsOf = (ember: Ember): ActorUniforms => ({ uRim: { value: 0 }
 
 /** Effect colours (linear). */
 export const ACTOR_C = {
-  streak: lin(0xfff3d6),
+  streak: lin(ACTOR_COLORS_3D.streak),
   shadow: lin(ACTOR_ART.LOOK.shadow.col),
   backdrop: lin(ACTOR_ART.LOOK.backdrop.col),
   sweep: lin(PALETTE.FIXED.sweep),

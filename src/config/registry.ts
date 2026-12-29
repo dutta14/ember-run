@@ -8,8 +8,12 @@ import * as lookActorsFox from './look/actors/fox';
 import * as lookActorsFoxMeta from './look/actors/fox.meta';
 import * as lookActorsKit from './look/actors/kit';
 import * as lookActorsKitMeta from './look/actors/kit.meta';
+import * as lookActorsMotion from './look/actors/motion';
+import * as lookActorsMotionMeta from './look/actors/motion.meta';
 import * as lookActorsOwlet from './look/actors/owlet';
 import * as lookActorsOwletMeta from './look/actors/owlet.meta';
+import * as lookActorsRabbit from './look/actors/rabbit';
+import * as lookActorsRabbitMeta from './look/actors/rabbit.meta';
 import * as lookActorsRig from './look/actors/rig';
 import * as lookActorsRigMeta from './look/actors/rig.meta';
 import * as lookActorsShared from './look/actors/shared';
@@ -115,7 +119,9 @@ export const CONFIG_MODULES: readonly ConfigModule[] = [
   { module: 'look/actors/deer', group: 'look', tables: lookActorsDeer, meta: lookActorsDeerMeta },
   { module: 'look/actors/fox', group: 'look', tables: lookActorsFox, meta: lookActorsFoxMeta },
   { module: 'look/actors/kit', group: 'look', tables: lookActorsKit, meta: lookActorsKitMeta },
+  { module: 'look/actors/motion', group: 'look', tables: lookActorsMotion, meta: lookActorsMotionMeta },
   { module: 'look/actors/owlet', group: 'look', tables: lookActorsOwlet, meta: lookActorsOwletMeta },
+  { module: 'look/actors/rabbit', group: 'look', tables: lookActorsRabbit, meta: lookActorsRabbitMeta },
   { module: 'look/actors/rig', group: 'look', tables: lookActorsRig, meta: lookActorsRigMeta },
   { module: 'look/actors/shared', group: 'look', tables: lookActorsShared, meta: lookActorsSharedMeta },
   { module: 'look/actors/stage', group: 'look', tables: lookActorsStage, meta: lookActorsStageMeta },

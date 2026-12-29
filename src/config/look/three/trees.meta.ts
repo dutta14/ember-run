@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { BACKDROP_3D, BACKDROP_ROWS_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, BUILDER_3D, CONIFER_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D, TREES_3D } from './trees';
+import type { BACKDROP_3D, BACKDROP_ROWS_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, BUILDER_3D, CONIFER_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D, TREES_3D, BACKDROP_PINE_ROWS_3D, ASPEN_FORKS_3D } from './trees';
 
 export const BACKDROP_3D_META = defineMeta<typeof BACKDROP_3D>('backdrop3d', {
   C_EMIT: { label: 'C emit', kind: 'color' },
@@ -104,4 +104,58 @@ export const TREES_3D_META = defineMeta<typeof TREES_3D>('trees3d', {
   C_CRACK_HOT: { label: 'C crack hot', kind: 'color' },
   C_CRACK_MID: { label: 'C crack mid', kind: 'color' },
   C_CRACK_COLD: { label: 'C crack cold', kind: 'color' },
+});
+
+export const BACKDROP_PINE_ROWS_3D_META = defineMeta<typeof BACKDROP_PINE_ROWS_3D>('backdropPineRows3d', {
+  'far.z': { label: 'Far z', range: [-120, -30] },
+  'far.spacing': { label: 'Far spacing', range: [1.3, 5.2] },
+  'far.hMin': { label: 'Far h min', range: [3.5, 14] },
+  'far.hMax': { label: 'Far h max', range: [6, 24] },
+  'mid.z': { label: 'Mid z', range: [-60, -15] },
+  'mid.spacing': { label: 'Mid spacing', range: [1.2, 4.8] },
+  'mid.hMin': { label: 'Mid h min', range: [3, 12] },
+  'mid.hMax': { label: 'Mid h max', range: [5.5, 22] },
+  'near.z': { label: 'Near z', range: [-24, -6] },
+  'near.spacing': { label: 'Near spacing', range: [1.7, 6.8] },
+  'near.hMin': { label: 'Near h min', range: [3.5, 14] },
+  'near.hMax': { label: 'Near h max', range: [6.5, 26] },
+});
+
+export const ASPEN_FORKS_3D_META = defineMeta<typeof ASPEN_FORKS_3D>('aspenForks3d', {
+  'young.0.0': { label: 'Young #1 #1', range: [0.24, 0.96] },
+  'young.0.1': { label: 'Young #1 #2', range: [0.15, 0.6] },
+  'young.0.2': { label: 'Young #1 #3', range: [0.1, 0.4] },
+  'young.0.3': { label: 'Young #1 #4', range: [20, 80] },
+  'young.1.0': { label: 'Young #2 #1', range: [0.275, 1.1] },
+  'young.1.1': { label: 'Young #2 #2', range: [1.6422565104551516, 6.569026041820607] },
+  'young.1.2': { label: 'Young #2 #3', range: [0.095, 0.38] },
+  'young.1.3': { label: 'Young #2 #4', range: [22, 88] },
+  'young.2.0': { label: 'Young #3 #1', range: [0.315, 1.26] },
+  'young.2.1': { label: 'Young #3 #2', range: [0.95, 3.8] },
+  'young.2.2': { label: 'Young #3 #3', range: [0.08, 0.32] },
+  'young.2.3': { label: 'Young #3 #4', range: [18, 72] },
+  'young.3.0': { label: 'Young #4 #1', range: [0.35, 1.4] },
+  'young.3.1': { label: 'Young #4 #2', range: [2.2, 8.8] },
+  'young.3.2': { label: 'Young #4 #3', range: [0.07, 0.28] },
+  'young.3.3': { label: 'Young #4 #4', range: [17, 68] },
+  'young.4.0': { label: 'Young #5 #1', range: [0.38, 1.52] },
+  'young.4.1': { label: 'Young #5 #2', range: [1.45, 5.8] },
+  'young.4.2': { label: 'Young #5 #3', range: [0.05, 0.2] },
+  'young.4.3': { label: 'Young #5 #4', range: [11, 44] },
+  'young.5.0': { label: 'Young #6 #1', range: [0.39, 1.56] },
+  'young.5.1': { label: 'Young #6 #2', range: [2.8, 11.2] },
+  'young.5.2': { label: 'Young #6 #3', range: [0.045, 0.18] },
+  'young.5.3': { label: 'Young #6 #4', range: [13, 52] },
+  'old.0.0': { label: 'Old #1 #1', range: [0.26, 1.04] },
+  'old.0.1': { label: 'Old #1 #2', range: [0.15, 0.6] },
+  'old.0.2': { label: 'Old #1 #3', range: [0.1, 0.4] },
+  'old.0.3': { label: 'Old #1 #4', range: [21, 84] },
+  'old.1.0': { label: 'Old #2 #1', range: [0.31, 1.24] },
+  'old.1.1': { label: 'Old #2 #2', range: [1.7207963267948965, 6.883185307179586] },
+  'old.1.2': { label: 'Old #2 #3', range: [0.09, 0.36] },
+  'old.1.3': { label: 'Old #2 #4', range: [20, 80] },
+  'old.2.0': { label: 'Old #3 #1', range: [0.36, 1.44] },
+  'old.2.1': { label: 'Old #3 #2', range: [0.95, 3.8] },
+  'old.2.2': { label: 'Old #3 #3', range: [0.065, 0.26] },
+  'old.2.3': { label: 'Old #3 #4', range: [16, 64] },
 });

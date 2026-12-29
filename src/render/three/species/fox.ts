@@ -2,7 +2,7 @@ import { Bone, BufferAttribute, Color, ConeGeometry, IcosahedronGeometry, Matrix
 import { mergeOwned, withOutlineNormals } from '../geometry';
 import { DEG, eye, lin, loft, part, smooth, type LoftPainter, type Ring } from './kit';
 import { FOX_BONE, FOX_TAIL_N } from './foxSkeleton';
-import { FOX_3D, FOX_SKELETON_3D } from '../../../config/look/actors/fox';
+import { FOX_3D, FOX_SKELETON_3D, FOX_COLORS_3D } from '../../../config/look/actors/fox';
 import { PALETTE } from '../../../config/look/palette';
 
 /**
@@ -13,19 +13,19 @@ import { PALETTE } from '../../../config/look/palette';
  * no draw calls.
  */
 export const C = {
-  dorsal: lin(0xc4602a),
+  dorsal: lin(FOX_COLORS_3D.dorsal),
   mid: lin(PALETTE.FIXED.fox),
-  flank: lin(0xec8a48),
-  cream: lin(0xf3e6d2),
+  flank: lin(FOX_COLORS_3D.flank),
+  cream: lin(FOX_COLORS_3D.cream),
   // M4.5 final pass: warm dark brown (sRGB ≈ 0.22–0.25), not near-black, so the socks hold against dark ground with the halo off.
-  sock: lin(0x45302a),
-  tailLine: lin(0x9c4a22),
-  tip: lin(0xf6efe4),
-  lip: lin(0x3a2418),
-  nose: lin(0x140c08),
-  iris: lin(0xc98a2a),
-  pupil: lin(0x0e0806),
-  earIn: lin(0xf0dcc4),
+  sock: lin(FOX_COLORS_3D.sock),
+  tailLine: lin(FOX_COLORS_3D.tailLine),
+  tip: lin(FOX_COLORS_3D.tip),
+  lip: lin(FOX_COLORS_3D.lip),
+  nose: lin(FOX_COLORS_3D.nose),
+  iris: lin(FOX_COLORS_3D.iris),
+  pupil: lin(FOX_COLORS_3D.pupil),
+  earIn: lin(FOX_COLORS_3D.earIn),
 };
 const tmp = new Color();
 

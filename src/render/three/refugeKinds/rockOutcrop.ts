@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { GROUND_ART } from '../../../config/look/ground';
 import type { RefugeDefOf, RockBoulder } from '../../../sim/terrain';
 import { h01 } from '../frame';
-import { ROCK_FIT_3D, ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
+import { ROCK_FIT_3D, ROCK_OUTCROP_3D, ROCK_OUTCROP_COLORS_3D } from '../../../config/look/three/refuges';
 
 /**
  * The rock clearing's outcrop (design-spec §4): one chunky low-poly granite block per sim boulder.
@@ -15,8 +15,8 @@ export const C_LIP = new Color(ROCK_OUTCROP_3D.C_LIP);
 export const C_SHOULDER = new Color(ROCK_OUTCROP_3D.C_SHOULDER);
 export const C_SIDE = new Color(ROCK_OUTCROP_3D.C_SIDE);
 export const C_FOOT = new Color(ROCK_OUTCROP_3D.C_FOOT);
-export const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(GROUND_ART.PROPS.colors.moss)] as const;
-export const C_TUFT = [new Color(0x7a8a3a), new Color(0xa09050)] as const;
+export const C_LICHEN = [new Color(ROCK_OUTCROP_COLORS_3D.lichen.yellow), new Color(ROCK_OUTCROP_COLORS_3D.lichen.ochre), new Color(GROUND_ART.PROPS.colors.moss)] as const;
+export const C_TUFT = [new Color(ROCK_OUTCROP_COLORS_3D.tuft.olive), new Color(ROCK_OUTCROP_COLORS_3D.tuft.straw)] as const;
 /** Where the rock meets the ground: damp dark soil and a moss band (the skirt), and a crack colour for joints. */
 export const C_SOIL = new Color(ROCK_OUTCROP_3D.C_SOIL);
 export const C_MOSS = new Color(ROCK_OUTCROP_3D.C_MOSS);

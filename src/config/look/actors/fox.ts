@@ -21,3 +21,18 @@ export const FOX_SKELETON_3D = {
   /** Rotary gallop footfalls (spec §5.1): LH 0, RH 0.10, LF 0.45, RF 0.55, in FOX_BONE.leg order (LF, RF, LH, RH). */
   FOX_FOOTFALL: [0.45, 0.55, 0, 0.1] as const,
 };
+
+/** Fox coat colours (3D), linearised at load by `species/fox.ts`. */
+export const FOX_COLORS_3D = {
+  dorsal: 0xc4602a,
+  flank: 0xec8a48,
+  cream: 0xf3e6d2,
+  sock: 0x45302a,
+  tailLine: 0x9c4a22,
+  tip: 0xf6efe4,
+  lip: 0x3a2418,
+  nose: 0x140c08,
+  iris: 0xc98a2a,
+  pupil: 0x0e0806,
+  earIn: 0xf0dcc4,
+};

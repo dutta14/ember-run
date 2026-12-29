@@ -98,3 +98,28 @@ export const OWLET = {
 export const FOLLOWER_SPAWN = {
   SPAWN_AHEAD: 120,
 };
+
+/** Per-species rules: score weight, scare, line cap, load, wading and trample. */
+export const SPECIES_RULES = {
+  rabbit: {
+    scoreWeight: 1,
+    water: 0.4,
+  },
+  deer: {
+    scoreWeight: 2,
+    scareIntensity: 0.8,
+    max: 2,
+    water: 0.55,
+    trample: 0.35,
+    scareTimeBy: 2.5,
+  },
+  owlet: {
+    scoreWeight: 2.5,
+    max: 2,
+    load: {
+      speed: 0.07,
+      jump: 0.06,
+    },
+    water: 0.4,
+  },
+};

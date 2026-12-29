@@ -11,7 +11,7 @@ import { emissiveLambert, NOISE_GLSL, type FogUniforms } from '../materials';
 import { farFogCut } from '../treeMaterial';
 import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, floorOffset, setGroundLook, glf, GRID_COLS, meander, trampleK, type StreamSpan } from './shared';
 import { bankWeight, easeBank } from './water';
-import { GROUND_3D, TERRAIN_SHARED_3D } from '../../../config/look/three/terrain';
+import { GROUND_3D, TERRAIN_SHARED_3D, GROUND_COLORS_3D } from '../../../config/look/three/terrain';
 import { PALETTE } from '../../../config/look/palette';
 
 /** Ground grid rows (z, m): back floor −70…−3, gameplay strip −3…+3, front apron +3…+24 (W fix3 P1-3: +4 m so no pale clear-colour sliver shows at the frame bottom;
@@ -27,7 +27,7 @@ const C_ASH_FLOOR = new Color(GROUND_ART.ASH.floor);
 const A = GROUND_ART.ASH;
 // M96-1: ember warmth on ash near still-burning cells (colour mix and a steady emissive).
 const C_ASH_EMBER = new Color(A.ember);
-export const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
+export const C_ASH_WARM = new Color(GROUND_COLORS_3D.ashWarm).multiplyScalar(A.warmEmit);
 export const C_SCORCH = new Color(GROUND_3D.C_SCORCH);
 // M4.5 W1: stream beds are wet mud; the bank above the wet band is dry dirt (ground litter), never near-black.
 const C_BANK = new Color(GROUND_ART.WATER.mud);

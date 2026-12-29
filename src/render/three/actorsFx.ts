@@ -6,6 +6,7 @@ import type { Batch } from './batch';
 import type { Frame } from './frame';
 import { lin } from './species/kit';
 import { PALETTE } from '../../config/look/palette';
+import { ACTOR_FX_COLORS_3D } from '../../config/look/actors/stage';
 
 const EC = FIRE_ART.EMBER_CARRY;
 /** M96-4: carried-ember halo quad side at actor scale `S` (smaller and behind the head; the face is never hidden). */
@@ -20,8 +21,8 @@ export const C = {
   emberFade: lin(PALETTE.FIXED.emberFade),
   driftCore: lin(PALETTE.FIXED.driftCore),
   driftGlow: lin(PALETTE.FIXED.driftGlow),
-  splash: lin(0xdff6f8),
-  drop: lin(0xbfe9ef),
+  splash: lin(ACTOR_FX_COLORS_3D.splash),
+  drop: lin(ACTOR_FX_COLORS_3D.drop),
   ring: lin(PALETTE.FIXED.rabbitTail),
 };
 

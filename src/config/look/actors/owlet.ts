@@ -27,3 +27,44 @@ export const OWLET_3D = {
   /** Wing: arm card from the shoulder (along +z), the hand segment carries 5 separate primaries. */
   ARM: 0.17,
 };
+
+/** Owlet plumage colours (3D), linearised at load by `species/owlet.ts`. */
+export const OWLET_COLORS_3D = {
+  belly: 0x9a8a76,
+  buff: 0x7a6a58,
+  crown: 0x5e5042,
+  bar: 0x4a3c30,
+  rim: 0x2e221a,
+  pupil: 0x120c08,
+  glint: 0xfff8ec,
+  beak: 0x4a423c,
+  beakLo: 0x5c544c,
+  feet: 0x7a7068,
+  backBar: 0x4a3a2c,
+  under: 0xd8ccb8,
+};
+
+/** Owlet riding on the fox (3D): seats, and how much of the fox's motion it cancels. */
+export const OWLET_RIDE_3D = {
+  seats: {
+    front: {
+      x: 0.06,
+      y: 0.555,
+      z: 0,
+      yawDeg: -42,
+    },
+    back: {
+      x: -0.11,
+      y: 0.55,
+      z: 0.03,
+      scaleBy: 0.92,
+      yawDeg: -55,
+    },
+  },
+  steady: {
+    head: 0.9,
+    body: 0.55,
+    bob: 0.7,
+    leanDeg: 6,
+  },
+};

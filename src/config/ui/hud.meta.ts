@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { UI, HINT_TIMING, LOADING, VIEW_LOSS, FLYOUT, HUD_MARKERS, RUN_OVER } from './hud';
+import type { UI, HINT_TIMING, LOADING, VIEW_LOSS, FLYOUT, HUD_MARKERS, RUN_OVER, REFUGE_HINTS_UI } from './hud';
 
 export const UI_META = defineMeta<typeof UI>('ui', {
   STORE_HZ: { label: 'Store hz', unit: 'Hz', range: [10, 40] },
@@ -47,4 +47,8 @@ export const HUD_MARKERS_META = defineMeta<typeof HUD_MARKERS>('hudMarkers', {
 export const RUN_OVER_META = defineMeta<typeof RUN_OVER>('runOver', {
   COUNT_MS: { label: 'Count ms', unit: 'ms', range: [250, 1000] },
   STAGGER_MS: { label: 'Stagger ms', unit: 'ms', range: [30, 120] },
+});
+
+export const REFUGE_HINTS_UI_META = defineMeta<typeof REFUGE_HINTS_UI>('refugeHintsUi', {
+  'rock.ahead.within': { label: 'Rock ahead within', range: [22.5, 90] },
 });

@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { RIDGES_3D, GROUND_3D, TERRAIN_SHARED_3D } from './terrain';
+import type { RIDGES_3D, GROUND_3D, TERRAIN_SHARED_3D, GROUND_COLORS_3D } from './terrain';
 
 export const RIDGES_3D_META = defineMeta<typeof RIDGES_3D>('ridges3d', {
   'H_SCALE.0': { label: 'H scale #1', range: [0.13, 0.52] },
@@ -21,4 +21,8 @@ export const TERRAIN_SHARED_3D_META = defineMeta<typeof TERRAIN_SHARED_3D>('terr
   C_EMBER: { label: 'C ember', kind: 'color' },
   TRAMPLE_TINT: { label: 'Trample tint', range: [0.175, 0.7] },
   TRAMPLE_FLAT: { label: 'Trample flat', range: [0.175, 0.7] },
+});
+
+export const GROUND_COLORS_3D_META = defineMeta<typeof GROUND_COLORS_3D>('groundColors3d', {
+  ashWarm: { label: 'Ash warm', kind: 'color' },
 });

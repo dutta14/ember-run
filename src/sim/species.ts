@@ -1,4 +1,4 @@
-import { FOLLOWER } from '../config/rules/animals';
+import { FOLLOWER, SPECIES_RULES } from '../config/rules/animals';
 import type { IconName } from '../iconPaths';
 import type { Load } from '../kernel/body';
 import type { Species } from './model';
@@ -39,13 +39,13 @@ const NO_LOAD: Load = { speed: 0, jump: 0 };
 export const SPECIES = {
   /** Rabbits avoid swimming: slow while wading (M4.9). */
   rabbit: {
-    scoreWeight: 1,
+    scoreWeight: SPECIES_RULES.rabbit.scoreWeight,
     scareTime: FOLLOWER.SCARE_TIME,
     scareIntensity: FOLLOWER.SCARE_INTENSITY,
     carried: false,
     max: FOLLOWER.MAX_LINE,
     load: NO_LOAD,
-    water: 0.4,
+    water: SPECIES_RULES.rabbit.water,
     trample: null,
     idleThreat: 'flee',
     calls: false,
@@ -54,14 +54,14 @@ export const SPECIES = {
   },
   /** A1: sturdy (scare time ×2.5, intensity 0.8), tramples brush, max 2 in the line. Long legs: wades best. */
   deer: {
-    scoreWeight: 2,
-    scareTime: FOLLOWER.SCARE_TIME * 2.5,
-    scareIntensity: 0.8,
+    scoreWeight: SPECIES_RULES.deer.scoreWeight,
+    scareTime: FOLLOWER.SCARE_TIME * SPECIES_RULES.deer.scareTimeBy,
+    scareIntensity: SPECIES_RULES.deer.scareIntensity,
     carried: false,
-    max: 2,
+    max: SPECIES_RULES.deer.max,
     load: NO_LOAD,
-    water: 0.55,
-    trample: 0.35,
+    water: SPECIES_RULES.deer.water,
+    trample: SPECIES_RULES.deer.trample,
     idleThreat: 'flee',
     calls: false,
     spawns: (t) => t.deerSpawns,
@@ -69,13 +69,13 @@ export const SPECIES = {
   },
   /** A3: carried (max 2), each ~7% slower run (M4.9: was 12%) and ~6% weaker jump. Walks like a rabbit once set down. */
   owlet: {
-    scoreWeight: 2.5,
+    scoreWeight: SPECIES_RULES.owlet.scoreWeight,
     scareTime: FOLLOWER.SCARE_TIME,
     scareIntensity: FOLLOWER.SCARE_INTENSITY,
     carried: true,
-    max: 2,
-    load: { speed: 0.07, jump: 0.06 },
-    water: 0.4,
+    max: SPECIES_RULES.owlet.max,
+    load: { speed: SPECIES_RULES.owlet.load.speed, jump: SPECIES_RULES.owlet.load.jump },
+    water: SPECIES_RULES.owlet.water,
     trample: null,
     idleThreat: 'parent',
     calls: true,

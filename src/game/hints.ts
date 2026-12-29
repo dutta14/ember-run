@@ -1,5 +1,5 @@
 import { OWLET } from '../config/rules/animals';
-import { HINT_TIMING, UI } from '../config/ui/hud';
+import { HINT_TIMING, UI, REFUGE_HINTS_UI } from '../config/ui/hud';
 import { summarize, type FollowerSummary } from '../sim/followers';
 import { SPECIES, SPECIES_ORDER, type Species, type SpeciesRules } from '../sim/species';
 import { t, type TextKey } from '../copy';
@@ -102,7 +102,7 @@ interface RefugeHintRow {
 
 export const REFUGE_HINTS: Readonly<Record<RefugeKind, RefugeHintRow>> = {
   stream: { ahead: null, ready: null, sheltering: null },
-  rock: { ahead: { id: 'rocks', key: 'hint.rockAhead', within: 45 }, ready: null, sheltering: { id: 'rockNoWater', key: 'hint.rockNoWater' } },
+  rock: { ahead: { id: 'rocks', key: 'hint.rockAhead', within: REFUGE_HINTS_UI.rock.ahead.within }, ready: null, sheltering: { id: 'rockNoWater', key: 'hint.rockNoWater' } },
   meadow: { ahead: null, ready: { id: 'meadow', key: byMode('hint.meadowShelter.kbd', 'hint.meadowShelter.touch') }, sheltering: null },
 };
 
