@@ -18,7 +18,7 @@ interface PineRow extends RowParams {
   z: number;
 }
 /** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from TREE_ART.BACKDROP. */
-const ROWS: readonly PineRow[] = [
+export const ROWS: readonly PineRow[] = [
   { z: -60, spacing: 2.6, hMin: 7, hMax: 12, ...TREE_ART.BACKDROP[0] },
   { z: -30, spacing: 2.4, hMin: 6, hMax: 11, ...TREE_ART.BACKDROP[1] },
   { z: -12, spacing: 3.4, hMin: 7, hMax: 13, ...TREE_ART.BACKDROP[2] },

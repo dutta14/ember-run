@@ -9,7 +9,7 @@ import { PALETTE } from '../../../config/look/palette';
  * A lofted pear body (haunch mass at the rear, a short neck), an agouti coat (darker ticked back, warm
  * flank, cream belly), long ears with a dark rim and pink inner, a white scut and a big eye with a catchlight.
  */
-const C = {
+export const C = {
   back: lin(0x8a725a),
   // Art review A7: flank L −10% so it separates from the cream halo/backdrop in fire.
   flank: lin(0xa08a70),

@@ -25,7 +25,7 @@ const sstep = (a: number, b: number, x: number): number => {
 
 /** Forks: [height, yaw, length, up-angle°] (unchanged from M4.5 W3). */
 type Fork = readonly [number, number, number, number];
-const FORKS0: readonly Fork[] = [
+export const FORKS0: readonly Fork[] = [
   [0.48, 0.3, 0.2, 40],
   [0.55, 0.3 + Math.PI * 0.95, 0.19, 44],
   [0.63, 1.9, 0.16, 36],
@@ -33,7 +33,7 @@ const FORKS0: readonly Fork[] = [
   [0.76, 2.9, 0.1, 22],
   [0.78, 5.6, 0.09, 26],
 ];
-const FORKS1: readonly Fork[] = [
+export const FORKS1: readonly Fork[] = [
   [0.52, 0.3, 0.2, 42],
   [0.62, 0.3 + Math.PI, 0.18, 40],
   [0.72, 1.9, 0.13, 32],

@@ -14,7 +14,7 @@ export const emberHaloSide = (S: number, fading: boolean): number => (fading ? 0
 /** Pool size of one-shot effects (rings, splashes, droplets). */
 export const MAX_FX = 48;
 
-const C = {
+export const C = {
   emberCore: lin(PALETTE.FIXED.emberCore),
   emberGlow: lin(PALETTE.FIXED.emberGlow),
   emberFade: lin(PALETTE.FIXED.emberFade),

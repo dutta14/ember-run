@@ -15,8 +15,8 @@ export const C_LIP = new Color(ROCK_OUTCROP_3D.C_LIP);
 export const C_SHOULDER = new Color(ROCK_OUTCROP_3D.C_SHOULDER);
 export const C_SIDE = new Color(ROCK_OUTCROP_3D.C_SIDE);
 export const C_FOOT = new Color(ROCK_OUTCROP_3D.C_FOOT);
-const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(GROUND_ART.PROPS.colors.moss)] as const;
-const C_TUFT = [new Color(0x7a8a3a), new Color(0xa09050)] as const;
+export const C_LICHEN = [new Color(0xa4a868), new Color(0xb89a52), new Color(GROUND_ART.PROPS.colors.moss)] as const;
+export const C_TUFT = [new Color(0x7a8a3a), new Color(0xa09050)] as const;
 /** Where the rock meets the ground: damp dark soil and a moss band (the skirt), and a crack colour for joints. */
 export const C_SOIL = new Color(ROCK_OUTCROP_3D.C_SOIL);
 export const C_MOSS = new Color(ROCK_OUTCROP_3D.C_MOSS);

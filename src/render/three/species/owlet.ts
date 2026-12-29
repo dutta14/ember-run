@@ -14,7 +14,7 @@ import { PALETTE } from '../../../config/look/palette';
  */
 const OL = ACTOR_ART.OWLET_LOOK;
 const OW = ACTOR_ART.OWL_WING;
-const C = {
+export const C = {
   // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
   belly: lin(0x9a8a76),
   buff: lin(0x7a6a58),

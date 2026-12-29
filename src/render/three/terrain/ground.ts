@@ -27,7 +27,7 @@ const C_ASH_FLOOR = new Color(GROUND_ART.ASH.floor);
 const A = GROUND_ART.ASH;
 // M96-1: ember warmth on ash near still-burning cells (colour mix and a steady emissive).
 const C_ASH_EMBER = new Color(A.ember);
-const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
+export const C_ASH_WARM = new Color(0xff5a1e).multiplyScalar(A.warmEmit);
 export const C_SCORCH = new Color(GROUND_3D.C_SCORCH);
 // M4.5 W1: stream beds are wet mud; the bank above the wet band is dry dirt (ground litter), never near-black.
 const C_BANK = new Color(GROUND_ART.WATER.mud);

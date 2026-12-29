@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import * as audio_soundBank from '../audio/soundBank';
+import * as game_hints from '../game/hints';
+import * as render_three_actorsFx from '../render/three/actorsFx';
+import * as render_three_actors_parts from '../render/three/actors/parts';
 import * as render_three_backdrop from '../render/three/backdrop';
 import * as render_three_fire from '../render/three/fire';
 import * as render_three_flora_aspen from '../render/three/flora/aspen';
@@ -11,9 +15,15 @@ import * as render_three_refugeKinds_rockOutcrop from '../render/three/refugeKin
 import * as render_three_refugeKinds_stream from '../render/three/refugeKinds/stream';
 import * as render_three_smoke from '../render/three/smoke';
 import * as render_three_species_deer from '../render/three/species/deer';
+import * as render_three_species_fox from '../render/three/species/fox';
+import * as render_three_species_motion from '../render/three/species/motion';
+import * as render_three_species_owlMotion from '../render/three/species/owlMotion';
+import * as render_three_species_owlet from '../render/three/species/owlet';
+import * as render_three_species_rabbit from '../render/three/species/rabbit';
 import * as render_three_terrain_ground from '../render/three/terrain/ground';
 import * as render_three_terrain_shared from '../render/three/terrain/shared';
 import * as render_three_trees from '../render/three/trees';
+import * as sim_species from '../sim/species';
 import { DEER_3D, DEER_FRAME_3D } from './look/actors/deer';
 import { FOX_3D, FOX_SKELETON_3D } from './look/actors/fox';
 import { KIT_3D } from './look/actors/kit';
@@ -67,6 +77,14 @@ function hash(v: unknown): string {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h.toString(16).padStart(8, '0');
+}
+
+/** A table's data without its closures (SPECIES' `spawns`, SOUNDS' `build`, hints' `byMode` keys; the closures' numbers are covered by GOLDEN and the audio parity test) and with `Color`s as their own fields. */
+function dataOf(v: unknown): unknown {
+  if (typeof v === 'function') return 'fn';
+  if (Array.isArray(v)) return v.map(dataOf);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, dataOf(x)]));
+  return v;
 }
 
 const VALUES: readonly (readonly [string, unknown, string])[] = [
@@ -298,6 +316,27 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['ui/RunOver.tsx:COUNT_MS', RUN_OVER.COUNT_MS, '2b98a2b0'],
   ['ui/RunOver.tsx:STAGGER_MS', RUN_OVER.STAGGER_MS, '15e8e23b'],
   ['sim/weather.ts:SHIFT_RULES', SHIFT_RULES, 'e12126e8'],
+  // Completion pass (decision 18): the counted tables
+  ['render/three/actors/parts.ts:ACTOR_C', dataOf(render_three_actors_parts.ACTOR_C), '7f5fe9ac'],
+  ['render/three/actorsFx.ts:C', dataOf(render_three_actorsFx.C), '23af0147'],
+  ['render/three/species/deer.ts:C', dataOf(render_three_species_deer.C), '7e845846'],
+  ['render/three/species/fox.ts:C', dataOf(render_three_species_fox.C), '5f0d84cf'],
+  ['render/three/species/owlet.ts:C', dataOf(render_three_species_owlet.C), '5af46b02'],
+  ['render/three/species/rabbit.ts:C', dataOf(render_three_species_rabbit.C), '5dc6329d'],
+  ['render/three/refugeKinds/rockOutcrop.ts:C_LICHEN', dataOf(render_three_refugeKinds_rockOutcrop.C_LICHEN), 'b7c01748'],
+  ['render/three/refugeKinds/rockOutcrop.ts:C_TUFT', dataOf(render_three_refugeKinds_rockOutcrop.C_TUFT), '1410a5a7'],
+  ['render/three/terrain/ground.ts:C_ASH_WARM', dataOf(render_three_terrain_ground.C_ASH_WARM), '8001874c'],
+  ['render/three/species/motion.ts:FOLLOWER_MOTION', dataOf(render_three_species_motion.FOLLOWER_MOTION), 'cedbe1b8'],
+  ['render/three/species/motion.ts:owlet', dataOf(render_three_species_motion.owlet), '51165110'],
+  ['render/three/species/motion.ts:FOX_LOOK', dataOf(render_three_species_motion.FOX_LOOK), '02e04b24'],
+  ['render/three/species/owlMotion.ts:RIDE_SEATS', dataOf(render_three_species_owlMotion.RIDE_SEATS), '04bc95e3'],
+  ['render/three/species/owlMotion.ts:RIDE_STEADY', dataOf(render_three_species_owlMotion.RIDE_STEADY), 'f94fe885'],
+  ['render/three/backdrop.ts:ROWS', dataOf(render_three_backdrop.ROWS), '35be9a0c'],
+  ['render/three/flora/aspen.ts:FORKS0', dataOf(render_three_flora_aspen.FORKS0), '72316035'],
+  ['render/three/flora/aspen.ts:FORKS1', dataOf(render_three_flora_aspen.FORKS1), 'd692b9e9'],
+  ['game/hints.ts:REFUGE_HINTS', dataOf(game_hints.REFUGE_HINTS), '4b86286f'],
+  ['sim/species.ts:SPECIES', dataOf(sim_species.SPECIES), '8120aaa4'],
+  ['audio/soundBank.ts:SOUNDS', dataOf(audio_soundBank.SOUNDS), 'f1750dbc'],
 ];
 
 describe('M9.97 value pins: tables moved from outside config', () => {

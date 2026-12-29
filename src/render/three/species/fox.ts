@@ -12,7 +12,7 @@ import { PALETTE } from '../../../config/look/palette';
  * skinned groups with a small bone palette"), so the extra parts (ears, two-segment legs, a 10-bone tail) cost
  * no draw calls.
  */
-const C = {
+export const C = {
   dorsal: lin(0xc4602a),
   mid: lin(PALETTE.FIXED.fox),
   flank: lin(0xec8a48),

@@ -38,7 +38,7 @@ export interface FollowerMotionSpec {
   parent?: FollowerId;
 }
 
-const owlet: FollowerMotionSpec = {
+export const owlet: FollowerMotionSpec = {
   // M96-10: rendered ×1.3 so the face reads at gameplay zoom (render only; the sim is untouched).
   scale: ACTOR_ART.OWLET_LOOK.scale / 1.5,
   cadence: ACTOR_ART.MOTION.cadence.owlet,

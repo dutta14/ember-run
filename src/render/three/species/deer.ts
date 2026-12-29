@@ -15,7 +15,7 @@ import { PALETTE } from '../../../config/look/palette';
 // M4.5 art review A4: back #8a5a3a → flank #c9a27a, belly #e8dcc8 only below 35% of the body height.
 export const coat = lin(DEER_3D.coat);
 /** Spec D3: dorsal #94704c, flank #bc9a72 (the M4 coat), ventral #efe6d8; white throat, rump, eye ring, muzzle band. */
-const C = {
+export const C = {
   coat,
   // M4.5 final pass: a darker back for more value separation from the flank under fire light.
   back: lin(0x6e452c),
