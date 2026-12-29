@@ -55,7 +55,6 @@ It answers the question a run leaves open (*what happened to them?*) and shows t
 ### What you see and hear
 
 - **Look:** the "after" state of every biome: charred-stage trees (snags), ash ground with green breaking through, clear streams. A calm colour grade with green accents and no amber, following the time of day: warm dawn, clear day, cool blue night. Refuge islands are visibly unburnt, greener and fuller, so they read from a distance.
-- **2D:** the Pixi fallback supports Zen mode with its simpler look (D1: same game, lighter presentation).
 - **Sound:** only the calm layer of the music bed, never the tense or urgent layers. Ambience: wind, water, and the residents' calls. From M22 the returning birds come in too.
 - **Entry card:** "Months later." fades in over the first view and out after a few seconds. With reduced motion, it appears and disappears without a fade.
 - **No informational HUD:** no score, distance, heat or goals. Touch keeps its movement and jump controls, and the pause control stays.
@@ -107,7 +106,7 @@ Today's save file only keeps best score, best distance, goals and hints, and the
   - The animals saved in that run are reported at their refuge island.
   - On touch, the movement, jump and pause controls work.
   - Pause → *Back to title* returns to the title.
-  - It works in the 2D renderer.
+  - It works on Low.
 
 ### Out of scope for M21
 
@@ -169,7 +168,6 @@ The rain is the ending's main event, so it's built to the same fidelity bar as t
   - **Medium:** fewer layers and no surface sheen.
   - **Low:** a screen-space rain layer, a darkened ground tint and pooled steam puffs.
   - Every tier stays within the M12 frame budget at peak storm, with the fire still burning underneath.
-- **2D:** the Pixi fallback draws the rain sheets, the steam and the fire dying, in its lighter style.
 - **Fidelity gate:** the storm passes the art-direction gate like any visible feature, at 1× and 2×, at day and at night, against reference footage of heavy rain on a wildfire.
 
 ### The ending
@@ -213,7 +211,7 @@ The season is recorded as complete in the success-tick save, so closing the tab 
 - **E2E:** with a debug-seeded save where every goal is done:
   - The title tagline shows the finale.
   - Fast-forwarding to the rain warning, then watching in real frames: the storm appears (the debug hook reports rain intensity and the number of burning cells falling), the fire goes out, and the ending captions are announced.
-  - The storm draws without console errors on Low and in 2D.
+  - The storm draws without console errors on Low and High.
   - The epilogue opens Zen mode on the same seed, beside the rain clearing.
   - The credits can be skipped.
   - The title then shows "Season complete".

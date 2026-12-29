@@ -49,19 +49,19 @@ describe('TierManager', () => {
     expect(feed(tm, QUALITY.DOWN_MS - 1, 20)).toEqual([]);
   });
 
-  it('steps from High to Low and then asks for 2D after staying slow on Low', () => {
+  it('steps from High to Low and then reports too slow after staying slow on Low', () => {
     const tm = new TierManager('auto', false, true);
     const events = feed(tm, QUALITY.FALLBACK_MS + 6, 30);
     expect(events).toEqual(['down', 'down', 'fallback']);
     expect(tm.tier).toBe('low');
   });
 
-  it('never asks for 2D when automatic fallback is not allowed', () => {
+  it('never reports too slow when the report is not allowed', () => {
     const tm = new TierManager('auto', false, false);
     expect(feed(tm, 40, 30)).toEqual(['down', 'down']);
   });
 
-  it('only asks for 2D after the slow hold time on Low', () => {
+  it('only reports too slow after the slow hold time on Low', () => {
     const tm = new TierManager('auto', true, true);
     feed(tm, 30, QUALITY.SETTLE_S + QUALITY.WINDOW_S + 0.1);
     expect(tm.tier).toBe('low');

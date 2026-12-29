@@ -7,7 +7,7 @@
 - **A separate app in this repo, never shipped to players.** It lives in `studio/` with its own entry page and Vite config, and `npm run studio` serves it on its own port (5180). It is not a `?debug=1` page and never part of the game's build.
 - **It uses the game's real code, through one API.** What you tune is exactly what plays, because the studio runs the game's own actor, animation, lighting and camera code. It never forks or copies that code.
 - **Saving edits the game's config, nothing else.** Save writes the tuned numbers into `src/config/` in the working tree, seen as a normal git diff. Nothing commits on its own.
-- **3D only (owner, 2026-12-28).** The studio designs, previews and tunes only the 3D renderer. There is no 2D viewport, no 2D/3D toggle and no 2D design work in any row: M9.975 retires the 2D renderer. Until it does, the tuning panel hides 2D-only keys (those from `config/look/pixi/`), so nothing tuned in the studio is lost when 2D goes.
+- **3D only (owner, 2026-12-28).** The studio designs, previews and tunes only the 3D renderer. There is no 2D viewport, no 2D/3D toggle and no 2D design work in any row. M9.975 retired the 2D renderer and deleted `config/look/pixi/`, so the tuning panel no longer needs to hide 2D-only keys.
 - **Kept out of the game by a check.** CI fails if any studio code appears in the game's `dist/`, and both player bundles must be unchanged by a studio row.
 
 - **One app, many workspaces (owner, 2026-12-28).** The studio grows by adding workspaces (characters, cameras, a seed and route map, replays, fire and ground, sound), all through `src/studio-api/`, not by adding new apps. A new never-shipped app needs a recorded decision saying why it can't be a studio workspace. Charts of research data belong in `research/tools/`, and command-line helpers in `scripts/`.
@@ -31,7 +31,7 @@ src/studio-api/          game-owned, the only door
                          lights(), TIERS, createStage(canvas), setValue(key, v),
                          pendingChanges(), saved(values), save types
   registry.ts            re-exports M9.97's src/config/registry.ts, plus the
-                         animal → section → part map (2D-only keys excluded)
+                         animal → section → part map
   states.ts              row state names → each animal's game inputs
   lights.ts              calm, fire-lit, rain, night (approximate); tiers
   stage.ts, settings.ts  the single-actor stage and its own numbers

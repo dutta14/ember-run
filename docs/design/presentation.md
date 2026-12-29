@@ -17,7 +17,7 @@ Whatever the art style, these principles fix it:
 3. **Characters are big enough to read.** The fox is at least 40 px tall on a laptop screen. Rabbits are visibly animals, with ears and a hop, and you can see them enter the water and huddle there.
 4. **The camera adjusts to the action:** it zooms out when the fire is close or something is happening at a refuge, and zooms in for calm running.
 
-**Fixed in the 2D renderer (M1.5).** This is a stopgap that becomes the 2D fallback once the Three.js renderer lands.
+**Fixed in the 2D renderer (M1.5).** This was a stopgap that became the 2D fallback once the Three.js renderer landed; M9.975 retired it. Its framing rules carried over to the 3D camera.
 
 - **Readable characters.** In calm running the camera is zoomed in (1.65× at desktop size, 1.25× on small screens), so the fox is about 46 px tall at 1280×720. Rabbits are bigger, outlined animals with ears, a tail and squash-and-stretch hops.
 - **Sheltering is shown in the scene.** Rabbits leave the line, hop down the bank and splash into the water. They huddle there, bobbing, twitching their ears and shivering when it gets hot.
@@ -69,7 +69,7 @@ We compared three options:
 
 | Option | What it is | Verdict |
 | --- | --- | --- |
-| A. Better 2D (PixiJS) | Bigger actors, dynamic camera, shader effects | Kept as the **fallback** renderer, not the main look |
+| A. Better 2D (PixiJS) | Bigger actors, dynamic camera, shader effects | Kept as the **fallback** renderer, not the main look, until M9.975 retired it |
 | **B. 2.5D with Three.js** | Same side-on gameplay, rendered as a stylized 3D scene | **Chosen** |
 | C. Full 3D | Free camera, fire spreading in two dimensions | Rejected: a different game and a rewrite of the rules |
 
@@ -83,7 +83,7 @@ We compared three options:
   - In front of it: a few close trunks and grass clumps that briefly pass between the camera and the fox, for a sense of depth.
 - **Camera:**
   - A perspective camera with a narrow field of view (about 30°), looking side-on and tilted down about 8°. **From M15.7** it follows a winding trail, swinging up to about 55–60° from side-on and tilting down about 25–30°, so the path runs visibly into the distance (camera reference: the owner's Endling dock screenshot, D14). Eased, never looking straight along the trail in play ([systems.md §3.2.1](systems.md#321-heading-and-world-wind-m157), D14).
-  - Zooming is a dolly: the camera moves closer or further away. It reuses the same framing rules as the 2D camera (§4.1): pull back when the fire is close or a refuge has a moment.
+  - Zooming is a dolly: the camera moves closer or further away. It reuses the framing rules of the M1.5 2D camera (§4.1): pull back when the fire is close or a refuge has a moment.
   - Refuge picture-in-picture is a second camera drawing into a corner of the screen.
   - **Aerial backburn view (from M15.7, D15):** when an ember is dropped and a backburn starts, the main camera rises to look straight down on the trail, holds, then returns to the side view (about 2.5 s in all). The fox is always in frame, with the burning strip and, when close, the refuge and the fire front. Play slows to about 35% while it's up. From above, the ground, trees, burn and smoke must hold up across the whole frame, not just the strip near the line; M15.7 builds the ground and trees out far enough for this, and M16.1 brings them to D13.
 - **Terrain:** a faceted ground strip about 6 m deep, built from the rules' heightfield, with flat shading and vertex colors. (Since M4.5 it is split into ground, water and understorey layers; see `src/render/three/terrain/`.)
@@ -104,13 +104,13 @@ We compared three options:
   - The fox and rabbit are built in code from faceted meshes, with no model files (since M4.5 they meet the actor standard in §4.3). Animation comes from moving body parts (legs, a segmented flowing tail, rabbit ears and hop squash).
   - Models made in modeling software (glTF files) can replace them later without touching anything else.
 
-#### Renderer contract and fallback
+#### Renderer contract and failure
 
-- Both renderers implement one interface: `GameRenderer { init, render(world, alpha), resize, setSettings, destroy }`.
+- The renderer implements one interface: `GameRenderer { init, render(world, alpha), resize, setSettings, destroy }`.
   - `render(world, alpha)` takes `alpha`, the 0–1 fraction between logic updates used to smooth motion (§5).
   - The game loop doesn't know which renderer it's talking to.
-- **Choosing a renderer:** Three.js by default. It falls back automatically to the current PixiJS 2D renderer if WebGL2 isn't available or the device is too slow. `?renderer=2d` forces the fallback.
-- **Shared code lives outside both renderers:** camera framing, refuge-inset visibility, palette and atmosphere math. Each renderer only draws.
+- **One renderer (M9.975):** Three.js. With no WebGL 2, or if the 3D view fails to load, the game shows a full-screen message saying what the device needs, with Try again; a slow device stays on Low with a one-time notice ([tech.md §5.5](tech.md#55-renderer-boundary-and-failure-policy)). The PixiJS 2D fallback was retired.
+- **Shared code lives outside the renderer:** camera framing, refuge-inset visibility, palette and atmosphere math. The renderer only draws.
 
 #### Performance budget
 

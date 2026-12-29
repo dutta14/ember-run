@@ -42,13 +42,12 @@ node scripts/agents/run.mjs --game forager --external "python3 scripts/agents/sa
 ## URL parameters
 
 - **`?seed=12345`** fixes the world seed, so every run is the same level.
-- **`?renderer=3d`** (the default) or **`?renderer=2d`** forces a renderer. A view chosen in Settings → View outranks the URL.
 - **`?debug=1`** shows an overlay with fps, fox, front, wind, refuge state, camera zoom, the inset refuge and the fire particle count. A second block on the right is the frame budget (M9.8): frame, sim and render CPU ms (p50 and p95 over the last 120 frames), draw calls, triangles, particles and lights, each with its target and `ok` or `OVER`. The count targets (`src/game/frameBudget/targets.ts`) are provisional until M12 and never enforced; `-` means no target yet, `n/a` that this view doesn't report it. `?debug=1` also installs `window.__ember`, a debug-only hook. The hook never exists without `?debug=1`. It provides:
   - `world`: the live world.
   - `autopilot({ refuge, backburnOffset, mode: 'runOn' | 'stay', holdS })`: a deterministic scripted run. `autopilot(null)` hands control back.
   - `phase`: the autopilot's current phase.
   - `info()`: renderer counters such as `{ fps, zoom, tier, drawCalls, triangles, … }`.
-  - `diagnostics({ detail? })`: a typed, plain-JSON snapshot of the last drawn frame, either `{ kind: '2d' }` or the 3D facts (effects, layers, actors, sky, inset, labels). This is the only way specs and scripts read renderer state.
+  - `diagnostics({ detail? })`: a typed, plain-JSON snapshot of the last drawn frame: the 3D facts (effects, layers, actors, sky, inset, labels), tagged `kind: '3d'`. This is the only way specs and scripts read renderer state.
   - `advance(seconds, { until, pause, settle })`: steps the sim without waiting for frames. `settle` snaps the camera afterwards.
   - `snapCamera()`, `projectToScreen(points)`, `probeActors()` and `timeRender({ seconds })`: for review scripts. They cover camera snap, world-to-screen projection, the actor contrast probe and render timing.
   - `restart()`, `onStep(fn)`, `cues`, `audio()`, `announceQueue()`: run control and feel/audio counters for tests.

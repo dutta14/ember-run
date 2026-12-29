@@ -57,7 +57,7 @@
 | A6 | P1 | Fox | Primitive masses, hard threshold colour bands (the cream chest is a pasted patch), a 6-segment tail, a face with no catchlight, no head stabilisation | A red fox at gallop (Alto-level stylisation) | Spec §5.1 | M | M4.5 |
 | A7 | P1 | Rabbit | See #10 | European rabbit, half-bound | Spec §5.2 | M | M4.5 |
 | A8 | P1 | Swimming / soaked poses | The fox in the stream is a flat orange smear with a halo; a rabbit in water is a beige lump | Head and back line above the water, wake V, wet-darkened fur | Waterline cut via the clip plane (`y > waterY − 0.02`), a wake from the ring batch, soak darkening (exists) | S | M4.5 |
-| A9 | P2 | Pixi 2D fallback actors | Ellipse-and-line drawings | — | Match the new colours, the owlet seat and the disc; no halo (spec §7) | S | Later |
+| A9 | P2 | Pixi 2D fallback actors | Ellipse-and-line drawings | — | Match the new colours, the owlet seat and the disc; no halo (spec §7) | S | **Closed: retired.** M9.975 deleted the 2D renderer, so there is nothing left to fix ([M9.975](milestones/m9.975/README.md)) |
 
 ### World
 

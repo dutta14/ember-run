@@ -296,7 +296,7 @@ describe('test biome: visual blend (PM 37)', () => {
     expect(share[2]).toBeGreaterThanOrEqual(share[1] ?? Infinity);
   });
 
-  it('gives the 2D atmosphere from the sampler between pine and test at x = 920 and pine at 500 (e)', () => {
+  it('gives the shared atmosphere from the sampler between pine and test at x = 920 and pine at 500 (e)', () => {
     const s = new BiomeSampler(TEST_SCHEDULE, BIOME_PRESENTATION, mixPresentation);
     expect(atmosphere(0.4, s.at(500).ATMOS)).toEqual(atmosphere(0.4, PINE_PRESENTATION.ATMOS));
     const chans = (c: number): number[] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
