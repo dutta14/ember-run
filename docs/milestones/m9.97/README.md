@@ -70,7 +70,7 @@ Every tunable value (anything adjusted by eye, ear or feel) moves into `src/conf
 | 3 | M9.97 | Game QA | QA | Minor | Parity proof | None | Four moved values could change without failing any pinned test (owlet look-around period, riders' rest head yaw, the second call-arc ring's delay, the stagger of a multi-rabbit escape's plops); the code was correct, the proof had holes | `1abea01`, `a81eb78` |
 | 4 | M9.97 | Game QA | QA | Major | Live tuning (S1) | None | About 110 module-level constants copy config values at load (`FOLLOWER_MOTION` with the rabbit hop, `RIDE_SEATS`, `SPECIES`, `SOUNDS`, `REFUGE_HINTS`, `REFUGE_RULES`, backdrop `ROWS`, deer and fox bone tables, ~70 `Color`/`lin()` objects, GLSL strings with values baked in), so an S1 slider on those keys would change the registry but not the game | — (for S1) |
 | 5 | M9.97 | Game QA | QA | Minor | Registry | None | Two registry keys are never read by the game (`palette.FIXED.ashFloor`, unused since before M9.97, and `flame3d.BLOOM_THRESHOLD`, read only by tests; the bloom uses `QUALITY.*.bloomThreshold`), so S1 would show sliders that do nothing | — |
-| 6 | M9.97 | Game QA | QA | Minor | Docs | None | The Registry row said Still weak lists the S1 keys and decision 19 said it lists the two uncovered paths; it listed neither | this commit |
+| 6 | M9.97 | Game QA | QA | Minor | Docs | None | The Registry row said Still weak lists the S1 keys and decision 19 said it lists the two uncovered paths; it listed neither | `c355b7d` |
 
 ## Effort (R3)
 
