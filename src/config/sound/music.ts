@@ -80,3 +80,72 @@ export const HARMONY = {
   PENTATONIC: [62, 64, 66, 69, 71, 74, 76, 78, 81, 83] as const,
   CS5: 73,
 };
+
+/** Inline values from `audio/music.ts` (M9.97 completion pass). */
+export const MUSIC_VOICES = {
+  DMAJ9_FALLBACK: {
+    notes: [38, 45, 54, 61, 64] as const,
+  },
+  ctor: {
+    bellLp: 0.7,
+  },
+  schedule: {
+    nextChordAt: 0.05,
+    nextNoteAtRangeA: 2,
+    nextNoteAtRangeB: 5,
+    nextChordAt2: 0.05,
+    nextNoteAtRangeA2: 0.5,
+    nextNoteAtRangeB2: 2,
+  },
+  pickChord: {
+    n: 5,
+  },
+  startChord: {
+    rangeA: 0.5,
+    toneGainV: 50,
+    toneGainV2: 0.8,
+    centsC: 3,
+  },
+  noteEvent: {
+    figureIntA: 2,
+    figureIntB: 3,
+    bellDb: -3,
+    tRangeA: 0.25,
+    tRangeB: 0.6,
+  },
+  pickNote: {
+    n: 12,
+    w: 4,
+    w2: 3,
+    w3: 2,
+    n2: 78,
+    w4: 0.4,
+  },
+  bell: {
+    gRangeA: -0.4,
+    gRangeB: 0.4,
+    attackRangeA: 0.004,
+    attackRangeB: 0.008,
+    peakRangeA: -2,
+    centsC: 3,
+    envD: 2,
+    oscDur: 2,
+  },
+  breathe: {
+    breathHzRangeA: -0.6,
+    breathHzRangeB: 0.6,
+    seg: 3,
+    targetTimeConstant: 3,
+  },
+  makeRoom: {
+    fadeSeconds: 0.3,
+  },
+  fade: {
+    maxValues: 0.005,
+    maxValues2: 5,
+    end: 0.02,
+  },
+  reap: {
+    n: 0.05,
+  },
+};

@@ -1,5 +1,5 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
-import { AUDIO } from '../config/sound/mix';
+import { AUDIO, ENGINE_MIX } from '../config/sound/mix';
 import { MUSIC } from '../config/sound/music';
 import { createRng } from '../kernel/rng';
 import { Ambience } from './ambience';
@@ -89,7 +89,7 @@ function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain 
     nodes.push(n);
     return n;
   };
-  const filt = (type: BiquadFilterType, f: number, q = 0.7): BiquadFilterNode => {
+  const filt = (type: BiquadFilterType, f: number, q = ENGINE_MIX.buildChain.filt.q): BiquadFilterNode => {
     const n = ctx.createBiquadFilter();
     n.type = type;
     n.frequency.value = f;
@@ -98,16 +98,16 @@ function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain 
     return n;
   };
   const master = gain(on ? sliderGain(v.master) : 0);
-  const hp = filt('highpass', 30);
-  const shelf = filt('highshelf', 7000);
-  shelf.gain.value = -3;
-  const runOverLp = filt('lowpass', 20000);
+  const hp = filt('highpass', ENGINE_MIX.buildChain.hpFiltF);
+  const shelf = filt('highshelf', ENGINE_MIX.buildChain.shelf);
+  shelf.gain.value = ENGINE_MIX.buildChain.value;
+  const runOverLp = filt('lowpass', ENGINE_MIX.buildChain.runOverLp);
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = AUDIO.LIMIT_THRESHOLD;
   limiter.knee.value = 0;
   limiter.ratio.value = AUDIO.LIMIT_RATIO;
-  limiter.attack.value = 0.002;
-  limiter.release.value = 0.1;
+  limiter.attack.value = ENGINE_MIX.buildChain.value2;
+  limiter.release.value = ENGINE_MIX.buildChain.value3;
   nodes.push(limiter);
   master.connect(hp);
   hp.connect(shelf);
@@ -119,11 +119,11 @@ function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain 
   effects.connect(master);
   const sfxIn = gain(1);
   const sfxComp = ctx.createDynamicsCompressor();
-  sfxComp.threshold.value = -20;
-  sfxComp.ratio.value = 3;
-  sfxComp.knee.value = 6;
-  sfxComp.attack.value = 0.01;
-  sfxComp.release.value = 0.2;
+  sfxComp.threshold.value = ENGINE_MIX.buildChain.value4;
+  sfxComp.ratio.value = ENGINE_MIX.buildChain.value5;
+  sfxComp.knee.value = ENGINE_MIX.buildChain.value6;
+  sfxComp.attack.value = ENGINE_MIX.buildChain.value7;
+  sfxComp.release.value = ENGINE_MIX.buildChain.value8;
   nodes.push(sfxComp);
   const sfxGame = gain(1);
   sfxIn.connect(sfxComp);
@@ -138,7 +138,7 @@ function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain 
   ambGame.connect(ambience);
   const duck = gain(1);
   duck.connect(ambGame);
-  const tunnel = filt('lowpass', 18000);
+  const tunnel = filt('lowpass', ENGINE_MIX.buildChain.tunnel);
   tunnel.connect(duck);
   const ambIn = gain(1);
   ambIn.connect(tunnel);
@@ -294,8 +294,8 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const p = c.musicDuck.gain;
     p.cancelScheduledValues(now);
-    p.setTargetAtTime(dbToGain(MUSIC.DUCK_DB), now, MUSIC.DUCK_ATTACK_S / 3);
-    p.setTargetAtTime(1, now + MUSIC.DUCK_ATTACK_S + MUSIC.DUCK_HOLD_S, MUSIC.DUCK_RELEASE_S / 3);
+    p.setTargetAtTime(dbToGain(MUSIC.DUCK_DB), now, MUSIC.DUCK_ATTACK_S / ENGINE_MIX.duckMusic.targetTimeConstant);
+    p.setTargetAtTime(1, now + MUSIC.DUCK_ATTACK_S + MUSIC.DUCK_HOLD_S, MUSIC.DUCK_RELEASE_S / ENGINE_MIX.duckMusic.targetTimeConstant2);
   }
 
   /** A UI sound or preview: wake (unless hidden) and restart the paused idle timer. */
@@ -340,7 +340,7 @@ export class AudioEngine {
     this.vol.music = v.music;
     const c = this.chain;
     if (!c) return;
-    const tau = AUDIO.SLIDER_TAU * 3;
+    const tau = AUDIO.SLIDER_TAU * ENGINE_MIX.setVolumes.tau;
     if (this.enabled) this.ramp(c.master.gain, sliderGain(v.master), tau);
     this.ramp(c.effects.gain, sliderGain(v.effects), tau);
     this.ramp(c.ambience.gain, sliderGain(v.ambience) * dbToGain(AUDIO.AMB_TRIM), tau);
@@ -351,15 +351,15 @@ export class AudioEngine {
   preview(kind: SliderKind, value: number): void {
     if (!this.chain || !this.ctx) return;
     if (kind === 'music') {
-      this.musicPreviewUntil = this.ctx.currentTime + 1.2;
+      this.musicPreviewUntil = this.ctx.currentTime + ENGINE_MIX.preview.musicPreviewUntil;
       this.holdAwake();
-      if (this.paused && !this.hidden) this.ramp(this.chain.musicGame.gain, 1, 0.1);
+      if (this.paused && !this.hidden) this.ramp(this.chain.musicGame.gain, 1, ENGINE_MIX.preview.rampSeconds);
       return;
     }
     if (kind === 'ambience') {
-      this.ambPreviewUntil = this.ctx.currentTime + 1.2;
+      this.ambPreviewUntil = this.ctx.currentTime + ENGINE_MIX.preview.ambPreviewUntil;
       this.holdAwake();
-      if (this.paused) this.ramp(this.chain.ambGame.gain, 1, 0.1);
+      if (this.paused) this.ramp(this.chain.ambGame.gain, 1, ENGINE_MIX.preview.rampSeconds2);
       return;
     }
     this.play('uiSlider', { i: value }, 0, 0, kind === 'effects' ? this.chain.effects : this.chain.uiIn);
@@ -434,7 +434,7 @@ export class AudioEngine {
     const c = this.chain;
     if (!c) return;
     this.stopVoices(AUDIO.STEAL_FADE_S);
-    this.ramp(c.runOverLp.frequency, 20000, 0.05);
+    this.ramp(c.runOverLp.frequency, ENGINE_MIX.startRun.rampTo, ENGINE_MIX.startRun.rampSeconds);
     if (!this.paused) {
       this.ramp(c.sfxGame.gain, 1, AUDIO.RESUME_FADE_S);
       this.ramp(c.ambGame.gain, 1, AUDIO.RESUME_FADE_S);
@@ -451,8 +451,8 @@ export class AudioEngine {
     v.stolen = true;
     const g = v.graph.out.gain;
     g.cancelScheduledValues(now);
-    g.setTargetAtTime(0, now, Math.max(0.002, fade / 4));
-    const end = now + fade + 0.01;
+    g.setTargetAtTime(0, now, Math.max(ENGINE_MIX.fadeVoice.maxValues, fade / ENGINE_MIX.fadeVoice.maxValues2));
+    const end = now + fade + ENGINE_MIX.fadeVoice.end;
     for (const s of v.graph.sources) {
       try {
         s.stop(end);
@@ -469,14 +469,14 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!c || !ctx) return;
     const now = ctx.currentTime;
-    const d = Math.max(-9, db);
+    const d = Math.max(ENGINE_MIX.duck.dMaxValues, db);
     if (now < this.duckUntil && d >= this.duckDb) return;
     this.duckDb = d;
     this.duckUntil = now + a + h;
     const p = c.duck.gain;
     p.cancelScheduledValues(now);
-    p.setTargetAtTime(dbToGain(d), now, Math.max(0.005, a / 3));
-    p.setTargetAtTime(1, now + a + h, Math.max(0.01, r / 3));
+    p.setTargetAtTime(dbToGain(d), now, Math.max(ENGINE_MIX.duck.maxValues, a / ENGINE_MIX.duck.maxValues2));
+    p.setTargetAtTime(1, now + a + h, Math.max(ENGINE_MIX.duck.maxValues3, r / ENGINE_MIX.duck.maxValues4));
   }
 
   /**
@@ -531,7 +531,7 @@ export class AudioEngine {
     const to = dest ?? (def.bus === 'ui' ? c.uiIn : c.sfxIn);
     const g = new VoiceGraph(ctx, bank, this.rng, to, pan);
     def.build(g, params, at);
-    if (g.end <= at) g.end = at + 0.05;
+    if (g.end <= at) g.end = at + ENGINE_MIX.play.end;
     this.voices.push({ id, prio: def.prio, start: at, end: g.end, graph: g, stolen: false });
     this.lastStart.set(id, at);
     this.startsThisFrame++;
@@ -582,8 +582,8 @@ export class AudioEngine {
       this.chain.tunnel.frequency.setTargetAtTime(scene.tunnel, now, AUDIO.BED_TAU);
     }
     if (scene.heartbeat > 0 && !this.paused && !this.over && this.enabled) {
-      if (this.nextBeat < now) this.nextBeat = now + 0.05;
-      while (this.nextBeat < now + 0.1) {
+      if (this.nextBeat < now) this.nextBeat = now + ENGINE_MIX.update.nextBeat;
+      while (this.nextBeat < now + ENGINE_MIX.update.n) {
         this.play('heartbeat', {}, 0, this.nextBeat - now);
         this.nextBeat += 60 / scene.heartbeat;
       }
@@ -596,7 +596,7 @@ export class AudioEngine {
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
       if (!v) continue;
-      if (now > v.end + 0.05) {
+      if (now > v.end + ENGINE_MIX.reap.n) {
         for (const n of v.graph.nodes) n.disconnect();
         continue;
       }

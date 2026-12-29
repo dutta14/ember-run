@@ -1,7 +1,7 @@
 import { PINE_PRESENTATION } from '../biomes/pine/presentation';
 import { OWLET } from '../config/rules/animals';
 import { AUDIO } from '../config/sound/mix';
-import { FOLLOWER_FOLEY, FOLLOWER_STEP, SOUND_SCENE } from '../config/sound/scene';
+import { FOLLOWER_FOLEY, FOLLOWER_STEP, SOUND_SCENE, SOUND_SCENE_CURVES } from '../config/sound/scene';
 import { DIRECTOR, WEATHER } from '../config/rules/fire';
 import { EMBER } from '../config/rules/fox';
 import type { FeelCue, Surface } from '../game/feel';
@@ -66,7 +66,7 @@ export interface AudioScene {
 }
 
 export function createScene(): AudioScene {
-  return { n: 0, roar: 0, roarCutoff: 180, firePan: -0.75, crackleSparse: 0, crackleDense: 0, crackleCutoff: 2200, wind: 0, windCenter: PINE_PRESENTATION.ambience.windHz, whistle: 0, water: 0, waterPan: 0, waterCutoff: 3500, carried: 0, carriedCutoff: 2400, heartbeat: 0, tunnel: 18000 };
+  return { n: 0, roar: 0, roarCutoff: SOUND_SCENE_CURVES.createScene.roarCutoff, firePan: SOUND_SCENE_CURVES.createScene.firePan, crackleSparse: 0, crackleDense: 0, crackleCutoff: SOUND_SCENE_CURVES.createScene.crackleCutoff, wind: 0, windCenter: PINE_PRESENTATION.ambience.windHz, whistle: 0, water: 0, waterPan: 0, waterCutoff: SOUND_SCENE_CURVES.createScene.waterCutoff, carried: 0, carriedCutoff: SOUND_SCENE_CURVES.createScene.carriedCutoff, heartbeat: 0, tunnel: SOUND_SCENE_CURVES.createScene.tunnel };
 }
 
 /**
@@ -78,7 +78,7 @@ export function windSwell(trend: WindTrend | null): number {
   const dir = WIND_SWELL_DIR[trend.kind];
   if (trend.phase === 'active') return dir;
   const w = clamp01(trend.t / WEATHER.WARN_S);
-  return dir * 0.6 * (0.5 - 0.5 * Math.cos(Math.PI * w));
+  return dir * SOUND_SCENE_CURVES.windSwell.ret * (0.5 - 0.5 * Math.cos(Math.PI * w));
 }
 
 const WIND_SWELL_DIR = { gust: 1, lull: -1 } as const satisfies Record<WindShiftKind, number>;
@@ -104,43 +104,43 @@ export const foxPan = (): number => 0.5 * (2 * SOUND_SCENE.FOX_SX - 1);
 export function updateScene(i: SceneInput, s: AudioScene): AudioScene {
   const n = fireNearness(i.fireGap, i.exposure);
   s.n = n;
-  s.roar = n < 0.05 ? 0 : dbToGain(-46 + 30 * Math.pow(n, 1.3));
-  s.roarCutoff = 180 + 420 * n;
-  s.firePan = -0.75 + 0.55 * n;
-  const crackle = n < 0.1 ? 0 : dbToGain(-44 + 26 * n);
-  s.crackleSparse = crackle * (1 - smoothstep(0.4, 0.8, n));
-  s.crackleDense = crackle * smoothstep(0.3, 0.9, n);
-  s.crackleCutoff = 2200 + 3800 * n;
+  s.roar = n < SOUND_SCENE_CURVES.updateScene.roar ? 0 : dbToGain(SOUND_SCENE_CURVES.updateScene.roarDbToGainDb + SOUND_SCENE_CURVES.updateScene.roarDbToGainDb2 * Math.pow(n, SOUND_SCENE_CURVES.updateScene.roarPowY));
+  s.roarCutoff = SOUND_SCENE_CURVES.updateScene.roarCutoff + SOUND_SCENE_CURVES.updateScene.roarCutoff2 * n;
+  s.firePan = SOUND_SCENE_CURVES.updateScene.firePan + SOUND_SCENE_CURVES.updateScene.firePan2 * n;
+  const crackle = n < SOUND_SCENE_CURVES.updateScene.crackle ? 0 : dbToGain(SOUND_SCENE_CURVES.updateScene.crackleDbToGainDb + SOUND_SCENE_CURVES.updateScene.crackleDbToGainDb2 * n);
+  s.crackleSparse = crackle * (1 - smoothstep(SOUND_SCENE_CURVES.updateScene.crackleSparseSmoothstepA, SOUND_SCENE_CURVES.updateScene.crackleSparseSmoothstepB, n));
+  s.crackleDense = crackle * smoothstep(SOUND_SCENE_CURVES.updateScene.crackleDenseSmoothstepA, SOUND_SCENE_CURVES.updateScene.crackleDenseSmoothstepB, n);
+  s.crackleCutoff = SOUND_SCENE_CURVES.updateScene.crackleCutoff + SOUND_SCENE_CURVES.updateScene.crackleCutoff2 * n;
 
   const v = Math.abs(i.foxVx);
   const sw = Math.max(-1, Math.min(1, i.windSwell));
-  s.wind = dbToGain(i.windDb + 8 * clamp01(i.wind / DIRECTOR.WIND_MAX) + 12 * clamp01((v - 4) / 10) + (sw > 0 ? 10 : 12) * sw);
-  s.windCenter = i.windHz + 55 * v + 140 * sw;
-  s.whistle = i.speed > 0 ? dbToGain(-48 + 14 * i.speed) : 0;
+  s.wind = dbToGain(i.windDb + SOUND_SCENE_CURVES.updateScene.windDbToGainDb * clamp01(i.wind / DIRECTOR.WIND_MAX) + SOUND_SCENE_CURVES.updateScene.windDbToGainDb2 * clamp01((v - SOUND_SCENE_CURVES.updateScene.windClamp01X) / SOUND_SCENE_CURVES.updateScene.windClamp01X2) + (sw > 0 ? SOUND_SCENE_CURVES.updateScene.windDbToGainDb3 : SOUND_SCENE_CURVES.updateScene.windDbToGainDb4) * sw);
+  s.windCenter = i.windHz + SOUND_SCENE_CURVES.updateScene.windCenter * v + SOUND_SCENE_CURVES.updateScene.windCenter2 * sw;
+  s.whistle = i.speed > 0 ? dbToGain(SOUND_SCENE_CURVES.updateScene.whistleDbToGainDb + SOUND_SCENE_CURVES.updateScene.whistleDbToGainDb2 * i.speed) : 0;
 
   if (i.waterX === null) {
     s.water = 0;
     s.waterPan = 0;
   } else {
     const d = Math.abs(i.foxX - i.waterX);
-    const k = 1 - smoothstep(3, AUDIO.WATER_NEAR_M, d);
-    s.water = dbToGain(-20 + (i.inWater ? 3 : 0)) * k * k;
+    const k = 1 - smoothstep(SOUND_SCENE_CURVES.updateScene.kSmoothstepA, AUDIO.WATER_NEAR_M, d);
+    s.water = dbToGain(SOUND_SCENE_CURVES.updateScene.waterDbToGainDb + (i.inWater ? SOUND_SCENE_CURVES.updateScene.waterDbToGainDb2 : 0)) * k * k;
     s.waterPan = worldPan(i.waterX, i.foxX);
   }
-  s.waterCutoff = i.inWater ? 2200 : 3500;
+  s.waterCutoff = i.inWater ? SOUND_SCENE_CURVES.updateScene.waterCutoff : SOUND_SCENE_CURVES.updateScene.waterCutoff2;
 
   if (i.carrying) {
     const fading = i.emberLife <= EMBER.FADING_AT;
     const f = fading ? clamp01(i.emberLife / EMBER.FADING_AT) : 1;
-    s.carried = dbToGain(fading ? -44 + 6 * f : -38);
-    s.carriedCutoff = 1600 + 800 * f;
+    s.carried = dbToGain(fading ? SOUND_SCENE_CURVES.updateScene.carriedDbToGainDb + SOUND_SCENE_CURVES.updateScene.carriedDbToGainDb2 * f : SOUND_SCENE_CURVES.updateScene.carriedDbToGainDb3);
+    s.carriedCutoff = SOUND_SCENE_CURVES.updateScene.carriedCutoff + SOUND_SCENE_CURVES.updateScene.carriedCutoff2 * f;
   } else {
     s.carried = 0;
-    s.carriedCutoff = 2400;
+    s.carriedCutoff = SOUND_SCENE_CURVES.updateScene.carriedCutoff3;
   }
 
-  s.heartbeat = i.heatHigh ? 70 + 30 * clamp01((i.heat - 0.85) / 0.15) : 0;
-  s.tunnel = i.heatHigh ? 2500 : 18000;
+  s.heartbeat = i.heatHigh ? SOUND_SCENE_CURVES.updateScene.heartbeat + SOUND_SCENE_CURVES.updateScene.heartbeat2 * clamp01((i.heat - SOUND_SCENE_CURVES.updateScene.heartbeatClamp01X) / SOUND_SCENE_CURVES.updateScene.heartbeatClamp01X2) : 0;
+  s.tunnel = i.heatHigh ? SOUND_SCENE_CURVES.updateScene.tunnel : SOUND_SCENE_CURVES.updateScene.tunnel2;
   return s;
 }
 
@@ -156,12 +156,12 @@ export class Footsteps {
   update(vx: number, grounded: boolean, dt: number): 0 | 1 | 2 {
     const v = Math.abs(vx);
     if (!grounded || v < AUDIO.STEP_MIN_V) return 0;
-    const hz = Math.max(1.1, Math.min(4.2, 1.1 + 0.28 * v));
+    const hz = Math.max(SOUND_SCENE_CURVES.update.hzMaxValues, Math.min(SOUND_SCENE_CURVES.update.hzMinValues, SOUND_SCENE_CURVES.update.hzMinValues2 + SOUND_SCENE_CURVES.update.hzMinValues3 * v));
     const a = this.phase;
     const b = a + hz * dt;
     this.phase = b % 1;
-    if (Math.floor(b - 0.1) > Math.floor(a - 0.1)) return 1;
-    if (Math.floor(b - 0.6) > Math.floor(a - 0.6)) return 2;
+    if (Math.floor(b - SOUND_SCENE_CURVES.update.floorX) > Math.floor(a - SOUND_SCENE_CURVES.update.floorX2)) return 1;
+    if (Math.floor(b - SOUND_SCENE_CURVES.update.floorX3) > Math.floor(a - SOUND_SCENE_CURVES.update.floorX4)) return 2;
     return 0;
   }
 }
@@ -233,7 +233,7 @@ export class FollowerSteps {
       let g = this.gait.get(a.id);
       if (g === undefined) {
         g = { feet: new Footsteps(), col: Math.floor(a.x), rustleT: 0 };
-        g.feet.phase = (a.id * 0.37) % 1;
+        g.feet.phase = (a.id * SOUND_SCENE_CURVES.update.phase) % 1;
         this.gait.set(a.id, g);
       }
       g.rustleT = Math.max(0, g.rustleT - dt);
@@ -245,7 +245,7 @@ export class FollowerSteps {
       g.col = col;
       const rustle = entered && a.trampled && g.rustleT <= 0;
       if ((step === 0 && !rustle) || !this.voiced(animals, a, foxX)) continue;
-      if (step !== 0) this.emit(out, voice.id, a.x, voice.db + stepDb(a.vx) + (step === 2 ? -2 : 0));
+      if (step !== 0) this.emit(out, voice.id, a.x, voice.db + stepDb(a.vx) + (step === 2 ? SOUND_SCENE_CURVES.update.emitDb : 0));
       if (rustle) {
         this.emit(out, 'trample', a.x, 0);
         g.rustleT = FOLLOWER_FOLEY.rustleGapS;
@@ -258,9 +258,9 @@ export class FollowerSteps {
 /** Footstep level offset (dB) by speed: −6 at a walk, 0 at run speed, +2 when fast. */
 export function stepDb(v: number): number {
   const a = Math.abs(v);
-  if (a < 2) return -6;
-  if (a <= 7.5) return -6 + (6 * (a - 2)) / 5.5;
-  return Math.min(2, (2 * (a - 7.5)) / 3.5);
+  if (a < SOUND_SCENE_CURVES.stepDb.n) return SOUND_SCENE_CURVES.stepDb.ret;
+  if (a <= SOUND_SCENE_CURVES.stepDb.n2) return SOUND_SCENE_CURVES.stepDb.ret2 + (SOUND_SCENE_CURVES.stepDb.ret3 * (a - SOUND_SCENE_CURVES.stepDb.ret4)) / SOUND_SCENE_CURVES.stepDb.ret5;
+  return Math.min(SOUND_SCENE_CURVES.stepDb.minValues, (SOUND_SCENE_CURVES.stepDb.minValues2 * (a - SOUND_SCENE_CURVES.stepDb.minValues3)) / SOUND_SCENE_CURVES.stepDb.minValues4);
 }
 
 export interface Stinger {
@@ -316,7 +316,7 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       break;
     case 'spotFire': {
       const d = Math.abs(c.toX - foxX);
-      if (d <= 40) add('spotFire', { db: 20 * Math.log10(1 / (1 + (d / 12) ** 2)) }, c.toX);
+      if (d <= SOUND_SCENE_CURVES.stingersFor.n) add('spotFire', { db: 20 * Math.log10(1 / (1 + (d / SOUND_SCENE_CURVES.stingersFor.db.log10X) ** 2)) }, c.toX);
       break;
     }
     case 'followerJoined':
@@ -327,7 +327,7 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       break;
     case 'animalCall': {
       const id = SPECIES_CALL_SOUND[c.species];
-      if (id !== null) add(id, { db: -12 * Math.min(1, Math.abs(c.x - foxX) / OWLET.CALL_HEAR_M) }, c.x);
+      if (id !== null) add(id, { db: SOUND_SCENE_CURVES.stingersFor.dbV2 * Math.min(1, Math.abs(c.x - foxX) / OWLET.CALL_HEAR_M) }, c.x);
       break;
     }
     case 'parentSwoop':
@@ -337,8 +337,8 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       add('scatter', {}, c.x);
       break;
     case 'sheltered':
-      for (let k = 0; k < Math.min(4, Math.max(1, c.n)); k++) add('plop', {}, c.x, 0.12 * k);
-      add('shelterChord', {}, c.x, 0.12 * Math.min(3, Math.max(0, c.n - 1)) + 0.15);
+      for (let k = 0; k < Math.min(4, Math.max(1, c.n)); k++) add('plop', {}, c.x, SOUND_SCENE_CURVES.stingersFor.addDelay * k);
+      add('shelterChord', {}, c.x, SOUND_SCENE_CURVES.stingersFor.addDelay2 * Math.min(SOUND_SCENE_CURVES.stingersFor.minValues, Math.max(0, c.n - 1)) + SOUND_SCENE_CURVES.stingersFor.addDelay3);
       break;
     case 'refugeBanked':
       add('banked', { protected: c.protected }, c.x);
@@ -352,7 +352,7 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       break;
     }
     case 'meadowQualified':
-      add('smoulderHiss', { db: 3 }, c.x);
+      add('smoulderHiss', { db: SOUND_SCENE_CURVES.stingersFor.dbV3 }, c.x);
       break;
     case 'closeCall':
       add('closeCall');
@@ -364,7 +364,7 @@ export function stingersFor(c: FeelCue, foxX: number, out: Stinger[]): number {
       add('runOver');
       break;
     case 'rabbitsEscaping':
-      for (let k = 0; k < Math.min(3, Math.max(1, c.n)); k++) add('plop', { db: -4 }, c.x, 0.18 * k);
+      for (let k = 0; k < Math.min(3, Math.max(1, c.n)); k++) add('plop', { db: SOUND_SCENE_CURVES.stingersFor.dbV4 }, c.x, SOUND_SCENE_CURVES.stingersFor.addDelay4 * k);
       break;
     case 'firebreak':
       add('firebreak', {}, (c.x0 + c.x1) / 2);

@@ -1,5 +1,5 @@
 import { defineMeta } from '../meta';
-import type { AUDIO, REVERB } from './mix';
+import type { AUDIO, REVERB, ENGINE_MIX } from './mix';
 
 export const AUDIO_META = defineMeta<typeof AUDIO>('audio', {
   MAX_VOICES: { label: 'Max voices', kind: 'int', range: [0, 48], step: 1 },
@@ -33,4 +33,41 @@ export const REVERB_META = defineMeta<typeof REVERB>('reverb', {
   'FDN_LINES.1': { label: 'Fdn lines #2', range: [0.03365, 0.1346] },
   'FDN_LINES.2': { label: 'Fdn lines #3', range: [0.03985, 0.1594] },
   'FDN_LINES.3': { label: 'Fdn lines #4', range: [0.04595, 0.1838] },
+});
+
+export const ENGINE_MIX_META = defineMeta<typeof ENGINE_MIX>('engineMix', {
+  'buildChain.filt.q': { label: 'Build chain filt q', range: [0.35, 1.4] },
+  'buildChain.hpFiltF': { label: 'Build chain hp filt f', range: [15, 60] },
+  'buildChain.shelf': { label: 'Build chain shelf', range: [3500, 14000] },
+  'buildChain.value': { label: 'Build chain value', range: [-6, -1.5] },
+  'buildChain.runOverLp': { label: 'Build chain run over lp', range: [10000, 40000] },
+  'buildChain.value2': { label: 'Build chain value2', range: [0.001, 0.004] },
+  'buildChain.value3': { label: 'Build chain value3', range: [0.05, 0.2] },
+  'buildChain.value4': { label: 'Build chain value4', range: [-40, -10] },
+  'buildChain.value5': { label: 'Build chain value5', range: [1.5, 6] },
+  'buildChain.value6': { label: 'Build chain value6', range: [3, 12] },
+  'buildChain.value7': { label: 'Build chain value7', range: [0.005, 0.02] },
+  'buildChain.value8': { label: 'Build chain value8', range: [0.1, 0.4] },
+  'buildChain.tunnel': { label: 'Build chain tunnel', range: [9000, 36000] },
+  'duckMusic.targetTimeConstant': { label: 'Duck music target time constant', range: [1.5, 6] },
+  'duckMusic.targetTimeConstant2': { label: 'Duck music target time constant2', range: [1.5, 6] },
+  'setVolumes.tau': { label: 'Set volumes tau', range: [1.5, 6] },
+  'preview.musicPreviewUntil': { label: 'Preview music preview until', range: [0.6, 2.4] },
+  'preview.rampSeconds': { label: 'Preview ramp seconds', range: [0.05, 0.2] },
+  'preview.ambPreviewUntil': { label: 'Preview amb preview until', range: [0.6, 2.4] },
+  'preview.rampSeconds2': { label: 'Preview ramp seconds2', range: [0.05, 0.2] },
+  'startRun.rampTo': { label: 'Start run ramp to', range: [10000, 40000] },
+  'startRun.rampSeconds': { label: 'Start run ramp seconds', range: [0.025, 0.1] },
+  'fadeVoice.maxValues': { label: 'Fade voice max values', range: [0.001, 0.004] },
+  'fadeVoice.maxValues2': { label: 'Fade voice max values2', range: [2, 8] },
+  'fadeVoice.end': { label: 'Fade voice end', range: [0.005, 0.02] },
+  'duck.dMaxValues': { label: 'Duck d max values', range: [-18, -4.5] },
+  'duck.maxValues': { label: 'Duck max values', range: [0.0025, 0.01] },
+  'duck.maxValues2': { label: 'Duck max values2', range: [1.5, 6] },
+  'duck.maxValues3': { label: 'Duck max values3', range: [0.005, 0.02] },
+  'duck.maxValues4': { label: 'Duck max values4', range: [1.5, 6] },
+  'play.end': { label: 'Play end', range: [0.025, 0.1] },
+  'update.nextBeat': { label: 'Update next beat', range: [0.025, 0.1] },
+  'update.n': { label: 'Update n', range: [0.05, 0.2] },
+  'reap.n': { label: 'Reap n', range: [0.025, 0.1] },
 });

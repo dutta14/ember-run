@@ -61,12 +61,18 @@ import * as rulesFox from './rules/fox';
 import * as rulesFoxMeta from './rules/fox.meta';
 import * as rulesWorld from './rules/world';
 import * as rulesWorldMeta from './rules/world.meta';
+import * as soundAmbience from './sound/ambience';
+import * as soundAmbienceMeta from './sound/ambience.meta';
 import * as soundMix from './sound/mix';
 import * as soundMixMeta from './sound/mix.meta';
 import * as soundMusic from './sound/music';
 import * as soundMusicMeta from './sound/music.meta';
+import * as soundRecipes from './sound/recipes';
+import * as soundRecipesMeta from './sound/recipes.meta';
 import * as soundScene from './sound/scene';
 import * as soundSceneMeta from './sound/scene.meta';
+import * as soundSynth from './sound/synth';
+import * as soundSynthMeta from './sound/synth.meta';
 import * as uiFeel from './ui/feel';
 import * as uiFeelMeta from './ui/feel.meta';
 import * as uiHaptics from './ui/haptics';
@@ -130,9 +136,12 @@ export const CONFIG_MODULES: readonly ConfigModule[] = [
   { module: 'look/three/terrain', group: 'look', tables: lookThreeTerrain, meta: lookThreeTerrainMeta },
   { module: 'look/three/trees', group: 'look', tables: lookThreeTrees, meta: lookThreeTreesMeta },
   { module: 'look/trees', group: 'look', tables: lookTrees, meta: lookTreesMeta },
+  { module: 'sound/ambience', group: 'sound', tables: soundAmbience, meta: soundAmbienceMeta },
   { module: 'sound/mix', group: 'sound', tables: soundMix, meta: soundMixMeta },
   { module: 'sound/music', group: 'sound', tables: soundMusic, meta: soundMusicMeta },
+  { module: 'sound/recipes', group: 'sound', tables: soundRecipes, meta: soundRecipesMeta },
   { module: 'sound/scene', group: 'sound', tables: soundScene, meta: soundSceneMeta },
+  { module: 'sound/synth', group: 'sound', tables: soundSynth, meta: soundSynthMeta },
   { module: 'ui/feel', group: 'ui', tables: uiFeel, meta: uiFeelMeta },
   { module: 'ui/haptics', group: 'ui', tables: uiHaptics, meta: uiHapticsMeta },
   { module: 'ui/hud', group: 'ui', tables: uiHud, meta: uiHudMeta },

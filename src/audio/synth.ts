@@ -1,5 +1,6 @@
 import { REVERB } from '../config/sound/mix';
 import { createRng, type Rng } from '../kernel/rng';
+import { SYNTH } from '../config/sound/synth';
 
 /** Synthesis building blocks (design spec D.2). Everything here is context-agnostic. */
 
@@ -54,10 +55,10 @@ function fillPink(d: Float32Array, rng: Rng): void {
 function fillBrown(d: Float32Array, rng: Rng): void {
   let last = 0;
   for (let i = 0; i < d.length; i++) {
-    last = 0.98 * last + 0.02 * (rng.next() * 2 - 1) * 3.5;
+    last = SYNTH.fillBrown.last * last + SYNTH.fillBrown.last2 * (rng.next() * 2 - 1) * SYNTH.fillBrown.last3;
     d[i] = last;
   }
-  normalize(d, -3);
+  normalize(d, SYNTH.fillBrown.normalizePeakDb);
 }
 
 /** Poisson clicks (bandpassed-ish white bursts with decay) and a few low "pops". */
@@ -68,16 +69,16 @@ function fillCrackle(d: Float32Array, rng: Rng, sr: number, perSecond: number): 
     t += -Math.log(1 - rng.next()) / perSecond;
     const start = Math.floor(t * sr);
     if (start >= d.length) break;
-    const amp = dbToGain(rng.range(-18, -3));
-    if (rng.chance(0.15)) {
-      const f = rng.range(180, 320);
-      const len = Math.floor(0.05 * sr);
+    const amp = dbToGain(rng.range(SYNTH.fillCrackle.ampRangeA, SYNTH.fillCrackle.ampRangeB));
+    if (rng.chance(SYNTH.fillCrackle.chanceP)) {
+      const f = rng.range(SYNTH.fillCrackle.fRangeA, SYNTH.fillCrackle.fRangeB);
+      const len = Math.floor(SYNTH.fillCrackle.lenFloorX * sr);
       for (let i = 0; i < len && start + i < d.length; i++) {
         const k = start + i;
-        d[k] = (d[k] ?? 0) + amp * Math.sin((2 * Math.PI * f * i) / sr) * Math.exp(-i / (0.025 * sr / 3));
+        d[k] = (d[k] ?? 0) + amp * Math.sin((2 * Math.PI * f * i) / sr) * Math.exp(-i / (SYNTH.fillCrackle.dExpX * sr / SYNTH.fillCrackle.dExpX2));
       }
     } else {
-      const len = Math.floor(rng.range(0.002, 0.014) * sr);
+      const len = Math.floor(rng.range(SYNTH.fillCrackle.lenRangeA, SYNTH.fillCrackle.lenRangeB) * sr);
       // One-pole high-pass on the burst approximates the 1.2–4 kHz band.
       let prev = 0;
       for (let i = 0; i < len && start + i < d.length; i++) {
@@ -85,11 +86,11 @@ function fillCrackle(d: Float32Array, rng: Rng, sr: number, perSecond: number): 
         const hp = w - prev;
         prev = w;
         const k = start + i;
-        d[k] = (d[k] ?? 0) + amp * hp * 0.5 * Math.exp((-4 * i) / len);
+        d[k] = (d[k] ?? 0) + amp * hp * SYNTH.fillCrackle.d * Math.exp((SYNTH.fillCrackle.dExpX3 * i) / len);
       }
     }
   }
-  normalize(d, -6);
+  normalize(d, SYNTH.fillCrackle.normalizePeakDb);
 }
 
 /** Seeded noise and crackle buffers, generated once per context. */
@@ -236,7 +237,7 @@ interface FdnReverb {
  * style damping in every loop and per-line gains set for the requested RT60. Lines 0/2 feed
  * the left side and 1/3 the right, for width without a channel merger.
  */
-export function fdnReverb(ctx: BaseAudioContext, out: AudioNode, rt60: number, predelay: number, dampHz: number, wet = 0.6): FdnReverb {
+export function fdnReverb(ctx: BaseAudioContext, out: AudioNode, rt60: number, predelay: number, dampHz: number, wet = SYNTH.fdnReverb.wet): FdnReverb {
   const nodes: AudioNode[] = [];
   const gain = (v: number): GainNode => {
     const g = ctx.createGain();
@@ -251,7 +252,7 @@ export function fdnReverb(ctx: BaseAudioContext, out: AudioNode, rt60: number, p
   input.connect(pre);
   const wetGain = gain(wet);
   wetGain.connect(out);
-  const sides = [-0.8, 0.8].map((p) => {
+  const sides = SYNTH.fdnReverb.sides.map((p) => {
     const n = ctx.createStereoPanner();
     n.pan.value = p;
     n.connect(wetGain);
