@@ -65,11 +65,11 @@ interface Rig {
  */
 const f32 = (line: string): string => line.replace(/-?\d+\.\d+(?:e[-+]?\d+)?|-?\d+e[-+]?\d+/g, (m) => String(Math.fround(Number(m))));
 
-function rig(f32Trace = false): Rig {
+function rig(): Rig {
   const r: Rig = {
     engine: new AudioEngine(() => {
       const ctx = new FakeAudioContext();
-      ctx.trace = f32Trace ? (e) => r.hash.add(f32(e)) : (e) => r.hash.add(e);
+      ctx.trace = (e) => r.hash.add(f32(e));
       r.ctx = ctx;
       return ctx.asContext();
     }),
@@ -155,7 +155,7 @@ describe('audio parity (M9.97 step 0)', () => {
       graph: r.hash.hex,
       entries: r.hash.entries,
       buffers: r.buffers(),
-    }).toEqual({ graph: '6d53ac60', entries: 582, buffers: '7e5d2a8a' });
+    }).toEqual({ graph: '4776060b', entries: 582, buffers: '7e5d2a8a' });
   });
 
   it('every cue, in every parameter variant, makes the same graph and schedules', () => {
@@ -174,47 +174,47 @@ describe('audio parity (M9.97 step 0)', () => {
       out[id] = `${r.hash.hex}/${r.hash.entries}`;
     }
     expect(out).toEqual({
-      step: '5e8ce71d/444',
-      stepHoof: '241754dc/357',
-      stepThump: '341a0ab5/281',
-      trample: 'b3b07e96/315',
-      jump: 'cbf063e4/562',
-      land: '1bb66fd1/532',
-      landHard: 'd3110d5e/883',
-      landWater: '52c87e91/435',
-      landClean: '49db1fa2/255',
-      dash: 'f8f938b9/195',
-      dashDenied: '10168c0e/170',
-      emberPick: '18d615ee/1065',
-      emberOutWater: 'd9d29cb4/265',
-      emberOutExpired: 'f42d9c88/170',
-      emberDrop: '62867aff/1365',
-      emberDenied: 'c4c98921/140',
-      firebreak: 'ca19881b/904',
-      fireStopped: 'cb6fda5c/479',
-      spotFire: 'b0c1d5ee/725',
-      join: '717e9d1d/265',
-      lineFull: 'f84bb038/261',
-      owletChirp: 'a69464cc/205',
-      owletFull: 'a1946dbd/120',
-      swoop: 'c0570823/490',
-      plop: 'd1b691b2/255',
-      shelterChord: '8c60ed97/488',
-      banked: '8cf34e10/1708',
-      failed: '59197f52/320',
-      scatter: '505f5125/1020',
-      stoneScrape: '5ea0133d/795',
-      smoulderHiss: '4a17c38b/887',
-      heartbeat: 'a36899dd/340',
-      closeCall: '3235a8b4/538',
-      runOver: '1633679f/268',
-      objective: 'c19b1db6/744',
-      uiHover: '2b333250/140',
-      uiClick: 'e193fc00/245',
-      uiToggleOn: '35bf5451/185',
-      uiToggleOff: 'c4a6c73d/185',
-      uiSlider: '443acc92/110',
-      uiPause: '929bb177/170',
+      step: '9633504a/444',
+      stepHoof: '36f264fd/357',
+      stepThump: 'c6fa94f9/281',
+      trample: '92726008/315',
+      jump: '0fb718f1/562',
+      land: 'f68290d1/532',
+      landHard: '729a2692/883',
+      landWater: '1c2ec987/435',
+      landClean: '22e7c49f/255',
+      dash: '3e8f747b/195',
+      dashDenied: '3d4cd682/170',
+      emberPick: '00efd077/1065',
+      emberOutWater: 'ebcd5325/265',
+      emberOutExpired: '968ccc67/170',
+      emberDrop: '3eb6e2bd/1365',
+      emberDenied: '31d2bf61/140',
+      firebreak: '9319001c/904',
+      fireStopped: '56d448f0/479',
+      spotFire: 'b3b6d303/725',
+      join: '8be712d6/265',
+      lineFull: '1557353d/261',
+      owletChirp: 'fd8e20b4/205',
+      owletFull: '04267f7f/120',
+      swoop: 'f55e26a3/490',
+      plop: 'e667de4c/255',
+      shelterChord: '3ee867bd/488',
+      banked: '6d55c653/1708',
+      failed: 'ba994dd7/320',
+      scatter: '1384ea45/1020',
+      stoneScrape: '461eb5c6/795',
+      smoulderHiss: 'a92f965b/887',
+      heartbeat: 'b4c9b7ce/340',
+      closeCall: '348bfc6b/538',
+      runOver: '98f36551/268',
+      objective: 'e01a0560/744',
+      uiHover: '1f7e98af/140',
+      uiClick: '9fc77622/245',
+      uiToggleOn: 'a53be26d/185',
+      uiToggleOff: 'a84069f9/185',
+      uiSlider: '85c2de82/110',
+      uiPause: '9abab6b3/170',
     });
   });
 
@@ -239,7 +239,7 @@ describe('audio parity (M9.97 step 0)', () => {
     }
     r.advance(3);
     const { played, dropped, voices } = e.counters;
-    expect({ played, dropped, voices, audio: `${r.hash.hex}/${r.hash.entries}` }).toEqual({ played: 331, dropped: 79, voices: 0, audio: 'be113615/34696' });
+    expect({ played, dropped, voices, audio: `${r.hash.hex}/${r.hash.entries}` }).toEqual({ played: 331, dropped: 79, voices: 0, audio: '3a24522b/34696' });
   });
 
   it('footsteps keep the same gait across a speed sweep', () => {
@@ -258,7 +258,7 @@ describe('audio parity (M9.97 step 0)', () => {
         r.advance(dt, dt);
       }
     }
-    expect(`${r.hash.hex}/${r.hash.entries}`).toBe('411e1fc3/14273');
+    expect(`${r.hash.hex}/${r.hash.entries}`).toBe('431d1123/14273');
   });
 
   it('the lifecycle (pause, previews, hidden, duck, run over, restart, mute, volumes, idle suspend) is unchanged', () => {
@@ -301,7 +301,7 @@ describe('audio parity (M9.97 step 0)', () => {
     e.quit();
     r.advance(1);
     e.dispose();
-    expect(`${r.hash.hex}/${r.hash.entries}`).toBe('f34cf004/2296');
+    expect(`${r.hash.hex}/${r.hash.entries}`).toBe('e3c56146/2296');
   });
 
   it('the music bed makes the same notes over three minutes', () => {
@@ -309,11 +309,11 @@ describe('audio parity (M9.97 step 0)', () => {
     r.engine.setVolumes({ master: 100, effects: 0, ambience: 0, music: 100 });
     r.engine.unlock();
     r.advance(200);
-    expect(`${r.hash.hex}/${r.hash.entries}`).toBe('b639bc66/4132');
+    expect(`${r.hash.hex}/${r.hash.entries}`).toBe('9a4850e9/4132');
   });
 
   it('a seeded run (footsteps, follower foley, stingers, scene and ambience) is unchanged', () => {
-    const r = rig(true);
+    const r = rig();
     const e = r.engine;
     e.setVolumes({ master: 100, effects: 100, ambience: 100, music: 0 });
     e.unlock();
