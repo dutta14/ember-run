@@ -24,9 +24,10 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | 5 | A 3D draw-time exception switched to 2D for the session. With no 2D, what happens? | The same in-place rebuild, once per session. A second failure shows the error screen; [decision 7](decisions.md) |
 | 6 | Moving 2D E2E specs to 3D Low costs CI time (a Low frame is about 1 s on CI's software WebGL, 2D about 0.3 s) | Measured before and after per shard; shards rebalanced if one grows past the slowest today; [decision 8](decisions.md) |
 | 7 | Should it stay? (AGENTS.md) | This row is the answer: the owner chose to retire the 2D renderer (2026-12-28) |
+| 9 | P9 fits "the next milestone that edits `Overlays.tsx`" | Folded in; [decision 11](decisions.md) |
 | 8 | Pushes and merging | Merge on green CI under AGENTS.md's merging rule. The row has no owner sign-off before merge, and nothing is re-pinned; [decision 2](decisions.md) |
 
-- **Polish items that fit here:** none.
+- **Polish items that fit here:** P9: move the overlay CSS out of `src/index.css` into `src/ui/overlays.css`, with no visual change. It is folded in because this milestone edits `Overlays.tsx` and its CSS ([decision 11](decisions.md); the designer found it).
 - **Research requests:** none open for this milestone ([instrumentation.md](../../research/instrumentation.md)).
 - **Research prerequisites:** none.
 - **Riding along (owner rule: docs-only changes ride with the next work item):**
