@@ -1,7 +1,7 @@
 import { batch } from 'solid-js';
 import { SIM } from '../config/rules/engine';
 import { RENDER } from '../config/look/camera';
-import { t, type TextKey } from '../copy';
+import { t } from '../copy';
 import type { GameRenderer, QualitySetting, RendererCallbacks, RendererOptions, RenderMode } from '../render/types';
 import type { World } from '../sim/world';
 import type { AppStore, Screen } from '../ui/store';
@@ -36,13 +36,8 @@ const NOTICES_KEY = 'emberrun.notices';
 /** Why a view is being built: decides the error kind on failure and what is announced on success. */
 type BuildCause = 'boot' | 'retry' | 'redraw' | 'rebuild';
 
-/** One-time notices, shown at the start of a run in this order, at most once per install. */
-type NoticeKind = 'retired2d' | 'lowest';
-const NOTICE_ORDER: readonly NoticeKind[] = ['retired2d', 'lowest'];
-const NOTICE_TEXT: Record<NoticeKind, [TextKey, TextKey]> = {
-  retired2d: ['notice.retired2d', 'notice.retired2d.sr'],
-  lowest: ['notice.lowest', 'notice.lowest.sr'],
-};
+/** The `emberrun.notices` entry for "Auto on Low is still too slow", shown once per install at a run start. */
+const LOWEST = 'lowest';
 
 /**
  * Owns the 3D view: probing and loading it (stale loads dropped by sequence number), Play pressed while loading,
@@ -63,9 +58,10 @@ export class RendererHost {
   private playQueued = false;
   private destroyed = false;
   private readonly noteTimers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly pendingNotices = new Set<NoticeKind>();
-  /** Notices shown this session (the once-per-install record when storage is unavailable). */
-  private readonly shownNotices = new Set<NoticeKind>();
+  /** The lightest-level notice waits for the next run start. */
+  private noticePending = false;
+  /** Shown this session (the once-per-install record when storage is unavailable). */
+  private noticeShownHere = false;
   /** The once-per-session rebuild after a frame throw has been used. */
   private frameRebuilt = false;
 
@@ -79,7 +75,6 @@ export class RendererHost {
     private readonly hooks: HostHooks,
   ) {
     this.viewLoss = new ViewLoss(store);
-    if (session.retired2d) this.queueNotice('retired2d');
   }
 
   /** The sim may step: a view is up (or there is no factory, as in headless tests). */
@@ -89,7 +84,9 @@ export class RendererHost {
 
   private readonly callbacks: RendererCallbacks = {
     // Auto is already on Low: nothing lighter to switch to. Keep playing and tell the player once.
-    onTooSlow: () => this.queueNotice('lowest'),
+    onTooSlow: () => {
+      if (!this.noticeShown()) this.noticePending = true;
+    },
     onContextLost: () => {
       this.hooks.autoPause();
       this.viewLoss.lost();
@@ -122,7 +119,8 @@ export class RendererHost {
     const [, set] = this.store;
     const seq = ++this.loadSeq;
     this.loading = true;
-    set('viewBuilding', true);
+    // Only a rebuild has a screen waiting on it (Retry, Resume); the first build holds Play through `playPending`.
+    if (cause !== 'boot') set('viewBuilding', true);
     const f = this.factory;
     if (!f.probe()) {
       this.fail(seq, cause);
@@ -174,8 +172,8 @@ export class RendererHost {
     batch(() => {
       set('error', null);
       set('loading', 'none');
-      set('viewBuilding', false);
-      set('retryFailed', false);
+      if (this.store[0].viewBuilding) set('viewBuilding', false);
+      if (this.store[0].retryFailed) set('retryFailed', false);
       set('autoTier', r.debugInfo.tier ?? null);
     });
     const screen = this.store[0].screen;
@@ -198,7 +196,7 @@ export class RendererHost {
     batch(() => {
       set('playPending', false);
       set('loading', 'none');
-      set('viewBuilding', false);
+      if (this.store[0].viewBuilding) set('viewBuilding', false);
       // The frame-throw rebuild failing too is a crash, not a missing feature: Reload, not Retry.
       set('error', cause === 'rebuild' ? 'generic' : 'webgl');
       if (cause === 'retry') set('retryFailed', true);
@@ -240,33 +238,24 @@ export class RendererHost {
     this.timer?.finish();
   }
 
-  private noticeShown(kind: NoticeKind): boolean {
-    return this.shownNotices.has(kind) || (this.storage.get(NOTICES_KEY) ?? '').split(',').includes(kind);
+  private noticeShown(): boolean {
+    return this.noticeShownHere || (this.storage.get(NOTICES_KEY) ?? '').split(',').includes(LOWEST);
   }
 
-  /** Queue a notice for the next run start, unless it was already shown on this install. */
-  private queueNotice(kind: NoticeKind): void {
-    if (!this.noticeShown(kind)) this.pendingNotices.add(kind);
-  }
-
-  /** Run start: show the first pending notice (one per run start) and record it as shown. */
+  /** Run start: show the lightest-level notice if it is pending, and record it as shown. */
   showPendingNotice(): void {
-    const kind = NOTICE_ORDER.find((k) => this.pendingNotices.has(k));
-    if (!kind) return;
-    this.pendingNotices.delete(kind);
-    if (this.noticeShown(kind)) return;
-    this.shownNotices.add(kind);
+    if (!this.noticePending) return;
+    this.noticePending = false;
+    if (this.noticeShown()) return;
+    this.noticeShownHere = true;
     const prev = this.storage.get(NOTICES_KEY) ?? '';
-    this.storage.set(NOTICES_KEY, prev ? `${prev},${kind}` : kind);
-    // The record still holds the retired `view` until the player has been told; rewrite it now.
-    if (kind === 'retired2d') this.session.persist();
-    const [text, sr] = NOTICE_TEXT[kind];
-    this.feedback.notice(t(text), t(sr), this.hooks.now());
+    this.storage.set(NOTICES_KEY, prev ? `${prev},${LOWEST}` : LOWEST);
+    this.feedback.notice(t('notice.lowest'), t('notice.lowest.sr'), this.hooks.now());
   }
 
   setQuality(q: QualitySetting): void {
     // A manual level before the notice showed: it no longer describes the game, so drop it unshown.
-    if (q !== 'auto') this.pendingNotices.delete('lowest');
+    if (q !== 'auto') this.noticePending = false;
     this.session.settings.quality = q;
     this.store[1]('quality', q);
     this.session.save();

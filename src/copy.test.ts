@@ -50,8 +50,7 @@ describe('M9.975 copy', () => {
       'view.lostFinal.cta',
     ];
     for (const k of gone) expect(k in COPY, k).toBe(false);
-    const shown = Object.entries(COPY).filter(([k]) => k !== 'notice.retired2d' && k !== 'notice.retired2d.sr');
-    expect(shown.filter(([, v]) => [v].flat().some((x) => /\b2D\b/.test(x))).map(([k]) => k)).toEqual([]);
+    expect(Object.entries(COPY).filter(([, v]) => [v].flat().some((x) => /\b2D\b/.test(x))).map(([k]) => k)).toEqual([]);
   });
 
   it('has the failure-handling and notice strings', () => {
@@ -61,6 +60,5 @@ describe('M9.975 copy', () => {
     expect(t('view.lostFinal.heading')).toBe("The view didn't come back");
     expect(t('view.lostFinal.redraw')).toBe('Redraw');
     expect(t('notice.lowest')).toBe('Graphics are on Low, the lightest level');
-    expect(t('notice.retired2d')).toBe('2D view retired. Graphics set to Low in Settings');
   });
 });

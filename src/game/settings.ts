@@ -54,33 +54,24 @@ function readVolume(v: unknown): number | null {
 const QUALITY_VALUES: readonly QualitySetting[] = ['auto', 'high', 'medium', 'low'];
 
 /**
- * Read the stored record. Corrupt or unknown-version data falls back to defaults with a field-wise
- * merge, and unknown fields are ignored, so dropping `view` (M9.975) needs no version bump.
- * A record from before M9.975 that chose the 2D view loads as Graphics Low, the lightest 3D level;
- * `retired2d` tells the caller to show `notice.retired2d` once.
+ * Load settings; corrupt or unknown-version data falls back to defaults with a field-wise merge.
+ * Unknown fields are ignored, including the `view` that records from before M9.975 carry.
  */
-function readSettings(storage: SafeStorage): { settings: Settings; retired2d: boolean } {
+export function loadSettings(storage: SafeStorage): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
   const rec = parseRecord(storage.get(SETTINGS_KEY));
-  if (!rec) return { settings: out, retired2d: false };
+  if (!rec) return out;
   if (typeof rec.reducedMotion === 'boolean' || rec.reducedMotion === null) out.reducedMotion = rec.reducedMotion;
   if (typeof rec.reducedFlash === 'boolean') out.reducedFlash = rec.reducedFlash;
   const q = QUALITY_VALUES.find((v) => v === rec.quality);
   if (q) out.quality = q;
-  const retired2d = rec.view === '2d';
-  if (retired2d) out.quality = 'low';
   if (typeof rec.sound === 'boolean') out.sound = rec.sound;
   if (typeof rec.vibration === 'boolean') out.vibration = rec.vibration;
   out.volMaster = readVolume(rec.volMaster) ?? out.volMaster;
   out.volEffects = readVolume(rec.volEffects) ?? out.volEffects;
   out.volAmbience = readVolume(rec.volAmbience) ?? out.volAmbience;
   out.volMusic = readVolume(rec.volMusic) ?? out.volMusic;
-  return { settings: out, retired2d };
-}
-
-/** Load settings (see `readSettings`). */
-export function loadSettings(storage: SafeStorage): Settings {
-  return readSettings(storage).settings;
+  return out;
 }
 
 export function saveSettings(storage: SafeStorage, s: Settings): void {
@@ -105,8 +96,6 @@ function osPrefersReducedMotion(): boolean {
 /** This session's settings: loaded once, saved on change, and projected onto the store and the renderer flags. */
 export class SettingsSession {
   readonly settings: Settings;
-  /** The stored record chose the retired 2D view: it loaded as Graphics Low and is rewritten without `view` at the next save. */
-  readonly retired2d: boolean;
   /** The OS reduced-motion query (its `change` listener lives in `BrowserBindings`). */
   readonly mql: MediaQueryList | null;
 
@@ -114,9 +103,7 @@ export class SettingsSession {
     private readonly storage: SafeStorage,
     private readonly store: AppStore,
   ) {
-    const read = readSettings(storage);
-    this.settings = read.settings;
-    this.retired2d = read.retired2d;
+    this.settings = loadSettings(storage);
     this.mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   }
 

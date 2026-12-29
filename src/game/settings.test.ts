@@ -44,23 +44,6 @@ describe('settings', () => {
     expect(loadSettings(st).quality).toBe('auto');
   });
 
-  it('loads a stored 2D view as Graphics Low, whatever quality was stored, keeping every other setting', () => {
-    const st = new SafeStorage(null);
-    const rec = { v: 1, reducedMotion: true, reducedFlash: true, quality: 'high', view: '2d', sound: false, volMaster: 70, volEffects: 50, volAmbience: 20, volMusic: 10, vibration: false };
-    st.set(SETTINGS_KEY, JSON.stringify(rec));
-    const s = loadSettings(st);
-    const { view: _view, ...rest } = rec;
-    expect(s).toEqual({ ...rest, quality: 'low' });
-  });
-
-  it.each([['3d'], [null], [undefined], ['4d'], [2]])('keeps the stored quality and drops a stored view of %s', (view) => {
-    const st = new SafeStorage(null);
-    st.set(SETTINGS_KEY, JSON.stringify({ v: 1, quality: 'high', view }));
-    const s = loadSettings(st);
-    expect(s.quality).toBe('high');
-    expect(s).not.toHaveProperty('view');
-  });
-
   it('keeps comfort settings saved before graphics settings existed', () => {
     const st = new SafeStorage(null);
     st.set(SETTINGS_KEY, JSON.stringify({ v: 1, reducedMotion: true, reducedFlash: true }));

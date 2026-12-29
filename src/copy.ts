@@ -216,8 +216,6 @@ export const COPY = {
   // View notices (M2, M9.975)
   'notice.lowest': 'Graphics are on Low, the lightest level',
   'notice.lowest.sr': 'Graphics are on Low, the lightest level. The game may still run slowly on this device.',
-  'notice.retired2d': '2D view retired. Graphics set to Low in Settings',
-  'notice.retired2d.sr': 'The 2D view has been retired. Graphics are set to Low, the lightest level. You can change this in Settings.',
   'view.lost': 'The view paused. Redrawing…',
   'view.lost.sr': 'The view paused. Your run is paused while it redraws.',
   'view.restored': 'View restored. Still paused.',

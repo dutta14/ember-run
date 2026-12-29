@@ -156,9 +156,9 @@ describe('GameController renderer lifecycle', () => {
       expect(store[0].screen).toBe('title');
     });
 
-    it('marks the view as building from the start of the load until it is installed', async () => {
+    it('leaves the first build unmarked: only a rebuild has a Retry or Resume waiting on it', async () => {
       const { store, f } = setup();
-      expect(store[0].viewBuilding).toBe(true);
+      expect(store[0].viewBuilding).toBe(false);
       await f.finish();
       expect(store[0].viewBuilding).toBe(false);
     });
@@ -487,88 +487,6 @@ describe('GameController renderer lifecycle', () => {
       callbacks.onTooSlow();
       game.restart();
       expect(toastTexts(store)).not.toContain(t('notice.lowest'));
-    });
-  });
-
-  describe('a saved 2D view', () => {
-    const SAVED = { v: 1, reducedMotion: true, reducedFlash: true, quality: 'high', view: '2d', sound: false, volMaster: 70, volEffects: 50, volAmbience: 20, volMusic: 10, vibration: false };
-    function saved(...args: [view?: unknown, notices?: string]) {
-      const view = args.length > 0 ? args[0] : '2d';
-      const notices = args[1];
-      const backing = memoryBacking();
-      backing.data.set(SETTINGS_KEY, JSON.stringify({ ...SAVED, view }));
-      if (notices) backing.data.set(NOTICES_KEY, notices);
-      return backing;
-    }
-
-    it('starts 3D on Graphics Low and leaves the stored record alone until the notice shows', async () => {
-      const backing = saved();
-      const { store, f } = setup(manualFactory(), backing);
-      expect(store[0].quality).toBe('low');
-      expect(f.loads[0]?.opts.quality).toBe('low');
-      await f.finish();
-      expect(backing.data.get(SETTINGS_KEY)).toBe(JSON.stringify(SAVED));
-    });
-
-    it('tells the player once, at the first run start, and then rewrites the record without the view', async () => {
-      const backing = saved();
-      const { game, store, f } = setup(manualFactory(), backing);
-      await f.finish();
-      expect(toastTexts(store)).toEqual([]);
-      game.play();
-      expect(toastTexts(store)).toContain(t('notice.retired2d'));
-      game.tick(performance.now() + 16);
-      expect(store[0].announcement.text).toBe(t('notice.retired2d.sr'));
-      const { view: _view, ...rest } = SAVED;
-      expect(storedSettings(backing)).toEqual({ ...rest, quality: 'low' });
-      expect(backing.data.get(NOTICES_KEY)).toBe('retired2d');
-      game.restart();
-      expect(toastTexts(store)).not.toContain(t('notice.retired2d'));
-    });
-
-    it('rewrites the record without the view at the first settings save', async () => {
-      const backing = saved();
-      const { game } = setup(manualFactory(), backing);
-      game.setVibration(true);
-      const { view: _view, ...rest } = SAVED;
-      expect(storedSettings(backing)).toEqual({ ...rest, quality: 'low', vibration: true });
-    });
-
-    it('migrates and tells a player who closed the game before starting a run on the next launch', async () => {
-      const backing = saved();
-      setup(manualFactory(), backing);
-      const { game, store, f } = setup(manualFactory(), backing);
-      await f.finish();
-      expect(store[0].quality).toBe('low');
-      game.play();
-      expect(toastTexts(store)).toContain(t('notice.retired2d'));
-    });
-
-    it('sets Low but shows no notice when it was already shown', async () => {
-      const { game, store, f } = setup(manualFactory(), saved('2d', 'retired2d'));
-      await f.finish();
-      game.play();
-      expect(store[0].quality).toBe('low');
-      expect(toastTexts(store)).not.toContain(t('notice.retired2d'));
-    });
-
-    it.each([['3d'], [null], [undefined], ['flat']])('keeps the stored quality and shows nothing for a stored view of %s', async (view) => {
-      const { game, store, f } = setup(manualFactory(), saved(view));
-      await f.finish();
-      game.play();
-      expect(store[0].quality).toBe('high');
-      expect(toastTexts(store)).toEqual([]);
-    });
-
-    it('shows the 2D notice first and the lightest-level notice at the following run start', async () => {
-      const { game, store, f } = setup(manualFactory(), saved());
-      const { callbacks } = await f.finish();
-      callbacks.onTooSlow();
-      game.play();
-      expect(toastTexts(store)).toContain(t('notice.retired2d'));
-      expect(toastTexts(store)).not.toContain(t('notice.lowest'));
-      game.restart();
-      expect(toastTexts(store)).toContain(t('notice.lowest'));
     });
   });
 
