@@ -135,6 +135,9 @@ function defaults(): ViewState {
   };
 }
 
+/** The same moment under the other owl. */
+const PAIRED: Partial<Record<StateId, StateId>> = { swoop: 'pickedUp', pickedUp: 'swoop' };
+
 function remembered(storage: Deps['storage']): Partial<Remembered> {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
@@ -379,7 +382,9 @@ export function createStudio(deps: Deps) {
     if (view.animal === a) return;
     const list = statesOf(a).filter((s) => s.available);
     const keep = list.some((s) => s.id === view.state);
-    const st = keep ? view.state : (list[0]?.id ?? 'run');
+    // Swoop and Picked up are one moment seen from each owl: switching owls keeps it (S1.1 decision 15).
+    const paired = PAIRED[view.state];
+    const st = keep ? view.state : paired && list.some((s) => s.id === paired) ? paired : (list[0]?.id ?? 'run');
     batch(() => {
       setView({ animal: a, state: st, time: 0, hold: 0 });
       persist();

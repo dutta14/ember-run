@@ -28,7 +28,10 @@ export function Viewport(): JSX.Element {
     const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0;
     last = ts;
     s.tick(dt);
+    // Compare frames both panes as Saved is framed, so a size change shows as a size difference (S1.1 decision 14).
+    const saved = [...stages].find((st) => st.mode === 'saved');
     for (const st of stages) {
+      if (st.mode === 'live') st.holdFrameSize(saved ? saved.frameSize : null);
       if (Math.abs(st.time() - s.view.time) > 1e-6) st.setTime(s.view.time);
       st.render();
     }
@@ -43,7 +46,10 @@ export function Viewport(): JSX.Element {
     for (const st of stages) applied = st.applyCamera(next);
     setOrbit(applied);
   }
-  const resetView = (): void => turn(defaultOrbit());
+  const resetView = (): void => {
+    for (const st of stages) st.reframe();
+    turn(defaultOrbit());
+  };
   createEffect(on(s.viewResets, resetView, { defer: true }));
 
   function onKeyDown(e: KeyboardEvent): void {

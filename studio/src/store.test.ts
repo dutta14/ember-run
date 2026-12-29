@@ -296,3 +296,24 @@ describe('remembered view', () => {
     expect(restore({ animal: 'parentOwl', state: 'run' })).toEqual({ animal: 'parentOwl', state: 'swoop' });
   });
 });
+
+describe('switching owls', () => {
+  it('opens Picked up when going from Parent owl to Owlet', () => {
+    const { s } = studio();
+    s.pickAnimal('parentOwl');
+    s.pickAnimal('owlet');
+    expect(s.view.state).toBe('pickedUp');
+  });
+
+  it('opens Swoop when going from Owlet Picked up to Parent owl, and keeps a state both share otherwise', () => {
+    const { s } = studio();
+    s.pickAnimal('owlet');
+    s.pickState('pickedUp');
+    s.pickAnimal('parentOwl');
+    expect(s.view.state).toBe('swoop');
+    s.pickAnimal('fox');
+    expect(s.view.state).toBe('run');
+    s.pickAnimal('owlet');
+    expect(s.view.state).toBe('run');
+  });
+});

@@ -142,6 +142,53 @@ function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/**
+ * Gives every material of `view` a program key for build `gen`: a new key per build makes three compile each program
+ * again. The rim and ember values the actor shaders inline are baked when look/materials.ts loads, so a rebuild still
+ * can't change them (S1.1 R2; the registry excludes them as BAKED).
+ */
+const keyedMats = new WeakSet<Material>();
+function keyed(view: ActorsView, gen: number): ActorsView {
+  view.group.traverse((o) => {
+    const mats = (o as Partial<Mesh>).material;
+    for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
+      // The fox's look belongs to the build's content, shared by every view of that build: keyed once.
+      if (keyedMats.has(m)) continue;
+      keyedMats.add(m);
+      const base = m.customProgramCacheKey.bind(m);
+      m.customProgramCacheKey = () => `${base()}|studio${gen}`;
+    }
+  });
+  return view;
+}
+
+type Restorable = { value: unknown };
+
+/**
+ * A model handle owns its look (the fox's), shared by every view built on the loader, and the game smooths state into
+ * it (backlit, backdrop, shadow, smoke weight, rim uniforms). Returns a function putting it back as it is now.
+ */
+function lookRestorer(loader: ContentLoader): () => void {
+  const saved: (() => void)[] = [];
+  for (const h of loader.drawnHandles().values()) {
+    if (h.form !== 'model') continue;
+    const look = h.look;
+    const { backdropA, backdropOn, backlit, shadowA, smokeK } = look;
+    saved.push(() => Object.assign(look, { backdropA, backdropOn, backlit, shadowA, smokeK }));
+    for (const u of Object.values(look.uniforms) as Restorable[]) {
+      const v = u.value;
+      if (typeof v === 'number' || typeof v === 'boolean') saved.push(() => (u.value = v));
+      else if (v && typeof v === 'object' && 'clone' in v && 'copy' in v) {
+        const c = (v as { clone(): object }).clone();
+        saved.push(() => (v as { copy(x: object): void }).copy(c));
+      }
+    }
+  }
+  return () => {
+    for (const f of saved) f();
+  };
+}
+
 export class Stage {
   readonly gl: WebGLRenderer;
   readonly camera = new PerspectiveCamera(S.fov, 1, S.near, S.far);
@@ -180,6 +227,14 @@ export class Stage {
   /** Whether the swoop's framing is already sized to the parent owl (sized once: its wingbeats would pump the zoom). */
   private spanSized = false;
   private framedHeight = 1;
+  /** Compare's live pane borrows the saved pane's framing, so a size change shows as a size difference. */
+  private heldHeight: number | null = null;
+  /** Set until the camera is framed on the animal and state: the next build frames it (value edits don't reframe). */
+  private unframed = true;
+  /** Puts the build's content looks (the fox's) back as built; a fresh view starts them from there. */
+  private restoreLooks: () => void = () => undefined;
+  /** Views replaced since the last render: disposed after it, so their shader programs pass to the new view's materials. */
+  private retired: ActorsView[] = [];
   private orbit: Orbit = defaultOrbit();
   readonly mode: 'live' | 'saved';
   animal: Animal;
@@ -284,38 +339,89 @@ export class Stage {
       loader.destroy();
       return;
     }
-    // A new key per build makes three compile each program again. The rim and ember values the actor shaders inline are baked when
-    // look/materials.ts loads, so a rebuild still can't change them (S1.1 R2; the registry excludes them as BAKED).
-    view.group.traverse((o) => {
-      const mats = (o as Partial<Mesh>).material;
-      for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
-        const base = m.customProgramCacheKey.bind(m);
-        m.customProgramCacheKey = () => `${base()}|studio${gen}`;
-      }
-    });
-    const old = this.view;
     const oldLoader = this.loader;
-    if (old) this.scene.remove(old.group);
-    this.view = view;
+    this.restoreLooks = lookRestorer(loader);
+    this.adopt(keyed(view, gen));
     this.loader = loader;
-    this.scene.add(view.group);
-    old?.dispose();
+    this.flushRetired();
     oldLoader?.destroy();
     this.f.caps = this.newFrame().caps;
-    this.replay(this.t, true);
+    this.replay(this.t, this.unframed, false);
+  }
+
+  /** Puts `view` on the stage; the one it replaces is disposed after the next render. */
+  private adopt(view: ActorsView): void {
+    const old = this.view;
+    if (old) {
+      this.scene.remove(old.group);
+      this.retired.push(old);
+    }
+    this.view = view;
+    this.scene.add(view.group);
+  }
+
+  private flushRetired(): void {
+    for (const v of this.retired) v.dispose();
+    this.retired = [];
+  }
+
+  /**
+   * A new view from the built content, as the build made it: the game's actors keep memory a reset doesn't clear
+   * (gait phase, stillness, wade and squash, smoothed mood: S1.1 R2), so every replay starts from a fresh one and the
+   * same time always draws the same frame (S1.1 decision 13). Same program keys as the build's, so no shader recompiles.
+   */
+  private freshView(): ActorsView | null {
+    const loader = this.loader;
+    if (!loader) return null;
+    this.restoreLooks();
+    return keyed(
+      this.withValues(() => new ActorsView(this.fog, this.clock, false, loader, this.ember)),
+      this.generation,
+    );
   }
 
   setAnimal(a: Animal): void {
     if (a === this.animal) return;
     this.animal = a;
     if (!isAvailable(a, this.state)) this.state = firstState(a);
+    this.unframed = true;
     this.replay(0, true);
   }
 
   setState(s: StateId): void {
     if (!isAvailable(this.animal, s)) throw new Error(`${this.animal} has no ${s} in the game`);
     this.state = s;
+    this.unframed = true;
     this.replay(0, true);
+  }
+
+  /** Frames the camera on the animal as drawn now (Reset view); value edits keep the framing, so a size change shows. */
+  reframe(): void {
+    this.frame();
+  }
+
+  /** The height the camera is framed to (m). */
+  get frameSize(): number {
+    return this.framedHeight;
+  }
+
+  /** Frames to `h` instead of this stage's own framing (compare's live pane holds the saved pane's), or its own with null. */
+  holdFrameSize(h: number | null): void {
+    this.heldHeight = h;
+  }
+
+  /**
+   * The scene objects drawing the animal itself (its body, limbs and their outlines), not the rest of the stage. The
+   * swoop draws both owls, so what each owl's values change is told apart by these (S1.1 shown-means-drawn check).
+   */
+  meshesOf(a: Animal): Object3D[] {
+    const h = this.loader?.drawnHandles().get(a === 'parentOwl' ? 'parent-owl' : a);
+    const view = this.view;
+    if (!view) return [];
+    if (h?.form !== 'batch') return a === 'fox' ? [view.foxRoot] : [];
+    const shapes = [h.parts.body, ...h.parts.limbs.flatMap((l) => (l.lower ? [l, l.lower] : [l]))];
+    const geos = new Set(shapes.flatMap((x) => (x.hull ? [x.geo, x.hull] : [x.geo])));
+    return view.group.children.filter((o) => o instanceof InstancedMesh && geos.has(o.geometry));
   }
 
   /** Length of the current state (s). */
@@ -394,13 +500,14 @@ export class Stage {
     const yaw = MathUtils.degToRad(o.yaw);
     const pitch = MathUtils.degToRad(o.pitch);
     const narrow = Math.max(1, S.fitAspect / Math.max(S.minAspect, this.camera.aspect));
-    const dist = this.framedHeight * S.distK * o.zoom * narrow;
+    const dist = (this.heldHeight ?? this.framedHeight) * S.distK * o.zoom * narrow;
     this.camera.position.set(this.target.x + dist * Math.sin(yaw) * Math.cos(pitch), this.target.y + dist * Math.sin(pitch), this.target.z + dist * Math.cos(yaw) * Math.cos(pitch));
     this.camera.lookAt(this.target);
     this.withValues(() => {
       this.gl.toneMappingExposure = applyLight(this.light, this.f, { hemi: this.hemi, sun: this.sun, fog: this.fog });
       this.gl.render(this.scene, this.camera);
     });
+    this.flushRetired();
   }
 
   /**
@@ -479,13 +586,14 @@ export class Stage {
     else if (b) this.target.set(b[0] ?? 0, ((b[1] ?? 0) + (b[3] ?? 0)) / 2, b[2] ?? 0);
   }
 
-  private replay(t: number, reframe: boolean): void {
-    const view = this.view;
+  /** Draws the state from its start to t on a fresh view (`fresh` false: the view was just built). */
+  private replay(t: number, reframe: boolean, fresh = true): void {
+    const view = fresh ? this.freshView() : this.view;
     if (!view) {
       this.t = t;
       return;
     }
-    view.reset();
+    if (view !== this.view) this.adopt(view);
     this.stepped = -1;
     this.t = 0;
     this.stepTo(t);
@@ -524,6 +632,7 @@ export class Stage {
   private frame(): void {
     const view = this.view;
     if (!view) return;
+    this.unframed = false;
     if (isSwoop(this.state)) {
       this.frameSwoop(true);
       return;
@@ -558,6 +667,7 @@ export class Stage {
 
   dispose(): void {
     this.disposed = true;
+    this.flushRetired();
     this.view?.dispose();
     this.loader?.destroy();
     this.props.dispose();
