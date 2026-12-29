@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { CONFIG_MODULES, listTunables, locate } from './registry';
+import { defineMeta } from './meta';
+import { CONFIG_MODULES, buildRegistry, listTunables, locate } from './registry';
 
 /**
  * M9.97 registry checks (architecture §6): meta is complete and in range, keys and prefixes are unique, every editable
@@ -110,6 +111,19 @@ describe('M9.97 registry', () => {
     expect(keys.length - new Set(keys).size).toBe(0);
     const prefixes = CONFIG_MODULES.flatMap((m) => Object.values(m.meta).map((t) => t.prefix));
     expect(prefixes.filter((p, i) => prefixes.indexOf(p) !== i)).toEqual([]);
+    const leaves = CONFIG_MODULES.reduce((n, m) => n + Object.values(m.meta).reduce((k, t) => k + Object.keys(t.leaves).length, 0), 0);
+    expect(entries.length).toBe(leaves);
+  });
+
+  it('refuses a duplicate key or a prefix containing a dot instead of overwriting', () => {
+    const A = { x: { y: 1 } };
+    const B = { y: 2 };
+    const a = { module: 'a', group: 'look', tables: { A }, meta: { A_META: defineMeta<typeof A>('p', { 'x.y': { label: 'A', range: [0, 2] } }) } } as const;
+    const b = { module: 'b', group: 'look', tables: { B }, meta: { B_META: defineMeta<typeof B>('p.x', { y: { label: 'B', range: [0, 4] } }) } } as const;
+    const c = { module: 'c', group: 'look', tables: { B }, meta: { B_META: defineMeta<typeof B>('p', { y: { label: 'B', range: [0, 4] } }) } } as const;
+    expect(() => buildRegistry([a, b])).toThrow(/contains '\.'/);
+    expect(() => buildRegistry([c, c])).toThrow(/duplicate config key 'p\.y'/);
+    expect(buildRegistry([a, c]).size).toBe(2);
   });
 
   it('declares every editable leaf as a number literal in its config file, and every computed one read-only', () => {

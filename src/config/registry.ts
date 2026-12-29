@@ -172,13 +172,17 @@ function holderOf(tables: Readonly<Record<string, unknown>>, table: string, path
   return [o, leaf];
 }
 
-function build(): Map<string, Located> {
+/** Builds the key → leaf map. Throws on a prefix containing '.' or on a duplicate key, so no entry is ever overwritten. */
+export function buildRegistry(modules: readonly ConfigModule[]): Map<string, Located> {
   const out = new Map<string, Located>();
-  for (const m of CONFIG_MODULES) {
+  for (const m of modules) {
     for (const [name, tm] of Object.entries(m.meta)) {
       const table = name.slice(0, -META_SUFFIX.length);
+      if (tm.prefix.includes('.')) throw new Error(`config prefix '${tm.prefix}' (${m.module}.${table}) contains '.'`);
       for (const [path, meta] of Object.entries(tm.leaves)) {
         const key = path === '' ? tm.prefix : `${tm.prefix}.${path}`;
+        const prev = out.get(key);
+        if (prev) throw new Error(`duplicate config key '${key}': ${prev.module}.${prev.table} and ${m.module}.${table}`);
         const [holder, leaf] = holderOf(m.tables, table, path);
         out.set(key, { module: m.module, table, path, group: m.group, meta, holder, leaf });
       }
@@ -187,7 +191,7 @@ function build(): Map<string, Located> {
   return out;
 }
 
-const REGISTRY = build();
+const REGISTRY = buildRegistry(CONFIG_MODULES);
 
 /** Every numeric leaf of every config table, with its meta and its value now. No file paths (decision 8). */
 export function listTunables(): readonly TunableEntry[] {
