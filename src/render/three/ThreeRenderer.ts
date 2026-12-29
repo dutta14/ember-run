@@ -19,7 +19,7 @@ import { WorldLabels } from './overlay';
 import { Reactions } from './reactions';
 
 /**
- * The 2.5D renderer (M2): the same sim, framing and story beats as the Pixi view, drawn as a low-poly side-on diorama
+ * The 2.5D renderer (M2): the sim, framing and story beats drawn as a low-poly side-on diorama
  * with real depth, fire light, volumetric-looking smoke, bloom and a three-quarter picture-in-picture of the refuge.
  *
  * M6: a hub that owns the parts (sceneGraph) and calls them in one fixed per-frame order.

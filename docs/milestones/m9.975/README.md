@@ -83,3 +83,14 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | Panels checked | Pause menu, pause Settings, title Settings, How to play and Goals sheets; 390×844 portrait and 844×390 touch landscape; reduced motion off and on (20 cases) with `scripts/m9975-p10-shots.mjs` (screens local only, gitignored) |
 | Before (kickoff CSS) | In all 20 cases, at the end of the scroll the cue's box overlaps the last row (it fades out only in the last 8 px of scroll); mid-scroll the 48 px band hides "Quit to title" in phone-landscape pause |
 | After | In all 20 cases the last row ends at or above the cue's top (gap 0 px) when scrolled to the end; mid-scroll the last visible row ("Quit to title" in landscape pause) stays readable under the fade, with the chevron pill below it. `src/ui` unit tests: 12 files, 157 tests pass |
+
+### WP-2: delete 2D
+
+| Check | Result |
+| --- | --- |
+| Removed | `src/render/pixi/` and `src/config/look/pixi/`: 46 files, 5,874 lines (the WP-0 count), including the 2D parity and diagnostics tests. `pixi.js` uninstalled (`npm ls pixi.js` empty; 102 lock-file lines). The registry's 3 `look/pixi/*` modules; 30 `valuePins.moved` 2D rows; 25 `inline.guard` pins (total 3,503 → 2,345, with the flame LUT's 2) and 9 `ratchet.guard` allowlist entries; `RendererKind`; the `{ kind: '2d' }` diagnostics branch and the debug hook's 2D notes; `debugHook.guard`'s Pixi type assertion; the pixi rules and fixtures in the kernel, content and biomes layering guards |
+| Shared code only 2D read ([decision 26](decisions.md)) | 24 config keys, `PALETTE.FLAME_KEYS` and its LUT, `nearnessFromGap`. Pin rows dropped, no hash edited: `valuePins` 450 → 434 rows, `pine.parity` 918 → 902, `valuePins.moved` minus `FLAME_KEYS`; `PALETTE.FIXED` keeps `fa11fdff` with the deleted colours inline |
+| No-pixi guard ([decision 28](decisions.md)) | `src/noPixi.guard.test.ts`. Shown failing twice before the uninstall: on `package.json` (`dependencies: pixi.js`), and on a planted `src/render/plantedPixi/planted.ts` importing `pixi.js` (reported `src/render/plantedPixi/planted.ts → pixi.js`; file removed). Its fixture case covers 8 import forms and 2 dependency blocks |
+| Pins | `renderParity`, `audioParity`, `valuePins` (rows only), `valuePins.moved` (rows only), world GOLDEN, `lateGame.parity`, `loop.trace` (`a02c2884`) all pass untouched |
+| Suite | 159 files, 3,453 tests pass; `knip` clean; `typecheck` clean. `src/sim` diff since kickoff: one comment (`species.ts`, "Pixi marker") |
+| P9 CSS move ([decision 11](decisions.md)) | Lines 343–471 of `src/index.css` (error overlay, rotate overlay with `@keyframes rotate-phone`, `.view-status`) moved to `src/ui/overlays.css`, imported right after `index.css`. `index.css` 471 → 341 lines. The built CSS is byte-identical before and after the move (same md5 of `index-*.css` and `ThreeRenderer-*.css`), so no visual change |

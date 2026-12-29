@@ -3,7 +3,7 @@ import { validateEntry } from './schema.ts';
 
 /**
  * Every shipped visual entry, for the 3D renderer: `content/` but `audio/` (decision 12; sounds load through
- * `audioManifest.ts`, so this module and its files stay off the 2D path). `withFixtures` (dev and test builds only) adds
+ * `audioManifest.ts`, so this module and its files stay out of the main chunk). `withFixtures` (dev and test builds only) adds
  * `content/fixtures/`. Vite emits every file a glob matches, so the globs name exactly what may ship (architecture §5):
  * fixtures only in the DEV branch, which the production build eliminates, and `?url&no-inline` so no model is inlined
  * as base64. Only dev builds re-validate the entries, so the schema stays out of the production download.

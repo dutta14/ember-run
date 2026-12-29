@@ -13,10 +13,7 @@ export const RENDER_META = defineMeta<typeof RENDER>('render', {
   FOX_ANCHOR: { label: 'Fox anchor', range: [0.175, 0.7] },
   FOX_ANCHOR_NARROW: { label: 'Fox anchor narrow', range: [0.15, 0.6] },
   NARROW_ASPECT: { label: 'Narrow aspect', range: [0.7, 2.8] },
-  NEARNESS_RANGE: { label: 'Nearness range', range: [45, 180] },
   NEARNESS_TAU: { label: 'Nearness tau', range: [0.3, 1.2] },
-  MAX_DPR: { label: 'Max dpr', range: [1, 4] },
-  RABBIT_SCALE: { label: 'Rabbit scale', range: [0.65, 2.6] },
 });
 
 export const RENDER3D_META = defineMeta<typeof RENDER3D>('camera', {
@@ -36,7 +33,6 @@ export const RENDER3D_META = defineMeta<typeof RENDER3D>('camera', {
   INSET_ANCHOR_SMALL: { label: 'Inset anchor small', range: [0.21, 0.84] },
   ACTOR_SCALE: { label: 'Actor scale', range: [0.95, 3.8] },
   ACTOR_SCALE_SMALL: { label: 'Actor scale small', range: [1.1, 4.4] },
-  RABBIT_SCALE: { label: 'Rabbit scale', range: [0.75, 3] },
   TITLE_DIST: { label: 'Title dist', range: [20, 80] },
   TITLE_PITCH: { label: 'Title pitch', range: [-12, -3] },
   TITLE_FOX_FRAC: { label: 'Title fox frac', range: [0.31, 1.24] },

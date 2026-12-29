@@ -33,9 +33,6 @@ import { ACTORS_WATER_3D, ACTOR_STAGE_3D, DIRECTOR_3D, FOLLOWER_STATES_3D, PARTS
 import { PERCH, WEATHER_MOTION } from './look/motion';
 import { PALETTE } from './look/palette';
 import { QUALITY } from './look/quality';
-import { FOLLOWERS_2D, FOX_POSE_2D, FOX_TAIL_2D, FRAME_2D, RIDERS_2D, SPECIES_DRAW_2D } from './look/pixi/actors';
-import { PARTICLES_2D, PLUME_2D } from './look/pixi/fire';
-import { PARALLAX_2D, REFUGE_KINDS_2D, SMOKE_VEIL_2D, TERRAIN_VIEW_2D } from './look/pixi/scene';
 import { FIRE_3D, FLAME_3D, SMOKE_3D } from './look/three/fire';
 import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, STREAM_3D } from './look/three/refuges';
 import { FRAME_3D, GRADE_3D, LIGHTING_3D, MATERIALS_3D, OVERLAY_3D, PERIMETER_3D, RIG_3D, SHADOWS_3D } from './look/three/scene';
@@ -91,8 +88,12 @@ function dataOf(v: unknown): unknown {
 const VALUES: readonly (readonly [string, unknown, string])[] = [
   // Step 3: render/three and render/shared
   ['render/shared/palette.ts:DEPTH_WEIGHT', PALETTE.DEPTH_WEIGHT, '2877ec4e'],
-  ['render/shared/palette.ts:FIXED', { ...PALETTE.FIXED, ashFloor: 0x8c857c /* dead, deleted (decision 31) */ }, 'fa11fdff'],
-  ['render/shared/palette.ts:FLAME_KEYS', PALETTE.FLAME_KEYS, 'adb9df39'],
+  ['render/shared/palette.ts:FIXED', {
+      ...PALETTE.FIXED,
+      ashFloor: 0x8c857c /* dead, deleted (decision 31) */,
+      // 2D only, deleted (M9.975 decision 26)
+      ...{ ashBody: 0x1c1a1b, ashSpeck: 0x8a837c, burnTint: 0xff8a3d, driftLine: 0xfff3d6, spark0: 0xffd27a, spark1: 0xff6a2a, frontCore: 0xffd27a, waterSparkle: 0xdff6f8 },
+    }, 'fa11fdff'],
   ['render/shared/perch.ts:BACK_ROWS', PERCH.BACK_ROWS, '42bdf4bf'],
   ['render/shared/perch.ts:FOX_CLEAR', PERCH.FOX_CLEAR, '2c0d4ffb'],
   ['render/shared/weather.ts:ANTICIPATION', WEATHER_MOTION.ANTICIPATION, '4bbdc9d5'],
@@ -258,37 +259,6 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/trees.ts:C_CRACK_HOT', render_three_trees.C_CRACK_HOT(), '4b8e365f'],
   ['render/three/trees.ts:C_CRACK_MID', render_three_trees.C_CRACK_MID(), 'c414456d'],
   ['render/three/trees.ts:C_CRACK_COLD', render_three_trees.C_CRACK_COLD(), '5a2077f8'],
-  // pixi
-  ['render/pixi/actors/followers.ts:HOP_IN_S', FOLLOWERS_2D.HOP_IN_S, '5380b33f'],
-  ['render/pixi/actors/followers.ts:CHEER_S', FOLLOWERS_2D.CHEER_S, '2c1e150f'],
-  ['render/pixi/actors/followers.ts:SCATTER_S', FOLLOWERS_2D.SCATTER_S, '2c1e150f'],
-  ['render/pixi/actors/followers.ts:SLOT_DX', FOLLOWERS_2D.SLOT_DX, '4e80ab60'],
-  ['render/pixi/actors/foxTail.ts:TAIL_LEN', FOX_TAIL_2D.TAIL_LEN, 'ed9cc7a5'],
-  ['render/pixi/actors/riders.ts:CALL_OPEN_S', RIDERS_2D.CALL_OPEN_S, '6d9303c9'],
-  ['render/pixi/foxPose.ts:TITLE_FOX_X', FOX_POSE_2D.TITLE_FOX_X, '17eb23f8'],
-  ['render/pixi/foxPose.ts:LEAVE_S', FOX_POSE_2D.LEAVE_S, '5380b33f'],
-  ['render/pixi/frame.ts:TITLE_RABBIT_X', FRAME_2D.TITLE_RABBIT_X, '14eb1f3f'],
-  ['render/pixi/speciesDraw.ts:DEER_UPPER', SPECIES_DRAW_2D.DEER_UPPER, 'e88ff3d3'],
-  ['render/pixi/speciesDraw.ts:DEER_CANNON', SPECIES_DRAW_2D.DEER_CANNON, 'ed8ffbb2'],
-  ['render/pixi/speciesDraw.ts:DEER_HOCK', SPECIES_DRAW_2D.DEER_HOCK, '5580b665'],
-  ['render/pixi/fire/particles.ts:WALL_DARK', PARTICLES_2D.WALL_DARK, 'b515a347'],
-  ['render/pixi/fire/plume.ts:PLUME_LIT', PLUME_2D.PLUME_LIT, '3e6163f4'],
-  ['render/pixi/fire/plume.ts:PLUME_DARK', PLUME_2D.PLUME_DARK, '652ca7d0'],
-  ['render/pixi/fire/plume.ts:PLUME_TOP', PLUME_2D.PLUME_TOP, 'c94ea23d'],
-  ['render/pixi/parallax.ts:DEPTH', PARALLAX_2D.DEPTH, 'e60f1638'],
-  ['render/pixi/parallax.ts:LAYERS', PARALLAX_2D.LAYERS, '21f73f78'],
-  ['render/pixi/smokeVeil.ts:RAMP_M', SMOKE_VEIL_2D.RAMP_M, '330ca589'],
-  ['render/pixi/smokeVeil.ts:MAX_ALPHA', SMOKE_VEIL_2D.MAX_ALPHA, 'e99efff0'],
-  ['render/pixi/terrainView.ts:TRAMPLE_FLAT', TERRAIN_VIEW_2D.TRAMPLE_FLAT, 'e98db6cf'],
-  ['render/pixi/terrainView.ts:TRAMPLE_TINT', TERRAIN_VIEW_2D.TRAMPLE_TINT, 'e98db6cf'],
-  ['render/pixi/terrainView.ts:TUFT_LEANS', TERRAIN_VIEW_2D.TUFT_LEANS, 'b94ccf4e'],
-  ['render/pixi/terrainView.ts:TRAMPLE_LEANS', TERRAIN_VIEW_2D.TRAMPLE_LEANS, '2fc5d62f'],
-  ['render/pixi/refugeKinds.ts:ROCK_TOP', REFUGE_KINDS_2D.ROCK_TOP, '1546c188'],
-  ['render/pixi/refugeKinds.ts:ROCK_LIP', REFUGE_KINDS_2D.ROCK_LIP, '6ed14334'],
-  ['render/pixi/refugeKinds.ts:ROCK_SIDE', REFUGE_KINDS_2D.ROCK_SIDE, 'c615d19d'],
-  ['render/pixi/refugeKinds.ts:ROCK_LICHEN', REFUGE_KINDS_2D.ROCK_LICHEN, '8a60a6ca'],
-  ['render/pixi/refugeKinds.ts:ROCK_TUFT', REFUGE_KINDS_2D.ROCK_TUFT, 'db6fa00c'],
-  ['render/pixi/refugeKinds.ts:MEADOW_LINE', REFUGE_KINDS_2D.MEADOW_LINE, '79a3087c'],
   // audio
   ['audio/music.ts:CHORDS', HARMONY.CHORDS, 'c945e030'],
   ['audio/music.ts:PENTATONIC', HARMONY.PENTATONIC, 'f8c05539'],

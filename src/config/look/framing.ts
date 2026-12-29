@@ -31,9 +31,6 @@ export const FRAMING = {
   /** Critically damped spring smooth time (s) for zoom and anchor. */
   SMOOTH_S: 0.7,
   SMOOTH_S_REDUCED: 1.1,
-  /** Ground baseline moves down when zoomed out so the smoke column has sky. */
-  BASELINE_CALM: 0.72,
-  BASELINE_WIDE: 0.78,
 } as const;
 
 /** Picture-in-picture view of an off-screen refuge (M1.5). */
@@ -50,11 +47,6 @@ export const INSET = {
   MIN_VIEW_H: 300,
   /** Keep the inset's right edge this far left of the fox. */
   FOX_CLEAR: 36,
-  /** World metres shown left / right of the refuge. */
-  VIEW_BEHIND: 17,
-  VIEW_AHEAD: 5,
-  /** Actors are drawn larger in the inset so the huddle reads at small size. */
-  ACTOR_BOOST: 2,
   /** Seconds the inset lingers after the refuge resolves. */
   LINGER_S: 2.5,
   FADE_S: 0.25,

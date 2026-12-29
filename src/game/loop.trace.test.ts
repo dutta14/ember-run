@@ -69,7 +69,9 @@ function recordingRenderer(trace: Entry[]): GameRenderer {
     setFlags: (f) => log('setFlags', f),
     setTouchLayout: (touch) => log('setTouchLayout', touch),
     setQuality: (q) => log('setQuality', q),
-    diagnostics: () => ({ kind: '2d' as const }),
+    diagnostics: () => {
+      throw new Error('the trace never reads diagnostics');
+    },
     destroy: () => log('destroy'),
   };
 }

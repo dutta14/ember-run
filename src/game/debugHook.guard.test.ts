@@ -1,5 +1,4 @@
 import type { ContentDrawn, ContentFacts, SkinnedCopy } from '../render/diagnostics';
-import type { Renderer as PixiRenderer } from '../render/pixi/Renderer';
 import type { EmberDebugHook } from './debugHook';
 
 /**
@@ -35,8 +34,6 @@ export type HookFullyTyped = Assert<[NoUnknown<EmberDebugHook>] extends [never] 
 // M8: the `content` block (its `placed` record, and M9 `drawn` rows) is plain typed data too.
 export type ContentFullyTyped = Assert<[NoUnknown<ContentFacts> | NoUnknown<NonNullable<ContentFacts['placed']>> | NoUnknown<ContentDrawn> | NoUnknown<SkinnedCopy>] extends [never] ? true : false>;
 export type HookHasNoRenderer = Assert<'renderer' extends keyof EmberDebugHook ? false : true>;
-// The 2D renderer has no camera to snap, no GPU fence and no 3D projection (they're optional on GameRenderer).
-export type PixiHasNo3dDebug = Assert<Extract<'snapCamera' | 'syncGpu' | 'projectToScreen', keyof PixiRenderer> extends never ? true : false>;
 
 describe('debug hook guard (M5)', () => {
   it('scans every E2E spec and the 5 migrated dev scripts', () => {

@@ -10,8 +10,6 @@ export type { DiagnosticsOptions, RenderDiagnostics, ThreeDiagnostics } from './
 /** What the game loop is showing: drives camera behaviour and whether animation advances. */
 export type RenderMode = 'title' | 'play' | 'paused' | 'over';
 
-export type RendererKind = '3d' | '2d';
-
 /** 3D quality tiers (design spec §9). */
 export type QualityTier = 'high' | 'medium' | 'low';
 export type QualitySetting = QualityTier | 'auto';
@@ -28,7 +26,8 @@ export interface RendererDebugInfo {
   /** 3D: the inset refuge's water and near bank are inside the built scene columns (null = no inset). */
   insetFramed?: boolean | null;
   particles: number;
-  kind: RendererKind;
+  /** Always '3d' since M9.975 retired the 2D view; kept so scripts and specs that read it don't change. */
+  kind: '3d';
   /** 3D only. */
   tier?: QualityTier;
   drawCalls?: number;

@@ -152,7 +152,6 @@ const GEOMETRY = 'procedural model data, replaced by authored models at M16';
 /** Files not counted, each with its reason. */
 const EXEMPT: Readonly<Record<string, string>> = {
   'games/forager/tuning.ts': 'the forager\'s own tuning table, outside the registry by design (decision 14)',
-  'render/pixi/actors/foxShape.ts': GEOMETRY,
   'render/three/flora/aspen.ts': GEOMETRY,
   'render/three/flora/conifer.ts': GEOMETRY,
   'render/three/propGeometry.ts': GEOMETRY,
@@ -187,33 +186,8 @@ const PINNED: Readonly<Record<string, number>> = {
   'games/forager/autopilot.ts': 8,
   'games/forager/ground.ts': 4,
   'games/forager/world.ts': 4,
-  'render/pixi/actors/drifts.ts': 17,
-  'render/pixi/actors/followers.ts': 6,
-  'render/pixi/actors/foxTrail.ts': 9,
-  'render/pixi/actors/fx.ts': 46,
-  'render/pixi/actors/refugeIcons.ts': 32,
-  'render/pixi/actors/refugeMarkers.ts': 103,
-  'render/pixi/camera.ts': 18,
-  'render/pixi/fire/arcs.ts': 20,
-  'render/pixi/fire/emitters.ts': 102,
-  'render/pixi/fire/front.ts': 18,
-  'render/pixi/fire/glows.ts': 22,
-  'render/pixi/fire/intensity.ts': 5,
-  'render/pixi/fire/particles.ts': 52,
-  'render/pixi/fire/plume.ts': 32,
-  'render/pixi/foxPose.ts': 6,
-  'render/pixi/framing.ts': 6,
-  'render/pixi/inset.ts': 24,
-  'render/pixi/parallax.ts': 25,
-  'render/pixi/reactions.ts': 7,
-  'render/pixi/refugeKinds.ts': 60,
-  'render/pixi/screenFx.ts': 18,
-  'render/pixi/smokeVeil.ts': 6,
-  'render/pixi/speciesDraw.ts': 282,
-  'render/pixi/terrainView.ts': 158,
-  'render/pixi/textures.ts': 82,
   'render/shared/framing.ts': 9,
-  'render/shared/palette.ts': 18,
+  'render/shared/palette.ts': 16,
   'render/shared/tierManager.ts': 6,
   'render/shared/view3d.ts': 11,
   'render/three/actors/followerStates.ts': 5,
@@ -290,4 +264,4 @@ const PINNED: Readonly<Record<string, number>> = {
 };
 
 /** The sum over the pinned files: the headline number in the README Evidence. */
-const PINNED_TOTAL = 3503;
+const PINNED_TOTAL = 2345; // 3503 before M9.975 deleted the 2D renderer's 25 pinned files and its flame LUT (2)

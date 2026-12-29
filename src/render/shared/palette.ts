@@ -1,4 +1,4 @@
-/** Colour maths and the fire-nearness atmosphere (design spec §A2). Pure: no Pixi. */
+/** Colour maths and the fire-nearness atmosphere (design spec §A2). Pure. */
 import type { BiomePresentation } from '../../biomes/presentation';
 import { PALETTE } from '../../config/look/palette';
 
@@ -97,28 +97,3 @@ export function atmosphere(n: number, pal: AtmosPalette, out?: Atmosphere): Atmo
   a.shrub = tc(T.shrub, nt);
   return a;
 }
-
-/** Fire-nearness from the gap between fox and front (before smoothing). */
-export function nearnessFromGap(gap: number, range = 90): number {
-  return Math.min(1, Math.max(0, 1 - gap / range));
-}
-
-export const LUT_SIZE = 64;
-export const FLAME_LUT_COLOR = new Uint32Array(LUT_SIZE);
-export const FLAME_LUT_ALPHA = new Float32Array(LUT_SIZE);
-export const FLAME_LUT_SCALE = new Float32Array(LUT_SIZE);
-
-(function buildFlameLut() {
-  for (let i = 0; i < LUT_SIZE; i++) {
-    const tt = i / (LUT_SIZE - 1);
-    let k = 0;
-    while (k < PALETTE.FLAME_KEYS.length - 2 && (PALETTE.FLAME_KEYS[k + 1]?.[0] ?? 1) < tt) k++;
-    const a = PALETTE.FLAME_KEYS[k];
-    const b = PALETTE.FLAME_KEYS[k + 1];
-    if (!a || !b) continue;
-    const u = (tt - a[0]) / (b[0] - a[0] || 1);
-    FLAME_LUT_COLOR[i] = mix(a[1], b[1], u);
-    FLAME_LUT_ALPHA[i] = a[2] + (b[2] - a[2]) * u;
-    FLAME_LUT_SCALE[i] = a[3] + (b[3] - a[3]) * u;
-  }
-})();

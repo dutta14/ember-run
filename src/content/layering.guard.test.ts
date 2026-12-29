@@ -22,7 +22,7 @@ function violations(files: Record<string, string>): string[] {
       const spec = m[1] ?? m[2] ?? m[3] ?? m[4] ?? '';
       const to = spec.startsWith('.') ? posix.join(posix.dirname(file), spec) : spec;
       if (file.startsWith('sim/') && /^(content\/|\.\.\/content\/|\/content\/)/.test(to)) out.push(`${file} → ${to}: the sim never reads content`);
-      if (file.startsWith('content/') && !/\.test\.ts$/.test(file) && (/^(render|sim|game|ui)\//.test(to) || /^(three|pixi\.js)(\/|$)/.test(to))) {
+      if (file.startsWith('content/') && !/\.test\.ts$/.test(file) && (/^(render|sim|game|ui)\//.test(to) || /^three(\/|$)/.test(to))) {
         out.push(`${file} → ${to}: src/content/ is a leaf`);
       }
     }
@@ -44,7 +44,7 @@ describe('M8 content layering guard', () => {
       violations({
         'sim/world.ts': "import { loadManifest } from '../content/manifest';\nconst j = import.meta.glob('/content/**/*.json');",
         'sim/fire.ts': "import fox from '../../content/species/fox.json';\nimport '../content/schema';",
-        'content/registry.ts': "import type { QualityTier } from '../render/types';\nimport { Bone } from 'three';\nimport('pixi.js');",
+        'content/registry.ts': "import type { QualityTier } from '../render/types';\nimport { Bone } from 'three';",
         'content/registry.test.ts': "import { buildFoxRig } from '../render/three/species/fox';",
       }),
     ).toEqual([
@@ -54,7 +54,6 @@ describe('M8 content layering guard', () => {
       'sim/fire.ts → content/schema: the sim never reads content',
       'content/registry.ts → render/types: src/content/ is a leaf',
       'content/registry.ts → three: src/content/ is a leaf',
-      'content/registry.ts → pixi.js: src/content/ is a leaf',
     ]);
   });
 });

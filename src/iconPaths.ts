@@ -2,7 +2,7 @@
  * The icon grid (fidelity audit U4): every glyph is drawn on one 20-unit grid with a 2-unit
  * safe margin (live area 2..18), a 1.75-unit round-capped, round-joined stroke, and optional
  * small fills for eyes and dots. At 20 px that is a 1.75 px stroke; smaller sizes scale with it.
- * Shared by the DOM UI (`ui/icons.tsx`) and the 3D world markers (`render/three/overlay.ts`). No Pixi, no Solid.
+ * Shared by the DOM UI (`ui/icons.tsx`) and the 3D world markers (`render/three/overlay.ts`). No Solid.
  */
 export const ICON_GRID = { size: 20, stroke: 1.75, inset: 2 } as const;
 

@@ -87,11 +87,11 @@ describe('installFrameBudget', () => {
   });
 
   it('keeps sampling frames in a timeRender window on a view that cannot fence', () => {
-    const { timer, frame } = setup(view({ kind: '2d', zoom: 1, inset: -1, particles: 5 }, false));
+    const { timer, frame } = setup(view({ kind: '3d', zoom: 1, inset: -1, particles: 5 }, false));
     void timer.start({ seconds: 1, warmupFrames: 0 });
     frame(300);
     timer.finish();
-    expect(text()).toMatch(/^budget 2d /);
+    expect(text()).toMatch(/^budget 3d /);
     expect(row('frame')).toMatch(/^frame +300\.0 +300\.0/);
   });
 });

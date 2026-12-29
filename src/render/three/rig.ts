@@ -20,9 +20,9 @@ interface RigTargets {
 }
 
 /**
- * Side-on 3D camera rig (design spec §1). The 2D framing springs run unchanged on `zoom`,
+ * Side-on 3D camera rig (design spec §1). The flat framing springs (`render/shared/framing.ts`) run unchanged on `zoom`,
  * `anchor` and `wide`; the dolly distance is derived so the same metres are visible across
- * the gameplay plane as in 2D. Shake is rotational.
+ * the gameplay plane as the flat framing asks for. Shake is rotational.
  */
 export class CameraRig {
   readonly camera = new PerspectiveCamera(RENDER3D.FOV, 1, RENDER3D.NEAR, RENDER3D.FAR);

@@ -17,8 +17,6 @@ export const FRAMING_META = defineMeta<typeof FRAMING>('framing', {
   SHELTER_MARGIN: { label: 'Shelter margin', range: [2, 8] },
   SMOOTH_S: { label: 'Smooth s', unit: 's', range: [0.35, 1.4] },
   SMOOTH_S_REDUCED: { label: 'Smooth s reduced', range: [0.55, 2.2] },
-  BASELINE_CALM: { label: 'Baseline calm', range: [0.36, 1.44] },
-  BASELINE_WIDE: { label: 'Baseline wide', range: [0.39, 1.56] },
 });
 
 export const INSET_META = defineMeta<typeof INSET>('inset', {
@@ -30,9 +28,6 @@ export const INSET_META = defineMeta<typeof INSET>('inset', {
   TOUCH_CLEAR: { label: 'Touch clear', range: [52, 208] },
   MIN_VIEW_H: { label: 'Min view h', range: [150, 600] },
   FOX_CLEAR: { label: 'Fox clear', range: [18, 72] },
-  VIEW_BEHIND: { label: 'View behind', range: [8.5, 34] },
-  VIEW_AHEAD: { label: 'View ahead', range: [2.5, 10] },
-  ACTOR_BOOST: { label: 'Actor boost', range: [1, 4] },
   LINGER_S: { label: 'Linger s', unit: 's', range: [1.25, 5] },
   FADE_S: { label: 'Fade s', unit: 's', range: [0.125, 0.5] },
   CONTENT_BEHIND: { label: 'Content behind', range: [35, 140] },

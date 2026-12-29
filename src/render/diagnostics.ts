@@ -5,10 +5,10 @@ import type { QualityTier, RenderMode } from './types';
  * M5 typed test diagnostics (architecture §3): the only seam E2E specs and dev scripts use to read renderer state.
  * Types only, and never `three`: every field is plain data (numbers, booleans, string unions, small arrays and
  * records of those), so a snapshot survives `JSON.stringify` and names no uniform, material, shader or program.
- * The 3D producer is `render/three/diagnostics.ts`; the 2D renderer reports `{ kind: '2d' }` only.
+ * The producer is `render/three/diagnostics.ts`.
  */
 
-export type RenderDiagnostics = ThreeDiagnostics | { kind: '2d' };
+export type RenderDiagnostics = ThreeDiagnostics;
 
 export interface DiagnosticsOptions {
   /** Opt-in O(instances) arrays (`detail`): shrub and prop positions, ground vertices per surface. */
