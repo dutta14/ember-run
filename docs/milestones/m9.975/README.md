@@ -137,7 +137,7 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 
 ## R2 defect ledger
 
-There were no product-code defects. All five rows are test-coverage gaps that Game QA found and filled (details and CI runs in [qa-report.md](qa-report.md)). After QA the unit suite is 159 files and 3,455 tests (+2), E2E is 183 tests (+6 new, 1 extended), and the full CI run [52629884478](https://github.com/dutta14/ember-run/actions/runs/52629884478) is green.
+There were no product-code defects. All five rows are test-coverage gaps that Game QA found and filled (details and CI runs in [qa-report.md](qa-report.md)). After QA the unit suite is 159 files and 3,455 tests (+2), E2E is 183 tests (5 new, 1 extended), and the full CI run [52629884478](https://github.com/dutta14/ember-run/actions/runs/52629884478) is green.
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
