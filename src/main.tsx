@@ -1,5 +1,6 @@
 import { render } from 'solid-js/web';
 import './index.css';
+import './ui/overlays.css';
 import './ui/hud.css';
 import './ui/title.css';
 import './ui/dialogs.css';
