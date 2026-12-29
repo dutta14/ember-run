@@ -1,12 +1,12 @@
 # M9.97: One home for tuning values
 
-**Status:** in progress · **Branch / merge:** `game/m9.97` · not merged · **Record:** light (a pure refactor: nothing a player sees or hears changes, proven by pinned tests, [decision 1](decisions.md); adds: [architecture.md](architecture.md))
+**Status:** ✅ shipped · **Branch / merge:** `game/m9.97` · PR pending · **Record:** light (a pure refactor: nothing a player sees or hears changes, proven by pinned tests, [decision 1](decisions.md); adds: [architecture.md](architecture.md))
 
 ## Scope
 
 Every tunable value (anything adjusted by eye, ear or feel) moves into `src/config/`, grouped by what it affects (`rules/`, `look/`, `sound/`, `ui/`), with a label and a range declared in a companion meta file beside it. A registry built from those declarations lists every tunable under a stable key, ready for the studio's S1. A ratchet guard keeps new tunables from landing in code. **Out:** any change to a value, merging duplicate values, the studio and its save path (S1, after this merges).
 
-**Exit test:** Config-value parity pins prove every moved value equals the old one (the M7 method). The pinned 3D and 2D draw-command parity tests pass unchanged, and a new audio parity test, written first, shows every cue's sound graph unchanged; GOLDEN unchanged ([decision 2](decisions.md), in place of screenshots). Every declared tunable has a type, range and label, and the registry lists every one. The ratchet guard passes and fails on a deliberately added table. All unit and E2E tests pass; player bundles change only by module overhead (reported) → **not met yet**
+**Exit test:** Config-value parity pins prove every moved value equals the old one (the M7 method). The pinned 3D and 2D draw-command parity tests pass unchanged, and a new audio parity test, written first, shows every cue's sound graph unchanged; GOLDEN unchanged ([decision 2](decisions.md), in place of screenshots). Every declared tunable has a type, range and label, and the registry lists every one. The ratchet guard passes and fails on a deliberately added table. All unit and E2E tests pass; player bundles change only by module overhead (reported) → **met**, with one accepted exception: the player bundles grew by property names, not only module overhead (3D +2.9%, 2D +3.4%), accepted by the owner and claimed back at M12 ([decision 34](decisions.md))
 
 ## Kickoff checks
 
@@ -80,7 +80,11 @@ Every tunable value (anything adjusted by eye, ear or feel) moves into `src/conf
 
 | Item | Record |
 | --- | --- |
-| Dates | 2026-12-28 → |
+| Dates | Kickoff and ship 2026-12-28 |
+| Owner hours | About 45 minutes: the five kickoff answers, the scope choice for the completion pass (option a), accepting and hardening the audio re-pin, the bundle decision, and the live-tuning explanation. Plan changes taken during the milestone are in the design log, not counted here: D19 and M15.8 (a named world), M9.985 (one skeleton for every animal), S0 (studio design), M9.975 (retire the 2D renderer) and the studio's 3D-only rule |
+| Agent sessions | Orchestrator (Architect, research lane); game engineer (first pass, completion pass, fix pass); game QA engineer; one code review; 2 coder sessions; 1 adjudicator session |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the engineer, QA and code review on the harness default; their models weren't recorded |
+| Review/fix loops | Two: the owner's completion pass after the first hand-off (20 tables, audio inline values, actor poses, the inline ratchet), then one fix pass after QA (6 defects, 4 fixed by QA) and code review (4 Medium) |
 
 ## Research closeout
 
