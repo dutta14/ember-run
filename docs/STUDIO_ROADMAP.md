@@ -27,30 +27,37 @@
 
 ```
 src/studio-api/          game-owned, the only door
-  index.ts               browser API: createActor, setState, setTime,
-                         applyLight, applyCamera, tunables()
-  registry.ts            re-exports M9.97's src/config/registry.ts:
-                         key, type, range, label (locate() for save)
-  save.node.ts           Node only: writes one key's value into its config file
+  index.ts               browser API: animals(), tunables(animal), states(animal),
+                         lights(), TIERS, createStage(canvas), setValue(key, v),
+                         pendingChanges(), saved(values), save types
+  registry.ts            re-exports M9.97's src/config/registry.ts, plus the
+                         animal → section → part map (2D-only keys excluded)
+  states.ts              row state names → each animal's game inputs
+  lights.ts              calm, fire-lit, rain, night (approximate); tiers
+  stage.ts, settings.ts  the single-actor stage and its own numbers
+  saveTypes.ts           the save protocol (plain data)
+  save.node.ts           Node only: rewrites each key's literal in its config file
   registry.test.ts       check 3
   save.test.ts           check 4
+  labels.test.ts         plain labels for every Characters value
 
 studio/                  never ships
   index.html             its own entry page
-  vite.config.ts         own root, port 5180, local endpoint
-                         POST /save → src/studio-api/save.node.ts
+  vite.config.ts         own root, port 5180, local endpoints
+                         POST /save/preview and POST /save → src/studio-api/save.node.ts
   tsconfig.json          its own typecheck (check 1)
   src/
-    main.tsx             Solid, like the game's UI (S1 decision 2)
-    panels/              actor picker, state and timeline, sliders,
-                         light and camera presets
-    stage/               the viewport: renders what the API builds
+    main.tsx, App.tsx    Solid, like the game's UI (S1 decision 2)
+    store.ts, history.ts the studio's state: values, undo and redo, save flow
+    copy.ts, styles/     S0's copy, tokens and styles, moved in from the mockups
+    components/          picker, states, timeline, viewport, tuning panel,
+                         presets, dialogs (with *.test.tsx beside them)
   studio.guard.test.ts   check 2
-  mockups/               S0's static HTML mockups (no game code)
+  dist/                  `npm run studio:build` output (gitignored)
 ```
 
-- **Builds stay apart:** the game builds from the repo-root `index.html`, which imports nothing in `studio/`; the studio builds from `studio/index.html` with its own Vite config.
-- **One `package.json`:** the studio reuses the game's dependencies (Three.js, React). New scripts: `studio`, `studio:build`, `typecheck:studio`.
+- **Builds stay apart:** the game builds from the repo-root `index.html`, which imports nothing in `studio/`; the studio builds from `studio/index.html` with its own Vite config, to `studio/dist/`.
+- **One `package.json`:** the studio reuses the game's dependencies (Three.js, Solid). Scripts: `studio`, `studio:build`, `typecheck:studio`. S0's mockups and its `studio:mockups` script were deleted in S1.
 - **Saving:** the studio's page posts a key and a value to its local server, which calls the API's save; only the API knows which file and entry to change.
 
 ## The four checks (owner, 2026-12-28)
