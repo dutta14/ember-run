@@ -137,7 +137,7 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 
 ## R2 defect ledger
 
-There were no product-code defects. All five rows are test-coverage gaps that Game QA found and filled (details and CI runs in [qa-report.md](qa-report.md)). After QA the unit suite is 159 files and 3,455 tests (+2), E2E is 183 tests (5 new, 1 extended), and the full CI run [52629884478](https://github.com/dutta14/ember-run/actions/runs/52629884478) is green.
+Rows 1–5 are test-coverage gaps that Game QA found and filled (details and CI runs in [qa-report.md](qa-report.md)). Row 6 is the one product-code defect, a focus bug code review found; the fix pass added 2 unit tests (3,457 in all). After QA the unit suite is 159 files and 3,455 tests (+2), E2E is 183 tests (5 new, 1 extended), and the full CI run [52629884478](https://github.com/dutta14/ember-run/actions/runs/52629884478) is green.
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -146,3 +146,4 @@ There were no product-code defects. All five rows are test-coverage gaps that Ga
 | 3 | M9.975 | Game QA | QA | Minor | E2E coverage | — | PM 4/5 (load timeout) and 19 (generic error after the one rebuild) are marked [E2E] but had only unit tests | `e16ca71`, `d37b457` |
 | 4 | M9.975 | Game QA | QA | Minor | E2E coverage | — | The context-loss E2E did not check followers or animals saved after Redraw (12), Escape/P under the dialog (decision 12), focus on Resume (35), the cycle restarting after a Redraw (13), or a Redraw that fails (14–15) | `e16ca71` |
 | 5 | M9.975 | Game QA | QA | Minor | Unit coverage | — | Decision 16 (an old `view` field loads and is dropped) had no unit test, and there was no explicit title-screen frame-throw rebuild test (PM 18) | `e16ca71` |
+| 6 | M9.975 | Code review | review | Low | UI focus | — | Closing the error screen or the view-lost dialog while title Settings was open dropped focus to `<body>`: the title's `useFocusAfterUnblock` target was empty while Settings was open (PM 35). Now targets the panel's first control ([decision 33](decisions.md)); 2 unit tests | `6610518` |
