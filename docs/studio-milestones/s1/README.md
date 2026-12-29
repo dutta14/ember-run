@@ -110,4 +110,10 @@ Engineer pass, branch `studio/s1` (base `3d012bb`), then a fix pass for QA rows 
 
 ## Research closeout
 
-_Filled at closeout._
+| Item | Record |
+| --- | --- |
+| Units extracted | 817 `decisions.md` units (+34, S1's); no new or changed owner-level unit; 96 R2 rows (+21) |
+| Coded | Batches A23 (34 units) and B07 (21 rows), both pinned coders, blind. Decisions κ origin 0.96, trigger 0.84, kind 0.96, authority 1.00, level 0.69, multi 0.65, supersedes 1.00; defects κ found_by 1.00, area 0.70, severity 0.73, escaped 0.88, fixed 1.00. 18 disputed codes on 16 units adjudicated blind (RD18, seed 20261240): 13 matched coder 1, 5 coder 2. 4 rows keep area `abstain` (no B2 area for local authoring-tool servers and file writers) |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2: S1 closeout rows |
+| Research request for the next kickoff | None new. Codebook v1.5 stays with M10; S1 adds gaps 21–23 in the [full-pass report](../../research/full-pass.md) and repeats 14 and the Part B area gap |
