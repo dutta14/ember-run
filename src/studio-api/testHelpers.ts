@@ -6,22 +6,21 @@
  */
 import { ShaderChunk, ShaderLib, type BufferAttribute, type Color, type InstancedBufferGeometry, type InstancedMesh, type Material, type Mesh, type Object3D } from 'three';
 
-const FNV_OFFSET = 2166136261;
-const FNV_PRIME = 16777619;
-/** Float noise below 1 / QUANT never counts as a change. */
-const QUANT = 1e5;
-
 /** A running FNV-1a hash of numbers, quantised (to 32 bits: drawn values are far below 2^31 / QUANT). */
 class Hash {
-  private h = FNV_OFFSET;
+  private static readonly OFFSET = 2166136261;
+  private static readonly PRIME = 16777619;
+  /** Float noise below 1 / QUANT never counts as a change. */
+  private static readonly QUANT = 1e5;
+  private h = Hash.OFFSET;
   n(v: number): void {
-    this.step(Number.isFinite(v) ? Math.round(v * QUANT) : -1);
+    this.step(Number.isFinite(v) ? Math.round(v * Hash.QUANT) : -1);
   }
   s(text: string): void {
     for (let i = 0; i < text.length; i++) this.step(text.charCodeAt(i));
   }
   private step(x: number): void {
-    this.h = Math.imul(this.h ^ (x | 0), FNV_PRIME) >>> 0;
+    this.h = Math.imul(this.h ^ (x | 0), Hash.PRIME) >>> 0;
   }
   arr(a: ArrayLike<number>, n = a.length): void {
     for (let i = 0; i < n; i++) this.n(a[i] ?? 0);

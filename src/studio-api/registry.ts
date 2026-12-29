@@ -98,26 +98,29 @@ export const RULES: readonly Rule[] = [
   ['owletIdle', 'owlet', 'movement', 'head'],
   ['owletIdle.swoopFlap', 'parentOwl', 'movement', 'wings'],
   ['owletIdle.swoopPose', SWOOP, 'movement', 'wholeAnimal'],
+  ['owletIdle.swoopPose.pick.maxValues', 'owlet', 'movement', 'wholeAnimal'],
   ['owlMotion', SWOOP, 'movement', 'wholeAnimal'],
   ['owlMotion.PICK_S', SWOOP, 'movement', 'wholeAnimal'],
   ['owlMotion.BEAT_S', 'parentOwl', 'movement', 'wings'],
   ['owlMotion.HOLD_EASE_S', 'parentOwl', 'movement', 'wings'],
   ['owletLook', 'owlet', 'pose', 'head'],
   ['owletLook.NECK', 'owlet', 'pose', 'neck'],
-  ['owletLook.ARM', 'owlet', 'pose', 'wings'],
+  ['owletLook.ARM', 'parentOwl', 'pose', 'wings'],
   ['owletColors', 'owlet', 'colour', 'head'],
   ['owletColors.belly', 'owlet', 'colour', 'body'],
   ['owletColors.buff', 'owlet', 'colour', 'body'],
   ['owletColors.bar', 'owlet', 'colour', 'body'],
   ['owletColors.feet', 'owlet', 'colour', 'legs'],
-  ['owletColors.backBar', 'owlet', 'colour', 'body'],
-  ['owletColors.under', 'owlet', 'colour', 'body'],
+  // The parent owl's coat: the owlet's own shapes don't use them (S1.1 R2).
+  ['owletColors.backBar', 'parentOwl', 'colour', 'body'],
+  ['owletColors.under', 'parentOwl', 'colour', 'body'],
   ['owletRide', 'owlet', 'pose', 'wholeAnimal'],
   ['owletRide.steady', 'owlet', 'movement', 'wholeAnimal'],
   ['owletRide.steady.head', 'owlet', 'movement', 'head'],
   ['owletRide.steady.body', 'owlet', 'movement', 'body'],
   ['owletPose', 'owlet', 'pose', 'head'],
   ['owletPose.wings', 'owlet', 'pose', 'wings'],
+  ['owletPose.wings.lower', 'parentOwl', 'pose', 'wings'],
   ['rabbitColors', 'rabbit', 'colour', 'head'],
   ['rabbitColors.back', 'rabbit', 'colour', 'body'],
   ['rabbitColors.flank', 'rabbit', 'colour', 'body'],
@@ -127,13 +130,13 @@ export const RULES: readonly Rule[] = [
   ['rabbitColors.foot', 'rabbit', 'colour', 'legs'],
   ['rabbitPose', 'rabbit', 'pose', 'ears'],
   ['rabbitPose.ears.runLayBackDeg', 'rabbit', 'movement', 'ears'],
-  ['actorArt.OUTLINE.minPart', 'rabbit deer owlet parentOwl', 'effects', 'wholeAnimal'],
+  ['actorArt.OUTLINE.minPart', 'rabbit deer owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.contour', 'fox', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.lift', 'fox', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.liftBy', 'fox', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.liftBy.rabbit', 'rabbit', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.liftBy.deer', 'deer', 'effects', 'wholeAnimal'],
-  ['actorArt.LOOK.liftBy.owlet', 'owlet parentOwl', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.liftBy.owlet', 'owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.backlit', 'fox', 'effects', 'body'],
   ['actorArt.LOOK.backlit.col', 'fox', 'colour', 'body'],
   ['actorArt.LOOK.backdrop', 'fox', 'effects', 'body'],
@@ -187,7 +190,7 @@ export const RULES: readonly Rule[] = [
   ['palette.FIXED.rabbitBelly', 'rabbit', 'colour', 'body'],
   // Its only 3D read is the wake and recruit ring colour (actorsFx.ts), not the tail: shown where a wake is drawn (S1 decision 32).
   ['palette.FIXED.rabbitTail', 'fox owlet', 'effects', 'wholeAnimal'],
-  ['palette.FIXED.owlBack', 'owlet', 'colour', 'body'],
+  ['palette.FIXED.owlBack', 'parentOwl', 'colour', 'body'],
   ['actorArt.LOOK.warm', ALL, 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.warm.col', ALL, 'colour', 'wholeAnimal'],
   ['actorArt.LOOK.cool', ALL, 'effects', 'wholeAnimal'],
@@ -198,19 +201,20 @@ export const RULES: readonly Rule[] = [
   ['actorArt.LOOK.leg', ALL, 'effects', 'legs'],
   ['actorArt.LOOK.leg.col', ALL, 'colour', 'legs'],
   ['actorArt.LOOK.soak', ALL, 'effects', 'wholeAnimal'],
-  ['actorArt.LOOK.soak.cool', ALL, 'colour', 'wholeAnimal'],
+  // The parent owl is never soaked in its swoop, so its soak colour never shows (S1.1 R2).
+  ['actorArt.LOOK.soak.cool', 'fox rabbit deer owlet', 'colour', 'wholeAnimal'],
   ['actorArt.LOOK.liftMax', ALL, 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.fireBgL', ALL, 'effects', 'wholeAnimal'],
   // Under the animals whose states draw them, as the shown-means-drawn check finds (S1.1 decision 6).
   ['actorArt.LOOK.backdrop.on', 'fox rabbit deer owlet', 'effects', 'body'],
   ['actorArt.LOOK.bodyLight.1', 'rabbit deer', 'effects', 'body'],
-  ['actorArt.LOOK.contour.pxSmall.0', 'rabbit owlet parentOwl', 'effects', 'wholeAnimal'],
-  ['actorArt.LOOK.contour.pxSmall.1', 'rabbit owlet parentOwl', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.contour.pxSmall.0', 'rabbit owlet', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.contour.pxSmall.1', 'rabbit owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.cool.col.1', 'rabbit deer owlet parentOwl', 'colour', 'wholeAnimal'],
   ['actorArt.LOOK.cool.i.1', 'rabbit deer owlet parentOwl', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.cool.pow.1', 'rabbit deer owlet parentOwl', 'effects', 'wholeAnimal'],
-  ['actorArt.LOOK.lift.0', 'owlet parentOwl', 'effects', 'wholeAnimal'],
-  ['actorArt.LOOK.lift.1', 'owlet parentOwl', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.lift.0', 'parentOwl', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.lift.1', 'parentOwl', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.soak.coolI', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.soak.coolPow', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.soak.warmK', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
@@ -244,7 +248,6 @@ const CALL = 'the owlet\'s call; no state on the stage calls';
 const ON_FOOT = 'the owlet on its own feet; on the stage it rides, huddles, cheers or is picked up, never walks or jumps alone';
 const LANES = 'where the second and later followers walk; the stage draws one animal';
 const UNREAD = 'no 3D code reads it';
-const CLIMB = 'the climb-out beat, due 1.21 s into the swoop, after the game has ended it (1.2 s)';
 
 /** Keys in the Characters modules the workspace leaves out, by prefix, each with its reason. */
 export const EXCLUDED: Readonly<Record<string, string>> = {
@@ -343,9 +346,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'followerMotion.deer.lanes.1': LANES,
   'owletLook.BEAK_HINGE.2': 'never read: the beak hinges on the head\'s mid-plane',
   'actorArt.MOTION.air.fox.pitch': UNREAD + '; the fox\'s airborne pitch is foxAnim\'s',
-  'owletIdle.swoopFlap.ret5': CLIMB,
-  'owletIdle.swoopFlap.ret6': CLIMB,
-  'owletIdle.swoopFlap.cosX': CLIMB,
 };
 
 function longest<T>(key: string, prefixes: Iterable<[string, T]>): [string, T] | null {

@@ -1,12 +1,12 @@
 /**
  * Shown means drawn (S1.1 decision 3): every value the Characters workspace lists under an animal changes what at least
  * one of that animal's states draws. Each value is set to a clearly different in-range value, the stage rebuilds, and
- * a signature of the drawn scene (world and instance matrices, geometry attributes, material colours and uniforms, the
- * shader text looks inline) is compared with the animal's baseline at every second sim step of each state, in every
- * light. No pixels: the stage renders on a recording fake `WebGLRenderer`, as `stage.test.ts` does.
+ * a signature of what is drawn (`testHelpers.ts`: matrices, geometry, colours, shader text and the uniforms it declares,
+ * a rim's colour only while it is lit) is compared with the animal's baseline at every second sim step of each state,
+ * in every light. No pixels: the stage renders on a recording fake `WebGLRenderer`, as `stage.test.ts` does.
  */
 import { describe, expect, it, vi } from 'vitest';
-import type { BufferAttribute, Color, InstancedBufferGeometry, InstancedMesh, Material, Mesh, Object3D, Scene } from 'three';
+import type { Scene } from 'three';
 
 const rec = vi.hoisted(() => ({ scene: null as Scene | null }));
 
@@ -30,151 +30,63 @@ vi.mock('three', async (importOriginal) => {
   return { ...t, WebGLRenderer: FakeWebGLRenderer };
 });
 
-const { ShaderLib } = await import('three');
 const { SIM } = await import('../config/rules/engine');
 const { ANIMALS, LIGHT_IDS, states, tunables, createStage, disposeStage, valueOf } = await import('./index');
-// The raw write: the sweep rebuilds the stage itself, once per state.
+// The raw write: the sweep rebuilds the stage itself, once per probe.
 const { setValue } = await import('./registry');
+const { sceneSignature } = await import('./testHelpers');
 type Animal = (typeof ANIMALS)[number];
 type Tunable = ReturnType<typeof tunables>[number];
 type Stage = Awaited<ReturnType<typeof createStage>>;
 
-/** Values that cannot change a drawn frame in the studio, each with its reason and decision row. Kept empty. */
-const ALLOWED: Readonly<Record<string, string>> = {};
+interface Allowed {
+  why: string;
+  /** In-range values of other sliders under which it does draw; the check proves it there instead. */
+  given: Readonly<Record<string, number>>;
+}
+
+/**
+ * Values that change no frame at the saved settings, each with its reason, decision row, and the setting that makes
+ * them draw. The swoop's climb-out beat is due 1.21 s into a 1.2 s swoop, but draws once the pickup moves earlier
+ * within its slider, so it stays listed (S1.1 decision 12).
+ */
+const CLIMB: Allowed = { why: 'the climb-out beat, due after the swoop ends at the saved timing (S1.1 decision 12)', given: { 'owlMotion.PICK_S': 0.3 } };
+const ALLOWED: Readonly<Record<string, Allowed>> = {
+  'owletIdle.swoopFlap.ret5': CLIMB,
+  'owletIdle.swoopFlap.ret6': CLIMB,
+  'owletIdle.swoopFlap.cosX': CLIMB,
+};
 
 /** Signatures are taken every this many sim steps through each state (every other frame at 60 Hz). */
 const EVERY = 2;
 
-/** A running FNV-1a hash of numbers, quantised so float noise below 1e-5 never counts as a change. */
-class Hash {
-  private h = 2166136261;
-  n(v: number): void {
-    const q = Number.isFinite(v) ? Math.round(v * 1e5) : 0x7fffffff;
-    this.h = Math.imul(this.h ^ (q | 0), 16777619) >>> 0;
-    this.h = Math.imul(this.h ^ ((q / 4294967296) | 0), 16777619) >>> 0;
-  }
-  s(text: string): void {
-    for (let i = 0; i < text.length; i++) this.h = Math.imul(this.h ^ text.charCodeAt(i), 16777619) >>> 0;
-  }
-  arr(a: ArrayLike<number>, n = a.length): void {
-    for (let i = 0; i < n; i++) this.n(a[i] ?? 0);
-  }
-  get value(): number {
-    return this.h;
-  }
-}
-
-type Uniforms = Record<string, { value: unknown }>;
-
-/** A uniform value of any kind used here (number, colour, vector, matrix). */
-function hashValue(h: Hash, v: unknown): void {
-  if (typeof v === 'number' || typeof v === 'boolean') h.n(Number(v));
-  else if (Array.isArray(v)) for (const x of v) hashValue(h, x);
-  else if (v && typeof v === 'object') {
-    const o = v as { toArray?: () => number[]; elements?: ArrayLike<number> };
-    if (o.elements) h.arr(o.elements);
-    else if (typeof o.toArray === 'function') h.arr(o.toArray());
-  }
-}
-
-/** Three's built-in shader a material compiles from, so `onBeforeCompile`'s text replacements (inlined values) apply. */
-const LIBS: Readonly<Record<string, keyof typeof ShaderLib>> = { MeshLambertMaterial: 'lambert', MeshBasicMaterial: 'basic', MeshStandardMaterial: 'standard', MeshPhongMaterial: 'phong', MeshDepthMaterial: 'depth' };
-
-/** The uniforms and shader text a material's `onBeforeCompile` installs (materials are new per build: computed once each). */
-const compiled = new WeakMap<Material, { uniforms: Uniforms; text: number }>();
-function compiledOf(m: Material): { uniforms: Uniforms; text: number } {
-  let c = compiled.get(m);
-  if (!c) {
-    const own = m as Material & { vertexShader?: string; fragmentShader?: string };
-    const lib = LIBS[m.type];
-    const src = (lib ? ShaderLib[lib] : undefined) ?? { vertexShader: own.vertexShader ?? '', fragmentShader: own.fragmentShader ?? '' };
-    const shader = { uniforms: {} as Uniforms, vertexShader: src.vertexShader, fragmentShader: src.fragmentShader, defines: {} };
-    m.onBeforeCompile(shader as never, null as never);
-    const h = new Hash();
-    h.s(shader.vertexShader + shader.fragmentShader + JSON.stringify(shader.defines));
-    c = { uniforms: shader.uniforms, text: h.value };
-    compiled.set(m, c);
-  }
-  return c;
-}
-
-/** Attribute checksums, kept by version: geometry is rebuilt per build, instanced data rewritten per frame. */
-const sums = new WeakMap<BufferAttribute, { version: number; n: number; sum: number }>();
-function attrSum(a: BufferAttribute, n: number): number {
-  const c = sums.get(a);
-  if (c && c.version === a.version && c.n === n) return c.sum;
-  const h = new Hash();
-  h.arr(a.array, Math.min(a.array.length, n * a.itemSize));
-  sums.set(a, { version: a.version, n, sum: h.value });
-  return h.value;
-}
-
-function materialsOf(o: Object3D): Material[] {
-  const m = (o as Partial<Mesh>).material;
-  return m ? (Array.isArray(m) ? m : [m]) : [];
-}
-
-/** A signature of everything the last render drew: equal when nothing drawn changed. */
-function signature(): number {
-  const scene = rec.scene;
-  if (!scene) throw new Error('nothing rendered');
-  scene.updateMatrixWorld(true);
-  const h = new Hash();
-  scene.traverseVisible((o) => {
-    h.arr(o.matrixWorld.elements);
-    const inst = o as InstancedMesh;
-    if (inst.isInstancedMesh) {
-      h.n(inst.count);
-      h.n(attrSum(inst.instanceMatrix, inst.count));
-      if (inst.instanceColor) h.n(attrSum(inst.instanceColor, inst.count));
-    }
-    const geo = (o as Partial<Mesh>).geometry;
-    if (geo) {
-      const ig = geo as InstancedBufferGeometry;
-      for (const [name, a] of Object.entries(geo.attributes)) {
-        h.s(name);
-        const perInstance = ig.isInstancedBufferGeometry && (a as { isInstancedBufferAttribute?: boolean }).isInstancedBufferAttribute;
-        h.n(attrSum(a as BufferAttribute, perInstance ? ig.instanceCount : a.count));
-      }
-      if (ig.isInstancedBufferGeometry) h.n(ig.instanceCount);
-    }
-    for (const m of materialsOf(o)) {
-      if (!m.visible) continue;
-      const mm = m as Material & { color?: Color; emissive?: Color; uniforms?: Uniforms };
-      h.n(m.opacity);
-      if (mm.color) h.arr(mm.color.toArray());
-      if (mm.emissive) h.arr(mm.emissive.toArray());
-      const c = compiledOf(m);
-      h.n(c.text);
-      for (const u of [mm.uniforms ?? {}, c.uniforms]) {
-        for (const [name, x] of Object.entries(u)) {
-          h.s(name);
-          hashValue(h, x.value);
-        }
-      }
-    }
-  });
-  return h.value;
+/**
+ * What a state's frames are compared on. The swoop draws both owls, so each owl is judged on its own meshes there:
+ * the parent owl's values must change the parent, the owlet's Picked up must change the owlet (S1.1 R2 row 20).
+ * Elsewhere the whole scene counts (the fox's load values change the fox only while the owlet rides: decision 6).
+ */
+function signatureOf(stage: Stage, animal: Animal, state: string): number {
+  if (!rec.scene) throw new Error('nothing rendered');
+  const own = animal === 'parentOwl' || state === 'pickedUp';
+  return sceneSignature(rec.scene, own ? stage.meshesOf(animal) : undefined);
 }
 
 /**
- * The animal's signatures at the fixed times of every state it has; with `base`, stops at the first that differs.
- * Each state starts on a freshly built stage: a replay resets the actors' springs but not all of their memory (the
- * fox's gait phase, the looks' smoothed mood), so two plays of a state on one view can differ (S1.1 R2).
+ * The animal's signatures at every second step of every state it has, in every light; with `base`, stops at the first
+ * that differs. Each state replays on a fresh view, so the same time always draws the same frame (decision 13).
  */
 async function sweep(stage: Stage, animal: Animal, base?: readonly number[]): Promise<number[]> {
+  await stage.rebuild();
   const out: number[] = [];
   for (const light of LIGHT_IDS) {
     stage.applyLight(light);
     for (const s of states(animal).filter((x) => x.available)) {
       stage.setState(s.id);
-      stage.setTime(0);
-      await stage.rebuild();
       const steps = Math.floor(s.duration / SIM.DT);
       for (let i = EVERY; i <= steps; i += EVERY) {
         stage.setTime(i * SIM.DT);
         stage.render();
-        const sig = signature();
+        const sig = signatureOf(stage, animal, s.id);
         out.push(sig);
         if (base && base[out.length - 1] !== sig) return out;
       }
@@ -216,15 +128,33 @@ async function changes(stage: Stage, animal: Animal, base: readonly number[], t:
   }
 }
 
-/** Every value listed under `animal` that leaves all of its states drawn the same. */
+/** Runs `fn` with `given` set, then puts those values back. */
+async function withGiven<T>(given: Readonly<Record<string, number>>, fn: () => Promise<T>): Promise<T> {
+  const was = Object.keys(given).map((k) => [k, valueOf(k)] as const);
+  try {
+    for (const [k, v] of Object.entries(given)) setValue(k, v);
+    return await fn();
+  } finally {
+    for (const [k, v] of was) setValue(k, v);
+  }
+}
+
+/** Every value listed under `animal` that leaves all of its states drawn the same (an allowed one: under its setting). */
 async function undrawn(stage: Stage, animal: Animal): Promise<string[]> {
   stage.setAnimal(animal);
   const base = await sweep(stage, animal);
   expect(new Set(base).size, `${animal}'s states and times draw distinct frames`).toBeGreaterThan(1);
   const missed: string[] = [];
+  const allowed: Tunable[] = [];
   for (const t of tunables(animal)) {
-    if (ALLOWED[t.key]) continue;
-    if (!(await changes(stage, animal, base, t))) missed.push(t.key);
+    if (ALLOWED[t.key]) allowed.push(t);
+    else if (!(await changes(stage, animal, base, t))) missed.push(t.key);
+  }
+  for (const t of allowed) {
+    const a = ALLOWED[t.key];
+    if (!a) continue;
+    const drawn = await withGiven(a.given, async () => changes(stage, animal, await sweep(stage, animal), t));
+    if (!drawn) missed.push(`${t.key} (even with ${JSON.stringify(a.given)})`);
   }
   expect(await sweep(stage, animal), `${animal} draws its baseline again once every value is back`).toEqual(base);
   return missed;
@@ -242,8 +172,14 @@ describe('shown means drawn (S1.1 decision 3)', () => {
     }, 120_000);
   }
 
-  it('allowlists only values the workspace lists', () => {
-    const listed = new Set(ANIMALS.flatMap((a) => tunables(a).map((t) => t.key)));
-    for (const k of Object.keys(ALLOWED)) expect(listed.has(k), k).toBe(true);
+  it('allowlists only values the workspace lists, each with an in-range setting under which it draws', () => {
+    const all = new Map(ANIMALS.flatMap((a) => tunables(a)).map((t) => [t.key, t]));
+    for (const [k, a] of Object.entries(ALLOWED)) {
+      expect(all.has(k), k).toBe(true);
+      for (const [g, v] of Object.entries(a.given)) {
+        const [lo, hi] = all.get(g)?.range ?? [Number.NaN, Number.NaN];
+        expect(v >= lo && v <= hi, `${k}: ${g} = ${v} in [${lo}, ${hi}]`).toBe(true);
+      }
+    }
   });
 });
