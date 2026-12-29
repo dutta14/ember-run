@@ -28,7 +28,8 @@ vi.mock('three', async (importOriginal) => {
   return { ...t, WebGLRenderer: FakeWebGLRenderer };
 });
 
-const { ANIMALS, LIGHT_IDS, TIERS, states, createStage, disposeStage, setValue, valueOf, savedValueOf } = await import('./index');
+const { ANIMALS, LIGHT_IDS, TIERS, states, createStage, disposeStage, setValue, valueOf, savedValueOf, placementOf } = await import('./index');
+const { ActorWater } = await import('../render/three/actorsWater');
 
 afterEach(() => {
   rec.renders.length = 0;
@@ -264,5 +265,48 @@ describe('stage poses (S1 exit check 2)', () => {
       }
     }
     disposeStage(stage);
+  });
+});
+
+describe('stage never empty', () => {
+  it('draws the animal at every frame of every state, to the last (fear and climb out end before it is gone)', async () => {
+    const stage = await createStage(document.createElement('canvas'), {});
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      for (const s of states(animal).filter((x) => x.available)) {
+        stage.setState(s.id);
+        for (let t = 0; t < s.duration + 1 / 120; t += 1 / 30) {
+          stage.setTime(Math.min(t, s.duration));
+          const d = stage.drawn();
+          expect(d.fox || d.followers.length >= 4, `${animal} ${s.id} at ${Math.min(t, s.duration).toFixed(3)}`).toBe(true);
+        }
+      }
+    }
+    disposeStage(stage);
+  });
+});
+
+describe('water ring colour', () => {
+  it('is shown under exactly the animals whose wade leaves a wake (and so its rings)', async () => {
+    let wakes = 0;
+    const real = ActorWater.prototype.pushWake;
+    const spy = vi.spyOn(ActorWater.prototype, 'pushWake').mockImplementation(function (this: InstanceType<typeof ActorWater>, ...a) {
+      wakes++;
+      real.apply(this, a);
+    });
+    const stage = await createStage(document.createElement('canvas'), { state: 'wade' });
+    const leaves: string[] = [];
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      stage.setState('wade');
+      wakes = 0;
+      stage.setTime(stage.duration());
+      if (wakes > 0) leaves.push(animal);
+    }
+    spy.mockRestore();
+    disposeStage(stage);
+    expect(leaves.length).toBeGreaterThan(0);
+    expect([...(placementOf('palette.FIXED.rabbitTail')?.animals ?? [])].sort()).toEqual([...leaves].sort());
+    expect(placementOf('palette.FIXED.rabbitTail')?.section).toBe('effects');
   });
 });

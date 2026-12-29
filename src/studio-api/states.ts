@@ -2,7 +2,8 @@ import { FOLLOWER } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { TERRAIN } from '../config/rules/world';
-import { FOLLOWER_STATES_3D } from '../config/look/actors/stage';
+import { FOLLOWERS_VIEW_3D } from '../config/look/actors/motion';
+import { FOLLOWER_POSES_3D, FOLLOWER_STATES_3D } from '../config/look/actors/stage';
 import { followerHz, foxGaitHz } from '../render/three/species/gait';
 import { FOLLOWER_MOTION } from '../render/three/species/motion';
 import type { FoxPose } from '../render/shared/view3d';
@@ -78,6 +79,12 @@ function cycle(animal: Animal, v: number): number {
 const wadeSpeed = (): number => FOX.RUN_SPEED * FOX.WATER_SPEED_MULT;
 const airTime = (): number => (2 * FOX.JUMP_VY) / FOX.GRAVITY;
 
+/**
+ * Fear and Climb out end one game step before the game culls the shrinking animal (its shrink falls to the view's
+ * cut-off), so the stage is never empty and the last frame still shows it going (S1 decision 33).
+ */
+const goneAt = (t: number): number => t - SIM.DT;
+
 function duration(animal: Animal, state: StateId): number {
   switch (state) {
     case 'run':
@@ -89,9 +96,9 @@ function duration(animal: Animal, state: StateId): number {
     case 'huddle':
       return S.huddleLoop;
     case 'fear':
-      return FOLLOWER_STATES_3D.SCATTER_S + S.tail;
+      return goneAt(FOLLOWER_POSES_3D.scatter.shrink + S.scatterFade * (1 - FOLLOWERS_VIEW_3D.update.n));
     case 'climbOut':
-      return FOLLOWER.ESCAPE_S;
+      return goneAt(FOLLOWER.ESCAPE_S - FOLLOWERS_VIEW_3D.update.n * FOLLOWER_POSES_3D.shelter.shrinkMinValues);
     case 'cheer':
       return FOLLOWER_STATES_3D.CHEER_S + S.tail;
   }

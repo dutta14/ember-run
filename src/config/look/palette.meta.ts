@@ -27,7 +27,7 @@ export const PALETTE_META = defineMeta<typeof PALETTE>('palette', {
   'FIXED.rabbit': { label: 'Coat used for the brightness check', note: "Used to judge if it stands out. Doesn't change the drawing.", kind: 'color' },
   'FIXED.rabbitBelly': { label: 'Belly', kind: 'color' },
   'FIXED.rabbitEar': { label: 'Fixed rabbit ear', kind: 'color' },
-  'FIXED.rabbitTail': { label: 'Splash ring', note: 'The pale ring left in the water when it splashes.', kind: 'color' },
+  'FIXED.rabbitTail': { label: 'Water ring colour', note: 'Pale rings in the wake of an animal moving through water (the deer leaves none).', kind: 'color' },
   'FIXED.emberCore': { label: 'Fixed ember core', kind: 'color' },
   'FIXED.emberGlow': { label: 'Fixed ember glow', kind: 'color' },
   'FIXED.emberFade': { label: 'Fixed ember fade', kind: 'color' },

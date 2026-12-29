@@ -48,8 +48,21 @@ function decimals(step: number): number {
 }
 
 /** `v` on the step's decimal grid, so a nudge writes 0.043 and not 0.043000000000000003. */
-export function snap(v: number, step: number): number {
+function snap(v: number, step: number): number {
   return Number(v.toFixed(decimals(step)));
+}
+
+/**
+ * Where a key press moves a stored value: one step, ten with Shift (or Page keys), a tenth with Alt (never on a whole
+ * number), landing on that grid; `clamp` keeps it inside the usual range (the slider), else it may leave it (the field).
+ */
+export function nudge(t: ShownTunable, v: number, dir: 1 | -1, by: 'step' | 'ten' | 'fine', clamp: boolean): number {
+  const step = shownStep(t);
+  const size = by === 'ten' ? step * 10 : by === 'fine' && t.kind !== 'int' ? step / 10 : step;
+  let next = toShown(t, v) + dir * size;
+  const r = shownRange(t);
+  if (clamp && r) next = Math.min(r[1], Math.max(r[0], next));
+  return toStored(t, snap(next, Math.min(size, step)));
 }
 
 /** A number with the step's decimals and a true minus. */
@@ -69,10 +82,23 @@ export function hex(v: number): string {
   return `#${(Math.round(v) & 0xffffff).toString(16).padStart(6, '0').toUpperCase()}`;
 }
 
+/**
+ * The step's decimals, plus one while the value sits off the step grid (an Alt fine step, or a value saved that way),
+ * so a fine step always shows (S1 decision 29).
+ */
+function shownDecimals(t: ShownTunable, shown: number): number {
+  const step = shownStep(t);
+  const dp = decimals(step);
+  if (t.kind === 'int') return dp;
+  const off = Math.abs(shown - snap(shown, step)) > 1e-9 * Math.max(1, Math.abs(shown));
+  return off ? Math.min(6, dp + 1) : dp;
+}
+
 /** The number in the field (no unit). */
 export function fieldText(t: ShownTunable, v: number): string {
   if (t.kind === 'color') return hex(v);
-  return formatNumber(toShown(t, v), decimals(shownStep(t)));
+  const shown = toShown(t, v);
+  return formatNumber(shown, shownDecimals(t, shown));
 }
 
 /** A stored value as text with its unit: "12.0°", "0.35 s", "#A0522D". */
@@ -81,7 +107,18 @@ export function formatValue(t: ShownTunable, v: number): string {
   return withUnit(fieldText(t, v), shownUnit(t));
 }
 
-const SPOKEN: Readonly<Record<string, string>> = { '°': 'degrees', s: 'seconds', m: 'metres', Hz: 'times a second', '×': 'times', '%': 'percent' };
+/** Every unit the studio shows, as a screen reader should say it (a test checks the Characters set has no gaps). */
+const SPOKEN: Readonly<Record<string, string>> = {
+  '°': 'degrees',
+  s: 'seconds',
+  m: 'metres',
+  'm/s': 'metres a second',
+  'm/s²': 'metres a second squared',
+  px: 'pixels',
+  Hz: 'times a second',
+  '×': 'times',
+  '%': 'percent',
+};
 
 /** What a screen reader says for a stored value ("12.0 degrees"). */
 export function spokenValue(t: ShownTunable, v: number): string {

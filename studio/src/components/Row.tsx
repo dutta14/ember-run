@@ -12,7 +12,7 @@ import {
   shownRange,
   shownStep,
   shownUnit,
-  snap,
+  nudge,
   spokenRange,
   spokenValue,
   toShown,
@@ -299,10 +299,9 @@ function Slider(props: { m: Tunable; id: string; live: number; saved: number; ch
     const fine = arrow !== 0 && e.altKey && props.m.kind !== 'int';
     if (page || (arrow && (fine || e.shiftKey))) {
       e.preventDefault();
-      const by = fine ? step() / 10 : step() * 10;
       // Ten steps from where it is, on the step grid (not a ten-step grid); a tenth step is not snapped to the step.
-      const next = snap(Math.min(range()[1], Math.max(range()[0], shown() + (arrow || page) * by)), Math.min(by, step()));
-      s.commit(props.m.key, props.live, toStored(props.m, next), props.m.key);
+      const dir = (arrow || page) > 0 ? 1 : -1;
+      s.commit(props.m.key, props.live, nudge(props.m, props.live, dir, fine ? 'fine' : 'ten', true), props.m.key);
       return;
     }
     if (!dragging) before = props.live;
@@ -375,6 +374,7 @@ function NumberField(props: {
       error={props.error}
       setError={props.setError}
       onCommit={(v, before) => s.commit(props.m.key, before, v)}
+      onNudge={(dir, by) => s.commit(props.m.key, props.live, nudge(props.m, props.live, dir, by, false), props.m.key)}
     />
   );
 }
@@ -389,6 +389,8 @@ function TextField(props: {
   error: ParseError | null;
   setError: (e: ParseError | null) => void;
   onCommit: (v: number, before: number) => void;
+  /** ↑/↓ in the field (design-spec §8): nudge and apply live, merged like slider key presses. */
+  onNudge?: (dir: 1 | -1, by: 'step' | 'ten' | 'fine') => void;
 }): JSX.Element {
   const s = useStudio();
   const [text, setText] = createSignal<string | null>(null);
@@ -431,6 +433,14 @@ function TextField(props: {
       onInput={(e) => setText(e.currentTarget.value)}
       onBlur={apply}
       onKeyDown={(e) => {
+        if (props.onNudge && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+          e.preventDefault();
+          apply();
+          if (props.error) return;
+          props.onNudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey ? 'ten' : e.altKey ? 'fine' : 'step');
+          before = props.live;
+          return;
+        }
         if (e.key === 'Enter') {
           e.preventDefault();
           apply();

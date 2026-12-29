@@ -12,8 +12,10 @@ export const STUDIO_STAGE = {
   /** Huddle: length of the settled loop (s), and how long before t = 0 the animal hopped in, so the loop starts settled. */
   huddleLoop: 2.4,
   huddleSettled: 4,
-  /** Cheer and fear: time after the game's own length, so the last frame shows the animal at rest (s). */
+  /** Cheer: time after the game's own length, so the last frame shows the animal at rest (s). */
   tail: 0.4,
+  /** Fear: how long the game's scatter takes to shrink an animal to nothing (s), the literal in `FollowerStates.scatter`. */
+  scatterFade: 0.5,
   /** Camera: vertical field of view (°), distance as a multiple of the animal's height, near and far planes (m). */
   fov: 30,
   distK: 4.2,

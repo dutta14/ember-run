@@ -29,7 +29,8 @@ describe('Row', () => {
 
   it('shows radians as degrees', () => {
     const { row } = setup('poseQuadruped.SWING');
-    expect(within(row).getByRole('textbox')).toHaveValue('24.1');
+    // 0.42 rad is 24.064°: between 0.1° steps, so one more decimal shows (S1 decision 29).
+    expect(within(row).getByRole('textbox')).toHaveValue('24.06');
     expect(row.querySelector('.st-row__unit')).toHaveTextContent('°');
   });
 
@@ -103,6 +104,35 @@ describe('Row', () => {
     fireEvent.keyDown(slider, { key: 'PageDown' });
     fireEvent.keyDown(slider, { key: 'PageDown' });
     expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.041);
+  });
+
+  it('shows an Alt fine step with one more decimal', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    fireEvent.keyDown(within(row).getByRole('slider'), { key: 'ArrowRight', altKey: true });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.04201);
+    expect(within(row).getByRole('textbox')).toHaveValue('0.04201');
+  });
+
+  it('nudges from the number field with ↑ and ↓ (Shift ten steps, Alt a tenth), one undo step for the burst', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    const field = within(row).getByRole('textbox');
+    fireEvent.keyDown(field, { key: 'ArrowUp' });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.0421);
+    fireEvent.keyDown(field, { key: 'ArrowUp', shiftKey: true });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.0431);
+    fireEvent.keyDown(field, { key: 'ArrowDown', altKey: true });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.04309);
+    expect(field).toHaveValue('0.04309');
+    s.undo();
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.042);
+  });
+
+  it('applies typed text before a field nudge, and nudges a value past its usual range', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    const field = within(row).getByRole('textbox');
+    fireEvent.input(field, { target: { value: '0.084' } });
+    fireEvent.keyDown(field, { key: 'ArrowUp' });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.0841);
   });
 
   it('never puts a fraction in a whole number with Alt+Arrow', () => {

@@ -210,7 +210,8 @@ export const RULES: readonly Rule[] = [
   ['palette.FIXED.foxCream', 'fox deer', 'colour', 'body'],
   ['palette.FIXED.rabbit', 'rabbit', 'colour', 'wholeAnimal'],
   ['palette.FIXED.rabbitBelly', 'rabbit', 'colour', 'body'],
-  ['palette.FIXED.rabbitTail', 'rabbit', 'colour', 'tail'],
+  // Its only 3D read is the wake and recruit ring colour (actorsFx.ts), not the tail: shown where a wake is drawn (S1 decision 32).
+  ['palette.FIXED.rabbitTail', 'fox rabbit owlet', 'effects', 'wholeAnimal'],
   ['palette.FIXED.owlBack', 'owlet', 'colour', 'body'],
   ['actorArt.LOOK.warm', ALL, 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.warm.col', ALL, 'colour', 'wholeAnimal'],
