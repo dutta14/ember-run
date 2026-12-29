@@ -93,7 +93,7 @@ export const RULES: readonly Rule[] = [
   ['followerMotion.deer.scaleDivisor', 'deer', 'other', 'wholeAnimal'],
   ['followerMotion.deer.topAboveHead', 'deer', 'other', 'head'],
   ['followerMotion.parentOwl', 'parentOwl', 'pose', 'wholeAnimal'],
-  ['followerMotion.parentOwl.look', 'parentOwl', 'colour', 'body'],
+  ['followerMotion.parentOwl.look', 'parentOwl', 'other', 'wholeAnimal'],
   ['followerMotion.foxLook', 'fox', 'movement', 'head'],
   ['owletIdle', 'owlet', 'movement', 'head'],
   ['owletIdle.swoopFlap', 'parentOwl', 'movement', 'wings'],

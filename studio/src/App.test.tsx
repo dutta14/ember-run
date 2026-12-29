@@ -87,6 +87,19 @@ describe('studio shell', () => {
     expect(states.getByRole('radio', { name: 'Picked up, Plays once' })).toBeInTheDocument();
   });
 
+  it('reaches Parent owl last in the picker by keyboard, with a decorative icon and its unsaved count in its name', () => {
+    const s = setup();
+    const picker = screen.getByRole('radiogroup', { name: t('studio.picker.title') });
+    fireEvent.keyDown(within(picker).getByRole('radio', { name: /^Fox,/ }), { key: 'End' });
+    const owl = within(picker).getByRole('radio', { name: 'Parent owl, 0 unsaved changes' });
+    expect(owl).toBeChecked();
+    expect(owl).toHaveAttribute('tabindex', '0');
+    expect(owl.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(s.view.state).toBe('swoop');
+    s.commit('actorArt.OWL_WING.tip', s.values.live['actorArt.OWL_WING.tip'] ?? 0, 0x123456);
+    expect(within(picker).getByRole('radio', { name: 'Parent owl, 1 unsaved change' })).toBeInTheDocument();
+  });
+
   it('shows the S0 empty state for a workspace that is not built yet', () => {
     const s = setup();
     s.setView('workspace', 'cameras');

@@ -252,4 +252,19 @@ describe('save', () => {
     expect(motion.FOX_LOOK.coat).toBe(0x123456);
     expect(motion.FOLLOWER_MOTION.rabbit.hop).toBe(0.31);
   });
+
+  it("round-trips a parent owl value: the game's swoop code reads the saved size, and the saved file previews no conflict", async () => {
+    inRepo();
+    rmSync(join(root, 'src'), { recursive: true });
+    cpSync(join(REPO, 'src'), join(root, 'src'), { recursive: true, filter: (p) => !p.endsWith('.test.ts') });
+    const KEY = 'followerMotion.parentOwl.scaleBy';
+    expect(tunables('parentOwl').map((t) => t.key)).toContain(KEY);
+    const r = save({ changes: [{ key: KEY, from: valueOf(KEY), to: 3 }] }, { root });
+    expect(r).toMatchObject({ ok: true, written: true, conflicts: [] });
+    const motion = (await import(/* @vite-ignore */ join(root, 'src/render/three/species/motion.ts'))) as typeof import('../render/three/species/motion');
+    const divisor = valueOf('followerMotion.parentOwl.scaleDivisor');
+    expect(motion.FOLLOWER_MOTION['parent-owl'].scale).toBeCloseTo(3 / divisor, 9);
+    expect(motion.FOLLOWER_MOTION['parent-owl'].scale).not.toBeCloseTo(valueOf(KEY) / divisor, 3);
+    expect(previewSave({ changes: [{ key: KEY, from: 3, to: valueOf(KEY) }] }, { root }).conflicts).toEqual([]);
+  });
 });

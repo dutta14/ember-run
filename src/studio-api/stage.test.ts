@@ -297,6 +297,25 @@ describe('stage poses (S1 exit check 2)', () => {
     }
     disposeStage(stage);
   });
+
+  it("carries the owlet off in Picked up: on the ground before the pickup moment, then up in the parent owl's talons", async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'owlet', state: 'pickedUp' });
+    const pick = valueOf('owlMotion.PICK_S');
+    const at = (t: number): { owlet: readonly number[]; parent: readonly number[] } => {
+      stage.setTime(t);
+      stage.render();
+      const d = stage.drawn();
+      return { owlet: d.followers, parent: d.parent };
+    };
+    const before = at(pick * 0.5);
+    expect(before.owlet[1], 'owlet on the ground before the pickup').toBeCloseTo(0, 3);
+    expect(before.parent[1] ?? 0, 'parent still gliding in above it').toBeGreaterThan(before.owlet[3] ?? 0);
+    const after = at(Math.min(stage.duration(), pick + 0.25));
+    expect(after.owlet[1] ?? 0, 'owlet lifted off the ground').toBeGreaterThan(1);
+    expect(Math.hypot((after.owlet[0] ?? 0) - (after.parent[0] ?? 0), (after.owlet[2] ?? 0) - (after.parent[2] ?? 0)), 'owlet under the parent').toBeLessThan(0.1);
+    expect(after.owlet[1] ?? 0, 'owlet hangs below the parent').toBeLessThan(after.parent[1] ?? 0);
+    disposeStage(stage);
+  });
 });
 
 describe('stage never empty', () => {

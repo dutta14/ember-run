@@ -91,4 +91,9 @@ describe('studio registry', () => {
   it('shows the shared look values (actorArt.LOOK) under every animal', () => {
     for (const a of ANIMALS) expect(tunables(a).map((t) => t.key), a).toContain('actorArt.LOOK.liftMax');
   });
+
+  it("lists only colours in the parent owl's Colour section", () => {
+    const notColour = tunables('parentOwl').filter((t) => t.section === 'colour' && t.kind !== 'color');
+    expect(notColour.map((t) => t.key)).toEqual([]);
+  });
 });

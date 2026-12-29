@@ -114,6 +114,47 @@ describe('undo and redo', () => {
     expect(s.values.live[KEY]).toBe(0.042);
   });
 
+  it('undoes and redoes a parent owl edit by name after switching to another animal, with a Show action back to it', () => {
+    const { s } = studio();
+    const TIP = 'actorArt.OWL_WING.tip';
+    s.pickAnimal('parentOwl');
+    const was = s.values.live[TIP] ?? 0;
+    s.commit(TIP, was, 0x123456);
+    s.pickAnimal('fox');
+    expect(s.undoLabel()).toBe('Undo: Parent owl, Wing feather tips');
+    s.undo();
+    expect(s.values.live[TIP]).toBe(was);
+    expect(s.redoLabel()).toBe('Redo: Parent owl, Wing feather tips');
+    const toast = s.toasts[s.toasts.length - 1];
+    expect(toast?.text).toBe('Undone: Wing feather tips, Parent owl');
+    expect(toast?.action?.label).toBe('Show');
+    toast?.action?.run();
+    expect(s.view.animal).toBe('parentOwl');
+    expect(s.view.state).toBe('swoop');
+    s.redo();
+    expect(s.values.live[TIP]).toBe(0x123456);
+  });
+
+  it('undoes edits across Owlet and Parent owl in order, naming a shared swoop value as shared', () => {
+    const { s } = studio();
+    const PICK = 'owlMotion.PICK_S';
+    const BEAT = 'owlMotion.BEAT_S';
+    s.pickAnimal('owlet');
+    s.pickState('pickedUp');
+    const pick = s.values.live[PICK] ?? 0;
+    s.commit(PICK, pick, pick + 0.1);
+    s.pickAnimal('parentOwl');
+    const beat = s.values.live[BEAT] ?? 0;
+    s.commit(BEAT, beat, beat + 0.1);
+    expect(s.undoLabel()).toBe('Undo: Parent owl, Wingbeat length');
+    s.undo();
+    expect(s.values.live[BEAT]).toBe(beat);
+    expect(s.undoLabel()).toBe('Undo: Pickup moment (shared)');
+    s.undo();
+    expect(s.values.live[PICK]).toBe(pick);
+    expect(s.isChanged(PICK)).toBe(false);
+  });
+
   it('refuses edits to a read-only value', () => {
     const { s } = studio();
     const ro = 'actorArt.MOTION.fox.nod';
