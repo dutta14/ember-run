@@ -13,7 +13,7 @@ import { Riders } from './riders';
 /**
  * M9.97 QA: the two paths render parity does not reach (decision 19), pinned from the untouched code at `8f6f038`:
  * the owlet look-around (`lookYaw`, also the idle look) and the carried owlets' pose (`Riders.drawRider`, the rest
- * head yaw). The call and swoop curves ride along. Hashes are of exact float output; never edit them.
+ * head yaw). The call and swoop curves and the call-arc rings ride along. Hashes are of exact float output; never edit them.
  */
 const hash = (xs: readonly number[]): string => createHash('sha256').update(xs.map((x) => (Object.is(x, -0) ? '-0' : String(x))).join()).digest('hex').slice(0, 16);
 
@@ -57,5 +57,19 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
       }
     expect(out.length).toBeGreaterThan(0);
     expect(hash(out)).toMatchInlineSnapshot(`"c04f2a0fc6692d70"`);
+  });
+
+  it('keeps the call pose and its sound-arc rings', () => {
+    const out: number[] = [];
+    const rings = { pushC: (...a: number[]) => out.push(...a.map(Number)) };
+    const riders = new Riders({} as FoxActor, {} as Record<'rabbit' | 'deer' | 'owlet', FollowerDraw>, { rabbit: null, deer: null, owlet: null }, { rings } as unknown as ActorParts, restPose());
+    for (const reducedMotion of [false, true])
+      for (let t = 0; t < 12; t += 0.029) {
+        const f = { c0: 0, c1: 200, world: { time: t }, flags: { reducedMotion } } as unknown as Frame;
+        const cp = riders.callPose(f, 100, 1.2, -0.5);
+        out.push(cp.stretch, cp.lean, cp.headPitch, cp.call);
+      }
+    out.push(riders.callPose({ c0: 0, c1: 50, world: { time: 1 }, flags: { reducedMotion: false } } as unknown as Frame, 100, 1, 0).stretch);
+    expect(hash(out)).toMatchInlineSnapshot(`"1bbcd5e93f6c286e"`);
   });
 });
