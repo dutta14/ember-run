@@ -120,7 +120,7 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | --- | --- |
 | Rewritten | `AGENTS.md` (hub rule: `loop.ts` and `ThreeRenderer.ts`; game QA: one view, Low default; owner-rule history kept), `CONTRIBUTING.md` (`?renderer=` gone; diagnostics `kind: '3d'`), `tech.md` (§5.5 "Renderer boundary and failure policy", §5.8 recovery, §5.9 tests, bundle budget, §5.11, registry rule, module map), `presentation.md` (renderer contract and failure), `modes.md`, `refuges.md`, `systems.md`, `STUDIO_ROADMAP.md` ("3D only": M9.975 done), `fidelity-audit.md` A9 (closed: retired), `design/decisions.md` (D1 note and an M9.975 log entry). `ROADMAP.md` M10 and M12 already read 3D Low (architect). Stale test titles renamed ([decision 32](decisions.md)) |
 | Hits left (`2D\|2d\|Pixi\|pixi` over `docs/` minus milestone records, `AGENTS.md`, `CONTRIBUTING.md`), [decision 31](decisions.md) | `AGENTS.md` 2 (the QA line saying 2D was retired; the owner-rule history). `tech.md` 5 (each says 2D was retired: §5.5, registry rule, bundle budget). `presentation.md` 5 (§4.1's M1.5 feedback and stopgap story, option table, the M1.5 camera the 3D framing came from). `kernel.md` 2 (M9.5's "2D view or headless" kickoff answer: a view for the forager, not Pixi). `design/decisions.md` 12 (D1 and dated log entries). `ROADMAP.md` 10 (done rows M1.5, M2, M6, M9, M9.96, M9.975 and the M10/M12 "after retiring 2D" notes). `STUDIO_ROADMAP.md` 3 (the "3D only" note, done rows S0 and S1). `fidelity-audit.md` 1 (A9, closed). `docs/README.md` 10 (milestone log) |
-| Code hits left | Tests asserting 2D is gone (`Settings`, `App`, `TitleScreen`, `copy`, `noPixi.guard`), pin-count comments, `types.ts` (`kind` stays `'3d'`), `view3d`/`observation` (numbers come from the retired 2D camera), `loop.trace` re-pin note, script headers, canvas `getContext('2d')` in scripts and specs (unrelated), studio mock copy `studio.mock.index.T-12` (a search mock, unchanged) |
+| Code hits left | Tests asserting 2D is gone (`Settings`, `App`, `TitleScreen`, `copy`, `noPixi.guard`), pin-count comments, `types.ts` (`kind` stays `'3d'`), `view3d`/`observation` (numbers come from the retired 2D camera), `loop.trace` re-pin note, script headers, canvas `getContext('2d')` in scripts and specs (unrelated), studio mock copy `studio.mock.index.T-12` (a search mock, unchanged). Old-data tests that feed the retired values in on purpose: `loop.renderer` (old `fallback2d,fallbackSlow` notices are ignored), `settings` (an old `view` is dropped, added by QA), `m2-renderer` (an old `?renderer=2d` link and a saved `view: '2d'`, added by QA) |
 | Void by [decision 16](decisions.md) | The PM spec's, design spec's and copy.md's 2D-settings migration parts (`notice.retired2d`, its criteria and E2E case). Those files are left as written |
 
 ### Totals
@@ -134,3 +134,15 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | Line counts | `rendererHost` 349, `createRenderer` 106, `viewLoss` 52, `settings` 164, `Settings.tsx` 368; hubs `loop.ts` 239, `ThreeRenderer.ts` 198 | 313, 58, 54, 162, 303; hubs 239, 197 |
 | Unit suite | 162 files, 3,539 tests | 159 files, 3,453 tests, all passing |
 | Checks at hand-off | — | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `test:run`, `build`, `studio:build` clean |
+
+## R2 defect ledger
+
+There were no product-code defects. All five rows are test-coverage gaps that Game QA found and filled (details and CI runs in [qa-report.md](qa-report.md)). After QA the unit suite is 159 files and 3,455 tests (+2).
+
+| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M9.975 | Game QA | QA | Minor | E2E coverage | — | PM 57(b) had no E2E: no test pressed Try again with WebGL 2 still off (failed line, announcement, focus kept) or lifted the stub to reach the title | `e16ca71` |
+| 2 | M9.975 | Game QA | QA | Minor | E2E coverage | — | PM 57(h) and 7 had no E2E: an old `?renderer=2d` link and a saved `view: '2d'` were never loaded, and no E2E checked for the View group in title or pause Settings | `e16ca71` |
+| 3 | M9.975 | Game QA | QA | Minor | E2E coverage | — | PM 4/5 (load timeout) and 19 (generic error after the one rebuild) are marked [E2E] but had only unit tests | `e16ca71`, `d37b457` |
+| 4 | M9.975 | Game QA | QA | Minor | E2E coverage | — | The context-loss E2E did not check followers or animals saved after Redraw (12), Escape/P under the dialog (decision 12), focus on Resume (35), the cycle restarting after a Redraw (13), or a Redraw that fails (14–15) | `e16ca71` |
+| 5 | M9.975 | Game QA | QA | Minor | Unit coverage | — | Decision 16 (an old `view` field loads and is dropped) had no unit test, and there was no explicit title-screen frame-throw rebuild test (PM 18) | `e16ca71` |
