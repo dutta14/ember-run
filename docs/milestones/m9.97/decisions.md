@@ -25,5 +25,4 @@
 
 | # | Test | What failed | Why | Resolution |
 | --- | --- | --- | --- | --- |
-
-None yet.
+| 1 | `src/audio/audioParity.test.ts`, "a seeded run …" (pinned in step 0, `8f6f038`) | First CI run ([52415530550](https://github.com/dutta14/ember-run/actions/runs/52415530550), x64 Linux): `685aef99/131021` against the pinned `1b7544e6/131021` (pinned on arm64 macOS). Same entry count; the other 46 audio hashes, both render parity tests and GOLDEN passed | Not a value change: the section traces full doubles from the scene's transcendental maths (`Math.pow(n, 1.3)`, `Math.cos`, `Math.log10`), which V8 may round differently by an ulp on arm64 and x64. Node 22.24 (CI's version) on arm64 reproduces the pinned hash, so the difference is the architecture, not Node | That one section's trace now rounds decimals to float32 (what an `AudioParam` stores). The new hash `8f2f9e47/131021` was computed with the same test change on the untouched code (`8f6f038`) and on the moved code, and they match. Before re-pinning, 10 single-value scene, ambience and mix mutations were tried against the untouched code: 8 failed the rounded section; the other 2 (`STEP_MIN_V`, crackle density) never reach the seeded run even with full doubles and fail the gait and unlock sections. Only this hash changed; the other 46 are untouched |

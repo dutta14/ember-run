@@ -59,11 +59,17 @@ interface Rig {
   buffers(): string;
 }
 
-function rig(): Rig {
+/**
+ * Decimal numbers in a trace line rounded to float32, as an `AudioParam` stores them. Transcendental maths (`Math.pow`,
+ * `Math.cos`, `Math.log10`) can differ by an ulp between V8 builds (arm64 vs x64), which a hash of full doubles sees.
+ */
+const f32 = (line: string): string => line.replace(/-?\d+\.\d+(?:e[-+]?\d+)?|-?\d+e[-+]?\d+/g, (m) => String(Math.fround(Number(m))));
+
+function rig(f32Trace = false): Rig {
   const r: Rig = {
     engine: new AudioEngine(() => {
       const ctx = new FakeAudioContext();
-      ctx.trace = (e) => r.hash.add(e);
+      ctx.trace = f32Trace ? (e) => r.hash.add(f32(e)) : (e) => r.hash.add(e);
       r.ctx = ctx;
       return ctx.asContext();
     }),
@@ -307,7 +313,7 @@ describe('audio parity (M9.97 step 0)', () => {
   });
 
   it('a seeded run (footsteps, follower foley, stingers, scene and ambience) is unchanged', () => {
-    const r = rig();
+    const r = rig(true);
     const e = r.engine;
     e.setVolumes({ master: 100, effects: 100, ambience: 100, music: 0 });
     e.unlock();
@@ -422,6 +428,6 @@ describe('audio parity (M9.97 step 0)', () => {
       cues,
       steps: world.steps,
       audio: `${r.hash.hex}/${r.hash.entries}`,
-    }).toEqual({ cues: 36, steps: 4800, audio: '1b7544e6/131021' });
+    }).toEqual({ cues: 36, steps: 4800, audio: '8f2f9e47/131021' });
   });
 });
