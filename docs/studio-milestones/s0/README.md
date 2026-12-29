@@ -96,4 +96,10 @@ The fix pass covers only what S1 reuses (`studio.css`, `tokens.css`, `copy.js` a
 
 ## Research closeout
 
-_Filled at closeout._
+| Item | Record |
+| --- | --- |
+| Units extracted | 783 `decisions.md` units (+18, S0's, now read from `docs/studio-milestones/`); 20 new or changed owner-level units (from the M9.97 follow-up docs PR, which had no closeout: D18, D19, 5 log entries, 3 owner rules, 10 roadmap rows); 75 R2 rows (+16) |
+| Coded | Batches A22 (38 units) and B06 (16 rows), both pinned coders, blind. Decisions κ origin 0.91, trigger 0.78, kind 0.86, authority 0.76, level 0.71, multi 0.68, supersedes 0.53; defects κ 1.00 except severity 0.13 (coder 2 abstained on 12: no severity scale for an internal tool). 59 disputed codes on 41 units adjudicated blind (RD18, seed 20261239): 32 matched coder 1, 27 coder 2; no `abstain` left |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2: S0 closeout rows |
+| Research request for S1's kickoff | None new. Codebook v1.5 stays with M10; S0 adds five gaps (16–20 in the [full-pass report](../../research/full-pass.md)) and repeats 14 for internal-tool severity |
