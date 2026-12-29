@@ -28,7 +28,7 @@ There are no product-code defects. Every failure path the player can hit behaves
 | [52627927982](https://github.com/dutta14/ember-run/actions/runs/52627927982) | First QA dispatch | Cancelled: a QA test used the wrong role for Reduced flashing |
 | [52628238775](https://github.com/dutta14/ember-run/actions/runs/52628238775) | `grep="M2 renderer\|M2 context loss"`, `repeat=3` | 9 of 10 tests 3/3. The new load-timeout test failed 6/6 on a test bug (`page.unroute` had already released the held request, so `route.continue` threw). Fixed in `d37b457` |
 | [52629006952](https://github.com/dutta14/ember-run/actions/runs/52629006952) | `grep="never finishes times out"`, `repeat=6` | 6/6 pass (20–25 s each) |
-| Final full suite after the QA commits | All 8 shards + studio | See the README ledger note (run id recorded there) |
+| [52629884478](https://github.com/dutta14/ember-run/actions/runs/52629884478) | Full suite at `3abe8f6` (all QA commits) | **Green**: 8 shards, 183 tests passed, 0 flaky, 0 failed; studio 1 passed. Slowest shard 6.7 min of tests (job 7.5 min), under the 569 s rebalance trigger |
 
 ### The m35 music-bed flake risk
 
@@ -73,7 +73,7 @@ The engineer flagged it: the pause and resume fades run on the audio clock, and 
 | 52 | Pins diff (above) |
 | 54 | 0 built files mention pixi (above) |
 | 55–59 | Review. `typecheck:e2e` passes. 57 (a)–(h) map to the `m2` rows above: (a) 3, (b) 6★, (c) 4, (d) 9–10, (e) 11–12, (f) 18, (g) 25★/30★, (h) 7★ |
-| 60 | Final full CI run (README) |
+| 60 | Run 52629884478, green on all 8 shards |
 | 62, 63, 65, 67, 68 | Review (README, decisions). R5: the one `loop.trace` re-pin is judged expected (above, decision 15) |
 | 66 | R2 ledger below |
 
