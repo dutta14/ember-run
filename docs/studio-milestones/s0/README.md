@@ -39,7 +39,20 @@ Design the Character Studio before any studio code: (1) the shell, (2) the works
 
 ## Evidence
 
-_Filled at closeout._
+**How to review:** run `npm run studio:mockups`, then open http://localhost:5181/. The contents page lists every page and state, grouped as PM §8's checklist.
+
+| Check | Result |
+| --- | --- |
+| Pages and states built | 6 pages in `studio/mockups/`: `index.html` (contents), `characters.html` (22 states: `default`, `first-visit`, `app-loading`, `app-failed`, `animal-loading`, `panel-failed`, `search-none`, `fox`, `compare-match`, `compare`, `collapsed`, `summary`, `discard-confirm`, `discarded`, `save-preview`, `save-success`, `conflict`, `unreachable`, `undone`, `nothing-saved`, `leave-note`, `shortcuts`), `cameras.html` (default and `empty-slot`), `rows.html` (every row kind side by side), `tokens.html`, `sizes.html`. That makes 24 states plus 3 reference pages. Each state is reachable by clicking and directly by `?s=<state>` (decision 14). No images, no dependencies, no network, no storage; `scripts/mockup.js` is 162 lines |
+| PM §8 coverage | All 57 checklist items are on the contents page with links. Six notes mark items the mockups do not draw, because they need behaviour that S1 builds (decisions 14, 17): T-3, T-11, U-7, U-11, U-12, U-14, the T-12 "ear" results, C-4 scrub and frame step, the U-5 100-step limit, and the Deer panel |
+| Data | `data/registry-sample.js`: a look-group snapshot for fox, rabbit, deer and owlet, taken from `listTunables()` at `f4a746a`, with 2D keys excluded. Each entry is grouped by animal, section and part (decision 10), and about 20 per animal have plain labels. The real totals (3,504 entries, 3,455 editable) are shown where the spec shows scale |
+| Viewport checks (Playwright) | Every page and state at 1440 × 900 (full check) and at 1280 × 720 (horizontal overflow only): 60 page loads, no overflow of the shell |
+| Console errors | None: no console errors and no page errors across all 60 loads |
+| Accessible names | Every visible `button`, `a`, `input`, `select` and ARIA widget role (slider, radio, switch, tab, menuitem, dialog and so on) has an accessible name: 3,452 checked, 0 missing. No duplicate IDs |
+| Keyboard | Checked by script: ⌘S opens the save preview; ⌘Z goes to `undone`; C goes to `compare`; Esc closes the preview (to `default`), the discard confirmation (to `summary`) and the summary (to `default`); `?` opens the shortcut sheet and Esc closes it; F6 cycles the top bar, left panel, viewport, timeline and right panel; Tab stays inside open dialogs |
+| Contrast | Computed from the `tokens.css` `:root` values: every text and UI pair the design spec lists (71 pairs) meets its required ratio (4.5:1 for text, 3:1 for large text and UI). Pairs the spec marks "—" are not used. The table is on `tokens.html`. axe was not run, because it would need a new dependency |
+| Game build unchanged | `npm run build` on this branch and on `main` (temporary worktree) give the same 20 files with identical byte sizes, 2,013,699 B in total. Content is identical once the 8-character chunk hashes are normalised; gzip -9 sizes differ by at most 7 B per file, only because the hash strings differ. `dist/` contains nothing from `studio/` |
+| Typecheck, knip | `npm run typecheck` passes. `npx knip` is clean (`studio/` is outside knip's project) |
 
 ## R2 defect ledger
 
