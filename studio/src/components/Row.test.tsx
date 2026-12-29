@@ -1,0 +1,95 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, screen, within } from '@solidjs/testing-library';
+import { Row } from './Row';
+import { makeStudio, renderWith } from '../test/harness';
+import type { Studio } from '../store';
+
+let end: (() => void) | undefined;
+afterEach(() => end?.());
+
+function setup(key: string, query = ''): { s: Studio; row: HTMLElement } {
+  const h = makeStudio();
+  end = h.dispose;
+  h.s.pickAnimal('fox');
+  const m = h.s.meta.get(key);
+  if (!m) throw new Error(`no ${key}`);
+  const { container } = renderWith(h.s, () => <Row m={m} query={query} showKey={false} />);
+  const row = container.querySelector<HTMLElement>(`[data-key="${key}"]`);
+  if (!row) throw new Error('no row');
+  return { s: h.s, row };
+}
+
+describe('Row', () => {
+  it('shows a slider and a number field with the unit and the provisional mark for a first-guess range', () => {
+    const { row } = setup('foxLook.FOX_TAIL_SEG');
+    expect(within(row).getByRole('slider', { name: 'Tail segment length' })).toBeInTheDocument();
+    expect(within(row).getByRole('textbox')).toHaveValue('0.0420');
+    expect(row.querySelector('.st-mark--provisional')).toHaveTextContent('≈');
+  });
+
+  it('shows radians as degrees', () => {
+    const { row } = setup('poseQuadruped.SWING');
+    expect(within(row).getByRole('textbox')).toHaveValue('24.1');
+    expect(row.querySelector('.st-row__unit')).toHaveTextContent('°');
+  });
+
+  it('marks a changed value, says what was saved, and resets to it', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    expect(within(row).queryByRole('button', { name: /Reset/ })).toBeNull();
+    s.commit('foxLook.FOX_TAIL_SEG', 0.042, 0.05);
+    expect(within(row).getByText('Unsaved')).toBeInTheDocument();
+    expect(within(row).getByText('Saved 0.0420')).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('button', { name: 'Reset Tail segment length to saved, 0.0420' }));
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.042);
+    expect(within(row).queryByText('Unsaved')).toBeNull();
+  });
+
+  it('flags a value outside the usual range', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    s.commit('foxLook.FOX_TAIL_SEG', 0.042, 0.2);
+    expect(within(row).getByText(/Outside the usual range \(0\.021/)).toBeInTheDocument();
+  });
+
+  it('shows a read-only value as text with its note and no controls', () => {
+    const { row } = setup('actorArt.MOTION.fox.nod');
+    expect(within(row).queryByRole('slider')).toBeNull();
+    expect(within(row).queryByRole('textbox')).toBeNull();
+    expect(within(row).getByText('Read-only')).toBeInTheDocument();
+    expect(within(row).getByText('How far the body tips nose-down and up as it runs.')).toBeInTheDocument();
+  });
+
+  it('lists the other animals a shared value also changes', () => {
+    const { row } = setup('poseQuadruped.SWING');
+    expect(within(row).getByText('Also changes: Rabbit, Deer')).toBeInTheDocument();
+  });
+
+  it('shows a colour as a hex field', () => {
+    const { row } = setup('foxColors.dorsal');
+    expect(within(row).getByRole('textbox')).toHaveValue('#C4602A');
+  });
+
+  it('commits a typed value as one undo step and refuses a comma decimal', () => {
+    const { s, row } = setup('foxLook.FOX_TAIL_SEG');
+    const field = within(row).getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.input(field, { target: { value: '0,05' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.042);
+    expect(within(row).getByText('Use a dot for decimals, like 0.35')).toBeInTheDocument();
+    fireEvent.input(field, { target: { value: '0.05' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(s.values.live['foxLook.FOX_TAIL_SEG']).toBe(0.05);
+    expect(s.undoLabel()).toBe('Undo: Fox, Tail segment length');
+  });
+
+  it('highlights the search match in the label', () => {
+    const { row } = setup('foxLook.FOX_TAIL_SEG', 'tail');
+    expect(row.querySelector('mark')).toHaveTextContent('Tail');
+  });
+
+  it('shows the config key in the details', () => {
+    const { row } = setup('foxLook.FOX_TAIL_SEG');
+    fireEvent.click(within(row).getByRole('button', { name: 'Details for Tail segment length' }));
+    expect(screen.getByText('foxLook.FOX_TAIL_SEG')).toBeInTheDocument();
+  });
+});
