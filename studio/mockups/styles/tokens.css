@@ -1,0 +1,161 @@
+/* Character Studio design tokens (design-spec.md §2). S1 reuses these names unchanged. */
+:root {
+  /* 2.1 Type */
+  --st-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --st-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --st-fs-xs: 12px;   --st-lh-xs: 16px;
+  --st-fs-sm: 13px;   --st-lh-sm: 20px;
+  --st-fs-md: 14px;   --st-lh-md: 20px;
+  --st-fs-lg: 16px;   --st-lh-lg: 24px;
+  --st-fs-xl: 20px;   --st-lh-xl: 28px;
+  --st-fw-regular: 400;
+  --st-fw-medium: 500;
+  --st-fw-semibold: 600;
+  --st-ls-normal: 0;
+  --st-ls-tight: -0.01em;
+  --st-numeric: tabular-nums;
+
+  /* 2.2 Spacing */
+  --st-space-0: 0;
+  --st-space-half: 2px;
+  --st-space-1: 4px;
+  --st-space-2: 8px;
+  --st-space-3: 12px;
+  --st-space-4: 16px;
+  --st-space-5: 20px;
+  --st-space-6: 24px;
+  --st-space-8: 32px;
+  --st-space-10: 40px;
+  --st-space-12: 48px;
+
+  --st-topbar-h: 52px;
+  --st-switcher-h: 36px;
+  --st-toolbar-h: 40px;
+  --st-timeline-h: 96px;
+  --st-panel-header-h: 36px;
+  --st-strip-w: 32px;
+  --st-left-w: 240px;   --st-left-min: 200px;   --st-left-max: 320px;
+  --st-right-w: 380px;  --st-right-min: 320px;  --st-right-max: 480px;
+  --st-target-min: 24px;
+  --st-target-main: 44px;
+  --st-row-min-h: 56px;
+
+  /* 2.3 Radii */
+  --st-radius-xs: 2px;
+  --st-radius-sm: 4px;
+  --st-radius-md: 6px;
+  --st-radius-lg: 8px;
+  --st-radius-round: 999px;
+
+  /* 2.4 Colour */
+  --st-surface-0: #111111;
+  --st-surface-1: #1a1a1a;
+  --st-surface-2: #222222;
+  --st-surface-3: #2b2b2b;
+  --st-surface-4: #333333;
+  --st-viewport-bg: #3a3a3a;
+  --st-scrim: rgba(0, 0, 0, 0.6);
+  --st-overlay-chip: rgba(18, 18, 18, 0.85);
+
+  --st-border-subtle: #3d3d3d;
+  --st-border-control: #858585;
+
+  --st-text-primary: #ececec;
+  --st-text-secondary: #a3a3a3;
+  --st-text-disabled: #737373;
+  --st-text-on-accent: #0b1220;
+
+  --st-accent: #6ea8ff;
+  --st-accent-hover: #8cbcff;
+  --st-accent-active: #5996f0;
+  --st-selected-bg: #24344d;
+  --st-highlight-bg: #2c4166;
+  --st-focus: #8cbcff;
+
+  --st-track: #6e6e6e;
+  --st-track-fill: #b0b0b0;
+  --st-thumb: #e6e6e6;
+
+  --st-changed: #c4a1ff;
+  --st-warning: #e8b04a;
+  --st-warning-bg: #3a2e14;
+  --st-danger: #ff7a72;
+  --st-danger-hover: #ff928b;
+  --st-danger-active: #f0625a;
+  --st-danger-bg: #3d1f1d;
+  --st-success: #5cc98e;
+  --st-success-bg: #17301f;
+  --st-provisional: #a3a3a3;
+  --st-readonly: #a3a3a3;
+
+  --st-mock-bg: #2a2233;
+  --st-mock-edge: #d68cf0;
+
+  /* 2.5 Focus */
+  --st-focus-width: 2px;
+  --st-focus-offset: 2px;
+  --st-focus-offset-inset: -4px;
+
+  /* 2.6 Elevation */
+  --st-shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--st-border-subtle);
+  --st-shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--st-border-subtle);
+  --st-shadow-toast: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--st-border-subtle);
+
+  /* 2.7 Z-layers */
+  --st-z-base: 0;
+  --st-z-viewport-overlay: 5;
+  --st-z-panel: 10;
+  --st-z-resizer: 20;
+  --st-z-sticky: 30;
+  --st-z-drawer: 40;
+  --st-z-popover: 100;
+  --st-z-toast: 200;
+  --st-z-scrim: 300;
+  --st-z-dialog: 310;
+  --st-z-tooltip: 400;
+  --st-z-mock: 900;
+
+  /* 2.8 Motion */
+  --st-dur-micro: 150ms;
+  --st-dur-short: 200ms;
+  --st-dur-layout: 300ms;
+  --st-dur-pulse: 1600ms;
+  --st-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --st-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --st-ease-linear: linear;
+  --st-tooltip-delay: 500ms;
+  --st-toast-min: 6000ms;
+  --st-toast-action: 10000ms;
+  --st-saved-hold: 4000ms;
+  --st-oneshot-hold: 500ms;
+  --st-nudge-window: 1000ms;
+
+  /* Placeholder viewport art (mockups only; design-spec §5.6) */
+  --st-placeholder-floor: #474747;
+  --st-placeholder-silhouette: #9a9a9a;
+  --st-skeleton-rest: 0.7;
+  --st-placeholder-tint-calm: rgba(0, 0, 0, 0);
+  --st-placeholder-tint-fire: rgba(255, 128, 48, 0.16);
+  --st-placeholder-tint-rain: rgba(96, 140, 180, 0.16);
+  --st-placeholder-tint-night: rgba(8, 16, 48, 0.42);
+
+  /* Mockup-only sizes that derive from the spec's numbers */
+  --st-mock-h: 32px;
+  --st-mock-tab-h: 24px;
+}
+
+/* Reduced motion: every duration becomes 0ms; skeleton pulse stops at 0.7 (§2.8, §9.6). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --st-dur-micro: 0ms;
+    --st-dur-short: 0ms;
+    --st-dur-layout: 0ms;
+    --st-dur-pulse: 0ms;
+  }
+}
+:root.st-reduced {
+  --st-dur-micro: 0ms;
+  --st-dur-short: 0ms;
+  --st-dur-layout: 0ms;
+  --st-dur-pulse: 0ms;
+}

@@ -170,13 +170,27 @@ const milestoneOrder = (id) => Number.parseFloat(id.replace(/^m/, ''));
 
 /** Reads every milestone's decisions.md under docsDir, in milestone order, and assigns stable unit IDs. */
 export function extractAll(docsDir) {
-  const root = join(docsDir, 'milestones');
-  const milestones = readdirSync(root)
-    .filter((m) => existsSync(join(root, m, 'decisions.md')))
-    .sort((a, b) => milestoneOrder(a) - milestoneOrder(b));
-  return milestones.flatMap((m) =>
-    parseDecisions(readFileSync(join(root, m, 'decisions.md'), 'utf8'), m).map((u, n) => ({ id: `${m}#${n + 1}`, ...u })),
+  return milestoneDirs(docsDir, 'decisions.md', (a, b) => milestoneOrder(a) - milestoneOrder(b)).flatMap(({ id: m, dir }) =>
+    parseDecisions(readFileSync(join(dir, 'decisions.md'), 'utf8'), m).map((u, n) => ({ id: `${m}#${n + 1}`, ...u })),
   );
+}
+
+/** Milestone roots under docs/: game milestones first, then studio rows (S0, S1, …; STUDIO_ROADMAP.md). */
+const MILESTONE_ROOTS = ['milestones', 'studio-milestones'];
+
+/**
+ * Every milestone folder holding `file`, game milestones first (sorted by `order`), then studio rows
+ * (sorted numerically). `rel` is the folder's repo-relative path, for unit `file` fields.
+ */
+export function milestoneDirs(docsDir, file, order = (a, b) => a.localeCompare(b, 'en', { numeric: true })) {
+  return MILESTONE_ROOTS.flatMap((r, i) => {
+    const root = join(docsDir, r);
+    if (!existsSync(root)) return [];
+    return readdirSync(root)
+      .filter((m) => existsSync(join(root, m, file)))
+      .sort(i === 0 ? order : (a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .map((id) => ({ id, dir: join(root, id), rel: `docs/${r}/${id}` }));
+  });
 }
 
 /** Seeded sample without replacement (mulberry32), so the pilot draw is reproducible. */

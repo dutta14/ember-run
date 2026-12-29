@@ -3,11 +3,11 @@
 // Mechanical like extract-decisions.mjs: each source has a fixed match rule, recorded on every unit; coding happens later.
 // Sources: design/decisions.md (decision table and log), kickoff question tables in milestone architecture.md files,
 // dated owner rules in AGENTS.md and docs/README.md, and owner-requested ROADMAP rows.
-import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitRow } from './extract-decisions.mjs';
+import { splitRow, milestoneDirs } from './extract-decisions.mjs';
 
 const OWNER = /\bowner\b/i;
 const DATED_OWNER = /\(owner(?: rule)?,? (\d{4}-\d{2}-\d{2})\)/i;
@@ -151,10 +151,9 @@ export function extractOwner(repo) {
   const groups = [
     designTable(design).map((u) => ({ ...u, file: 'docs/design/decisions.md' })),
     decisionLog(design).map((u) => ({ ...u, file: 'docs/design/decisions.md' })),
-    readdirSync(join(docs, 'milestones'))
-      .filter((m) => existsSync(join(docs, 'milestones', m, 'architecture.md')))
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-      .flatMap((m) => kickoffQuestions(read(join(docs, 'milestones', m, 'architecture.md')), m).map((u) => ({ ...u, file: `docs/milestones/${m}/architecture.md` }))),
+    milestoneDirs(docs, 'architecture.md').flatMap(({ id: m, dir, rel }) =>
+      kickoffQuestions(read(join(dir, 'architecture.md')), m).map((u) => ({ ...u, file: `${rel}/architecture.md` })),
+    ),
     [...datedOwnerRules(read(join(repo, 'AGENTS.md')), 'AGENTS.md'), ...datedOwnerRules(read(join(docs, 'README.md')), 'docs/README.md')],
     roadmapOwnerRows(read(join(docs, 'ROADMAP.md'))).map((u) => ({ ...u, file: 'docs/ROADMAP.md' })),
   ];
