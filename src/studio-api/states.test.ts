@@ -3,17 +3,33 @@ import { FOX } from '../config/rules/fox';
 import { TERRAIN } from '../config/rules/world';
 import { createFoxPose } from '../render/shared/view3d';
 import { ANIMALS } from './registry';
-import { STATE_IDS, groundAt, isAvailable, sceneAt, states } from './states';
+import { OWLET } from '../config/rules/animals';
+import { SIM } from '../config/rules/engine';
+import { STATE_IDS, firstState, groundAt, isAvailable, sceneAt, states } from './states';
 
 describe('states', () => {
-  it('lists the seven row states for every animal, in order', () => {
+  it('lists the row states for every animal, in order', () => {
     for (const a of ANIMALS) expect(states(a).map((s) => s.id)).toEqual([...STATE_IDS]);
   });
 
   it('lists the fox states the game never plays as unavailable, never faked', () => {
-    expect(states('fox').filter((s) => !s.available).map((s) => s.id)).toEqual(['huddle', 'fear', 'climbOut', 'cheer']);
+    expect(states('fox').filter((s) => !s.available).map((s) => s.id)).toEqual(['huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop']);
     expect(isAvailable('fox', 'huddle')).toBe(false);
-    for (const a of ['rabbit', 'deer', 'owlet'] as const) expect(states(a).every((s) => s.available)).toBe(true);
+    const seven = STATE_IDS.slice(0, 7);
+    for (const a of ['rabbit', 'deer'] as const) expect(states(a).filter((s) => s.available).map((s) => s.id)).toEqual(seven);
+    expect(states('owlet').filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'pickedUp']);
+    expect(states('parentOwl').filter((s) => s.available).map((s) => s.id)).toEqual(['swoop']);
+  });
+
+  it('starts each animal in its first state the game plays', () => {
+    expect(firstState('fox')).toBe('run');
+    expect(firstState('parentOwl')).toBe('swoop');
+  });
+
+  it('plays the swoop once, for as long as the game draws it', () => {
+    for (const [a, id] of [['owlet', 'pickedUp'], ['parentOwl', 'swoop']] as const) {
+      expect(states(a).find((s) => s.id === id)).toMatchObject({ available: true, loop: false, duration: OWLET.SWOOP_S - SIM.DT });
+    }
   });
 
   it('loops run, wade and huddle and gives every state a positive length', () => {
@@ -27,8 +43,18 @@ describe('states', () => {
   it('maps each follower state to the game sim state that plays it', () => {
     const pose = createFoxPose();
     const at = (a: 'rabbit' | 'owlet', s: (typeof STATE_IDS)[number]): string | undefined => sceneAt(a, s, 0.1, pose).followers[0]?.state;
-    expect(STATE_IDS.map((s) => at('rabbit', s))).toEqual(['following', 'following', 'following', 'sheltered', 'scattered', 'escaping', 'banked']);
-    expect(STATE_IDS.map((s) => at('owlet', s))).toEqual(['carried', 'carried', 'carried', 'sheltered', 'scattered', 'escaping', 'banked']);
+    expect(STATE_IDS.slice(0, 7).map((s) => at('rabbit', s))).toEqual(['following', 'following', 'following', 'sheltered', 'scattered', 'escaping', 'banked']);
+    expect(STATE_IDS.slice(0, 8).map((s) => at('owlet', s))).toEqual(['carried', 'carried', 'carried', 'sheltered', 'scattered', 'escaping', 'banked', 'fetched']);
+  });
+
+  it('plays the swoop as the game does: one owlet fetched from the ground, no fox and no stream', () => {
+    const pose = createFoxPose();
+    for (const [a, id] of [['owlet', 'pickedUp'], ['parentOwl', 'swoop']] as const) {
+      const sc = sceneAt(a, id, 0.5, pose);
+      expect(sc).toMatchObject({ foxVisible: false, stream: false, carried: [] });
+      expect(sc.followers).toHaveLength(1);
+      expect(sc.followers[0]).toMatchObject({ kind: 'owlet', state: 'fetched', stateT: 0, y: 0 });
+    }
   });
 
   it('shows the fox only when it is the animal or carries the owlet', () => {

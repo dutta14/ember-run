@@ -82,13 +82,20 @@ describe('studio registry', () => {
       const text = readFileSync(join(__dirname, `../render/three/species/${a}.ts`), 'utf8');
       for (const [, name] of text.matchAll(/PALETTE\.FIXED\.(\w+)/g)) {
         const p = placementOf(`palette.FIXED.${name}`);
-        if (p) expect(p.animals, `palette.FIXED.${name} read by ${a}`).toContain(a);
+        // owlet.ts builds the parent owl too; which of the two draws a colour is the shown-means-drawn check's to say.
+        const readers: readonly string[] = a === 'owlet' ? ['owlet', 'parentOwl'] : [a];
+        if (p) expect(p.animals.some((x) => readers.includes(x)), `palette.FIXED.${name} read by ${a}`).toBe(true);
       }
     }
     expect(tunables('deer').map((t) => t.key)).toContain('palette.FIXED.foxCream');
   });
 
-  it('shows the shared look values (actorArt.LOOK) under all four animals', () => {
-    for (const a of ANIMALS) expect(tunables(a).map((t) => t.key), a).toContain('actorArt.LOOK.warm.pow.1');
+  it('shows the shared look values (actorArt.LOOK) under every animal', () => {
+    for (const a of ANIMALS) expect(tunables(a).map((t) => t.key), a).toContain('actorArt.LOOK.liftMax');
+  });
+
+  it("lists only colours in the parent owl's Colour section", () => {
+    const notColour = tunables('parentOwl').filter((t) => t.section === 'colour' && t.kind !== 'color');
+    expect(notColour.map((t) => t.key)).toEqual([]);
   });
 });

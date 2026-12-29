@@ -29,11 +29,24 @@ vi.mock('three', async (importOriginal) => {
 });
 
 const { ANIMALS, LIGHT_IDS, TIERS, states, createStage, disposeStage, setValue, valueOf, savedValueOf, placementOf } = await import('./index');
-const { ActorWater } = await import('../render/three/actorsWater');
+const { ActorFx } = await import('../render/three/actorsFx');
+const { sceneSignature } = await import('./testHelpers');
+
+/** A signature of the scene the last render drew. */
+function lastDrawn(): number {
+  const scene = rec.renders.at(-1)?.scene;
+  if (!scene) throw new Error('nothing rendered');
+  return sceneSignature(scene);
+}
 
 afterEach(() => {
   rec.renders.length = 0;
 });
+
+/** Whether the stage drew the animal itself: the parent owl in the air, the others on the ground or on the fox. */
+function shows(animal: (typeof ANIMALS)[number], d: { fox: boolean; followers: readonly number[]; parent: readonly number[] }): boolean {
+  return animal === 'parentOwl' ? d.parent.length >= 4 : d.fox || d.followers.length >= 4;
+}
 
 function visibleMeshes(root: Object3D): number {
   let n = 0;
@@ -61,8 +74,7 @@ describe('stage matrix', () => {
             expect(last, `${animal} ${s.id} ${light}`).toBeDefined();
             expect(Number.isFinite(last?.exposure)).toBe(true);
             expect(last?.camera.position.toArray().every(Number.isFinite)).toBe(true);
-            const drawn = stage.drawn();
-            expect(drawn.fox || drawn.followers.length >= 4, `${animal} ${s.id} draws`).toBe(true);
+            expect(shows(animal, stage.drawn()), `${animal} ${s.id} draws`).toBe(true);
             combos++;
           }
         }
@@ -83,6 +95,61 @@ describe('stage time', () => {
     stage.setTime(0.3);
     expect([...stage.drawn().followers]).toEqual(a);
     disposeStage(stage);
+  });
+
+  it('draws the same frame at the same time after a build, a scrub back, a loop wrap or another state, for every animal and state', async () => {
+    const stage = await createStage(document.createElement('canvas'));
+    const at = (d: number): number[] =>
+      [0.25, 0.6, 1].map((k) => {
+        stage.setTime(d * k);
+        stage.render();
+        return lastDrawn();
+      });
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      for (const s of states(animal).filter((x) => x.available)) {
+        stage.setState(s.id);
+        await stage.rebuild();
+        const first = at(s.duration);
+        const where = `${animal} ${s.id}`;
+        stage.setTime(s.duration * 0.1);
+        expect(at(s.duration), `${where}: scrubbed back`).toEqual(first);
+        stage.setTime(s.duration * 0.9);
+        stage.advance(s.duration * 0.2, 1, true);
+        expect(at(s.duration), `${where}: looped`).toEqual(first);
+        stage.applyLight('fire');
+        stage.setState(states(animal).find((x) => x.available && x.id !== s.id)?.id ?? s.id);
+        stage.setTime(0.5);
+        stage.applyLight('calm');
+        stage.setState(s.id);
+        expect(at(s.duration), `${where}: after another state and light`).toEqual(first);
+        stage.setTime(s.duration * 0.6);
+        await stage.rebuild();
+        stage.render();
+        expect(lastDrawn(), `${where}: rebuilt mid-state`).toBe(first[1]);
+      }
+    }
+    disposeStage(stage);
+  }, 60_000);
+
+  it("draws the same frame in compare's Saved and Now panes when nothing has changed, after the live pane rebuilds", async () => {
+    for (const [animal, state] of [['fox', 'run'], ['rabbit', 'cheer'], ['owlet', 'run']] as const) {
+      const live = await createStage(document.createElement('canvas'), { animal, state });
+      live.setTime(0.8);
+      live.setTime(0.2);
+      await live.invalidate();
+      const saved = await createStage(document.createElement('canvas'), { animal, state, mode: 'saved' });
+      for (const t of [0.3, 0.7]) {
+        live.setTime(t);
+        saved.setTime(t);
+        live.render();
+        const a = lastDrawn();
+        saved.render();
+        expect(lastDrawn(), `${animal} ${state} at ${t}`).toBe(a);
+      }
+      disposeStage(live);
+      disposeStage(saved);
+    }
   });
 
   it('stops at the end without loop and wraps with it', async () => {
@@ -240,7 +307,7 @@ describe('stage poses (S1 exit check 2)', () => {
   it('lists only run, jump and wade for the fox, and puts the owlet on the fox in those three', async () => {
     expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade']);
     const stage = await createStage(document.createElement('canvas'), { animal: 'owlet' });
-    for (const s of states('owlet')) {
+    for (const s of states('owlet').filter((x) => x.available)) {
       stage.setState(s.id);
       stage.setTime(0.2);
       expect(stage.drawn().fox, `owlet ${s.id}`).toBe(['run', 'jump', 'wade'].includes(s.id));
@@ -266,6 +333,99 @@ describe('stage poses (S1 exit check 2)', () => {
     }
     disposeStage(stage);
   });
+
+  it('draws both owls in the swoop and keeps the one it is about in the camera', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'parentOwl' });
+    stage.resize(640, 480);
+    expect(stage.state).toBe('swoop');
+    for (const [animal, id] of [['parentOwl', 'swoop'], ['owlet', 'pickedUp']] as const) {
+      stage.setAnimal(animal);
+      stage.setState(id);
+      for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+        stage.setTime(stage.duration() * k);
+        stage.render();
+        const d = stage.drawn();
+        expect(d.fox, `${id} at ${k}`).toBe(false);
+        expect(d.parent.length, `${id} parent at ${k}`).toBe(4);
+        expect(d.followers.length, `${id} owlet at ${k}`).toBe(4);
+        const [x = 0, y = 0, z = 0] = animal === 'parentOwl' ? d.parent : d.followers;
+        const camera = rec.renders.at(-1)?.camera as Camera;
+        camera.updateMatrixWorld();
+        const p = new Vector3(x, y, z).project(camera);
+        expect(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1, `${id} at ${k}: ${p.toArray().map((v) => v.toFixed(2)).join(', ')}`).toBe(true);
+        // Framed to the parent's size, not the owlet's: once picked up, a camera sized to the owlet sits inside the parent.
+        const [px = 0, py = 0, pz = 0, top = 0] = d.parent;
+        expect(camera.position.distanceTo(new Vector3(px, py, pz)), `${id} camera clear of the parent at ${k}`).toBeGreaterThan(3 * (top - py));
+      }
+    }
+    disposeStage(stage);
+  });
+
+  it("carries the owlet off in Picked up: on the ground before the pickup moment, then up in the parent owl's talons", async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'owlet', state: 'pickedUp' });
+    const pick = valueOf('owlMotion.PICK_S');
+    const at = (t: number): { owlet: readonly number[]; parent: readonly number[] } => {
+      stage.setTime(t);
+      stage.render();
+      const d = stage.drawn();
+      return { owlet: d.followers, parent: d.parent };
+    };
+    const before = at(pick * 0.5);
+    expect(before.owlet[1], 'owlet on the ground before the pickup').toBeCloseTo(0, 3);
+    expect(before.parent[1] ?? 0, 'parent still gliding in above it').toBeGreaterThan(before.owlet[3] ?? 0);
+    const after = at(Math.min(stage.duration(), pick + 0.25));
+    expect(after.owlet[1] ?? 0, 'owlet lifted off the ground').toBeGreaterThan(1);
+    expect(Math.hypot((after.owlet[0] ?? 0) - (after.parent[0] ?? 0), (after.owlet[2] ?? 0) - (after.parent[2] ?? 0)), 'owlet under the parent').toBeLessThan(0.1);
+    expect(after.owlet[1] ?? 0, 'owlet hangs below the parent').toBeLessThan(after.parent[1] ?? 0);
+    disposeStage(stage);
+  });
+});
+
+describe('stage framing', () => {
+  /** The parent owl's body height on screen (clip units) at the middle of the swoop. */
+  const onScreen = (stage: Awaited<ReturnType<typeof createStage>>): number => {
+    stage.setTime(stage.duration() / 2);
+    stage.render();
+    const [x = 0, y = 0, z = 0, top = 0] = stage.drawn().parent;
+    const camera = rec.renders.at(-1)?.camera as Camera;
+    camera.updateMatrixWorld();
+    return new Vector3(x, top, z).project(camera).y - new Vector3(x, y, z).project(camera).y;
+  };
+
+  it('keeps the framing when a value changes, so a bigger parent owl draws bigger, in one pane and in compare', async () => {
+    const key = 'followerMotion.parentOwl.scaleBy';
+    expect(placementOf(key)?.animals).toContain('parentOwl');
+    const before = valueOf(key);
+    const live = await createStage(document.createElement('canvas'), { animal: 'parentOwl' });
+    const saved = await createStage(document.createElement('canvas'), { animal: 'parentOwl', mode: 'saved' });
+    for (const st of [live, saved]) st.resize(640, 480);
+    try {
+      const was = onScreen(live);
+      const size = live.frameSize;
+      await setValue(key, before + 1);
+      expect(live.frameSize, 'framing kept').toBe(size);
+      expect(onScreen(live), 'drawn bigger on screen').toBeGreaterThan(was * 1.3);
+      // Compare: Now holds Saved's framing, so the two panes differ in size.
+      live.holdFrameSize(saved.frameSize);
+      expect(onScreen(live), 'Now bigger than Saved').toBeGreaterThan(onScreen(saved) * 1.3);
+      // Reset view frames the bigger owl.
+      live.holdFrameSize(null);
+      live.reframe();
+      expect(live.frameSize).toBeGreaterThan(size * 1.3);
+    } finally {
+      await setValue(key, before);
+      disposeStage(live);
+      disposeStage(saved);
+    }
+  });
+
+  it('frames again when the animal or state changes', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit' });
+    const rabbit = stage.frameSize;
+    stage.setAnimal('deer');
+    expect(stage.frameSize).toBeGreaterThan(rabbit);
+    disposeStage(stage);
+  });
 });
 
 describe('stage never empty', () => {
@@ -277,8 +437,7 @@ describe('stage never empty', () => {
         stage.setState(s.id);
         for (let t = 0; t < s.duration + 1 / 120; t += 1 / 30) {
           stage.setTime(Math.min(t, s.duration));
-          const d = stage.drawn();
-          expect(d.fox || d.followers.length >= 4, `${animal} ${s.id} at ${Math.min(t, s.duration).toFixed(3)}`).toBe(true);
+          expect(shows(animal, stage.drawn()), `${animal} ${s.id} at ${Math.min(t, s.duration).toFixed(3)}`).toBe(true);
         }
       }
     }
@@ -287,21 +446,23 @@ describe('stage never empty', () => {
 });
 
 describe('water ring colour', () => {
-  it('is shown under exactly the animals whose wade leaves a wake (and so its rings)', async () => {
-    let wakes = 0;
-    const real = ActorWater.prototype.pushWake;
-    const spy = vi.spyOn(ActorWater.prototype, 'pushWake').mockImplementation(function (this: InstanceType<typeof ActorWater>, ...a) {
-      wakes++;
+  // A follower's wake sheds no ring (it passes no dt): only the fox's wade drops rings (S1.1 R2).
+  it('is shown under exactly the animals whose wade sheds a ring', async () => {
+    let rings = 0;
+    const real = ActorFx.prototype.add;
+    const spy = vi.spyOn(ActorFx.prototype, 'add').mockImplementation(function (this: InstanceType<typeof ActorFx>, ...a) {
+      if (a[0] === 'ring') rings++;
       real.apply(this, a);
     });
     const stage = await createStage(document.createElement('canvas'), { state: 'wade' });
     const leaves: string[] = [];
     for (const animal of ANIMALS) {
       stage.setAnimal(animal);
+      if (!states(animal).some((x) => x.id === 'wade' && x.available)) continue;
       stage.setState('wade');
-      wakes = 0;
+      rings = 0;
       stage.setTime(stage.duration());
-      if (wakes > 0) leaves.push(animal);
+      if (rings > 0) leaves.push(animal);
     }
     spy.mockRestore();
     disposeStage(stage);

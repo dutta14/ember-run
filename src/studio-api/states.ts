@@ -1,4 +1,4 @@
-import { FOLLOWER } from '../config/rules/animals';
+import { FOLLOWER, OWLET } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { TERRAIN } from '../config/rules/world';
@@ -13,13 +13,14 @@ import type { Animal } from './registry';
 import { STUDIO_STAGE as S } from './settings';
 
 /**
- * The row's state names (S1 decision 5) and, per animal, the game inputs that play each one: a fox pose for the fox,
- * a follower record in one of the game's sim states for the others. A state the animal never plays in the game is
- * listed unavailable, never faked.
+ * The row's state names (S1 decision 5, S1.1 decision 2) and, per animal, the game inputs that play each one: a fox
+ * pose for the fox, a follower record in one of the game's sim states for the others. A state the animal never plays
+ * in the game is listed unavailable, never faked. Picked up (the owlet) and Swoop (the parent owl) are one moment of the
+ * game, its `fetched` swoop, seen from each of the two animals in it.
  */
 
-export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer';
-export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer'];
+export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer' | 'pickedUp' | 'swoop';
+export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop'];
 
 export interface StateInfo {
   id: StateId;
@@ -47,12 +48,18 @@ export interface Scene {
 }
 
 const FOX_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade']);
+/** The seven S1 states every follower species has in the game. */
+const FOLLOWER_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer']);
+const SWOOP_STATES: ReadonlySet<StateId> = new Set(['pickedUp', 'swoop']);
 const LOOPS: ReadonlySet<StateId> = new Set(['run', 'wade', 'huddle']);
 
 /** Which game sim state plays the row state for a follower; the owlet rides the fox while it runs, jumps and wades. */
 function simState(animal: Species, state: StateId): RabbitState {
   if (animal === 'owlet' && FOX_STATES.has(state)) return 'carried';
   switch (state) {
+    case 'pickedUp':
+    case 'swoop':
+      return 'fetched';
     case 'run':
     case 'jump':
     case 'wade':
@@ -70,9 +77,12 @@ function simState(animal: Species, state: StateId): RabbitState {
 
 const isFox = (a: Animal): a is 'fox' => a === 'fox';
 
+/** The follower the stage puts on the ground: the parent owl has no record of its own, it fetches an owlet. */
+const speciesOf = (a: Exclude<Animal, 'fox'>): Species => (a === 'parentOwl' ? 'owlet' : a);
+
 /** Gallop or hop cycle length at speed `v` (s). */
 function cycle(animal: Animal, v: number): number {
-  const hz = isFox(animal) || animal === 'owlet' ? foxGaitHz(v) : followerHz(FOLLOWER_MOTION[animal].cadence, v);
+  const hz = isFox(animal) || animal === 'owlet' || animal === 'parentOwl' ? foxGaitHz(v) : followerHz(FOLLOWER_MOTION[animal].cadence, v);
   return hz > 0 ? 1 / hz : 1;
 }
 
@@ -101,17 +111,38 @@ function duration(animal: Animal, state: StateId): number {
       return goneAt(FOLLOWER.ESCAPE_S - FOLLOWERS_VIEW_3D.update.n * FOLLOWER_POSES_3D.shelter.shrinkMinValues);
     case 'cheer':
       return FOLLOWER_STATES_3D.CHEER_S + S.tail;
+    case 'pickedUp':
+    case 'swoop':
+      // The game stops drawing the swoop at its end, when both owls have faded out.
+      return goneAt(OWLET.SWOOP_S);
   }
 }
 
-/** The row's seven states for `animal`, each with whether the game plays it for that animal. */
+/** The row's states for `animal`, each with whether the game plays it for that animal. */
 export function states(animal: Animal): StateInfo[] {
-  return STATE_IDS.map((id) => ({ id, available: !isFox(animal) || FOX_STATES.has(id), loop: LOOPS.has(id), duration: duration(animal, id) }));
+  return STATE_IDS.map((id) => ({ id, available: isAvailable(animal, id), loop: LOOPS.has(id), duration: duration(animal, id) }));
 }
 
 export function isAvailable(animal: Animal, state: StateId): boolean {
-  return !isFox(animal) || FOX_STATES.has(state);
+  switch (animal) {
+    case 'fox':
+      return FOX_STATES.has(state);
+    case 'parentOwl':
+      return state === 'swoop';
+    case 'owlet':
+      return FOLLOWER_STATES.has(state) || state === 'pickedUp';
+    default:
+      return FOLLOWER_STATES.has(state);
+  }
 }
+
+/** The state an animal starts in: its first available one. */
+export function firstState(animal: Animal): StateId {
+  return STATE_IDS.find((id) => isAvailable(animal, id)) ?? 'run';
+}
+
+/** The swoop states, where the parent owl fetches the owlet (no fox, no stream). */
+export const isSwoop = (state: StateId): boolean => SWOOP_STATES.has(state);
 
 /** Ground height at x: flat, with the stream bed below the surface (y = 0) when there is a stream. */
 export function groundAt(stream: boolean, x: number): number {
@@ -154,7 +185,8 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
   if (isFox(animal)) {
     return { pose: foxPoseAt(state, t, pose), foxVisible: true, followers: [], carried: [], stream: state === 'wade', refuge: false, banked: false };
   }
-  const st = simState(animal, state);
+  const kind = speciesOf(animal);
+  const st = simState(kind, state);
   const refuge = st === 'sheltered' || st === 'banked' || st === 'escaping';
   const stream = refuge || state === 'wade';
   foxPoseAt(state === 'fear' || refuge ? 'run' : state, t, pose);
@@ -164,7 +196,7 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
   const vx = state === 'wade' ? wadeSpeed() : st === 'following' ? FOX.RUN_SPEED : 0;
   const r: Rabbit = {
     id: S.followerId,
-    kind: animal,
+    kind,
     x: 0,
     y: g + y,
     prevX: 0,

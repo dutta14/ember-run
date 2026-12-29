@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@solidjs/testing-library';
+import { fireEvent, screen, within } from '@solidjs/testing-library';
 import { App } from './App';
 import { t } from './copy';
 import { makeStudio, renderWith } from './test/harness';
@@ -70,6 +70,34 @@ describe('studio shell', () => {
     s.setDialog({ kind: 'keys' });
     expect(document.querySelector('.st-app')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('lists the parent owl in the picker with Swoop as its only state, playing once', () => {
+    setup();
+    fireEvent.click(screen.getByRole('radio', { name: /^Parent owl,/ }));
+    const states = within(screen.getByRole('radiogroup', { name: t('studio.states.title') })).getAllByRole('radio');
+    expect(states.map((r) => r.getAttribute('aria-label'))).toEqual(['Swoop, Plays once']);
+    expect(states[0]).toBeChecked();
+  });
+
+  it("lists Picked up among the owlet's states", () => {
+    setup();
+    fireEvent.click(screen.getByRole('radio', { name: /^Owlet,/ }));
+    const states = within(screen.getByRole('radiogroup', { name: t('studio.states.title') }));
+    expect(states.getByRole('radio', { name: 'Picked up, Plays once' })).toBeInTheDocument();
+  });
+
+  it('reaches Parent owl last in the picker by keyboard, with a decorative icon and its unsaved count in its name', () => {
+    const s = setup();
+    const picker = screen.getByRole('radiogroup', { name: t('studio.picker.title') });
+    fireEvent.keyDown(within(picker).getByRole('radio', { name: /^Fox,/ }), { key: 'End' });
+    const owl = within(picker).getByRole('radio', { name: 'Parent owl, 0 unsaved changes' });
+    expect(owl).toBeChecked();
+    expect(owl).toHaveAttribute('tabindex', '0');
+    expect(owl.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(s.view.state).toBe('swoop');
+    s.commit('actorArt.OWL_WING.tip', s.values.live['actorArt.OWL_WING.tip'] ?? 0, 0x123456);
+    expect(within(picker).getByRole('radio', { name: 'Parent owl, 1 unsaved change' })).toBeInTheDocument();
   });
 
   it('shows the S0 empty state for a workspace that is not built yet', () => {

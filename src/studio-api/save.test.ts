@@ -158,7 +158,7 @@ describe('save', () => {
           { key: BACK, from: valueOf(BACK), to: -1 },
           { key: 'rabbitColors.rim', from: valueOf('rabbitColors.rim'), to: 0x1000000 },
           { key: 'rabbitColors.nose', from: valueOf('rabbitColors.nose'), to: 291.5 },
-          { key: 'foxAnim.squashT.n', from: valueOf('foxAnim.squashT.n'), to: 9.1 },
+          { key: 'foxAnim.update.n2', from: valueOf('foxAnim.update.n2'), to: 3.1 },
         ],
       },
       { root },
@@ -189,13 +189,13 @@ describe('save', () => {
   });
 
   it('changes only the right one of two equal literals on one line', () => {
-    const KEY = 'actorArt.OUTLINE.rabbit.0';
-    const line = (): string => readFileSync(join(root, 'src/config/look/actors/shared.ts'), 'utf8').split('\n')[13] ?? '';
+    const KEY = 'actorArt.LOOK.liftBy.deer';
+    const line = (): string => readFileSync(join(root, 'src/config/look/actors/shared.ts'), 'utf8').split('\n')[42] ?? '';
     const before = line();
-    expect(before).toContain('fox: [0.01, 0.03], rabbit: [0.01, 0.028]');
-    const r = save({ changes: [{ key: KEY, from: valueOf(KEY), to: 0.0125 }] }, { root });
+    expect(before).toContain('rabbit: 0.28, deer: 0.28,');
+    const r = save({ changes: [{ key: KEY, from: valueOf(KEY), to: 0.285 }] }, { root });
     expect(r.written).toBe(true);
-    expect(line()).toBe(before.replace('rabbit: [0.01,', 'rabbit: [0.0125,'));
+    expect(line()).toBe(before.replace('deer: 0.28,', 'deer: 0.285,'));
   });
 
   it('reports only the changed key as a conflict and writes none of the others', () => {
@@ -251,5 +251,20 @@ describe('save', () => {
     const motion = (await import(/* @vite-ignore */ join(root, 'src/render/three/species/motion.ts'))) as typeof import('../render/three/species/motion');
     expect(motion.FOX_LOOK.coat).toBe(0x123456);
     expect(motion.FOLLOWER_MOTION.rabbit.hop).toBe(0.31);
+  });
+
+  it("round-trips a parent owl value: the game's swoop code reads the saved size, and the saved file previews no conflict", async () => {
+    inRepo();
+    rmSync(join(root, 'src'), { recursive: true });
+    cpSync(join(REPO, 'src'), join(root, 'src'), { recursive: true, filter: (p) => !p.endsWith('.test.ts') });
+    const KEY = 'followerMotion.parentOwl.scaleBy';
+    expect(tunables('parentOwl').map((t) => t.key)).toContain(KEY);
+    const r = save({ changes: [{ key: KEY, from: valueOf(KEY), to: 3 }] }, { root });
+    expect(r).toMatchObject({ ok: true, written: true, conflicts: [] });
+    const motion = (await import(/* @vite-ignore */ join(root, 'src/render/three/species/motion.ts'))) as typeof import('../render/three/species/motion');
+    const divisor = valueOf('followerMotion.parentOwl.scaleDivisor');
+    expect(motion.FOLLOWER_MOTION['parent-owl'].scale).toBeCloseTo(3 / divisor, 9);
+    expect(motion.FOLLOWER_MOTION['parent-owl'].scale).not.toBeCloseTo(valueOf(KEY) / divisor, 3);
+    expect(previewSave({ changes: [{ key: KEY, from: 3, to: valueOf(KEY) }] }, { root }).conflicts).toEqual([]);
   });
 });

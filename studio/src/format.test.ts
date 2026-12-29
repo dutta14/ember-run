@@ -40,7 +40,7 @@ describe('format', () => {
 
   it('speaks every unit the Characters workspace shows as words', () => {
     const units = new Set(allTunables().map((t) => shownUnit(t)).filter(Boolean));
-    for (const u of ['m/s', 'm/s²', 'px']) expect(units).toContain(u);
+    for (const u of ['m/s', 'px']) expect(units).toContain(u);
     for (const t of allTunables().filter((x) => x.kind !== 'color' && shownUnit(x))) {
       expect(spokenValue(t, t.value), t.key).toMatch(/^(minus )?[\d.]+ [a-z][a-z ]*$/);
     }
