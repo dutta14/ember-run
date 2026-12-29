@@ -12,12 +12,57 @@ const OL = ACTOR_ART.OWLET_LOOK;
  */
 export const RIDE_SEATS = [
   // M96-10: 0.92 → 0.80 seats (× the 1.3 render scale = 1.04× the old riding size; the fox's head and ears stay clear).
-  { x: OWLET_RIDE_3D.seats.front.x, y: OWLET_RIDE_3D.seats.front.y, z: OWLET_RIDE_3D.seats.front.z, scale: OL.ride, yaw: OWLET_RIDE_3D.seats.front.yawDeg * DEG },
-  { x: OWLET_RIDE_3D.seats.back.x, y: OWLET_RIDE_3D.seats.back.y, z: OWLET_RIDE_3D.seats.back.z, scale: OL.ride * OWLET_RIDE_3D.seats.back.scaleBy, yaw: OWLET_RIDE_3D.seats.back.yawDeg * DEG },
+  {
+    get x(): number {
+      return OWLET_RIDE_3D.seats.front.x;
+    },
+    get y(): number {
+      return OWLET_RIDE_3D.seats.front.y;
+    },
+    get z(): number {
+      return OWLET_RIDE_3D.seats.front.z;
+    },
+    get scale(): number {
+      return OL.ride;
+    },
+    get yaw(): number {
+      return OWLET_RIDE_3D.seats.front.yawDeg * DEG;
+    },
+  },
+  {
+    get x(): number {
+      return OWLET_RIDE_3D.seats.back.x;
+    },
+    get y(): number {
+      return OWLET_RIDE_3D.seats.back.y;
+    },
+    get z(): number {
+      return OWLET_RIDE_3D.seats.back.z;
+    },
+    get scale(): number {
+      return OL.ride * OWLET_RIDE_3D.seats.back.scaleBy;
+    },
+    get yaw(): number {
+      return OWLET_RIDE_3D.seats.back.yawDeg * DEG;
+    },
+  },
 ] as const;
 
 /** O5: how much of the fox's pitch / bob the carried owlet's head and body cancel. */
-export const RIDE_STEADY = { head: OWLET_RIDE_3D.steady.head, body: OWLET_RIDE_3D.steady.body, bob: OWLET_RIDE_3D.steady.bob, lean: OWLET_RIDE_3D.steady.leanDeg * DEG } as const;
+export const RIDE_STEADY = {
+  get head(): number {
+    return OWLET_RIDE_3D.steady.head;
+  },
+  get body(): number {
+    return OWLET_RIDE_3D.steady.body;
+  },
+  get bob(): number {
+    return OWLET_RIDE_3D.steady.bob;
+  },
+  get lean(): number {
+    return OWLET_RIDE_3D.steady.leanDeg * DEG;
+  },
+};
 
 /**
  * O5 look-arounds: every 2.5–5 s the head turns 40–70° (toward the camera), 250 ms in, 500 ms hold,
@@ -91,9 +136,6 @@ interface SwoopPose {
   owlet: number;
 }
 
-const HOLD_S = ACTOR_ART.OWL_WING.holdS;
-const BEATS_AT = OWL_MOTION_3D.PICK_S + HOLD_S;
-
 const bez = (u: number, i: 0 | 1 | 2): number => {
   const v = 1 - u;
   return v * v * v * OWL_MOTION_3D.P[0][i] + 3 * v * v * u * OWL_MOTION_3D.P[1][i] + 3 * v * u * u * OWL_MOTION_3D.P[2][i] + u * u * u * OWL_MOTION_3D.P[3][i];
@@ -101,11 +143,12 @@ const bez = (u: number, i: 0 | 1 | 2): number => {
 
 /** Wing stroke at swoop time `t`: glide at a 5° dihedral, two full beats, then a shallow climb-out beat. */
 function swoopFlap(t: number): number {
-  const b = t - BEATS_AT;
+  const holdS = ACTOR_ART.OWL_WING.holdS;
+  const b = t - (OWL_MOTION_3D.PICK_S + holdS);
   // M96-10: wings fully spread (flap 0) through the pickup, so the dark leading edge and the fingers read.
   const hold = Math.abs(t - OWL_MOTION_3D.PICK_S);
-  if (hold <= HOLD_S) return 0;
-  if (b < 0) return OWLET_IDLE_3D.swoopFlap.ret * DEG * Math.min(1, (hold - HOLD_S) / OWL_MOTION_3D.HOLD_EASE_S);
+  if (hold <= holdS) return 0;
+  if (b < 0) return OWLET_IDLE_3D.swoopFlap.ret * DEG * Math.min(1, (hold - holdS) / OWL_MOTION_3D.HOLD_EASE_S);
   if (b < 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret2 * DEG * Math.min(1, b / OWL_MOTION_3D.HOLD_EASE_S) + OWLET_IDLE_3D.swoopFlap.ret3 * DEG * Math.cos((b / OWL_MOTION_3D.BEAT_S) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * OWL_MOTION_3D.BEAT_S))) ** OWLET_IDLE_3D.swoopFlap.ret4;
   if (b >= 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret5 * DEG + OWLET_IDLE_3D.swoopFlap.ret6 * DEG * Math.cos(((b - 2 * OWL_MOTION_3D.BEAT_S) / OWLET_IDLE_3D.swoopFlap.cosX) * Math.PI * 2);
   return OWLET_IDLE_3D.swoopFlap.ret7 * DEG;

@@ -1,9 +1,9 @@
-import { Color } from 'three';
 import { h01 } from '../frame';
 import type { RefugeView } from './types';
 import { STREAM_3D } from '../../../config/look/three/refuges';
+import { liveColor } from '../liveColor';
 
-export const C_SPARK = new Color(STREAM_3D.C_SPARK);
+export const C_SPARK = liveColor(() => STREAM_3D.C_SPARK);
 
 /** Stream: water sparkles while it's live, and the water bloom when it banks. */
 export const streamView: RefugeView<'stream'> = {
@@ -25,7 +25,7 @@ export const streamView: RefugeView<'stream'> = {
         const ph = (tt % 1.2) / 1.2;
         const sx = d.x0 + h01(cyc * 3 + k, id + 41) * (d.x1 - d.x0);
         const sz = (h01(cyc * 5 + k, id + 7) - 0.5) * 2;
-        fx.glows.pushC(sx, wy + 0.04, sz, 0.12, 0.12, C_SPARK, Math.sin(ph * Math.PI), 0, 2.5, 0, k);
+        fx.glows.pushC(sx, wy + 0.04, sz, 0.12, 0.12, C_SPARK(), Math.sin(ph * Math.PI), 0, 2.5, 0, k);
       }
     }
     if (r.state === 'banked' && ages.bankAge < 0.6) {
@@ -33,7 +33,7 @@ export const streamView: RefugeView<'stream'> = {
       const k = ages.bankAge / 0.6;
       const ek = 1 - (1 - k) * (1 - k) * (1 - k);
       const br = rx + (3 - rx) * ek;
-      fx.rings.pushC((d.x0 + d.x1) / 2, wy + 0.04, 0, br * 2, br * 2 * 0.55, C_SPARK, (fl.reducedFlash ? 0.5 : 0.8) * (1 - k), 0, fl.reducedFlash ? 0.05 : 0.3, 1, 0);
+      fx.rings.pushC((d.x0 + d.x1) / 2, wy + 0.04, 0, br * 2, br * 2 * 0.55, C_SPARK(), (fl.reducedFlash ? 0.5 : 0.8) * (1 - k), 0, fl.reducedFlash ? 0.05 : 0.3, 1, 0);
     }
   },
 };

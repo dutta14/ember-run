@@ -10,13 +10,14 @@ import { RefugeGround } from './refugeGround';
 import { viewOf, type RefugeFx } from './refugeKinds';
 import { REFUGE_3D } from '../../config/look/three/refuges';
 import { PALETTE } from '../../config/look/palette';
+import { liveColor } from './liveColor';
 
-const C_COOL = new Color(PALETTE.FIXED.coolRing);
-const C_FAILED = new Color(PALETTE.FIXED.failedRing);
-const C_SWEEP = new Color(PALETTE.FIXED.sweep);
-export const C_SPARK = new Color(REFUGE_3D.C_SPARK);
+const C_COOL = liveColor(() => PALETTE.FIXED.coolRing);
+const C_FAILED = liveColor(() => PALETTE.FIXED.failedRing);
+const C_SWEEP = liveColor(() => PALETTE.FIXED.sweep);
+export const C_SPARK = liveColor(() => REFUGE_3D.C_SPARK);
 const NEVER = -99;
-export const C_GLINT = new Color(REFUGE_3D.C_GLINT);
+export const C_GLINT = liveColor(() => REFUGE_3D.C_GLINT);
 
 /**
  * Refuges in 3D: a danger ring that warms with exposure (plus the fail-sweep arc), the
@@ -133,13 +134,13 @@ export class RefugeLayer {
         const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);
         if (sweep > 0.01) {
           const r2 = rx + 0.12;
-          this.rings.pushC(midX, wy + 0.035, 0, r2 * 2, r2 * 2 * 0.55, C_SWEEP, 1, 0, 0.06 / r2, sweep, 0);
+          this.rings.pushC(midX, wy + 0.035, 0, r2 * 2, r2 * 2 * 0.55, C_SWEEP(), 1, 0, 0.06 / r2, sweep, 0);
         }
       } else if (r.state === 'banked' && bankAge < 3) {
         const k = Math.min(1, bankAge / 0.3);
-        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_COOL, 1 - bankAge / 3, 0, (0.12 + 0.06 * k) / rx, 1, 0);
+        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_COOL(), 1 - bankAge / 3, 0, (0.12 + 0.06 * k) / rx, 1, 0);
       } else if (r.state === 'failed' && failAge < 3) {
-        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_FAILED, 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
+        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_FAILED(), 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
       }
 
       // Banked payoff: rising motes, protected glints.
@@ -150,14 +151,14 @@ export class RefugeLayer {
             if (tt <= 0 || tt >= 1) continue;
             const mx = d.x0 + h01(k, id + 3) * (d.x1 - d.x0 + 0.5);
             const mz = (h01(k, id + 5) - 0.5) * 2;
-            this.glows.pushC(mx, wy + 0.5 + 3.5 * tt, mz, 0.12, 0.12, C_SPARK, Math.sin(tt * Math.PI), 0, 3, 0, k);
+            this.glows.pushC(mx, wy + 0.5 + 3.5 * tt, mz, 0.12, 0.12, C_SPARK(), Math.sin(tt * Math.PI), 0, 3, 0, k);
           }
         }
         if (r.protected && bankAge < 1.2) {
           const gr = Math.min(1.6, half + 0.2) + 0.4;
           for (let k = 0; k < 8; k++) {
             const ang = (k / 8) * Math.PI * 2 + bankAge;
-            this.glows.pushC(midX + Math.cos(ang) * gr, wy + 2, Math.sin(ang) * gr, 0.22, 0.22, C_GLINT, 1 - bankAge / 1.2, 0, 3, 0, k);
+            this.glows.pushC(midX + Math.cos(ang) * gr, wy + 2, Math.sin(ang) * gr, 0.22, 0.22, C_GLINT(), 1 - bankAge / 1.2, 0, 3, 0, k);
           }
         }
       }

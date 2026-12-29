@@ -74,7 +74,7 @@ void main() {
 }
 `;
 
-const WATER_FRAG = /* glsl */ `
+const WATER_FRAG = (): string => /* glsl */ `
 uniform float uTime;
 uniform vec3 uShallow;
 uniform vec3 uDeep;
@@ -255,7 +255,7 @@ export class StreamWater {
     };
     const wm = new ShaderMaterial({
       vertexShader: WATER_VERT,
-      fragmentShader: WATER_FRAG,
+      fragmentShader: WATER_FRAG(),
       uniforms: { ...this.uniforms, uFogColor: fog.uFogColor, uFogK: fog.uFogK, uFogMax: fog.uFogMax },
     });
     this.mesh = new Mesh(wg, wm);

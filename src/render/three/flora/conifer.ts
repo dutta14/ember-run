@@ -11,7 +11,6 @@ import { BUILDER_3D, CONIFER_3D } from '../../../config/look/three/trees';
  */
 const TC = TREE_ART.TREE_CARDS;
 const CF = TC.conifer;
-const ASPECT = TC.needle.aspect;
 const DEG = Math.PI / 180;
 
 /** Crown form: `spire` (tall slender spruce, sparser see-through top, ref #2) or `skirt` (broad dense fir skirt, ref #1). */
@@ -87,7 +86,7 @@ interface Branch {
 
 /** A needle card along `spine` at the fixed needle aspect (width = aspect × spine length). */
 function needleCard(b: Builder, spine: readonly V3[], vs: readonly number[], rimKs: readonly number[], lat: V3, roll: number, br: Branch, seed: number, out: V3, cn: CardNormal, scale = 1): void {
-  spineCard(b, spine, vs, rimKs, lat, roll, ASPECT * polyLen(spine) * scale, 1, br.id, [0, br.y, 0], CARD_NEEDLE, seed, out, cn, softFloor);
+  spineCard(b, spine, vs, rimKs, lat, roll, TC.needle.aspect * polyLen(spine) * scale, 1, br.id, [0, br.y, 0], CARD_NEEDLE, seed, out, cn, softFloor);
 }
 
 /** One branch spray (LOD0 §2.2/§2.3, LOD1 §6.1). */

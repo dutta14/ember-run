@@ -15,8 +15,7 @@ const DEG = Math.PI / 180;
 /** Crown-piece ids at or above this are aspen "survivor" clumps (they shrivel rather than vanish on collapse). */
 export const ASPEN_SURVIVOR = 10;
 
-const C: V3 = [0, AS.centre, 0];
-const crownOut = (p: V3): V3 => norm(sub(p, C));
+const crownOut = (p: V3): V3 => norm(sub(p, [0, AS.centre, 0]));
 const bend = (h: number): number => 0.015 * Math.sin(Math.PI * h * 1.5);
 const sstep = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

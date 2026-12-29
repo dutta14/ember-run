@@ -4,9 +4,9 @@ import { FIRE_ART } from '../../config/look/fire';
 import { valueNoise1D } from '../../sim/noise';
 import type { Batch } from './batch';
 import type { Frame } from './frame';
-import { lin } from './species/kit';
 import { PALETTE } from '../../config/look/palette';
 import { ACTOR_FX_COLORS_3D } from '../../config/look/actors/stage';
+import { liveColor } from './liveColor';
 
 const EC = FIRE_ART.EMBER_CARRY;
 /** M96-4: carried-ember halo quad side at actor scale `S` (smaller and behind the head; the face is never hidden). */
@@ -15,15 +15,39 @@ export const emberHaloSide = (S: number, fading: boolean): number => (fading ? 0
 /** Pool size of one-shot effects (rings, splashes, droplets). */
 export const MAX_FX = 48;
 
+const emberCoreC = liveColor(() => PALETTE.FIXED.emberCore);
+const emberGlowC = liveColor(() => PALETTE.FIXED.emberGlow);
+const emberFadeC = liveColor(() => PALETTE.FIXED.emberFade);
+const driftCoreC = liveColor(() => PALETTE.FIXED.driftCore);
+const driftGlowC = liveColor(() => PALETTE.FIXED.driftGlow);
+const splashC = liveColor(() => ACTOR_FX_COLORS_3D.splash);
+const dropC = liveColor(() => ACTOR_FX_COLORS_3D.drop);
+const ringC = liveColor(() => PALETTE.FIXED.rabbitTail);
 export const C = {
-  emberCore: lin(PALETTE.FIXED.emberCore),
-  emberGlow: lin(PALETTE.FIXED.emberGlow),
-  emberFade: lin(PALETTE.FIXED.emberFade),
-  driftCore: lin(PALETTE.FIXED.driftCore),
-  driftGlow: lin(PALETTE.FIXED.driftGlow),
-  splash: lin(ACTOR_FX_COLORS_3D.splash),
-  drop: lin(ACTOR_FX_COLORS_3D.drop),
-  ring: lin(PALETTE.FIXED.rabbitTail),
+  get emberCore(): Color {
+    return emberCoreC();
+  },
+  get emberGlow(): Color {
+    return emberGlowC();
+  },
+  get emberFade(): Color {
+    return emberFadeC();
+  },
+  get driftCore(): Color {
+    return driftCoreC();
+  },
+  get driftGlow(): Color {
+    return driftGlowC();
+  },
+  get splash(): Color {
+    return splashC();
+  },
+  get drop(): Color {
+    return dropC();
+  },
+  get ring(): Color {
+    return ringC();
+  },
 };
 
 type FxKind = 'ring' | 'drop' | 'splash' | 'droplet';

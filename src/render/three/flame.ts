@@ -68,12 +68,14 @@ function glslRamp(name: string, s: Stop[]): string {
 /** `vec4 wildRamp(float T)` and `vec4 backRamp(float T)` (linear rgb, alpha). */
 export const FLAME_RAMP_GLSL = glslRamp('wildRamp', WILD) + glslRamp('backRamp', BACK);
 
-const blue = hexLin(FIRE_ART.FLAME.blueRoot);
-export const FLAME_BLUE_GLSL = `const vec3 FLAME_BLUE = vec3(${f(blue[0])}, ${f(blue[1])}, ${f(blue[2])});\n`;
+export const FLAME_BLUE_GLSL = (): string => {
+  const blue = hexLin(FIRE_ART.FLAME.blueRoot);
+  return `const vec3 FLAME_BLUE = vec3(${f(blue[0])}, ${f(blue[1])}, ${f(blue[2])});\n`;
+};
 
 // M4.5 F1/F2: core → mid → tip ramp (T = 1 → 0) for ground sheets and crown tongues; alpha comes from wildRamp.
 const F2 = FIRE_ART.FLAME2;
-export const FLAME2_RAMP_GLSL = glslRamp('flame2Ramp', [
+export const FLAME2_RAMP_GLSL = (): string => glslRamp('flame2Ramp', [
   { t: 0, rgb: hexLin(F2.tip), a: 1 },
   { t: 0.5, rgb: hexLin(F2.mid), a: 1 },
   { t: 1, rgb: hexLin(F2.core), a: 1 },

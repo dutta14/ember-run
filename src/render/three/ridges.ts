@@ -93,7 +93,7 @@ void main() {
 }
 `;
 
-const FRAG = /* glsl */ `
+const FRAG = (): string => /* glsl */ `
 uniform vec3 uFlat;
 uniform vec3 uRock;
 uniform vec3 uCrest;
@@ -285,7 +285,7 @@ export class Ridges {
         uImpFire: { value: this.impFire },
       };
       // M4.94 W5: coverage-blended edges; still writes depth, and renderOrder keeps far → near.
-      const mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: DoubleSide, transparent: true, depthWrite: true, blending: NormalBlending });
+      const mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(), uniforms: u, side: DoubleSide, transparent: true, depthWrite: true, blending: NormalBlending });
       const mesh = new Mesh(g, mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = -900 + i;
@@ -297,7 +297,7 @@ export class Ridges {
         const gi = new BufferGeometry();
         for (const name of Object.keys(g.attributes)) gi.setAttribute(name, g.getAttribute(name));
         gi.setIndex(g.getIndex());
-        imp = new Mesh(gi, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: DoubleSide, transparent: true, depthWrite: false, blending: NormalBlending }));
+        imp = new Mesh(gi, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(), uniforms: u, side: DoubleSide, transparent: true, depthWrite: false, blending: NormalBlending }));
         imp.frustumCulled = false;
         imp.renderOrder = mesh.renderOrder + 0.5;
         imp.name = `ridge-${i}-spires`;

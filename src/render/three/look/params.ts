@@ -4,7 +4,7 @@ import type { LookMood, LookParams, LookSpec } from './types';
 
 /**
  * Pure mood → look blend (actor-fidelity-spec §2). No three.js objects, so it is unit-tested directly.
- * Runs per family per frame: config colours are linearised once at load and per-spec values once per spec,
+ * Runs per family per frame: config colours are linearised once per change (`lins`) and per-spec values once per spec,
  * and `lookParams` writes into a caller-owned scratch, so the steady state allocates nothing.
  */
 
@@ -23,12 +23,27 @@ function mixRgbTo(out: Rgb, a: Readonly<Rgb>, b: Readonly<Rgb>, t: number): Rgb 
 type Row3 = readonly [number, number, number];
 type ColRow = readonly [Rgb, Rgb, Rgb];
 const linRow = (r: Row3): ColRow => [hexLin(r[0]), hexLin(r[1]), hexLin(r[2])];
-const WARM_ROW = linRow(L.warm.col);
-const COOL_ROW = linRow(L.cool.col);
-const SMOKE_WARM = hexLin(L.smoke.warm);
-const SMOKE_COOL = hexLin(L.smoke.cool);
-const SOAK_COOL = hexLin(L.soak.cool);
-const BACKLIT_L = luminance(hexLin(L.backlit.col));
+/** The config colours, linearised; re-built only when one of their hexes changes (decision 28: live, no per-frame allocation). */
+interface LinCols {
+  warm: ColRow;
+  cool: ColRow;
+  smokeWarm: Rgb;
+  smokeCool: Rgb;
+  soakCool: Rgb;
+  backlitL: number;
+}
+let linKey: readonly number[] = [];
+let linCols: LinCols | null = null;
+function lins(): LinCols {
+  const w = L.warm.col;
+  const c = L.cool.col;
+  const k = linKey;
+  if (!linCols || w[0] !== k[0] || w[1] !== k[1] || w[2] !== k[2] || c[0] !== k[3] || c[1] !== k[4] || c[2] !== k[5] || L.smoke.warm !== k[6] || L.smoke.cool !== k[7] || L.soak.cool !== k[8] || L.backlit.col !== k[9]) {
+    linKey = [w[0], w[1], w[2], c[0], c[1], c[2], L.smoke.warm, L.smoke.cool, L.soak.cool, L.backlit.col];
+    linCols = { warm: linRow(w), cool: linRow(c), smokeWarm: hexLin(L.smoke.warm), smokeCool: hexLin(L.smoke.cool), soakCool: hexLin(L.soak.cool), backlitL: luminance(hexLin(L.backlit.col)) };
+  }
+  return linCols;
+}
 
 /** Blend a [calm, approaching, crown] row by nearness: calm holds to 0.15, approach by 0.45, crown by 0.8. */
 function row(r: Row3, n: number): number {
@@ -82,7 +97,7 @@ function fallbackBgL(n: number, s: number): number {
 function predictedContrast(spec: LookSpec, n: number, bgL: number, backlit: number, lift = 0): number {
   const { coatL, lineL } = specLums(spec);
   const bodyL = coatL * (mix(L.bodyLight[0], L.bodyLight[1], smoothstep(0.2, 0.9, n)) + lift);
-  const edgeL = Math.min(1, BACKLIT_L * (backlit / L.backlit.max) * 0.6);
+  const edgeL = Math.min(1, lins().backlitL * (backlit / L.backlit.max) * 0.6);
   return Math.max(contrast(bodyL, bgL), contrast(lineL, bgL), backlit > 0 ? contrast(edgeL, bgL) : 0);
 }
 
@@ -105,15 +120,16 @@ export function lookParams(spec: LookSpec, mood: LookMood, backdropOn = false, o
   const px = spec.contour === 'large' ? L.contour.px : L.contour.pxSmall;
   const fireK = smoothstep(0.15, 0.5, n);
 
-  mixRgbTo(out.warmCol, rowColTo(out.warmCol, WARM_ROW, n), SMOKE_WARM, sk);
+  const lc = lins();
+  mixRgbTo(out.warmCol, rowColTo(out.warmCol, lc.warm, n), lc.smokeWarm, sk);
   const warmPow = Math.max(1, mix(row(L.warm.pow, n), L.smoke.warmPow, sk));
   let warmI = mix(row(L.warm.i, n), Math.max(row(L.warm.i, n), L.smoke.warmI * fireK), sk);
-  mixRgbTo(out.coolCol, rowColTo(out.coolCol, COOL_ROW, n), SMOKE_COOL, sk);
+  mixRgbTo(out.coolCol, rowColTo(out.coolCol, lc.cool, n), lc.smokeCool, sk);
   let coolPow = mix(row(L.cool.pow, n), L.smoke.coolPow, sk);
   let coolI = mix(row(L.cool.i, n), L.smoke.coolI, sk);
   if (soak > 0) {
     warmI *= mix(1, L.soak.warmK, soak);
-    mixRgbTo(out.coolCol, out.coolCol, SOAK_COOL, soak);
+    mixRgbTo(out.coolCol, out.coolCol, lc.soakCool, soak);
     coolPow = mix(coolPow, L.soak.coolPow, soak);
     coolI = mix(coolI, L.soak.coolI, soak);
   }

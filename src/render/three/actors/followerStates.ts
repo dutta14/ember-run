@@ -15,9 +15,8 @@ import type { ActorParts, Placement, StateCtx } from './parts';
 import type { Riders } from './riders';
 import { FOLLOWER_STATES_3D, FOLLOWER_POSES_3D } from '../../../config/look/actors/stage';
 
-/** M4.9 airborne pose tuning, and the hardest landing's squash (normalises the follower touchdown dip). */
+/** M4.9 airborne pose tuning. */
 const AIR = ACTOR_ART.MOTION.air;
-const LAND_MAX = ACTOR_ART.MOTION.land.base + ACTOR_ART.MOTION.land.perImpact;
 
 /**
  * The follower states (architecture §3.5, `FollowerMotion`): each writes a `Placement` from the sim state and the
@@ -176,7 +175,7 @@ export class FollowerStates {
     // Touchdown: dip (and squash, if the body squashes) by the impact speed.
     const drop = landDrop(m, calm);
     o.sq *= 1 - drop;
-    o.y -= AIR.landDip * b.top * Sa * (drop / LAND_MAX);
+    o.y -= AIR.landDip * b.top * Sa * (drop / (ACTOR_ART.MOTION.land.base + ACTOR_ART.MOTION.land.perImpact));
     o.airK = air;
     o.jumpK = m.jump;
     if (r.vx < FOLLOWER_POSES_3D.follow.n2) o.yaw = Math.PI;

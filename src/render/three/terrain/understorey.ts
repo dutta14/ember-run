@@ -17,6 +17,7 @@ import { h01, type Frame } from '../frame';
 import { emissiveLambert, lambert, type FogUniforms } from '../materials';
 import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_TILT, trampleK } from './shared';
 import { TERRAIN_SHARED_3D } from '../../../config/look/three/terrain';
+import { liveColor } from '../liveColor';
 
 /** The understorey's content: the `shrub` and `tuft` scenery kits. */
 export interface UnderstoreyKits {
@@ -25,7 +26,7 @@ export interface UnderstoreyKits {
 }
 
 // M96-1: low dark stubble (L* 16, ~9 L* under the ash), not black spikes.
-const C_STUBBLE = new Color(GROUND_ART.ASH.stubble);
+const C_STUBBLE = liveColor(() => GROUND_ART.ASH.stubble);
 
 /** Shrubs (leaf-mass lobes, charred stumps once burnt) and grass tufts (blade clusters, ash stubble). */
 export class Understorey {
@@ -90,17 +91,17 @@ export class Understorey {
         // §4.1b: a small charred stump instead of vanishing.
         k = 0.32;
         ky = 0.7;
-        col.copy(C_CHAR);
+        col.copy(C_CHAR());
       } else if (st === CELL_BURNING && fire) {
         const I = fire.layerIntensity(c, LAYER.SHRUB);
         const left = fire.cellFuel(c, LAYER.SHRUB) / (fire.cellFuel0(c, LAYER.SHRUB) || 1);
         k = 0.55 + 0.45 * left;
-        col.copy(C_CHAR).lerp(this.tmp.setHex(0x3a2418), left);
+        col.copy(C_CHAR()).lerp(this.tmp.setHex(0x3a2418), left);
         // M96-5: a charcoal mass with a low ember glow under the flame cards, not a salmon blob.
         const e = GROUND_ART.PROP_FIRE.shrubEm[0] + GROUND_ART.PROP_FIRE.shrubEm[1] * I;
-        er = C_EMBER.r * e;
-        eg = C_EMBER.g * e;
-        eb = C_EMBER.b * e;
+        er = C_EMBER().r * e;
+        eg = C_EMBER().g * e;
+        eb = C_EMBER().b * e;
       } else {
         col.copy(f.colors.shrub);
         col.offsetHSL(0, 0, (hs - 0.5) * 0.04);
@@ -168,7 +169,7 @@ export class Understorey {
         this.s.set(sc, sc * (burnt ? GROUND_ART.ASH.stubbleH[0] + GROUND_ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TERRAIN_SHARED_3D.TRAMPLE_FLAT) * flat), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
-        if (burnt) col.copy(C_STUBBLE).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
+        if (burnt) col.copy(C_STUBBLE()).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
         else {
           // W6: the instance colour is the blade tip (calm GROUND_ART.GRASS.tip), the vertex ramp darkens the base.
           col

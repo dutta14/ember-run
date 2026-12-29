@@ -24,6 +24,7 @@ import { packProps, PROP_IDS, type PropHandle, type PropId } from './propPack';
 import { boulderVariant, KIND_ATTR, PROP_BOULDER, PROP_LOG, PROP_STUMP, type PropKind } from './propKinds';
 import { floorY, meander } from './terrain';
 import { PROPS_3D } from '../../config/look/three/scene';
+import { liveColor } from './liveColor';
 
 /**
  * §C.7 props: boulders, rock clusters, fallen logs and stumps, placed deterministically per 64 m
@@ -31,7 +32,6 @@ import { PROPS_3D } from '../../config/look/three/scene';
  * the other kinds' vertices collapse to a point), so props cost one draw (+1 shadow caster).
  */
 const P = GROUND_ART.PROPS;
-const PROP_CHUNK_M = P.chunkM;
 
 export interface PropSpec {
   kind: PropKind;
@@ -53,9 +53,9 @@ export function inRunBand(z: number): boolean {
 
 /** Jittered stepping along a chunk: first offset in [0, max), then steps in [min, max]. */
 function stepRow(chunk: number, seed: number, salt: number, min: number, max: number, emit: (x: number, k: number) => void): void {
-  const x0 = chunk * PROP_CHUNK_M;
+  const x0 = chunk * P.chunkM;
   let x = x0 + h01(chunk * 131 + seed, salt) * max;
-  for (let k = 0; x < x0 + PROP_CHUNK_M && k < 64; k++) {
+  for (let k = 0; x < x0 + P.chunkM && k < 64; k++) {
     emit(x, k);
     x += min + (max - min) * h01(chunk * 977 + k * 31 + seed, salt + 1);
   }
@@ -136,12 +136,11 @@ function patchKind(shader: WebGLProgramParametersWithUniforms): void {
     shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nif (abs(${KIND_ATTR} - iKind) > 0.5) transformed = vec3(0.0);`);
 }
 
-const CAP = P.cap;
-const C_CHAR = new Color(P.colors.char);
-const C_FIRE_TINT = new Color(P.colors.fireTint);
-export const C_EMBER = new Color(PROPS_3D.C_EMBER);
-const C_ROCK_FIRE = new Color(GROUND_ART.ROCK_FIRE.tint);
-const C_ROCK_SOOT = new Color(GROUND_ART.ROCK_FIRE.soot);
+const C_CHAR = liveColor(() => P.colors.char);
+const C_FIRE_TINT = liveColor(() => P.colors.fireTint);
+export const C_EMBER = liveColor(() => PROPS_3D.C_EMBER);
+const C_ROCK_FIRE = liveColor(() => GROUND_ART.ROCK_FIRE.tint);
+const C_ROCK_SOOT = liveColor(() => GROUND_ART.ROCK_FIRE.soot);
 const PF = GROUND_ART.PROP_FIRE;
 const pf = (v: number): string => v.toFixed(3);
 /**
@@ -184,14 +183,16 @@ export class PropsView {
   private readonly s = new Vector3();
   private readonly up = new Vector3(0, 1, 0);
   private readonly c = new Color();
+  /** Instance capacity (P.cap at construction). */
+  private readonly cap: number = P.cap;
 
   constructor(
     fog: FogUniforms,
     private handles: Readonly<Record<PropId, PropHandle>>,
   ) {
-    this.kindArr = new Float32Array(CAP);
+    this.kindArr = new Float32Array(this.cap);
     this.kindAttr = new InstancedBufferAttribute(this.kindArr, 1).setUsage(DynamicDrawUsage);
-    this.em = new Float32Array(CAP * 4);
+    this.em = new Float32Array(this.cap * 4);
     this.emAttr = new InstancedBufferAttribute(this.em, 4).setUsage(DynamicDrawUsage);
     const g = this.pack();
     // 'crack' emissive: burning/cooling logs show the M2 glowing cracks; rocks never do.
@@ -203,9 +204,9 @@ export class PropsView {
       shader.fragmentShader = patchPropLight(shader.fragmentShader);
     };
     mat.customProgramCacheKey = () => 'er-props';
-    this.mesh = new InstancedMesh(g, mat, CAP);
+    this.mesh = new InstancedMesh(g, mat, this.cap);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(CAP * 3).fill(1), 3).setUsage(DynamicDrawUsage);
+    this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(this.cap * 3).fill(1), 3).setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.name = 'props';
@@ -265,14 +266,14 @@ export class PropsView {
     const dens = f.art.props;
     const fire = f.title ? null : f.world.fire;
     const half = halfWidthAt(f, P.floorZFar, 1.15);
-    const k0 = Math.floor((f.camX - half) / PROP_CHUNK_M);
-    const k1 = Math.floor((f.camX + half) / PROP_CHUNK_M);
+    const k0 = Math.floor((f.camX - half) / P.chunkM);
+    const k1 = Math.floor((f.camX + half) / P.chunkM);
     for (const k of this.chunks.keys()) if (k < k0 - 2 || k > k1 + 2) this.chunks.delete(k);
     const n1 = f.n;
     let n = 0;
-    for (let k = k0; k <= k1 && n < CAP; k++) {
+    for (let k = k0; k <= k1 && n < this.cap; k++) {
       for (const p of this.chunk(k, seed)) {
-        if (n >= CAP) break;
+        if (n >= this.cap) break;
         if (p.h > dens) continue;
         if (Math.abs(p.x - f.camX) > halfWidthAt(f, p.z, 1.1)) continue;
         if (!propAllowed(p, t)) continue;
@@ -311,8 +312,8 @@ export class PropsView {
         this.m.compose(this.v, this.q, this.s);
         this.mesh.setMatrixAt(n, this.m);
         // Fire mood darkens and warms the calm palette (§C.7 calm → n = 1); charred logs go to charcoal.
-        this.c.copy(WHITE).lerp(C_FIRE_TINT, n1);
-        if (char > 0) this.c.copy(C_CHAR);
+        this.c.copy(WHITE).lerp(C_FIRE_TINT(), n1);
+        if (char > 0) this.c.copy(C_CHAR());
         // ── M4.5 W fix3 (P1-4): stone beside the fire reads as lit stone, not a salmon glow: the fire lights hit a
         // darker, warm-brown albedo (blend capped at GROUND_ART.ROCK_FIRE.k), soot-dark once the ground has burnt. ──
         if (fire && p.kind !== PROP_LOG) {
@@ -320,15 +321,15 @@ export class PropsView {
           for (let dc = -3; dc <= 3; dc++) heat = Math.max(heat, fire.layerIntensity(col + dc, LAYER.GROUND) * (1 - Math.abs(dc) / 4));
           const burnt = fire.cellState(col, LAYER.GROUND) === CELL_BURNT;
           if (burnt) heat = Math.max(heat, 0.6);
-          if (heat > 0) this.c.lerp(burnt ? C_ROCK_SOOT : C_ROCK_FIRE, Math.min(GROUND_ART.ROCK_FIRE.k, heat) / GROUND_ART.ROCK_FIRE.k * GROUND_ART.ROCK_FIRE.mix);
+          if (heat > 0) this.c.lerp(burnt ? C_ROCK_SOOT() : C_ROCK_FIRE(), Math.min(GROUND_ART.ROCK_FIRE.k, heat) / GROUND_ART.ROCK_FIRE.k * GROUND_ART.ROCK_FIRE.mix);
         }
         this.c.multiplyScalar(0.9 + 0.2 * p.h);
         this.mesh.setColorAt(n, this.c);
         this.kindArr[n] = p.kind === PROP_BOULDER ? boulderVariant(p.h) : p.kind;
         const e = crack * crack;
-        this.em[n * 4] = C_EMBER.r * PF.crackGain * e;
-        this.em[n * 4 + 1] = C_EMBER.g * PF.crackGain * e;
-        this.em[n * 4 + 2] = C_EMBER.b * PF.crackGain * e;
+        this.em[n * 4] = C_EMBER().r * PF.crackGain * e;
+        this.em[n * 4 + 1] = C_EMBER().g * PF.crackGain * e;
+        this.em[n * 4 + 2] = C_EMBER().b * PF.crackGain * e;
         this.em[n * 4 + 3] = e > 0 ? 1 : 0;
         n++;
       }

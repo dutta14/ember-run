@@ -9,21 +9,25 @@ import { RABBIT_COLORS_3D, RABBIT_POSE_3D } from '../../../config/look/actors/ra
  * M4.5 A7: the cottontail (actor-fidelity-spec §5.2), rabbit-local units (feet y 0, facing +x).
  * A lofted pear body (haunch mass at the rear, a short neck), an agouti coat (darker ticked back, warm
  * flank, cream belly), long ears with a dark rim and pink inner, a white scut and a big eye with a catchlight.
+ * Filled from config each time the actor is built (decision 28), so a live edit shows on the next build.
  */
-export const C = {
-  back: lin(RABBIT_COLORS_3D.back),
-  // Art review A7: flank L −10% so it separates from the cream halo/backdrop in fire.
-  flank: lin(RABBIT_COLORS_3D.flank),
-  belly: lin(PALETTE.FIXED.rabbitBelly),
-  cream: lin(RABBIT_COLORS_3D.cream),
-  rim: lin(RABBIT_COLORS_3D.rim),
-  earIn: lin(RABBIT_COLORS_3D.earIn),
-  scut: lin(RABBIT_COLORS_3D.scut),
-  nose: lin(RABBIT_COLORS_3D.nose),
-  eye: lin(RABBIT_COLORS_3D.eye),
-  ring: lin(RABBIT_COLORS_3D.ring),
-  foot: lin(RABBIT_COLORS_3D.foot),
-};
+export function rabbitColors() {
+  return {
+    back: lin(RABBIT_COLORS_3D.back),
+    // Art review A7: flank L −10% so it separates from the cream halo/backdrop in fire.
+    flank: lin(RABBIT_COLORS_3D.flank),
+    belly: lin(PALETTE.FIXED.rabbitBelly),
+    cream: lin(RABBIT_COLORS_3D.cream),
+    rim: lin(RABBIT_COLORS_3D.rim),
+    earIn: lin(RABBIT_COLORS_3D.earIn),
+    scut: lin(RABBIT_COLORS_3D.scut),
+    nose: lin(RABBIT_COLORS_3D.nose),
+    eye: lin(RABBIT_COLORS_3D.eye),
+    ring: lin(RABBIT_COLORS_3D.ring),
+    foot: lin(RABBIT_COLORS_3D.foot),
+  };
+}
+let C: ReturnType<typeof rabbitColors>;
 
 const tmp = new Color();
 
@@ -116,4 +120,13 @@ const ears = (): Limb => ({
   },
 });
 
-export const rabbit: FollowerParts = { body: rabbitBody, limbs: () => [ears()] };
+export const rabbit: FollowerParts = {
+  body: () => {
+    C = rabbitColors();
+    return rabbitBody();
+  },
+  limbs: () => {
+    C = rabbitColors();
+    return [ears()];
+  },
+};

@@ -148,29 +148,45 @@ function rustle(v: VoiceGraph, at: number, from: number, to: number, dur: number
 
 export const SOUNDS: Record<SoundId, SoundDef> = {
   step: {
-    prio: SOUND_RECIPES.step.prio,
-    max: SOUND_RECIPES.step.max,
+    get prio(): number {
+      return SOUND_RECIPES.step.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.step.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => footstep(v, p.surface ?? 'grass', at, SOUND_RECIPES.step.build.footstepDb + (p.surface === 'water' ? SOUND_RECIPES.step.build.footstepDb2 : p.surface === 'ash' ? 1 : 0) + (p.front ? SOUND_RECIPES.step.build.footstepDb3 : 0) + (p.db ?? 0)),
   },
   stepHoof: {
     // Prio 0: a follower's foley never steals the fox's own footsteps.
-    prio: SOUND_RECIPES.stepHoof.prio,
-    max: SOUND_RECIPES.stepHoof.max,
+    get prio(): number {
+      return SOUND_RECIPES.stepHoof.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.stepHoof.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => hoof(v, p.surface ?? 'grass', at, SOUND_RECIPES.stepHoof.build.hoofDb + (p.db ?? 0)),
   },
   stepThump: {
     // Prio 0: a follower's foley never steals the fox's own footsteps.
-    prio: SOUND_RECIPES.stepThump.prio,
-    max: SOUND_RECIPES.stepThump.max,
+    get prio(): number {
+      return SOUND_RECIPES.stepThump.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.stepThump.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => thump(v, p.surface ?? 'grass', at, SOUND_RECIPES.stepThump.build.thumpDb + (p.db ?? 0)),
   },
   trample: {
     // Prio 0: a follower's foley never steals the fox's own footsteps.
-    prio: SOUND_RECIPES.trample.prio,
-    max: SOUND_RECIPES.trample.max,
+    get prio(): number {
+      return SOUND_RECIPES.trample.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.trample.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       rustle(v, at, SOUND_RECIPES.trample.build.rustleFrom, SOUND_RECIPES.trample.build.rustleTo, SOUND_RECIPES.trample.build.rustleDur, SOUND_RECIPES.trample.build.rustleDb + (p.db ?? 0));
@@ -178,8 +194,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   jump: {
-    prio: SOUND_RECIPES.jump.prio,
-    max: SOUND_RECIPES.jump.max,
+    get prio(): number {
+      return SOUND_RECIPES.jump.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.jump.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       const f = hit(v, 'pink', at, 'bandpass', SOUND_RECIPES.jump.build.fHitF, SOUND_RECIPES.jump.build.fHitQ, SOUND_RECIPES.jump.build.fHitA, SOUND_RECIPES.jump.build.fHitD, SOUND_RECIPES.jump.build.fHitDb, SOUND_RECIPES.jump.build.fHitLp);
@@ -189,8 +209,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   land: {
-    prio: SOUND_RECIPES.land.prio,
-    max: SOUND_RECIPES.land.max,
+    get prio(): number {
+      return SOUND_RECIPES.land.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.land.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       const i = p.i ?? SOUND_RECIPES.land.build.i;
@@ -201,8 +225,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   landHard: {
-    prio: SOUND_RECIPES.landHard.prio,
-    max: SOUND_RECIPES.landHard.max,
+    get prio(): number {
+      return SOUND_RECIPES.landHard.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.landHard.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       const o = tone(v, 'sine', SOUND_RECIPES.landHard.build.oToneF, at, SOUND_RECIPES.landHard.build.oToneA, SOUND_RECIPES.landHard.build.oToneD, SOUND_RECIPES.landHard.build.oToneDb, v.cents(SOUND_RECIPES.landHard.build.oCentsC), SOUND_RECIPES.landHard.build.oToneLp);
@@ -214,8 +242,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   landWater: {
-    prio: SOUND_RECIPES.landWater.prio,
-    max: SOUND_RECIPES.landWater.max,
+    get prio(): number {
+      return SOUND_RECIPES.landWater.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.landWater.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const f = hit(v, 'white', at, 'bandpass', SOUND_RECIPES.landWater.build.fHitF, SOUND_RECIPES.landWater.build.fHitQ, SOUND_RECIPES.landWater.build.fHitA, SOUND_RECIPES.landWater.build.fHitD, SOUND_RECIPES.landWater.build.fHitDb, SOUND_RECIPES.landWater.build.fHitLp);
@@ -228,8 +260,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   landClean: {
-    prio: SOUND_RECIPES.landClean.prio,
-    max: SOUND_RECIPES.landClean.max,
+    get prio(): number {
+      return SOUND_RECIPES.landClean.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.landClean.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const f = hit(v, 'pink', at, 'bandpass', SOUND_RECIPES.landClean.build.fHitF, 1, SOUND_RECIPES.landClean.build.fHitA, SOUND_RECIPES.landClean.build.fHitD, SOUND_RECIPES.landClean.build.fHitDb, SOUND_RECIPES.landClean.build.fHitLp);
@@ -238,8 +274,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   dash: {
-    prio: SOUND_RECIPES.dash.prio,
-    max: SOUND_RECIPES.dash.max,
+    get prio(): number {
+      return SOUND_RECIPES.dash.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.dash.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const f = hit(v, 'pink', at, 'bandpass', SOUND_RECIPES.dash.build.fHitF, SOUND_RECIPES.dash.build.fHitQ, SOUND_RECIPES.dash.build.fHitA, SOUND_RECIPES.dash.build.fHitD, SOUND_RECIPES.dash.build.fHitDb, SOUND_RECIPES.dash.build.fHitLp);
@@ -252,10 +292,23 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       v.panner.pan.linearRampToValueAtTime(Math.min(1, p0 + SOUND_RECIPES.dash.build.minValues), at + SOUND_RECIPES.dash.build.linRampEndTime);
     },
   },
-  dashDenied: { prio: SOUND_RECIPES.dashDenied.prio, max: SOUND_RECIPES.dashDenied.max, bus: 'sfx', build: (v, _p, at) => void hit(v, 'pink', at, 'bandpass', v.vary(SOUND_RECIPES.dashDenied.build.varyX, SOUND_RECIPES.dashDenied.build.varyFrac), SOUND_RECIPES.dashDenied.build.hitQ, SOUND_RECIPES.dashDenied.build.hitA, SOUND_RECIPES.dashDenied.build.hitD, SOUND_RECIPES.dashDenied.build.hitDb) },
+  dashDenied: {
+    get prio(): number {
+      return SOUND_RECIPES.dashDenied.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.dashDenied.max;
+    },
+    bus: 'sfx',
+    build: (v, _p, at) => void hit(v, 'pink', at, 'bandpass', v.vary(SOUND_RECIPES.dashDenied.build.varyX, SOUND_RECIPES.dashDenied.build.varyFrac), SOUND_RECIPES.dashDenied.build.hitQ, SOUND_RECIPES.dashDenied.build.hitA, SOUND_RECIPES.dashDenied.build.hitD, SOUND_RECIPES.dashDenied.build.hitDb),
+  },
   emberPick: {
-    prio: SOUND_RECIPES.emberPick.prio,
-    max: SOUND_RECIPES.emberPick.max,
+    get prio(): number {
+      return SOUND_RECIPES.emberPick.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.emberPick.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       hit(v, 'white', at, 'bandpass', v.vary(SOUND_RECIPES.emberPick.build.varyX, SOUND_RECIPES.emberPick.build.varyFrac), SOUND_RECIPES.emberPick.build.hitQ, SOUND_RECIPES.emberPick.build.hitA, SOUND_RECIPES.emberPick.build.hitD, SOUND_RECIPES.emberPick.build.hitDb, SOUND_RECIPES.emberPick.build.hitLp);
@@ -265,8 +318,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   emberOutWater: {
-    prio: SOUND_RECIPES.emberOutWater.prio,
-    max: SOUND_RECIPES.emberOutWater.max,
+    get prio(): number {
+      return SOUND_RECIPES.emberOutWater.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.emberOutWater.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const f = hit(v, 'white', at, 'bandpass', SOUND_RECIPES.emberOutWater.build.fHitF, 1, SOUND_RECIPES.emberOutWater.build.fHitA, SOUND_RECIPES.emberOutWater.build.fHitD, SOUND_RECIPES.emberOutWater.build.fHitDb);
@@ -275,10 +332,23 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       v.sweep(o.frequency, SOUND_RECIPES.emberOutWater.build.sweepFrom, SOUND_RECIPES.emberOutWater.build.sweepTo2, at, SOUND_RECIPES.emberOutWater.build.sweepDur2);
     },
   },
-  emberOutExpired: { prio: SOUND_RECIPES.emberOutExpired.prio, max: SOUND_RECIPES.emberOutExpired.max, bus: 'sfx', build: (v, _p, at) => void hit(v, 'pink', at, 'bandpass', v.vary(SOUND_RECIPES.emberOutExpired.build.varyX, SOUND_RECIPES.emberOutExpired.build.varyFrac), 1, SOUND_RECIPES.emberOutExpired.build.hitA, SOUND_RECIPES.emberOutExpired.build.hitD, SOUND_RECIPES.emberOutExpired.build.hitDb) },
+  emberOutExpired: {
+    get prio(): number {
+      return SOUND_RECIPES.emberOutExpired.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.emberOutExpired.max;
+    },
+    bus: 'sfx',
+    build: (v, _p, at) => void hit(v, 'pink', at, 'bandpass', v.vary(SOUND_RECIPES.emberOutExpired.build.varyX, SOUND_RECIPES.emberOutExpired.build.varyFrac), 1, SOUND_RECIPES.emberOutExpired.build.hitA, SOUND_RECIPES.emberOutExpired.build.hitD, SOUND_RECIPES.emberOutExpired.build.hitDb),
+  },
   emberDrop: {
-    prio: SOUND_RECIPES.emberDrop.prio,
-    max: SOUND_RECIPES.emberDrop.max,
+    get prio(): number {
+      return SOUND_RECIPES.emberDrop.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.emberDrop.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.emberDrop.duck,
     build: (v, _p, at) => {
@@ -292,8 +362,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   firebreak: {
-    prio: SOUND_RECIPES.firebreak.prio,
-    max: SOUND_RECIPES.firebreak.max,
+    get prio(): number {
+      return SOUND_RECIPES.firebreak.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.firebreak.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.firebreak.duck,
     build: (v, _p, at) => {
@@ -304,8 +378,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   fireStopped: {
-    prio: SOUND_RECIPES.fireStopped.prio,
-    max: SOUND_RECIPES.fireStopped.max,
+    get prio(): number {
+      return SOUND_RECIPES.fireStopped.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.fireStopped.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.fireStopped.duck,
     build: (v, p, at) => {
@@ -321,10 +399,23 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       }
     },
   },
-  emberDenied: { prio: SOUND_RECIPES.emberDenied.prio, max: SOUND_RECIPES.emberDenied.max, bus: 'sfx', build: (v, _p, at) => void tone(v, 'triangle', D.A3, at, SOUND_RECIPES.emberDenied.build.toneA, SOUND_RECIPES.emberDenied.build.toneD, SOUND_RECIPES.emberDenied.build.toneDb, v.cents(SOUND_RECIPES.emberDenied.build.centsC), SOUND_RECIPES.emberDenied.build.toneLp) },
+  emberDenied: {
+    get prio(): number {
+      return SOUND_RECIPES.emberDenied.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.emberDenied.max;
+    },
+    bus: 'sfx',
+    build: (v, _p, at) => void tone(v, 'triangle', D.A3, at, SOUND_RECIPES.emberDenied.build.toneA, SOUND_RECIPES.emberDenied.build.toneD, SOUND_RECIPES.emberDenied.build.toneDb, v.cents(SOUND_RECIPES.emberDenied.build.centsC), SOUND_RECIPES.emberDenied.build.toneLp),
+  },
   spotFire: {
-    prio: SOUND_RECIPES.spotFire.prio,
-    max: SOUND_RECIPES.spotFire.max,
+    get prio(): number {
+      return SOUND_RECIPES.spotFire.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.spotFire.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       const f = hit(v, 'brown', at, 'lowpass', SOUND_RECIPES.spotFire.build.fHitF, SOUND_RECIPES.spotFire.build.fHitQ, SOUND_RECIPES.spotFire.build.fHitA, SOUND_RECIPES.spotFire.build.fHitD, SOUND_RECIPES.spotFire.build.fHitDb + (p.db ?? 0));
@@ -335,8 +426,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   join: {
-    prio: SOUND_RECIPES.join.prio,
-    max: SOUND_RECIPES.join.max,
+    get prio(): number {
+      return SOUND_RECIPES.join.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.join.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       const base = JOIN_BASE[Math.max(0, Math.min(5, p.index ?? 0))] ?? D.D5;
@@ -348,8 +443,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   lineFull: {
-    prio: SOUND_RECIPES.lineFull.prio,
-    max: SOUND_RECIPES.lineFull.max,
+    get prio(): number {
+      return SOUND_RECIPES.lineFull.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.lineFull.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       tone(v, 'triangle', D.D5, at + SOUND_RECIPES.lineFull.build.toneAt, SOUND_RECIPES.lineFull.build.toneA, SOUND_RECIPES.lineFull.build.toneD, SOUND_RECIPES.lineFull.build.toneDb, 0, SOUND_RECIPES.lineFull.build.toneLp);
@@ -358,8 +457,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
   },
   // M4 T1: an owlet's call (two falling peeps), the soft "full" peep, and a parent's wingbeats.
   owletChirp: {
-    prio: SOUND_RECIPES.owletChirp.prio,
-    max: SOUND_RECIPES.owletChirp.max,
+    get prio(): number {
+      return SOUND_RECIPES.owletChirp.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.owletChirp.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       const db = SOUND_RECIPES.owletChirp.build.db + (p.db ?? 0);
@@ -374,8 +477,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   owletFull: {
-    prio: SOUND_RECIPES.owletFull.prio,
-    max: SOUND_RECIPES.owletFull.max,
+    get prio(): number {
+      return SOUND_RECIPES.owletFull.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.owletFull.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const o = tone(v, 'sine', D.D6, at, SOUND_RECIPES.owletFull.build.oToneA, SOUND_RECIPES.owletFull.build.oToneD, SOUND_RECIPES.owletFull.build.oToneDb, v.cents(SOUND_RECIPES.owletFull.build.oCentsC));
@@ -383,16 +490,24 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   swoop: {
-    prio: SOUND_RECIPES.swoop.prio,
-    max: SOUND_RECIPES.swoop.max,
+    get prio(): number {
+      return SOUND_RECIPES.swoop.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.swoop.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       for (let k = 0; k < 3; k++) rustle(v, at + k * SOUND_RECIPES.swoop.build.rustleAt, SOUND_RECIPES.swoop.build.rustleFrom, SOUND_RECIPES.swoop.build.rustleTo, SOUND_RECIPES.swoop.build.rustleDur, SOUND_RECIPES.swoop.build.rustleDb - k * SOUND_RECIPES.swoop.build.rustleDb2);
     },
   },
   plop: {
-    prio: SOUND_RECIPES.plop.prio,
-    max: SOUND_RECIPES.plop.max,
+    get prio(): number {
+      return SOUND_RECIPES.plop.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.plop.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const o = tone(v, 'sine', SOUND_RECIPES.plop.build.oToneF, at, SOUND_RECIPES.plop.build.oToneA, SOUND_RECIPES.plop.build.oToneD, SOUND_RECIPES.plop.build.oToneDb, v.cents(SOUND_RECIPES.plop.build.oCentsC));
@@ -401,8 +516,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   shelterChord: {
-    prio: SOUND_RECIPES.shelterChord.prio,
-    max: SOUND_RECIPES.shelterChord.max,
+    get prio(): number {
+      return SOUND_RECIPES.shelterChord.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.shelterChord.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.shelterChord.duck,
     build: (v, _p, at) => {
@@ -410,8 +529,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   banked: {
-    prio: SOUND_RECIPES.banked.prio,
-    max: SOUND_RECIPES.banked.max,
+    get prio(): number {
+      return SOUND_RECIPES.banked.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.banked.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.banked.duck,
     build: (v, p, at) => {
@@ -429,8 +552,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   failed: {
-    prio: SOUND_RECIPES.failed.prio,
-    max: SOUND_RECIPES.failed.max,
+    get prio(): number {
+      return SOUND_RECIPES.failed.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.failed.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.failed.duck,
     build: (v, _p, at) => {
@@ -441,8 +568,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   scatter: {
-    prio: SOUND_RECIPES.scatter.prio,
-    max: SOUND_RECIPES.scatter.max,
+    get prio(): number {
+      return SOUND_RECIPES.scatter.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.scatter.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       rustle(v, at, SOUND_RECIPES.scatter.build.rustleFrom, SOUND_RECIPES.scatter.build.rustleTo, SOUND_RECIPES.scatter.build.rustleDur, SOUND_RECIPES.scatter.build.rustleDb + (v.rng.next() * SOUND_RECIPES.scatter.build.rustleDb2 - SOUND_RECIPES.scatter.build.rustleDb3));
@@ -451,8 +582,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   stoneScrape: {
-    prio: SOUND_RECIPES.stoneScrape.prio,
-    max: SOUND_RECIPES.stoneScrape.max,
+    get prio(): number {
+      return SOUND_RECIPES.stoneScrape.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.stoneScrape.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       // M4 A6: paws on a rock slab: a dry, gritty scrape over a dull knock.
@@ -464,8 +599,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   smoulderHiss: {
-    prio: SOUND_RECIPES.smoulderHiss.prio,
-    max: SOUND_RECIPES.smoulderHiss.max,
+    get prio(): number {
+      return SOUND_RECIPES.smoulderHiss.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.smoulderHiss.max;
+    },
     bus: 'sfx',
     build: (v, p, at) => {
       // M4 A8: a low, breathy hiss of warm ash with a few late ticks.
@@ -476,8 +615,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   heartbeat: {
-    prio: SOUND_RECIPES.heartbeat.prio,
-    max: SOUND_RECIPES.heartbeat.max,
+    get prio(): number {
+      return SOUND_RECIPES.heartbeat.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.heartbeat.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       const lub = tone(v, 'sine', SOUND_RECIPES.heartbeat.build.lubToneF, at, SOUND_RECIPES.heartbeat.build.lubToneA, SOUND_RECIPES.heartbeat.build.lubToneD, SOUND_RECIPES.heartbeat.build.lubToneDb);
@@ -488,8 +631,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   closeCall: {
-    prio: SOUND_RECIPES.closeCall.prio,
-    max: SOUND_RECIPES.closeCall.max,
+    get prio(): number {
+      return SOUND_RECIPES.closeCall.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.closeCall.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       rustle(v, at, SOUND_RECIPES.closeCall.build.rustleFrom, SOUND_RECIPES.closeCall.build.rustleTo, SOUND_RECIPES.closeCall.build.rustleDur, SOUND_RECIPES.closeCall.build.rustleDb);
@@ -497,8 +644,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   runOver: {
-    prio: SOUND_RECIPES.runOver.prio,
-    max: SOUND_RECIPES.runOver.max,
+    get prio(): number {
+      return SOUND_RECIPES.runOver.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.runOver.max;
+    },
     bus: 'sfx',
     build: (v, _p, at) => {
       tone(v, 'sine', D.D3, at, SOUND_RECIPES.runOver.build.toneA, SOUND_RECIPES.runOver.build.toneD, SOUND_RECIPES.runOver.build.toneDb, 0, SOUND_RECIPES.runOver.build.toneLp);
@@ -506,8 +657,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   objective: {
-    prio: SOUND_RECIPES.objective.prio,
-    max: SOUND_RECIPES.objective.max,
+    get prio(): number {
+      return SOUND_RECIPES.objective.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.objective.max;
+    },
     bus: 'sfx',
     duck: SOUND_RECIPES.objective.duck,
     build: (v, _p, at) => {
@@ -515,10 +670,23 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       bell(v, D.A5, at + SOUND_RECIPES.objective.build.bellAt, SOUND_RECIPES.objective.build.bellDb2, SOUND_RECIPES.objective.build.bellDecay2);
     },
   },
-  uiHover: { prio: SOUND_RECIPES.uiHover.prio, max: SOUND_RECIPES.uiHover.max, bus: 'ui', build: (v, _p, at) => void tone(v, 'triangle', SOUND_RECIPES.uiHover.build.toneF, at, SOUND_RECIPES.uiHover.build.toneA, SOUND_RECIPES.uiHover.build.toneD, SOUND_RECIPES.uiHover.build.toneDb, v.cents(SOUND_RECIPES.uiHover.build.centsC), SOUND_RECIPES.uiHover.build.toneLp) },
+  uiHover: {
+    get prio(): number {
+      return SOUND_RECIPES.uiHover.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.uiHover.max;
+    },
+    bus: 'ui',
+    build: (v, _p, at) => void tone(v, 'triangle', SOUND_RECIPES.uiHover.build.toneF, at, SOUND_RECIPES.uiHover.build.toneA, SOUND_RECIPES.uiHover.build.toneD, SOUND_RECIPES.uiHover.build.toneDb, v.cents(SOUND_RECIPES.uiHover.build.centsC), SOUND_RECIPES.uiHover.build.toneLp),
+  },
   uiClick: {
-    prio: SOUND_RECIPES.uiClick.prio,
-    max: SOUND_RECIPES.uiClick.max,
+    get prio(): number {
+      return SOUND_RECIPES.uiClick.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.uiClick.max;
+    },
     bus: 'ui',
     build: (v, _p, at) => {
       tone(v, 'triangle', SOUND_RECIPES.uiClick.build.toneF, at, SOUND_RECIPES.uiClick.build.toneA, SOUND_RECIPES.uiClick.build.toneD, SOUND_RECIPES.uiClick.build.toneDb, v.cents(SOUND_RECIPES.uiClick.build.centsC));
@@ -526,8 +694,12 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   uiToggleOn: {
-    prio: SOUND_RECIPES.uiToggleOn.prio,
-    max: SOUND_RECIPES.uiToggleOn.max,
+    get prio(): number {
+      return SOUND_RECIPES.uiToggleOn.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.uiToggleOn.max;
+    },
     bus: 'ui',
     build: (v, _p, at) => {
       tone(v, 'triangle', D.A4, at, SOUND_RECIPES.uiToggleOn.build.toneA, SOUND_RECIPES.uiToggleOn.build.toneD, SOUND_RECIPES.uiToggleOn.build.toneDb);
@@ -535,14 +707,36 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   uiToggleOff: {
-    prio: SOUND_RECIPES.uiToggleOff.prio,
-    max: SOUND_RECIPES.uiToggleOff.max,
+    get prio(): number {
+      return SOUND_RECIPES.uiToggleOff.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.uiToggleOff.max;
+    },
     bus: 'ui',
     build: (v, _p, at) => {
       tone(v, 'triangle', D.D5, at, SOUND_RECIPES.uiToggleOff.build.toneA, SOUND_RECIPES.uiToggleOff.build.toneD, SOUND_RECIPES.uiToggleOff.build.toneDb);
       tone(v, 'triangle', D.A4, at + SOUND_RECIPES.uiToggleOff.build.toneAt, SOUND_RECIPES.uiToggleOff.build.toneA2, SOUND_RECIPES.uiToggleOff.build.toneD2, SOUND_RECIPES.uiToggleOff.build.toneDb2);
     },
   },
-  uiSlider: { prio: SOUND_RECIPES.uiSlider.prio, max: SOUND_RECIPES.uiSlider.max, bus: 'ui', build: (v, p, at) => void tone(v, 'triangle', SOUND_RECIPES.uiSlider.build.toneF * Math.pow(SOUND_RECIPES.uiSlider.build.powX, Math.max(0, Math.min(SOUND_RECIPES.uiSlider.build.minValues, p.i ?? SOUND_RECIPES.uiSlider.build.minValues2)) / SOUND_RECIPES.uiSlider.build.powY), at, SOUND_RECIPES.uiSlider.build.toneA, SOUND_RECIPES.uiSlider.build.toneD, SOUND_RECIPES.uiSlider.build.toneDb) },
-  uiPause: { prio: SOUND_RECIPES.uiPause.prio, max: SOUND_RECIPES.uiPause.max, bus: 'ui', build: (v, _p, at) => void hit(v, 'brown', at, 'lowpass', SOUND_RECIPES.uiPause.build.hitF, SOUND_RECIPES.uiPause.build.hitQ, SOUND_RECIPES.uiPause.build.hitA, SOUND_RECIPES.uiPause.build.hitD, SOUND_RECIPES.uiPause.build.hitDb) },
+  uiSlider: {
+    get prio(): number {
+      return SOUND_RECIPES.uiSlider.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.uiSlider.max;
+    },
+    bus: 'ui',
+    build: (v, p, at) => void tone(v, 'triangle', SOUND_RECIPES.uiSlider.build.toneF * Math.pow(SOUND_RECIPES.uiSlider.build.powX, Math.max(0, Math.min(SOUND_RECIPES.uiSlider.build.minValues, p.i ?? SOUND_RECIPES.uiSlider.build.minValues2)) / SOUND_RECIPES.uiSlider.build.powY), at, SOUND_RECIPES.uiSlider.build.toneA, SOUND_RECIPES.uiSlider.build.toneD, SOUND_RECIPES.uiSlider.build.toneDb),
+  },
+  uiPause: {
+    get prio(): number {
+      return SOUND_RECIPES.uiPause.prio;
+    },
+    get max(): number {
+      return SOUND_RECIPES.uiPause.max;
+    },
+    bus: 'ui',
+    build: (v, _p, at) => void hit(v, 'brown', at, 'lowpass', SOUND_RECIPES.uiPause.build.hitF, SOUND_RECIPES.uiPause.build.hitQ, SOUND_RECIPES.uiPause.build.hitA, SOUND_RECIPES.uiPause.build.hitD, SOUND_RECIPES.uiPause.build.hitDb),
+  },
 };

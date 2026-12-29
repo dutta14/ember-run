@@ -13,7 +13,20 @@ import { aerialAt, hazeW } from './skyAnchor';
 import { LIGHTING_3D } from '../../config/look/three/scene';
 import { PALETTE } from '../../config/look/palette';
 
-export const SUN_DIR = new Vector3(...SKY_ART.SUN.dir).normalize(); // M4.94 side light
+const SUN_V = new Vector3();
+let sunKey: readonly number[] = [];
+/**
+ * M4.94 side light: SKY_ART.SUN.dir normalised, in one shared vector re-set in place when the config changes
+ * (decision 28), so holders of the reference (shadows, tree blobs, ridge light) follow a live edit.
+ */
+export function sunDir(): Vector3 {
+  const d = SKY_ART.SUN.dir;
+  if (d[0] !== sunKey[0] || d[1] !== sunKey[1] || d[2] !== sunKey[2]) {
+    sunKey = [d[0], d[1], d[2]];
+    SUN_V.set(d[0], d[1], d[2]).normalize();
+  }
+  return SUN_V;
+}
 const MAX_LIGHTS = 6;
 /**
  * Lambert indirect light is divided by π in three's physical light units; scale the
@@ -32,7 +45,7 @@ export class SceneLighting {
   readonly sun = new DirectionalLight(0xffffff, 1);
   /** Fire lights (FireView places them). */
   readonly lights: PointLight[] = [];
-  readonly ridgeLight: RidgeLight = { sunDir: SUN_DIR, sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
+  readonly ridgeLight: RidgeLight = { sunDir: sunDir(), sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
   private readonly insetAtm: Atmosphere = atmosphere(0, PINE_PRESENTATION.ATMOS);
 
   constructor(
@@ -109,7 +122,7 @@ export class SceneLighting {
     sun.color.setHex(lerp3(L.sun[0], L.sun[1], L.sun[2], n));
     const sunI = l3(L.sunI[0], L.sunI[1], L.sunI[2], n);
     sun.intensity = sunI * LIGHTING_3D.SUN_CAL;
-    sun.position.copy(SUN_DIR).multiplyScalar(100).add(sun.target.position);
+    sun.position.copy(sunDir()).multiplyScalar(100).add(sun.target.position);
     this.gl.toneMappingExposure = l3(L.exposure[0], L.exposure[1], L.exposure[2], n);
     s.terrain.waterU.uLight.value = l3(1, 0.8, 0.62, n);
     s.terrain.waterU.uRefl.value.copy(sky.mid).lerp(sky.top, 0.35);

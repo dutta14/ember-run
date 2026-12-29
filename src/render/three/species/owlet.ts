@@ -14,28 +14,32 @@ import { PALETTE } from '../../../config/look/palette';
  */
 const OL = ACTOR_ART.OWLET_LOOK;
 const OW = ACTOR_ART.OWL_WING;
-export const C = {
-  // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
-  belly: lin(OWLET_COLORS_3D.belly),
-  buff: lin(OWLET_COLORS_3D.buff),
-  crown: lin(OWLET_COLORS_3D.crown),
-  bar: lin(OWLET_COLORS_3D.bar),
-  // M96-10: a paler disc (L* 86) is the lightest mass on the bird.
-  disc: lin(OL.disc),
-  rim: lin(OWLET_COLORS_3D.rim),
-  pupil: lin(OWLET_COLORS_3D.pupil),
-  glint: lin(OWLET_COLORS_3D.glint),
-  beak: lin(OWLET_COLORS_3D.beak),
-  beakLo: lin(OWLET_COLORS_3D.beakLo),
-  feet: lin(OWLET_COLORS_3D.feet),
-  back: lin(PALETTE.FIXED.owlBack),
-  backBar: lin(OWLET_COLORS_3D.backBar),
-  under: lin(OWLET_COLORS_3D.under),
-  tuft: lin(OL.tuftCol),
-  edge: lin(OW.edge),
-  primary: lin(OW.primary),
-  tip: lin(OW.tip),
-};
+/** Filled from config each time the actor is built (decision 28), so a live edit shows on the next build. */
+export function owletColors() {
+  return {
+    // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
+    belly: lin(OWLET_COLORS_3D.belly),
+    buff: lin(OWLET_COLORS_3D.buff),
+    crown: lin(OWLET_COLORS_3D.crown),
+    bar: lin(OWLET_COLORS_3D.bar),
+    // M96-10: a paler disc (L* 86) is the lightest mass on the bird.
+    disc: lin(OL.disc),
+    rim: lin(OWLET_COLORS_3D.rim),
+    pupil: lin(OWLET_COLORS_3D.pupil),
+    glint: lin(OWLET_COLORS_3D.glint),
+    beak: lin(OWLET_COLORS_3D.beak),
+    beakLo: lin(OWLET_COLORS_3D.beakLo),
+    feet: lin(OWLET_COLORS_3D.feet),
+    back: lin(PALETTE.FIXED.owlBack),
+    backBar: lin(OWLET_COLORS_3D.backBar),
+    under: lin(OWLET_COLORS_3D.under),
+    tuft: lin(OL.tuftCol),
+    edge: lin(OW.edge),
+    primary: lin(OW.primary),
+    tip: lin(OW.tip),
+  };
+}
+let C: ReturnType<typeof owletColors>;
 const tmp = new Color();
 
 /** The 3-band down gradient (O4): light belly → buff → darker crown, with soft hashed mottling. */
@@ -113,7 +117,16 @@ const headLimb = (s: number, salt: number, neck: readonly [number, number, numbe
   };
 };
 
-export const owlet: FollowerParts = { body: owletBody, limbs: () => [headLimb(OWLET_3D.HEAD_S, 11, OWLET_3D.NECK)] };
+export const owlet: FollowerParts = {
+  body: () => {
+    C = owletColors();
+    return owletBody();
+  },
+  limbs: () => {
+    C = owletColors();
+    return [headLimb(OWLET_3D.HEAD_S, 11, OWLET_3D.NECK)];
+  },
+};
 
 // ───────────────────────────── parent owl (P1–P3) ─────────────────────────────
 
@@ -183,4 +196,13 @@ const wings = (): Limb => {
 };
 
 /** The parent owl (A2 swoop): not a follower species, ~2.2× the owlet, barred back, real fingered wings. */
-export const parentOwl: FollowerParts = { body: parentBody, limbs: () => [wings()] };
+export const parentOwl: FollowerParts = {
+  body: () => {
+    C = owletColors();
+    return parentBody();
+  },
+  limbs: () => {
+    C = owletColors();
+    return [wings()];
+  },
+};

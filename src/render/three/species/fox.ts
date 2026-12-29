@@ -12,21 +12,25 @@ import { PALETTE } from '../../../config/look/palette';
  * skinned groups with a small bone palette"), so the extra parts (ears, two-segment legs, a 10-bone tail) cost
  * no draw calls.
  */
-export const C = {
-  dorsal: lin(FOX_COLORS_3D.dorsal),
-  mid: lin(PALETTE.FIXED.fox),
-  flank: lin(FOX_COLORS_3D.flank),
-  cream: lin(FOX_COLORS_3D.cream),
-  // M4.5 final pass: warm dark brown (sRGB ≈ 0.22–0.25), not near-black, so the socks hold against dark ground with the halo off.
-  sock: lin(FOX_COLORS_3D.sock),
-  tailLine: lin(FOX_COLORS_3D.tailLine),
-  tip: lin(FOX_COLORS_3D.tip),
-  lip: lin(FOX_COLORS_3D.lip),
-  nose: lin(FOX_COLORS_3D.nose),
-  iris: lin(FOX_COLORS_3D.iris),
-  pupil: lin(FOX_COLORS_3D.pupil),
-  earIn: lin(FOX_COLORS_3D.earIn),
-};
+/** Filled from config each time the fox is built (decision 28), so a live edit shows on the next build. */
+export function foxColors() {
+  return {
+    dorsal: lin(FOX_COLORS_3D.dorsal),
+    mid: lin(PALETTE.FIXED.fox),
+    flank: lin(FOX_COLORS_3D.flank),
+    cream: lin(FOX_COLORS_3D.cream),
+    // M4.5 final pass: warm dark brown (sRGB ≈ 0.22–0.25), not near-black, so the socks hold against dark ground with the halo off.
+    sock: lin(FOX_COLORS_3D.sock),
+    tailLine: lin(FOX_COLORS_3D.tailLine),
+    tip: lin(FOX_COLORS_3D.tip),
+    lip: lin(FOX_COLORS_3D.lip),
+    nose: lin(FOX_COLORS_3D.nose),
+    iris: lin(FOX_COLORS_3D.iris),
+    pupil: lin(FOX_COLORS_3D.pupil),
+    earIn: lin(FOX_COLORS_3D.earIn),
+  };
+}
+let C: ReturnType<typeof foxColors>;
 const tmp = new Color();
 
 /** Spec §3.2: ventral → mid → flank highlight → dorsal by the smooth normal, dorsal stripe 12% darker. */
@@ -40,8 +44,8 @@ function coat(ny: number, nz: number): Color {
 const cream = (c: Color, w: number): Color => c.lerp(C.cream, Math.min(1, Math.max(0, w)));
 
 type V3 = readonly [number, number, number];
-/** Bone table: parent index (−1 = the fox root) and the parent-relative position. */
-const BONES: readonly (readonly [parent: number, pos: V3])[] = [
+/** Bone table: parent index (−1 = the fox root) and the parent-relative position, read when the fox is built. */
+const foxBones = (): readonly (readonly [parent: number, pos: V3])[] => [
   [-1, [FOX_3D.BODY[0], FOX_3D.BODY[1], 0]],
   [0, [0, 0, 0]],
   [0, FOX_3D.HEAD_AT],
@@ -213,7 +217,7 @@ function tailPart(i: number): BufferGeometry {
 
 /** Parts per bone, in bone-local coordinates. */
 function partsByBone(): BufferGeometry[][] {
-  const out: BufferGeometry[][] = BONES.map(() => []);
+  const out: BufferGeometry[][] = foxBones().map(() => []);
   const push = (b: number, ...g: BufferGeometry[]): void => {
     out[b]?.push(...g);
   };
@@ -234,7 +238,7 @@ function partsByBone(): BufferGeometry[][] {
 /** Bind-pose bone matrices (fox-local), from the bone table. */
 function bindMatrices(): Matrix4[] {
   const m: Matrix4[] = [];
-  BONES.forEach(([parent, p], i) => {
+  foxBones().forEach(([parent, p], i) => {
     const local = new Matrix4().makeTranslation(p[0], p[1], p[2]);
     m[i] = parent < 0 ? local : (m[parent]?.clone() ?? new Matrix4()).multiply(local);
   });
@@ -244,6 +248,7 @@ function bindMatrices(): Matrix4[] {
 /** The whole fox in bind pose, merged, with a `skinIndex`/`skinWeight` per vertex (rigid: one bone each). */
 /** The fox's bind-pose body geometry and (with `withHull`) its contour hull, in bone-weighted local units. */
 export function foxGeometry(withHull: boolean): { geo: BufferGeometry; hull: BufferGeometry | null } {
+  C = foxColors();
   const binds = bindMatrices();
   const all: BufferGeometry[] = [];
   const hulls: BufferGeometry[] = [];
@@ -281,12 +286,13 @@ export interface FoxRig {
  */
 export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Material[], shape: ReturnType<typeof foxGeometry>): FoxRig {
   const { geo, hull } = shape;
-  const bones = BONES.map(([, p]) => {
+  const table = foxBones();
+  const bones = table.map(([, p]) => {
     const b = new Bone();
     b.position.set(p[0], p[1], p[2]);
     return b;
   });
-  BONES.forEach(([pi], i) => {
+  table.forEach(([pi], i) => {
     const b = bones[i];
     const pb = pi >= 0 ? bones[pi] : undefined;
     if (b && pb) pb.add(b);

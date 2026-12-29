@@ -3,6 +3,7 @@ import { PINE_PRESENTATION } from '../../../biomes/pine/presentation';
 import type { BiomePresentation } from '../../../biomes/presentation';
 import { TERRAIN_SHARED_3D } from '../../../config/look/three/terrain';
 import { PALETTE } from '../../../config/look/palette';
+import { liveColor } from '../liveColor';
 
 /** Max columns the ground grid covers (1 m each). */
 export const GRID_COLS = 440;
@@ -47,8 +48,8 @@ export interface StreamSpan {
 export const glf = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 // Colours and trample constants shared by the ground and the understorey. The biome ones start as pine and follow the frame's look.
-export const C_CHAR = new Color(PALETTE.FIXED.charcoal);
-export const C_EMBER = new Color(TERRAIN_SHARED_3D.C_EMBER);
+export const C_CHAR = liveColor(() => PALETTE.FIXED.charcoal);
+export const C_EMBER = liveColor(() => TERRAIN_SHARED_3D.C_EMBER);
 export const C_MEADOW = new Color(PINE_PRESENTATION.GROUND.meadow);
 export const C_PATCH = new Color(PINE_PRESENTATION.GROUND.patch);
 // M4 A1 trample (design spec §1): darker, flattened brown, never ash-light.

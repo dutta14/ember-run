@@ -50,7 +50,12 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
     treeClearM: 1,
   },
   rock: {
-    placement: { fromX: R.FROM_X, chanceOf: (refuges) => refuges.ROCK_CHANCE },
+    placement: {
+      get fromX(): number {
+        return R.FROM_X;
+      },
+      chanceOf: (refuges) => refuges.ROCK_CHANCE,
+    },
     // A5: a granite outcrop (2–3 flat-topped boulders) with no fuel, no water and no trees.
     plan: ({ id, x0, kindRng, baseHeight }) => {
       const x1 = x0 + kindRng.int(R.W_MIN, R.W_MAX);
@@ -60,7 +65,9 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
     },
     height: (def, base, col) => boulderAt(def.boulders, col)?.top ?? base,
     surface: 'slab',
-    treeClearM: R.CLEAR_M,
+    get treeClearM(): number {
+      return R.CLEAR_M;
+    },
   },
 };
 

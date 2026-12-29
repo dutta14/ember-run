@@ -12,14 +12,15 @@ import { smooth01 } from './colorMath';
 import type { Frame } from './frame';
 import { pickSpecies, treeHash, type Species } from './treeSpecies';
 import { TREE_SPECIES_3D, TREES_3D } from '../../config/look/three/trees';
+import { liveColor } from './liveColor';
 
 const TAU = Math.PI * 2;
 
-export const C_EM_IGNITE = new Color(TREES_3D.C_EM_IGNITE);
-export const C_EM_BURN = new Color(TREES_3D.C_EM_BURN);
-export const C_CRACK_HOT = new Color(TREES_3D.C_CRACK_HOT);
-export const C_CRACK_MID = new Color(TREES_3D.C_CRACK_MID);
-export const C_CRACK_COLD = new Color(TREES_3D.C_CRACK_COLD);
+export const C_EM_IGNITE = liveColor(() => TREES_3D.C_EM_IGNITE);
+export const C_EM_BURN = liveColor(() => TREES_3D.C_EM_BURN);
+export const C_CRACK_HOT = liveColor(() => TREES_3D.C_CRACK_HOT);
+export const C_CRACK_MID = liveColor(() => TREES_3D.C_CRACK_MID);
+export const C_CRACK_COLD = liveColor(() => TREES_3D.C_CRACK_COLD);
 
 /** z of a sim tree: taller trees stand further back so crowns don't cover the strip. */
 export function treeZ(H: number): number {
@@ -31,8 +32,8 @@ export const easeInOutSine = (k: number): number => 0.5 - 0.5 * Math.cos(Math.PI
 
 /** Crack colour #ffb060 → #ff5a1e → #8a1a10 as `cool` goes 1 → 0 (M2 §5). */
 export function crackColor(cool: number, out: Color): Color {
-  if (cool > 0.5) return out.copy(C_CRACK_MID).lerp(C_CRACK_HOT, (cool - 0.5) * 2);
-  return out.copy(C_CRACK_COLD).lerp(C_CRACK_MID, cool * 2);
+  if (cool > 0.5) return out.copy(C_CRACK_MID()).lerp(C_CRACK_HOT(), (cool - 0.5) * 2);
+  return out.copy(C_CRACK_COLD()).lerp(C_CRACK_MID(), cool * 2);
 }
 
 /** Canopy heat of a column, 0..1 of the ignition threshold (render-only read of the sim). */
@@ -122,10 +123,10 @@ export class TreesView {
         it.burn = b;
         if (age < TREES_3D.IGNITE_S) {
           it.wipe = (age / TREES_3D.IGNITE_S) * 1.02;
-          em(it, C_EM_IGNITE, (1.4 + 1.2 * I) * fl);
+          em(it, C_EM_IGNITE(), (1.4 + 1.2 * I) * fl);
         } else {
           it.wipe = 1.02;
-          em(it, C_EM_BURN, (0.6 + 0.8 * I) * 2.2 * fl);
+          em(it, C_EM_BURN(), (0.6 + 0.8 * I) * 2.2 * fl);
         }
         it.crack = b > 0.5 ? (b - 0.5) * 0.8 : 0;
         if (!this.flared.has(id)) {
@@ -151,9 +152,9 @@ export class TreesView {
         // easing out, rather than going dark with the 0.9 s collapse.
         const g = TREE_ART.AFTERGLOW.crownK * (1 - smooth01(age / TREE_ART.AFTERGLOW.crownS));
         if (g > 0) {
-          it.er += C_EM_BURN.r * g;
-          it.eg += C_EM_BURN.g * g;
-          it.eb += C_EM_BURN.b * g;
+          it.er += C_EM_BURN().r * g;
+          it.eg += C_EM_BURN().g * g;
+          it.eb += C_EM_BURN().b * g;
         }
         swayK *= 0.3;
       }

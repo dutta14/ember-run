@@ -80,8 +80,6 @@ export function foxBody(move: MoveTuning): BodyTuning {
   };
 }
 
-const FOX_BODY = foxBody(MOVE);
-
 /** Nothing carried (A3). */
 const UNLADEN: Readonly<Load> = Object.freeze({ speed: 1, jump: 1 });
 
@@ -92,7 +90,7 @@ export function moveFox(
   terrain: Terrain,
   dt: number,
   events: GameEvent[],
-  tune: BodyTuning = FOX_BODY,
+  tune: BodyTuning = foxBody(MOVE),
   load: Readonly<Load> = UNLADEN,
 ): void {
   moveBody(fox, input, terrain, tune, load, dt, events);

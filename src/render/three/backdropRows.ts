@@ -146,11 +146,16 @@ function rawH(p: RowParams, key: number, j: number, x: number): number {
   return H;
 }
 
-const blk = new Uint8Array(BACKDROP_ROWS_3D.BLOCK);
-const pri = new Float64Array(BACKDROP_ROWS_3D.BLOCK);
+/** Scratch for one block, sized to BLOCK (re-sized only when BLOCK is tuned). */
+let blk = new Uint8Array(0);
+let pri = new Float64Array(0);
 
 /** Standing flags of the BLOCK slots of block b into `blk` (1 = stands). */
 function standBlock(p: RowParams, key: number, b: number, step: number, dens: number, run: number): void {
+  if (blk.length !== BACKDROP_ROWS_3D.BLOCK) {
+    blk = new Uint8Array(BACKDROP_ROWS_3D.BLOCK);
+    pri = new Float64Array(BACKDROP_ROWS_3D.BLOCK);
+  }
   let n = 0;
   for (let k = 0; k < BACKDROP_ROWS_3D.BLOCK; k++) {
     const j = b * BACKDROP_ROWS_3D.BLOCK + k;

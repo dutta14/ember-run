@@ -3,7 +3,7 @@ import { UI } from '../config/ui/hud';
 import { Icon } from './icons';
 import { KbdText } from './KbdText';
 import type { HintItem, ToastItem } from './store';
-import { mergeRows, stackItems, TOAST_EXIT_MS, type StackItem } from './toastRows';
+import { mergeRows, stackItems, type StackItem } from './toastRows';
 
 interface Row {
   readonly key: string;
@@ -52,7 +52,7 @@ export function ToastStack(props: { hint: HintItem | null; toasts: readonly Toas
         setTimeout(() => {
           timers.delete(r.key);
           setRows((rs) => rs.filter((x) => x !== r));
-        }, TOAST_EXIT_MS),
+        }, UI.TOAST_EXIT_MS),
       );
     }
     setRows(merged);

@@ -79,7 +79,8 @@ interface Chain {
 }
 
 const musicGain = (v: number): number => sliderGain(v) * dbToGain(MUSIC.TRIM);
-const MUSIC_PAUSED = dbToGain(MUSIC.PAUSE_DB);
+/** Music gain while paused: read when it's applied, so a live edit of `MUSIC.PAUSE_DB` takes effect. */
+const musicPaused = (): number => dbToGain(MUSIC.PAUSE_DB);
 
 function buildChain(ctx: BaseAudioContext, v: AudioVolumes, on: boolean): Chain {
   const nodes: AudioNode[] = [];
@@ -279,7 +280,7 @@ export class AudioEngine {
     if (!this.musicIdle) return;
     this.musicIdle = false;
     const c = this.chain;
-    if (c && !this.hidden) this.ramp(c.musicGame.gain, this.paused ? MUSIC_PAUSED : 1, MUSIC.SHOW_FADE_S);
+    if (c && !this.hidden) this.ramp(c.musicGame.gain, this.paused ? musicPaused() : 1, MUSIC.SHOW_FADE_S);
   }
 
   private musicActive(): boolean {
@@ -373,7 +374,7 @@ export class AudioEngine {
     this.musicIdle = false;
     const c = this.chain;
     if (!c) return;
-    if (!this.hidden) this.ramp(c.musicGame.gain, p ? MUSIC_PAUSED : 1, idle ? MUSIC.SHOW_FADE_S : MUSIC.PAUSE_FADE_S);
+    if (!this.hidden) this.ramp(c.musicGame.gain, p ? musicPaused() : 1, idle ? MUSIC.SHOW_FADE_S : MUSIC.PAUSE_FADE_S);
     if (p) {
       this.ramp(c.sfxGame.gain, 0, AUDIO.PAUSE_FADE_S);
       this.ramp(c.ambGame.gain, 0, AUDIO.PAUSE_FADE_S);
@@ -403,7 +404,7 @@ export class AudioEngine {
     } else if (!(this.paused && this.pausedFor >= AUDIO.PAUSE_SUSPEND_S)) {
       this.wake();
       const c = this.chain;
-      if (c && !this.musicIdle) this.ramp(c.musicGame.gain, this.paused ? MUSIC_PAUSED : 1, MUSIC.SHOW_FADE_S);
+      if (c && !this.musicIdle) this.ramp(c.musicGame.gain, this.paused ? musicPaused() : 1, MUSIC.SHOW_FADE_S);
     }
   }
 
@@ -563,7 +564,7 @@ export class AudioEngine {
       }
       if (this.musicPreviewUntil > 0 && now > this.musicPreviewUntil && this.chain) {
         this.musicPreviewUntil = 0;
-        if (!this.musicIdle && !this.hidden) this.ramp(this.chain.musicGame.gain, MUSIC_PAUSED, MUSIC.PAUSE_FADE_S);
+        if (!this.musicIdle && !this.hidden) this.ramp(this.chain.musicGame.gain, musicPaused(), MUSIC.PAUSE_FADE_S);
       }
     }
     if (this.music && this.chain) {

@@ -1,3 +1,4 @@
+import type { Color } from 'three';
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import type { Rabbit } from '../../../sim/followers';
 import type { FoxPose } from '../../shared/view3d';
@@ -8,10 +9,10 @@ import type { Frame } from '../frame';
 import type { Ember } from '../look';
 import type { ActorUniforms } from '../materials';
 import type { AirState } from '../species/gait';
-import { lin } from '../species/kit';
 import type { FollowerMotionSpec } from '../species/motion';
 import { PALETTE } from '../../../config/look/palette';
 import { ACTOR_COLORS_3D } from '../../../config/look/actors/stage';
+import { liveColor } from '../liveColor';
 
 /** Most followers drawn at once (instanced caps, shadow and backdrop budgets). */
 export const MAX_RABBITS = 48;
@@ -19,11 +20,23 @@ export const MAX_RABBITS = 48;
 export const uniformsOf = (ember: Ember): ActorUniforms => ({ uRim: { value: 0 }, uLift: { value: 0 }, uSoak: { value: 0 }, uEmber: ember.uEmber, uEmberCol: ember.uEmberCol });
 
 /** Effect colours (linear). */
+const streakC = liveColor(() => ACTOR_COLORS_3D.streak);
+const shadowC = liveColor(() => ACTOR_ART.LOOK.shadow.col);
+const backdropC = liveColor(() => ACTOR_ART.LOOK.backdrop.col);
+const sweepC = liveColor(() => PALETTE.FIXED.sweep);
 export const ACTOR_C = {
-  streak: lin(ACTOR_COLORS_3D.streak),
-  shadow: lin(ACTOR_ART.LOOK.shadow.col),
-  backdrop: lin(ACTOR_ART.LOOK.backdrop.col),
-  sweep: lin(PALETTE.FIXED.sweep),
+  get streak(): Color {
+    return streakC();
+  },
+  get shadow(): Color {
+    return shadowC();
+  },
+  get backdrop(): Color {
+    return backdropC();
+  },
+  get sweep(): Color {
+    return sweepC();
+  },
 };
 
 /** The shared per-frame batches and effects every actor module pushes into (owned by `ActorsView`). */

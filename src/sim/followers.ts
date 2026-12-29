@@ -47,34 +47,39 @@ export interface FollowerState {
   crumbCount: number;
 }
 
-const CRUMB_CAP = Math.ceil(FOLLOWER.CRUMB_SECONDS / SIM.DT);
 /** Room on the fox's back: every carried species at its own max at once (`canJoin` enforces each species' max). */
-const BACK_CAPACITY = SPECIES_ORDER.reduce((n, k) => (SPECIES[k].carried ? n + SPECIES[k].max : n), 0);
+function backCapacity(): number {
+  let n = 0;
+  for (const k of SPECIES_ORDER) if (SPECIES[k].carried) n += SPECIES[k].max;
+  return n;
+}
 
 export function createFollowers(): FollowerState {
+  const crumbs = Math.ceil(FOLLOWER.CRUMB_SECONDS / SIM.DT);
   return {
     rabbits: [],
     line: [],
     carried: [],
     spawned: perSpecies(0),
     nextId: 1,
-    crumbX: new Float32Array(CRUMB_CAP),
-    crumbY: new Float32Array(CRUMB_CAP),
+    crumbX: new Float32Array(crumbs),
+    crumbY: new Float32Array(crumbs),
     crumbHead: 0,
     crumbCount: 0,
   };
 }
 
 function pushCrumb(f: FollowerState, x: number, y: number): void {
-  f.crumbHead = (f.crumbHead + 1) % CRUMB_CAP;
+  const cap = f.crumbX.length;
+  f.crumbHead = (f.crumbHead + 1) % cap;
   f.crumbX[f.crumbHead] = x;
   f.crumbY[f.crumbHead] = y;
-  if (f.crumbCount < CRUMB_CAP) f.crumbCount++;
+  if (f.crumbCount < cap) f.crumbCount++;
 }
 
 function crumbIndex(f: FollowerState, stepsAgo: number): number {
   const n = Math.min(stepsAgo, f.crumbCount - 1);
-  return (f.crumbHead - n + CRUMB_CAP) % CRUMB_CAP;
+  return (f.crumbHead - n + f.crumbX.length) % f.crumbX.length;
 }
 
 function delayStepsForSlot(slot: number): number {
@@ -251,7 +256,7 @@ function recruit(f: FollowerState, r: Rabbit, rules: SpeciesRules, time: number,
   r.stateT = time;
   if (rules.carried) {
     r.state = 'carried';
-    join(f.carried, r.id, BACK_CAPACITY);
+    join(f.carried, r.id, backCapacity());
     events.push({ type: 'followerCarried', id: r.id, species: r.kind });
     return;
   }

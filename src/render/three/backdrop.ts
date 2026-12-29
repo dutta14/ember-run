@@ -13,20 +13,56 @@ import { floorY, meander } from './terrain';
 import { treeHash } from './treeSpecies';
 import { crackColor, easeInOutSine } from './trees';
 import { BACKDROP_3D, FG_TRUNK_3D, TREE_SPECIES_3D, BACKDROP_PINE_ROWS_3D } from '../../config/look/three/trees';
+import { liveColor } from './liveColor';
 
 interface PineRow extends RowParams {
   z: number;
 }
 /** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from TREE_ART.BACKDROP. */
-export const ROWS: readonly PineRow[] = [
-  { z: BACKDROP_PINE_ROWS_3D.far.z, spacing: BACKDROP_PINE_ROWS_3D.far.spacing, hMin: BACKDROP_PINE_ROWS_3D.far.hMin, hMax: BACKDROP_PINE_ROWS_3D.far.hMax, ...TREE_ART.BACKDROP[0] },
-  { z: BACKDROP_PINE_ROWS_3D.mid.z, spacing: BACKDROP_PINE_ROWS_3D.mid.spacing, hMin: BACKDROP_PINE_ROWS_3D.mid.hMin, hMax: BACKDROP_PINE_ROWS_3D.mid.hMax, ...TREE_ART.BACKDROP[1] },
-  { z: BACKDROP_PINE_ROWS_3D.near.z, spacing: BACKDROP_PINE_ROWS_3D.near.spacing, hMin: BACKDROP_PINE_ROWS_3D.near.hMin, hMax: BACKDROP_PINE_ROWS_3D.near.hMax, ...TREE_ART.BACKDROP[2] },
-];
+/** One row read live from config (decision 28): the far/mid/near placement and its TREE_ART.BACKDROP clumping. */
+function pineRow(at: 'far' | 'mid' | 'near', i: 0 | 1 | 2): PineRow {
+  const b = () => TREE_ART.BACKDROP[i];
+  return {
+    get z(): number {
+      return BACKDROP_PINE_ROWS_3D[at].z;
+    },
+    get spacing(): number {
+      return BACKDROP_PINE_ROWS_3D[at].spacing;
+    },
+    get hMin(): number {
+      return BACKDROP_PINE_ROWS_3D[at].hMin;
+    },
+    get hMax(): number {
+      return BACKDROP_PINE_ROWS_3D[at].hMax;
+    },
+    get wave(): number {
+      return b().wave;
+    },
+    get clear(): number {
+      return b().clear;
+    },
+    get clearW(): readonly [number, number] {
+      return b().clearW;
+    },
+    get clearP(): number {
+      return b().clearP;
+    },
+    get jitter(): number {
+      return b().jitter;
+    },
+    get tall(): number {
+      return b().tall;
+    },
+    get tallH(): number {
+      return b().tallH;
+    },
+  };
+}
+export const ROWS: readonly PineRow[] = [pineRow('far', 0), pineRow('mid', 1), pineRow('near', 2)];
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);
 
-export const C_EMIT = new Color(BACKDROP_3D.C_EMIT);
+export const C_EMIT = liveColor(() => BACKDROP_3D.C_EMIT);
 
 function smooth(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -147,9 +183,9 @@ export class Backdrop {
             const I = Math.max(fire.layerIntensity(col, LAYER.CANOPY), fire.layerIntensity(col, LAYER.GROUND), 0.4);
             const fl = f.flags.reducedFlash ? 1 : 0.8 + 0.2 * Math.sin(f.time * 9 + i * 2.3);
             const k = (0.8 + 1.2 * I) * fl * (b === 1 ? 1.4 : 1);
-            it.er = C_EMIT.r * k;
-            it.eg = C_EMIT.g * k;
-            it.eb = C_EMIT.b * k;
+            it.er = C_EMIT().r * k;
+            it.eg = C_EMIT().g * k;
+            it.eb = C_EMIT().b * k;
             it.burn = 0.5;
             it.wipe = 1.02;
             swayK *= 1.6;

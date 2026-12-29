@@ -79,7 +79,7 @@ varying float vFgA;
 ${NOISE_GLSL}
 `;
 // Pine bark (§B.4 style): plates with dark grooves, a band every 2.5 m, darker at the root.
-const FRAG_BARK = /* glsl */ `
+const FRAG_BARK = (): string => /* glsl */ `
 #include <color_fragment>
 {
   float ang = atan(vFgP.z, vFgP.x);
@@ -119,7 +119,7 @@ export function fgTrunkMaterial(fog: FogUniforms, u: FgUniforms): MeshLambertMat
     shader.uniforms.uFgRim = u.uFgRim;
     shader.uniforms.uFgHaze = u.uFgHaze;
     shader.vertexShader = VERT_DECL + shader.vertexShader.replace('#include <begin_vertex>', VERT_BODY);
-    shader.fragmentShader = FRAG_DECL + shader.fragmentShader.replace('#include <color_fragment>', FRAG_BARK).replace('#include <emissivemap_fragment>', FRAG_RIM);
+    shader.fragmentShader = FRAG_DECL + shader.fragmentShader.replace('#include <color_fragment>', FRAG_BARK()).replace('#include <emissivemap_fragment>', FRAG_RIM);
     applyDepthFog(shader, fog);
     // After the depth fog patch replaced <fog_fragment>, append the haze + soft edge at the end of main().
     shader.fragmentShader = shader.fragmentShader.replace(/\}\s*$/, `${FRAG_SOFT.replace('#include <fog_fragment>', '')}\n}\n`);

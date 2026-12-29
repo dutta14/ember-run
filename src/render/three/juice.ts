@@ -6,6 +6,7 @@ import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { JUICE_3D } from '../../config/look/three/fire';
 import { PALETTE } from '../../config/look/palette';
+import { liveColor } from './liveColor';
 
 /** Particle families, one draw call each. */
 const GLOW = 0;
@@ -14,16 +15,16 @@ const RING = 2;
 
 const CAP = 360;
 
-export const C_DUST_GRASS = new Color(JUICE_3D.C_DUST_GRASS);
-const C_DUST_ASH = new Color(PALETTE.FIXED.ashTop);
-const C_DROP = new Color(PALETTE.FIXED.droplet);
-export const C_STREAK = new Color(JUICE_3D.C_STREAK);
-const C_EMBER = new Color(PALETTE.FIXED.emberCore);
-const C_EMBER_GLOW = new Color(PALETTE.FIXED.emberGlow);
-const C_COOL = new Color(PALETTE.FIXED.coolRing);
-export const C_MOTE = new Color(JUICE_3D.C_MOTE);
-export const C_PALE = new Color(JUICE_3D.C_PALE);
-export const C_BACKBURN = new Color(JUICE_3D.C_BACKBURN);
+export const C_DUST_GRASS = liveColor(() => JUICE_3D.C_DUST_GRASS);
+const C_DUST_ASH = liveColor(() => PALETTE.FIXED.ashTop);
+const C_DROP = liveColor(() => PALETTE.FIXED.droplet);
+export const C_STREAK = liveColor(() => JUICE_3D.C_STREAK);
+const C_EMBER = liveColor(() => PALETTE.FIXED.emberCore);
+const C_EMBER_GLOW = liveColor(() => PALETTE.FIXED.emberGlow);
+const C_COOL = liveColor(() => PALETTE.FIXED.coolRing);
+export const C_MOTE = liveColor(() => JUICE_3D.C_MOTE);
+export const C_PALE = liveColor(() => JUICE_3D.C_PALE);
+export const C_BACKBURN = liveColor(() => JUICE_3D.C_BACKBURN);
 
 /**
  * M3 juice: short-lived one-shot particles (landing dust, dash/speed streaks, ember pickup
@@ -133,9 +134,9 @@ export class JuiceView {
       const side = k % 2 === 0 ? 1 : -1;
       const sp = (1.2 + 2.6 * i) * (0.5 + this.rand());
       if (surface === 'water') {
-        this.emit(GLOW, x + side * 0.2 * this.rand(), y + 0.1, z + 0.3, side * sp * 0.5, 2 + 3 * i * this.rand(), 0.5, 0.12, 0.08, C_DROP, 0.9, -14, 1, 1.1);
+        this.emit(GLOW, x + side * 0.2 * this.rand(), y + 0.1, z + 0.3, side * sp * 0.5, 2 + 3 * i * this.rand(), 0.5, 0.12, 0.08, C_DROP(), 0.9, -14, 1, 1.1);
       } else {
-        const c = surface === 'ash' ? C_DUST_ASH : C_DUST_GRASS;
+        const c = surface === 'ash' ? C_DUST_ASH() : C_DUST_GRASS();
         this.emit(PUFF, x + side * 0.15, y + 0.15, z + 0.4 + 0.3 * this.rand(), side * sp, 0.4 + 0.8 * this.rand(), 0.55 + 0.3 * i, 0.35 + 0.2 * i, 0.9 + 0.9 * i, c, (surface === 'ash' ? 0.75 : 0.55) * (0.6 + 0.4 * i), -0.6);
       }
     }
@@ -145,7 +146,7 @@ export class JuiceView {
   dash(x: number, y: number, dir: number): void {
     const n = this.reducedMotion ? 2 : 5;
     for (let k = 0; k < n; k++) {
-      this.emit(GLOW, x - dir * (0.3 + 0.4 * k), y + 0.3 + 0.9 * this.rand(), 0.6, -dir * (6 + 4 * this.rand()), 0, 0.28, 0.07, 0.05, C_STREAK, 0.55, 0, 22, 1.1);
+      this.emit(GLOW, x - dir * (0.3 + 0.4 * k), y + 0.3 + 0.9 * this.rand(), 0.6, -dir * (6 + 4 * this.rand()), 0, 0.28, 0.07, 0.05, C_STREAK(), 0.55, 0, 22, 1.1);
     }
   }
 
@@ -160,34 +161,34 @@ export class JuiceView {
     while (this.linesAcc >= 1) {
       this.linesAcc -= 1;
       const z = this.rand() < 0.5 ? 1.4 + this.rand() : -0.8 - this.rand();
-      this.emit(GLOW, x + dir * (2 + 5 * this.rand()), y + 0.2 + 2.2 * this.rand(), z, -dir * (14 + 6 * speed), 0, 0.22, 0.05, 0.035, C_STREAK, 0.18 + 0.2 * speed, 0, 40, 1);
+      this.emit(GLOW, x + dir * (2 + 5 * this.rand()), y + 0.2 + 2.2 * this.rand(), z, -dir * (14 + 6 * speed), 0, 0.22, 0.05, 0.035, C_STREAK(), 0.18 + 0.2 * speed, 0, 40, 1);
     }
   }
 
   /** Ember picked up: a warm flash at the fox's back plus a few sparks. */
   emberFlash(x: number, y: number): void {
     const a = this.reducedFlash ? 0.35 : 0.7;
-    this.emit(GLOW, x, y, 0.6, 0, 0.4, 0.35, 0.6, 2.2, C_EMBER_GLOW, a, 0, 1, 1.3);
-    this.emit(GLOW, x, y, 0.62, 0, 0.4, 0.2, 0.2, 0.8, C_EMBER, a, 0, 1, 1.6);
+    this.emit(GLOW, x, y, 0.6, 0, 0.4, 0.35, 0.6, 2.2, C_EMBER_GLOW(), a, 0, 1, 1.3);
+    this.emit(GLOW, x, y, 0.62, 0, 0.4, 0.2, 0.2, 0.8, C_EMBER(), a, 0, 1, 1.6);
     const n = this.reducedMotion ? 3 : 7;
     for (let k = 0; k < n; k++) {
       const ang = (k / n) * Math.PI * 2 + this.rand();
-      this.drift[this.emit(GLOW, x, y, 0.62, Math.cos(ang) * 3, Math.sin(ang) * 3 + 1.5, 0.5, 0.1, 0.04, C_EMBER, 0.9, -4, 1, 2.4)] = 1;
+      this.drift[this.emit(GLOW, x, y, 0.62, Math.cos(ang) * 3, Math.sin(ang) * 3 + 1.5, 0.5, 0.1, 0.04, C_EMBER(), 0.9, -4, 1, 2.4)] = 1;
     }
   }
 
   /** Backburn lit: a low amber ring on the ground where the ember fell. */
   backburnLit(x: number, y: number): void {
-    this.emit(RING, x, y + 0.06, 0.2, 0, 0, 0.7, 0.4, 3.2, C_BACKBURN, this.reducedFlash ? 0.4 : 0.7, 0, 1, 0.12);
+    this.emit(RING, x, y + 0.06, 0.2, 0, 0, 0.7, 0.4, 3.2, C_BACKBURN(), this.reducedFlash ? 0.4 : 0.7, 0, 1, 0.12);
   }
 
   /** Follower joined: a small cool pop above the rabbit. */
   followerPop(x: number, y: number): void {
-    this.emit(GLOW, x, y + 0.6, 0.3, 0, 0.6, 0.35, 0.3, 1.6, C_MOTE, this.reducedFlash ? 0.3 : 0.55, 0, 1, 1);
+    this.emit(GLOW, x, y + 0.6, 0.3, 0, 0.6, 0.35, 0.3, 1.6, C_MOTE(), this.reducedFlash ? 0.3 : 0.55, 0, 1, 1);
     const n = this.reducedMotion ? 2 : 6;
     for (let k = 0; k < n; k++) {
       const ang = Math.PI * (0.12 + 0.76 * (k / Math.max(1, n - 1)));
-      this.emit(GLOW, x, y + 0.6, 0.3, Math.cos(ang) * 2.6, Math.sin(ang) * 2.6, 0.5, 0.15, 0.06, C_MOTE, 0.9, -3, 1, 1.4);
+      this.emit(GLOW, x, y + 0.6, 0.3, Math.cos(ang) * 2.6, Math.sin(ang) * 2.6, 0.5, 0.15, 0.06, C_MOTE(), 0.9, -3, 1, 1.4);
     }
   }
 
@@ -195,11 +196,11 @@ export class JuiceView {
   bankedBurst(x: number, y: number, w: number): void {
     const B = FIRE_ART.BANK_BURST;
     const a = this.reducedFlash ? B.aReduced : B.a;
-    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.1, w * 0.5, w * 1.6, C_COOL, a, 0, 1, B.width);
-    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.4, w * 0.3, w * 1.1, C_MOTE, a * B.moteK, 0, 1, B.width * 0.6);
+    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.1, w * 0.5, w * 1.6, C_COOL(), a, 0, 1, B.width);
+    this.emit(RING, x, y + 0.05, 0, 0, 0, 1.4, w * 0.3, w * 1.1, C_MOTE(), a * B.moteK, 0, 1, B.width * 0.6);
     const n = this.reducedMotion ? 5 : 14;
     for (let k = 0; k < n; k++) {
-      this.emit(GLOW, x + (this.rand() - 0.5) * w, y + 0.2, (this.rand() - 0.5) * 1.5, (this.rand() - 0.5) * 0.6, 1.2 + 1.6 * this.rand(), 1.4 + 0.8 * this.rand(), 0.12, 0.06, C_MOTE, 0.8, 0.2, 1, 1.3);
+      this.emit(GLOW, x + (this.rand() - 0.5) * w, y + 0.2, (this.rand() - 0.5) * 1.5, (this.rand() - 0.5) * 0.6, 1.2 + 1.6 * this.rand(), 1.4 + 0.8 * this.rand(), 0.12, 0.06, C_MOTE(), 0.8, 0.2, 1, 1.3);
     }
   }
 
@@ -220,7 +221,7 @@ export class JuiceView {
         this.gutterAcc -= 1;
         const x = this.gutterX - 5 * this.rand();
         const left = (this.gutterUntil - this.time) / 6;
-        this.emit(PUFF, x, this.gutterY + 0.8 + this.rand(), -1 + 1.6 * this.rand(), 0.4 * f.wind, 1.2 + 0.8 * this.rand(), 3.2, 1.2, 4.2, C_PALE, 0.42 * left + 0.12, 0.15);
+        this.emit(PUFF, x, this.gutterY + 0.8 + this.rand(), -1 + 1.6 * this.rand(), 0.4 * f.wind, 1.2 + 0.8 * this.rand(), 3.2, 1.2, 4.2, C_PALE(), 0.42 * left + 0.12, 0.15);
       }
     }
     const ED = FIRE_ART.EMBER_DRIFT;

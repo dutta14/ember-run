@@ -15,7 +15,7 @@ import { createFogUniforms } from '../materials';
 import { createWeatherVisual } from '../../shared/weather';
 import { REFUGE_RULES } from '../../../sim/refugeKinds';
 import { hexLin, luminance } from '../colorMath';
-import { ashWarmth, floorAerial, ROWS_Z } from './ground';
+import { ashWarmth, floorAerial, rowsZ } from './ground';
 import { bankWeight, easeBank, SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, TerrainView, waterDepthK, writeSurf, type SurfKind } from '.';
 
 const terrainView = (): TerrainView => new TerrainView(createFogUniforms(), { shrub: { ...shrubKit(), id: 'shrub', tier: 'high' }, tuft: { ...tuftKit(), id: 'tuft', tier: 'high' } });
@@ -211,7 +211,7 @@ describe('ash and apron limits (M4.96 QA: M96-1, M96-8)', () => {
   });
 
   it('extends the ground rows to at least +40 m in front of the camera', () => {
-    expect(Math.max(...ROWS_Z)).toBeGreaterThanOrEqual(40);
-    expect([...ROWS_Z]).toEqual([...ROWS_Z].sort((a, b) => a - b));
+    expect(Math.max(...rowsZ())).toBeGreaterThanOrEqual(40);
+    expect([...rowsZ()]).toEqual([...rowsZ()].sort((a, b) => a - b));
   });
 });

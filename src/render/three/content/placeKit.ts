@@ -6,10 +6,6 @@ import { kitGeometry, type HandleOf } from './kit';
 import type { ContentInstance, LookContext } from './types';
 import { MATERIALS_3D } from '../../../config/look/three/scene';
 
-/** A kit's preview colours by `aPart.x` (0 trunk, 1 foliage): the pine's bark plate and crown base. */
-const TRUNK = lin(TREE_ART.TREE.pine.plate);
-const CROWN = lin(TREE_ART.TREE.pine.base);
-
 /** One installed kit's preview: a look on the scene's fog and ember (the authored models' path), and its LOD0 copies. */
 export interface KitPreview {
   readonly look: ActorLook;
@@ -25,6 +21,9 @@ function coloured(kit: HandleOf<'kit'>): BufferGeometry {
   const part = g.getAttribute('aPart');
   const n = g.getAttribute('position').count;
   const col = new Float32Array(n * 3);
+  // Preview colours by `aPart.x` (0 trunk, 1 foliage): the pine's bark plate and crown base.
+  const TRUNK = lin(TREE_ART.TREE.pine.plate);
+  const CROWN = lin(TREE_ART.TREE.pine.base);
   for (let i = 0; i < n; i++) (part && part.getX(i) > 0.5 ? CROWN : TRUNK).toArray(col, i * 3);
   return g.setAttribute('color', new BufferAttribute(col, 3));
 }
