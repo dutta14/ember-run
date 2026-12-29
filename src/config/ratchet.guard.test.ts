@@ -250,7 +250,6 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/sky.ts:SKY_FRAG': 'GLSL source',
   'render/three/smoke.ts:COLUMN_RISE_N': 'derived from config',
   'render/three/species/deer.ts:HIPS': 'rig hip layout derived from config frame',
-  'render/three/species/deer.ts:HOCK': 'rig joint angle (anatomy, not a look)',
   'render/three/species/deerFrame.ts:DEER_STRIDE': 'derived from config frame',
   'render/three/species/deerFrame.ts:HEAD': 'derived from config frame',
   'render/three/species/deerFrame.ts:NECK_UP': 'rig joint angle (anatomy, not a look)',

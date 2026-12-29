@@ -14,6 +14,7 @@ import { FollowerStates } from './followerStates';
 import { ACTOR_C, type ActorParts, type FollowerMem, type Placement, type StateCtx } from './parts';
 import type { Riders } from './riders';
 import { PARTS_3D } from '../../../config/look/actors/stage';
+import { FOLLOWERS_VIEW_3D } from '../../../config/look/actors/motion';
 
 /**
  * Every follower's frame (architecture §3.5): its state's placement (`FollowerStates`), riders and swoops (`Riders`),
@@ -66,7 +67,7 @@ export class FollowerMotion {
 
   update(f: Frame, list: readonly Rabbit[], refuges: RefugeLookup, foxScale: number, dt: number): void {
     this.nearRaw = 0;
-    const Sr = foxScale * 1.5;
+    const Sr = foxScale * FOLLOWERS_VIEW_3D.update.sr;
     const calm = f.flags.reducedMotion ? 0.5 : 1;
     const states = this.states;
     states.slotTotal.clear();
@@ -112,13 +113,13 @@ export class FollowerMotion {
         m.lastY = o.y;
         m.lastZ = o.z;
       }
-      if (o.x < f.c0 - 2 || o.x > f.c1 + 2 || o.shrink <= 0.01) continue;
+      if (o.x < f.c0 - 2 || o.x > f.c1 + 2 || o.shrink <= FOLLOWERS_VIEW_3D.update.n) continue;
       this.draw(f, r, m, Sa, o);
     }
     for (const k of SPECIES_ORDER) this.species[k].end();
     for (const set of this.extras) set.end();
     this.parentMat.opacity = this.riders.parentFade;
-    this.parentMat.visible = this.riders.parentFade > 0.01;
+    this.parentMat.visible = this.riders.parentFade > FOLLOWERS_VIEW_3D.update.visible;
   }
 
   /** The states' shared context, refilled per animal (no per-frame allocation). */
@@ -154,7 +155,7 @@ export class FollowerMotion {
     lp.air = o.airK;
     lp.jump = o.jumpK;
     lp.fold = o.fold;
-    lp.t = f.time + r.id * 1.37;
+    lp.t = f.time + r.id * FOLLOWERS_VIEW_3D.draw.t;
     lp.headPitch = o.headPitch;
     lp.headYaw = o.headYaw;
     lp.call = o.beak;
@@ -172,10 +173,10 @@ export class FollowerMotion {
     const SH = ACTOR_ART.LOOK.shadow;
     const look = this.looks[r.kind];
     const len = look.spec.length * scale * air.scale;
-    shadows.pushC(x, gy + 0.04, z, SH.w * len, SH.h * len, ACTOR_C.shadow, look.shadowA * air.alpha, 0, 1, 0, 0);
+    shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY, z, SH.w * len, SH.h * len, ACTOR_C.shadow, look.shadowA * air.alpha, 0, 1, 0, 0);
     const ST = ACTOR_ART.LOOK.stage;
-    const sw = Math.max(1.2, look.spec.length * 2.5) * scale;
-    shadows.pushC(x, gy + 0.035, z, ST.w * sw * 0.5, ST.h * sw * 0.5, ACTOR_C.shadow, ST.a, 0, 1, 0, 0);
+    const sw = Math.max(FOLLOWERS_VIEW_3D.draw.swMaxValues, look.spec.length * FOLLOWERS_VIEW_3D.draw.swMaxValues2) * scale;
+    shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY2, z, ST.w * sw * 0.5, ST.h * sw * 0.5, ACTOR_C.shadow, ST.a, 0, 1, 0, 0);
   }
 }
 

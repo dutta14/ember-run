@@ -3,7 +3,7 @@ import { mergeOwned } from '../geometry';
 import { DEG, eye, ico, lin, loft, part, shape, smooth, type LoftPainter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
 import { PALETTE } from '../../../config/look/palette';
-import { RABBIT_COLORS_3D } from '../../../config/look/actors/rabbit';
+import { RABBIT_COLORS_3D, RABBIT_POSE_3D } from '../../../config/look/actors/rabbit';
 
 /**
  * M4.5 A7: the cottontail (actor-fidelity-spec §5.2), rabbit-local units (feet y 0, facing +x).
@@ -112,7 +112,7 @@ const ears = (): Limb => ({
   ],
   // Upright and a little back at rest; laid back along the spine at a run (half-bound), the far ear trailing more.
   pose: (i, p, out) => {
-    out.set(i === 0 ? 0.14 : -0.14, 0, -(i === 0 ? 8 : 14) * DEG + p.ear - 38 * DEG * p.stride);
+    out.set(i === 0 ? RABBIT_POSE_3D.ears.splayNear : RABBIT_POSE_3D.ears.splayFar, 0, -(i === 0 ? RABBIT_POSE_3D.ears.restNearDeg : RABBIT_POSE_3D.ears.restFarDeg) * DEG + p.ear - RABBIT_POSE_3D.ears.runLayBackDeg * DEG * p.stride);
   },
 });
 

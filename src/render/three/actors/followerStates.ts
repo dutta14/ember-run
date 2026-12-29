@@ -13,7 +13,7 @@ import { lookYaw } from '../species/owlMotion';
 import { floorOffset, floorY, meander } from '../terrain';
 import type { ActorParts, Placement, StateCtx } from './parts';
 import type { Riders } from './riders';
-import { FOLLOWER_STATES_3D } from '../../../config/look/actors/stage';
+import { FOLLOWER_STATES_3D, FOLLOWER_POSES_3D } from '../../../config/look/actors/stage';
 
 /** M4.9 airborne pose tuning, and the hardest landing's squash (normalises the follower touchdown dip). */
 const AIR = ACTOR_ART.MOTION.air;
@@ -43,18 +43,18 @@ export class FollowerStates {
     const { f, r, m, b, Sa, calm } = c;
     const tt = f.world.time - r.stateT;
     if (tt > FOLLOWER_STATES_3D.SCATTER_S + 0.5) return false;
-    o.x = m.lastX + 5.4 * tt;
-    o.z = m.lastZ - 7.2 * tt;
+    o.x = m.lastX + FOLLOWER_POSES_3D.scatter.x * tt;
+    o.z = m.lastZ - FOLLOWER_POSES_3D.scatter.z * tt;
     const ground = floorY(f.world.terrain, o.x, o.z);
-    const lift = tt < 0.3 ? (1 - tt / 0.3) * (m.lastY - ground) : 0;
+    const lift = tt < FOLLOWER_POSES_3D.scatter.lift ? (1 - tt / FOLLOWER_POSES_3D.scatter.lift2) * (m.lastY - ground) : 0;
     o.y = ground + lift;
-    const hp = tt * 16 + r.id;
-    o.hop = 2.5 * b.hop * Sa * Math.abs(Math.sin(hp)) * calm;
-    o.yaw = 0.927 * Math.min(1, tt / 0.15);
-    o.ear = 15 * DEG;
+    const hp = tt * FOLLOWER_POSES_3D.scatter.hopRate + r.id;
+    o.hop = FOLLOWER_POSES_3D.scatter.hopHeightBy * b.hop * Sa * Math.abs(Math.sin(hp)) * calm;
+    o.yaw = FOLLOWER_POSES_3D.scatter.yaw * Math.min(1, tt / FOLLOWER_POSES_3D.scatter.yawMinValues);
+    o.ear = FOLLOWER_POSES_3D.scatter.ear * DEG;
     o.stride = 1;
     m.phase = hp;
-    o.shrink = tt > 0.6 ? Math.max(0, 1 - (tt - 0.6) / 0.5) : 1;
+    o.shrink = tt > FOLLOWER_POSES_3D.scatter.shrink ? Math.max(0, 1 - (tt - FOLLOWER_POSES_3D.scatter.shrinkMaxValues) / 0.5) : 1;
     return true;
   }
 
@@ -81,7 +81,7 @@ export class FollowerStates {
       m.fromY = m.lastY;
       m.fromZ = m.lastZ;
     }
-    const ht = (simTime - r.stateT - (k % 6) * 0.12) / FOLLOWER_STATES_3D.HOP_IN_S;
+    const ht = (simTime - r.stateT - (k % 6) * FOLLOWER_POSES_3D.shelter.ht) / FOLLOWER_STATES_3D.HOP_IN_S;
     if (st === 'sheltered' && ht < 1) {
       const e = Math.max(0, ht);
       o.x = m.fromX + (sx - m.fromX) * e;
@@ -89,63 +89,63 @@ export class FollowerStates {
       const apex = Math.max(m.fromY, sy) + 0.5 * Sr;
       const up = e < 0.5 ? 1 - (1 - e * 2) * (1 - e * 2) : 1 - (e * 2 - 1) * (e * 2 - 1);
       o.y = e < 0.5 ? m.fromY + (apex - m.fromY) * up : sy + (apex - sy) * up;
-      o.sq = e < 0.1 ? 0.85 : e > 0.9 ? 0.85 : 1.12;
-      o.ear = 15 * DEG;
+      o.sq = e < FOLLOWER_POSES_3D.shelter.sq ? FOLLOWER_POSES_3D.shelter.sq2 : e > FOLLOWER_POSES_3D.shelter.sq3 ? FOLLOWER_POSES_3D.shelter.sq4 : FOLLOWER_POSES_3D.shelter.sq5;
+      o.ear = FOLLOWER_POSES_3D.shelter.ear * DEG;
       o.yaw = 0;
       return true;
     }
     const { fxs, water } = this.parts;
     if (!m.splashed && perch.wet) {
       m.splashed = true;
-      fxs.add('splash', sx, d.waterY + 0.02, sz, 0.4);
-      if (!f.flags.reducedMotion) for (let i = 0; i < 8; i++) fxs.add('droplet', sx, d.waterY + 0.05, sz, 0.5, (h01(r.id, i) - 0.5) * 2.4, 2.5);
+      fxs.add('splash', sx, d.waterY + FOLLOWER_POSES_3D.shelter.addY, sz, FOLLOWER_POSES_3D.shelter.addLife);
+      if (!f.flags.reducedMotion) for (let i = 0; i < 8; i++) fxs.add('droplet', sx, d.waterY + FOLLOWER_POSES_3D.shelter.addY2, sz, 0.5, (h01(r.id, i) - 0.5) * FOLLOWER_POSES_3D.shelter.addVx, FOLLOWER_POSES_3D.shelter.addVy);
     }
     // Shuffle (not snap) when the perches re-spread: an arrival, or the fox stepping off.
-    o.x = ht < 1.3 ? sx : m.lastX + (sx - m.lastX) * (1 - Math.exp(-dt / 0.2));
+    o.x = ht < FOLLOWER_POSES_3D.shelter.x ? sx : m.lastX + (sx - m.lastX) * (1 - Math.exp(-dt / FOLLOWER_POSES_3D.shelter.xExpX));
     o.y = sy;
     o.z = sz;
     o.sink = perch.wet ? 1 : 0;
     // A8: sheltering in a stream sits half under the waterline (the clip plane cuts the rest).
     if (perch.wet) {
-      o.y -= 0.4 * b.top * Sa * Math.min(1, Math.max(0, ht));
+      o.y -= FOLLOWER_POSES_3D.shelter.y * b.top * Sa * Math.min(1, Math.max(0, ht));
       water.markWet(r.kind);
     }
-    o.fold = Math.min(1, Math.max(0, ht - 1) / 1.5);
-    o.yaw = -2.61;
-    o.hop = 0.025 * Sr * Math.sin(2 * Math.PI * 0.6 * f.time + r.id) * calm;
+    o.fold = Math.min(1, Math.max(0, ht - 1) / FOLLOWER_POSES_3D.shelter.foldMinValues);
+    o.yaw = FOLLOWER_POSES_3D.shelter.yaw;
+    o.hop = FOLLOWER_POSES_3D.shelter.hop * Sr * Math.sin(2 * Math.PI * FOLLOWER_POSES_3D.shelter.hopSinX * f.time + r.id) * calm;
     const period = 2 + 2 * h01(r.id, 17);
-    o.ear = (f.time + h01(r.id, 19) * period) % period < 0.15 ? 8 * DEG : 0;
+    o.ear = (f.time + h01(r.id, 19) * period) % period < FOLLOWER_POSES_3D.shelter.ear2 ? FOLLOWER_POSES_3D.shelter.ear3 * DEG : 0;
     if (st === 'sheltered') {
       const danger = refugeDanger(ref);
-      if (danger > 0.5 && !f.flags.reducedMotion) o.x += 0.01 * Sr * danger * Math.sin(f.time * 14 * 2 * Math.PI + r.id * 3);
-      o.ear += 30 * DEG * danger;
+      if (danger > 0.5 && !f.flags.reducedMotion) o.x += FOLLOWER_POSES_3D.shelter.x2 * Sr * danger * Math.sin(f.time * FOLLOWER_POSES_3D.shelter.xSinX * 2 * Math.PI + r.id * FOLLOWER_POSES_3D.shelter.xSinX2);
+      o.ear += FOLLOWER_POSES_3D.shelter.ear4 * DEG * danger;
     } else {
       o.fold = 0;
-      const age = f.time - (this.bankedAt.get(r.refugeId) ?? -99) - 0.2 - k * 0.08;
-      if (age > 0 && age < 0.64) {
-        const cc = Math.abs(Math.sin((age / 0.32) * Math.PI));
-        o.hop = 0.35 * Sr * cc * calm;
-        o.sq = 1 + 0.12 * cc;
-        o.ear = -10 * DEG;
-        o.sink = cc > 0.3 ? 0 : 1;
-        o.yaw = -1.22;
-      } else if (age >= 0.64 && age < FOLLOWER_STATES_3D.CHEER_S) o.yaw = -1.22;
+      const age = f.time - (this.bankedAt.get(r.refugeId) ?? -99) - FOLLOWER_POSES_3D.shelter.age - k * FOLLOWER_POSES_3D.shelter.age2;
+      if (age > 0 && age < FOLLOWER_POSES_3D.shelter.cheerS) {
+        const cc = Math.abs(Math.sin((age / FOLLOWER_POSES_3D.shelter.cheerHopS) * Math.PI));
+        o.hop = FOLLOWER_POSES_3D.shelter.cheerHop * Sr * cc * calm;
+        o.sq = 1 + FOLLOWER_POSES_3D.shelter.sq6 * cc;
+        o.ear = FOLLOWER_POSES_3D.shelter.ear5 * DEG;
+        o.sink = cc > FOLLOWER_POSES_3D.shelter.sink ? 0 : 1;
+        o.yaw = FOLLOWER_POSES_3D.shelter.yaw2;
+      } else if (age >= FOLLOWER_POSES_3D.shelter.n2 && age < FOLLOWER_STATES_3D.CHEER_S) o.yaw = FOLLOWER_POSES_3D.shelter.yaw3;
     }
     if (st === 'escaping') {
       // D6: swim off down the stream channel toward the camera (+z), following its meander, then fade out downstream.
-      const tt = Math.max(0, simTime - r.stateT - (k % 4) * 0.12);
-      const dz = 5.2 * tt * Math.min(1, 0.35 + tt);
+      const tt = Math.max(0, simTime - r.stateT - (k % 4) * FOLLOWER_POSES_3D.shelter.ttMaxValues);
+      const dz = FOLLOWER_POSES_3D.shelter.dz * tt * Math.min(1, FOLLOWER_POSES_3D.shelter.dzMinValues + tt);
       o.z = sz + dz;
       const cx0 = (d.x0 + d.x1) / 2;
       o.x = sx + meander(o.z) - meander(sz);
-      o.y = d.waterY + floorOffset(cx0 + meander(o.z), o.z) - 0.4 * 0.22 * Sr;
-      o.hop = 0.06 * Sr * Math.abs(Math.sin(tt * 7 + r.id)) * calm;
-      o.yaw = -Math.PI / 2 + 0.15 * Math.sin(tt * 3 + r.id);
-      o.ear = 10 * DEG;
+      o.y = d.waterY + floorOffset(cx0 + meander(o.z), o.z) - FOLLOWER_POSES_3D.shelter.y2 * FOLLOWER_POSES_3D.shelter.y3 * Sr;
+      o.hop = FOLLOWER_POSES_3D.shelter.hop3 * Sr * Math.abs(Math.sin(tt * FOLLOWER_POSES_3D.shelter.hopSinX2 + r.id)) * calm;
+      o.yaw = -Math.PI / 2 + FOLLOWER_POSES_3D.shelter.yaw4 * Math.sin(tt * FOLLOWER_POSES_3D.shelter.yawSinX + r.id);
+      o.ear = FOLLOWER_POSES_3D.shelter.ear6 * DEG;
       o.sink = 1;
       o.fold = 0;
       const left = FOLLOWER.ESCAPE_S - (simTime - r.stateT);
-      o.shrink = Math.max(0, Math.min(1, left / 1.1));
+      o.shrink = Math.max(0, Math.min(1, left / FOLLOWER_POSES_3D.shelter.shrinkMinValues));
     }
     return true;
   }
@@ -154,22 +154,22 @@ export class FollowerStates {
   follow(c: StateCtx, o: Placement): void {
     const { f, r, m, b, Sa, calm, dt } = c;
     const { water } = this.parts;
-    const movingR = Math.abs(r.vx) > 0.2;
+    const movingR = Math.abs(r.vx) > FOLLOWER_POSES_3D.follow.movingR;
     // M4.9 owner bug: off the ground (a breadcrumb jump) the gait clock holds and an airborne pose takes over.
     const vy = (r.y - r.prevY) / SIM.DT;
     const airborne = o.y - f.world.terrain.heightAt(o.x) > AIR.airH;
     const air = stepAir(m, airborne, vy, dt);
     // M4.9: cadence and stride from the actual ground speed (a wading 0.45× follower slows its legs, not slides).
     const hz = followerHz(b.cadence, r.vx);
-    if (!airborne && (movingR || Math.abs(Math.sin(m.phase)) > 0.08)) m.phase += dt * 2 * Math.PI * hz;
+    if (!airborne && (movingR || Math.abs(Math.sin(m.phase)) > FOLLOWER_POSES_3D.follow.n)) m.phase += dt * 2 * Math.PI * hz;
     const s = Math.abs(Math.sin(m.phase));
     o.hop = b.hop * Sa * s * calm * (1 - air);
     o.stride = movingR ? followerStride(r.vx, hz, b.strideM, Sa) * calm : 0;
     // M4.5 A7 half-bound (spec §5.2): a 6% squash at the plant, nose-up on the push and nose-down into the
     // landing (sin 2φ is + while rising), ears trailing on the arc.
-    o.sq = f.flags.reducedMotion ? 1 : s < 0.15 ? 0.94 : 1 + 0.06 * s;
-    if (b.squash) o.lean = 12 * DEG * Math.sin(2 * m.phase) * o.stride * calm;
-    o.ear = -10 * DEG * s * o.stride;
+    o.sq = f.flags.reducedMotion ? 1 : s < FOLLOWER_POSES_3D.follow.sq ? FOLLOWER_POSES_3D.follow.sq2 : 1 + FOLLOWER_POSES_3D.follow.sq3 * s;
+    if (b.squash) o.lean = FOLLOWER_POSES_3D.follow.lean * DEG * Math.sin(2 * m.phase) * o.stride * calm;
+    o.ear = FOLLOWER_POSES_3D.follow.ear * DEG * s * o.stride;
     o.lean += (airKey(b.air.pitch, m.jump) * calm - o.lean) * air;
     o.ear += (AIR.earBack - o.ear) * air;
     o.sq += (1 - o.sq) * air;
@@ -179,21 +179,21 @@ export class FollowerStates {
     o.y -= AIR.landDip * b.top * Sa * (drop / LAND_MAX);
     o.airK = air;
     o.jumpK = m.jump;
-    if (r.vx < -0.3) o.yaw = Math.PI;
+    if (r.vx < FOLLOWER_POSES_3D.follow.n2) o.yaw = Math.PI;
     const lanes = b.lanes;
     o.z = lanes[this.lane[r.kind]++ % lanes.length] ?? 0;
     // Ease into the lane from wherever it was.
-    o.z = m.lastZ + (o.z - m.lastZ) * Math.min(1, dt * 4);
+    o.z = m.lastZ + (o.z - m.lastZ) * Math.min(1, dt * FOLLOWER_POSES_3D.follow.zMinValues);
     // A8: animals shorter than ~1.6× the water depth swim (body half under, a slow paddle bob, a wake V);
     // taller ones wade on the bed. Table-driven by the motion spec's height, no species switch.
-    if (water.inStream(o.x) && b.top * Sa < 1.6 * TERRAIN.WATER_DEPTH) {
+    if (water.inStream(o.x) && b.top * Sa < FOLLOWER_POSES_3D.follow.n3 * TERRAIN.WATER_DEPTH) {
       o.y = Math.max(o.y, water.span.y - 0.5 * b.top * Sa);
-      o.hop = 0.02 * Sa * Math.sin(m.phase * 2) * calm;
+      o.hop = FOLLOWER_POSES_3D.follow.hop * Sa * Math.sin(m.phase * 2) * calm;
       o.lean = 0;
       o.sq = 1;
       o.sink = 1;
       water.markWet(r.kind);
-      water.pushWake(f, f.time, o.x + (r.vx < -0.3 ? -1 : 1) * 0.3 * b.top * Sa, o.z, r.vx < -0.3 ? -1 : 1, 0.9 * b.top * Sa, Math.abs(r.vx), 0);
+      water.pushWake(f, f.time, o.x + (r.vx < FOLLOWER_POSES_3D.follow.pushWakeX ? -1 : 1) * FOLLOWER_POSES_3D.follow.pushWakeX2 * b.top * Sa, o.z, r.vx < FOLLOWER_POSES_3D.follow.pushWakeDir ? -1 : 1, FOLLOWER_POSES_3D.follow.pushWakeLen * b.top * Sa, Math.abs(r.vx), 0);
     } else if (water.inStream(o.x)) water.markWet(r.kind);
   }
 
@@ -201,9 +201,9 @@ export class FollowerStates {
   idle(c: StateCtx, o: Placement): void {
     const { f, r, b, Sa } = c;
     const period = 2 + 2 * h01(r.id, 17);
-    o.ear = (f.time + h01(r.id, 19) * period) % period < 0.15 ? 8 * DEG : 0;
+    o.ear = (f.time + h01(r.id, 19) * period) % period < FOLLOWER_POSES_3D.idle.ear ? FOLLOWER_POSES_3D.idle.ear2 * DEG : 0;
     o.yaw = -0.5;
-    o.z = 0.2;
+    o.z = FOLLOWER_POSES_3D.idle.z;
     if (!SPECIES[r.kind].calls) return;
     const cp = this.riders.callPose(f, o.x, o.y + b.top * Sa, o.z);
     o.sq = cp.stretch;
@@ -212,7 +212,7 @@ export class FollowerStates {
     o.beak = cp.call;
     // O6: between calls the chick looks about (toward the camera and back).
     // The head rests half-turned to the camera (owls turn heads, not bodies).
-    const look = !f.flags.reducedMotion && cp.call === 0 && cp.stretch === 1 ? 0.6 * lookYaw(f.time, r.id, 0) : 0;
+    const look = !f.flags.reducedMotion && cp.call === 0 && cp.stretch === 1 ? FOLLOWER_POSES_3D.idle.look * lookYaw(f.time, r.id, 0) : 0;
     o.headYaw = Math.sign(Math.cos(o.yaw) || 1) * (look - 0.5);
   }
 }

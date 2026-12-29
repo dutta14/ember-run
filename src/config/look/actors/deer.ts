@@ -35,3 +35,36 @@ export const DEER_COLORS_3D = {
   glint: 0xfff8ec,
   sideCreamMix: 0.12,
 };
+
+/** Deer pose (3D): legs, neck and ears through the gait, lying down and alert. */
+export const DEER_POSE_3D = {
+  legs: {
+    fold: -0.25,
+    fold2: 1.25,
+    lower: {
+      pose: {
+        step: -1.1,
+        step2: 0.8,
+        fold: -2.5,
+        fold2: -2.6,
+      },
+    },
+  },
+  neck: {
+    setZ: -0.06,
+    setZ2: 0.4,
+    setZ3: 0.05,
+    lower: {
+      pose: {
+        period: 2.6,
+        period2: 0.9,
+        flick: 1.3,
+        flick2: 0.12,
+        setX: 30,
+        setZ: -10,
+        setZ2: 0.25,
+      },
+    },
+  },
+  hockDeg: 25,
+};

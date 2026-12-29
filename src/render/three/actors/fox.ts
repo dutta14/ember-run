@@ -16,6 +16,7 @@ import { AuthoredFox } from './foxSwap';
 import { FoxTrail } from './foxTrail';
 import { type ActorInput, type ActorParts } from './parts';
 import { PARTS_3D } from '../../../config/look/actors/stage';
+import { FOX_ANIM_3D } from '../../../config/look/actors/fox';
 
 const N_BONES = FOX_BONE.tail + FOX_TAIL_N;
 type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
@@ -40,7 +41,7 @@ export class FoxActor {
   private readonly earSprings: SpringState[] = [{ value: 0, vel: 0 }, { value: 0, vel: 0 }];
   private readonly paw: PawPath = { x: 0, lift: 0, swing: 0, stance: true };
   private readonly legA: LegAngles = { a: 0, k: 0 };
-  private readonly air: AirState = { air: 0, jump: 0.5, airVy: 0, landT: 9 };
+  private readonly air: AirState = { air: 0, jump: 0.5, airVy: 0, landT: FOX_ANIM_3D.air.landT };
   private readonly gaitFrame: GaitFrame = { moving: false, u: 0, duty: 0, travel: 0, bob: 0, crouch: 0, hipH: 0, gaitPitch: 0, pitch: 0, flex: 0, calm: 1, air: 0, jump: 0.5 };
   private stillT = 0;
   private lastVx = 0;
@@ -50,8 +51,8 @@ export class FoxActor {
   private wadeK = 0;
   private yawK = 0;
   private wasGrounded = true;
-  private squashT = 9;
-  private stretchT = 9;
+  private squashT = FOX_ANIM_3D.squashT.n;
+  private stretchT = FOX_ANIM_3D.stretchT.n;
   /** World-space feet and ear tip (for the foxPx measurement). */
   readonly feet = new Vector3();
   readonly top = new Vector3();
@@ -73,7 +74,7 @@ export class FoxActor {
       this.bones = Array.from({ length: N_BONES }, (_, i) => inst.bone(foxBoneName(i)) ?? new Bone());
       const hull = this.body.children.filter((c): c is SkinnedMesh => c instanceof SkinnedMesh)[1];
       if (halo && hull) addHalo(this.body, hull, halo);
-      this.snout.position.set(0.205, -0.012, 0);
+      this.snout.position.set(FOX_ANIM_3D.ctor.setX, FOX_ANIM_3D.ctor.setY, 0);
       this.bone(FOX_BONE.head).add(this.snout);
     } else {
       this.bones = Array.from({ length: N_BONES }, () => new Bone());
@@ -111,19 +112,19 @@ export class FoxActor {
     if (!input.foxVisible) return;
     const calm = f.flags.reducedMotion ? 0.5 : 1;
     const speed = Math.abs(p.vx);
-    const moving = speed > 0.2;
-    this.run = Math.min(1, speed / 4);
+    const moving = speed > FOX_ANIM_3D.update.moving;
+    this.run = Math.min(1, speed / FOX_ANIM_3D.update.runMinValues);
     // M4 design spec §2: a heavier gait per carried animal (k ≤ 2), mirroring the sim's speed and jump loss.
     const load = Math.min(RIDE_SEATS.length, f.world.followers.carried.length);
     // M4.9: cadence from the actual ground speed, capped so the stride lengthens at a gallop (no foot slide).
-    const hz = foxGaitHz(p.vx) / (1 + 0.08 * load);
+    const hz = foxGaitHz(p.vx) / (1 + FOX_ANIM_3D.update.hz * load);
     // Owner bug (M4.9): the gait clock holds in the air, so the stride resumes cleanly on landing.
     if (p.grounded) this.gait += dt * 2 * Math.PI * hz;
     const foxAirK = stepAir(this.air, !p.grounded, p.vy, dt);
     const ph = this.gait;
 
     // Facing: a real 3D turn through the camera side (160 ms).
-    this.yawK = ramp01(this.yawK, p.facing < 0, dt / 0.16);
+    this.yawK = ramp01(this.yawK, p.facing < 0, dt / FOX_ANIM_3D.update.yawKRamp01Step);
     const yk = 0.5 - 0.5 * Math.cos(this.yawK * Math.PI);
     root.rotation.set(0, -Math.PI * yk, 0);
     root.position.set(p.x, p.y, PARTS_3D.FOX_Z);
@@ -137,17 +138,17 @@ export class FoxActor {
     this.stretchT += dt;
     // M4.9 (audit §8.3): the landing squash scales with the touchdown's impact speed (held, then eased back).
     let sy = 1 - landSquash(p.landImpact, load) * calm * landEnvelope(this.squashT);
-    if (this.stretchT < 0.12) sy = 1 + 0.12 * (1 - this.stretchT / 0.12);
+    if (this.stretchT < FOX_ANIM_3D.update.n) sy = 1 + FOX_ANIM_3D.update.sy * (1 - this.stretchT / FOX_ANIM_3D.update.sy2);
     let sx = 1 / Math.sqrt(sy);
     if (p.dashing) {
-      sx *= 1.15;
-      sy *= 0.9;
+      sx *= FOX_ANIM_3D.update.sx;
+      sy *= FOX_ANIM_3D.update.sy3;
     }
     const B = this.body;
     const facingSign = p.facing < 0 ? -1 : 1;
     let pitch: number;
-    if (p.grounded) pitch = Math.atan(p.slope * facingSign) * 0.8;
-    else pitch = Math.max(-20 * DEG, Math.min(20 * DEG, Math.atan2(p.vy, Math.max(0.5, speed)) * 0.4));
+    if (p.grounded) pitch = Math.atan(p.slope * facingSign) * FOX_ANIM_3D.update.pitch;
+    else pitch = Math.max(FOX_ANIM_3D.update.pitchMaxValues * DEG, Math.min(FOX_ANIM_3D.update.pitchMinValues * DEG, Math.atan2(p.vy, Math.max(0.5, speed)) * FOX_ANIM_3D.update.pitchMinValues2));
     // Gate P1-2: at a stream bank the slope-follow pitch is clamped (eased), so the exit reads as a step, not a sit-up.
     this.wadeK = ramp01(this.wadeK, parts.water.nearStream(p.x, ACTOR_ART.MOTION.wade.margin), dt / ACTOR_ART.MOTION.wade.easeS);
     pitch = wadePitch(pitch, this.wadeK);
@@ -158,7 +159,7 @@ export class FoxActor {
     foxGait(G, FOX_LEGS, speed, S, hz, ph / (2 * Math.PI), load, p.grounded, this.run);
     if (p.grounded && !moving) {
       // Breathing: a 0.6% chest scale at 0.3 Hz.
-      sy *= 1 + 0.006 * Math.sin(f.time * 2 * Math.PI * 0.3) * calm;
+      sy *= 1 + FOX_ANIM_3D.update.sy4 * Math.sin(f.time * 2 * Math.PI * FOX_ANIM_3D.update.sySinX) * calm;
       this.stillT += dt;
     } else this.stillT = 0;
     pitch += G.gaitPitch;
@@ -170,10 +171,10 @@ export class FoxActor {
     // Head stabilisation: counter 70% of the gait pitch and spine flex and most of the bob, so the eyes travel level.
     // Idle look-back toward the fire every ~6 s once still for 1.5 s (yaw 35° over 400 ms, hold 600, back 500).
     const head = this.bone(FOX_BONE.head);
-    const lookT = this.stillT > 1.5 && !f.flags.reducedMotion ? (this.stillT - 1.5) % 6 : 9;
-    const look = lookT < 0.4 ? smooth01(lookT / 0.4) : lookT < 1 ? 1 : lookT < 1.5 ? 1 - smooth01((lookT - 1) / 0.5) : 0;
-    head.rotation.set(0, -35 * DEG * look, -(pitch - G.gaitPitch) * 0.6 - G.gaitPitch * 0.7 - G.flex * 0.3 - 3 * DEG * load);
-    head.position.y = 0.13 - G.bob * 0.6;
+    const lookT = this.stillT > FOX_ANIM_3D.update.lookT && !f.flags.reducedMotion ? (this.stillT - FOX_ANIM_3D.update.lookT2) % 6 : FOX_ANIM_3D.update.lookT3;
+    const look = lookT < 0.4 ? smooth01(lookT / 0.4) : lookT < 1 ? 1 : lookT < FOX_ANIM_3D.update.look ? 1 - smooth01((lookT - 1) / 0.5) : 0;
+    head.rotation.set(0, FOX_ANIM_3D.update.setY * DEG * look, -(pitch - G.gaitPitch) * FOX_ANIM_3D.update.setZ - G.gaitPitch * FOX_ANIM_3D.update.setZ2 - G.flex * FOX_ANIM_3D.update.setZ3 - FOX_ANIM_3D.update.setZ4 * DEG * load);
+    head.position.y = FOX_ANIM_3D.update.y - G.bob * FOX_ANIM_3D.update.y2;
 
     // Legs: two-bone IK onto planted paws in stance (no slide, no float), a lifted swing; airborne reach and tuck.
     G.pitch = pitch;
@@ -189,37 +190,37 @@ export class FoxActor {
 
     // Tail: a 10-bone critically damped chain (spring tip lags the root); level and streaming at a run, tip
     // curled up 8°; braking flicks it forward; take-off lifts it 20°.
-    const droop = tailDroop(p.vx) - 5 * DEG * load;
+    const droop = tailDroop(p.vx) - FOX_ANIM_3D.update.droop * DEG * load;
     const reduced = f.flags.reducedMotion;
     const ax = dt > 0 ? (p.vx - this.lastVx) / dt : 0;
     this.lastVx = p.vx;
-    const brake = Math.max(0, Math.min(1, (-ax * facingSign) / 25));
+    const brake = Math.max(0, Math.min(1, (-ax * facingSign) / FOX_ANIM_3D.update.brakeMinValues));
     for (let i = 0; i < FOX_TAIL_N; i++) {
-      const k = 260 - 16 * i;
-      let target = droop * (i < 3 ? 1 : 0.4) + (i === 0 ? 10 * DEG : 0) + (i >= FOX_TAIL_N - 3 ? 2.7 * DEG * this.run : 0);
-      if (moving && p.grounded) target += 4 * DEG * Math.sin(ph - 0.55 * i) * calm;
-      else if (!moving) target += 8 * DEG * Math.sin(f.time * 2 * Math.PI * 0.3 - i * 0.45) * (i === 0 ? 1 : 0.35) * calm;
-      if (i < 3) target += 5 * DEG * brake - Math.max(-0.12, Math.min(0.12, p.vy * 0.03));
+      const k = FOX_ANIM_3D.update.k - FOX_ANIM_3D.update.k2 * i;
+      let target = droop * (i < FOX_ANIM_3D.update.target ? 1 : FOX_ANIM_3D.update.target2) + (i === 0 ? FOX_ANIM_3D.update.target3 * DEG : 0) + (i >= FOX_TAIL_N - FOX_ANIM_3D.update.target4 ? FOX_ANIM_3D.update.target5 * DEG * this.run : 0);
+      if (moving && p.grounded) target += FOX_ANIM_3D.update.target6 * DEG * Math.sin(ph - FOX_ANIM_3D.update.targetSinX * i) * calm;
+      else if (!moving) target += FOX_ANIM_3D.update.target7 * DEG * Math.sin(f.time * 2 * Math.PI * FOX_ANIM_3D.update.targetSinX2 - i * FOX_ANIM_3D.update.targetSinX3) * (i === 0 ? 1 : FOX_ANIM_3D.update.target8) * calm;
+      if (i < FOX_ANIM_3D.update.n2) target += FOX_ANIM_3D.update.target9 * DEG * brake - Math.max(FOX_ANIM_3D.update.targetMaxValues, Math.min(FOX_ANIM_3D.update.targetMinValues, p.vy * FOX_ANIM_3D.update.targetMinValues2));
       const s = this.tailSprings[i] as SpringState;
-      const val = reduced ? (s.value = target) : springStep(s, target, k, 0.85, dt);
-      this.bone(FOX_BONE.tail + i).rotation.set(0, 0.12 * val, -val);
+      const val = reduced ? (s.value = target) : springStep(s, target, k, FOX_ANIM_3D.update.valSpringStepZeta, dt);
+      this.bone(FOX_BONE.tail + i).rotation.set(0, FOX_ANIM_3D.update.setY2 * val, -val);
     }
 
     // Ears: springs on the head's bob, flat back 25° near the fire (n > 0.6), an idle flick every 3–7 s.
     for (let j = 0; j < 2; j++) {
-      const back = f.n > 0.6 ? -25 * DEG * Math.min(1, (f.n - 0.6) / 0.2) : 0;
-      const period = 3 + 4 * h01(j, Math.floor(f.time / 7) + 11);
-      const flick = !moving && (f.time + j * 1.7) % period < 0.14 ? -0.35 : 0;
-      const target = back + flick - 6 * DEG * Math.max(-1, Math.min(1, G.bob * 60)) * calm;
+      const back = f.n > FOX_ANIM_3D.update.back ? FOX_ANIM_3D.update.back2 * DEG * Math.min(1, (f.n - FOX_ANIM_3D.update.backMinValues) / FOX_ANIM_3D.update.backMinValues2) : 0;
+      const period = FOX_ANIM_3D.update.period + FOX_ANIM_3D.update.period2 * h01(j, Math.floor(f.time / FOX_ANIM_3D.update.periodFloorX) + 11);
+      const flick = !moving && (f.time + j * FOX_ANIM_3D.update.flick) % period < FOX_ANIM_3D.update.flick2 ? FOX_ANIM_3D.update.flick3 : 0;
+      const target = back + flick - FOX_ANIM_3D.update.target10 * DEG * Math.max(-1, Math.min(1, G.bob * FOX_ANIM_3D.update.targetMinValues3)) * calm;
       const s = this.earSprings[j] as SpringState;
-      const val = reduced ? (s.value = target) : springStep(s, target, 300, 0.6, dt);
-      this.bone(j === 0 ? FOX_BONE.earN : FOX_BONE.earF).rotation.set((j === 0 ? 1 : -1) * 0.12, 0, val);
+      const val = reduced ? (s.value = target) : springStep(s, target, FOX_ANIM_3D.update.valSpringStepK, FOX_ANIM_3D.update.valSpringStepZeta2, dt);
+      this.bone(j === 0 ? FOX_BONE.earN : FOX_BONE.earF).rotation.set((j === 0 ? 1 : -1) * FOX_ANIM_3D.update.setX, 0, val);
     }
     this.authored?.apply((out) => this.sample(out));
 
     // Feet / ear tip for the on-screen size check.
     this.feet.set(p.x, p.y, PARTS_3D.FOX_Z);
-    this.top.set(p.x, p.y + 0.77 * S, PARTS_3D.FOX_Z);
+    this.top.set(p.x, p.y + FOX_ANIM_3D.update.setY3 * S, PARTS_3D.FOX_Z);
     this.trail.update(f, input, dt, parts, speed, facingSign);
   }
 

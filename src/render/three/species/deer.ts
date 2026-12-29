@@ -4,7 +4,7 @@ import { airKey } from './gait';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
 import { HEAD, NECK_UP } from './deerFrame';
 import type { FollowerParts, Limb, LimbPose } from './types';
-import { DEER_3D, DEER_FRAME_3D, DEER_COLORS_3D } from '../../../config/look/actors/deer';
+import { DEER_3D, DEER_FRAME_3D, DEER_COLORS_3D, DEER_POSE_3D } from '../../../config/look/actors/deer';
 import { PALETTE } from '../../../config/look/palette';
 
 /**
@@ -46,7 +46,7 @@ const coatPaint: Painter = (_x, _y, _z, _nx, ny) =>
 const AIR = ACTOR_ART.MOTION.air.deer.legs;
 
 /** Resting gaskin slope (backward) and the cannon's matching forward angle: the hock points back. */
-const HOCK = 25 * DEG;
+const HOCK = DEER_POSE_3D.hockDeg * DEG;
 
 /**
  * D5: torso colour by height through the body (y 0.5 belly … 0.9 withers), not by each part's normal, so the
@@ -164,7 +164,7 @@ const legs = (): Limb => {
       // M4.9 owner bug: off the ground the trot gives way to the bound (take-off → tucked/trailing → reach).
       const gait = rest + swing + (airKey(isFore(i) ? AIR.foreUp : AIR.hindUp, p.jump) - rest - swing) * p.air;
       // Lying down: forearms fold back under the chest, gaskins swing forward under the belly.
-      const fold = isFore(i) ? -0.25 : 1.25;
+      const fold = isFore(i) ? DEER_POSE_3D.legs.fold : DEER_POSE_3D.legs.fold2;
       out.set(0, 0, gait * (1 - p.fold) + fold * p.fold);
     },
     lower: {
@@ -174,9 +174,9 @@ const legs = (): Limb => {
       pose: (i, _j, p, out) => {
         // Lift: the fore knee flexes (hoof back), the hind hock closes (hoof up under the body).
         const lift = Math.max(0, Math.cos(legPhase(i, p))) * Math.min(1, p.stride);
-        const step = isFore(i) ? -1.1 * lift : HOCK + 0.8 * lift;
+        const step = isFore(i) ? DEER_POSE_3D.legs.lower.pose.step * lift : HOCK + DEER_POSE_3D.legs.lower.pose.step2 * lift;
         const walk = step + (airKey(isFore(i) ? AIR.foreLo : AIR.hindLo, p.jump) - step) * p.air;
-        const fold = isFore(i) ? -2.5 : -2.6;
+        const fold = isFore(i) ? DEER_POSE_3D.legs.lower.pose.fold : DEER_POSE_3D.legs.lower.pose.fold2;
         out.set(0, 0, walk * (1 - p.fold) + fold * p.fold);
       },
     },
@@ -191,7 +191,7 @@ const neck = (): Limb => {
     hull: n.hull,
     anchors: [DEER_FRAME_3D.NECK_BASE],
     // Head bob twice per stride; the head comes up a touch when alert (`ear` > 0).
-    pose: (_i, p, out) => out.set(0, 0, -0.06 * Math.sin(2 * p.phase) * p.stride + 0.4 * p.ear - 0.05 * p.fold),
+    pose: (_i, p, out) => out.set(0, 0, DEER_POSE_3D.neck.setZ * Math.sin(2 * p.phase) * p.stride + DEER_POSE_3D.neck.setZ2 * p.ear - DEER_POSE_3D.neck.setZ3 * p.fold),
     lower: {
       geo: ear.geo,
       hull: ear.hull,
@@ -202,9 +202,9 @@ const neck = (): Limb => {
       pose: (_i, j, p, out) => {
         const side = j === 0 ? 1 : -1;
         // Each ear flicks on its own ~3 s rhythm (a 0.12 s twitch).
-        const period = 2.6 + j * 0.9;
-        const flick = (p.t + j * 1.3) % period < 0.12 ? 0.5 : 0;
-        out.set(side * (30 * DEG + flick), 0, -10 * DEG + p.ear * 0.25);
+        const period = DEER_POSE_3D.neck.lower.pose.period + j * DEER_POSE_3D.neck.lower.pose.period2;
+        const flick = (p.t + j * DEER_POSE_3D.neck.lower.pose.flick) % period < DEER_POSE_3D.neck.lower.pose.flick2 ? 0.5 : 0;
+        out.set(side * (DEER_POSE_3D.neck.lower.pose.setX * DEG + flick), 0, DEER_POSE_3D.neck.lower.pose.setZ * DEG + p.ear * DEER_POSE_3D.neck.lower.pose.setZ2);
       },
     },
   };

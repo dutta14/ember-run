@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { OWL_MOTION_3D, OWLET_3D, OWLET_COLORS_3D, OWLET_RIDE_3D } from './owlet';
+import type { OWL_MOTION_3D, OWLET_3D, OWLET_COLORS_3D, OWLET_RIDE_3D, OWLET_POSE_3D } from './owlet';
 
 export const OWL_MOTION_3D_META = defineMeta<typeof OWL_MOTION_3D>('owlMotion3d', {
   CALL_OPEN_S: { label: 'Call open s', unit: 's', range: [0.075, 0.3] },
@@ -60,4 +60,9 @@ export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide3d'
   'steady.body': { label: 'Steady body', range: [0.275, 1.1] },
   'steady.bob': { label: 'Steady bob', range: [0.35, 1.4] },
   'steady.leanDeg': { label: 'Steady lean deg', unit: '°', range: [3, 12] },
+});
+
+export const OWLET_POSE_3D_META = defineMeta<typeof OWLET_POSE_3D>('owletPose3d', {
+  'headLimb.lower.pose.setZ': { label: 'Head limb lower pose set z', range: [-50, -12.5] },
+  'wings.lower.pose.setX': { label: 'Wings lower pose set x', range: [0.275, 1.1] },
 });

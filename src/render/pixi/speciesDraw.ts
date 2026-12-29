@@ -2,7 +2,7 @@ import type { Graphics } from 'pixi.js';
 import type { Species } from '../../sim/species';
 import type { Camera } from './camera';
 import { PALETTE } from '../../config/look/palette';
-import { SPECIES_DRAW_2D } from '../../config/look/pixi/actors';
+import { SPECIES_DRAW_2D, RABBIT_EARS_2D } from '../../config/look/pixi/actors';
 
 /** Where and how to draw one animal this frame (S = rabbit scale; `f` = facing ±1). */
 export interface DrawPose {
@@ -34,8 +34,8 @@ function rabbit(g: Graphics, cam: Camera, p: DrawPose): void {
   const Y = (my: number): number => cam.sy(y + my * S * ky);
   const ears = (fill: boolean): void => {
     for (const [bx, tilt] of [
-      [0.09, 0.42],
-      [0.14, 0.2],
+      [0.09, RABBIT_EARS_2D.nearTilt],
+      [0.14, RABBIT_EARS_2D.farTilt],
     ] as const) {
       const t = (tilt + ear) * f;
       const h = 0.2;

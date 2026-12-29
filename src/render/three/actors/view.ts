@@ -25,7 +25,7 @@ import { FoxActor } from './fox';
 import { MAX_RABBITS, uniformsOf, type ActorInput, type ActorParts } from './parts';
 import { pushBackdrops } from './backdrops';
 import { Riders } from './riders';
-import { PARTS_3D } from '../../../config/look/actors/stage';
+import { PARTS_3D, ACTORS_VIEW_3D } from '../../../config/look/actors/stage';
 import { MATERIALS_3D } from '../../../config/look/three/scene';
 
 /**
@@ -186,11 +186,11 @@ export class ActorsView {
   }
 
   recruitRing(x: number, y: number): void {
-    this.fxs.add('ring', x, y + 0.05, 0.3, 0.35);
+    this.fxs.add('ring', x, y + ACTORS_VIEW_3D.recruitRing.addY, ACTORS_VIEW_3D.recruitRing.addZ, ACTORS_VIEW_3D.recruitRing.addLife);
   }
 
   dropRing(x: number, y: number): void {
-    this.fxs.add('drop', x, y + 0.05, PARTS_3D.FOX_Z, 0.3);
+    this.fxs.add('drop', x, y + ACTORS_VIEW_3D.dropRing.addY, PARTS_3D.FOX_Z, ACTORS_VIEW_3D.dropRing.addLife);
   }
 
   refugeBanked(id: number): void {

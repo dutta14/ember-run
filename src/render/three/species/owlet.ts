@@ -3,7 +3,7 @@ import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
-import { OWLET_3D, OWLET_COLORS_3D } from '../../../config/look/actors/owlet';
+import { OWLET_3D, OWLET_COLORS_3D, OWLET_POSE_3D } from '../../../config/look/actors/owlet';
 import { PALETTE } from '../../../config/look/palette';
 
 /**
@@ -108,7 +108,7 @@ const headLimb = (s: number, salt: number, neck: readonly [number, number, numbe
       geo: lo,
       hull: null,
       anchors: [[OWLET_3D.BEAK_HINGE[0] * s, OWLET_3D.BEAK_HINGE[1] * s, 0]],
-      pose: (_i, _j, p, out) => out.set(0, 0, -25 * DEG * p.call),
+      pose: (_i, _j, p, out) => out.set(0, 0, OWLET_POSE_3D.headLimb.lower.pose.setZ * DEG * p.call),
     },
   };
 };
@@ -177,7 +177,7 @@ const wings = (): Limb => {
       hull: null,
       anchors: [[0, 0, OWLET_3D.ARM]],
       // The hand lags the arm, so the wing curves through each stroke.
-      pose: (i, _j, p, out) => out.set((side(i) > 0 ? -1 : 1) * 0.55 * p.flap, 0, 0),
+      pose: (i, _j, p, out) => out.set((side(i) > 0 ? -1 : 1) * OWLET_POSE_3D.wings.lower.pose.setX * p.flap, 0, 0),
     },
   };
 };

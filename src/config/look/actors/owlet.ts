@@ -68,3 +68,21 @@ export const OWLET_RIDE_3D = {
     leanDeg: 6,
   },
 };
+
+/** Owlet and parent-owl pose (3D): beak and wing fold. */
+export const OWLET_POSE_3D = {
+  headLimb: {
+    lower: {
+      pose: {
+        setZ: -25,
+      },
+    },
+  },
+  wings: {
+    lower: {
+      pose: {
+        setX: 0.55,
+      },
+    },
+  },
+};

@@ -16,17 +16,17 @@ import type { ViewFlags } from '../terrainView';
 import type { ActorFx } from './fx';
 import { callArcs, createDrawPose, drawCarried, drawFetched, setPose } from './riders';
 import { PALETTE } from '../../../config/look/palette';
-import { FOLLOWERS_2D } from '../../../config/look/pixi/actors';
+import { FOLLOWERS_2D, FOLLOWER_POSES_2D } from '../../../config/look/pixi/actors';
 
 /** World position of huddle slot `k` of `total` in a refuge (two staggered rows). */
 function slot(d: Refuge['def'], k: number, total: number, S: number, out: { x: number; y: number; row: number }): void {
   const cols = Math.ceil(total / 2);
   const row = k % 2;
   const i = k >> 1;
-  const cx = (d.x0 + d.x1 + 1) / 2 - 0.4;
+  const cx = (d.x0 + d.x1 + 1) / 2 - FOLLOWER_POSES_2D.slot.cx;
   const dx = FOLLOWERS_2D.SLOT_DX * S;
   out.x = cx + (i - (cols - 1) / 2) * dx + (row === 1 ? dx / 2 : 0);
-  out.y = d.waterY - 0.2 + row * 0.1;
+  out.y = d.waterY - FOLLOWER_POSES_2D.slot.y + row * FOLLOWER_POSES_2D.slot.y2;
   out.row = row;
 }
 
@@ -68,10 +68,10 @@ export class Followers {
     const wo = this.waterOver;
     wo.clear();
     const S = cam.actorScale * RENDER.RABBIT_SCALE;
-    const outlineA = 0.45 + smoothstep(0.3, 0.7, n) * 0.35;
-    const left = cam.left - 3;
-    const right = cam.right + 3;
-    const calm = flags.reducedMotion ? 0.4 : 1;
+    const outlineA = FOLLOWER_POSES_2D.draw.outlineA + smoothstep(FOLLOWER_POSES_2D.draw.outlineASmoothstepE0, FOLLOWER_POSES_2D.draw.outlineASmoothstepE1, n) * FOLLOWER_POSES_2D.draw.outlineA2;
+    const left = cam.left - FOLLOWER_POSES_2D.draw.left;
+    const right = cam.right + FOLLOWER_POSES_2D.draw.right;
+    const calm = flags.reducedMotion ? FOLLOWER_POSES_2D.draw.calm : 1;
     // Huddle slots: count sheltered/banked rabbits per refuge first.
     this.slotTotal.clear();
     this.slotCount.clear();
@@ -115,14 +115,14 @@ export class Followers {
         if (t > FOLLOWERS_2D.SCATTER_S) continue;
         const x0 = this.lastX.get(r.id) ?? x;
         const y0 = this.lastY.get(r.id) ?? y;
-        x = x0 + 6.5 * t;
+        x = x0 + FOLLOWER_POSES_2D.draw.x * t;
         const ground = terrain.heightAt(x);
-        const lift = t < 0.35 ? (1 - t / 0.35) * (y0 - ground) : 0;
-        const ph = t * 16 + r.id;
-        hopY = 0.35 * Math.abs(Math.sin(ph)) * calm;
+        const lift = t < FOLLOWER_POSES_2D.draw.lift ? (1 - t / FOLLOWER_POSES_2D.draw.lift2) * (y0 - ground) : 0;
+        const ph = t * FOLLOWER_POSES_2D.draw.ph + r.id;
+        hopY = FOLLOWER_POSES_2D.draw.hopY * Math.abs(Math.sin(ph)) * calm;
         y = ground + lift;
-        sq = 1 + 0.25 * Math.sin(ph * 2) * calm;
-        earTilt = 0.6;
+        sq = 1 + FOLLOWER_POSES_2D.draw.sq * Math.sin(ph * 2) * calm;
+        earTilt = FOLLOWER_POSES_2D.draw.earTilt;
         a = t > FOLLOWERS_2D.SCATTER_S - 0.5 ? (FOLLOWERS_2D.SCATTER_S - t) / 0.5 : 1;
       } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
         const ref = refuges.get(r.refugeId);
@@ -140,7 +140,7 @@ export class Followers {
         const sx = this.slotPos.x;
         const sy = this.slotPos.y;
         if (!this.hopFromX.has(r.id)) {
-          this.hopFromX.set(r.id, this.lastX.get(r.id) ?? ref.def.x0 - 0.4);
+          this.hopFromX.set(r.id, this.lastX.get(r.id) ?? ref.def.x0 - FOLLOWER_POSES_2D.draw.setValue);
           this.hopFromY.set(r.id, this.lastY.get(r.id) ?? terrain.heightAt(ref.def.x0 - 1));
         }
         const ht = (simTime - r.stateT) / FOLLOWERS_2D.HOP_IN_S;
@@ -150,11 +150,11 @@ export class Followers {
           const fy = this.hopFromY.get(r.id) ?? sy;
           const e = ht < 0 ? 0 : ht;
           x = fx + (sx - fx) * e;
-          y = fy + (sy - fy) * e + 4 * 0.8 * e * (1 - e);
-          sq = e < 0.15 ? 0.8 : e > 0.85 ? 0.85 : 1.15;
-          earTilt = 0.4;
-          inWater = soaks && e > 0.75;
-          settled = e > 0.75;
+          y = fy + (sy - fy) * e + FOLLOWER_POSES_2D.draw.y * FOLLOWER_POSES_2D.draw.y2 * e * (1 - e);
+          sq = e < FOLLOWER_POSES_2D.draw.sq2 ? FOLLOWER_POSES_2D.draw.sq3 : e > FOLLOWER_POSES_2D.draw.sq4 ? FOLLOWER_POSES_2D.draw.sq5 : FOLLOWER_POSES_2D.draw.sq6;
+          earTilt = FOLLOWER_POSES_2D.draw.earTilt2;
+          inWater = soaks && e > FOLLOWER_POSES_2D.draw.inWater;
+          settled = e > FOLLOWER_POSES_2D.draw.settled;
         } else {
           if (!this.splashed.has(r.id)) {
             this.splashed.add(r.id);
@@ -165,53 +165,53 @@ export class Followers {
           inWater = soaks;
           settled = true;
           facing = (r.id & 1) === 0 ? 1 : -1;
-          const ph = time * 2.2 + r.id * 1.7;
-          hopY = 0.035 * Math.sin(ph) * calm;
-          const period = 1.6 + 1.4 * hash01(r.id, 17);
-          earTilt = (time + hash01(r.id, 19) * period) % period < 0.18 ? 0.3 : 0;
+          const ph = time * FOLLOWER_POSES_2D.draw.ph2 + r.id * FOLLOWER_POSES_2D.draw.ph3;
+          hopY = FOLLOWER_POSES_2D.draw.hopY2 * Math.sin(ph) * calm;
+          const period = FOLLOWER_POSES_2D.draw.period + FOLLOWER_POSES_2D.draw.period2 * hash01(r.id, 17);
+          earTilt = (time + hash01(r.id, 19) * period) % period < FOLLOWER_POSES_2D.draw.earTilt3 ? FOLLOWER_POSES_2D.draw.earTilt4 : 0;
           if (st === 'sheltered') {
             const danger = refugeDanger(ref);
-            if (!flags.reducedMotion) x += danger * 0.035 * Math.sin(time * 47 + r.id * 3);
+            if (!flags.reducedMotion) x += danger * FOLLOWER_POSES_2D.draw.x2 * Math.sin(time * FOLLOWER_POSES_2D.draw.xSinX + r.id * FOLLOWER_POSES_2D.draw.xSinX2);
             earTilt += danger * 0.5;
             facing = 1;
           } else {
             const age = time - (this.bankedAt.get(r.refugeId) ?? -99);
             if (age < FOLLOWERS_2D.CHEER_S) {
-              const c = Math.abs(Math.sin(age * 7 + r.id * 0.9)) * (1 - age / FOLLOWERS_2D.CHEER_S);
-              hopY = 0.55 * c * calm;
-              sq = 1 + 0.2 * c;
-              earTilt = -0.15;
-              inWater = soaks && hopY < 0.15;
+              const c = Math.abs(Math.sin(age * FOLLOWER_POSES_2D.draw.cSinX + r.id * FOLLOWER_POSES_2D.draw.cSinX2)) * (1 - age / FOLLOWERS_2D.CHEER_S);
+              hopY = FOLLOWER_POSES_2D.draw.hopY3 * c * calm;
+              sq = 1 + FOLLOWER_POSES_2D.draw.sq7 * c;
+              earTilt = FOLLOWER_POSES_2D.draw.earTilt5;
+              inWater = soaks && hopY < FOLLOWER_POSES_2D.draw.inWater2;
             }
           }
           if (st === 'escaping') {
             // D6 (2D): slide down the stream (down-screen, toward the viewer) and fade off.
-            const tt = Math.max(0, simTime - r.stateT - (k % 4) * 0.12);
-            y = sy - 1.4 * tt * Math.min(1, 0.35 + tt);
-            hopY = 0.04 * Math.sin(tt * 7 + r.id) * calm;
+            const tt = Math.max(0, simTime - r.stateT - (k % 4) * FOLLOWER_POSES_2D.draw.ttMaxValues);
+            y = sy - FOLLOWER_POSES_2D.draw.y3 * tt * Math.min(1, FOLLOWER_POSES_2D.draw.yMinValues + tt);
+            hopY = FOLLOWER_POSES_2D.draw.hopY4 * Math.sin(tt * FOLLOWER_POSES_2D.draw.hopYSinX + r.id) * calm;
             facing = 1;
             const left = FOLLOWER.ESCAPE_S - (simTime - r.stateT);
-            a = Math.max(0, Math.min(1, left / 1.1, 1 - tt / FOLLOWER.ESCAPE_S));
-            if (a <= 0.01) continue;
+            a = Math.max(0, Math.min(1, left / FOLLOWER_POSES_2D.draw.aMinValues, 1 - tt / FOLLOWER.ESCAPE_S));
+            if (a <= FOLLOWER_POSES_2D.draw.n) continue;
           }
         }
       } else if (st === 'following' || st === 'committed') {
-        let ph = this.hop.get(r.id) ?? hash01(r.id, 3) * 6;
-        const moving = Math.abs(r.vx) > 0.2;
-        if (moving || Math.abs(Math.sin(ph)) > 0.08) ph += dt * 2 * Math.PI * (2 + Math.abs(r.vx) / 3) * 0.5;
+        let ph = this.hop.get(r.id) ?? hash01(r.id, 3) * FOLLOWER_POSES_2D.draw.ph4;
+        const moving = Math.abs(r.vx) > FOLLOWER_POSES_2D.draw.moving;
+        if (moving || Math.abs(Math.sin(ph)) > FOLLOWER_POSES_2D.draw.n2) ph += dt * 2 * Math.PI * (2 + Math.abs(r.vx) / FOLLOWER_POSES_2D.draw.ph5) * 0.5;
         this.hop.set(r.id, ph);
         const s = Math.abs(Math.sin(ph));
-        hopY = (flags.reducedMotion ? 0.08 : 0.22) * s;
+        hopY = (flags.reducedMotion ? FOLLOWER_POSES_2D.draw.hopY5 : FOLLOWER_POSES_2D.draw.hopY6) * s;
         // Squash on landing, stretch in the air.
-        sq = flags.reducedMotion ? 1 : s < 0.2 ? 0.82 + 0.9 * s : 1 + 0.18 * s;
-        earTilt = 0.15 + 0.25 * s;
-        if (r.vx < -0.3) facing = -1;
+        sq = flags.reducedMotion ? 1 : s < FOLLOWER_POSES_2D.draw.sq8 ? FOLLOWER_POSES_2D.draw.sq9 + FOLLOWER_POSES_2D.draw.sq10 * s : 1 + FOLLOWER_POSES_2D.draw.sq11 * s;
+        earTilt = FOLLOWER_POSES_2D.draw.earTilt6 + FOLLOWER_POSES_2D.draw.earTilt7 * s;
+        if (r.vx < FOLLOWER_POSES_2D.draw.n3) facing = -1;
       } else {
         // idle: occasional ear twitch
         const period = 2 + 2 * hash01(r.id, 17);
         const ph = (time + hash01(r.id, 19) * period) % period;
-        earTilt = ph < 0.15 ? 0.14 : 0;
-        if (SPECIES[r.kind].calls && x >= left && x <= right) beak = callArcs(g, cam, x, y + 0.3 * S, simTime, flags);
+        earTilt = ph < FOLLOWER_POSES_2D.draw.earTilt8 ? FOLLOWER_POSES_2D.draw.earTilt9 : 0;
+        if (SPECIES[r.kind].calls && x >= left && x <= right) beak = callArcs(g, cam, x, y + FOLLOWER_POSES_2D.draw.beakCallArcsY * S, simTime, flags);
       }
       if (st !== 'scattered' && st !== 'fled') {
         this.lastX.set(r.id, x);
@@ -220,16 +220,16 @@ export class Followers {
       if (x < left || x > right || a <= 0) continue;
       // Heavy animals lie down once settled in the refuge (design spec §1).
       fold = st === 'sheltered' && settled ? 1 : 0;
-      setPose(this.pose, x, y + hopY, S, facing, earTilt, a, outlineA, sq * (1 + 0.06 * beak), this.hop.get(r.id) ?? 0, fold);
+      setPose(this.pose, x, y + hopY, S, facing, earTilt, a, outlineA, sq * (1 + FOLLOWER_POSES_2D.draw.setPoseSq * beak), this.hop.get(r.id) ?? 0, fold);
       this.pose.call = beak;
       SPECIES_PAINTERS[r.kind](g, cam, this.pose);
       if (inWater) {
         // Lap water over the lower body.
-        const top = cam.sy(y + 0.03 * S + 0.05 * Math.sin(time * 2 + r.id));
-        const half = 0.26 * S * cam.ppm;
+        const top = cam.sy(y + FOLLOWER_POSES_2D.draw.topSyYm * S + FOLLOWER_POSES_2D.draw.topSyYm2 * Math.sin(time * 2 + r.id));
+        const half = FOLLOWER_POSES_2D.draw.half * S * cam.ppm;
         const bx = cam.sx(x);
-        wo.rect(bx - half, top, half * 2, cam.sy(y - 0.2) - top).fill({ color: water, alpha: 0.82 });
-        wo.rect(bx - half, top - 1, half * 2, 2).fill({ color: PALETTE.FIXED.waterSparkle, alpha: 0.55 });
+        wo.rect(bx - half, top, half * 2, cam.sy(y - FOLLOWER_POSES_2D.draw.syYm) - top).fill({ color: water, alpha: FOLLOWER_POSES_2D.draw.alpha });
+        wo.rect(bx - half, top - 1, half * 2, 2).fill({ color: PALETTE.FIXED.waterSparkle, alpha: FOLLOWER_POSES_2D.draw.alpha2 });
       }
     }
   }
