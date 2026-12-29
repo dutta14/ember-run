@@ -25,8 +25,6 @@ export const FIRE_3D = {
 export const FLAME_3D = {
   /** Card gain for backburns: keeps the peak (T = 1, HDR 1.25) under the 0.82 bloom threshold. */
   BACK_GAIN: 0.8,
-  /** Post bloom luminance threshold the ramps are tuned against (§D.1). */
-  BLOOM_THRESHOLD: 0.95,
 };
 
 /** From `render/three/juice.ts` (M9.97). */

@@ -9,6 +9,11 @@ import { CONFIG_MODULES, buildRegistry, listTunables, locate } from './registry'
  */
 
 const SOURCES = import.meta.glob<string>(['./**/*.ts', '!./**/*.test.ts'], { query: '?raw', import: 'default', eager: true });
+const GAME = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx', '!./**/*.meta.ts', '!./registry.ts', '!./meta.ts'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
 const NOT_MODULES = new Set(['meta', 'registry']);
 const moduleFiles = Object.keys(SOURCES)
   .map((f) => f.replace(/^\.\//, '').replace(/\.ts$/, ''))
@@ -65,6 +70,21 @@ function literalValue(n: ts.Expression | null): number | undefined {
 const entries = listTunables();
 
 describe('M9.97 registry', () => {
+  it('reads every editable key from game code (name-level: the table and the leaf name appear outside the declaring file)', () => {
+    const filesWith = new Map<string, Set<string>>();
+    for (const [file, src] of Object.entries(GAME)) for (const id of new Set(src.match(/[A-Za-z_$][\w$]*/g))) (filesWith.get(id) ?? filesWith.set(id, new Set()).get(id))?.add(file);
+    const usedElsewhere = (id: string, own: string): boolean => [...(filesWith.get(id) ?? [])].some((f) => f !== own);
+    const problems: string[] = [];
+    for (const e of entries) {
+      if (!e.tunable) continue;
+      const { module, table, path } = locate(e.key);
+      const own = `./${module}.ts`;
+      const name = path.split('.').filter((p) => p !== '' && !/^\d+$/.test(p)).pop() ?? table;
+      if (!usedElsewhere(table, own) || !usedElsewhere(name, own)) problems.push(`${e.key}: never read outside ${module}.ts`);
+    }
+    expect(problems).toEqual([]);
+  });
+
   it('covers every config module', () => {
     expect(CONFIG_MODULES.map((m) => m.module).sort()).toEqual(moduleFiles);
   });

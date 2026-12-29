@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sheetJitter } from './fire';
 import { FLAME_RAMP_GLSL, flameHdr, flameRamp } from './flame';
+import { QUALITY } from '../../config/look/quality';
 import { FLAME_3D } from '../../config/look/three/fire';
 
 const lum = (c: { r: number; g: number; b: number }): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -21,10 +22,13 @@ describe('flame colour ramps (§D.1)', () => {
     expect(flameRamp('wild', 1).a).toBe(1);
   });
 
-  it('blooms wildfire cores but never a backburn', () => {
-    expect(lum(flameRamp('wild', 1)) * flameHdr('wild', 1)).toBeGreaterThan(FLAME_3D.BLOOM_THRESHOLD);
-    expect(lum(flameRamp('wild', 0.55)) * flameHdr('wild', 0.55)).toBeLessThan(FLAME_3D.BLOOM_THRESHOLD);
-    for (let T = 0; T <= 1.0001; T += 0.05) expect(lum(flameRamp('back', T)) * flameHdr('back', T) * FLAME_3D.BACK_GAIN).toBeLessThan(FLAME_3D.BLOOM_THRESHOLD);
+  it('blooms wildfire cores but never a backburn, at every tier that blooms', () => {
+    const thresholds = [QUALITY.high, QUALITY.medium, QUALITY.low].filter((q) => q.bloom > 0).map((q) => q.bloomThreshold);
+    const lo = Math.min(...thresholds);
+    const hi = Math.max(...thresholds);
+    expect(lum(flameRamp('wild', 1)) * flameHdr('wild', 1)).toBeGreaterThan(hi);
+    expect(lum(flameRamp('wild', 0.55)) * flameHdr('wild', 0.55)).toBeLessThan(lo);
+    for (let T = 0; T <= 1.0001; T += 0.05) expect(lum(flameRamp('back', T)) * flameHdr('back', T) * FLAME_3D.BACK_GAIN).toBeLessThan(lo);
   });
 
   it('never has a white core: yellow core, orange body, red tips (blue stays well below red)', () => {

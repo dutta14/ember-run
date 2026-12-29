@@ -32,6 +32,7 @@ import { POSE_QUADRUPED_3D } from './look/actors/rig';
 import { ACTORS_WATER_3D, ACTOR_STAGE_3D, DIRECTOR_3D, FOLLOWER_STATES_3D, PARTS_3D, RIDERS_3D } from './look/actors/stage';
 import { PERCH, WEATHER_MOTION } from './look/motion';
 import { PALETTE } from './look/palette';
+import { QUALITY } from './look/quality';
 import { FOLLOWERS_2D, FOX_POSE_2D, FOX_TAIL_2D, FRAME_2D, RIDERS_2D, SPECIES_DRAW_2D } from './look/pixi/actors';
 import { PARTICLES_2D, PLUME_2D } from './look/pixi/fire';
 import { PARALLAX_2D, REFUGE_KINDS_2D, SMOKE_VEIL_2D, TERRAIN_VIEW_2D } from './look/pixi/scene';
@@ -90,7 +91,7 @@ function dataOf(v: unknown): unknown {
 const VALUES: readonly (readonly [string, unknown, string])[] = [
   // Step 3: render/three and render/shared
   ['render/shared/palette.ts:DEPTH_WEIGHT', PALETTE.DEPTH_WEIGHT, '2877ec4e'],
-  ['render/shared/palette.ts:FIXED', PALETTE.FIXED, 'fa11fdff'],
+  ['render/shared/palette.ts:FIXED', { ...PALETTE.FIXED, ashFloor: 0x8c857c /* dead, deleted (decision 31) */ }, 'fa11fdff'],
   ['render/shared/palette.ts:FLAME_KEYS', PALETTE.FLAME_KEYS, 'adb9df39'],
   ['render/shared/perch.ts:BACK_ROWS', PERCH.BACK_ROWS, '42bdf4bf'],
   ['render/shared/perch.ts:FOX_CLEAR', PERCH.FOX_CLEAR, '2c0d4ffb'],
@@ -153,7 +154,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/fire.ts:C_BED', render_three_fire.C_BED(), '5ee42c68'],
   ['render/three/fire.ts:C_HOT', render_three_fire.C_HOT(), '2bb68725'],
   ['render/three/flame.ts:BACK_GAIN', FLAME_3D.BACK_GAIN, '5980bcb1'],
-  ['render/three/flame.ts:BLOOM_THRESHOLD', FLAME_3D.BLOOM_THRESHOLD, '7da6a4b1'],
+  ['render/three/flame.ts:BLOOM_THRESHOLD', QUALITY.high.bloomThreshold /* the value the game reads (decision 31) */, '7da6a4b1'],
   ['render/three/flora/aspen.ts:ASPEN_SURVIVOR', render_three_flora_aspen.ASPEN_SURVIVOR, '1beb2a44'],
   ['render/three/flora/builder.ts:TRUNK_W', BUILDER_3D.TRUNK_W, '79955544'],
   ['render/three/flora/conifer.ts:SPIRE', CONIFER_3D.SPIRE, '5d74b668'],

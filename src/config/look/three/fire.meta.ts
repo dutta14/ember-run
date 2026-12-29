@@ -22,7 +22,6 @@ export const FIRE_3D_META = defineMeta<typeof FIRE_3D>('fire3d', {
 
 export const FLAME_3D_META = defineMeta<typeof FLAME_3D>('flame3d', {
   BACK_GAIN: { label: 'Back gain', range: [0.4, 1.6] },
-  BLOOM_THRESHOLD: { label: 'Bloom threshold', range: [0.475, 1.9] },
 });
 
 export const JUICE_3D_META = defineMeta<typeof JUICE_3D>('juice3d', {

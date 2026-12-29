@@ -11,7 +11,6 @@ export const PALETTE_META = defineMeta<typeof PALETTE>('palette', {
   'DEPTH_WEIGHT.3': { label: 'Depth weight #4', range: [0.15, 0.6] },
   'FIXED.ashBody': { label: 'Fixed ash body', kind: 'color' },
   'FIXED.ashTop': { label: 'Fixed ash top', kind: 'color' },
-  'FIXED.ashFloor': { label: 'Fixed ash floor', kind: 'color' },
   'FIXED.stubble': { label: 'Fixed stubble', kind: 'color' },
   'FIXED.ashSpeck': { label: 'Fixed ash speck', kind: 'color' },
   'FIXED.smolder': { label: 'Fixed smolder', kind: 'color' },

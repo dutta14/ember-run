@@ -7,7 +7,6 @@ export const PALETTE = {
     ashBody: 0x1c1a1b,
     /** §4.1b: burnt ground reads as grey-white ash (was near-black, which read as "no ash"). */
     ashTop: 0xb6afa5,
-    ashFloor: 0x8c857c,
     stubble: 0x141110,
     ashSpeck: 0x8a837c,
     smolder: 0xff7a2e,
