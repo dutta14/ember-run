@@ -149,7 +149,7 @@ test.describe('M2 renderer start and failure', () => {
     await expect(page.getByRole('radio', { name: 'Low', exact: true })).toBeChecked();
     await expect(page.getByRole('group', { name: 'View' })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: /2D|3D/ })).toHaveCount(0);
-    await page.getByRole('switch', { name: 'Reduced flashing' }).check();
+    await page.getByRole('checkbox', { name: 'Reduced flashing' }).check();
     await expect
       .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('emberrun.settings')!) as Record<string, unknown>))
       .toMatchObject({ reducedFlash: true, quality: 'low' });
