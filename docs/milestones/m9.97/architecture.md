@@ -29,7 +29,7 @@ src/config/
 ```
 
 - Today's `config/art/` becomes `config/look/`; `config/view.ts` splits into `look/camera.ts`, `look/framing.ts` and the fire-effect values into `look/fire.ts`; `config/audio.ts` becomes `sound/`.
-- File names are the engineer's to refine within a group (record any change in decisions); the four groups and their meaning are fixed.
+- File names are the engineer's to refine within a group (record any change in decisions); the four groups and their meaning are fixed. The names at ship are in decisions [10](decisions.md) and [18](decisions.md) (`sound/{recipes,synth,ambience}`, `look/actors/{rabbit,motion}` added by the completion pass).
 - **Layering:** `rules/` imports only `rules/` (and type-only `sim/model`, as today). `look/`, `sound/` and `ui/` may import `rules/` but nothing in `sim/` imports them: a look, sound or UI value can never change a game result. `layering.guard.test.ts` gains these edges.
 - **Biomes keep overriding:** `src/biomes/<biome>/` overrides values from all groups exactly as today; the biome tests and `pine.parity.test.ts` keep passing with only their read paths re-pointed.
 
@@ -97,6 +97,7 @@ Each step is its own commit (or a few), and after each one the parity tests, val
 | 4. 2D renderer | The same for `src/render/pixi/` (M9.96 moved none). The 2D parity test passes unchanged |
 | 5. Audio | Every tunable in `src/audio/`, inline ones included, into `sound/`. The audio parity test passes unchanged |
 | 6. Ratchet | The guard (§6) with its pinned count, near zero |
+| 7. Completion pass (owner, decision 18) | (a) Every audio parity section traces float32, re-pinned once (decision 17, R5 2). (b) The 20 tables the ratchet counted are pinned at their kickoff paths in an export-only commit, then moved with their code names kept, so value pins' column 2 is unchanged; the ratchet's count is 0. (c) Audio's inline values set by ear move into `sound/` (decision 24). (d) The actors' inline pose, animation and look numbers (3D species poses, follower states, fox animation and trail, owlet idle, riders; 2D followers, fox, fox tail, riders, rabbit ears) are lifted into `look/actors/` and `look/pixi/actors.ts`, each lifted file proven by a byte-for-byte round-trip plus the parity tests (decision 19); the S1 keys get human labels (decision 20). Procedural model geometry stays in code (M16). (e) The inline ratchet (§6) pins what remains |
 
 `src/sim/`, `src/game/`, `src/ui/`, `src/games/forager/`, `src/agents/` and `src/content/` are swept the same way: a tunable found there moves to its group; GOLDEN must not move for any of them.
 
@@ -111,7 +112,8 @@ Each step is its own commit (or a few), and after each one the parity tests, val
 | Editable leaves are literals | `config/registry.test.ts` | A leaf marked tunable is not a number literal in its source file (read with the TypeScript parser), so S1's save couldn't rewrite it |
 | Registry covers config | `config/registry.test.ts` | A config module (`config/{rules,look,sound,ui}/**`) is missing from the registry |
 | Layering | `biomes/layering.guard.test.ts` | `sim/` imports `look/`, `sound/` or `ui/`; `rules/` imports another group; game code imports a `.meta.ts` file or `registry.ts` |
-| Ratchet | `config/ratchet.guard.test.ts` | The number of tunable-looking module-level constants outside `src/config/` and `src/biomes/` (a top-level `const` whose initializer has a number literal, not in the guard's allowlist of implementation constants, each listed with a one-line reason) rises above the pinned count. The count is near zero at ship and may only go down. QA shows it fails on a deliberately added table |
+| Ratchet | `config/ratchet.guard.test.ts` | The number of tunable-looking module-level constants outside `src/config/` and `src/biomes/` (a top-level `const` whose initializer has a number literal that isn't an element-access index or a reciprocal's `1`, not in the guard's allowlist of implementation constants, each listed with a one-line reason) rises above the pinned count. The count is 0 at ship and may only go down. QA shows it fails on a deliberately added table |
+| Inline ratchet | `config/inline.guard.test.ts` | A file outside `src/config/` and `src/biomes/` (tests and `.d.ts` excluded) holds more inline number literals than its pin, or a pin is above its file's count (lower it), or an unpinned file holds more than 3. Maths and structure don't count: 0, 1, 2, 0.5; types, imports, enums, indices, computed names, `case` labels, `for` headers; operands of equality, `%`, shift and bitwise operators (decision 21). Procedural geometry and the forager's tuning are exempt with reasons (decision 23). Counts only go down as each area is next touched |
 | GOLDEN | `sim/world.test.ts` | Any game result changes |
 | Bundles | measured | Reported per load path before and after; only module overhead allowed (labels stay out, decision 3) |
 
