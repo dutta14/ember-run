@@ -27,7 +27,7 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | 8 | Pushes and merging | Merge on green CI under AGENTS.md's merging rule. The row has no owner sign-off before merge, and nothing is re-pinned; [decision 2](decisions.md) |
 | 9 | P9 fits "the next milestone that edits `Overlays.tsx`" | Folded in; [decision 11](decisions.md) |
 
-- **Polish items that fit here:** P9: move the overlay CSS out of `src/index.css` into `src/ui/overlays.css`, with no visual change. It is folded in because this milestone edits `Overlays.tsx` and its CSS ([decision 11](decisions.md); the designer found it).
+- **Polish items that fit here:** P10, the pause menu's scroll cue hiding a row on a phone. Its row says it fits "the next milestone that touches the UI", and this one changes the pause menu's Settings. It was missed at kickoff and folded in afterwards (owner's status-mark request). P9: move the overlay CSS out of `src/index.css` into `src/ui/overlays.css`, with no visual change. It is folded in because this milestone edits `Overlays.tsx` and its CSS ([decision 11](decisions.md); the designer found it).
 - **Research requests:** none open for this milestone ([instrumentation.md](../../research/instrumentation.md)).
 - **Research prerequisites:** none.
 - **Riding along (owner rule: docs-only changes ride with the next work item):**
