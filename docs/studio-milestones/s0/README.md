@@ -33,7 +33,7 @@ Design the Character Studio before any studio code: (1) the shell, (2) the works
 2. **Designer** (`design-spec.md`): layout grid, the shell, the workspace pattern, every S1 panel state, save and undo flows, visual language (type, spacing, dark palette, focus, shortcuts), accessibility.
 3. **Copywriter** (`copy.md`): every string, keyed, written for an artist.
 4. **Engineer:** the mockups in `studio/mockups/` and the `studio:mockups` script, every screen and state clickable ([architecture.md](architecture.md)).
-5. **Accessibility Auditor** and **code review** in parallel, then the engineer's fix pass.
+5. One combined **accessibility and code review** pass, then the engineer's fix pass (owner: lighter; decision 5).
 6. **Owner review** on localhost, then a fix pass on his feedback.
 7. Research closeout, README closeout, PR; merge after the owner approves.
 
