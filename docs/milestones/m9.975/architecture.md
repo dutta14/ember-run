@@ -54,7 +54,7 @@ play ── Auto on Low still too slow ─► stays on Low; one-time notice (per
 
 ## 3. The proof that 3D is unchanged
 
-- **Pins that must pass untouched:** the 3D draw-command parity test (`render/three/renderParity.test.ts`), audio parity, the 3D value pins in `valuePins.test.ts` and `valuePins.moved.test.ts` (only 2D rows deleted, no hash edited), and GOLDEN (`sim/world.test.ts`), plus `game/loop.trace.test.ts` and `game/lateGame.parity.test.ts`. A failure goes in the R5 table and stops the work.
+- **Pins that must pass untouched:** the 3D draw-command parity test (`render/three/renderParity.test.ts`), audio parity, the 3D value pins in `valuePins.test.ts` and `valuePins.moved.test.ts` (only 2D rows deleted, no hash edited), and GOLDEN (`sim/world.test.ts`), plus `game/lateGame.parity.test.ts`. `game/loop.trace.test.ts` is re-pinned once, with an entry-by-entry diff (decision 15). A failure goes in the R5 table and stops the work.
 - **Bundle:** `gzip -9` of the JS on the 3D load path (`index` + `ThreeRenderer` + its dependent chunks; tech.md's method). It is measured at WP-0 and at ship, and must be the same or smaller. The 2D path is gone, which is checked by no chunk containing Pixi.
 - **No-pixi guard:** a guard test fails if any file under `src/`, `studio/` or `e2e/` imports `pixi.js` or `pixi`, or if `package.json` lists it. It is shown to fail on a planted import in a fixture, like the layering guards. It replaces the pixi rules in the three layering guards.
 
