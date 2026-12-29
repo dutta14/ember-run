@@ -128,6 +128,17 @@ interface StageWorld {
   followers: { carried: number[] };
 }
 
+/**
+ * Every stage builds from the one shared live config, and a saved stage swaps its saved values in across awaits, so
+ * builds from all stages run one at a time: a live build never reads a saved stage's swapped values (S1 decision 28).
+ */
+let building: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const run = building.then(fn, fn);
+  building = run.catch(() => undefined);
+  return run;
+}
+
 export class Stage {
   readonly gl: WebGLRenderer;
   readonly camera = new PerspectiveCamera(S.fov, 1, S.near, S.far);
@@ -253,10 +264,12 @@ export class Stage {
     const gen = ++this.generation;
     const loader = createContentLoader(this.registry, { fog: this.fog, ember: this.ember });
     // Species are procedural, so preload settles in microtasks: no frame of the other stage can run inside the swap.
-    const view = await this.withValuesAsync(async () => {
-      await loader.preload(this.tier);
-      return new ActorsView(this.fog, this.clock, false, loader, this.ember);
-    });
+    const view = await oneAtATime(() =>
+      this.withValuesAsync(async () => {
+        await loader.preload(this.tier);
+        return new ActorsView(this.fog, this.clock, false, loader, this.ember);
+      }),
+    );
     if (this.disposed || gen !== this.generation) {
       view.dispose();
       loader.destroy();

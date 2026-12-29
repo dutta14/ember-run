@@ -1,70 +1,41 @@
 import { fileURLToPath } from 'node:url';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import solid from 'vite-plugin-solid';
-import type { SaveRequest } from '../src/studio-api/saveTypes';
+import { saveMiddleware } from './saveServer';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const studio = fileURLToPath(new URL('.', import.meta.url));
 const saveModule = fileURLToPath(new URL('../src/studio-api/save.node.ts', import.meta.url));
+const configDir = fileURLToPath(new URL('../src/config/', import.meta.url));
+// Its own dep-optimiser cache: sharing node_modules/.vite with another Vite server re-optimises under it (S1 decision 24).
+const cacheDir = fileURLToPath(new URL('../node_modules/.vite-studio', import.meta.url));
 
 type SaveModule = typeof import('../src/studio-api/save.node');
 
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let body = '';
-    req.setEncoding('utf8');
-    req.on('data', (c: string) => (body += c));
-    req.on('end', () => resolve(body));
-    req.on('error', reject);
-  });
-}
-
-function isRequest(x: unknown): x is SaveRequest {
-  if (!x || typeof x !== 'object' || !Array.isArray((x as SaveRequest).changes)) return false;
-  return (x as SaveRequest).changes.every((c) => typeof c?.key === 'string' && Number.isFinite(c.from) && Number.isFinite(c.to));
-}
-
-/**
- * The save endpoints (S1 architecture §5): `POST /save/preview` (dry run) and `POST /save`, both through
- * `src/studio-api/save.node.ts`, loaded fresh per request so an edit to it applies without a restart.
- */
+/** The save endpoints (`saveServer.ts`), with the writer loaded fresh per request so an edit to it needs no restart. */
 function saveEndpoints(): Plugin {
   return {
     name: 'ember-run-studio:save',
     configureServer(server: ViteDevServer) {
-      server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-        const url = req.url?.split('?')[0];
-        if (req.method !== 'POST' || (url !== '/save/preview' && url !== '/save')) return next();
-        res.setHeader('content-type', 'application/json');
-        // Only the studio page may write: a page on another site can send a "simple" cross-site POST (text/plain, no
-        // preflight), so require JSON (which forces a preflight) and refuse a foreign Origin.
-        const origin = req.headers.origin;
-        if (origin !== undefined && origin !== `http://${req.headers.host ?? ''}`) {
-          res.statusCode = 403;
-          res.end(JSON.stringify({ error: 'forbidden' }));
-          return;
-        }
-        if (!req.headers['content-type']?.startsWith('application/json')) {
-          res.statusCode = 415;
-          res.end(JSON.stringify({ error: 'expected application/json' }));
-          return;
-        }
-        try {
-          const body: unknown = JSON.parse(await readBody(req));
-          if (!isRequest(body)) {
-            res.statusCode = 400;
-            res.end(JSON.stringify({ error: 'bad request' }));
-            return;
+      // After a write, drop every environment's cached transform of the written files, so a reload (and the writer's
+      // next `locate`) reads what is on disk now, whenever the file watcher gets round to it.
+      const refresh = (paths: string[]): void => {
+        for (const rel of paths) {
+          const abs = join(repo, rel);
+          for (const env of Object.values(server.environments)) {
+            for (const m of env.moduleGraph.getModulesByFile(abs) ?? []) env.moduleGraph.invalidateModule(m);
           }
-          const mod = (await server.ssrLoadModule(saveModule)) as SaveModule;
-          const out = url === '/save' ? mod.save(body, { root: repo }) : mod.previewSave(body, { root: repo });
-          res.end(JSON.stringify(out));
-        } catch (e) {
-          res.statusCode = 500;
-          res.end(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }));
         }
-      });
+      };
+      server.middlewares.use(saveMiddleware(async () => (await server.ssrLoadModule(saveModule)) as SaveModule, repo, refresh));
+    },
+    // A save rewrites `src/config/`; the page already holds those values live, so the change must not reload it
+    // (S0 decision 11(4)). Vite still refreshes the modules (the watcher invalidates them first); only the update is
+    // dropped. Ignoring the folder in the watcher instead left stale modules: a reload showed the old values and the
+    // next save conflicted (S1 decision 26).
+    hotUpdate({ file }) {
+      if (file.startsWith(configDir)) return [];
     },
   };
 }
@@ -77,11 +48,12 @@ export default defineConfig({
   root: studio,
   base: './',
   plugins: [solid(), saveEndpoints()],
+  cacheDir,
   server: {
+    host: 'localhost',
     port: 5180,
     strictPort: true,
     fs: { allow: [repo] },
-    watch: { ignored: ['**/src/config/**'] },
   },
   build: { outDir: 'dist', emptyOutDir: true },
   resolve: { conditions: ['development', 'browser'] },

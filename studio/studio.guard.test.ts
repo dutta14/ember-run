@@ -4,14 +4,15 @@ import { join, posix, relative, sep } from 'node:path';
 /**
  * S1 check 2 (architecture §6): the studio reaches the game only through `src/studio-api/index.ts`, and the game
  * never reaches the studio. Scans source text, so a forbidden import fails here even when it would type-check.
- * The one exception is the dev server (`studio/vite.config.ts`), which runs the save writer in Node.
+ * The one exception is the dev server (`studio/vite.config.ts` and its `studio/saveServer.ts`), which runs the save
+ * writer in Node.
  */
 const ROOT = join(__dirname, '..');
 
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g;
 
 const DOOR = 'src/studio-api/index';
-const SERVER = 'studio/vite.config.ts';
+const SERVER = new Set(['studio/vite.config.ts', 'studio/saveServer.ts', 'studio/saveServer.test.ts']);
 const SELF = 'studio/studio.guard.test.ts';
 const SERVER_DOORS = new Set([DOOR, 'src/studio-api/save.node', 'src/studio-api/saveTypes']);
 
@@ -31,7 +32,7 @@ export function studioViolations(files: Record<string, string>): string[] {
   for (const [file, src] of Object.entries(files)) {
     for (const to of targets(file, src)) {
       if (file.startsWith('studio/') && to.startsWith('src/')) {
-        const allowed = file === SERVER ? SERVER_DOORS : new Set([DOOR]);
+        const allowed = SERVER.has(file) ? SERVER_DOORS : new Set([DOOR]);
         if (!allowed.has(to)) out.push(`${file} → ${to}: the studio reads the game only through ${DOOR}.ts`);
       }
       if (file.startsWith('src/') && to.startsWith('studio/')) out.push(`${file} → ${to}: the game never imports the studio`);
@@ -69,7 +70,7 @@ describe('studio boundary', () => {
 
   it('keeps the save writer for the dev server only', () => {
     const src = "type M = typeof import('../src/studio-api/save.node');";
-    expect(studioViolations({ [SERVER]: src })).toEqual([]);
+    expect(studioViolations({ 'studio/vite.config.ts': src, 'studio/saveServer.ts': src })).toEqual([]);
     expect(studioViolations({ 'studio/src/x.ts': src.replace('../src', '../../src') })).toHaveLength(1);
   });
 

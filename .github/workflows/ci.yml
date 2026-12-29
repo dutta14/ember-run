@@ -103,6 +103,34 @@ jobs:
           fi
           npm run e2e -- --shard=${{ matrix.shard }}/8 --workers=1 ${E2E_GREP:+--grep "$E2E_GREP"} ${E2E_REPEAT:+--repeat-each="$E2E_REPEAT"} --pass-with-no-tests
 
+  # The Character Studio's smoke (S1 decision 24): its own job and its own dev server, so the game shards above start
+  # only the game's server, exactly as before the studio existed.
+  e2e-studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck:e2e
+      - run: npx playwright install --with-deps chromium
+      - name: Studio E2E
+        env:
+          E2E_STUDIO: '1'
+          E2E_GREP: ${{ inputs.grep }}
+          E2E_REPEAT: ${{ inputs.repeat }}
+        run: |
+          if [[ -n "$E2E_REPEAT" && ! "$E2E_REPEAT" =~ ^[1-9][0-9]?$ ]]; then
+            echo "::error::repeat must be a whole number from 1 to 99, got '$E2E_REPEAT'"
+            exit 1
+          fi
+          npm run e2e -- --workers=1 ${E2E_GREP:+--grep "$E2E_GREP"} ${E2E_REPEAT:+--repeat-each="$E2E_REPEAT"} --pass-with-no-tests
+
   # Asset previews (M8 decision 1): only when a push or PR changes assets/** or content/**; otherwise the filter step
   # finds nothing and every later step is skipped, so the job ends green in seconds. Read-only token, no PR comment,
   # nothing committed: the shots are one workflow artifact for the reviewer.

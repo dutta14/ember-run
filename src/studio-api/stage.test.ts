@@ -3,7 +3,7 @@
  * recording fake `WebGLRenderer` (as `renderParity.test.ts` does) and renders the animal without error.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D, type Scene } from 'three';
+import { Color, Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D, type Scene } from 'three';
 
 const rec = vi.hoisted(() => ({ renders: [] as { scene: Scene; camera: Camera; exposure: number }[], onRender: null as (() => void) | null }));
 
@@ -124,7 +124,47 @@ describe('stage values', () => {
     disposeStage(live);
     disposeStage(saved);
   });
+
+  it('builds the live pane from live values when both panes rebuild in the same tick', async () => {
+    const key = 'rabbitColors.nose';
+    const mark = 0x12ab34;
+    const live = await createStage(document.createElement('canvas'), { animal: 'rabbit' });
+    const saved = await createStage(document.createElement('canvas'), { animal: 'rabbit', mode: 'saved' });
+    const before = valueOf(key);
+    await setValue(key, mark);
+    try {
+      await Promise.all([saved.rebuild(), live.rebuild()]);
+      live.render();
+      expect(drawsColour(lastScene(), mark)).toBe(true);
+      saved.render();
+      expect(drawsColour(lastScene(), mark)).toBe(false);
+    } finally {
+      await setValue(key, before);
+      disposeStage(live);
+      disposeStage(saved);
+    }
+  });
 });
+
+function lastScene(): Scene {
+  const s = rec.renders.at(-1)?.scene;
+  if (!s) throw new Error('nothing rendered');
+  return s;
+}
+
+/** Whether any vertex drawn under `root` has the colour `hex` (sRGB, compared in linear as the species write it). */
+function drawsColour(root: Object3D, hex: number): boolean {
+  const c = new Color(hex);
+  let found = false;
+  root.traverse((o) => {
+    const a = (o as Partial<Mesh>).geometry?.getAttribute('color');
+    if (!a || found) return;
+    for (let i = 0; i < a.count && !found; i++) {
+      found = Math.abs(a.getX(i) - c.r) < 2e-3 && Math.abs(a.getY(i) - c.g) < 2e-3 && Math.abs(a.getZ(i) - c.b) < 2e-3;
+    }
+  });
+  return found;
+}
 
 /** Every visible object's world transform and instance matrices in the last render: differs iff something drawn moved. */
 function pose(): string {
