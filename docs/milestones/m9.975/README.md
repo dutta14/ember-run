@@ -103,3 +103,34 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | Studio registry | `listTunables` 3,504 → 3,214 keys; every removed key is a 2D/pixi key. The Characters workspace shows 576 keys before and after (dumped from a temporary worktree at `17295db`, not committed) |
 | Scripts | 2D modes removed from `m2-shots.mjs` (`[3d\|2d]` arg), `m3-qa.mjs` (`juice2d`, `errors2d` runs), `m4-t1-shots.mjs` (2D pass), plus `m2-qa.mjs` (2D selection and fallback checks become can't-start and Redraw checks), `m4-weather-shots.mjs` (2D veil shot) and `zz-t2-rock-shots.mjs`. The ignored `&renderer=3d` query and `view: '3d'` setting are dropped from every script. All scripts pass `node --check` |
 | Checks | `typecheck:studio` clean; studio, studio-api and config tests 22 files, 830 tests pass |
+
+### WP-4: E2E (`375c1e2`)
+
+| Check | Result |
+| --- | --- |
+| `m2-renderer` | "Selection and fallback" becomes "start and failure": a fresh session loads 3D; no WebGL 2 shows the alertdialog "The forest can't be drawn here" with Try again focused, no Three request and no canvas; a 404 on the Three chunk shows the same screen; a first-frame throw rebuilds once and play goes on. Context loss: a second loss opens "The view didn't come back" with Redraw focused; Redraw keeps seed, steps, score and distance (`world.snapshot()`), stays paused, then resumes |
+| Deleted 2D-only cases | `m6-lifecycle` 3D↔2D swap (its audio case kept, now on Low), `m37-visual` "2D still plays", `m45-fidelity` "2D fallback" |
+| Moved to the default `open` (3D Low), [decision 30](decisions.md) | `m1-core`, `m3-feel`, `m4-weather`, `m35-visual`, `m36-title`, `m49-embers`, `m49-physics`, `m496-ui` (`open2d` → `open`). `helpers.ts` loses `view` and the `renderer=2d` docs. No pure-sim assertion needed moving to Vitest |
+| CI [52622580042](https://github.com/dutta14/ember-run/actions/runs/52622580042) at `375c1e2` | All 8 shards and `e2e-studio` green, first run. Job (E2E step) per shard, before → after: 1: 402 (358) → 349 (299) · 2: 396 (359) → 236 (210) · 3: 90 (38) → 130 (87) · 4: 334 (299) → 507 (364) · 5: 132 (97) → 222 (187) · 6: 455 (420) → 426 (391) · 7: 215 (184) → 295 (265) · 8: 288 (235) → 380 (344) s. E2E steps sum 1,990 → 2,147 s (+8%, the 2D specs now draw Low frames); wall 457 → 508 s; `e2e-studio` 44 → 42 s |
+| Rebalance (architecture §5) | Not triggered: the slowest job is 507 s, under 569 s (the baseline's slowest, 455 s, + 25%). Shard 4's job includes 128 s of Playwright install (runner noise); its E2E step is 364 s |
+
+### WP-5: docs
+
+| Check | Result |
+| --- | --- |
+| Rewritten | `AGENTS.md` (hub rule: `loop.ts` and `ThreeRenderer.ts`; game QA: one view, Low default; owner-rule history kept), `CONTRIBUTING.md` (`?renderer=` gone; diagnostics `kind: '3d'`), `tech.md` (§5.5 "Renderer boundary and failure policy", §5.8 recovery, §5.9 tests, bundle budget, §5.11, registry rule, module map), `presentation.md` (renderer contract and failure), `modes.md`, `refuges.md`, `systems.md`, `STUDIO_ROADMAP.md` ("3D only": M9.975 done), `fidelity-audit.md` A9 (closed: retired), `design/decisions.md` (D1 note and an M9.975 log entry). `ROADMAP.md` M10 and M12 already read 3D Low (architect). Stale test titles renamed ([decision 32](decisions.md)) |
+| Hits left (`2D\|2d\|Pixi\|pixi` over `docs/` minus milestone records, `AGENTS.md`, `CONTRIBUTING.md`), [decision 31](decisions.md) | `AGENTS.md` 2 (the QA line saying 2D was retired; the owner-rule history). `tech.md` 5 (each says 2D was retired: §5.5, registry rule, bundle budget). `presentation.md` 5 (§4.1's M1.5 feedback and stopgap story, option table, the M1.5 camera the 3D framing came from). `kernel.md` 2 (M9.5's "2D view or headless" kickoff answer: a view for the forager, not Pixi). `design/decisions.md` 12 (D1 and dated log entries). `ROADMAP.md` 10 (done rows M1.5, M2, M6, M9, M9.96, M9.975 and the M10/M12 "after retiring 2D" notes). `STUDIO_ROADMAP.md` 3 (the "3D only" note, done rows S0 and S1). `fidelity-audit.md` 1 (A9, closed). `docs/README.md` 10 (milestone log) |
+| Code hits left | Tests asserting 2D is gone (`Settings`, `App`, `TitleScreen`, `copy`, `noPixi.guard`), pin-count comments, `types.ts` (`kind` stays `'3d'`), `view3d`/`observation` (numbers come from the retired 2D camera), `loop.trace` re-pin note, script headers, canvas `getContext('2d')` in scripts and specs (unrelated), studio mock copy `studio.mock.index.T-12` (a search mock, unchanged) |
+| Void by [decision 16](decisions.md) | The PM spec's, design spec's and copy.md's 2D-settings migration parts (`notice.retired2d`, its criteria and E2E case). Those files are left as written |
+
+### Totals
+
+| Check | Before (kickoff) | After |
+| --- | --- | --- |
+| Removed | — | `src/render/pixi/` and `src/config/look/pixi/` (46 files, 5,874 lines), `createRenderer.test.ts` (folded into `loop.renderer`/`loadRenderer`), `pixi.js` and its lock entries, the View setting and 14 copy keys, `?renderer=`, the studio `TWO_D` filter, 24 config keys and `PALETTE.FLAME_KEYS`, 4 FIXED colours, 2D script modes and 3 E2E cases. Since `de9d72a`: 185 files, 9 added, 47 deleted, 129 changed; +2,671 / −7,958 lines |
+| 3D load path (`gzip -9`) | `index` 96,754 + `ThreeRenderer` 274,103 + `perch` 4,452 = 375,309 B | `index` 95,906 + `ThreeRenderer` 277,484 = **373,390 B (−1,919 B, −0.5%)**; Rollup folded `perch` into `ThreeRenderer` once 2D no longer shared it |
+| 2D load path | 216,594 B + 54,350 B lazy | gone |
+| JS chunks | 16 | 6 (`budgetProbe`, `diagnostics`, `gltf`, `index`, `perimeter`, `ThreeRenderer`); none mentions pixi |
+| Line counts | `rendererHost` 349, `createRenderer` 106, `viewLoss` 52, `settings` 164, `Settings.tsx` 368; hubs `loop.ts` 239, `ThreeRenderer.ts` 198 | 313, 58, 54, 162, 303; hubs 239, 197 |
+| Unit suite | 162 files, 3,539 tests | 159 files, 3,453 tests, all passing |
+| Checks at hand-off | — | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `test:run`, `build`, `studio:build` clean |
