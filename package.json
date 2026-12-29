@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "studio:mockups": "vite studio/mockups --port 5181 --strictPort",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json",
     "typecheck:e2e": "tsc -p e2e",
     "hooks:install": "git config --local core.hooksPath .githooks",
