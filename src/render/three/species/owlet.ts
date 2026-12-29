@@ -1,9 +1,10 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, OctahedronGeometry, SphereGeometry, type BufferGeometry } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
-import { FIXED } from '../../shared/palette';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { mergeOwned } from '../geometry';
 import { DEG, fluff, hash3, ico, lin, part, shape, type Painter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
+import { OWLET_3D, OWLET_COLORS_3D, OWLET_POSE_3D } from '../../../config/look/actors/owlet';
+import { PALETTE } from '../../../config/look/palette';
 
 /**
  * Actor fidelity spec §5.4 (O1–O6): a downy owl chick, fox-local units, feet at the origin, facing +x.
@@ -13,28 +14,32 @@ import type { FollowerParts, Limb } from './types';
  */
 const OL = ACTOR_ART.OWLET_LOOK;
 const OW = ACTOR_ART.OWL_WING;
-const C = {
-  // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
-  belly: lin(0x9a8a76),
-  buff: lin(0x7a6a58),
-  crown: lin(0x5e5042),
-  bar: lin(0x4a3c30),
-  // M96-10: a paler disc (L* 86) is the lightest mass on the bird.
-  disc: lin(OL.disc),
-  rim: lin(0x2e221a),
-  pupil: lin(0x120c08),
-  glint: lin(0xfff8ec),
-  beak: lin(0x4a423c),
-  beakLo: lin(0x5c544c),
-  feet: lin(0x7a7068),
-  back: lin(FIXED.owlBack),
-  backBar: lin(0x4a3a2c),
-  under: lin(0xd8ccb8),
-  tuft: lin(OL.tuftCol),
-  edge: lin(OW.edge),
-  primary: lin(OW.primary),
-  tip: lin(OW.tip),
-};
+/** Filled from config each time the actor is built (decision 28), so a live edit shows on the next build. */
+export function owletColors() {
+  return {
+    // M4.5 art review N7: grey-brown down (#7a6a58), not cream, so the pale facial disc and dark eyes carry the read.
+    belly: lin(OWLET_COLORS_3D.belly),
+    buff: lin(OWLET_COLORS_3D.buff),
+    crown: lin(OWLET_COLORS_3D.crown),
+    bar: lin(OWLET_COLORS_3D.bar),
+    // M96-10: a paler disc (L* 86) is the lightest mass on the bird.
+    disc: lin(OL.disc),
+    rim: lin(OWLET_COLORS_3D.rim),
+    pupil: lin(OWLET_COLORS_3D.pupil),
+    glint: lin(OWLET_COLORS_3D.glint),
+    beak: lin(OWLET_COLORS_3D.beak),
+    beakLo: lin(OWLET_COLORS_3D.beakLo),
+    feet: lin(OWLET_COLORS_3D.feet),
+    back: lin(PALETTE.FIXED.owlBack),
+    backBar: lin(OWLET_COLORS_3D.backBar),
+    under: lin(OWLET_COLORS_3D.under),
+    tuft: lin(OL.tuftCol),
+    edge: lin(OW.edge),
+    primary: lin(OW.primary),
+    tip: lin(OW.tip),
+  };
+}
+let C: ReturnType<typeof owletColors>;
 const tmp = new Color();
 
 /** The 3-band down gradient (O4): light belly → buff → darker crown, with soft hashed mottling. */
@@ -95,13 +100,6 @@ function owletBody(): Shape {
   return shape(parts);
 }
 
-/** Head pivot on the chick's body. */
-const NECK = [0.006, 0.165, 0] as const;
-/** O1: the chick is top-heavy, its head as wide as its body, so the face reads at gameplay zoom. */
-const HEAD_S = 1.3;
-/** Lower beak hinge in head-local space. */
-const BEAK_HINGE = [0.08, 0.03, 0] as const;
-
 const headLimb = (s: number, salt: number, neck: readonly [number, number, number]): Limb => {
   const h = head(s, salt);
   const lo = lowerBeak(s);
@@ -113,13 +111,22 @@ const headLimb = (s: number, salt: number, neck: readonly [number, number, numbe
     lower: {
       geo: lo,
       hull: null,
-      anchors: [[BEAK_HINGE[0] * s, BEAK_HINGE[1] * s, 0]],
-      pose: (_i, _j, p, out) => out.set(0, 0, -25 * DEG * p.call),
+      anchors: [[OWLET_3D.BEAK_HINGE[0] * s, OWLET_3D.BEAK_HINGE[1] * s, 0]],
+      pose: (_i, _j, p, out) => out.set(0, 0, OWLET_POSE_3D.headLimb.lower.pose.setZ * DEG * p.call),
     },
   };
 };
 
-export const owlet: FollowerParts = { body: owletBody, limbs: () => [headLimb(HEAD_S, 11, NECK)] };
+export const owlet: FollowerParts = {
+  body: () => {
+    C = owletColors();
+    return owletBody();
+  },
+  limbs: () => {
+    C = owletColors();
+    return [headLimb(OWLET_3D.HEAD_S, 11, OWLET_3D.NECK)];
+  },
+};
 
 // ───────────────────────────── parent owl (P1–P3) ─────────────────────────────
 
@@ -132,14 +139,12 @@ const barred =
     return (k ? bar : base).clone().multiplyScalar(0.94 + 0.12 * hash3(x, y, z, 9));
   };
 
-/** Wing: arm card from the shoulder (along +z), the hand segment carries 5 separate primaries. */
-const ARM = 0.17;
 /** M96-10: the dark leading edge card (0.014 thick, 0.02 deep) along the front of the arm / hand. */
 const leadingEdge = (x: number, z: number, len: number): BufferGeometry => part(new BoxGeometry(1, 1, 1), 0.02, 0.014, len, x, 0, z, C.edge);
 /** M96-10: dark primaries with paler tips (the outer end, local +z). */
 const primaryPaint: Painter = (_x, _y, z) => (z > 0.5 ? C.tip : C.primary);
 function wingArm(): Shape {
-  return shape([part(fluff(ico(1), 0.05, 0, 21), 0.075, 0.014, ARM / 2 + 0.01, -0.02, 0, ARM / 2, barred(C.back, C.backBar, 'z', 0.04)), leadingEdge(0.05, ARM / 2, ARM)]);
+  return shape([part(fluff(ico(1), 0.05, 0, 21), 0.075, 0.014, OWLET_3D.ARM / 2 + 0.01, -0.02, 0, OWLET_3D.ARM / 2, barred(C.back, C.backBar, 'z', 0.04)), leadingEdge(0.05, OWLET_3D.ARM / 2, OWLET_3D.ARM)]);
 }
 function wingHand(): Shape {
   const parts = [part(ico(0), 0.07, 0.012, 0.07, -0.03, 0, 0.06, barred(C.back, C.backBar, 'z', 0.04)), leadingEdge(0.035, 0.05, 0.11)];
@@ -183,12 +188,21 @@ const wings = (): Limb => {
     lower: {
       geo: hand.geo,
       hull: null,
-      anchors: [[0, 0, ARM]],
+      anchors: [[0, 0, OWLET_3D.ARM]],
       // The hand lags the arm, so the wing curves through each stroke.
-      pose: (i, _j, p, out) => out.set((side(i) > 0 ? -1 : 1) * 0.55 * p.flap, 0, 0),
+      pose: (i, _j, p, out) => out.set((side(i) > 0 ? -1 : 1) * OWLET_POSE_3D.wings.lower.pose.setX * p.flap, 0, 0),
     },
   };
 };
 
 /** The parent owl (A2 swoop): not a follower species, ~2.2× the owlet, barred back, real fingered wings. */
-export const parentOwl: FollowerParts = { body: parentBody, limbs: () => [wings()] };
+export const parentOwl: FollowerParts = {
+  body: () => {
+    C = owletColors();
+    return parentBody();
+  },
+  limbs: () => {
+    C = owletColors();
+    return [wings()];
+  },
+};

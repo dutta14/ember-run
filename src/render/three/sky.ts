@@ -1,5 +1,5 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { NOISE_GLSL, SKY_GLSL } from './materials';
 
 const glslHex = (hex: number): string => {
@@ -24,7 +24,7 @@ void main() {
 `;
 
 const CL = SKY_ART.SKY_ANCHOR.cloud;
-const SKY_FRAG = /* glsl */ `
+const SKY_FRAG = (): string => /* glsl */ `
 uniform vec3 uTop;
 uniform vec3 uMid;
 uniform vec3 uHorizon;
@@ -181,7 +181,7 @@ export class SkyQuads {
   constructor() {
     const skyMat = new ShaderMaterial({
       vertexShader: QUAD_VERT,
-      fragmentShader: SKY_FRAG,
+      fragmentShader: SKY_FRAG(),
       uniforms: {
         uTop: { value: this.top },
         uMid: { value: this.mid },

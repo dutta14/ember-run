@@ -28,7 +28,7 @@ export interface FollowerSummary {
   nearestIdle: Record<Species, number | null>;
 }
 
-/** Weather shift kinds (A10). An M5 weather is a new entry here plus a row in weather.ts `SHIFT_RULES`. */
+/** Weather shift kinds (A10). An M5 weather is a new entry here plus a row in `config/rules/fire.ts` `SHIFT_RULES`. */
 export const WIND_SHIFT_KINDS = ['gust', 'lull'] as const;
 export type WindShiftKind = (typeof WIND_SHIFT_KINDS)[number];
 export type WindPhase = 'warning' | 'active';

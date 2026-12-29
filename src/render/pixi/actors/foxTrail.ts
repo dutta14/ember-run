@@ -1,9 +1,9 @@
 import type { Graphics } from 'pixi.js';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
 import type { ViewFlags } from '../terrainView';
 import type { FoxTail } from './foxTail';
+import { PALETTE } from '../../../config/look/palette';
 
 const TRAIL_N = 14;
 
@@ -38,7 +38,7 @@ export class FoxTrail {
       const u = k / (TRAIL_N - 1);
       g.moveTo(cam.sx(this.x[i0] ?? 0), cam.sy(this.y[i0] ?? 0))
         .lineTo(cam.sx(this.x[i1] ?? 0), cam.sy(this.y[i1] ?? 0))
-        .stroke({ width: Math.max(1, 0.1 * S * cam.ppm * (1 - u)), color: FIXED.foxTailTip, alpha: 0.35 * (1 - u) * this.alpha, cap: 'round' });
+        .stroke({ width: Math.max(1, 0.1 * S * cam.ppm * (1 - u)), color: PALETTE.FIXED.foxTailTip, alpha: 0.35 * (1 - u) * this.alpha, cap: 'round' });
     }
   }
 }

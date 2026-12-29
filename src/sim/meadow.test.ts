@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { REFUGE_KINDS } from '../config/animals';
-import { LAYER, LAYERS } from '../config/engine';
+import { REFUGE_KINDS } from '../config/rules/animals';
+import { LAYER, LAYERS } from '../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT, FireGrid, KIND_BACKBURN, KIND_WILD, type FireKind } from './fire';
 import { addAnimal, createFollowers } from './followers';
 import { createMeadowState, findMeadow, stepMeadows } from './meadow';

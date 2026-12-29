@@ -1,10 +1,10 @@
 import { Graphics } from 'pixi.js';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
+import { PALETTE } from '../../../config/look/palette';
+import { FOX_TAIL_2D, FOX_TAIL_MOTION_2D } from '../../../config/look/pixi/actors';
 
 const TAIL_N = 8;
-const TAIL_LEN = 0.55;
 
 /** The fox's tail: a chain of points springing after its root, drawn as one bushy shape with a pale tip. */
 export class FoxTail {
@@ -28,27 +28,27 @@ export class FoxTail {
 
   update(pose: FoxPose, S: number, facing: number, time: number, dt: number): void {
     const f = facing;
-    const rootX = pose.x + -0.32 * S * f;
-    const rootY = pose.y + 0.45 * S;
-    const seg = (TAIL_LEN * S) / (TAIL_N - 1);
+    const rootX = pose.x + FOX_TAIL_MOTION_2D.update.rootX * S * f;
+    const rootY = pose.y + FOX_TAIL_MOTION_2D.update.rootY * S;
+    const seg = (FOX_TAIL_2D.TAIL_LEN * S) / (TAIL_N - 1);
     if (!this.ready) {
       for (let i = 0; i < TAIL_N; i++) {
         this.x[i] = rootX - i * seg * f;
-        this.y[i] = rootY + i * 0.02;
+        this.y[i] = rootY + i * FOX_TAIL_MOTION_2D.update.y;
       }
       this.ready = true;
     }
     this.x[0] = rootX;
     this.y[0] = rootY;
-    const k = 1 - Math.pow(1 - 0.35, dt * 60);
-    const speed = Math.min(1, Math.abs(pose.vx) / 6);
-    const droop = 0.05 * S * (1 - speed);
-    const sway = 0.02 * Math.sin(time * 2.2);
+    const k = 1 - Math.pow(1 - FOX_TAIL_MOTION_2D.update.kPowX, dt * FOX_TAIL_MOTION_2D.update.kPowY);
+    const speed = Math.min(1, Math.abs(pose.vx) / FOX_TAIL_MOTION_2D.update.speedMinValues);
+    const droop = FOX_TAIL_MOTION_2D.update.droop * S * (1 - speed);
+    const sway = FOX_TAIL_MOTION_2D.update.sway * Math.sin(time * FOX_TAIL_MOTION_2D.update.swaySinX);
     for (let i = 1; i < TAIL_N; i++) {
       const px = this.x[i - 1] ?? rootX;
       const py = this.y[i - 1] ?? rootY;
       const tx = px - seg * f;
-      const ty = py + 0.03 * S * speed - droop + sway * i * 0.3;
+      const ty = py + FOX_TAIL_MOTION_2D.update.ty * S * speed - droop + sway * i * FOX_TAIL_MOTION_2D.update.ty2;
       let x = this.x[i] ?? tx;
       let y = this.y[i] ?? ty;
       x += (tx - x) * k;
@@ -56,9 +56,9 @@ export class FoxTail {
       const dx = x - px;
       const dy = y - py;
       const d = Math.hypot(dx, dy) || 1;
-      if (d > seg * 1.3) {
-        x = px + (dx / d) * seg * 1.3;
-        y = py + (dy / d) * seg * 1.3;
+      if (d > seg * FOX_TAIL_MOTION_2D.update.n) {
+        x = px + (dx / d) * seg * FOX_TAIL_MOTION_2D.update.x;
+        y = py + (dy / d) * seg * FOX_TAIL_MOTION_2D.update.y2;
       }
       this.x[i] = x;
       this.y[i] = y;
@@ -79,7 +79,7 @@ export class FoxTail {
       const len = Math.hypot(nx0, ny0) || 1;
       const u = i / (TAIL_N - 1);
       // Bushy: widest a third of the way along, tapering to the tip.
-      const w = ((0.16 + 0.1 * Math.sin(Math.PI * Math.min(1, u * 1.4)) - 0.12 * u) * S) / 2;
+      const w = ((FOX_TAIL_MOTION_2D.draw.w + FOX_TAIL_MOTION_2D.draw.w2 * Math.sin(Math.PI * Math.min(1, u * FOX_TAIL_MOTION_2D.draw.wMinValues)) - FOX_TAIL_MOTION_2D.draw.w3 * u) * S) / 2;
       const nx = (-ny0 / len) * w;
       const ny = (nx0 / len) * w;
       const sxL = cam.sx(x + nx);
@@ -88,7 +88,7 @@ export class FoxTail {
       const syR = cam.sy(y - ny);
       left.push(sxL, syL);
       right.unshift(sxR, syR);
-      if (u >= 0.7) {
+      if (u >= FOX_TAIL_MOTION_2D.draw.n) {
         tipLeft.push(sxL, syL);
         tipRight.unshift(sxR, syR);
       }
@@ -97,9 +97,9 @@ export class FoxTail {
     const tipY = cam.sy(this.y[TAIL_N - 1] ?? 0);
     const pts = [...left, tipX, tipY];
     for (let i = 0; i < right.length; i += 2) pts.push(right[i] ?? 0, right[i + 1] ?? 0);
-    g.poly(pts).fill({ color: FIXED.fox, alpha });
+    g.poly(pts).fill({ color: PALETTE.FIXED.fox, alpha });
     const tip = [...tipLeft, tipX, tipY];
     for (let i = 0; i < tipRight.length; i += 2) tip.push(tipRight[i] ?? 0, tipRight[i + 1] ?? 0);
-    g.poly(tip).fill({ color: FIXED.foxTailTip, alpha });
+    g.poly(tip).fill({ color: PALETTE.FIXED.foxTailTip, alpha });
   }
 }

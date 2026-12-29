@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR_ART } from '../../config/art/actors';
-import { FRAMING, RENDER, RENDER3D } from '../../config/view';
+import { ACTOR_ART } from '../../config/look/actors/shared';
+import { FRAMING } from '../../config/look/framing';
+import { RENDER, RENDER3D } from '../../config/look/camera';
 import { basePpmFor, clusterFireLights, dollyDistance, haloAlpha, nearness3d, springStep, visibleWidth2d, visibleWidthAt, zoomRange3d, type LightSlot } from './view3d';
 
 describe('dollyDistance', () => {

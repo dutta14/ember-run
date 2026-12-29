@@ -1,14 +1,14 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { ScreenPoint } from '../../game/debugHook';
-import { FRAMING, RENDER, RENDER3D } from '../../config/view';
+import { FRAMING } from '../../config/look/framing';
+import { RENDER, RENDER3D } from '../../config/look/camera';
 import { valueNoise1D } from '../../sim/noise';
 import type { Terrain } from '../../sim/terrain';
 import { smoothDamp, targetFraming, type Framing, type FramingInput, type Spring } from '../shared/framing';
 import { basePpmFor, dollyDistance, groundTrend, visibleWidth2d, zoomRange3d, type ZoomRange } from '../shared/view3d';
+import { RIG_3D } from '../../config/look/three/scene';
 
 const DEG = Math.PI / 180;
-/** M4.5 M2: a handheld drift in calm framing only (fidelity audit M2). */
-const DRIFT = { DEG: 0.04, HZ: 0.15, FADE_S: 1.2 } as const;
 
 /** Inputs for one framing update (play mode). */
 interface RigTargets {
@@ -211,7 +211,7 @@ export class CameraRig {
     }
     // Calm = playing, the fire framing not pulled wide and no shake. Fades over FADE_S either way.
     const calm = mode === 'play' && !reducedMotion && this.trauma < 0.05 ? Math.max(0, 1 - 4 * this.wideS.value) : 0;
-    this.drift += (calm - this.drift) * Math.min(1, dt / DRIFT.FADE_S);
+    this.drift += (calm - this.drift) * Math.min(1, dt / RIG_3D.DRIFT.FADE_S);
     if (reducedMotion) this.drift = 0;
     this.apply(shakeOn && mode === 'play' && !reducedMotion);
   }
@@ -229,8 +229,8 @@ export class CameraRig {
     c.position.set(this.tx + Math.sin(this.yaw) * this.dist * Math.cos(p), ty - Math.sin(p) * this.dist, this.dist * Math.cos(p) * Math.cos(this.yaw));
     c.lookAt(this.tx, ty, 0);
     if (this.drift > 0.001) {
-      const a = DRIFT.DEG * DEG * this.drift;
-      const s = this.time * DRIFT.HZ;
+      const a = RIG_3D.DRIFT.DEG * DEG * this.drift;
+      const s = this.time * RIG_3D.DRIFT.HZ;
       c.rotateX(a * valueNoise1D(s, 71));
       c.rotateY(a * valueNoise1D(s, 83));
     }

@@ -1,4 +1,4 @@
-import { REFUGE, REFUGE_KINDS } from '../config/animals';
+import { REFUGE, REFUGE_KINDS } from '../config/rules/animals';
 import type { Hazard } from '../kernel/hazard';
 import { wildBurning } from './burnKind';
 // FireGrid, not Hazard: the meadow rules read burn provenance (`wildBurning`) and the fire clock (smoulder floor).
@@ -66,45 +66,72 @@ const M = REFUGE_KINDS.meadow;
 
 export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
   stream: {
-    capacity: REFUGE_KINDS.stream.CAPACITY,
+    get capacity(): number {
+      return REFUGE_KINDS.stream.CAPACITY;
+    },
     canCommit: (fox) => fox.grounded && fox.inWater,
     commitHoldS: 0,
     exposure: baseExposure,
     extraBank: never,
     extraFail: never,
-    valveS: REFUGE.SAFETY_VALVE,
-    scoreMult: REFUGE_KINDS.stream.SCORE_MULT,
+    get valveS(): number {
+      return REFUGE.SAFETY_VALVE;
+    },
+    get scoreMult(): number {
+      return REFUGE_KINDS.stream.SCORE_MULT;
+    },
     closeCall: null,
     countsAsProtected: false,
     soaks: true,
     showsDistance: true,
   },
   rock: {
-    capacity: R.CAPACITY,
+    get capacity(): number {
+      return R.CAPACITY;
+    },
     canCommit: (fox) => fox.grounded,
     commitHoldS: 0,
     // A5: radiant heat only, from further out and hotter (no water to cool them).
     exposure: (def, fire, wind) => fire.exposureAt((def.x0 + def.x1) / 2, R.EXPOSURE_RADIUS, wind) * R.EXPOSURE_MULT,
     extraBank: (def, _fire, wildFront) => wildFront >= def.x1,
     extraFail: never,
-    valveS: REFUGE.SAFETY_VALVE,
-    scoreMult: R.SCORE_MULT,
-    closeCall: { peak: R.CLOSE_CALL_PEAK, points: R.CLOSE_CALL_POINTS },
+    get valveS(): number {
+      return REFUGE.SAFETY_VALVE;
+    },
+    get scoreMult(): number {
+      return R.SCORE_MULT;
+    },
+    closeCall: {
+      get peak(): number {
+        return R.CLOSE_CALL_PEAK;
+      },
+      get points(): number {
+        return R.CLOSE_CALL_POINTS;
+      },
+    },
     countsAsProtected: false,
     soaks: false,
     showsDistance: true,
   },
   meadow: {
-    capacity: M.CAPACITY,
+    get capacity(): number {
+      return M.CAPACITY;
+    },
     // The fox auto-runs, so "standing still" on dry land is braking: not moving forward (signed vx).
     canCommit: (fox) => fox.grounded && fox.vx < M.STILL_VX,
-    commitHoldS: M.COMMIT_HOLD,
+    get commitHoldS(): number {
+      return M.COMMIT_HOLD;
+    },
     exposure: (def, fire, wind) =>
       Math.max(baseExposure(def, fire, wind), smoulderFloor(def.burntAt, fire.time)),
     extraBank: never,
     extraFail: wildInSpan,
-    valveS: M.VALVE,
-    scoreMult: M.SCORE_MULT,
+    get valveS(): number {
+      return M.VALVE;
+    },
+    get scoreMult(): number {
+      return M.SCORE_MULT;
+    },
     closeCall: null,
     countsAsProtected: true,
     soaks: false,

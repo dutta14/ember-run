@@ -1,23 +1,23 @@
 import { Color, Group } from 'three';
-import { REFUGE } from '../../config/animals';
+import { REFUGE } from '../../config/rules/animals';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
-import { FIXED, lerp3 } from '../shared/palette';
+import { lerp3 } from '../shared/palette';
 import { Batch } from './batch';
 import type { HandleOf } from './content/kit';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
 import { viewOf, type RefugeFx } from './refugeKinds';
+import { REFUGE_3D } from '../../config/look/three/refuges';
+import { PALETTE } from '../../config/look/palette';
+import { liveColor } from './liveColor';
 
-const AHEAD = 120;
-const BEHIND = 40;
-
-const C_COOL = new Color(FIXED.coolRing);
-const C_FAILED = new Color(FIXED.failedRing);
-const C_SWEEP = new Color(FIXED.sweep);
-const C_SPARK = new Color(0xdff6f8);
+const C_COOL = liveColor(() => PALETTE.FIXED.coolRing);
+const C_FAILED = liveColor(() => PALETTE.FIXED.failedRing);
+const C_SWEEP = liveColor(() => PALETTE.FIXED.sweep);
+export const C_SPARK = liveColor(() => REFUGE_3D.C_SPARK);
 const NEVER = -99;
-const C_GLINT = new Color(0xffc27a);
+export const C_GLINT = liveColor(() => REFUGE_3D.C_GLINT);
 
 /**
  * Refuges in 3D: a danger ring that warms with exposure (plus the fail-sweep arc), the
@@ -100,7 +100,7 @@ export class RefugeLayer {
       const raw = r.state === 'sheltering' ? refugeDanger(r) : 0;
       const dz = (this.danger.get(id) ?? 0) + (raw - (this.danger.get(id) ?? 0)) * kd;
       this.danger.set(id, dz);
-      if (d.x1 < left - BEHIND || d.x0 > right + AHEAD) continue;
+      if (d.x1 < left - REFUGE_3D.BEHIND || d.x0 > right + REFUGE_3D.AHEAD) continue;
       const midX = (d.x0 + d.x1) / 2;
       const half = (d.x1 - d.x0) / 2;
       const wy = d.waterY;
@@ -128,19 +128,19 @@ export class RefugeLayer {
       } else if (r.state === 'sheltering') {
         const pulse = dz >= 0.7 && !fl.reducedFlash ? 0.03 * Math.sin(this.time * 1.5 * 2 * Math.PI) : 0;
         const w = 0.12 + 0.1 * dz + pulse;
-        this.c.setHex(lerp3(FIXED.coolRing, FIXED.hotRing, FIXED.dangerRing, dz));
+        this.c.setHex(lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, dz));
         const gain = 0.6 + 0.8 * dz;
         this.rings.push(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, this.c.r * gain, this.c.g * gain, this.c.b * gain, 0.95, 0, w / rx, 1, 0);
         const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);
         if (sweep > 0.01) {
           const r2 = rx + 0.12;
-          this.rings.pushC(midX, wy + 0.035, 0, r2 * 2, r2 * 2 * 0.55, C_SWEEP, 1, 0, 0.06 / r2, sweep, 0);
+          this.rings.pushC(midX, wy + 0.035, 0, r2 * 2, r2 * 2 * 0.55, C_SWEEP(), 1, 0, 0.06 / r2, sweep, 0);
         }
       } else if (r.state === 'banked' && bankAge < 3) {
         const k = Math.min(1, bankAge / 0.3);
-        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_COOL, 1 - bankAge / 3, 0, (0.12 + 0.06 * k) / rx, 1, 0);
+        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_COOL(), 1 - bankAge / 3, 0, (0.12 + 0.06 * k) / rx, 1, 0);
       } else if (r.state === 'failed' && failAge < 3) {
-        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_FAILED, 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
+        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_FAILED(), 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
       }
 
       // Banked payoff: rising motes, protected glints.
@@ -151,14 +151,14 @@ export class RefugeLayer {
             if (tt <= 0 || tt >= 1) continue;
             const mx = d.x0 + h01(k, id + 3) * (d.x1 - d.x0 + 0.5);
             const mz = (h01(k, id + 5) - 0.5) * 2;
-            this.glows.pushC(mx, wy + 0.5 + 3.5 * tt, mz, 0.12, 0.12, C_SPARK, Math.sin(tt * Math.PI), 0, 3, 0, k);
+            this.glows.pushC(mx, wy + 0.5 + 3.5 * tt, mz, 0.12, 0.12, C_SPARK(), Math.sin(tt * Math.PI), 0, 3, 0, k);
           }
         }
         if (r.protected && bankAge < 1.2) {
           const gr = Math.min(1.6, half + 0.2) + 0.4;
           for (let k = 0; k < 8; k++) {
             const ang = (k / 8) * Math.PI * 2 + bankAge;
-            this.glows.pushC(midX + Math.cos(ang) * gr, wy + 2, Math.sin(ang) * gr, 0.22, 0.22, C_GLINT, 1 - bankAge / 1.2, 0, 3, 0, k);
+            this.glows.pushC(midX + Math.cos(ang) * gr, wy + 2, Math.sin(ang) * gr, 0.22, 0.22, C_GLINT(), 1 - bankAge / 1.2, 0, 3, 0, k);
           }
         }
       }

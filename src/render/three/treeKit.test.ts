@@ -1,10 +1,11 @@
 import { ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
-import { TREE_ART } from '../../config/art/trees';
+import { TREE_ART } from '../../config/look/trees';
 import { createFogUniforms } from './materials';
 import { ASPEN_SURVIVOR, buildTree, buildTreeUncached, TRI_BUDGET, type Lod, type TreeGeometryData } from './treeKit';
-import { GAP_WHORL, pickSpecies, SPECIES } from './treeSpecies';
+import { pickSpecies, SPECIES } from './treeSpecies';
 import { createTreeShared, treeDepthMaterial, treeMaterial } from './treeMaterial';
+import { TREE_SPECIES_3D } from '../../config/look/three/trees';
 
 const LODS: Lod[] = [0, 1, 2];
 const KIND = { solid: 0, needle: 1, leaf: 2, crown: 3 } as const;
@@ -448,9 +449,9 @@ describe('treeKit M4.95 QA', () => {
   it('builds the pine gap whorl from needle sprays at LOD0 and LOD1, and never tags a crown tier as the gap whorl', () => {
     for (const lod of [0, 1] as Lod[]) {
       const cs = cards(buildTree('pine', lod));
-      expect(cs.some((c) => c.kind === KIND.needle && c.id === GAP_WHORL), `pine LOD${lod}`).toBe(true);
+      expect(cs.some((c) => c.kind === KIND.needle && c.id === TREE_SPECIES_3D.GAP_WHORL), `pine LOD${lod}`).toBe(true);
     }
-    for (const s of ['pine', 'fir'] as const) for (const lod of LODS) for (const c of cards(buildTree(s, lod))) if (c.kind === KIND.crown) expect(c.id).not.toBe(GAP_WHORL);
+    for (const s of ['pine', 'fir'] as const) for (const lod of LODS) for (const c of cards(buildTree(s, lod))) if (c.kind === KIND.crown) expect(c.id).not.toBe(TREE_SPECIES_3D.GAP_WHORL);
   });
 
   it('droops every LOD0 conifer spray card: its tip end sits lower than its root end', () => {

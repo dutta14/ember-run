@@ -1,44 +1,41 @@
 import { Color, type PointLight } from 'three';
-import { FIRE_ART } from '../../config/art/fire';
-import { LAYER } from '../../config/engine';
-import { FIRE_FX, RENDER3D } from '../../config/view';
+import { FIRE_ART, FIRE_FX } from '../../config/look/fire';
+import { LAYER } from '../../config/rules/engine';
+import { RENDER3D } from '../../config/look/camera';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, type FireGrid } from '../../sim/fire';
 import { clusterFireLights, type LightSlot } from '../shared/view3d';
 import { Batch, createFlameFx, encodeCardSeed, FLAME_CARD_MODE, type FlameCardMode, type FlameFx } from './batch';
 import { FlameFront, frontSpan, preheatK, smoothNoise1, tailK, type EntrySide } from './flameFront';
-import { BACK_GAIN } from './flame';
 import { h01, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
+import { FIRE_3D, FLAME_3D } from '../../config/look/three/fire';
+import { liveColor } from './liveColor';
 
-const LAYER_W = [1, 1.6, 3] as const;
-const C_GROUND = new Color(0xff8a3d);
-const C_SHRUB = new Color(0xff7a2a);
-const C_CANOPY = new Color(0xff6a20);
-const C_BACK = new Color(FIRE_ART.FIRELIGHT.back);
-const C_GLOW = new Color(0xff6a2a);
-const C_SPARK0 = new Color(0xffd27a);
-const C_SPARK1 = new Color(0xff6a2a);
-const C_DRIFT = new Color(0xffd27a);
-const C_RING = new Color(0xfff3d6);
+export const C_GROUND = liveColor(() => FIRE_3D.C_GROUND);
+export const C_SHRUB = liveColor(() => FIRE_3D.C_SHRUB);
+export const C_CANOPY = liveColor(() => FIRE_3D.C_CANOPY);
+const C_BACK = liveColor(() => FIRE_ART.FIRELIGHT.back);
+export const C_GLOW = liveColor(() => FIRE_3D.C_GLOW);
+export const C_SPARK0 = liveColor(() => FIRE_3D.C_SPARK0);
+export const C_SPARK1 = liveColor(() => FIRE_3D.C_SPARK1);
+export const C_DRIFT = liveColor(() => FIRE_3D.C_DRIFT);
+export const C_RING = liveColor(() => FIRE_3D.C_RING);
 /** §D.1: backburn flames use their own ramp, are 0.45× as tall and never bloom; wildfire × 1.1. */
-const BACK_HK = FIRE_ART.FLAME.backH;
-const WILD_HK = FIRE_ART.FLAME.wildH;
 /** Flame-card kinds (iMisc.x) for the §D.1 ramps. */
 const K_WILD = 0;
 const K_BACK = 1;
-/** §D.3 ember streak: length = |v|·0.035 s, aspect ≤ 4:1. */
-const STREAK_S = 0.035;
+
 const CT = FIRE_ART.CROWN_TONGUE;
 const SS = FIRE_ART.SPARK_STREAK;
-const C_FIZZLE = new Color(0xb8a898);
+export const C_FIZZLE = liveColor(() => FIRE_3D.C_FIZZLE);
 /** D7b: a spark that jumped a gap gets a brighter, longer arc. */
-const C_JUMP = new Color(0xffe2a0);
+export const C_JUMP = liveColor(() => FIRE_3D.C_JUMP);
 // M4.5 T-fix F1 ember bed: a desaturated (sat ≤ 0.6) ember base and sparse hot spots.
-const C_BED = new Color(0xc8703e);
+export const C_BED = liveColor(() => FIRE_3D.C_BED);
 const STRIP = FIRE_FX.GLOW_STRIP;
-const C_STRIP = new Color(STRIP.col);
-const C_HOT = new Color(0xffa04a);
+const C_STRIP = liveColor(() => STRIP.col);
+export const C_HOT = liveColor(() => FIRE_3D.C_HOT);
 
 interface Arc {
   active: boolean;
@@ -101,7 +98,7 @@ export class FireView {
     this.glows = new Batch({ cap: FIRE_FX.GLOWS_CAP, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 19 });
     this.sparks = new Batch({ cap: 480, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 21 });
     this.lights = lights;
-    for (let i = 0; i < lights.length; i++) this.lstate.push({ x: 0, y: 0, i: 0, color: new Color(C_GROUND) });
+    for (let i = 0; i < lights.length; i++) this.lstate.push({ x: 0, y: 0, i: 0, color: new Color(C_GROUND()) });
     for (let i = 0; i < 4; i++) this.arcs.push({ active: false, t: 0, fx: 0, fy: 0, tx: 0, ty: 0, apex: 0, jump: false });
   }
 
@@ -125,7 +122,7 @@ export class FireView {
     for (let k = 0; k < 2 && this.flames.count < cap; k++) {
       const s1 = h01(col, 820 + k);
       const g = smoothNoise1(time / (0.5 + 0.3 * s1) + s1 * 19, col * 8 + 5 + k);
-      const h = (0.2 + 0.55 * pk) * (0.5 + 0.5 * g) * WILD_HK;
+      const h = (0.2 + 0.55 * pk) * (0.5 + 0.5 * g) * FIRE_ART.FLAME.wildH;
       if (h < 0.2) continue;
       this.flames.push(x + (s1 - 0.5) * 0.3, gy - 0.1, k === 0 ? 0.4 : -0.8, 0.45, h, 1, 1, 1, 0.75 * pk, K_WILD, 0.45 + 0.3 * pk, 1, s1 * 10);
     }
@@ -173,7 +170,7 @@ export class FireView {
     for (let l = 0; l < 3; l++) {
       const I = f.layerIntensity(col, l);
       if (I <= 0) continue;
-      s += I * (LAYER_W[l] ?? 1) * (f.cellKind(col, l) === KIND_BACKBURN ? 0.7 : 1);
+      s += I * (FIRE_3D.LAYER_W[l] ?? 1) * (f.cellKind(col, l) === KIND_BACKBURN ? 0.7 : 1);
     }
     return s;
   }
@@ -229,11 +226,11 @@ export class FireView {
           const back = fire.cellKind(col, l) === KIND_BACKBURN;
           const nCards = caps.cardsPerCell[l] ?? 1;
           const gk = back ? 0 : this.gutterK(col);
-          const hk = back ? BACK_HK : WILD_HK * (1 - 0.65 * gk);
+          const hk = back ? FIRE_ART.FLAME.backH : FIRE_ART.FLAME.wildH * (1 - 0.65 * gk);
           // Gutter: intensity drops easeInQuad-style as the front hits burnt ground.
           const heat = back ? Math.min(1, 0.5 + 0.4 * I) : Math.min(1, (0.55 + 0.45 * I) * (1 - 0.6 * gk * gk));
           const kind = back ? K_BACK : K_WILD;
-          const gain = back ? BACK_GAIN : 1 + 0.15 * I;
+          const gain = back ? FLAME_3D.BACK_GAIN : 1 + 0.15 * I;
           for (let k = 0; k < nCards; k++) {
             if (fl.count >= flameCap) break;
             const s1 = h01(col * 3 + l, k);
@@ -313,15 +310,15 @@ export class FireView {
           // (alternate columns, sat/α capped, 0.08 Hz ±15% breathing) plus sparse hot spots.
           if (!back && l === LAYER.GROUND && col % 2 === 0 && gl.count < gl.cap - 8) {
             const br = fr.flags.reducedFlash ? 1 : 1 + 0.15 * Math.sin(2 * Math.PI * 0.08 * time + col * 0.9);
-            gl.pushC(col + 0.5, gy + 0.05, -0.4, 4, 1.1, C_BED, Math.min(0.5, 0.32 * (0.6 + 0.4 * I) * br) * vis * presence, 0, 0.9, 0, 0);
+            gl.pushC(col + 0.5, gy + 0.05, -0.4, 4, 1.1, C_BED(), Math.min(0.5, 0.32 * (0.6 + 0.4 * I) * br) * vis * presence, 0, 0.9, 0, 0);
             if (h01(col, 611) > 0.6) {
               const hx = col + h01(col, 612) * 1.6;
-              gl.pushC(hx, gy + 0.04, 0.3, 0.7, 0.22, C_HOT, 0.45 * br * vis * presence, 0, 1.3, 0, 0);
+              gl.pushC(hx, gy + 0.04, 0.3, 0.7, 0.22, C_HOT(), 0.45 * br * vis * presence, 0, 1.3, 0, 0);
             }
           }
           // M96-3: a steady low ember strip under the odd burning ground columns (the even ones carry the bed).
           if (!back && l === LAYER.GROUND && Math.abs(col % 2) === 1 && gl.count < gl.cap - 8) {
-            gl.pushC(col + 0.5, gy + STRIP.y, STRIP.z, STRIP.w, STRIP.h, C_STRIP, STRIP.a * (STRIP.aI[0] + STRIP.aI[1] * I) * vis * presence, 0, 1.0, 0, 0);
+            gl.pushC(col + 0.5, gy + STRIP.y, STRIP.z, STRIP.w, STRIP.h, C_STRIP(), STRIP.a * (STRIP.aI[0] + STRIP.aI[1] * I) * vis * presence, 0, 1.0, 0, 0);
           }
           // Foreground licks in front of the strip for backburn only (wildfire licks read as shards).
           if (back && l === LAYER.GROUND && col % 3 === 0 && fl.count < flameCap) {
@@ -365,7 +362,7 @@ export class FireView {
             // Fizzling at a gap: sparks barely lift, grey out and die fast.
             const decay = Math.exp(-age / 2.5);
             const py = by + rise * age * decay * (1 - 0.7 * fz);
-            this.c.copy(C_SPARK0).lerp(C_SPARK1, u).lerp(C_FIZZLE, fz * Math.min(1, u * 2));
+            this.c.copy(C_SPARK0()).lerp(C_SPARK1(), u).lerp(C_FIZZLE(), fz * Math.min(1, u * 2));
             const a = (1 - u) * (u < 0.1 ? u * 10 : 1) * (1 - 0.5 * fz) * vis * presence;
             const sz = 0.12;
             let len = sz;
@@ -374,7 +371,7 @@ export class FireView {
               const vx = wind * ED.k * lag + 2 * 0.4 * Math.cos(age * 5 + s1 * 9) * rm;
               const vy = rise * decay * (1 - age / 2.5) * (1 - 0.7 * fz);
               // M4.5 T-fix: always a streak (3–5× its width), stretched by speed.
-              len = Math.min(sz * SS.lenMax, sz * SS.lenMin + Math.hypot(vx, vy) * STREAK_S);
+              len = Math.min(sz * SS.lenMax, sz * SS.lenMin + Math.hypot(vx, vy) * FIRE_3D.STREAK_S);
               rot = Math.atan2(vy, vx) - Math.PI / 2;
             }
             sp.push(px, py, (tree ? treeZ(tree.height) : -0.5) + 0.8, sz, len, this.c.r, this.c.g, this.c.b, a, rot, u < 0.25 ? 4 + 2 * (1 - u * 4) : 4, 0, 0);
@@ -387,8 +384,8 @@ export class FireView {
       for (const d of fr.world.embers.drifts) {
         if (d.x < fr.c0 || d.x > fr.c1) continue;
         const pulse = 0.75 + 0.25 * Math.sin(time * 6 + d.id);
-        gl.pushC(d.x, d.y + 0.15, 0.2, 0.6, 0.6, C_DRIFT, 0.35 * pulse, 0, 0.8, 0, 0);
-        sp.pushC(d.x, d.y + 0.1, 0.25, 0.14, 0.14, C_SPARK0, 1, 0, 2, 0, 0);
+        gl.pushC(d.x, d.y + 0.15, 0.2, 0.6, 0.6, C_DRIFT(), 0.35 * pulse, 0, 0.8, 0, 0);
+        sp.pushC(d.x, d.y + 0.1, 0.25, 0.14, 0.14, C_SPARK0(), 1, 0, 2, 0, 0);
       }
     }
     this.updateArcs(fr);
@@ -429,7 +426,7 @@ export class FireView {
       const grow = smoothNoise1(fr.time / life + s1 * 29, Math.round(x / step));
       const dist = (lead - x) / 22;
       const h = Math.max(6, (8 + 6 * h01(Math.round(x / step), 901)) * (1 - 0.4 * dist)) * k * (0.65 + 0.45 * grow);
-      fl.push(x + (s1 - 0.5) * step * 0.6, t.heightAt(x) - 0.4, -6 - 2 * h01(Math.round(x / step), 902), 5, h * WILD_HK, 1, 1, 1, 0.85 * k, K_WILD, 0.8 * k, 1.05, s1 * 10);
+      fl.push(x + (s1 - 0.5) * step * 0.6, t.heightAt(x) - 0.4, -6 - 2 * h01(Math.round(x / step), 902), 5, h * FIRE_ART.FLAME.wildH, 1, 1, 1, 0.85 * k, K_WILD, 0.8 * k, 1.05, s1 * 10);
     }
   }
 
@@ -467,12 +464,12 @@ export class FireView {
         const wd = (a.jump ? SS.arcWJump : SS.arcWHop) * (1 - k / (N * 1.8));
         const len = Math.max(3 * wd, Math.hypot(dx, dy) * SS.arcOverlap);
         const rot = Math.atan2(dy, dx) - Math.PI / 2;
-        sp.pushC(x0 + dx * 0.5, y0 + dy * 0.5, 0.3, wd, len, k === 0 ? C_RING : a.jump ? C_JUMP : C_SPARK0, fade, rot, k === 0 ? 6 : a.jump ? 4 : 3.5, 0, 0);
-        if (a.jump && k % 3 === 0) gl.pushC(x0, y0, 0.2, 2.2, 2.2, C_GLOW, 0.4 * fade, 0, 1.5, 0, 0);
+        sp.pushC(x0 + dx * 0.5, y0 + dy * 0.5, 0.3, wd, len, k === 0 ? C_RING() : a.jump ? C_JUMP() : C_SPARK0(), fade, rot, k === 0 ? 6 : a.jump ? 4 : 3.5, 0, 0);
+        if (a.jump && k % 3 === 0) gl.pushC(x0, y0, 0.2, 2.2, 2.2, C_GLOW(), 0.4 * fade, 0, 1.5, 0, 0);
       }
       if (u >= 1) {
         const lt = Math.min(1, (a.t - T) / 0.8);
-        gl.pushC(a.tx, a.ty + 0.3, 0.3, 2 + 4 * lt, 2 + 4 * lt, C_GLOW, 0.8 * (1 - lt), 0, 3, 0, 0);
+        gl.pushC(a.tx, a.ty + 0.3, 0.3, 2 + 4 * lt, 2 + 4 * lt, C_GLOW(), 0.8 * (1 - lt), 0, 3, 0, 0);
       }
     }
   }
@@ -507,7 +504,7 @@ export class FireView {
         const mean = Math.min(1.6, slot.score / (RENDER3D.LIGHT_BIN_M * 2));
         const target = cd * (0.45 + 0.55 * mean);
         s.i += (target - s.i) * fadeK;
-        s.color.copy(back ? C_BACK : tree ? C_CANOPY : fire.layerIntensity(col, LAYER.SHRUB) > 0 ? C_SHRUB : C_GROUND);
+        s.color.copy(back ? C_BACK() : tree ? C_CANOPY() : fire.layerIntensity(col, LAYER.SHRUB) > 0 ? C_SHRUB() : C_GROUND());
       } else {
         s.i += (0 - s.i) * fadeK;
         if (s.i < 0.01) s.i = 0;

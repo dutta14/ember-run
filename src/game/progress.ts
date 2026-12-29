@@ -1,4 +1,4 @@
-import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config/world';
+import { LEVEL_1_OBJECTIVES, type ObjectiveId } from '../config/rules/world';
 import type { RunStats } from '../sim/types';
 import { parseRecord, type SafeStorage } from './storage';
 
@@ -17,7 +17,6 @@ function defaultProgress(): Progress {
 }
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-const OBJECTIVE_IDS = new Set<string>(LEVEL_1_OBJECTIVES.map((o) => o.id));
 
 /** Load progress; invalid fields are dropped individually so one bad value never wipes the rest. */
 export function loadProgress(storage: SafeStorage): Progress {
@@ -29,7 +28,7 @@ export function loadProgress(storage: SafeStorage): Progress {
   const objs = rec.objectives;
   if (objs && typeof objs === 'object' && !Array.isArray(objs)) {
     for (const [id, done] of Object.entries(objs as Record<string, unknown>)) {
-      if (done === true && OBJECTIVE_IDS.has(id)) out.objectives[id as ObjectiveId] = true;
+      if (done === true && LEVEL_1_OBJECTIVES.some((o) => o.id === id)) out.objectives[id as ObjectiveId] = true;
     }
   }
   if (Array.isArray(rec.hintsSeen)) {

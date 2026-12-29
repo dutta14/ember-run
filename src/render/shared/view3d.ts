@@ -1,5 +1,5 @@
-import { ACTOR_ART } from '../../config/art/actors';
-import { RENDER, RENDER3D } from '../../config/view';
+import { ACTOR_ART } from '../../config/look/actors/shared';
+import { RENDER, RENDER3D } from '../../config/look/camera';
 import type { FoxState } from '../../sim/fox';
 import type { Terrain } from '../../sim/terrain';
 

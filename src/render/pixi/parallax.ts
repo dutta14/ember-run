@@ -1,11 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
 import { fbm1D } from '../../sim/noise';
 import { hash01 } from '../../kernel/rng';
+import { PARALLAX_2D } from '../../config/look/pixi/scene';
 
 /** Layer-space tile width in base pixels (720-px-tall viewport). */
 const TILE = 2048;
-/** How far each layer polygon extends below its baseline (base px). */
-const DEPTH = 1400;
 
 interface LayerSpec {
   baseline: number;
@@ -18,21 +17,13 @@ interface LayerSpec {
   trees: null | { gapMin: number; gapMax: number; hMin: number; hMax: number; kind: 'tip' | 'single' | 'double' };
 }
 
-/** Design spec §A3. */
-const LAYERS: readonly LayerSpec[] = [
-  { baseline: 0.58, amp: 70, wavelength: 900, octaves: 3, gain: 0.45, factor: 0.05, reducedFactor: 0.05, trees: null },
-  { baseline: 0.64, amp: 55, wavelength: 600, octaves: 3, gain: 0.5, factor: 0.15, reducedFactor: 0.15, trees: { gapMin: 40, gapMax: 90, hMin: 10, hMax: 18, kind: 'tip' } },
-  { baseline: 0.7, amp: 30, wavelength: 420, octaves: 2, gain: 0.5, factor: 0.3, reducedFactor: 0.3, trees: { gapMin: 10, gapMax: 22, hMin: 24, hMax: 48, kind: 'single' } },
-  { baseline: 0.76, amp: 18, wavelength: 300, octaves: 2, gain: 0.5, factor: 0.5, reducedFactor: 0.3, trees: { gapMin: 18, gapMax: 40, hMin: 50, hMax: 110, kind: 'double' } },
-];
-
 function buildTile(spec: LayerSpec, seed: number, index: number): Graphics {
   const g = new Graphics();
   const x0 = index * TILE;
   const ridge = (lx: number): number => -spec.amp * fbm1D(lx / spec.wavelength, seed, spec.octaves, spec.gain);
   const pts: number[] = [];
   for (let x = 0; x <= TILE + 16; x += 16) pts.push(x, ridge(x0 + x));
-  pts.push(TILE + 16, DEPTH, 0, DEPTH);
+  pts.push(TILE + 16, PARALLAX_2D.DEPTH, 0, PARALLAX_2D.DEPTH);
   g.poly(pts).fill(0xffffff);
   const t = spec.trees;
   if (t) {
@@ -69,7 +60,7 @@ export class Parallax {
   private seed = -1;
 
   constructor() {
-    for (let i = 0; i < LAYERS.length; i++) {
+    for (let i = 0; i < PARALLAX_2D.LAYERS.length; i++) {
       this.layers.push(new Container());
       this.tiles.push(new Map());
     }
@@ -91,8 +82,8 @@ export class Parallax {
    * @param camYm camera world y (m) — layers rise slightly with the terrain trend
    */
   update(camXm: number, camYm: number, w: number, h: number, uiScale: number, ppm: number, colors: readonly number[], reducedMotion: boolean): void {
-    for (let li = 0; li < LAYERS.length; li++) {
-      const spec = LAYERS[li];
+    for (let li = 0; li < PARALLAX_2D.LAYERS.length; li++) {
+      const spec = PARALLAX_2D.LAYERS[li];
       const layer = this.layers[li];
       const map = this.tiles[li];
       if (!spec || !layer || !map) continue;

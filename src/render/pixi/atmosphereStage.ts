@@ -1,7 +1,7 @@
 import { BIOME_PRESENTATION, mixPresentation, type BiomePresentation } from '../../biomes/presentation';
 import { BiomeSampler } from '../../biomes/sampler';
 import { PINE_ONLY } from '../../biomes/schedule';
-import { RENDER } from '../../config/view';
+import { RENDER } from '../../config/look/camera';
 import type { World } from '../../sim/world';
 import { atmosphere, nearnessFromGap, type Atmosphere } from '../shared/palette';
 import { applyWeather, createWeatherVisual, type WeatherVisual } from '../shared/weather';

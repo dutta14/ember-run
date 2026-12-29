@@ -1,5 +1,6 @@
-import { TREE_ART } from '../../../config/art/trees';
-import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, tube, TRUNK_W, type Lod, type Rng, type V3 } from './builder';
+import { TREE_ART } from '../../../config/look/trees';
+import { add, at, Builder, CARD_LEAF, cross, dot, mix3, norm, stub, sub, trunk, tube, type Lod, type Rng, type V3 } from './builder';
+import { ASPEN_FORKS_3D, BUILDER_3D } from '../../../config/look/three/trees';
 
 /**
  * Aspen (M4.95 design spec §4, §6.3): the white S-bent trunk and forks (part 0, the burnt skeleton), fine
@@ -14,8 +15,7 @@ const DEG = Math.PI / 180;
 /** Crown-piece ids at or above this are aspen "survivor" clumps (they shrivel rather than vanish on collapse). */
 export const ASPEN_SURVIVOR = 10;
 
-const C: V3 = [0, AS.centre, 0];
-const crownOut = (p: V3): V3 => norm(sub(p, C));
+const crownOut = (p: V3): V3 => norm(sub(p, [0, AS.centre, 0]));
 const bend = (h: number): number => 0.015 * Math.sin(Math.PI * h * 1.5);
 const sstep = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -24,19 +24,8 @@ const sstep = (a: number, b: number, x: number): number => {
 
 /** Forks: [height, yaw, length, up-angle°] (unchanged from M4.5 W3). */
 type Fork = readonly [number, number, number, number];
-const FORKS0: readonly Fork[] = [
-  [0.48, 0.3, 0.2, 40],
-  [0.55, 0.3 + Math.PI * 0.95, 0.19, 44],
-  [0.63, 1.9, 0.16, 36],
-  [0.7, 4.4, 0.14, 34],
-  [0.76, 2.9, 0.1, 22],
-  [0.78, 5.6, 0.09, 26],
-];
-const FORKS1: readonly Fork[] = [
-  [0.52, 0.3, 0.2, 42],
-  [0.62, 0.3 + Math.PI, 0.18, 40],
-  [0.72, 1.9, 0.13, 32],
-];
+export const FORKS0: readonly Fork[] = ASPEN_FORKS_3D.young;
+export const FORKS1: readonly Fork[] = ASPEN_FORKS_3D.old;
 
 interface ForkLine {
   pts: readonly [V3, V3, V3];
@@ -47,7 +36,7 @@ interface ForkLine {
 
 function forkLine(f: Fork, fi: number, rng: Rng): ForkLine {
   const [h, a, L, upDeg] = f;
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   const up = (upDeg + 8 * rng(60 + fi)) * DEG;
   const p: V3 = [bend(h), h, 0];
   const d: V3 = [Math.cos(a) * Math.sin(up), Math.cos(up), Math.sin(a) * Math.sin(up)];
@@ -179,7 +168,7 @@ function forkTube(b: Builder, fl: ForkLine, sides: number): void {
 
 /** LOD0 (§4.1–§4.3): trunk, 6 forks, 17 twigs, 30 clusters, 3 stubs. */
 function aspen0(b: Builder, rng: Rng): void {
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   const tt = AS.twigs;
   trunk(b, 6, 4, 0.8, tw / 2, tw / 4.5, 1.15, bend);
   const forks = FORKS0.map((f, fi) => forkLine(f, fi, rng));
@@ -247,7 +236,7 @@ function aspen0(b: Builder, rng: Rng): void {
 
 /** LOD1 (§6.3): trunk, 3 forks, 9 clusters of 5 cards. */
 function aspen1(b: Builder, rng: Rng): void {
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   const L1 = AS.lod1;
   trunk(b, 4, 2, 0.8, tw / 2, tw / 4.5, 1.15, bend);
   const forks = FORKS1.map((f, fi) => forkLine(f, fi, rng));
@@ -270,7 +259,7 @@ function aspen1(b: Builder, rng: Rng): void {
 
 /** LOD2 (§6.3): trunk and 4 clusters of 2 crossed vertical cards at the M4.5 blob centres. */
 function aspen2(b: Builder, rng: Rng): void {
-  const tw = TRUNK_W * 0.8;
+  const tw = BUILDER_3D.TRUNK_W * 0.8;
   trunk(b, 3, 1, 0.7, tw / 2, tw / 4, 1);
   const s = AS.lod2.size;
   const w = TC.normal.aspen[2];

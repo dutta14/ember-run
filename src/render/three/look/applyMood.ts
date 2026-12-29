@@ -1,4 +1,4 @@
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { fade, lookParams, newLookParams } from './params';
 import type { ActorLook, LookMood, LookParams } from './types';
 

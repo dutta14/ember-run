@@ -1,4 +1,4 @@
-import { TREE_ART } from '../../config/art/trees';
+import { TREE_ART } from '../../config/look/trees';
 
 /**
  * M4.95 procedural needle, crown-tier and leaf patterns for tree cards (design spec §3, §5, §6.5), shared by the tree colour and
@@ -9,19 +9,19 @@ import { TREE_ART } from '../../config/art/trees';
 const N = TREE_ART.TREE_CARDS.needle;
 const LF = TREE_ART.TREE_CARDS.leaf;
 const f = (x: number): string => x.toFixed(4);
-const A = (N.angle * Math.PI) / 180;
-const JA = (LF.jitA * Math.PI) / 180;
+const A = (): number => (N.angle * Math.PI) / 180;
+const JA = (): number => (LF.jitA * Math.PI) / 180;
 const BURN = TREE_ART.TREE_CARDS.burn;
 const CR = TREE_ART.TREE_CARDS.conifer.crown;
 
 /** Needle aspect (card width ÷ length) and rows per card length, for the callers' footprint terms. */
-const NEEDLE_GLSL_CONSTS = /* glsl */ `
+const NEEDLE_GLSL_CONSTS = (): string => /* glsl */ `
 const float ER_NA = ${f(N.aspect)};
 const float ER_NR = ${f(N.rows)};
 `;
 
-export const CARD_GLSL = /* glsl */ `
-${NEEDLE_GLSL_CONSTS}
+export const CARD_GLSL = (): string => /* glsl */ `
+${NEEDLE_GLSL_CONSTS()}
 float erEnv(float v) {
   return 0.5 * ER_NA * mix(${f(N.env[0])}, 1.0, smoothstep(0.0, ${f(N.env[1])}, v)) * (1.0 - ${f(N.env[3])} * smoothstep(${f(N.env[2])}, 1.0, v));
 }
@@ -29,8 +29,8 @@ float erEnv(float v) {
 // n.xy to the averages. bold: needle/twig width ×; fb: footprint fallback range in rows/px; fp: rows per px
 // (fwidth(v)·rows, from the caller); lk: needle length × (burn shrink); vt: (fwidth(v), fallback px per tooth).
 float erNeedleSD(vec2 uv, float seed, float bold, vec2 fb, float fp, float lk, vec2 vt, out vec3 n) {
-  const float SA = ${f(Math.sin(A))};
-  const float CA = ${f(Math.cos(A) / Math.sin(A))};
+  const float SA = ${f(Math.sin(A()))};
+  const float CA = ${f(Math.cos(A()) / Math.sin(A()))};
   float v = uv.y;
   float x = abs(uv.x - 0.5) * ER_NA;
   float side = step(0.5, uv.x);
@@ -123,7 +123,7 @@ float erLeafSD(vec2 uv, float seed, float burnK, float toothK, float rk, out vec
     // Yellower leaves drop first.
     thr *= fract(erLeafHash(lid0 + float(i)) * 3.7) < ${f(LF.yellow[0])} ? 0.8 : 1.0;
     if (burnK > thr) continue;
-    float a = s.z + (hi - 0.5) * ${f(2 * JA)};
+    float a = s.z + (hi - 0.5) * ${f(2 * JA())};
     float br = smoothstep(thr - ${f(BURN.brown)}, thr, burnK);
     float R = ${f(LF.R)} * s.w * (${f(1 - LF.jitS)} + ${f(2 * LF.jitS)} * fract(hi * 13.1)) * rk * (1.0 - ${f(BURN.curl)} * br);
     vec2 d = vec2(sin(a), cos(a));

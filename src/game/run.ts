@@ -1,4 +1,4 @@
-import { UI } from '../config/ui';
+import { UI } from '../config/ui/hud';
 import type { GameEvent, Input } from '../sim/types';
 import { SPECIES } from '../sim/species';
 import { World } from '../sim/world';

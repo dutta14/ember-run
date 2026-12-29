@@ -13,7 +13,7 @@ import { rootUse } from '../content/onScreen';
 import { ContentTiers } from '../content/tiers';
 import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
-import { applyMood, createActorLook, DEFAULT_LOOK_SPEC, type ActorLook, type Ember } from '../look';
+import { applyMood, createActorLook, type ActorLook, type Ember } from '../look';
 import type { ActorUniforms, FogUniforms } from '../materials';
 import { FOLLOWER_MOTION, type FollowerId } from '../species/motion';
 import { restPose } from '../species/types';
@@ -22,9 +22,11 @@ import { SpeciesInstances } from '../species/instances';
 import { drawnUse, SkinnedFollowers, type DrawnOf, type FollowerDraw } from './followerDraw';
 import { FollowerMotion } from './followers';
 import { FoxActor } from './fox';
-import { FOX_Z, MAX_RABBITS, RABBIT_NEAR_TAU, uniformsOf, type ActorInput, type ActorParts } from './parts';
+import { MAX_RABBITS, uniformsOf, type ActorInput, type ActorParts } from './parts';
 import { pushBackdrops } from './backdrops';
 import { Riders } from './riders';
+import { PARTS_3D, ACTORS_VIEW_3D } from '../../../config/look/actors/stage';
+import { MATERIALS_3D } from '../../../config/look/three/scene';
 
 /**
  * Every actor's view (architecture §3.5): the fox (`FoxActor`), the followers (`FollowerMotion` over one `FollowerDraw`
@@ -76,9 +78,9 @@ export class ActorsView {
     const parentHandles: [FollowerId, ContentHandle][] = [];
     this.looks = mapSpecies((k) => {
       const h = sp[k];
-      return h.form === 'model' ? h.look : createActorLook(fog, FOLLOWER_MOTION[k].look ?? DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'animal');
+      return h.form === 'model' ? h.look : createActorLook(fog, FOLLOWER_MOTION[k].look ?? MATERIALS_3D.DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'animal');
     });
-    this.parentLook = createActorLook(fog, FOLLOWER_MOTION['parent-owl'].look ?? DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'parent', false);
+    this.parentLook = createActorLook(fog, FOLLOWER_MOTION['parent-owl'].look ?? MATERIALS_3D.DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'parent', false);
     this.group.add(this.fox.root);
     // Carried animals ride in their species' own draw (no extra draws), with its line and halo.
     this.species = mapSpecies((k): FollowerDraw => {
@@ -184,11 +186,11 @@ export class ActorsView {
   }
 
   recruitRing(x: number, y: number): void {
-    this.fxs.add('ring', x, y + 0.05, 0.3, 0.35);
+    this.fxs.add('ring', x, y + ACTORS_VIEW_3D.recruitRing.addY, ACTORS_VIEW_3D.recruitRing.addZ, ACTORS_VIEW_3D.recruitRing.addLife);
   }
 
   dropRing(x: number, y: number): void {
-    this.fxs.add('drop', x, y + 0.05, FOX_Z, 0.3);
+    this.fxs.add('drop', x, y + ACTORS_VIEW_3D.dropRing.addY, PARTS_3D.FOX_Z, ACTORS_VIEW_3D.dropRing.addLife);
   }
 
   refugeBanked(id: number): void {
@@ -206,7 +208,7 @@ export class ActorsView {
     this.water.end(dt);
     // Rabbits can be in the fire while the fox is far ahead (a failing refuge): their line and halo follow the
     // nearest drawn rabbit's own fire gap (smoothed like f.n), never less than the fox's.
-    this.rabbitN += (Math.max(f.n, this.followers.nearRaw) - this.rabbitN) * (1 - Math.exp(-dt / RABBIT_NEAR_TAU));
+    this.rabbitN += (Math.max(f.n, this.followers.nearRaw) - this.rabbitN) * (1 - Math.exp(-dt / PARTS_3D.RABBIT_NEAR_TAU));
     if (f.title) this.rabbitN = 0;
     this.halo?.setAnimals(this.rabbitN, f.weather.smoke);
     // M4.5 A1: the look follows the same smoothed nearness and smoke as the world grade (spec §2.2).

@@ -1,4 +1,4 @@
-import { REFUGE_KINDS } from '../config/animals';
+import { REFUGE_KINDS } from '../config/rules/animals';
 import { arrive, REFUGE_ZONE } from './refugeZone';
 import type { Rabbit } from './followers';
 import { createRefuge, refugeBankPoints, type Refuge } from './refuges';

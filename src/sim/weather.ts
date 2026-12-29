@@ -1,4 +1,4 @@
-import { WEATHER } from '../config/fire';
+import { SHIFT_RULES, WEATHER } from '../config/rules/fire';
 import type { WindPhase, WindShiftKind, WindTrend } from './model';
 import { WIND_SHIFT_KINDS } from './model';
 import type { Rng } from '../kernel/rng';
@@ -44,11 +44,6 @@ interface ShiftRules {
   readonly weight: number;
 }
 
-export const SHIFT_RULES = {
-  gust: { peak: { wind: 1.5 }, rampS: 1.2, rampOutS: 3, holdMinS: 8, holdMaxS: 12, weight: 1 },
-  lull: { peak: { wind: 0.3 }, rampS: 1.5, rampOutS: 1.5, holdMinS: 8, holdMaxS: 12, weight: 1 },
-} as const satisfies Record<WindShiftKind, ShiftRules>;
-
 interface Shift {
   kind: WindShiftKind;
   phase: WindPhase;
@@ -83,7 +78,7 @@ function pickKind(rng: Rng): WindShiftKind {
 
 /** Length of the active phase: ramp in + hold + ramp out. */
 function activeS(s: Shift): number {
-  const r = SHIFT_RULES[s.kind];
+  const r: ShiftRules = SHIFT_RULES[s.kind];
   return r.rampS + s.holdS + r.rampOutS;
 }
 
@@ -103,7 +98,7 @@ function advance(w: WeatherState, distance: number, dt: number, events: GameEven
     w.untilNext -= dt;
     if (w.untilNext > 0) return;
     const kind = pickKind(w.rng);
-    const rules = SHIFT_RULES[kind];
+    const rules: ShiftRules = SHIFT_RULES[kind];
     w.shift = { kind, phase: 'warning', t: 0, holdS: w.rng.range(rules.holdMinS, rules.holdMaxS) };
     events.push({ type: 'windWarning', kind });
     return;

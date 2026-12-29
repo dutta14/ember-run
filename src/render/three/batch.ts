@@ -9,8 +9,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
 } from 'three';
-import { FIRE_ART } from '../../config/art/fire';
-import { FIRE_FX } from '../../config/view';
+import { FIRE_ART, FIRE_FX } from '../../config/look/fire';
 import { FLAME2_RAMP_GLSL, FLAME_BLUE_GLSL, FLAME_RAMP_GLSL } from './flame';
 import { NOISE_GLSL, type FogUniforms } from './materials';
 
@@ -81,7 +80,7 @@ void main() {
 }
 `;
 
-const FRAG_HEAD = /* glsl */ `
+const FRAG_HEAD = (): string => /* glsl */ `
 uniform float uTime;
 uniform vec3 uFogColor;
 uniform float uFogK;
@@ -113,8 +112,8 @@ vec3 fireRamp(float h) {
   return mix(c3, c4, (h - 0.75) / 0.25);
 }
 ${FLAME_RAMP_GLSL}
-${FLAME2_RAMP_GLSL}
-${FLAME_BLUE_GLSL}
+${FLAME2_RAMP_GLSL()}
+${FLAME_BLUE_GLSL()}
 float fogF() { return min(uFogMax, 1.0 - exp(-uFogK * vDepth)); }
 `;
 
@@ -329,7 +328,7 @@ export class Batch {
     if (o.facing === 'flat') defines.FACING_FLAT = '';
     const mat = new ShaderMaterial({
       vertexShader: VERT,
-      fragmentShader: FRAG_HEAD + FRAG_BODY[o.shape].replace(/\}\s*$/, '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}\n'),
+      fragmentShader: FRAG_HEAD() + FRAG_BODY[o.shape].replace(/\}\s*$/, '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}\n'),
       defines,
       uniforms: {
         uTime: o.time,

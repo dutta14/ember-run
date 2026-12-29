@@ -1,4 +1,4 @@
-import { FRAMING, INSET } from '../../config/view';
+import { FRAMING, INSET } from '../../config/look/framing';
 import { World } from '../../sim/world';
 import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, smoothDamp, targetFraming, type FramingInput, type InsetCandidate } from './framing';
 

@@ -11,6 +11,7 @@
  *  - `card` (u, v, kind, seed): card-local coordinates (v root 0 → tip 1), kind 0 solid / 1 needle spray /
  *    2 leaf cluster / 3 conifer crown tier, one seed per card → `aCard` vec4 (M4.95)
  */
+
 export interface TreeGeometryData {
   position: Float32Array;
   normal: Float32Array;
@@ -23,8 +24,7 @@ export interface TreeGeometryData {
 export type V3 = readonly [number, number, number];
 export type Rng = (k: number) => number;
 export type Lod = 0 | 1 | 2;
-/** Trunk diameter as a fraction of tree height (sim trunkW ≈ 0.22 + 0.025·H → ≈ 0.047 at 10 m). */
-export const TRUNK_W = 0.05;
+
 interface VAttr {
   part: number;
   rimK: number;

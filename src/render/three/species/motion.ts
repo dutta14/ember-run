@@ -1,9 +1,11 @@
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import type { Species } from '../../../sim/species';
-import { FIXED } from '../../shared/palette';
 import type { LookSpec } from '../look/types';
-import { DEER_STRIDE, HEAD, NECK_BASE } from './deerFrame';
+import { deerHeadY, deerStride } from './deerFrame';
 import type { AirPose, Cadence } from './gait';
+import { PALETTE } from '../../../config/look/palette';
+import { DEER_FRAME_3D } from '../../../config/look/actors/deer';
+import { FOLLOWER_MOTION_3D } from '../../../config/look/actors/motion';
 
 /** Content ids of the followers and the decorative parent owl (one manifest each, `batch` form when procedural). */
 export type FollowerId = Species | 'parent-owl';
@@ -37,54 +39,155 @@ export interface FollowerMotionSpec {
   parent?: FollowerId;
 }
 
-const owlet: FollowerMotionSpec = {
-  // M96-10: rendered ×1.3 so the face reads at gameplay zoom (render only; the sim is untouched).
-  scale: ACTOR_ART.OWLET_LOOK.scale / 1.5,
-  cadence: ACTOR_ART.MOTION.cadence.owlet,
-  air: ACTOR_ART.MOTION.air.owlet,
-  hop: 0.02,
-  squash: true,
-  lanes: [0.3],
-  top: 0.32,
-  foldDrop: 0,
-  // M4.5 A2 fix: own look row (small contour on the grey-brown down) instead of the default.
-  look: { contour: 'small', coat: 0x7a6a58, length: 0.22, lift: ACTOR_ART.LOOK.liftBy.owlet, senseW: 0.5 },
-};
+/** The owlet's single lane, refreshed from config on each read (no allocation). */
+const OWLET_LANES: number[] = [];
+
+/** An owlet-shaped row; every number is a getter so S1's live edits show (decision 28). `scale`/`look` override for the parent. */
+function owletRow(o: { parent?: FollowerId; scale?: () => number; look?: LookSpec }): FollowerMotionSpec {
+  return {
+    // M96-10: rendered ×1.3 so the face reads at gameplay zoom (render only; the sim is untouched).
+    get scale(): number {
+      return o.scale ? o.scale() : ACTOR_ART.OWLET_LOOK.scale / FOLLOWER_MOTION_3D.owlet.scaleDivisor;
+    },
+    cadence: ACTOR_ART.MOTION.cadence.owlet,
+    air: ACTOR_ART.MOTION.air.owlet,
+    get hop(): number {
+      return FOLLOWER_MOTION_3D.owlet.hop;
+    },
+    squash: true,
+    get lanes(): readonly number[] {
+      OWLET_LANES[0] = FOLLOWER_MOTION_3D.owlet.lane;
+      return OWLET_LANES;
+    },
+    get top(): number {
+      return FOLLOWER_MOTION_3D.owlet.top;
+    },
+    get foldDrop(): number {
+      return FOLLOWER_MOTION_3D.owlet.foldDrop;
+    },
+    // M4.5 A2 fix: own look row (small contour on the grey-brown down) instead of the default.
+    look: o.look ?? {
+      contour: 'small',
+      get coat(): number {
+        return FOLLOWER_MOTION_3D.owlet.look.coat;
+      },
+      get length(): number {
+        return FOLLOWER_MOTION_3D.owlet.look.length;
+      },
+      get lift(): LookSpec['lift'] {
+        return ACTOR_ART.LOOK.liftBy.owlet;
+      },
+      get senseW(): number {
+        return FOLLOWER_MOTION_3D.owlet.look.senseW;
+      },
+    },
+    ...(o.parent ? { parent: o.parent } : {}),
+  };
+}
+
+export const owlet: FollowerMotionSpec = owletRow({});
 
 export const FOLLOWER_MOTION: Readonly<Record<FollowerId, FollowerMotionSpec>> = {
   rabbit: {
-    scale: 1,
+    get scale(): number {
+      return FOLLOWER_MOTION_3D.rabbit.scale;
+    },
     cadence: ACTOR_ART.MOTION.cadence.rabbit,
     air: ACTOR_ART.MOTION.air.rabbit,
-    hop: 0.12,
+    get hop(): number {
+      return FOLLOWER_MOTION_3D.rabbit.hop;
+    },
     squash: true,
-    lanes: [0.3, -0.3, 0.5, -0.1, 0.2, -0.4],
-    top: 0.3,
-    foldDrop: 0,
-    look: { contour: 'small', coat: FIXED.rabbit, length: 0.38, lift: ACTOR_ART.LOOK.liftBy.rabbit, senseW: 0.6 },
+    lanes: FOLLOWER_MOTION_3D.rabbit.lanes,
+    get top(): number {
+      return FOLLOWER_MOTION_3D.rabbit.top;
+    },
+    get foldDrop(): number {
+      return FOLLOWER_MOTION_3D.rabbit.foldDrop;
+    },
+    look: {
+      contour: 'small',
+      get coat(): number {
+        return PALETTE.FIXED.rabbit;
+      },
+      get length(): number {
+        return FOLLOWER_MOTION_3D.rabbit.look.length;
+      },
+      get lift(): LookSpec['lift'] {
+        return ACTOR_ART.LOOK.liftBy.rabbit;
+      },
+      get senseW(): number {
+        return FOLLOWER_MOTION_3D.rabbit.look.senseW;
+      },
+    },
   },
   deer: {
-    scale: 1 / 1.5,
+    get scale(): number {
+      return 1 / FOLLOWER_MOTION_3D.deer.scaleDivisor;
+    },
     cadence: ACTOR_ART.MOTION.cadence.deer,
-    strideM: DEER_STRIDE,
+    get strideM(): number {
+      return deerStride();
+    },
     air: ACTOR_ART.MOTION.air.deer,
-    hop: 0.025,
+    get hop(): number {
+      return FOLLOWER_MOTION_3D.deer.hop;
+    },
     squash: false,
-    lanes: [-0.55, -0.75],
-    top: NECK_BASE[1] + HEAD[1] + 0.14,
-    foldDrop: 0.36,
+    lanes: FOLLOWER_MOTION_3D.deer.lanes,
+    get top(): number {
+      return DEER_FRAME_3D.NECK_BASE[1] + deerHeadY() + FOLLOWER_MOTION_3D.deer.topAboveHead;
+    },
+    get foldDrop(): number {
+      return FOLLOWER_MOTION_3D.deer.foldDrop;
+    },
     // M4.5 A2 fix: own look row (large contour, flank coat) instead of the default.
-    look: { contour: 'large', coat: 0xc9a27a, length: 0.9, lift: ACTOR_ART.LOOK.liftBy.deer, senseW: 0.6 },
+    look: {
+      contour: 'large',
+      get coat(): number {
+        return FOLLOWER_MOTION_3D.deer.look.coat;
+      },
+      get length(): number {
+        return FOLLOWER_MOTION_3D.deer.look.length;
+      },
+      get lift(): LookSpec['lift'] {
+        return ACTOR_ART.LOOK.liftBy.deer;
+      },
+      get senseW(): number {
+        return FOLLOWER_MOTION_3D.deer.look.senseW;
+      },
+    },
   },
-  owlet: { ...owlet, parent: 'parent-owl' },
-  'parent-owl': {
-    ...owlet,
+  owlet: owletRow({ parent: 'parent-owl' }),
+  'parent-owl': owletRow({
     // M96-10: its absolute size is unchanged by the owlet's ×1.3 render scale.
-    scale: (1 / 1.5) * 2.2,
+    scale: () => (1 / FOLLOWER_MOTION_3D.parentOwl.scaleDivisor) * FOLLOWER_MOTION_3D.parentOwl.scaleBy,
     // Its own look (no rim lift: the swoop is airborne, the lower-leg rim has no ground to lift from).
-    look: { contour: 'large', coat: ACTOR_ART.LOOK.parentCoat, length: 1 },
-  },
+    look: {
+      contour: 'large',
+      get coat(): number {
+        return ACTOR_ART.LOOK.parentCoat;
+      },
+      get length(): number {
+        return FOLLOWER_MOTION_3D.parentOwl.look.length;
+      },
+    },
+  }),
 };
 
 /** M4.5 A1/A2: the fox's look row (contour class, mid-coat, length, rim lift, sensor box width). */
-export const FOX_LOOK: LookSpec = { contour: 'large', coat: FIXED.fox, length: 0.8, lift: ACTOR_ART.LOOK.liftBy.fox, senseW: 0.9 };
+export const FOX_LOOK: LookSpec = {
+  contour: 'large',
+  get coat(): number {
+    return PALETTE.FIXED.fox;
+  },
+  get length(): number {
+    return FOLLOWER_MOTION_3D.foxLook.length;
+  },
+  get lift(): LookSpec['lift'] {
+    return ACTOR_ART.LOOK.liftBy.fox;
+  },
+  get senseW(): number {
+    return FOLLOWER_MOTION_3D.foxLook.senseW;
+  },
+};

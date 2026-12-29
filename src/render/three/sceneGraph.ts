@@ -5,7 +5,7 @@ import { FireView } from './fire';
 import { Forest } from './forest';
 import { InsetView } from './inset';
 import { JuiceView } from './juice';
-import { SceneLighting, SUN_DIR } from './lighting';
+import { SceneLighting, sunDir } from './lighting';
 import type { HandleOf } from './content/kit';
 import { onScreen } from './content/onScreen';
 import type { ContentPrelude } from './content/prelude';
@@ -60,7 +60,7 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
   const sky = new SkyQuads();
   const ridges = new Ridges();
   const skyAnchor = new SkyAnchor();
-  const treeBlobs = new TreeBlobs(SUN_DIR);
+  const treeBlobs = new TreeBlobs(sunDir());
   const insetView = new InsetView();
   const lighting = new SceneLighting(gl, fog);
   const { hemi, sun, lights } = lighting;
@@ -102,7 +102,7 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
   const overlay = new Overlay(host);
   const post = new Post(gl, scene, rig.camera);
   // ── M3.7 A: light and grade ──
-  const sunShadow = new SunShadow(sun, SUN_DIR);
+  const sunShadow = new SunShadow(sun, sunDir());
   scene.add(treeBlobs.mesh);
   terrain.ground.receiveShadow = true;
   for (const m of forest.meshes) m.receiveShadow = m.name.endsWith('-0');

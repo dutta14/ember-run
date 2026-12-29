@@ -1,11 +1,10 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3, type DirectionalLight } from 'three';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import type { QualityTier } from '../types';
-
+import { SHADOWS_3D } from '../../config/look/three/scene';
 
 /** Max tree blob decals per tier: High uses the shadow map, Low blobs only the fox and rabbits. */
 export const TREE_BLOB_CAP: Record<QualityTier, number> = { high: 0, medium: 48, low: 0 };
-
 
 /** Blob α for nearness n (M2: 0.38 − 0.16·n). */
 export function blobAlpha(n: number): number {
@@ -23,8 +22,6 @@ export function shadowStrength(n: number): number {
 export function snapTexel(v: number, texel: number): number {
   return Math.round(v / texel) * texel;
 }
-
-const DIST = 120;
 
 /**
  * High tier: one directional shadow map fitted to the view (x camX ± 32 m, y ground−6 … +24 m,
@@ -67,8 +64,8 @@ export class SunShadow {
     cam.right = h;
     cam.bottom = -h;
     cam.top = h;
-    cam.near = DIST - hz - 2;
-    cam.far = DIST + hz + 2;
+    cam.near = SHADOWS_3D.DIST - hz - 2;
+    cam.far = SHADOWS_3D.DIST + hz + 2;
     cam.updateProjectionMatrix();
     sh.radius = 3;
     sh.blurSamples = 8;
@@ -87,7 +84,7 @@ export class SunShadow {
     c.copy(this.right).multiplyScalar(r).addScaledVector(this.up, u).addScaledVector(this.dir, d);
     this.light.target.position.copy(c);
     this.light.target.updateMatrixWorld();
-    this.light.position.copy(c).addScaledVector(this.dir, DIST);
+    this.light.position.copy(c).addScaledVector(this.dir, SHADOWS_3D.DIST);
     this.light.shadow.intensity = shadowStrength(n);
   }
 }

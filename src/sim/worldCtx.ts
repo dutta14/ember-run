@@ -1,4 +1,4 @@
-import type { ObjectiveId } from '../config/world';
+import type { ObjectiveId } from '../config/rules/world';
 import type { BodyTuning } from '../kernel/body';
 import type { Rng } from '../kernel/rng';
 import type { DirectorState } from './director';

@@ -1,4 +1,5 @@
-import { AUDIO, MUSIC } from '../config/audio';
+import { AUDIO } from '../config/sound/mix';
+import { MUSIC } from '../config/sound/music';
 import { COPY } from '../copy';
 import type { GameRenderer, QualitySetting, RendererKind } from '../render/types';
 import type { AppState, AppStore } from '../ui/store';
@@ -33,10 +34,18 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   quality: 'auto',
   view: null,
   sound: true,
-  volMaster: AUDIO.VOL_MASTER,
-  volEffects: AUDIO.VOL_EFFECTS,
-  volAmbience: AUDIO.VOL_AMBIENCE,
-  volMusic: MUSIC.VOL_DEFAULT,
+  get volMaster(): number {
+    return AUDIO.VOL_MASTER;
+  },
+  get volEffects(): number {
+    return AUDIO.VOL_EFFECTS;
+  },
+  get volAmbience(): number {
+    return AUDIO.VOL_AMBIENCE;
+  },
+  get volMusic(): number {
+    return MUSIC.VOL_DEFAULT;
+  },
   vibration: true,
 });
 

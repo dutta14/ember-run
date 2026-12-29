@@ -1,5 +1,5 @@
 import { HalfFloatType, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderTarget, type WebGLRenderer } from 'three';
-import { INSET } from '../../config/view';
+import { INSET } from '../../config/look/framing';
 import type { Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
 import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, type ContentWindow, type InsetCandidate, type InsetRect } from '../shared/framing';

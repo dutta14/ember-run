@@ -1,10 +1,11 @@
 import { Color, DataTexture, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
-import { applyMood, createActorLook, DEFAULT_LOOK_SPEC } from '../look';
+import { applyMood, createActorLook } from '../look';
 import { createFogUniforms } from '../materials';
 import { MaterialAdapter } from './adaptMaterial';
+import { MATERIALS_3D } from '../../../config/look/three/scene';
 
 const ctx = { fog: createFogUniforms(), ember: { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } } };
-const look = (): ReturnType<typeof createActorLook> => createActorLook(ctx.fog, DEFAULT_LOOK_SPEC, ctx.ember, 'content');
+const look = (): ReturnType<typeof createActorLook> => createActorLook(ctx.fog, MATERIALS_3D.DEFAULT_LOOK_SPEC, ctx.ember, 'content');
 
 /** Run a material's onBeforeCompile on a minimal shader and return the uniforms it installed. */
 function compiled(m: MeshLambertMaterial | MeshBasicMaterial): Record<string, unknown> {

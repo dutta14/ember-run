@@ -1,8 +1,9 @@
 import type { Graphics } from 'pixi.js';
-import { FIXED, smoothstep } from '../../shared/palette';
+import { smoothstep } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
 import type { ViewFlags } from '../terrainView';
+import { PALETTE } from '../../../config/look/palette';
 
 /** Fox-local metres → screen pixels, for one body placement. */
 interface BodyMap {
@@ -80,13 +81,13 @@ export class FoxShape {
     leg(-0.14, -legA);
     leg(0.12, legB);
     leg(0.2, -legB);
-    g.stroke({ width: Math.max(1.5, 0.05 * ppmS), color: FIXED.foxDark, alpha, cap: 'round' });
+    g.stroke({ width: Math.max(1.5, 0.05 * ppmS), color: PALETTE.FIXED.foxDark, alpha, cap: 'round' });
     // Rim light from the fire side.
     if (n > 0.02) {
       const R = this.body(cam, pose, S, rot, sxS, syS, ox - 0.03 * S * this.facing);
       ellipse(g, R, -0.02, 0.44 + bob, 0.33, 0.16);
       ellipse(g, R, 0.34, 0.56 + bob, 0.16, 0.16);
-      g.fill({ color: FIXED.rim, alpha: 0.6 * n * alpha });
+      g.fill({ color: PALETTE.FIXED.rim, alpha: 0.6 * n * alpha });
     }
     // Body, head, snout, ears
     ellipse(g, L, -0.02, 0.42 + bob, 0.31, 0.15);
@@ -94,25 +95,25 @@ export class FoxShape {
     g.poly([L.lx(0.44, 0.6 + bob), L.ly(0.44, 0.6 + bob), L.lx(0.56, 0.5 + bob), L.ly(0.56, 0.5 + bob), L.lx(0.42, 0.47 + bob), L.ly(0.42, 0.47 + bob)]);
     g.poly([L.lx(0.24, 0.66 + bob), L.ly(0.24, 0.66 + bob), L.lx(0.34, 0.68 + bob), L.ly(0.34, 0.68 + bob), L.lx(0.28, 0.82 + bob), L.ly(0.28, 0.82 + bob)]);
     g.poly([L.lx(0.34, 0.67 + bob), L.ly(0.34, 0.67 + bob), L.lx(0.43, 0.65 + bob), L.ly(0.43, 0.65 + bob), L.lx(0.39, 0.8 + bob), L.ly(0.39, 0.8 + bob)]);
-    g.fill({ color: FIXED.fox, alpha });
+    g.fill({ color: PALETTE.FIXED.fox, alpha });
     const outlineA = smoothstep(0.3, 0.7, n) * 0.6;
     if (pose.soakT > 0) {
       ellipse(g, L, -0.02, 0.42 + bob, 0.31, 0.15);
       ellipse(g, L, 0.34, 0.55 + bob, 0.15, 0.15);
-      g.stroke({ width: 1.5, color: FIXED.soak, alpha: 0.9 * Math.min(1, pose.soakT / 3) * alpha });
+      g.stroke({ width: 1.5, color: PALETTE.FIXED.soak, alpha: 0.9 * Math.min(1, pose.soakT / 3) * alpha });
     } else if (outlineA > 0.01) {
       ellipse(g, L, -0.02, 0.42 + bob, 0.31, 0.15);
       ellipse(g, L, 0.34, 0.55 + bob, 0.15, 0.15);
-      g.stroke({ width: 1.5, color: FIXED.ink, alpha: outlineA * alpha });
+      g.stroke({ width: 1.5, color: PALETTE.FIXED.ink, alpha: outlineA * alpha });
     }
     // Ear tips, chest, muzzle tip, nose, eye
     g.poly([L.lx(0.26, 0.76 + bob), L.ly(0.26, 0.76 + bob), L.lx(0.3, 0.765 + bob), L.ly(0.3, 0.765 + bob), L.lx(0.28, 0.82 + bob), L.ly(0.28, 0.82 + bob)]);
     g.poly([L.lx(0.37, 0.745 + bob), L.ly(0.37, 0.745 + bob), L.lx(0.41, 0.74 + bob), L.ly(0.41, 0.74 + bob), L.lx(0.39, 0.8 + bob), L.ly(0.39, 0.8 + bob)]);
-    g.fill({ color: FIXED.foxDark, alpha });
+    g.fill({ color: PALETTE.FIXED.foxDark, alpha });
     ellipse(g, L, 0.2, 0.38 + bob, 0.11, 0.1);
     g.poly([L.lx(0.5, 0.53 + bob), L.ly(0.5, 0.53 + bob), L.lx(0.56, 0.5 + bob), L.ly(0.56, 0.5 + bob), L.lx(0.49, 0.48 + bob), L.ly(0.49, 0.48 + bob)]);
-    g.fill({ color: FIXED.foxCream, alpha });
-    g.circle(L.lx(0.56, 0.5 + bob), L.ly(0.56, 0.5 + bob), Math.max(1.2, 0.025 * ppmS)).fill({ color: FIXED.ink, alpha });
-    g.circle(L.lx(0.4, 0.58 + bob), L.ly(0.4, 0.58 + bob), Math.max(1.2, 0.022 * ppmS)).fill({ color: FIXED.ink, alpha });
+    g.fill({ color: PALETTE.FIXED.foxCream, alpha });
+    g.circle(L.lx(0.56, 0.5 + bob), L.ly(0.56, 0.5 + bob), Math.max(1.2, 0.025 * ppmS)).fill({ color: PALETTE.FIXED.ink, alpha });
+    g.circle(L.lx(0.4, 0.58 + bob), L.ly(0.4, 0.58 + bob), Math.max(1.2, 0.022 * ppmS)).fill({ color: PALETTE.FIXED.ink, alpha });
   }
 }

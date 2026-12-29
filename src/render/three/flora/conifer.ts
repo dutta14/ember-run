@@ -1,5 +1,6 @@
-import { TREE_ART } from '../../../config/art/trees';
-import { add, at, Builder, CARD_CROWN, CARD_NEEDLE, mix3, norm, spineCard, stub, trunk, tube, TRUNK_W, type CardNormal, type Lod, type Rng, type TubePt, type V3 } from './builder';
+import { TREE_ART } from '../../../config/look/trees';
+import { add, at, Builder, CARD_CROWN, CARD_NEEDLE, mix3, norm, spineCard, stub, trunk, tube, type CardNormal, type Lod, type Rng, type TubePt, type V3 } from './builder';
+import { BUILDER_3D, CONIFER_3D } from '../../../config/look/three/trees';
 
 /**
  * Pine (spire) and fir (skirt) crowns (M4.95 design spec §2, §6.1, §6.2, §6.5): the M3.5 whorl layout driven by
@@ -10,7 +11,6 @@ import { add, at, Builder, CARD_CROWN, CARD_NEEDLE, mix3, norm, spineCard, stub,
  */
 const TC = TREE_ART.TREE_CARDS;
 const CF = TC.conifer;
-const ASPECT = TC.needle.aspect;
 const DEG = Math.PI / 180;
 
 /** Crown form: `spire` (tall slender spruce, sparser see-through top, ref #2) or `skirt` (broad dense fir skirt, ref #1). */
@@ -34,9 +34,6 @@ interface SpruceForm {
   trunkTop: number;
   stubs: readonly number[];
 }
-
-const SPIRE: SpruceForm = { rMax: 0.115, yWide: 0.2, y0: 0.09, yLeader: 0.9, taper: 0.9, w0: 12, w1: 7, bias: 0.85, droopLo: 0.55, droopHi: 0.2, trunkTop: 0.82, stubs: [0.4, 0.55, 0.7] };
-const SKIRT: SpruceForm = { rMax: 0.145, yWide: 0.16, y0: 0.095, yLeader: 0.9, taper: 0.85, w0: 12, w1: 7, bias: 0.9, droopLo: 0.7, droopHi: 0.25, trunkTop: 0.8, stubs: [0.3, 0.48, 0.66] };
 
 function spruceR(f: SpruceForm, y: number): number {
   if (y <= f.yWide) return f.rMax * (0.78 + 0.22 * (y / f.yWide));
@@ -89,14 +86,14 @@ interface Branch {
 
 /** A needle card along `spine` at the fixed needle aspect (width = aspect × spine length). */
 function needleCard(b: Builder, spine: readonly V3[], vs: readonly number[], rimKs: readonly number[], lat: V3, roll: number, br: Branch, seed: number, out: V3, cn: CardNormal, scale = 1): void {
-  spineCard(b, spine, vs, rimKs, lat, roll, ASPECT * polyLen(spine) * scale, 1, br.id, [0, br.y, 0], CARD_NEEDLE, seed, out, cn, softFloor);
+  spineCard(b, spine, vs, rimKs, lat, roll, TC.needle.aspect * polyLen(spine) * scale, 1, br.id, [0, br.y, 0], CARD_NEEDLE, seed, out, cn, softFloor);
 }
 
 /** One branch spray (LOD0 §2.2/§2.3, LOD1 §6.1). */
 function spray(b: Builder, rng: Rng, br: Branch, lod0: boolean, cn: CardNormal): void {
   const ca = Math.cos(br.a);
   const sa = Math.sin(br.a);
-  const tw = TRUNK_W;
+  const tw = BUILDER_3D.TRUNK_W;
   const root: V3 = [ca * tw * 0.3, br.y + br.len * 0.1, sa * tw * 0.3];
   const L = br.len * (lod0 ? 1 : CF.lod1.scale);
   // `d > 1` keeps following the d^1.6 sag (T droops past the branch end).
@@ -208,7 +205,7 @@ function crownTiers(b: Builder, rng: Rng, f: SpruceForm, lod: Lod): void {
 }
 
 function spruce(b: Builder, lod: Lod, rng: Rng, f: SpruceForm, crown: (p: V3) => V3): void {
-  const tw = TRUNK_W;
+  const tw = BUILDER_3D.TRUNK_W;
   const cn = blendN(crown, (TC.normal.conifer[lod] as readonly [number, number])[0]);
   if (lod === 2) {
     trunk(b, 3, 1, 0.35, tw / 2, tw / 4, 1);
@@ -272,9 +269,9 @@ function spruce(b: Builder, lod: Lod, rng: Rng, f: SpruceForm, crown: (p: V3) =>
 }
 
 export function pine(b: Builder, lod: Lod, rng: Rng): void {
-  spruce(b, lod, rng, SPIRE, crownNormal(0.35, 0.04));
+  spruce(b, lod, rng, CONIFER_3D.SPIRE, crownNormal(0.35, 0.04));
 }
 
 export function fir(b: Builder, lod: Lod, rng: Rng): void {
-  spruce(b, lod, rng, SKIRT, crownNormal(0.3, 0.04));
+  spruce(b, lod, rng, CONIFER_3D.SKIRT, crownNormal(0.3, 0.04));
 }

@@ -2,25 +2,25 @@ import { Color } from 'three';
 import type { BiomePresentation } from '../../biomes/presentation';
 import type { BiomeSampler } from '../../biomes/sampler';
 import { pickSide } from '../../biomes/schedule';
-import { TREE_ART } from '../../config/art/trees';
-import { LAYER, LAYERS } from '../../config/engine';
-import { FIRE_FX } from '../../config/view';
+import { TREE_ART } from '../../config/look/trees';
+import { LAYER, LAYERS } from '../../config/rules/engine';
+import { FIRE_FX } from '../../config/look/fire';
 import { CELL_BURNING, CELL_BURNT, type FireGrid } from '../../sim/fire';
 import type { Terrain } from '../../sim/terrain';
 import type { Forest } from './forest';
 import { smooth01 } from './colorMath';
 import type { Frame } from './frame';
-import { GAP_WHORL, pickSpecies, treeHash, type Species } from './treeSpecies';
+import { pickSpecies, treeHash, type Species } from './treeSpecies';
+import { TREE_SPECIES_3D, TREES_3D } from '../../config/look/three/trees';
+import { liveColor } from './liveColor';
 
-const IGNITE_S = 1.2;
-const COLLAPSE_S = 0.9;
 const TAU = Math.PI * 2;
 
-const C_EM_IGNITE = new Color(0xff7a2e);
-const C_EM_BURN = new Color(0xff6a20);
-const C_CRACK_HOT = new Color(0xffb060);
-const C_CRACK_MID = new Color(0xff5a1e);
-const C_CRACK_COLD = new Color(0x8a1a10);
+export const C_EM_IGNITE = liveColor(() => TREES_3D.C_EM_IGNITE);
+export const C_EM_BURN = liveColor(() => TREES_3D.C_EM_BURN);
+export const C_CRACK_HOT = liveColor(() => TREES_3D.C_CRACK_HOT);
+export const C_CRACK_MID = liveColor(() => TREES_3D.C_CRACK_MID);
+export const C_CRACK_COLD = liveColor(() => TREES_3D.C_CRACK_COLD);
 
 /** z of a sim tree: taller trees stand further back so crowns don't cover the strip. */
 export function treeZ(H: number): number {
@@ -32,8 +32,8 @@ export const easeInOutSine = (k: number): number => 0.5 - 0.5 * Math.cos(Math.PI
 
 /** Crack colour #ffb060 → #ff5a1e → #8a1a10 as `cool` goes 1 → 0 (M2 §5). */
 export function crackColor(cool: number, out: Color): Color {
-  if (cool > 0.5) return out.copy(C_CRACK_MID).lerp(C_CRACK_HOT, (cool - 0.5) * 2);
-  return out.copy(C_CRACK_COLD).lerp(C_CRACK_MID, cool * 2);
+  if (cool > 0.5) return out.copy(C_CRACK_MID()).lerp(C_CRACK_HOT(), (cool - 0.5) * 2);
+  return out.copy(C_CRACK_COLD()).lerp(C_CRACK_MID(), cool * 2);
 }
 
 /** Canopy heat of a column, 0..1 of the ignition threshold (render-only read of the sim). */
@@ -100,7 +100,7 @@ export class TreesView {
       it.sxz = 0.92 + 0.16 * treeHash(id, 6);
       it.value = 0.85 + 0.15 * treeHash(id, 2);
       it.phase = treeHash(id, 3) * TAU;
-      it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? GAP_WHORL : -1;
+      it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? TREE_SPECIES_3D.GAP_WHORL : -1;
       let swayK = 1;
       let freqK = 1;
       const st = fire ? fire.cellState(id, LAYER.CANOPY) : 0;
@@ -121,12 +121,12 @@ export class TreesView {
         const b = Math.min(1, Math.max(0, 1 - fire.cellFuel(id, LAYER.CANOPY) / f0));
         const fl = rf ? 1 : 0.85 + 0.15 * Math.sin(f.time * 11 + tree.x * 3.1);
         it.burn = b;
-        if (age < IGNITE_S) {
-          it.wipe = (age / IGNITE_S) * 1.02;
-          em(it, C_EM_IGNITE, (1.4 + 1.2 * I) * fl);
+        if (age < TREES_3D.IGNITE_S) {
+          it.wipe = (age / TREES_3D.IGNITE_S) * 1.02;
+          em(it, C_EM_IGNITE(), (1.4 + 1.2 * I) * fl);
         } else {
           it.wipe = 1.02;
-          em(it, C_EM_BURN, (0.6 + 0.8 * I) * 2.2 * fl);
+          em(it, C_EM_BURN(), (0.6 + 0.8 * I) * 2.2 * fl);
         }
         it.crack = b > 0.5 ? (b - 0.5) * 0.8 : 0;
         if (!this.flared.has(id)) {
@@ -139,7 +139,7 @@ export class TreesView {
         const bt = fire.burntAt[t.idx(id)] ?? -1;
         const age = bt >= 0 ? fire.time - bt : 99;
         const cool = Math.max(0, 1 - age / FIRE_FX.CRACK_COOL_S);
-        const k = rm ? 1 : easeInOutSine(age / COLLAPSE_S);
+        const k = rm ? 1 : easeInOutSine(age / TREES_3D.COLLAPSE_S);
         it.burn = 1;
         it.collapse = Math.max(0.001, k);
         it.wipe = 1.02;
@@ -152,9 +152,9 @@ export class TreesView {
         // easing out, rather than going dark with the 0.9 s collapse.
         const g = TREE_ART.AFTERGLOW.crownK * (1 - smooth01(age / TREE_ART.AFTERGLOW.crownS));
         if (g > 0) {
-          it.er += C_EM_BURN.r * g;
-          it.eg += C_EM_BURN.g * g;
-          it.eb += C_EM_BURN.b * g;
+          it.er += C_EM_BURN().r * g;
+          it.eg += C_EM_BURN().g * g;
+          it.eb += C_EM_BURN().b * g;
         }
         swayK *= 0.3;
       }

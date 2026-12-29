@@ -1,11 +1,13 @@
 import { Color, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking, Vector3, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
-import { GROUND_ART } from '../../config/art/ground';
-import { SKY_ART } from '../../config/art/sky';
-import { TREE_ART } from '../../config/art/trees';
+import { GROUND_ART } from '../../config/look/ground';
+import { SKY_ART } from '../../config/look/sky';
+import { TREE_ART } from '../../config/look/trees';
 import { LUMA_GLSL } from './colorMath';
 import { applyDepthFog, COVERAGE_GLSL, NOISE_GLSL, type FogUniforms } from './materials';
 import { CARD_GLSL } from './treeCards';
 import type { Species } from './treeSpecies';
+import { TREE_MATERIAL_3D } from '../../config/look/three/trees';
+import { liveColor } from './liveColor';
 
 /**
  * Tree shading (M3.5 design spec §B.3–§B.7): one MeshLambert per species, patched for
@@ -94,7 +96,7 @@ varying vec4 vCard;
 
 const FL = TREE_ART.TREE_CARDS.flutter;
 const CR = TREE_ART.TREE_CARDS.conifer.crown;
-const VERT_BODY = /* glsl */ `
+const VERT_BODY = (): string => /* glsl */ `
 #include <begin_vertex>
 {
   vPart = aPart;
@@ -178,7 +180,7 @@ const VERT_BODY = /* glsl */ `
 }
 `;
 
-const FRAG_DECL = /* glsl */ `
+const FRAG_DECL = (): string => /* glsl */ `
 uniform float uTime;
 uniform vec3 uBase;
 uniform vec3 uInner;
@@ -220,7 +222,7 @@ uniform float uAspTrans;
 varying vec4 vCard;
 ${NOISE_GLSL}
 ${COVERAGE_GLSL}
-${CARD_GLSL}
+${CARD_GLSL()}
 ${LUMA_GLSL}
 vec3 erSatCap(vec3 c, float s) { return mix(vec3(luma(c)), c, s); }
 float erTrans(vec4 L, vec3 V, vec3 N) {
@@ -301,7 +303,7 @@ float erBelow = (1.0 - smoothstep(vEm.w - 0.2, vEm.w + 0.02, vPart.y + 0.12 * (e
 }
 `;
 
-const FRAG_BODY = /* glsl */ `
+const FRAG_BODY = (): string => /* glsl */ `
 #include <emissivemap_fragment>
 {
   float part = vPart.x;
@@ -492,32 +494,32 @@ const FRAG_BODY = /* glsl */ `
 `;
 
 const RIM = SKY_ART.SKY_ANCHOR.rim;
-const RIM_COL = new Color(RIM.col);
+const RIM_COL = liveColor(() => RIM.col);
 /**
  * M4.94 W15 rim (design spec §3): a warm, albedo-tinted Fresnel edge on the sun side of near crowns (gameplay
  * row and B1), capped at `cap` and at a share of the pixel's direct sun light (so never in shadow or on the
  * shaded half), off in fire and while burning. Added after the lights, before the outgoing sum.
  */
-const RIM_BODY = /* glsl */ `
+const RIM_BODY = (): string => /* glsl */ `
 #include <aomap_fragment>
 if (uRimK > 0.0 && vPart.x > 0.5 && vPart.x < 1.5) {
   vec3 erV = normalize(vViewPosition);
   vec3 erLh = normalize((viewMatrix * vec4(normalize(vec3(uSunDir.x, 0.5 * uSunDir.y, 0.0)), 0.0)).xyz);
   float erFr = pow(1.0 - clamp(abs(dot(normal, erV)), 0.0, 1.0), ${RIM.pow.toFixed(1)});
   float erFade = (1.0 - uNear) * (1.0 - smoothstep(16.0, 24.0, vErDepth)) * (1.0 - vT0.x) * step(vEm.w, 0.001);
-  vec3 erRim = vec3(${RIM_COL.r.toFixed(4)}, ${RIM_COL.g.toFixed(4)}, ${RIM_COL.b.toFixed(4)}) * (0.5 + 0.5 * diffuseColor.rgb) * uRimK * erFr * clamp(dot(normal, erLh), 0.0, 1.0) * erFade;
+  vec3 erRim = vec3(${RIM_COL().r.toFixed(4)}, ${RIM_COL().g.toFixed(4)}, ${RIM_COL().b.toFixed(4)}) * (0.5 + 0.5 * diffuseColor.rgb) * uRimK * erFr * clamp(dot(normal, erLh), 0.0, 1.0) * erFade;
   float erCap = min(${RIM.cap.toFixed(2)}, ${RIM.capVsSun.toFixed(2)} * luma(reflectedLight.directDiffuse));
   totalEmissiveRadiance += clamp(erRim, vec3(0.0), vec3(max(erCap, 0.0))) * erRimM;
 }
 `;
 
-const DEPTH_DECL = /* glsl */ `
+const DEPTH_DECL = (): string => /* glsl */ `
 varying vec4 vPart;
 varying vec4 vT0;
 varying vec4 vCard;
 ${NOISE_GLSL}
 ${COVERAGE_GLSL}
-${CARD_GLSL}
+${CARD_GLSL()}
 `;
 
 /**
@@ -572,16 +574,14 @@ function patchVertex(shader: WebGLProgramParametersWithUniforms, s: TreeShared):
   shader.uniforms.uSwayZ = s.uSwayZ;
   shader.uniforms.uFlutter = s.uFlutter;
   shader.uniforms.uA2C = s.uA2C;
-  shader.vertexShader = VERT_DECL + shader.vertexShader.replace('#include <begin_vertex>', VERT_BODY);
+  shader.vertexShader = VERT_DECL + shader.vertexShader.replace('#include <begin_vertex>', VERT_BODY());
 }
 
 const lin = (hex: number): Color => new Color(hex);
 
-/** Share of depth fog removed from tree rows beyond ~62 m (value stays below the ridges). */
-const TREE_FAR_FOG_CUT = 0.6;
 /** The tree rows' far fog cut on a depth-fogged fragment shader (M96-6: the far floor shares it, so it is never fogged more than its trees). */
 export const farFogCut = (frag: string): string =>
-  frag.replace('float erF = min(', `float erF = (1.0 - ${TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`);
+  frag.replace('float erF = min(', `float erF = (1.0 - ${TREE_MATERIAL_3D.TREE_FAR_FOG_CUT.toFixed(2)} * smoothstep(30.0, 62.0, vErDepth)) * min(`);
 
 export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared): MeshLambertMaterial {
   const sp = TREE_ART.TREE[species];
@@ -630,7 +630,7 @@ export function treeMaterial(fog: FogUniforms, species: Species, s: TreeShared):
     shader.uniforms.uFireCol = s.uFireCol;
     shader.uniforms.uAspTrans = s.uAspTrans;
     shader.vertexShader = define + shader.vertexShader;
-    shader.fragmentShader = define + shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_BEGIN).replace('#include <logdepthbuf_fragment>', CARD_BODY).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAG_DECL}`).replace('#include <emissivemap_fragment>', FRAG_BODY).replace('#include <aomap_fragment>', RIM_BODY);
+    shader.fragmentShader = define + shader.fragmentShader.replace('#include <normal_fragment_begin>', NORMAL_BEGIN).replace('#include <logdepthbuf_fragment>', CARD_BODY).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAG_DECL()}`).replace('#include <emissivemap_fragment>', FRAG_BODY()).replace('#include <aomap_fragment>', RIM_BODY());
   };
   m.customProgramCacheKey = () => `er-tree-m495-${species}`;
   return m;
@@ -644,7 +644,7 @@ export function treeDepthMaterial(species: Species, s: TreeShared): MeshDepthMat
     patchVertex(shader, s);
     shader.vertexShader = define + shader.vertexShader;
     shader.fragmentShader = define + shader.fragmentShader
-      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DEPTH_DECL}`)
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${DEPTH_DECL()}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${DEPTH_BODY}`);
   };
   m.customProgramCacheKey = () => `er-tree-depth-m495-${species}`;

@@ -1,4 +1,4 @@
-import { FOLLOWER } from '../config/animals';
+import { FOLLOWER } from '../config/rules/animals';
 import { canJoin, foxLoad, scoreWeight, SPECIES, waterSpeedMult, type Herd, type Species } from './species';
 
 function herd(line: Species[], carried: Species[] = []): Herd {

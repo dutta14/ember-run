@@ -1,6 +1,6 @@
 import { DisplacementFilter, Rectangle } from 'pixi.js';
-import { FEEL } from '../../config/ui';
-import { FIRE_FX } from '../../config/view';
+import { FEEL } from '../../config/ui/feel';
+import { FIRE_FX } from '../../config/look/fire';
 import type { FireGrid } from '../../sim/fire';
 import type { Terrain } from '../../sim/terrain';
 import type { Atmosphere } from '../shared/palette';

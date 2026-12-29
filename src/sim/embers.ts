@@ -1,5 +1,5 @@
-import { LAYERS } from '../config/engine';
-import { EMBER } from '../config/fox';
+import { LAYERS } from '../config/rules/engine';
+import { EMBER, EMBER_PICKUP } from '../config/rules/fox';
 import { drop, take, type HandSlot } from '../kernel/carry';
 // FireGrid, not Hazard: embers ignite cells and read their fuel and state.
 import { CELL_UNBURNED, KIND_BACKBURN, type FireGrid } from './fire';
@@ -43,8 +43,6 @@ export function createEmbers(): EmberState {
   return { carried: null, drifts: [], backburns: [], nextDriftId: 1, noEmberCooldown: 0, repickLock: 0 };
 }
 
-const FOX_MOUTH_Y = 0.45;
-
 /**
  * Index of a drift the fox is touching, or −1. The reach is a column: up to DRIFT_REACH_ABOVE over the
  * fox's mouth, and DRIFT_REACH_BELOW under it, so jumping over a landed drift still takes it (M4.9).
@@ -53,7 +51,7 @@ function touchingDrift(state: EmberState, fox: FoxState): number {
   for (let i = 0; i < state.drifts.length; i++) {
     const d = state.drifts[i];
     if (!d) continue;
-    const dy = d.y - (fox.y + FOX_MOUTH_Y);
+    const dy = d.y - (fox.y + EMBER_PICKUP.FOX_MOUTH_Y);
     if (Math.abs(d.x - fox.x) <= EMBER.DRIFT_TOUCH && dy <= EMBER.DRIFT_REACH_ABOVE && dy >= -EMBER.DRIFT_REACH_BELOW) return i;
   }
   return -1;

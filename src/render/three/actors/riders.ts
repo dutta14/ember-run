@@ -1,17 +1,16 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { OWLET } from '../../../config/animals';
+import { OWLET } from '../../../config/rules/animals';
 import type { Rabbit } from '../../../sim/followers';
 import type { Species } from '../../../sim/species';
 import type { Frame } from '../frame';
 import { FOLLOWER_MOTION } from '../species/motion';
-import { CALL_OPEN_S, callPose, lookYaw, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from '../species/owlMotion';
+import { callPose, lookYaw, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from '../species/owlMotion';
 import type { LimbPose } from '../species/types';
 import type { FollowerDraw } from './followerDraw';
 import type { FoxActor } from './fox';
 import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
-
-const CALL_EVERY_S = 1.2;
-const ARC_S = 0.9;
+import { RIDERS_3D, RIDER_POSES_3D } from '../../../config/look/actors/stage';
+import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
 
 /**
  * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's
@@ -66,7 +65,7 @@ export class Riders {
     lp.flap = 0;
     lp.headPitch = -(pitch + bodyPitch) * RIDE_STEADY.head;
     // M4.5 N7: the face rests 40° toward the camera so the disc, eyes and tufts read (edge-on it was a beige ball).
-    lp.headYaw = (-0.7 + (f.flags.reducedMotion ? 0 : 0.5 * lookYaw(f.time, r.id, 0))) * cam;
+    lp.headYaw = (RIDER_POSES_3D.drawRider.headYaw + (f.flags.reducedMotion ? 0 : 0.5 * lookYaw(f.time, r.id, 0))) * cam;
     riders.push(this.m4, lp);
   }
 
@@ -74,7 +73,7 @@ export class Riders {
   drawSwoop(f: Frame, r: Rabbit, m: FollowerMem, Sa: number): void {
     const tt = f.world.time - r.stateT;
     const sp = swoopPose(tt, OWLET.SWOOP_S, f.flags.reducedMotion);
-    if (tt > OWLET.SWOOP_S || (sp.parent <= 0.01 && sp.owlet <= 0.01)) return;
+    if (tt > OWLET.SWOOP_S || (sp.parent <= RIDER_POSES_3D.drawSwoop.n && sp.owlet <= RIDER_POSES_3D.drawSwoop.n2)) return;
     const ox = m.lastX;
     const oy = m.lastY;
     const oz = m.lastZ;
@@ -91,10 +90,10 @@ export class Riders {
     const spec = FOLLOWER_MOTION[r.kind];
     const parents = this.parents[r.kind];
     const ps = (spec.parent ? FOLLOWER_MOTION[spec.parent].scale : 0) * (Sa / spec.scale);
-    if (parents && sp.parent > 0.01) {
+    if (parents && sp.parent > RIDER_POSES_3D.drawSwoop.n3) {
       // P3: banked toward the camera in flight so the wing tops and fingered primaries read; standing when reduced.
       const reduced = f.flags.reducedMotion;
-      this.e.set(reduced ? 0 : 0.45, reduced ? -0.5 : sp.px < 0 ? 0 : -0.4, 0);
+      this.e.set(reduced ? 0 : RIDER_POSES_3D.drawSwoop.setX, reduced ? -0.5 : sp.px < 0 ? 0 : RIDER_POSES_3D.drawSwoop.setY, 0);
       this.q.setFromEuler(this.e);
       this.v.set(px, py, pz);
       this.s.setScalar(ps);
@@ -105,9 +104,9 @@ export class Riders {
       lp.flap = 0;
     }
     const os = Sa * sp.owlet;
-    if (os > 0.01) {
+    if (os > RIDER_POSES_3D.drawSwoop.n4) {
       const k = sp.pick;
-      this.v.set(ox + (px - ox) * k, oy + (py - 0.05 * ps - oy) * k, oz + (pz - oz) * k);
+      this.v.set(ox + (px - ox) * k, oy + (py - RIDER_POSES_3D.drawSwoop.setY2 * ps - oy) * k, oz + (pz - oz) * k);
       this.q.identity();
       this.s.setScalar(os);
       this.m4.compose(this.v, this.q, this.s);
@@ -129,16 +128,16 @@ export class Riders {
     if (x < f.c0 - 2 || x > f.c1 + 2) return out;
     const { rings } = this.parts;
     if (f.flags.reducedMotion) {
-      rings.pushC(x, topY + 0.3, z, 1.2, 1.2, ACTOR_C.sweep, 0.45, 0, 0.12, 1, 0);
+      rings.pushC(x, topY + RIDER_POSES_3D.callPose.pushCY, z, RIDER_POSES_3D.callPose.pushCW, RIDER_POSES_3D.callPose.pushCH, ACTOR_C.sweep, RIDER_POSES_3D.callPose.pushCA, 0, RIDER_POSES_3D.callPose.pushCM1, 1, 0);
       return out;
     }
-    const age = (f.world.time + CALL_OPEN_S) % CALL_EVERY_S;
+    const age = (f.world.time + OWL_MOTION_3D.CALL_OPEN_S) % RIDERS_3D.CALL_EVERY_S;
     for (let a = 0; a < 2; a++) {
-      const k = (age - CALL_OPEN_S - 0.15 * a) / ARC_S;
+      const k = (age - OWL_MOTION_3D.CALL_OPEN_S - RIDER_POSES_3D.callPose.k * a) / RIDERS_3D.ARC_S;
       if (k < 0 || k >= 1) continue;
       const e = 1 - (1 - k) * (1 - k) * (1 - k);
-      const rad = 0.25 + 0.85 * e;
-      rings.pushC(x, topY + 0.15 + 0.4 * e, z, rad * 2, rad, ACTOR_C.sweep, 0.7 * (1 - k), 0, 0.05 / rad, 1, 0);
+      const rad = RIDER_POSES_3D.callPose.rad + RIDER_POSES_3D.callPose.rad2 * e;
+      rings.pushC(x, topY + RIDER_POSES_3D.callPose.pushCY2 + RIDER_POSES_3D.callPose.pushCY3 * e, z, rad * 2, rad, ACTOR_C.sweep, RIDER_POSES_3D.callPose.pushCA2 * (1 - k), 0, RIDER_POSES_3D.callPose.pushCM12 / rad, 1, 0);
     }
     return callPose(age, out);
   }

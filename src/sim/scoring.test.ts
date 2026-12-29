@@ -1,4 +1,4 @@
-import { LEVEL_1_OBJECTIVES, SCORE } from '../config/world';
+import { LEVEL_1_OBJECTIVES, SCORE } from '../config/rules/world';
 import { bankPoints, createScore, distanceFrom, newlyCompleted, rabbitPoints, totalScore } from './scoring';
 
 describe('scoring', () => {

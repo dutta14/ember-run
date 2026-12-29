@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
-import { TREE_ART } from '../../config/art/trees';
-import { FRAMING, RENDER3D } from '../../config/view';
+import { TREE_ART } from '../../config/look/trees';
+import { FRAMING } from '../../config/look/framing';
+import { RENDER3D } from '../../config/look/camera';
 import { basePpmFor, dollyDistance, visibleWidth2d, visibleWidthAt } from '../shared/view3d';
 import { clearingAt, createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { pickSpecies } from './treeSpecies';

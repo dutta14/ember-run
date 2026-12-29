@@ -1,10 +1,10 @@
 import { Sprite, type Container, type Texture } from 'pixi.js';
 import { valueNoise1D } from '../../../sim/noise';
-import { FIXED, FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from '../../shared/palette';
+import { FLAME_LUT_ALPHA, FLAME_LUT_COLOR, FLAME_LUT_SCALE, LUT_SIZE, mix } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
-
-const WALL_DARK = 0x8a1c0a;
+import { PALETTE } from '../../../config/look/palette';
+import { PARTICLES_2D } from '../../../config/look/pixi/fire';
 
 export const enum PKind {
   Flame = 0,
@@ -121,7 +121,7 @@ export function stepPool(pool: Pool, cam: Camera, dt: number, flags: ViewFlags):
         const li = Math.min(LUT_SIZE - 1, (t * (LUT_SIZE - 1)) | 0);
         const flick = flags.reducedFlash ? 1 : 0.8 + 0.2 * valueNoise1D(p.seed + p.age * 6, 5);
         const size = p.size0 * (0.75 + 0.45 * Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5)) * ppm;
-        s.tint = mix(FLAME_LUT_COLOR[li] ?? 0xffffff, WALL_DARK, 0.3 + 0.4 * t);
+        s.tint = mix(FLAME_LUT_COLOR[li] ?? 0xffffff, PARTICLES_2D.WALL_DARK, 0.3 + 0.4 * t);
         s.alpha = 0.55 * (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85) * flick;
         s.width = size * 0.42;
         s.height = size;
@@ -136,7 +136,7 @@ export function stepPool(pool: Pool, cam: Camera, dt: number, flags: ViewFlags):
       case PKind.Spark: {
         p.x += (p.vx + 0.4 * Math.sin(p.age * 6 * Math.PI + p.seed)) * dt;
         p.y += p.vy * dt;
-        s.tint = mix(FIXED.spark0, FIXED.spark1, t);
+        s.tint = mix(PALETTE.FIXED.spark0, PALETTE.FIXED.spark1, t);
         const a = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
         s.alpha = flags.reducedFlash ? a * 0.7 : a;
         const px = Math.max(3, p.size0 * ppm * 2.4);

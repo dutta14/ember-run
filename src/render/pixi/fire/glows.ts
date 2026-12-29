@@ -2,12 +2,12 @@ import { Sprite, type Container } from 'pixi.js';
 import { CELL_BURNING, type FireGrid } from '../../../sim/fire';
 import { valueNoise1D } from '../../../sim/noise';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
 import type { CrownFlares } from './crownFlares';
 import { visIntensity } from './intensity';
+import { PALETTE } from '../../../config/look/palette';
 
 const GLOW_SLOTS = 64;
 
@@ -25,7 +25,7 @@ export class Glows {
       const s = new Sprite(tex.softDisc);
       s.anchor.set(0.5);
       s.visible = false;
-      s.tint = FIXED.burnTint;
+      s.tint = PALETTE.FIXED.burnTint;
       layer.addChild(s);
       this.glows.push(s);
     }

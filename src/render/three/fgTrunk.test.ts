@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera } from 'three';
-import { FG_BAND, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkOpacity, fgTrunkScreenScale } from './fgTrunk';
+import { fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkOpacity, fgTrunkScreenScale } from './fgTrunk';
+import { FG_TRUNK_3D } from '../../config/look/three/trees';
 
 describe('foreground trunk screen clearance (M3.5 owner bug: black slab mid-screen)', () => {
   const farFox = -0.95;
@@ -29,7 +30,7 @@ describe('foreground trunk screen clearance (M3.5 owner bug: black slab mid-scre
     for (let cx = -1.3; cx <= 1.3; cx += 0.005) {
       for (const hw of [0.01, 0.05, 0.12]) {
         const k = fgTrunkScreenScale(cx, hw, 2);
-        if (k > 0) expect(Math.abs(cx) - k * hw).toBeGreaterThanOrEqual(FG_BAND - 1e-9);
+        if (k > 0) expect(Math.abs(cx) - k * hw).toBeGreaterThanOrEqual(FG_TRUNK_3D.FG_BAND - 1e-9);
       }
     }
   });
@@ -81,7 +82,7 @@ describe('foreground trunk screen clearance (M3.5 owner bug: black slab mid-scre
       const ground = (z: number): number => camY + 10 - Math.max(0, z - 3) / 17;
       const z = fgGroundedZ(cam, 112, 5, ground);
       if (z === null) continue;
-      expect(fgSpansFrame(cam, 112, ground(z) - FG_SINK, z)).toBe(true);
+      expect(fgSpansFrame(cam, 112, ground(z) - FG_TRUNK_3D.FG_SINK, z)).toBe(true);
     }
   });
 
@@ -92,13 +93,13 @@ describe('foreground trunk screen clearance (M3.5 owner bug: black slab mid-scre
     cam.updateMatrixWorld();
     const ground = (z: number): number => -Math.max(0, z - 3) / 17;
     // The old fixed depth (z 5) meets the floor inside the frame: the check must flag it.
-    expect(fgSpansFrame(cam, 112, ground(5) - FG_SINK, 5)).toBe(false);
+    expect(fgSpansFrame(cam, 112, ground(5) - FG_TRUNK_3D.FG_SINK, 5)).toBe(false);
     const z = fgGroundedZ(cam, 112, 5, ground);
     expect(z).not.toBeNull();
     const zz = z as number;
     expect(zz).toBeGreaterThan(5);
     expect(zz).toBeLessThan(28);
-    expect(fgSpansFrame(cam, 112, ground(zz) - FG_SINK, zz)).toBe(true);
+    expect(fgSpansFrame(cam, 112, ground(zz) - FG_TRUNK_3D.FG_SINK, zz)).toBe(true);
     // Continuous in the camera: a tiny dolly moves the depth a little, never a jump.
     cam.position.z = 30.05;
     cam.updateMatrixWorld();

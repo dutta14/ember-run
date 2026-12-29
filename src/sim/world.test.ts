@@ -1,6 +1,6 @@
-import { FOLLOWER } from '../config/animals';
-import { SIM } from '../config/engine';
-import { WORLD } from '../config/world';
+import { FOLLOWER } from '../config/rules/animals';
+import { SIM } from '../config/rules/engine';
+import { WORLD } from '../config/rules/world';
 import { RIGHT, press, runRefugeScenario } from './testHelpers';
 import type { Rabbit } from './followers';
 import type { RefugeDef } from './terrain';

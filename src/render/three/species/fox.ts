@@ -1,8 +1,9 @@
 import { Bone, BufferAttribute, Color, ConeGeometry, IcosahedronGeometry, Matrix4, OctahedronGeometry, Skeleton, SkinnedMesh, type BufferGeometry, type Material, type Object3D } from 'three';
-import { FIXED } from '../../shared/palette';
 import { mergeOwned, withOutlineNormals } from '../geometry';
 import { DEG, eye, lin, loft, part, smooth, type LoftPainter, type Ring } from './kit';
-import { FOX_BONE, FOX_LEG, FOX_TAIL_N } from './foxSkeleton';
+import { FOX_BONE, FOX_TAIL_N } from './foxSkeleton';
+import { FOX_3D, FOX_SKELETON_3D, FOX_COLORS_3D } from '../../../config/look/actors/fox';
+import { PALETTE } from '../../../config/look/palette';
 
 /**
  * M4.5 A6: the red fox (actor-fidelity-spec §5.1), in fox-local units (feet at y 0, facing +x, torso centre y 0.42).
@@ -11,21 +12,25 @@ import { FOX_BONE, FOX_LEG, FOX_TAIL_N } from './foxSkeleton';
  * skinned groups with a small bone palette"), so the extra parts (ears, two-segment legs, a 10-bone tail) cost
  * no draw calls.
  */
-const C = {
-  dorsal: lin(0xc4602a),
-  mid: lin(FIXED.fox),
-  flank: lin(0xec8a48),
-  cream: lin(0xf3e6d2),
-  // M4.5 final pass: warm dark brown (sRGB ≈ 0.22–0.25), not near-black, so the socks hold against dark ground with the halo off.
-  sock: lin(0x45302a),
-  tailLine: lin(0x9c4a22),
-  tip: lin(0xf6efe4),
-  lip: lin(0x3a2418),
-  nose: lin(0x140c08),
-  iris: lin(0xc98a2a),
-  pupil: lin(0x0e0806),
-  earIn: lin(0xf0dcc4),
-};
+/** Filled from config each time the fox is built (decision 28), so a live edit shows on the next build. */
+export function foxColors() {
+  return {
+    dorsal: lin(FOX_COLORS_3D.dorsal),
+    mid: lin(PALETTE.FIXED.fox),
+    flank: lin(FOX_COLORS_3D.flank),
+    cream: lin(FOX_COLORS_3D.cream),
+    // M4.5 final pass: warm dark brown (sRGB ≈ 0.22–0.25), not near-black, so the socks hold against dark ground with the halo off.
+    sock: lin(FOX_COLORS_3D.sock),
+    tailLine: lin(FOX_COLORS_3D.tailLine),
+    tip: lin(FOX_COLORS_3D.tip),
+    lip: lin(FOX_COLORS_3D.lip),
+    nose: lin(FOX_COLORS_3D.nose),
+    iris: lin(FOX_COLORS_3D.iris),
+    pupil: lin(FOX_COLORS_3D.pupil),
+    earIn: lin(FOX_COLORS_3D.earIn),
+  };
+}
+let C: ReturnType<typeof foxColors>;
 const tmp = new Color();
 
 /** Spec §3.2: ventral → mid → flank highlight → dorsal by the smooth normal, dorsal stripe 12% darker. */
@@ -38,35 +43,24 @@ function coat(ny: number, nz: number): Color {
 }
 const cream = (c: Color, w: number): Color => c.lerp(C.cream, Math.min(1, Math.max(0, w)));
 
-// ───────────── skeleton (bind pose: every rotation zero; the tables are in foxSkeleton.ts) ─────────────
-
-const FOX_TAIL_SEG = 0.042;
-
-const BODY: readonly [number, number] = [-0.04, 0.42];
-const HEAD_AT = [0.36, 0.13, 0] as const;
-const EAR_AT = [-0.005, 0.075, 0.042] as const;
-const FORE_HIP = [0.22, -0.08, 0.062] as const;
-const HIND_HIP = [-0.2, -0.04, 0.062] as const;
-const TAIL_AT = [-0.31, 0.045, 0] as const;
-
 type V3 = readonly [number, number, number];
-/** Bone table: parent index (−1 = the fox root) and the parent-relative position. */
-const BONES: readonly (readonly [parent: number, pos: V3])[] = [
-  [-1, [BODY[0], BODY[1], 0]],
+/** Bone table: parent index (−1 = the fox root) and the parent-relative position, read when the fox is built. */
+const foxBones = (): readonly (readonly [parent: number, pos: V3])[] => [
+  [-1, [FOX_3D.BODY[0], FOX_3D.BODY[1], 0]],
   [0, [0, 0, 0]],
-  [0, HEAD_AT],
-  [2, EAR_AT],
-  [2, [EAR_AT[0], EAR_AT[1], -EAR_AT[2]]],
-  [0, FORE_HIP],
-  [0, [FORE_HIP[0], FORE_HIP[1], -FORE_HIP[2]]],
-  [1, HIND_HIP],
-  [1, [HIND_HIP[0], HIND_HIP[1], -HIND_HIP[2]]],
-  [5, [0, -FOX_LEG.foreUp, 0]],
-  [6, [0, -FOX_LEG.foreUp, 0]],
-  [7, [0, -FOX_LEG.hindUp, 0]],
-  [8, [0, -FOX_LEG.hindUp, 0]],
-  [1, TAIL_AT],
-  ...Array.from({ length: FOX_TAIL_N - 1 }, (_, i) => [FOX_BONE.tail + i, [-FOX_TAIL_SEG, 0, 0]] as const),
+  [0, FOX_3D.HEAD_AT],
+  [2, FOX_3D.EAR_AT],
+  [2, [FOX_3D.EAR_AT[0], FOX_3D.EAR_AT[1], -FOX_3D.EAR_AT[2]]],
+  [0, FOX_3D.FORE_HIP],
+  [0, [FOX_3D.FORE_HIP[0], FOX_3D.FORE_HIP[1], -FOX_3D.FORE_HIP[2]]],
+  [1, FOX_3D.HIND_HIP],
+  [1, [FOX_3D.HIND_HIP[0], FOX_3D.HIND_HIP[1], -FOX_3D.HIND_HIP[2]]],
+  [5, [0, -FOX_SKELETON_3D.FOX_LEG.foreUp, 0]],
+  [6, [0, -FOX_SKELETON_3D.FOX_LEG.foreUp, 0]],
+  [7, [0, -FOX_SKELETON_3D.FOX_LEG.hindUp, 0]],
+  [8, [0, -FOX_SKELETON_3D.FOX_LEG.hindUp, 0]],
+  [1, FOX_3D.TAIL_AT],
+  ...Array.from({ length: FOX_TAIL_N - 1 }, (_, i) => [FOX_BONE.tail + i, [-FOX_3D.FOX_TAIL_SEG, 0, 0]] as const),
 ];
 
 // ───────────── parts, each in its bone's local frame ─────────────
@@ -80,7 +74,7 @@ function frontParts(): BufferGeometry[] {
   const neck: LoftPainter = (_x, _y, _z, nx, ny, nz) => cream(coat(ny, nz), smooth(0.0, -0.45, ny) + smooth(0.3, 0.8, nx) * smooth(0.35, -0.1, ny)).clone();
   return [
     loft(
-      at(BODY, [
+      at(FOX_3D.BODY, [
         [-0.09, 0.44, 0, 0.1, 0.085],
         [-0.01, 0.428, 0, 0.12, 0.095],
         [0.07, 0.41, 0, 0.142, 0.104],
@@ -93,7 +87,7 @@ function frontParts(): BufferGeometry[] {
     ),
     // Neck: 35° forward lean, the cream ruff wider than the head.
     loft(
-      at(BODY, [
+      at(FOX_3D.BODY, [
         [0.19, 0.45, 0, 0.118, 0.1],
         [0.26, 0.5, 0, 0.108, 0.1],
         [0.33, 0.55, 0, 0.078, 0.074],
@@ -109,7 +103,7 @@ function hindParts(): BufferGeometry[] {
   const haunch: LoftPainter = (_x, _y, _z, _nx, ny, nz) => cream(coat(ny, nz), smooth(-0.35, -0.7, ny)).clone();
   return [
     loft(
-      at(BODY, [
+      at(FOX_3D.BODY, [
         [-0.375, 0.452, 0, 0.055, 0.05],
         [-0.325, 0.432, 0, 0.11, 0.088],
         [-0.25, 0.418, 0, 0.13, 0.1],
@@ -161,7 +155,7 @@ function earPart(): BufferGeometry {
 
 /** Upper leg: a tapered loft along −y; hind thighs are thick and flow into the haunch. Socks start low on the fore. */
 function upperLeg(hind: boolean): BufferGeometry {
-  const L = hind ? FOX_LEG.hindUp : FOX_LEG.foreUp;
+  const L = hind ? FOX_SKELETON_3D.FOX_LEG.hindUp : FOX_SKELETON_3D.FOX_LEG.foreUp;
   const r0 = hind ? 0.062 : 0.045;
   const paint: LoftPainter = (_x, _y, _z, _nx, ny, nz, t) => {
     const c = coat(ny * 0.5, nz);
@@ -181,7 +175,7 @@ function upperLeg(hind: boolean): BufferGeometry {
 
 /** Lower leg (cannon / hock → paw), black sock feathered over 0.04 u, with a paw mass. */
 function lowerLeg(hind: boolean): BufferGeometry[] {
-  const L = hind ? FOX_LEG.hindLo : FOX_LEG.foreLo;
+  const L = hind ? FOX_SKELETON_3D.FOX_LEG.hindLo : FOX_SKELETON_3D.FOX_LEG.foreLo;
   const sock: LoftPainter = (_x, _y, _z, _nx, ny, nz, t) => coat(ny * 0.5, nz).lerp(C.sock, hind ? smooth(0.25, 0.55, t) : 1).clone();
   return [
     loft(
@@ -201,7 +195,7 @@ function lowerLeg(hind: boolean): BufferGeometry[] {
 const tailRadius = (u: number): number => 0.075 * Math.sin(Math.PI * Math.min(1, Math.max(0, u)) ** 0.75) * (u < 0.4 ? 0.55 + 0.45 * (u / 0.4) : 1) + 0.012;
 
 function tailPart(i: number): BufferGeometry {
-  const L = FOX_TAIL_SEG;
+  const L = FOX_3D.FOX_TAIL_SEG;
   const N = FOX_TAIL_N;
   const paint: LoftPainter = (_x, _y, _z, _nx, ny, nz, t) => {
     const u = (i + t) / N;
@@ -223,7 +217,7 @@ function tailPart(i: number): BufferGeometry {
 
 /** Parts per bone, in bone-local coordinates. */
 function partsByBone(): BufferGeometry[][] {
-  const out: BufferGeometry[][] = BONES.map(() => []);
+  const out: BufferGeometry[][] = foxBones().map(() => []);
   const push = (b: number, ...g: BufferGeometry[]): void => {
     out[b]?.push(...g);
   };
@@ -244,7 +238,7 @@ function partsByBone(): BufferGeometry[][] {
 /** Bind-pose bone matrices (fox-local), from the bone table. */
 function bindMatrices(): Matrix4[] {
   const m: Matrix4[] = [];
-  BONES.forEach(([parent, p], i) => {
+  foxBones().forEach(([parent, p], i) => {
     const local = new Matrix4().makeTranslation(p[0], p[1], p[2]);
     m[i] = parent < 0 ? local : (m[parent]?.clone() ?? new Matrix4()).multiply(local);
   });
@@ -254,6 +248,7 @@ function bindMatrices(): Matrix4[] {
 /** The whole fox in bind pose, merged, with a `skinIndex`/`skinWeight` per vertex (rigid: one bone each). */
 /** The fox's bind-pose body geometry and (with `withHull`) its contour hull, in bone-weighted local units. */
 export function foxGeometry(withHull: boolean): { geo: BufferGeometry; hull: BufferGeometry | null } {
+  C = foxColors();
   const binds = bindMatrices();
   const all: BufferGeometry[] = [];
   const hulls: BufferGeometry[] = [];
@@ -291,12 +286,13 @@ export interface FoxRig {
  */
 export function buildFoxRig(parent: Object3D, lit: Material, hulls: readonly Material[], shape: ReturnType<typeof foxGeometry>): FoxRig {
   const { geo, hull } = shape;
-  const bones = BONES.map(([, p]) => {
+  const table = foxBones();
+  const bones = table.map(([, p]) => {
     const b = new Bone();
     b.position.set(p[0], p[1], p[2]);
     return b;
   });
-  BONES.forEach(([pi], i) => {
+  table.forEach(([pi], i) => {
     const b = bones[i];
     const pb = pi >= 0 ? bones[pi] : undefined;
     if (b && pb) pb.add(b);

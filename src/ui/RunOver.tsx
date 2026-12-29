@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from 'solid-js';
-import { UI } from '../config/ui';
+import { RUN_OVER, UI } from '../config/ui/hud';
 import { formatInt, t } from '../copy';
 import type { RunStats } from '../sim/types';
 import type { AppState, GameActions } from './store';
@@ -27,16 +27,13 @@ export function runOverCopy(stats: RunStats, newBest: boolean): Copyset {
   return { heading: t('runOver.heading.heat'), sub };
 }
 
-const COUNT_MS = 500;
-const STAGGER_MS = 60;
-
 function CountUp(props: { value: number; delay: number; instant: boolean; suffix?: string }): JSX.Element {
   const [shown, setShown] = createSignal(props.instant ? props.value : 0);
   if (!props.instant && typeof requestAnimationFrame === 'function') {
     let raf = 0;
     const start = performance.now() + props.delay;
     const step = (now: number): void => {
-      const u = Math.max(0, Math.min(1, (now - start) / COUNT_MS));
+      const u = Math.max(0, Math.min(1, (now - start) / RUN_OVER.COUNT_MS));
       const e = 1 - (1 - u) ** 3;
       setShown(props.value * e);
       if (u < 1) raf = requestAnimationFrame(step);
@@ -146,7 +143,7 @@ export function RunOver(props: RunOverProps): JSX.Element {
                       <div class="runover-stat">
                         <dt>{r.label}</dt>
                         <dd>
-                          <CountUp value={r.value} delay={(i() + 1) * STAGGER_MS} instant={instant()} suffix={r.suffix} />
+                          <CountUp value={r.value} delay={(i() + 1) * RUN_OVER.STAGGER_MS} instant={instant()} suffix={r.suffix} />
                         </dd>
                       </div>
                     )}

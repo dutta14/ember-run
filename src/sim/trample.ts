@@ -1,4 +1,4 @@
-import { LAYER } from '../config/engine';
+import { LAYER } from '../config/rules/engine';
 // FireGrid, not Hazard: trampling edits a fuel layer.
 import type { FireGrid } from './fire';
 import { SPECIES, type SpeciesRules } from './species';

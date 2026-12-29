@@ -1,7 +1,8 @@
 import { Group, Mesh, type Object3D } from 'three';
-import { createActorLook, DEFAULT_LOOK_SPEC, type ActorLook } from '../../look';
+import { createActorLook, type ActorLook } from '../../look';
 import { rockOutcropGeometry } from '../../refugeKinds/rockOutcrop';
 import type { ContentInstance, LookContext, ModelContent } from '../types';
+import { MATERIALS_3D } from '../../../../config/look/three/scene';
 
 const none = (): undefined => undefined;
 
@@ -18,7 +19,7 @@ export function rockModel(ctx: LookContext): ModelContent {
     kind: 'procedural',
     stats: { triangles: 0, bones: 0, bytes: 0 },
     get look() {
-      return (look ??= createActorLook(ctx.fog, { ...DEFAULT_LOOK_SPEC, contour: 'large' }, ctx.ember, 'content'));
+      return (look ??= createActorLook(ctx.fog, { ...MATERIALS_3D.DEFAULT_LOOK_SPEC, contour: 'large' }, ctx.ember, 'content'));
     },
     instantiate(slot?: Object3D, placement?): ContentInstance {
       if (!placement) return { root: slot ?? new Group(), bone: none, socket: none, dispose: none };

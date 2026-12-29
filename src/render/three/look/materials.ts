@@ -1,5 +1,5 @@
 import { BackSide, Color, MeshBasicMaterial, MeshLambertMaterial, Vector2, Vector3 } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { applyDepthFog, type ActorUniforms, type FogUniforms } from '../materials';
 import { hexLin, LUMA_GLSL } from '../colorMath';
 import type { ActorLook, LookSpec, LookUniforms } from './types';
@@ -189,9 +189,6 @@ export function patchContour(m: MeshBasicMaterial, u: LookUniforms, key: string)
 function contourMaterial(u: LookUniforms, key: string): MeshBasicMaterial {
   return patchContour(new MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: BackSide, fog: false }), u, key);
 }
-
-/** The default for a builder that declares no `look` (a small, tan animal). */
-export const DEFAULT_LOOK_SPEC: LookSpec = { contour: 'small', coat: 0x9a8064, length: 0.5 };
 
 /** One family's look. `contour: false` for families drawn with no line (the decorative parent owl). */
 export function createActorLook(fog: FogUniforms, spec: LookSpec, ember: Ember, key: string, contour = true): ActorLook {

@@ -1,5 +1,5 @@
 import type { WebGLRenderer, Camera, Scene } from 'three';
-import { RENDER3D } from '../../config/view';
+import { RENDER3D } from '../../config/look/camera';
 import type { Rabbit } from '../../sim/followers';
 import type { RefugeLookup } from '../../sim/refugeRegistry';
 import type { World } from '../../sim/world';
@@ -17,11 +17,9 @@ import { ContrastSensor, type SenseBox } from './look';
 import { probeActors } from './look/probe';
 import type { RefugeLayer } from './refuge';
 import type { CameraRig } from './rig';
+import { ACTOR_STAGE_3D } from '../../config/look/actors/stage';
 
-const TITLE_RABBIT_X = 19;
 const NO_REFUGES: RefugeLookup = { get: () => undefined };
-// ── M4.5 A2: box widths come from each family's look row (`senseW`), no species literals ──
-const SENSE_W = 0.6;
 
 /**
  * The actor stage: fox, rabbits and refuges (or the title cast), the M4.5 contrast sensor and debug perimeter
@@ -36,7 +34,7 @@ export class ActorStage {
   place: DebugPlace | null = null;
   private readonly input: ActorInput;
   private readonly titleRabbit: Rabbit[] = [
-    { id: 9999, kind: 'rabbit', x: TITLE_RABBIT_X, y: 0, prevX: TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
+    { id: 9999, kind: 'rabbit', x: ACTOR_STAGE_3D.TITLE_RABBIT_X, y: 0, prevX: ACTOR_STAGE_3D.TITLE_RABBIT_X, prevY: 0, vx: 0, state: 'idle', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: 0 } as Rabbit,
   ];
   // ── M4.5 A1: debug perimeter probe (scripts/m45-actor-shots.mjs via window.__ember.probeActors) ──
   private probeReq: ((r: ReturnType<typeof probeActors>) => void) | null = null;
@@ -70,7 +68,7 @@ export class ActorStage {
     input.scale = rig.actorScale;
     if (title) {
       const r = this.titleRabbit[0];
-      if (r) r.y = r.prevY = world.terrain.heightAt(TITLE_RABBIT_X);
+      if (r) r.y = r.prevY = world.terrain.heightAt(ACTOR_STAGE_3D.TITLE_RABBIT_X);
       this.actors.update(f, input, this.titleRabbit, NO_REFUGES, []);
       this.refuge.update(f, [], rig.left, rig.right);
     } else {
@@ -159,14 +157,14 @@ export class ActorStage {
     const A = this.actors;
     if (A.foxRoot.visible) {
       const [cx, top, feet] = this.foxBox();
-      out.push({ key: A.foxLook.key, cx, top, feet, wk: A.foxLook.spec.senseW ?? SENSE_W });
+      out.push({ key: A.foxLook.key, cx, top, feet, wk: A.foxLook.spec.senseW ?? ACTOR_STAGE_3D.SENSE_W });
     }
     const b = this.rabbitBoxes();
     const kinds = A.rabbitKinds;
     for (let i = 0; i + 2 < b.length; i += 3) {
       const key = kinds[i / 3];
       if (key === undefined) continue;
-      out.push({ key, cx: b[i] ?? 0, top: b[i + 1] ?? 0, feet: b[i + 2] ?? 0, wk: A.looks[key].spec.senseW ?? SENSE_W });
+      out.push({ key, cx: b[i] ?? 0, top: b[i + 1] ?? 0, feet: b[i + 2] ?? 0, wk: A.looks[key].spec.senseW ?? ACTOR_STAGE_3D.SENSE_W });
     }
     return out;
   }

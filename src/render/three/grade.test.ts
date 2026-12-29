@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { type Rgb } from './colorMath';
 import { ashNeutralK, buildLut, gradeBlend, gradeColor, vignetteAlpha } from './grade';
 

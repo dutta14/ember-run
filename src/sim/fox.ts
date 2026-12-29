@@ -1,5 +1,5 @@
-import { FOX, LANDING, MOVE, type MoveTuning } from '../config/fox';
-import { SCORE } from '../config/world';
+import { FOX, LANDING, MOVE, type MoveTuning } from '../config/rules/fox';
+import { SCORE } from '../config/rules/world';
 import { moveBody, type BodyState, type BodyTuning, type Load } from '../kernel/body';
 import { wadingAt } from '../kernel/ground';
 // FireGrid, not Hazard: standing in wildfire or backburn heats the fox at different rates (burn kind).
@@ -80,8 +80,6 @@ export function foxBody(move: MoveTuning): BodyTuning {
   };
 }
 
-const FOX_BODY = foxBody(MOVE);
-
 /** Nothing carried (A3). */
 const UNLADEN: Readonly<Load> = Object.freeze({ speed: 1, jump: 1 });
 
@@ -92,7 +90,7 @@ export function moveFox(
   terrain: Terrain,
   dt: number,
   events: GameEvent[],
-  tune: BodyTuning = FOX_BODY,
+  tune: BodyTuning = foxBody(MOVE),
   load: Readonly<Load> = UNLADEN,
 ): void {
   moveBody(fox, input, terrain, tune, load, dt, events);

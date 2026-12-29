@@ -4,8 +4,8 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { SKY_ART } from '../../config/art/sky';
-import { FIRE_FX } from '../../config/view';
+import { SKY_ART } from '../../config/look/sky';
+import { FIRE_FX } from '../../config/look/fire';
 import type { TierCaps } from './frame';
 import { LUMA_GLSL, luminance, smoothstep } from './colorMath';
 import { GradePass } from './grade';
@@ -17,10 +17,7 @@ import { GradePass } from './grade';
  */
 /** M4.5 T-fix: assumed horizon (uv y) when none is known, and the mask's feather above horizon + below. */
 const RA = SKY_ART.RAY_AIR;
-const RAY_HORIZON_FALLBACK = RA.horizonFallback;
-const RAY_FEATHER = RA.feather;
-const RAY_SRC_DROP = RA.srcDrop;
-const RAYS_FRAG = /* glsl */ `
+const RAYS_FRAG = (): string => /* glsl */ `
 ${LUMA_GLSL}
 uniform sampler2D tDiffuse;
 uniform vec2 uSrc;
@@ -35,9 +32,9 @@ const int N = 24;
 // The floor is also held just under the source: shafts fan up and out through the air, never down
 // onto slopes that rise above the projected horizon (the gate's diagonal stripes across the ash).
 float erRayVert(float v) {
-  float h = uHorizon < 0.0 ? ${RAY_HORIZON_FALLBACK.toFixed(2)} : uHorizon;
-  float f = max(h + uBelow, uSrc.y - ${RAY_SRC_DROP.toFixed(2)});
-  return smoothstep(f, f + ${RAY_FEATHER.toFixed(2)}, v);
+  float h = uHorizon < 0.0 ? ${RA.horizonFallback.toFixed(2)} : uHorizon;
+  float f = max(h + uBelow, uSrc.y - ${RA.srcDrop.toFixed(2)});
+  return smoothstep(f, f + ${RA.feather.toFixed(2)}, v);
 }
 float erRayAir(vec3 c) {
   float mx = max(c.r, max(c.g, c.b));
@@ -77,9 +74,9 @@ void main() {
  * horizon (< 0) uses RAY_HORIZON_FALLBACK.
  */
 export function rayVertMask(v: number, horizon: number, below: number = SKY_ART.RAYS.below, srcY = 0): number {
-  const h = horizon < 0 ? RAY_HORIZON_FALLBACK : horizon;
-  const f = Math.max(h + below, srcY - RAY_SRC_DROP);
-  return smoothstep(f, f + RAY_FEATHER, v);
+  const h = horizon < 0 ? RA.horizonFallback : horizon;
+  const f = Math.max(h + below, srcY - RA.srcDrop);
+  return smoothstep(f, f + RA.feather, v);
 }
 
 /** Mirror of `erRayAir`: 1 for air (sky, smoke, haze), → 0 for warm, saturated, dark ground (soil, char, embers). */
@@ -108,7 +105,7 @@ class RaysPass extends Pass {
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `,
-    fragmentShader: RAYS_FRAG,
+    fragmentShader: RAYS_FRAG(),
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
@@ -158,7 +155,7 @@ export function shimmerWeight(u: number, v: number, luma: number, x0: number, x1
 }
 
 /** Heat shimmer: a faint wobble on the flame tongues only (High only; M96-2 band, luminance gate, ×3 frequency). */
-const ShimmerShader = {
+const ShimmerShader = () => ({
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
@@ -192,7 +189,7 @@ void main() {
   gl_FragColor = texture2D(tDiffuse, vUv + off);
 }
 `,
-};
+});
 
 /** Change a target's MSAA sample count so it actually takes effect. Returns true if it changed. */
 export function setSamples(rt: WebGLRenderTarget, samples: number): boolean {
@@ -230,7 +227,7 @@ export class Post {
     this.composer = new EffectComposer(renderer, this.rt);
     this.renderPass = new RenderPass(scene, camera);
     this.bloom = new UnrealBloomPass(new Vector2(size.x, size.y), 1, 0.7, 0.82);
-    this.shimmer = new ShaderPass(ShimmerShader);
+    this.shimmer = new ShaderPass(ShimmerShader());
     this.rays = new RaysPass();
     this.rays.enabled = false;
     this.grade = new GradePass();

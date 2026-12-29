@@ -1,7 +1,7 @@
-import { REFUGE } from '../config/animals';
-import { LAYER } from '../config/engine';
-import { DIRECTOR, FIRE } from '../config/fire';
-import { EMBER } from '../config/fox';
+import { REFUGE } from '../config/rules/animals';
+import { LAYER } from '../config/rules/engine';
+import { DIRECTOR, FIRE } from '../config/rules/fire';
+import { EMBER } from '../config/rules/fox';
 import { spawnDrift, type EmberState } from './embers';
 // FireGrid, not Hazard: the director ignites the wildfire and reads its window.
 import { KIND_WILD, type FireGrid } from './fire';

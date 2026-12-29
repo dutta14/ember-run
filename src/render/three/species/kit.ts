@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, CircleGeometry, Color, Euler, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { smoothstep } from '../colorMath';
 import { mergeOwned, withOutlineNormals } from '../geometry';
+import { KIT_3D } from '../../../config/look/actors/kit';
 
 /** Low-poly actor kit shared by the fox (actors.ts) and every species builder. */
 
@@ -174,9 +175,6 @@ export function loft(rings: readonly Ring[], sides: number, paint: Color | LoftP
   return ng;
 }
 
-/** Catchlight colour (spec §3.3, `#fff8ec`). */
-const GLINT = 0xfff8ec;
-
 /**
  * An eye on the side of a head (spec §3.3): a dark almond disc (`len` × `h`), an optional ring and iris, and a
  * catchlight upper-front. `side` +1 is the +z (camera) side. Returns the parts to add to a shape.
@@ -195,6 +193,6 @@ export function eye(x: number, y: number, z: number, side: 1 | -1, len: number, 
     disc(r * 0.42, 1, (h / len) * 1.1, 0.002, dark, 8);
   } else disc(r, 1, h / len, 0.001, dark);
   // Catchlight: upper-front, 0.012–0.016 u.
-  disc(Math.max(0.006, Math.min(0.008, len * 0.15)), 1, 1, 0.003, new Color(GLINT), 6, r * 0.3, h * 0.22);
+  disc(Math.max(0.006, Math.min(0.008, len * 0.15)), 1, 1, 0.003, new Color(KIT_3D.GLINT), 6, r * 0.3, h * 0.22);
   return out;
 }

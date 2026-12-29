@@ -1,13 +1,15 @@
 import { Color } from 'three';
-import { FIXED } from '../../shared/palette';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { rockPerch } from '../../shared/perch';
 import type { RefugeView } from './types';
+import { ROCK_REFUGE_3D } from '../../../config/look/three/refuges';
+import { PALETTE } from '../../../config/look/palette';
+import { liveColor } from '../liveColor';
 
-const C_COOL = new Color(FIXED.coolRing);
-const C_HOT = new Color(FIXED.hotRing);
-const C_DUST = new Color(0x9a968c);
+const C_COOL = liveColor(() => PALETTE.FIXED.coolRing);
+const C_HOT = liveColor(() => PALETTE.FIXED.hotRing);
+export const C_DUST = liveColor(() => ROCK_REFUGE_3D.C_DUST);
 const c = new Color();
 
 /**
@@ -27,7 +29,7 @@ export const rockView: RefugeView<'rock'> = {
     const fl = fx.flags;
     if (r.state === 'sheltering' && !fl.reducedMotion) {
       // design-spec §4: tint toward the hot ring by 0.22·smoothstep(0.04, 0.22, exposure).
-      c.copy(C_COOL).lerp(C_HOT, 0.22 + 0.78 * smoothstep(0.04, 0.22, r.exposure));
+      c.copy(C_COOL()).lerp(C_HOT(), 0.22 + 0.78 * smoothstep(0.04, 0.22, r.exposure));
       const a = 0.15 + 0.35 * smoothstep(0.04, 0.22, r.exposure);
       for (let k = 0; k < 6; k++) {
         const tt = (fx.time * 0.5 + h01(k, d.id) ) % 1;
@@ -39,7 +41,7 @@ export const rockView: RefugeView<'rock'> = {
     if (ages.enterAge < 0.6) {
       const k = ages.enterAge / 0.6;
       const rr = 0.6 + 1.6 * (1 - (1 - k) * (1 - k));
-      fx.rings.pushC(midX, top + 0.03, 0, rr * 2, rr * 2 * 0.55, C_DUST, 0.7 * (1 - k), 0, 0.25, 1, 0);
+      fx.rings.pushC(midX, top + 0.03, 0, rr * 2, rr * 2 * 0.55, C_DUST(), 0.7 * (1 - k), 0, 0.25, 1, 0);
     }
   },
 };

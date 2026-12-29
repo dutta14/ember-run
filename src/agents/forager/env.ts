@@ -1,4 +1,4 @@
-import { SIM } from '../../config/engine';
+import { SIM } from '../../config/rules/engine';
 import type { BodyInput } from '../../kernel/body';
 import type { ZoneOutcome } from '../../kernel/zone';
 import { ForagerWorld } from '../../games/forager/world';

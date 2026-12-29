@@ -1,5 +1,5 @@
 import type { FireTable } from '../biomes/gameplay';
-import { FIRE } from '../config/fire';
+import { FIRE } from '../config/rules/fire';
 
 /**
  * Fire-behaviour rules (M4.9 Track F, physics-audit §3). Pure: no state, no RNG, no clock. Every number lives in the

@@ -6,9 +6,6 @@ export const SPECIES = PINE_CONTENT.trees;
 export type Species = (typeof SPECIES)[number];
 export type { Lod } from './flora/builder';
 
-/** Crown band (id = floor(y·7)) that "gap" pines (1 in 3) hide, so sky shows through (§B.2). */
-export const GAP_WHORL = 4;
-
 /** Per-tree hash `j(id, k)` (§B.1): species, value jitter, sway phase, gap. Render-only. */
 export function treeHash(id: number, k: number): number {
   return h01(id * 31 + k, 4099);

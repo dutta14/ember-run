@@ -1,5 +1,5 @@
-import { SIM } from '../config/engine';
-import { FOX } from '../config/fox';
+import { SIM } from '../config/rules/engine';
+import { FOX } from '../config/rules/fox';
 import { Autopilot } from '../games/forager/autopilot';
 import { FORAGER_BODY } from '../games/forager/tuning';
 import { ForagerWorld, IDLE } from '../games/forager/world';

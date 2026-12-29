@@ -1,31 +1,68 @@
 import { type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { pickSide } from '../../biomes/schedule';
-import { TREE_ART } from '../../config/art/trees';
-import { LAYER } from '../../config/engine';
+import { TREE_ART } from '../../config/look/trees';
+import { LAYER } from '../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../sim/fire';
 import { type HandleOf, kitGeometry } from './content/kit';
 import type { Forest } from './forest';
-import { createFgUniforms, FG_SINK, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
+import { createFgUniforms, fgAspectScale, fgGroundedZ, fgInnerEdgeNdc, fgSpansFrame, fgTrunkAlpha, fgTrunkMaterial, fgTrunkRadius, fgTrunkScreenScale, type FgUniforms } from './fgTrunk';
 import { createRowTrees, genRow, rowSpecies, type RowParams } from './backdropRows';
 import { fgTrunkScale, halfWidthAt, h01, stripX, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { floorY, meander } from './terrain';
-import { GAP_WHORL, treeHash } from './treeSpecies';
+import { treeHash } from './treeSpecies';
 import { crackColor, easeInOutSine } from './trees';
+import { BACKDROP_3D, FG_TRUNK_3D, TREE_SPECIES_3D, BACKDROP_PINE_ROWS_3D } from '../../config/look/three/trees';
+import { liveColor } from './liveColor';
 
 interface PineRow extends RowParams {
   z: number;
 }
 /** Backdrop pine rows B3, B2, B1 (B1 doubles as the burn proxy behind the strip); M4.94 clumping from TREE_ART.BACKDROP. */
-const ROWS: readonly PineRow[] = [
-  { z: -60, spacing: 2.6, hMin: 7, hMax: 12, ...TREE_ART.BACKDROP[0] },
-  { z: -30, spacing: 2.4, hMin: 6, hMax: 11, ...TREE_ART.BACKDROP[1] },
-  { z: -12, spacing: 3.4, hMin: 7, hMax: 13, ...TREE_ART.BACKDROP[2] },
-];
+/** One row read live from config (decision 28): the far/mid/near placement and its TREE_ART.BACKDROP clumping. */
+function pineRow(at: 'far' | 'mid' | 'near', i: 0 | 1 | 2): PineRow {
+  const b = () => TREE_ART.BACKDROP[i];
+  return {
+    get z(): number {
+      return BACKDROP_PINE_ROWS_3D[at].z;
+    },
+    get spacing(): number {
+      return BACKDROP_PINE_ROWS_3D[at].spacing;
+    },
+    get hMin(): number {
+      return BACKDROP_PINE_ROWS_3D[at].hMin;
+    },
+    get hMax(): number {
+      return BACKDROP_PINE_ROWS_3D[at].hMax;
+    },
+    get wave(): number {
+      return b().wave;
+    },
+    get clear(): number {
+      return b().clear;
+    },
+    get clearW(): readonly [number, number] {
+      return b().clearW;
+    },
+    get clearP(): number {
+      return b().clearP;
+    },
+    get jitter(): number {
+      return b().jitter;
+    },
+    get tall(): number {
+      return b().tall;
+    },
+    get tallH(): number {
+      return b().tallH;
+    },
+  };
+}
+export const ROWS: readonly PineRow[] = [pineRow('far', 0), pineRow('mid', 1), pineRow('near', 2)];
 const FG_CAP = 16;
 const UP = new Vector3(0, 1, 0);
 
-const C_EMIT = new Color(0xff6a20);
+export const C_EMIT = liveColor(() => BACKDROP_3D.C_EMIT);
 
 function smooth(a: number, b: number, x: number): number {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -130,7 +167,7 @@ export class Backdrop {
         it.sxz = 0.9 + 0.2 * hs;
         it.value = 0.85 + 0.15 * h01(i, 1400 + ri);
         it.phase = treeHash(id, 3) * 6.283 + ri;
-        it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? GAP_WHORL : -1;
+        it.gap = sp === 'pine' && treeHash(id, 7) < 0.33 ? TREE_SPECIES_3D.GAP_WHORL : -1;
         let swayK = b === 3 ? 0.5 : 1;
         let freqK = 1;
         if (fire) {
@@ -146,9 +183,9 @@ export class Backdrop {
             const I = Math.max(fire.layerIntensity(col, LAYER.CANOPY), fire.layerIntensity(col, LAYER.GROUND), 0.4);
             const fl = f.flags.reducedFlash ? 1 : 0.8 + 0.2 * Math.sin(f.time * 9 + i * 2.3);
             const k = (0.8 + 1.2 * I) * fl * (b === 1 ? 1.4 : 1);
-            it.er = C_EMIT.r * k;
-            it.eg = C_EMIT.g * k;
-            it.eb = C_EMIT.b * k;
+            it.er = C_EMIT().r * k;
+            it.eg = C_EMIT().g * k;
+            it.eb = C_EMIT().b * k;
             it.burn = 0.5;
             it.wipe = 1.02;
             swayK *= 1.6;
@@ -212,7 +249,7 @@ export class Backdrop {
       const z0 = 4 + 3 * h01(i, 2002);
       const z = fgGroundedZ(camera, x, z0, (zz) => floorY(t, x, zz));
       if (z === null) continue;
-      const y = floorY(t, x, z) - FG_SINK;
+      const y = floorY(t, x, z) - FG_TRUNK_3D.FG_SINK;
       const camZ = camera.position.z;
       const w = (1 + 0.4 * h01(i, 2003)) * Math.min(1, (camZ - z) / Math.max(1e-3, camZ - z0));
       // Screen-space clearance (owner bug): sample the silhouette over the visible height and keep

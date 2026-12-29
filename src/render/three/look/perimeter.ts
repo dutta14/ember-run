@@ -4,6 +4,7 @@
  * Erasable-only TypeScript so `scripts/m45-actor-shots.mjs` can import it under Node's type stripping.
  */
 import { clamp01 } from '../colorMath';
+import { PERIMETER_3D } from '../../../config/look/three/scene';
 
 export interface EdgeSample {
   x: number;
@@ -25,9 +26,6 @@ export interface PerimeterResult {
   minRun: number;
   pass: boolean;
 }
-
-/** Revised gate (art review 2 §2). */
-const RULE = { lum: 3, de: 0.15, share: 0.9, median: 2.5, weakLum: 2, weakDe: 0.1, run: 6 } as const;
 
 const contrastRatio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
@@ -115,7 +113,6 @@ function oklab(r: number, g: number, b: number): [number, number, number] {
   ];
 }
 
-
 /** Deuteranopia simulation on linear RGB (Machado, Oliveira & Fernandes 2009, severity 1.0). */
 function deutan(r: number, g: number, b: number): [number, number, number] {
   return [
@@ -144,10 +141,10 @@ export function verdict(ratios: readonly number[], des: readonly number[] = []):
   if (!idx.length) return { p3: 0, median: 0, minRun: 0, pass: false };
   const r = idx.map((i) => ratios[i] ?? 0);
   const d = idx.map((i) => des[i] ?? 0);
-  const p3 = r.filter((x, i) => x >= RULE.lum || (d[i] ?? 0) >= RULE.de).length / r.length;
+  const p3 = r.filter((x, i) => x >= PERIMETER_3D.RULE.lum || (d[i] ?? 0) >= PERIMETER_3D.RULE.de).length / r.length;
   const median = pct(r, 0.5);
-  const minRun = longestRun(r.map((x, i) => x < RULE.weakLum && (d[i] ?? 0) < RULE.weakDe));
-  return { p3, median, minRun, pass: p3 >= RULE.share && median >= RULE.median && minRun <= RULE.run };
+  const minRun = longestRun(r.map((x, i) => x < PERIMETER_3D.RULE.weakLum && (d[i] ?? 0) < PERIMETER_3D.RULE.weakDe));
+  return { p3, median, minRun, pass: p3 >= PERIMETER_3D.RULE.share && median >= PERIMETER_3D.RULE.median && minRun <= PERIMETER_3D.RULE.run };
 }
 
 /**

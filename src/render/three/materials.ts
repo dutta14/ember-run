@@ -1,5 +1,5 @@
 import { BackSide, Color, MeshBasicMaterial, MeshLambertMaterial, type MeshLambertMaterialParameters, type Vector4, type WebGLProgramParametersWithUniforms } from 'three';
-import { GROUND_ART } from '../../config/art/ground';
+import { GROUND_ART } from '../../config/look/ground';
 
 /**
  * Depth fog shared by every lit material (design spec §2): density grows with distance

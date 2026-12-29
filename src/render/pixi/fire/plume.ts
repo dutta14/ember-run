@@ -1,16 +1,14 @@
 import { Sprite, type Container } from 'pixi.js';
-import { FIRE_FX } from '../../../config/view';
+import { FIRE_FX } from '../../../config/look/fire';
 import type { FireGrid } from '../../../sim/fire';
 import { valueNoise1D } from '../../../sim/noise';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED, mix } from '../../shared/palette';
+import { mix } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { ViewFlags } from '../terrainView';
 import type { Textures } from '../textures';
-
-const PLUME_LIT = 0xb2603a;
-const PLUME_DARK = 0x2a2124;
-const PLUME_TOP = 0x5a4d4e;
+import { PALETTE } from '../../../config/look/palette';
+import { PLUME_2D } from '../../../config/look/pixi/fire';
 
 interface PlumePuff {
   sprite: Sprite;
@@ -32,7 +30,7 @@ export class Plume {
     // Plume: a lit base glow, then big puffs cycling up a wind-bent column.
     this.base = new Sprite(tex.softDisc);
     this.base.anchor.set(0.5);
-    this.base.tint = FIXED.frontGlow;
+    this.base.tint = PALETTE.FIXED.frontGlow;
     this.base.blendMode = 'add';
     this.base.visible = false;
     if (spectacle) {
@@ -89,7 +87,7 @@ export class Plume {
       sp.y = y;
       sp.width = sp.height = size;
       sp.rotation = p.seed + time * 0.05 * (i % 2 === 0 ? 1 : -1);
-      sp.tint = u < 0.22 ? mix(PLUME_LIT, PLUME_DARK, u / 0.22) : mix(PLUME_DARK, PLUME_TOP, (u - 0.22) / 0.78);
+      sp.tint = u < 0.22 ? mix(PLUME_2D.PLUME_LIT, PLUME_2D.PLUME_DARK, u / 0.22) : mix(PLUME_2D.PLUME_DARK, PLUME_2D.PLUME_TOP, (u - 0.22) / 0.78);
       sp.alpha = 0.95 * Math.min(1, u / 0.08) * Math.min(1, (1 - u) / 0.3);
     }
     const base = this.base;

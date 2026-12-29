@@ -1,5 +1,6 @@
 import { h01 } from './frame';
 import { pickSpecies, treeHash, type Species } from './treeSpecies';
+import { BACKDROP_ROWS_3D } from '../../config/look/three/trees';
 
 /**
  * M4.94 W16 (design spec §6): clumped backdrop rows. A 2-octave clump field on world x sets dense stands
@@ -42,18 +43,6 @@ export function createRowTrees(cap = 256): RowTrees {
   return { n: 0, x: new Float64Array(cap), h: new Float64Array(cap), slot: new Int32Array(cap) };
 }
 
-const DENSE = 0.65;
-const FINE = 0.7;
-/** Keep rates on the fine lattice: dense stands, normal forest, thin stretch next to a clearing value. */
-const KEEP_DENSE = 1;
-const KEEP = 0.62;
-const KEEP_THIN = 0.4;
-const THIN_BAND = 0.12;
-const EDGE_BAND = 0.08;
-const WARM = 8;
-/** Clearings keep this margin (m) inside their cell, so two neighbouring clearings never merge. */
-const CELL_MARGIN = 3;
-
 function vnoise(x: number, key: number): number {
   const i = Math.floor(x);
   const t = x - i;
@@ -76,16 +65,14 @@ export function clearingAt(p: RowParams, key: number, x: number, out: [number, n
     return out;
   }
   const w = p.clearW[0] + (p.clearW[1] - p.clearW[0]) * h01(c, key + 22);
-  const room = Math.max(0, p.wave - w - 2 * CELL_MARGIN);
-  out[0] = c * p.wave + CELL_MARGIN + room * h01(c, key + 23);
+  const room = Math.max(0, p.wave - w - 2 * BACKDROP_ROWS_3D.CELL_MARGIN);
+  out[0] = c * p.wave + BACKDROP_ROWS_3D.CELL_MARGIN + room * h01(c, key + 23);
   out[1] = out[0] + w;
   return out;
 }
 
 const clr: [number, number] = [0, 0];
 const clr2: [number, number] = [0, 0];
-/** Longest run (× spacing, ÷ tier density) thinning may leave between two trees outside a clearing. */
-const MAX_GAP = 2.2;
 
 function inClearing(p: RowParams, key: number, x: number): boolean {
   clearingAt(p, key, x, clr2);
@@ -111,16 +98,9 @@ function slotX(p: RowParams, key: number, j: number, step: number): number {
   return (j + 0.5) * step + (h01(j, key + 1) - 0.5) * 2 * p.jitter * step;
 }
 
-/**
- * Instance budget (decision 18): at most BLOCK_MAX of every world-fixed BLOCK lattice slots stand, so no
- * stretch is denser than one tree per `spacing` (the old even row) and a window never needs edge trimming.
- */
-const BLOCK = 6;
-const BLOCK_MAX = 4;
 /** How far back (slots) the gap cap looks for the last planned tree before falling back to a world-fixed phase. */
 const LOOK = 64;
-const TWIN_UP = 1.11;
-const TWIN_DOWN = 0.9;
+
 const NONE = 0;
 const BASE = 1;
 const EDGE = 2;
@@ -132,7 +112,7 @@ function slotKind(p: RowParams, key: number, j: number, step: number, dens: numb
   if (inClearing(p, key, x)) return CLEAR;
   if (inClearing(p, key, slotX(p, key, j - 1, step)) || inClearing(p, key, slotX(p, key, j + 1, step))) return EDGE;
   const f = clumpField(p, key, x);
-  const keep = f > DENSE ? KEEP_DENSE : f < p.clear + THIN_BAND ? KEEP_THIN : KEEP;
+  const keep = f > BACKDROP_ROWS_3D.DENSE ? BACKDROP_ROWS_3D.KEEP_DENSE : f < p.clear + BACKDROP_ROWS_3D.THIN_BAND ? BACKDROP_ROWS_3D.KEEP_THIN : BACKDROP_ROWS_3D.KEEP;
   return h01(j, key + 2) < keep * dens ? BASE : NONE;
 }
 
@@ -160,20 +140,25 @@ function rawH(p: RowParams, key: number, j: number, x: number): number {
   const f = clumpField(p, key, x);
   const ck = Math.min(1, Math.max(0, (f - p.clear) / (1 - p.clear)));
   let H = p.hMin + (p.hMax - p.hMin) * (0.55 * ck + 0.45 * h01(j, key + 4));
-  const nearClear = (clr[1] > clr[0] && Math.min(Math.abs(x - clr[0]), Math.abs(x - clr[1])) < 1.5 * p.spacing) || f < p.clear + EDGE_BAND;
+  const nearClear = (clr[1] > clr[0] && Math.min(Math.abs(x - clr[0]), Math.abs(x - clr[1])) < 1.5 * p.spacing) || f < p.clear + BACKDROP_ROWS_3D.EDGE_BAND;
   if (nearClear) H *= 0.85;
   if (h01(j, key + 5) < p.tall) H = p.tallH * p.hMax;
   return H;
 }
 
-const blk = new Uint8Array(BLOCK);
-const pri = new Float64Array(BLOCK);
+/** Scratch for one block, sized to BLOCK (re-sized only when BLOCK is tuned). */
+let blk = new Uint8Array(0);
+let pri = new Float64Array(0);
 
 /** Standing flags of the BLOCK slots of block b into `blk` (1 = stands). */
 function standBlock(p: RowParams, key: number, b: number, step: number, dens: number, run: number): void {
+  if (blk.length !== BACKDROP_ROWS_3D.BLOCK) {
+    blk = new Uint8Array(BACKDROP_ROWS_3D.BLOCK);
+    pri = new Float64Array(BACKDROP_ROWS_3D.BLOCK);
+  }
   let n = 0;
-  for (let k = 0; k < BLOCK; k++) {
-    const j = b * BLOCK + k;
+  for (let k = 0; k < BACKDROP_ROWS_3D.BLOCK; k++) {
+    const j = b * BACKDROP_ROWS_3D.BLOCK + k;
     const kind = kindAt(p, key, j, step, dens);
     const on = kind === BASE || kind === EDGE || (kind === NONE && forced(p, key, j, step, dens, run));
     blk[k] = on ? 1 : 0;
@@ -181,9 +166,9 @@ function standBlock(p: RowParams, key: number, b: number, step: number, dens: nu
     pri[k] = (kind === BASE ? 0 : 1) + h01(j, key + 6);
     n += blk[k] ?? 0;
   }
-  while (n > BLOCK_MAX) {
+  while (n > BACKDROP_ROWS_3D.BLOCK_MAX) {
     let m = -1;
-    for (let k = 0; k < BLOCK; k++) if (blk[k] && (m < 0 || (pri[k] ?? 0) < (pri[m] ?? 0))) m = k;
+    for (let k = 0; k < BACKDROP_ROWS_3D.BLOCK; k++) if (blk[k] && (m < 0 || (pri[k] ?? 0) < (pri[m] ?? 0))) m = k;
     blk[m] = 0;
     n--;
   }
@@ -196,16 +181,16 @@ function standBlock(p: RowParams, key: number, b: number, step: number, dens: nu
  * block budget keeps every window within the cap; the final clamp is a guard only.
  */
 export function genRow(p: RowParams, key: number, xa: number, xb: number, dens: number, cap: number, out: RowTrees): RowTrees {
-  const step = p.spacing * FINE;
+  const step = p.spacing * BACKDROP_ROWS_3D.FINE;
   const j0 = Math.floor(xa / step);
   const j1 = Math.ceil(xb / step);
-  const run = Math.max(1, Math.floor(MAX_GAP / (FINE * dens)));
+  const run = Math.max(1, Math.floor(BACKDROP_ROWS_3D.MAX_GAP / (BACKDROP_ROWS_3D.FINE * dens)));
   grow(out, j1 - j0 + 1);
   // The twin push chains through neighbours, so the scan must start at a chain start (see below) before j0.
-  for (let back = WARM; ; back *= 2) {
-    const len = j1 - j0 + back + BLOCK + LOOK + 2;
+  for (let back = BACKDROP_ROWS_3D.WARM; ; back *= 2) {
+    const len = j1 - j0 + back + BACKDROP_ROWS_3D.BLOCK + LOOK + 2;
     if (kc.length < len) kc = new Int8Array(len * 2);
-    kc0 = j0 - back - BLOCK - LOOK;
+    kc0 = j0 - back - BACKDROP_ROWS_3D.BLOCK - LOOK;
     kc.fill(-1);
     out.n = 0;
     if (scanRow(p, key, xa, xb, j0, j1, j0 - back, step, dens, run, cap, out) || back > 4096) return out;
@@ -222,17 +207,17 @@ function scanRow(
   let prevH = -1;
   let prevX = -1e9;
   let valid = false;
-  for (let b = Math.floor(js / BLOCK); b * BLOCK <= j1; b++) {
+  for (let b = Math.floor(js / BACKDROP_ROWS_3D.BLOCK); b * BACKDROP_ROWS_3D.BLOCK <= j1; b++) {
     standBlock(p, key, b, step, dens, run);
-    for (let k = 0; k < BLOCK; k++) {
+    for (let k = 0; k < BACKDROP_ROWS_3D.BLOCK; k++) {
       if (!blk[k]) continue;
-      const j = b * BLOCK + k;
+      const j = b * BACKDROP_ROWS_3D.BLOCK + k;
       const x = slotX(p, key, j, step);
       const H0 = rawH(p, key, j, x);
       const near = prevH > 0 && x - prevX < 3 * p.spacing;
       // A pushed height stays within ±6% of its own raw height, so a tree far from the previous one, or
       // whose raw height is > 11% / < 90% of the previous raw height, can't be a twin: the chain restarts.
-      if (prevRaw > 0 && (!near || H0 > prevRaw * TWIN_UP || H0 < prevRaw * TWIN_DOWN)) valid = true;
+      if (prevRaw > 0 && (!near || H0 > prevRaw * BACKDROP_ROWS_3D.TWIN_UP || H0 < prevRaw * BACKDROP_ROWS_3D.TWIN_DOWN)) valid = true;
       let H = H0;
       // No twins: a tree within 4% of its neighbour's final height is pushed 6% away from it.
       if (near && Math.abs(H0 - prevH) < 0.04 * prevH) H = H0 >= prevH ? prevH * 1.06 : prevH * 0.94;

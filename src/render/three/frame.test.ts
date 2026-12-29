@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { FG_FOX_CLEAR, FG_FOX_RAMP, fgTrunkScale, stripX } from './frame';
+import { fgTrunkScale, stripX } from './frame';
+import { FRAME_3D } from '../../config/look/three/scene';
 
 describe('foreground trunk clearance (M3 QA bug b)', () => {
   it('projects a near-camera point onto the strip the way the camera sees it', () => {
@@ -19,18 +20,18 @@ describe('foreground trunk clearance (M3 QA bug b)', () => {
     const f = { camX: 990, camDist: 28 };
     const foxX = 975;
     const x = 978.5;
-    expect(Math.abs(stripX(f, x, 6) - foxX)).toBeLessThan(FG_FOX_CLEAR);
+    expect(Math.abs(stripX(f, x, 6) - foxX)).toBeLessThan(FRAME_3D.FG_FOX_CLEAR);
     expect(fgTrunkScale(stripX(f, x, 6), foxX)).toBe(0);
   });
 
   it('keeps trunks well clear of the fox at full width and thins them smoothly in between', () => {
-    expect(fgTrunkScale(500 + FG_FOX_CLEAR + FG_FOX_RAMP + 1, 500)).toBe(1);
-    expect(fgTrunkScale(500 - FG_FOX_CLEAR - FG_FOX_RAMP - 1, 500)).toBe(1);
-    const mid = fgTrunkScale(500 + FG_FOX_CLEAR + FG_FOX_RAMP / 2, 500);
+    expect(fgTrunkScale(500 + FRAME_3D.FG_FOX_CLEAR + FRAME_3D.FG_FOX_RAMP + 1, 500)).toBe(1);
+    expect(fgTrunkScale(500 - FRAME_3D.FG_FOX_CLEAR - FRAME_3D.FG_FOX_RAMP - 1, 500)).toBe(1);
+    const mid = fgTrunkScale(500 + FRAME_3D.FG_FOX_CLEAR + FRAME_3D.FG_FOX_RAMP / 2, 500);
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(1);
     let prev = 0;
-    for (let d = 0; d <= FG_FOX_CLEAR + FG_FOX_RAMP; d += 0.5) {
+    for (let d = 0; d <= FRAME_3D.FG_FOX_CLEAR + FRAME_3D.FG_FOX_RAMP; d += 0.5) {
       const s = fgTrunkScale(500 + d, 500);
       expect(s).toBeGreaterThanOrEqual(prev);
       prev = s;

@@ -9,13 +9,15 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { GROUND_ART } from '../../../config/art/ground';
-import { LAYER } from '../../../config/engine';
+import { GROUND_ART } from '../../../config/look/ground';
+import { LAYER } from '../../../config/rules/engine';
 import { CELL_BURNING, CELL_BURNT } from '../../../sim/fire';
 import { type HandleOf, kitGeometry } from '../content/kit';
 import { h01, type Frame } from '../frame';
 import { emissiveLambert, lambert, type FogUniforms } from '../materials';
-import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_FLAT, TRAMPLE_TILT, TRAMPLE_TINT, trampleK } from './shared';
+import { C_CHAR, C_EMBER, C_MEADOW, C_PATCH, C_TRAMPLE, GRID_COLS, TRAMPLE_TILT, trampleK } from './shared';
+import { TERRAIN_SHARED_3D } from '../../../config/look/three/terrain';
+import { liveColor } from '../liveColor';
 
 /** The understorey's content: the `shrub` and `tuft` scenery kits. */
 export interface UnderstoreyKits {
@@ -24,7 +26,7 @@ export interface UnderstoreyKits {
 }
 
 // M96-1: low dark stubble (L* 16, ~9 L* under the ash), not black spikes.
-const C_STUBBLE = new Color(GROUND_ART.ASH.stubble);
+const C_STUBBLE = liveColor(() => GROUND_ART.ASH.stubble);
 
 /** Shrubs (leaf-mass lobes, charred stumps once burnt) and grass tufts (blade clusters, ash stubble). */
 export class Understorey {
@@ -89,23 +91,23 @@ export class Understorey {
         // §4.1b: a small charred stump instead of vanishing.
         k = 0.32;
         ky = 0.7;
-        col.copy(C_CHAR);
+        col.copy(C_CHAR());
       } else if (st === CELL_BURNING && fire) {
         const I = fire.layerIntensity(c, LAYER.SHRUB);
         const left = fire.cellFuel(c, LAYER.SHRUB) / (fire.cellFuel0(c, LAYER.SHRUB) || 1);
         k = 0.55 + 0.45 * left;
-        col.copy(C_CHAR).lerp(this.tmp.setHex(0x3a2418), left);
+        col.copy(C_CHAR()).lerp(this.tmp.setHex(0x3a2418), left);
         // M96-5: a charcoal mass with a low ember glow under the flame cards, not a salmon blob.
         const e = GROUND_ART.PROP_FIRE.shrubEm[0] + GROUND_ART.PROP_FIRE.shrubEm[1] * I;
-        er = C_EMBER.r * e;
-        eg = C_EMBER.g * e;
-        eb = C_EMBER.b * e;
+        er = C_EMBER().r * e;
+        eg = C_EMBER().g * e;
+        eb = C_EMBER().b * e;
       } else {
         col.copy(f.colors.shrub);
         col.offsetHSL(0, 0, (hs - 0.5) * 0.04);
         if (fire?.isTrampled(c)) {
-          ky = TRAMPLE_FLAT;
-          col.lerp(C_TRAMPLE, TRAMPLE_TINT);
+          ky = TERRAIN_SHARED_3D.TRAMPLE_FLAT;
+          col.lerp(C_TRAMPLE, TERRAIN_SHARED_3D.TRAMPLE_TINT);
         }
       }
       this.v.set(x, t.heightAt(x) - 0.05, z);
@@ -164,10 +166,10 @@ export class Understorey {
         this.q.setFromAxisAngle(this.e.set(0, 0, 1), -lean);
         this.q2.setFromAxisAngle(this.e.set(0, 1, 0), hs * 9);
         this.q.multiply(this.q2);
-        this.s.set(sc, sc * (burnt ? GROUND_ART.ASH.stubbleH[0] + GROUND_ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TRAMPLE_FLAT) * flat), sc);
+        this.s.set(sc, sc * (burnt ? GROUND_ART.ASH.stubbleH[0] + GROUND_ART.ASH.stubbleH[1] * h01(c, 510 + r + j) : 0.75 + 0.7 * h01(c, 500 + r + j)) * (1 - (1 - TERRAIN_SHARED_3D.TRAMPLE_FLAT) * flat), sc);
         this.m.compose(this.v, this.q, this.s);
         this.tufts.setMatrixAt(n, this.m);
-        if (burnt) col.copy(C_STUBBLE).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
+        if (burnt) col.copy(C_STUBBLE()).offsetHSL(0, 0, (h01(c, 520 + r + j) - 0.5) * 0.08);
         else {
           // W6: the instance colour is the blade tip (calm GROUND_ART.GRASS.tip), the vertex ramp darkens the base.
           col
@@ -178,7 +180,7 @@ export class Understorey {
           const dk = h01(c, 700 + r + j);
           if (dk > 0.7) col.lerp(C_MEADOW, (dk - 0.7) * 2.2 * (1 - f.n));
           else if (dk < 0.18) col.lerp(C_PATCH, 0.5 * (1 - f.n));
-          if (flat > 0) col.lerp(C_TRAMPLE, TRAMPLE_TINT * flat);
+          if (flat > 0) col.lerp(C_TRAMPLE, TERRAIN_SHARED_3D.TRAMPLE_TINT * flat);
         }
         this.tufts.setColorAt(n, col);
         n++;

@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { SIM } from '../config/engine';
-import { SMOKE } from '../config/fire';
+import { SIM } from '../config/rules/engine';
+import { SMOKE } from '../config/rules/fire';
 import { FireGrid } from './fire';
 import { createSmoke, sampleSmoke, stepSmoke } from './smoke';
 import { flatTerrain } from './testHelpers';

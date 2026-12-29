@@ -1,12 +1,11 @@
 import { Graphics } from 'pixi.js';
-import { FIRE_ART } from '../../config/art/fire';
+import { FIRE_ART } from '../../config/look/fire';
 import { smoothstep } from '../shared/palette';
 import type { Camera } from './camera';
+import { SMOKE_VEIL_2D } from '../../config/look/pixi/scene';
 
 /** Bands in the short ramp from the clear zone to full haze (one Graphics, one draw call). */
 const BANDS = 12;
-const RAMP_M = 6;
-const MAX_ALPHA = 0.45;
 
 /**
  * M4 A11 Pixi smoke veil (design spec §8): `HAZE` alpha += 0.45·s beyond fox + 14 m at s = 1 (the 3D
@@ -17,10 +16,10 @@ export class SmokeVeil {
 
   draw(cam: Camera, foxX: number, smoke: number): void {
     const g = this.view.clear();
-    const k = MAX_ALPHA * smoke * smoothstep(0.15, 1, smoke);
+    const k = SMOKE_VEIL_2D.MAX_ALPHA * smoke * smoothstep(0.15, 1, smoke);
     if (k < 0.005) return;
     const near = 70 + (14 - 70) * smoke;
-    const far = near + RAMP_M;
+    const far = near + SMOKE_VEIL_2D.RAMP_M;
     const color = FIRE_ART.SMOKE.top[1];
     for (let i = 0; i < BANDS; i++) {
       const x0 = cam.sx(foxX + near + ((far - near) * i) / BANDS);

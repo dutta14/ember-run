@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { hexLin, luminance } from '../colorMath';
 import { airborneShadow, backdropWanted, contourColor, fade, lookParams } from './params';
 import { bgFromStrips } from './sense';

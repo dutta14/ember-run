@@ -1,7 +1,7 @@
 import { Color, PerspectiveCamera, Vector2, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { SkyAnchor, aerialAt, calmAerial, hazeW, horizonFrac, skyAt, sunInBand, type SunPlace } from './skyAnchor';
 
 const A = SKY_ART.SKY_ANCHOR;

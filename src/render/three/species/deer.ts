@@ -1,36 +1,43 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, OctahedronGeometry } from 'three';
-import { ACTOR_ART } from '../../../config/art/actors';
+import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { airKey } from './gait';
-import { FIXED } from '../../shared/palette';
 import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
-import { FORE_Y, HEAD, NECK_BASE, NECK_LEN, NECK_UP, SWING } from './deerFrame';
+import { deerHeadX, deerHeadY, NECK_UP } from './deerFrame';
 import type { FollowerParts, Limb, LimbPose } from './types';
+import { DEER_3D, DEER_FRAME_3D, DEER_COLORS_3D, DEER_POSE_3D } from '../../../config/look/actors/deer';
+import { PALETTE } from '../../../config/look/palette';
 
 /**
  * Design spec §1: a low-poly doe in fox-local units (the rabbit render scale is 1.5× the fox's, hence `scale`).
  * Owner M4: same "grounded stylized" form as the fox: deep chest, tucked waist, haunch, a neck rising ~55°,
  * a tapered head with large ears, and jointed legs (forearm + cannon, a backward hind hock, dark hooves).
  */
-// M4.5 art review A4: back #8a5a3a → flank #c9a27a, belly #e8dcc8 only below 35% of the body height.
-const coat = lin(0xc9a27a);
-/** Spec D3: dorsal #94704c, flank #bc9a72 (the M4 coat), ventral #efe6d8; white throat, rump, eye ring, muzzle band. */
-const C = {
-  coat,
-  // M4.5 final pass: a darker back for more value separation from the flank under fire light.
-  back: lin(0x6e452c),
-  side: coat.clone().lerp(new Color(FIXED.foxCream), 0.12),
-  belly: lin(0xe8dcc8),
-  white: lin(0xf6f1e8),
-  earIn: lin(0xe6cbb8),
-  earRim: lin(0x5a4232),
-  hoof: lin(0x4a362a),
-  // M4.5 final pass: lower leg / hock tone (lighter than the back) and the pale inner leg.
-  shank: lin(0x9a7354),
-  inner: lin(0xe0d0b8),
-  nose: lin(0x1e1612),
-  eye: lin(0x140e0a),
-  glint: lin(0xfff8ec),
-};
+/**
+ * Spec D3: dorsal #94704c, flank #bc9a72 (the M4 coat), ventral #efe6d8; white throat, rump, eye ring, muzzle band.
+ * Filled from config each time the actor is built (decision 28), so a live edit shows on the next build.
+ */
+export function deerColors() {
+  // M4.5 art review A4: back #8a5a3a → flank #c9a27a, belly #e8dcc8 only below 35% of the body height.
+  const coat = lin(DEER_3D.coat);
+  return {
+    coat,
+    // M4.5 final pass: a darker back for more value separation from the flank under fire light.
+    back: lin(DEER_COLORS_3D.back),
+    side: coat.clone().lerp(new Color(PALETTE.FIXED.foxCream), DEER_COLORS_3D.sideCreamMix),
+    belly: lin(DEER_COLORS_3D.belly),
+    white: lin(DEER_COLORS_3D.white),
+    earIn: lin(DEER_COLORS_3D.earIn),
+    earRim: lin(DEER_COLORS_3D.earRim),
+    hoof: lin(DEER_COLORS_3D.hoof),
+    // M4.5 final pass: lower leg / hock tone (lighter than the back) and the pale inner leg.
+    shank: lin(DEER_COLORS_3D.shank),
+    inner: lin(DEER_COLORS_3D.inner),
+    nose: lin(DEER_COLORS_3D.nose),
+    eye: lin(DEER_COLORS_3D.eye),
+    glint: lin(DEER_COLORS_3D.glint),
+  };
+}
+let C: ReturnType<typeof deerColors>;
 const tmp = new Color();
 
 /** Dorsal → flank → ventral by normal, blended (soft-edged, never a hard paint line) so it follows each part's curve. */
@@ -42,13 +49,10 @@ const coatPaint: Painter = (_x, _y, _z, _nx, ny) =>
     .lerp(C.belly, smooth(-0.4, -0.75, ny))
     .clone();
 
-/** Forearm / gaskin and cannon lengths; leg pivots sit inside the chest and the haunch. */
-const UPPER = 0.24;
-const CANNON = 0.27;
 const AIR = ACTOR_ART.MOTION.air.deer.legs;
-const HIND_Y = 0.535;
+
 /** Resting gaskin slope (backward) and the cannon's matching forward angle: the hock points back. */
-const HOCK = 25 * DEG;
+const hock = (): number => DEER_POSE_3D.hockDeg * DEG;
 
 /**
  * D5: torso colour by height through the body (y 0.5 belly … 0.9 withers), not by each part's normal, so the
@@ -89,11 +93,12 @@ function deerBody(): Shape {
 function deerNeck(): Shape {
   const nx = Math.cos(NECK_UP);
   const ny = Math.sin(NECK_UP);
-  const [hx, hy] = HEAD;
+  const hx = deerHeadX();
+  const hy = deerHeadY();
   const parts = [
-    part(new CylinderGeometry(0.06, 0.14, NECK_LEN + 0.08, 7, 1), 1, 1, 0.8, (nx * NECK_LEN) / 2, (ny * NECK_LEN) / 2, 0, (_x, _y, _z, nnx) => tmp.copy(C.coat).lerp(C.back, smooth(0.1, -0.6, nnx)).lerp(C.side, smooth(0.4, 0.8, nnx)).clone(), 0, 0, NECK_UP - 90 * DEG),
+    part(new CylinderGeometry(0.06, 0.14, DEER_FRAME_3D.NECK_LEN + 0.08, 7, 1), 1, 1, 0.8, (nx * DEER_FRAME_3D.NECK_LEN) / 2, (ny * DEER_FRAME_3D.NECK_LEN) / 2, 0, (_x, _y, _z, nnx) => tmp.copy(C.coat).lerp(C.back, smooth(0.1, -0.6, nnx)).lerp(C.side, smooth(0.4, 0.8, nnx)).clone(), 0, 0, NECK_UP - 90 * DEG),
     // White throat patch under the jaw (D6: large enough to read at 1×).
-    part(ico(0), 0.05, 0.08, 0.06, nx * NECK_LEN + 0.03, ny * NECK_LEN - 0.05, 0, (_x, _y, _z, nnx) => tmp.copy(C.coat).lerp(C.white, smooth(-0.1, 0.5, nnx)).clone(), 0, 0, -30 * DEG),
+    part(ico(0), 0.05, 0.08, 0.06, nx * DEER_FRAME_3D.NECK_LEN + 0.03, ny * DEER_FRAME_3D.NECK_LEN - 0.05, 0, (_x, _y, _z, nnx) => tmp.copy(C.coat).lerp(C.white, smooth(-0.1, 0.5, nnx)).clone(), 0, 0, -30 * DEG),
     // Skull and a tapered muzzle angled down; the muzzle has a pale band behind the dark nose (D3).
     part(ico(), 0.095, 0.075, 0.065, hx - 0.01, hy - 0.03, 0, (_x, _y, _z, _nx, nny) => tmp.copy(C.coat).lerp(C.back, smooth(0.4, 0.9, nny)).lerp(C.belly, smooth(-0.3, -0.7, nny)).clone()),
     part(new CylinderGeometry(0.028, 0.058, 0.15, 7, 2), 1, 1, 0.9, hx + 0.1, hy - 0.08, 0, (_x, y, _z, _nx, nny) => (y > 0.035 ? C.white : nny < -0.4 && y < 0 ? C.belly : C.coat), 0, 0, -120 * DEG),
@@ -128,8 +133,8 @@ function deerEar(): Shape {
 function upperLeg(): Shape {
   return shape([
     // D6: a muscled forearm / gaskin tapering 1.0 → 0.55 into a bony knee / hock knob set 0.02 behind the line.
-    part(new CylinderGeometry(0.048, 0.026, UPPER, 6, 1), 1, 1, 1, 0, -UPPER / 2, 0, (x, y, z, nx, ny, nz) => coatPaint(x, y, z, nx, ny, nz).clone().lerp(C.inner, 0.45 * smooth(0.1, -0.6, nx) * smooth(-0.04, -UPPER, y))),
-    part(ico(0), 0.026, 0.03, 0.026, -0.012, -UPPER, 0, C.shank),
+    part(new CylinderGeometry(0.048, 0.026, DEER_3D.UPPER, 6, 1), 1, 1, 1, 0, -DEER_3D.UPPER / 2, 0, (x, y, z, nx, ny, nz) => coatPaint(x, y, z, nx, ny, nz).clone().lerp(C.inner, 0.45 * smooth(0.1, -0.6, nx) * smooth(-0.04, -DEER_3D.UPPER, y))),
+    part(ico(0), 0.026, 0.03, 0.026, -0.012, -DEER_3D.UPPER, 0, C.shank),
   ]);
 }
 
@@ -137,18 +142,18 @@ function upperLeg(): Shape {
 function cannon(): Shape {
   return shape([
     // Slim cannon (→ 0.45 of the forearm top), darkening toward the hoof.
-    part(new CylinderGeometry(0.024, 0.02, CANNON, 5, 1), 1, 1, 1, 0, -CANNON / 2, 0, (_x, y, _z, nx) => tmp.copy(C.coat).lerp(C.shank, smooth(-0.05, -0.2, y)).lerp(C.inner, 0.55 * smooth(0.1, -0.6, nx)).clone()),
-    part(new BoxGeometry(0.045, 0.035, 0.035), 1, 1, 1, 0.006, -CANNON - 0.012, 0, C.hoof),
+    part(new CylinderGeometry(0.024, 0.02, DEER_3D.CANNON, 5, 1), 1, 1, 1, 0, -DEER_3D.CANNON / 2, 0, (_x, y, _z, nx) => tmp.copy(C.coat).lerp(C.shank, smooth(-0.05, -0.2, y)).lerp(C.inner, 0.55 * smooth(0.1, -0.6, nx)).clone()),
+    part(new BoxGeometry(0.045, 0.035, 0.035), 1, 1, 1, 0.006, -DEER_3D.CANNON - 0.012, 0, C.hoof),
   ]);
 }
 
 /** Fore-left, fore-right, hind-left, hind-right. Walk/trot: diagonal pairs (0 & 3, 1 & 2) move together. */
-const HIPS = [
-  [0.22, FORE_Y, 0.075],
-  [0.22, FORE_Y, -0.075],
-  [-0.22, HIND_Y, 0.075],
-  [-0.22, HIND_Y, -0.075],
-] as const;
+const hips = (): Limb['anchors'] => [
+  [0.22, DEER_FRAME_3D.FORE_Y, 0.075],
+  [0.22, DEER_FRAME_3D.FORE_Y, -0.075],
+  [-0.22, DEER_3D.HIND_Y, 0.075],
+  [-0.22, DEER_3D.HIND_Y, -0.075],
+];
 
 const isFore = (i: number): boolean => i < 2;
 const legPhase = (i: number, p: LimbPose): number => p.phase + (i === 0 || i === 3 ? 0 : Math.PI);
@@ -159,26 +164,26 @@ const legs = (): Limb => {
   return {
     geo: up.geo,
     hull: up.hull,
-    anchors: HIPS,
+    anchors: hips(),
     pose: (i, p, out) => {
-      const swing = Math.sin(legPhase(i, p)) * SWING * p.stride;
-      const rest = isFore(i) ? 0 : -HOCK;
+      const swing = Math.sin(legPhase(i, p)) * DEER_FRAME_3D.SWING * p.stride;
+      const rest = isFore(i) ? 0 : -hock();
       // M4.9 owner bug: off the ground the trot gives way to the bound (take-off → tucked/trailing → reach).
       const gait = rest + swing + (airKey(isFore(i) ? AIR.foreUp : AIR.hindUp, p.jump) - rest - swing) * p.air;
       // Lying down: forearms fold back under the chest, gaskins swing forward under the belly.
-      const fold = isFore(i) ? -0.25 : 1.25;
+      const fold = isFore(i) ? DEER_POSE_3D.legs.fold : DEER_POSE_3D.legs.fold2;
       out.set(0, 0, gait * (1 - p.fold) + fold * p.fold);
     },
     lower: {
       geo: lo.geo,
       hull: lo.hull,
-      anchors: [[0, -UPPER, 0]],
+      anchors: [[0, -DEER_3D.UPPER, 0]],
       pose: (i, _j, p, out) => {
         // Lift: the fore knee flexes (hoof back), the hind hock closes (hoof up under the body).
         const lift = Math.max(0, Math.cos(legPhase(i, p))) * Math.min(1, p.stride);
-        const step = isFore(i) ? -1.1 * lift : HOCK + 0.8 * lift;
+        const step = isFore(i) ? DEER_POSE_3D.legs.lower.pose.step * lift : hock() + DEER_POSE_3D.legs.lower.pose.step2 * lift;
         const walk = step + (airKey(isFore(i) ? AIR.foreLo : AIR.hindLo, p.jump) - step) * p.air;
-        const fold = isFore(i) ? -2.5 : -2.6;
+        const fold = isFore(i) ? DEER_POSE_3D.legs.lower.pose.fold : DEER_POSE_3D.legs.lower.pose.fold2;
         out.set(0, 0, walk * (1 - p.fold) + fold * p.fold);
       },
     },
@@ -191,25 +196,34 @@ const neck = (): Limb => {
   return {
     geo: n.geo,
     hull: n.hull,
-    anchors: [NECK_BASE],
+    anchors: [DEER_FRAME_3D.NECK_BASE],
     // Head bob twice per stride; the head comes up a touch when alert (`ear` > 0).
-    pose: (_i, p, out) => out.set(0, 0, -0.06 * Math.sin(2 * p.phase) * p.stride + 0.4 * p.ear - 0.05 * p.fold),
+    pose: (_i, p, out) => out.set(0, 0, DEER_POSE_3D.neck.setZ * Math.sin(2 * p.phase) * p.stride + DEER_POSE_3D.neck.setZ2 * p.ear - DEER_POSE_3D.neck.setZ3 * p.fold),
     lower: {
       geo: ear.geo,
       hull: ear.hull,
       anchors: [
-        [HEAD[0] - 0.05, HEAD[1] + 0.02, 0.05],
-        [HEAD[0] - 0.05, HEAD[1] + 0.02, -0.05],
+        [deerHeadX() - 0.05, deerHeadY() + 0.02, 0.05],
+        [deerHeadX() - 0.05, deerHeadY() + 0.02, -0.05],
       ],
       pose: (_i, j, p, out) => {
         const side = j === 0 ? 1 : -1;
         // Each ear flicks on its own ~3 s rhythm (a 0.12 s twitch).
-        const period = 2.6 + j * 0.9;
-        const flick = (p.t + j * 1.3) % period < 0.12 ? 0.5 : 0;
-        out.set(side * (30 * DEG + flick), 0, -10 * DEG + p.ear * 0.25);
+        const period = DEER_POSE_3D.neck.lower.pose.period + j * DEER_POSE_3D.neck.lower.pose.period2;
+        const flick = (p.t + j * DEER_POSE_3D.neck.lower.pose.flick) % period < DEER_POSE_3D.neck.lower.pose.flick2 ? 0.5 : 0;
+        out.set(side * (DEER_POSE_3D.neck.lower.pose.setX * DEG + flick), 0, DEER_POSE_3D.neck.lower.pose.setZ * DEG + p.ear * DEER_POSE_3D.neck.lower.pose.setZ2);
       },
     },
   };
 };
 
-export const deer: FollowerParts = { body: deerBody, limbs: () => [legs(), neck()] };
+export const deer: FollowerParts = {
+  body: () => {
+    C = deerColors();
+    return deerBody();
+  },
+  limbs: () => {
+    C = deerColors();
+    return [legs(), neck()];
+  },
+};

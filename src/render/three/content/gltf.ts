@@ -3,10 +3,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { ContentEntry } from '../../../content/schema';
 import { withOutlineNormals } from '../geometry';
-import { createActorLook, DEFAULT_LOOK_SPEC } from '../look';
+import { createActorLook } from '../look';
 import { MaterialAdapter } from './adaptMaterial';
 import { parseTree } from './treeConform';
 import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
+import { MATERIALS_3D } from '../../../config/look/three/scene';
 
 /**
  * The authored path (architecture §5), its own lazy chunk with `GLTFLoader` and `SkeletonUtils`: the loader imports
@@ -31,7 +32,7 @@ function texturesOf(m: Material, out: Set<Texture>): void {
 export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx: LookContext): Promise<ModelContent> {
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
   const small = entry.sizeClass === 'small-animal' || entry.sizeClass === 'prop-small';
-  const look = createActorLook(ctx.fog, { ...DEFAULT_LOOK_SPEC, contour: small ? 'small' : 'large', length: entry.heightM ?? DEFAULT_LOOK_SPEC.length }, ctx.ember, 'content');
+  const look = createActorLook(ctx.fog, { ...MATERIALS_3D.DEFAULT_LOOK_SPEC, contour: small ? 'small' : 'large', length: entry.heightM ?? MATERIALS_3D.DEFAULT_LOOK_SPEC.length }, ctx.ember, 'content');
   const adapter = new MaterialAdapter(ctx, look);
   const geos = new Set<Mesh['geometry']>();
   const sources = new Set<Material>();

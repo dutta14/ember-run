@@ -1,28 +1,33 @@
 import { Color, OctahedronGeometry, type BufferGeometry } from 'three';
-import { FIXED } from '../../shared/palette';
 import { mergeOwned } from '../geometry';
 import { DEG, eye, ico, lin, loft, part, shape, smooth, type LoftPainter, type Shape } from './kit';
 import type { FollowerParts, Limb } from './types';
+import { PALETTE } from '../../../config/look/palette';
+import { RABBIT_COLORS_3D, RABBIT_POSE_3D } from '../../../config/look/actors/rabbit';
 
 /**
  * M4.5 A7: the cottontail (actor-fidelity-spec §5.2), rabbit-local units (feet y 0, facing +x).
  * A lofted pear body (haunch mass at the rear, a short neck), an agouti coat (darker ticked back, warm
  * flank, cream belly), long ears with a dark rim and pink inner, a white scut and a big eye with a catchlight.
+ * Filled from config each time the actor is built (decision 28), so a live edit shows on the next build.
  */
-const C = {
-  back: lin(0x8a725a),
-  // Art review A7: flank L −10% so it separates from the cream halo/backdrop in fire.
-  flank: lin(0xa08a70),
-  belly: lin(FIXED.rabbitBelly),
-  cream: lin(0xefe6d8),
-  rim: lin(0x3a2e24),
-  earIn: lin(0xe7b7a8),
-  scut: lin(0xfbf6ee),
-  nose: lin(0xb48e88),
-  eye: lin(0x1c120c),
-  ring: lin(0xe9dcc4),
-  foot: lin(0xa48c70),
-};
+export function rabbitColors() {
+  return {
+    back: lin(RABBIT_COLORS_3D.back),
+    // Art review A7: flank L −10% so it separates from the cream halo/backdrop in fire.
+    flank: lin(RABBIT_COLORS_3D.flank),
+    belly: lin(PALETTE.FIXED.rabbitBelly),
+    cream: lin(RABBIT_COLORS_3D.cream),
+    rim: lin(RABBIT_COLORS_3D.rim),
+    earIn: lin(RABBIT_COLORS_3D.earIn),
+    scut: lin(RABBIT_COLORS_3D.scut),
+    nose: lin(RABBIT_COLORS_3D.nose),
+    eye: lin(RABBIT_COLORS_3D.eye),
+    ring: lin(RABBIT_COLORS_3D.ring),
+    foot: lin(RABBIT_COLORS_3D.foot),
+  };
+}
+let C: ReturnType<typeof rabbitColors>;
 
 const tmp = new Color();
 
@@ -111,8 +116,17 @@ const ears = (): Limb => ({
   ],
   // Upright and a little back at rest; laid back along the spine at a run (half-bound), the far ear trailing more.
   pose: (i, p, out) => {
-    out.set(i === 0 ? 0.14 : -0.14, 0, -(i === 0 ? 8 : 14) * DEG + p.ear - 38 * DEG * p.stride);
+    out.set(i === 0 ? RABBIT_POSE_3D.ears.splayNear : RABBIT_POSE_3D.ears.splayFar, 0, -(i === 0 ? RABBIT_POSE_3D.ears.restNearDeg : RABBIT_POSE_3D.ears.restFarDeg) * DEG + p.ear - RABBIT_POSE_3D.ears.runLayBackDeg * DEG * p.stride);
   },
 });
 
-export const rabbit: FollowerParts = { body: rabbitBody, limbs: () => [ears()] };
+export const rabbit: FollowerParts = {
+  body: () => {
+    C = rabbitColors();
+    return rabbitBody();
+  },
+  limbs: () => {
+    C = rabbitColors();
+    return [ears()];
+  },
+};

@@ -1,19 +1,13 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, NormalBlending, ShaderMaterial, Vector3 } from 'three';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { halfWidthAt, h01, type Frame } from './frame';
 import { LUMA_GLSL } from './colorMath';
 import { COVERAGE_GLSL, NOISE_GLSL } from './materials';
 import { calmAerial, hazeW } from './skyAnchor';
+import { RIDGES_3D } from '../../config/look/three/terrain';
 
 type RidgeDef = (typeof SKY_ART.RIDGES)[number];
 
-/**
- * The camera here is a 30° side-on view, so the spec's "height above trend" (§C.1, written
- * for a wider frame) is scaled to keep the far range inside the sky band; `BASE` lifts each
- * layer like M2's parallax rows did. Far → near (R4, R3, R2, R1).
- */
-const H_SCALE = [0.26, 0.28, 0.34, 0.42] as const;
-const BASE = [2, 0, 0, 0] as const;
 /** Max columns per strip (the step coarsens past it). */
 const COLS = 160;
 const ROWS = 6;
@@ -99,7 +93,7 @@ void main() {
 }
 `;
 
-const FRAG = /* glsl */ `
+const FRAG = (): string => /* glsl */ `
 uniform vec3 uFlat;
 uniform vec3 uRock;
 uniform vec3 uCrest;
@@ -291,7 +285,7 @@ export class Ridges {
         uImpFire: { value: this.impFire },
       };
       // M4.94 W5: coverage-blended edges; still writes depth, and renderOrder keeps far → near.
-      const mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: DoubleSide, transparent: true, depthWrite: true, blending: NormalBlending });
+      const mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(), uniforms: u, side: DoubleSide, transparent: true, depthWrite: true, blending: NormalBlending });
       const mesh = new Mesh(g, mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = -900 + i;
@@ -303,14 +297,14 @@ export class Ridges {
         const gi = new BufferGeometry();
         for (const name of Object.keys(g.attributes)) gi.setAttribute(name, g.getAttribute(name));
         gi.setIndex(g.getIndex());
-        imp = new Mesh(gi, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: DoubleSide, transparent: true, depthWrite: false, blending: NormalBlending }));
+        imp = new Mesh(gi, new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG(), uniforms: u, side: DoubleSide, transparent: true, depthWrite: false, blending: NormalBlending }));
         imp.frustumCulled = false;
         imp.renderOrder = mesh.renderOrder + 0.5;
         imp.name = `ridge-${i}-spires`;
         mesh.add(imp);
       }
       this.meshes.push(mesh);
-      this.layers.push({ def, mesh, imp, x0: Number.NaN, step: def.dx, base: BASE[i] ?? 0, hs: H_SCALE[i] ?? 0.5, meanH: 0 });
+      this.layers.push({ def, mesh, imp, x0: Number.NaN, step: def.dx, base: RIDGES_3D.BASE[i] ?? 0, hs: RIDGES_3D.H_SCALE[i] ?? 0.5, meanH: 0 });
     });
   }
 

@@ -1,5 +1,5 @@
-import { SIM } from '../../config/engine';
-import { FOX } from '../../config/fox';
+import { SIM } from '../../config/rules/engine';
+import { FOX } from '../../config/rules/fox';
 import { createRng, type Rng } from '../../kernel/rng';
 import type { Input } from '../../sim/types';
 import type { Policy } from '../contract';

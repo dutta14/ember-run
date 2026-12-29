@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { LAYER } from '../config/engine';
-import { EMBER } from '../config/fox';
+import { LAYER } from '../config/rules/engine';
+import { EMBER } from '../config/rules/fox';
 import { createEmbers, spawnDrift, stepEmbers, type EmberState } from './embers';
 import { CELL_BURNING, FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, type FoxState } from './fox';

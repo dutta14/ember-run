@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { LAYER } from '../config/engine';
-import { FOX } from '../config/fox';
+import { LAYER } from '../config/rules/engine';
+import { FOX } from '../config/rules/fox';
 import { FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, exposeFox } from './fox';
 import { createRng } from '../kernel/rng';

@@ -28,8 +28,8 @@
 src/studio-api/          game-owned, the only door
   index.ts               browser API: createActor, setState, setTime,
                          applyLight, applyCamera, tunables()
-  registry.ts            tunable keys → config module and entry,
-                         type, range, label
+  registry.ts            re-exports M9.97's src/config/registry.ts:
+                         key, type, range, label (locate() for save)
   save.node.ts           Node only: writes one key's value into its config file
   registry.test.ts       check 3
   save.test.ts           check 4
@@ -70,8 +70,8 @@ Built in S1 and kept by every later row:
 
 | # | Row | Needed by | Scope | Done when |
 | --- | --- | --- | --- | --- |
-| **S1** | Character tuning | **M9.99 (blocks)**; builds on M9.97's config layout and generated registry | The studio app itself (D18's rules, the API boundary with `src/studio-api/` and its registry, the four checks), plus: pick an animal (fox, rabbit, deer, owlet); play any state (run, jump, wade, huddle, fear, climb out, cheer, and M9.99's shake dry once it exists), scrubbed or in slow motion; sliders for the pose and animation numbers in `src/config/look/` (`config/art/` until M9.97), live; light presets (calm, fire-lit, rain, night) at every quality tier; Save | The owner tunes a rabbit's ear angle and hop, saves, and sees the same change in the game with no code edit. Every actor plays every state under every light preset. No studio code in the game's `dist/`; both player bundles unchanged. The four checks run in CI, and each fails on a deliberate violation (an import past the API, a stale registry key, a save the game doesn't read) |
+| **S1** | Character tuning | **M9.99 (blocks)**; builds on M9.97's config layout and registry ([M9.97 architecture §4, §7](milestones/m9.97/architecture.md#4-declaring-a-tunable)). Starts after M9.97 merges; the owner sees it running on localhost before it merges (owner, 2026-12-28) | The studio app itself (D18's rules, the API boundary with `src/studio-api/` and its registry, the four checks), plus: pick an animal (fox, rabbit, deer, owlet); play any state (run, jump, wade, huddle, fear, climb out, cheer, and M9.99's shake dry once it exists), scrubbed or in slow motion; sliders for the pose and animation numbers in `src/config/look/` (`config/art/` until M9.97), live; light presets (calm, fire-lit, rain, night) at every quality tier; Save | The owner tunes a rabbit's ear angle and hop, saves, and sees the same change in the game with no code edit. Every actor plays every state under every light preset. No studio code in the game's `dist/`; both player bundles unchanged. The four checks run in CI, and each fails on a deliberate violation (an import past the API, a stale registry key, a save the game doesn't read) |
 | **S2** | Camera rigs | M15.7 | Camera presets: side-on, M15.7's three test rigs (35°/8°, 50°/20°, 60°/30°), D15's aerial backburn view and the refuge inset, each with the animals in a stretch of real terrain | The owner compares the three M15.7 rigs on his phone from the studio, and the pick is saved as config |
 | **S3** | Review captures | M16 | A standard capture set for art-direction reviews: every actor and state, calm and fire-lit, every tier, 1× and 2×, from the S2 cameras. Replaces the per-milestone screenshot scripts in `scripts/` as each one's milestone is next touched | The capture set reproduces the shots the M16 art review needs, in one command |
 | **S4** | Authored asset review | M16 (A1, the fox) | Load an authored model next to the procedural one it replaces, under the same lights, cameras and tiers, for the asset gate and D13 | The art director runs A1's gate from the studio |
-| **S5** | Fire and ground look | M16.1 | Tune the fire, smoke, burnt ground and terrain look under the S1 light presets and S2 cameras, saving to `src/config/look/` (`config/art/` until M9.97) | M16.1's D13 pass for fire, smoke, burnt ground and terrain is tuned and captured in the studio |
+| **S5** | Fire and ground look | M16.1 | Tune the fire, smoke, burnt ground and terrain look under the S1 light presets and S2 cameras, saving to `src/config/look/` | M16.1's D13 pass for fire, smoke, burnt ground and terrain is tuned and captured in the studio |

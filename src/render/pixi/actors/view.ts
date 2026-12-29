@@ -4,7 +4,6 @@ import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import type { Refuge } from '../../../sim/refuges';
 import type { Terrain } from '../../../sim/terrain';
-import { FIXED } from '../../shared/palette';
 import type { Camera } from '../camera';
 import type { FoxPose } from '../foxPose';
 import type { ViewFlags } from '../terrainView';
@@ -14,6 +13,7 @@ import { Followers } from './followers';
 import { Fox } from './fox';
 import { ActorFx } from './fx';
 import { RefugeMarkers } from './refugeMarkers';
+import { PALETTE } from '../../../config/look/palette';
 
 /**
  * Fox, rabbits, embers, drifts, refuge beacons and markers, plus small one-shot effects.
@@ -28,7 +28,7 @@ export class ActorsView {
   private readonly followers: Followers;
   private time = 0;
   /** The refuge water's colour this frame, for the water lapping over huddled animals. */
-  private waterColor: number = FIXED.soak;
+  private waterColor: number = PALETTE.FIXED.soak;
 
   constructor(tex: Textures, glowLayer: Container) {
     // Each part adds its glows to the shared layer: this order is their draw order.

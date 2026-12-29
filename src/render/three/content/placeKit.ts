@@ -1,13 +1,10 @@
 import { BufferAttribute, Group, Mesh, type BufferGeometry } from 'three';
-import { TREE_ART } from '../../../config/art/trees';
-import { createActorLook, DEFAULT_LOOK_SPEC, type ActorLook } from '../look';
+import { TREE_ART } from '../../../config/look/trees';
+import { createActorLook, type ActorLook } from '../look';
 import { lin } from '../species/kit';
 import { kitGeometry, type HandleOf } from './kit';
 import type { ContentInstance, LookContext } from './types';
-
-/** A kit's preview colours by `aPart.x` (0 trunk, 1 foliage): the pine's bark plate and crown base. */
-const TRUNK = lin(TREE_ART.TREE.pine.plate);
-const CROWN = lin(TREE_ART.TREE.pine.base);
+import { MATERIALS_3D } from '../../../config/look/three/scene';
 
 /** One installed kit's preview: a look on the scene's fog and ember (the authored models' path), and its LOD0 copies. */
 export interface KitPreview {
@@ -24,6 +21,9 @@ function coloured(kit: HandleOf<'kit'>): BufferGeometry {
   const part = g.getAttribute('aPart');
   const n = g.getAttribute('position').count;
   const col = new Float32Array(n * 3);
+  // Preview colours by `aPart.x` (0 trunk, 1 foliage): the pine's bark plate and crown base.
+  const TRUNK = lin(TREE_ART.TREE.pine.plate);
+  const CROWN = lin(TREE_ART.TREE.pine.base);
   for (let i = 0; i < n; i++) (part && part.getX(i) > 0.5 ? CROWN : TRUNK).toArray(col, i * 3);
   return g.setAttribute('color', new BufferAttribute(col, 3));
 }
@@ -33,7 +33,7 @@ function coloured(kit: HandleOf<'kit'>): BufferGeometry {
  * ember rim), so a tree previews on the turntable and the calm/fire probe.
  */
 export function kitPreview(kit: HandleOf<'kit'>, ctx: LookContext, heightM: number): KitPreview {
-  const look = createActorLook(ctx.fog, { ...DEFAULT_LOOK_SPEC, contour: 'large', coat: TREE_ART.TREE.pine.base, length: heightM }, ctx.ember, 'kit', false);
+  const look = createActorLook(ctx.fog, { ...MATERIALS_3D.DEFAULT_LOOK_SPEC, contour: 'large', coat: TREE_ART.TREE.pine.base, length: heightM }, ctx.ember, 'kit', false);
   const geometry = coloured(kit);
   return {
     look,

@@ -8,10 +8,7 @@ import { applyMood } from './look';
 import type { LookMood } from './look/types';
 import { emissiveLambert, type FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
-
-/** Build ahead / drop behind the camera window (m), like the light columns. */
-const AHEAD = 160;
-const BEHIND = 60;
+import { REFUGE_GROUND_3D } from '../../config/look/three/refuges';
 
 interface Placed {
   readonly node: Object3D;
@@ -44,7 +41,7 @@ export class RefugeGround {
   update(f: Frame | null, defs: Iterable<RefugeDef>, left: number, right: number): void {
     const keep = new Set<number>();
     for (const d of defs) {
-      if (d.kind !== 'rock' || d.x1 < left - BEHIND || d.x0 > right + AHEAD) continue;
+      if (d.kind !== 'rock' || d.x1 < left - REFUGE_GROUND_3D.BEHIND || d.x0 > right + REFUGE_GROUND_3D.AHEAD) continue;
       keep.add(d.id);
       if (!this.placed.has(d.id)) this.placed.set(d.id, this.place(d));
     }

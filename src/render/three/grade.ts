@@ -1,7 +1,8 @@
 import { Color, Data3DTexture, LinearFilter, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
-import { SKY_ART } from '../../config/art/sky';
+import { SKY_ART } from '../../config/look/sky';
 import { clamp01, LUMA_GLSL, luminance, smoothstep, type Rgb } from './colorMath';
+import { GRADE_3D } from '../../config/look/three/scene';
 
 /** One grade's parameters (design spec §E.3; SKY_ART.GRADE.calm / .fire). */
 interface GradeParams {
@@ -158,16 +159,10 @@ function createGradeLuts(): { calm: Data3DTexture; fire: Data3DTexture } {
   };
 }
 
-// M4.5 T-fix: ash-neutral mask (see GRADE_FRAG). Below ASH_SAT_LO saturation the fire grade's
-// chroma is undone by ASH_NEUTRAL_K·g; above ASH_SAT_HI it applies in full.
-const ASH_NEUTRAL_K = 0.8;
-const ASH_SAT_LO = 0.1;
-const ASH_SAT_HI = 0.28;
-
 /** CPU mirror of the shader's ash-neutral weight for an input saturation and fire blend g. */
 export function ashNeutralK(sat: number, g: number): number {
-  const t = Math.min(1, Math.max(0, (sat - ASH_SAT_LO) / (ASH_SAT_HI - ASH_SAT_LO)));
-  return ASH_NEUTRAL_K * Math.min(1, Math.max(0, g)) * (1 - t * t * (3 - 2 * t));
+  const t = Math.min(1, Math.max(0, (sat - GRADE_3D.ASH_SAT_LO) / (GRADE_3D.ASH_SAT_HI - GRADE_3D.ASH_SAT_LO)));
+  return GRADE_3D.ASH_NEUTRAL_K * Math.min(1, Math.max(0, g)) * (1 - t * t * (3 - 2 * t));
 }
 
 const GRADE_VERT = /* glsl */ `
@@ -182,9 +177,9 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
  */
 const GRADE_FRAG = /* glsl */ `
 ${LUMA_GLSL}
-#define ASH_NEUTRAL_K ${ASH_NEUTRAL_K.toFixed(3)}
-#define ASH_SAT_LO ${ASH_SAT_LO.toFixed(3)}
-#define ASH_SAT_HI ${ASH_SAT_HI.toFixed(3)}
+#define ASH_NEUTRAL_K ${GRADE_3D.ASH_NEUTRAL_K.toFixed(3)}
+#define ASH_SAT_LO ${GRADE_3D.ASH_SAT_LO.toFixed(3)}
+#define ASH_SAT_HI ${GRADE_3D.ASH_SAT_HI.toFixed(3)}
 uniform sampler2D tDiffuse;
 uniform highp sampler3D uLutA;
 uniform highp sampler3D uLutB;

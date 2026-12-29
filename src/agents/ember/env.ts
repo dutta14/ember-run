@@ -1,5 +1,5 @@
-import { SIM } from '../../config/engine';
-import { FOX } from '../../config/fox';
+import { SIM } from '../../config/rules/engine';
+import { FOX } from '../../config/rules/fox';
 import type { RabbitState, Species, WindTrend } from '../../sim/model';
 import { totalScore } from '../../sim/scoring';
 import type { Input, RefugeKind, RefugeStatus } from '../../sim/types';

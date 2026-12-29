@@ -62,7 +62,7 @@ describe('M9.5 forager guard', () => {
         'games/forager/world.ts': [
           "import { World } from '../../sim/world';",
           "import type { Terrain } from '../../sim/terrain';",
-          "import { FOX } from '../../config/fox';",
+          "import { FOX } from '../../config/rules/fox';",
           "export { x } from '../other/game';",
           "import * as T from 'three';",
           "const m = import('../../render/lazy');",
@@ -81,7 +81,7 @@ describe('M9.5 forager guard', () => {
     ).toEqual([
       'games/forager/world.ts → sim/world: the forager imports only the kernel and itself',
       'games/forager/world.ts → sim/terrain: the forager imports only the kernel and itself',
-      'games/forager/world.ts → config/fox: the forager imports only the kernel and itself',
+      'games/forager/world.ts → config/rules/fox: the forager imports only the kernel and itself',
       'games/forager/world.ts → games/other/game: the forager imports only the kernel and itself',
       'games/forager/world.ts → three: the forager imports only the kernel and itself',
       'games/forager/world.ts → render/lazy: the forager imports only the kernel and itself',

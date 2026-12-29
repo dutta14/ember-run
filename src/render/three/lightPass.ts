@@ -1,7 +1,7 @@
 import { Color, type WebGLRenderer } from 'three';
-import { SKY_ART } from '../../config/art/sky';
-import { LAYER } from '../../config/engine';
-import { FIRE_FX } from '../../config/view';
+import { SKY_ART } from '../../config/look/sky';
+import { LAYER } from '../../config/rules/engine';
+import { FIRE_FX } from '../../config/look/fire';
 import { CELL_BURNT } from '../../sim/fire';
 import { lerp3 } from '../shared/palette';
 import type { Display } from './display';

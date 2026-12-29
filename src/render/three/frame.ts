@@ -2,15 +2,16 @@ import { Color } from 'three';
 import { BIOME_PRESENTATION, mixPresentation, type BiomePresentation } from '../../biomes/presentation';
 import { BiomeSampler } from '../../biomes/sampler';
 import { PINE_ONLY } from '../../biomes/schedule';
-import { SKY_ART } from '../../config/art/sky';
-import { QUALITY } from '../../config/engine';
-import { RENDER, RENDER3D } from '../../config/view';
+import { SKY_ART } from '../../config/look/sky';
+import { QUALITY } from '../../config/look/quality';
+import { RENDER, RENDER3D } from '../../config/look/camera';
 import type { World } from '../../sim/world';
 import { atmosphere, type Atmosphere } from '../shared/palette';
 import { applyWeather, createWeatherVisual, type WeatherVisual } from '../shared/weather';
 import { nearness3d } from '../shared/view3d';
 import type { QualityTier, RenderFlags } from '../types';
 import type { CameraRig } from './rig';
+import { FRAME_3D } from '../../config/look/three/scene';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
 export type ArtTier = (typeof SKY_ART.TIER)['high' | 'medium' | 'low'];
@@ -82,14 +83,11 @@ export function stripX(f: Pick<Frame, 'camX' | 'camDist'>, x: number, z: number)
   return f.camX + ((x - f.camX) * f.camDist) / Math.max(1, f.camDist - z);
 }
 
-/** Foreground trunks never cover the fox: full width beyond CLEAR + RAMP (m on the strip), thinning to 0 inside CLEAR. */
-export const FG_FOX_CLEAR = 7;
-export const FG_FOX_RAMP = 6;
 export function fgTrunkScale(sx: number, foxX: number): number {
-  const d = Math.abs(sx - foxX) - FG_FOX_CLEAR;
+  const d = Math.abs(sx - foxX) - FRAME_3D.FG_FOX_CLEAR;
   if (d <= 0) return 0;
-  if (d >= FG_FOX_RAMP) return 1;
-  const k = d / FG_FOX_RAMP;
+  if (d >= FRAME_3D.FG_FOX_RAMP) return 1;
+  const k = d / FRAME_3D.FG_FOX_RAMP;
   return k * k * (3 - 2 * k);
 }
 

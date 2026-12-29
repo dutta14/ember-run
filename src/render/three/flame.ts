@@ -1,4 +1,4 @@
-import { FIRE_ART } from '../../config/art/fire';
+import { FIRE_ART } from '../../config/look/fire';
 import { hexLin, type Rgb } from './colorMath';
 
 /**
@@ -45,11 +45,6 @@ export function flameRamp(kind: FlameKind, T: number): RampSample {
   return { r: p.rgb[0] + (q.rgb[0] - p.rgb[0]) * k, g: p.rgb[1] + (q.rgb[1] - p.rgb[1]) * k, b: p.rgb[2] + (q.rgb[2] - p.rgb[2]) * k, a: p.a + (q.a - p.a) * k };
 }
 
-/** Card gain for backburns: keeps the peak (T = 1, HDR 1.25) under the 0.82 bloom threshold. */
-export const BACK_GAIN = 0.8;
-/** Post bloom luminance threshold the ramps are tuned against (§D.1). */
-export const BLOOM_THRESHOLD = 0.95;
-
 /** HDR multiplier at T: wildfire cores bloom (1 + 1.8T²), backburns never do (1 + 0.25T). */
 export function flameHdr(kind: FlameKind, T: number): number {
   return kind === 'wild' ? 1 + 0.6 * T * T : 1 + 0.2 * T;
@@ -73,12 +68,14 @@ function glslRamp(name: string, s: Stop[]): string {
 /** `vec4 wildRamp(float T)` and `vec4 backRamp(float T)` (linear rgb, alpha). */
 export const FLAME_RAMP_GLSL = glslRamp('wildRamp', WILD) + glslRamp('backRamp', BACK);
 
-const blue = hexLin(FIRE_ART.FLAME.blueRoot);
-export const FLAME_BLUE_GLSL = `const vec3 FLAME_BLUE = vec3(${f(blue[0])}, ${f(blue[1])}, ${f(blue[2])});\n`;
+export const FLAME_BLUE_GLSL = (): string => {
+  const blue = hexLin(FIRE_ART.FLAME.blueRoot);
+  return `const vec3 FLAME_BLUE = vec3(${f(blue[0])}, ${f(blue[1])}, ${f(blue[2])});\n`;
+};
 
 // M4.5 F1/F2: core → mid → tip ramp (T = 1 → 0) for ground sheets and crown tongues; alpha comes from wildRamp.
 const F2 = FIRE_ART.FLAME2;
-export const FLAME2_RAMP_GLSL = glslRamp('flame2Ramp', [
+export const FLAME2_RAMP_GLSL = (): string => glslRamp('flame2Ramp', [
   { t: 0, rgb: hexLin(F2.tip), a: 1 },
   { t: 0.5, rgb: hexLin(F2.mid), a: 1 },
   { t: 1, rgb: hexLin(F2.core), a: 1 },

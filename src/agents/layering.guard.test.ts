@@ -52,7 +52,7 @@ describe('M9.95 agents guard', () => {
       agentViolations({
         'agents/ember/env.ts': [
           "import { World } from '../../sim/world';",
-          "import { SIM } from '../../config/engine';",
+          "import { SIM } from '../../config/rules/engine';",
           "import type { Ground } from '../../kernel/ground';",
           "import { ForagerWorld } from '../../games/forager/world';",
           "import { readAction } from '../contract';",

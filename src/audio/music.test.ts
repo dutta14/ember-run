@@ -1,6 +1,7 @@
-import { MUSIC } from '../config/audio';
+import { MUSIC } from '../config/sound/music';
 import { FakeAudioContext } from './fakeAudio';
-import { CHORDS, Music, PENTATONIC, type ChordName } from './music';
+import { HARMONY } from '../config/sound/music';
+import { Music, type ChordName } from './music';
 import { NoiseBank } from './synth';
 
 function make(seed?: number): { ctx: FakeAudioContext; music: Music } {
@@ -54,7 +55,7 @@ describe('Music scheduler', () => {
         since = 0;
       } else since++;
     }
-    const pedal = new Set(CHORDS.filter((c) => c.notes.includes(38)).map((c) => c.name));
+    const pedal = new Set(HARMONY.CHORDS.filter((c) => c.notes.includes(38)).map((c) => c.name));
     const withPedal = r.chords.filter((c) => pedal.has(c)).length;
     expect(withPedal / r.chords.length).toBeGreaterThanOrEqual(0.6);
   });
@@ -67,13 +68,13 @@ describe('Music scheduler', () => {
   });
 
   it('voices every chord in D2–A4 with no third below D3, and bells only from the pentatonic set plus C♯5', () => {
-    for (const c of CHORDS) {
+    for (const c of HARMONY.CHORDS) {
       for (const m of c.notes) {
         expect(m).toBeGreaterThanOrEqual(38);
         expect(m).toBeLessThanOrEqual(69);
       }
     }
-    expect(PENTATONIC.every((m) => [2, 4, 6, 9, 11].includes(m % 12))).toBe(true);
+    expect(HARMONY.PENTATONIC.every((m) => [2, 4, 6, 9, 11].includes(m % 12))).toBe(true);
   });
 
   it('is reproducible for a seed and different across seeds', () => {

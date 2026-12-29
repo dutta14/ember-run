@@ -1,5 +1,5 @@
 import type { MeshBasicMaterial } from 'three';
-import { ACTOR_ART } from '../../config/art/actors';
+import { ACTOR_ART } from '../../config/look/actors/shared';
 import { smokeHaloAlpha } from '../shared/weather';
 import { haloAlpha } from '../shared/view3d';
 import { haloMaterial } from './materials';

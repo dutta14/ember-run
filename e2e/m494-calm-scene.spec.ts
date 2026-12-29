@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PINE_PRESENTATION } from '../src/biomes/pine/presentation';
 import type { AutopilotPlan } from '../src/game/autopilot';
-import { SKY_ART } from '../src/config/art/sky';
+import { SKY_ART } from '../src/config/look/sky';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
 /**

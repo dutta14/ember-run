@@ -1,24 +1,39 @@
 import { Color, DirectionalLight, HemisphereLight, PointLight, Vector3, type WebGLRenderer } from 'three';
 import { PINE_PRESENTATION } from '../../biomes/pine/presentation';
-import { FIRE_ART } from '../../config/art/fire';
-import { SKY_ART } from '../../config/art/sky';
-import { RENDER3D } from '../../config/view';
-import { atmosphere, FIXED, lerp3, type Atmosphere } from '../shared/palette';
+import { FIRE_ART } from '../../config/look/fire';
+import { SKY_ART } from '../../config/look/sky';
+import { RENDER3D } from '../../config/look/camera';
+import { atmosphere, lerp3, type Atmosphere } from '../shared/palette';
 import { l3 } from './colorMath';
 import type { Frame } from './frame';
 import type { FogUniforms } from './materials';
 import type { RidgeLight } from './ridges';
 import type { Scenery } from './scenery';
 import { aerialAt, hazeW } from './skyAnchor';
+import { LIGHTING_3D } from '../../config/look/three/scene';
+import { PALETTE } from '../../config/look/palette';
 
-export const SUN_DIR = new Vector3(...SKY_ART.SUN.dir).normalize(); // M4.94 side light
+const SUN_V = new Vector3();
+let sunKey: readonly number[] = [];
+/**
+ * M4.94 side light: SKY_ART.SUN.dir normalised, in one shared vector re-set in place when the config changes
+ * (decision 28), so holders of the reference (shadows, tree blobs, ridge light) follow a live edit.
+ */
+export function sunDir(): Vector3 {
+  const d = SKY_ART.SUN.dir;
+  if (d[0] !== sunKey[0] || d[1] !== sunKey[1] || d[2] !== sunKey[2]) {
+    sunKey = [d[0], d[1], d[2]];
+    SUN_V.set(d[0], d[1], d[2]).normalize();
+  }
+  return SUN_V;
+}
 const MAX_LIGHTS = 6;
 /**
  * Lambert indirect light is divided by π in three's physical light units; scale the
  * spec's hemisphere/sun values so a lit face lands on its M1 hex at n = 0 (calibration rule).
  */
 const HEMI_CAL = Math.PI * 0.62;
-const SUN_CAL = 0.42;
+
 const SMOKE_FOG = new Color();
 
 /**
@@ -30,7 +45,7 @@ export class SceneLighting {
   readonly sun = new DirectionalLight(0xffffff, 1);
   /** Fire lights (FireView places them). */
   readonly lights: PointLight[] = [];
-  readonly ridgeLight: RidgeLight = { sunDir: SUN_DIR, sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
+  readonly ridgeLight: RidgeLight = { sunDir: sunDir(), sunCol: new Color(), hemiSky: new Color(), hemiGround: new Color(), fogCol: new Color(), inscat: new Color() };
   private readonly insetAtm: Atmosphere = atmosphere(0, PINE_PRESENTATION.ATMOS);
 
   constructor(
@@ -99,15 +114,15 @@ export class SceneLighting {
     su.uClouds.value = f.art.clouds;
     sky.setCloudX(f.camX, f.time, f.weather.windVis, f.flags.reducedMotion);
     sky.haze.setHex(a.haze);
-    sky.edge.setHex(FIXED.frontGlow);
+    sky.edge.setHex(PALETTE.FIXED.frontGlow);
     const { hemi, sun } = this;
     hemi.color.setHex(lerp3(L.hemiSky[0], L.hemiSky[1], L.hemiSky[2], n));
     hemi.groundColor.setHex(lerp3(L.hemiGround[0], L.hemiGround[1], L.hemiGround[2], n));
     hemi.intensity = l3(L.hemiI[0], L.hemiI[1], L.hemiI[2], n) * HEMI_CAL;
     sun.color.setHex(lerp3(L.sun[0], L.sun[1], L.sun[2], n));
     const sunI = l3(L.sunI[0], L.sunI[1], L.sunI[2], n);
-    sun.intensity = sunI * SUN_CAL;
-    sun.position.copy(SUN_DIR).multiplyScalar(100).add(sun.target.position);
+    sun.intensity = sunI * LIGHTING_3D.SUN_CAL;
+    sun.position.copy(sunDir()).multiplyScalar(100).add(sun.target.position);
     this.gl.toneMappingExposure = l3(L.exposure[0], L.exposure[1], L.exposure[2], n);
     s.terrain.waterU.uLight.value = l3(1, 0.8, 0.62, n);
     s.terrain.waterU.uRefl.value.copy(sky.mid).lerp(sky.top, 0.35);

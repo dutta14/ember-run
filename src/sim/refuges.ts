@@ -1,4 +1,4 @@
-import { REFUGE } from '../config/animals';
+import { REFUGE } from '../config/rules/animals';
 import { wildFrontX } from './burnKind';
 import type { Backburn } from './embers';
 // FireGrid, not Hazard: the approach and held checks read unburnt ground and the active window.

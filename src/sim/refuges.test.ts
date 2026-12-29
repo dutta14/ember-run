@@ -1,6 +1,6 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
-import { REFUGE } from '../config/animals';
-import { LAYER } from '../config/engine';
+import { REFUGE } from '../config/rules/animals';
+import { LAYER } from '../config/rules/engine';
 import { CELL_BURNT, FireGrid } from './fire';
 import { approachBurnt, createRefuge, isProtectedBy, refugeDanger, stepRefuge } from './refuges';
 import { pineTerrain, runRefugeScenario } from './testHelpers';

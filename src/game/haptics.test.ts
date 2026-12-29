@@ -1,4 +1,4 @@
-import { HAPTICS } from '../config/ui';
+import { HAPTICS } from '../config/ui/haptics';
 import type { FeelCue } from './feel';
 import { Haptics, type HapticsEnv } from './haptics';
 
