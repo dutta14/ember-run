@@ -57,6 +57,8 @@ export const STUDIO_STAGE = {
   groundSegs: 48,
   /** Smallest framed height (m), so a hidden or folded animal still frames. */
   minFrameH: 0.2,
+  /** Swoop: share of the parent owl's spread-wing span framed as if it were height (the pane is wider than tall). */
+  swoopSpanK: 0.5,
   /** The follower's id on the stage (any id the game could give it). */
   followerId: 7,
   /** Slack when counting sim steps up to a time, so float error never drops the last step. */

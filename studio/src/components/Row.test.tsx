@@ -28,7 +28,7 @@ describe('Row', () => {
   });
 
   it('shows radians as degrees', () => {
-    const { row } = setup('poseQuadruped.SWING');
+    const { row } = setup('deerFrame.SWING');
     // 0.42 rad is 24.064°: between 0.1° steps, so one more decimal shows (S1 decision 29).
     expect(within(row).getByRole('textbox')).toHaveValue('24.06');
     expect(row.querySelector('.st-row__unit')).toHaveTextContent('°');
@@ -60,8 +60,8 @@ describe('Row', () => {
   });
 
   it('lists the other animals a shared value also changes', () => {
-    const { row } = setup('poseQuadruped.SWING');
-    expect(within(row).getByText('Also changes: Rabbit, Deer')).toBeInTheDocument();
+    const { row } = setup('actorArt.MOTION.fox.crouchMax');
+    expect(within(row).getByText('Also changes: Owlet')).toBeInTheDocument();
   });
 
   it('shows a colour as a hex field', () => {
@@ -136,7 +136,7 @@ describe('Row', () => {
   });
 
   it('never puts a fraction in a whole number with Alt+Arrow', () => {
-    const key = 'foxAnim.squashT.n';
+    const key = 'foxAnim.update.n2';
     const { s, row } = setup(key);
     fireEvent.keyDown(within(row).getByRole('slider'), { key: 'ArrowRight', altKey: true });
     expect(Number.isInteger(s.values.live[key])).toBe(true);

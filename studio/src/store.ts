@@ -142,7 +142,10 @@ function remembered(storage: Deps['storage']): Partial<Remembered> {
     const o = JSON.parse(raw) as Partial<Remembered>;
     const out: Partial<Remembered> = {};
     if (o.animal && ANIMALS.includes(o.animal)) out.animal = o.animal;
-    if (o.state && o.animal && statesOf(o.animal).some((s) => s.id === o.state && s.available)) out.state = o.state;
+    if (out.animal) {
+      const list = statesOf(out.animal).filter((s) => s.available);
+      out.state = list.some((s) => s.id === o.state) ? o.state : list[0]?.id;
+    }
     if (o.light === 'calm' || o.light === 'fire' || o.light === 'rain' || o.light === 'night') out.light = o.light;
     if (o.tier === 'high' || o.tier === 'medium' || o.tier === 'low') out.tier = o.tier;
     if (typeof o.compare === 'boolean') out.compare = o.compare;

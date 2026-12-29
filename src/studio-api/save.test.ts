@@ -158,7 +158,7 @@ describe('save', () => {
           { key: BACK, from: valueOf(BACK), to: -1 },
           { key: 'rabbitColors.rim', from: valueOf('rabbitColors.rim'), to: 0x1000000 },
           { key: 'rabbitColors.nose', from: valueOf('rabbitColors.nose'), to: 291.5 },
-          { key: 'foxAnim.squashT.n', from: valueOf('foxAnim.squashT.n'), to: 9.1 },
+          { key: 'foxAnim.update.n2', from: valueOf('foxAnim.update.n2'), to: 3.1 },
         ],
       },
       { root },
@@ -189,13 +189,13 @@ describe('save', () => {
   });
 
   it('changes only the right one of two equal literals on one line', () => {
-    const KEY = 'actorArt.OUTLINE.rabbit.0';
-    const line = (): string => readFileSync(join(root, 'src/config/look/actors/shared.ts'), 'utf8').split('\n')[13] ?? '';
+    const KEY = 'actorArt.LOOK.liftBy.deer';
+    const line = (): string => readFileSync(join(root, 'src/config/look/actors/shared.ts'), 'utf8').split('\n')[42] ?? '';
     const before = line();
-    expect(before).toContain('fox: [0.01, 0.03], rabbit: [0.01, 0.028]');
-    const r = save({ changes: [{ key: KEY, from: valueOf(KEY), to: 0.0125 }] }, { root });
+    expect(before).toContain('rabbit: 0.28, deer: 0.28,');
+    const r = save({ changes: [{ key: KEY, from: valueOf(KEY), to: 0.285 }] }, { root });
     expect(r.written).toBe(true);
-    expect(line()).toBe(before.replace('rabbit: [0.01,', 'rabbit: [0.0125,'));
+    expect(line()).toBe(before.replace('deer: 0.28,', 'deer: 0.285,'));
   });
 
   it('reports only the changed key as a conflict and writes none of the others', () => {

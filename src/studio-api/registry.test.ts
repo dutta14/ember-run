@@ -88,7 +88,7 @@ describe('studio registry', () => {
     expect(tunables('deer').map((t) => t.key)).toContain('palette.FIXED.foxCream');
   });
 
-  it('shows the shared look values (actorArt.LOOK) under all four animals', () => {
-    for (const a of ANIMALS) expect(tunables(a).map((t) => t.key), a).toContain('actorArt.LOOK.warm.pow.1');
+  it('shows the shared look values (actorArt.LOOK) under every animal', () => {
+    for (const a of ANIMALS) expect(tunables(a).map((t) => t.key), a).toContain('actorArt.LOOK.liftMax');
   });
 });

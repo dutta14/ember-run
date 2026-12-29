@@ -52,6 +52,17 @@ const SILHOUETTE: Record<Animal, () => JSX.Element> = {
       <rect x="32" y="37" width="2" height="3" />
     </>
   ),
+  parentOwl: () => (
+    <>
+      <ellipse cx="30" cy="20" rx="6" ry="10" />
+      <path d="M25 11L26 5L29 10ZM31 10L34 5L35 11Z" />
+      <path d="M25 17Q12 8 2 12Q10 16 13 22Q18 21 25 24Z" />
+      <path d="M35 17Q48 8 58 12Q50 16 47 22Q42 21 35 24Z" />
+      <path d="M26 29L30 35L34 29Z" />
+      <rect x="27" y="35" width="2" height="4" />
+      <rect x="31" y="35" width="2" height="4" />
+    </>
+  ),
 };
 
 /** The left panel (design-spec §5.1–5.2): the animal picker (Picker slot) and its states (List slot). */

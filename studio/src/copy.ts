@@ -70,6 +70,7 @@ export const COPY = {
   "studio.animal.rabbit": "Rabbit",
   "studio.animal.deer": "Deer",
   "studio.animal.owlet": "Owlet",
+  "studio.animal.parentOwl": "Parent owl",
   "studio.picker.item.sr": "{animal}, {n} unsaved changes",
   "studio.states.title": "States",
   "studio.state.run": "Run",
@@ -80,6 +81,8 @@ export const COPY = {
   "studio.state.climbOut": "Climb out",
   "studio.state.cheer": "Cheer",
   "studio.state.shakeDry": "Shake dry",
+  "studio.state.swoop": "Swoop",
+  "studio.state.pickedUp": "Picked up",
   "studio.state.mark.loop": "Loops",
   "studio.state.mark.once": "Plays once",
   "studio.state.item.sr": "{state}, {kind}",
@@ -560,7 +563,6 @@ export const COPY = {
   "studio.part.legs": "Legs",
   "studio.part.tail": "Tail",
   "studio.part.wings": "Wings",
-  "studio.part.parentOwl": "Parent owl",
 } as const;
 
 export type CopyKey = keyof typeof COPY;

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createRoot } from 'solid-js';
 import { Unreachable } from './saveClient';
 import { fakeClient, makeStudio, okPreview } from './test/harness';
 import { HISTORY_LIMIT } from './history';
+import { createStudio } from './store';
 
 const KEY = 'foxLook.FOX_TAIL_SEG';
-const SHARED = 'poseQuadruped.SWING';
+const SHARED = 'actorArt.MOTION.fox.crouchMax';
 
 let end: (() => void) | undefined;
 afterEach(() => end?.());
@@ -38,8 +40,8 @@ describe('undo and redo', () => {
 
   it('names a shared value as shared instead of by animal', () => {
     const { s } = studio();
-    s.commit(SHARED, 0.42, 0.5);
-    expect(s.undoLabel()).toBe('Undo: Leg swing at full stride (shared)');
+    s.commit(SHARED, 0.075, 0.1);
+    expect(s.undoLabel()).toBe('Undo: Most crouch when running (shared)');
   });
 
   it('treats a slider drag (many previews, one commit on release) as one step', () => {
@@ -232,5 +234,24 @@ describe('save', () => {
     release?.();
     await saving;
     expect(s.saveState()).toBe('saved');
+  });
+});
+
+describe('remembered view', () => {
+  const restore = (stored: object): { animal: string | null; state: string } =>
+    createRoot((dispose) => {
+      const storage = { getItem: () => JSON.stringify(stored), setItem: () => {} };
+      const s = createStudio({ client: fakeClient((r) => okPreview(r)), storage, reducedMotion: () => false });
+      const out = { animal: s.view.animal, state: s.view.state };
+      dispose();
+      return out;
+    });
+
+  it('keeps a remembered state the remembered animal can play', () => {
+    expect(restore({ animal: 'owlet', state: 'pickedUp' })).toEqual({ animal: 'owlet', state: 'pickedUp' });
+  });
+
+  it("opens the remembered animal's first state when its remembered state isn't one it plays", () => {
+    expect(restore({ animal: 'parentOwl', state: 'run' })).toEqual({ animal: 'parentOwl', state: 'swoop' });
   });
 });

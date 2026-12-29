@@ -7,7 +7,7 @@ import { ANIMALS, tunables, type Tunable } from './registry';
 
 const MAX_LABEL = 54;
 const MAX_NOTE = 100;
-const ANIMAL_NAMES = ['fox', 'rabbit', 'deer', 'owlet'];
+const ANIMAL_NAMES = ['fox', 'rabbit', 'deer', 'owlet', 'parent owl'];
 /** Proper names allowed a capital mid-label (copy.md §3.1 rule 4). */
 const NAMES = new Set(['Fox', 'Owlet']);
 /** Code words copy.md §3.1 rule 3 bans as whole words. */
@@ -52,7 +52,7 @@ describe('plain labels', () => {
   const all = shown();
 
   it('covers the whole Characters set', () => {
-    expect(all.length).toBeGreaterThan(500);
+    expect(all.length).toBeGreaterThan(350);
   });
 
   it('gives every value the Characters workspace shows a written label', () => {

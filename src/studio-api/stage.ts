@@ -1,9 +1,12 @@
 import {
+  Box3,
   CircleGeometry,
   Color,
   DirectionalLight,
   HemisphereLight,
+  InstancedMesh,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshLambertMaterial,
   NeutralToneMapping,
@@ -34,7 +37,7 @@ import type { World } from '../sim/world';
 import { applyLight, lightInputs, type LightId, type Tier } from './lights';
 import { changedKeys, savedValueOf, setValue, valueOf, type Animal } from './registry';
 import { STUDIO_STAGE as S } from './settings';
-import { groundAt, inStream, isAvailable, sceneAt, states, type Scene, type StateId } from './states';
+import { firstState, groundAt, inStream, isAvailable, isSwoop, sceneAt, states, type Scene, type StateId } from './states';
 
 /**
  * The single-actor stage (S1 architecture §3, decision 4): the game's own `ActorsView` (fox actor, follower placement
@@ -170,6 +173,12 @@ export class Stage {
   private pending: Promise<void> | null = null;
   private disposed = false;
   private readonly target = new Vector3();
+  private readonly m4 = new Matrix4();
+  private readonly box = new Box3();
+  private readonly span = new Box3();
+  private readonly v3 = new Vector3();
+  /** Whether the swoop's framing is already sized to the parent owl (sized once: its wingbeats would pump the zoom). */
+  private spanSized = false;
   private framedHeight = 1;
   private orbit: Orbit = defaultOrbit();
   readonly mode: 'live' | 'saved';
@@ -181,7 +190,7 @@ export class Stage {
   private constructor(canvas: HTMLCanvasElement, o: StageOptions) {
     this.mode = o.mode ?? 'live';
     this.animal = o.animal ?? 'fox';
-    this.state = o.state ?? 'run';
+    this.state = o.state ?? firstState(this.animal);
     this.light = o.light ?? 'calm';
     this.tier = o.tier ?? 'high';
     const gl = (this.gl = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false }));
@@ -275,7 +284,8 @@ export class Stage {
       loader.destroy();
       return;
     }
-    // Shader text inlines some values (rim powers, ember radius): a new key per build makes three compile it again.
+    // A new key per build makes three compile each program again. The rim and ember values the actor shaders inline are baked when
+    // look/materials.ts loads, so a rebuild still can't change them (S1.1 R2; the registry excludes them as BAKED).
     view.group.traverse((o) => {
       const mats = (o as Partial<Mesh>).material;
       for (const m of Array.isArray(mats) ? mats : mats ? [mats] : []) {
@@ -298,7 +308,7 @@ export class Stage {
   setAnimal(a: Animal): void {
     if (a === this.animal) return;
     this.animal = a;
-    if (!isAvailable(a, this.state)) this.state = 'run';
+    if (!isAvailable(a, this.state)) this.state = firstState(a);
     this.replay(0, true);
   }
 
@@ -393,9 +403,80 @@ export class Stage {
     });
   }
 
-  /** What the stage drew last: the fox's root visibility and each follower's [x, feetY, z, topY]. */
-  drawn(): { fox: boolean; followers: readonly number[] } {
-    return { fox: this.view?.foxRoot.visible ?? false, followers: this.view?.rabbitPts ?? [] };
+  /**
+   * What the stage drew last: the fox's root visibility, each follower's [x, feetY, z, topY] (the owlet a parent owl
+   * is carrying off included), and the parent owl's, empty when it is not drawn.
+   */
+  drawn(): { fox: boolean; followers: readonly number[]; parent: readonly number[] } {
+    const pts = this.view?.rabbitPts ?? [];
+    const swoop = this.cur?.followers.some((r) => r.state === 'fetched') ?? false;
+    return { fox: this.view?.foxRoot.visible ?? false, followers: swoop ? (this.bodyAt('owlet') ?? []) : pts, parent: this.bodyAt('parent-owl') ?? [] };
+  }
+
+  /**
+   * World [x, feetY, z, topY] of the first drawn copy of content `id` (a batch species), or null when none is drawn.
+   * The swoop pushes no follower quad (the game draws it apart from the followers), so the stage reads its instances.
+   */
+  private bodyAt(id: string): number[] | null {
+    const h = this.loader?.drawnHandles().get(id);
+    const view = this.view;
+    if (!view || h?.form !== 'batch') return null;
+    const geo = h.parts.body.geo;
+    const mesh = view.group.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry === geo);
+    const mat = mesh?.material;
+    if (!mesh || !mesh.visible || mesh.count < 1 || (mat && !Array.isArray(mat) && !mat.visible)) return null;
+    mesh.getMatrixAt(0, this.m4);
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    this.box.copy(geo.boundingBox ?? this.box.makeEmpty()).applyMatrix4(this.m4);
+    const e = this.m4.elements;
+    return [e[12] ?? 0, e[13] ?? 0, e[14] ?? 0, this.box.isEmpty() ? (e[13] ?? 0) + S.minFrameH : this.box.max.y];
+  }
+
+  /** The body the camera tracks in a swoop: the parent owl in Swoop, the owlet it picks up in Picked up. */
+  private swoopBody(): number[] | null {
+    if (!isSwoop(this.state)) return null;
+    return this.bodyAt(this.animal === 'parentOwl' ? 'parent-owl' : 'owlet');
+  }
+
+  /**
+   * World box of every drawn part of content `id` (body and limbs, so an owl's spread wings count), or null when
+   * none is drawn. Only one parent owl is ever drawn, so every instance of its meshes is its own.
+   */
+  private extentOf(id: string): Box3 | null {
+    const h = this.loader?.drawnHandles().get(id);
+    const view = this.view;
+    if (!view || h?.form !== 'batch') return null;
+    const geos = new Set([h.parts.body.geo, ...h.parts.limbs.flatMap((l) => (l.lower ? [l.geo, l.lower.geo] : [l.geo]))]);
+    this.span.makeEmpty();
+    for (const o of view.group.children) {
+      if (!(o instanceof InstancedMesh) || !geos.has(o.geometry) || !o.visible) continue;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, this.m4);
+        this.span.union(this.box.copy(o.geometry.boundingBox ?? this.box.makeEmpty()).applyMatrix4(this.m4));
+      }
+    }
+    return this.span.isEmpty() ? null : this.span;
+  }
+
+  /**
+   * Frames a swoop around the parent owl's full size, wings spread, so the glide in, the carry and the climb fit
+   * (the owlet alone would put the camera inside the parent once it is picked up). In Swoop the camera centres on
+   * the whole parent; in Picked up it stays on the owlet. Until the parent is drawn, the tracked body sets the size.
+   */
+  private frameSwoop(reframe: boolean): void {
+    const ext = this.extentOf('parent-owl');
+    const b = this.swoopBody();
+    if (reframe) this.spanSized = false;
+    if (ext && !this.spanSized) {
+      const d = ext.getSize(this.v3);
+      this.framedHeight = Math.max(S.minFrameH, d.y, Math.hypot(d.x, d.z) * S.swoopSpanK);
+      this.spanSized = true;
+    } else if (b && reframe) {
+      this.framedHeight = Math.max(S.minFrameH, (b[3] ?? 0) - (b[1] ?? 0));
+    }
+    if (this.animal === 'parentOwl' && ext) ext.getCenter(this.target);
+    else if (b) this.target.set(b[0] ?? 0, ((b[1] ?? 0) + (b[3] ?? 0)) / 2, b[2] ?? 0);
   }
 
   private replay(t: number, reframe: boolean): void {
@@ -439,10 +520,14 @@ export class Stage {
     view.update(f, input, sc.followers, this.refuges, []);
   }
 
-  /** Points the camera at what is drawn now: the fox (with its rider), or the follower. */
+  /** Points the camera at what is drawn now: the fox (with its rider), the follower, or the owl the swoop follows. */
   private frame(): void {
     const view = this.view;
     if (!view) return;
+    if (isSwoop(this.state)) {
+      this.frameSwoop(true);
+      return;
+    }
     const pts = view.rabbitPts;
     if (this.cur?.foxVisible || pts.length < 4) {
       const feet = view.foxFeet;
@@ -456,8 +541,15 @@ export class Stage {
     }
   }
 
-  /** Keeps a follower that travels (fear, climb out) in view: the target tracks it across the ground, not up and down. */
+  /**
+   * Keeps a follower that travels (fear, climb out) in view: the target tracks it across the ground, not up and down.
+   * A swoop flies, so there the target tracks the owl in the air too, and holds still once it has faded out.
+   */
   private follow(): void {
+    if (isSwoop(this.state)) {
+      this.frameSwoop(false);
+      return;
+    }
     const pts = this.view?.rabbitPts ?? [];
     if (this.cur?.foxVisible || pts.length < 4) return;
     this.target.x = pts[0] ?? this.target.x;
