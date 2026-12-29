@@ -92,4 +92,6 @@ Named independently by both coders and the adjudicator; not applied during the p
 
 **Seen again at S1's closeout:** 14 (B3 severity for internal-tool and security defects nobody meets in normal play) and the Part B area gap, now for local authoring-tool servers and file writers (4 rows keep area `abstain`), and three new ones: 21. A3 has no kind for security or accessibility; 22. B-a for defects an engineer finds in the fix pass, after QA and review; 23. R-l's reach: whether a test that guards future values makes a decision a `rule`.
 
+**Seen again at S1.1's closeout:** 14 (B3 severity for defects in a never-shipped tool: does the studio's user count as the player?), and two new ones: 24. B1 for defects caught by an automated check the engineer wrote and ran during the build, `unit-test` or `engineer-self` (it drove 15 of 27 disputed codes); 25. B5 for a defect fixed on the studio side while its game-side cause is deferred. Both coders also noted that B-e defines a Part B `duplicate` flag that the coding task's output schema omits.
+
 v1.5 applies these and recodes only the affected dimension (supersedes for every unit; origin for the abstained units), as a later milestone's research work.

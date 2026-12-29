@@ -1,6 +1,6 @@
 # S1.1: The parent owl in the studio
 
-**Status:** 🚧 in progress · **Branch / merge:** `studio/s1.1` · PR pending · **Record:** light (a follow-up to S1 inside its design; no new layout; [decision 1](decisions.md)) · [Studio roadmap](../../STUDIO_ROADMAP.md)
+**Status:** ✅ shipped · **Branch / merge:** `studio/s1.1` · PR pending · **Record:** light (a follow-up to S1 inside its design; no new layout; [decision 1](decisions.md)) · [Studio roadmap](../../STUDIO_ROADMAP.md)
 
 ## Scope
 
@@ -48,7 +48,6 @@ Owner, 2026-12-29, in the studio: *"where is the parent owl? I dont' see it in t
 | Browser check | Studio served from this checkout on :5192, Playwright at 1440×900. Parent owl: states list shows only Swoop (checked), timeline "Swoop · plays once", 1.18 s; screenshot at 0.50 s shows the whole parent owl gliding, wings spread, centred. Moving "Swoop path start, up" from 7.00 m to 3.50 m changed the frame. Owlet → Picked up checked among 8 states; screenshot at 0.93 s shows the owlet carried in the parent's talons (only the raised wingtips cropped). 0 console errors. Server stopped. Fix pass (:5192, 1440×900): Parent owl paused at frame 30, Size 2.20 → 4.40 drew the owl about twice as big in the same frame; Compare showed Saved small and Now big; Reset view (0) framed the big owl back to the usual size on screen; Owlet then opened on "Picked up, Plays once" (checked); edit reset, 0 console errors; server stopped |
 | QA (Game QA) | `bfc212c`. **Added tests (+6):** Parent owl reached last in the picker with End (checked and the tab stop, decorative icon, "1 unsaved change" after an edit); Picked up carries the owlet (on the ground before `PICK_S`, then lifted under the parent); a saved parent-owl size is read by the game's `FOLLOWER_MOTION` with no conflicts on preview; undo and redo of a parent-owl edit after switching to Fox (labels, toast, Show goes back to Parent owl › Swoop); undo order across Owlet and Parent owl with the shared label; the parent owl's Colour section holds only colours. **Suite:** 162 files, **3,533 tests** pass; `typecheck`, `typecheck:studio` and `knip` clean. **Game `dist/`:** HEAD and main built at the same path depth are byte-identical (20 files, 2,013,699 B; hashes depend on the build path). **Studio bundle:** index JS 1,196.29 kB. **Check fails on breaks:** a colour (`OWL_WING.tip` listed under Rabbit) and a timing value (`BEAT_S` under Fox) each failed the named animal's test; both reverted. Weakness: row 20. **Exclusions:** each of the 119 values S1.1 leaves out was changed for every animal and every state; none changed a drawn frame. Halo, baked and sensed reasons checked against the code. **Replay:** row 21. **Browser** (:5193, Playwright 1440×900, Metal): Parent owl lists only "Swoop, Plays once", timeline 1.18 s; at 0.65 s the whole owl is centred in Calm, Fire-lit/Medium, Night/Low and Rain; "Wing feather tips" set to #FF2020 turned the tips red at 0.24 s, and Mod+Z restored it ("All saved"); Owlet › Picked up at 0.83 s shows the owlet in the talons; Compare draws Saved and Now panes; 0 console errors; server stopped. Size change looked like no change (row 22) |
 | Not verified | The owner's exit test; CI E2E (not run locally); whether real GPUs recompile shader programs each rebuild or fresh view (the per-build `studio` program cache key; old views are disposed after the next render so programs carry over); the deferred game defects in R2 (rows 15–18); real-GPU look of the swoop beyond Apple Metal |
-| Still weak | The check proves listed ⇒ drawn, not drawn ⇒ listed: the parent owl's body reuses the owlet's head, so the owlet's head values also change the parent but are listed under Owlet only. The climb-out wingbeat only draws once timing moves earlier (row 16) |
 
 ## R2 defect ledger
 
@@ -82,10 +81,42 @@ Owner, 2026-12-29, in the studio: *"where is the parent owl? I dont' see it in t
 | 26 | S1.1 | Code review | review | Medium | Registry map | S1.1 | The climb-out wingbeat (`swoopFlap.ret5`, `ret6`, `cosX`) was left out as never drawn, but moving `PICK_S`, `BEAT_S` or `holdS` earlier within their ranges makes it play, with no control for the wing pose. Listed under Parent owl › wings with an allowlist entry citing `CLIMB` and its in-range setting (pickup 0.3 s), proved by the check (decision 12) | `1c5e7b7` |
 | 27 | S1.1 | Engineer | Fix pass (check) | Minor | Registry map | S1 | With the check comparing only the parent's meshes in Swoop and the owlet's in Picked up, owlet values that only the parent's shapes read were found listed under Owlet: `owletLook.ARM`, `owletColors.backBar`, `owletColors.under`, `owletPose.wings.lower` (wing fold), `palette.FIXED.owlBack` and `LOOK.lift.0/1`. Moved to Parent owl | `1c5e7b7` |
 
+## Also in this PR
+
+At the owner's instruction (*"wrap up S1.1, and perhaps add all these doc changes into the same PR"*), the plan changes from the owner's first studio session ride along. They change no code:
+- `937e9ca`: M9.985 moves the owlet onto the bird skeleton. Logged as P12: the owlet's facial disc is a slab, because `part()` scales before it rotates.
+- `388d8f5`: P13, the deer's legs come away from the body. Added to M9.985's exit test.
+- `4c0bea5`: P14, the rabbit has no forelegs or hind legs. M9.985 adds them.
+- `616ec48`: P15, the riding owlet floats above the running fox. M9.985 seats riders on `socket_back`.
+
+Files: `docs/ROADMAP.md`, `docs/ASSET_ROADMAP.md`, `docs/POLISH_ROADMAP.md`, `docs/design/decisions.md`.
+
 ## Effort (R3)
 
-_Filled at closeout._
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff 2026-12-29 10:22; build 11:23; QA and code review 11:40; fix pass 11:55–12:01; ship 2026-12-29 |
+| Owner hours | A few minutes. He asked "where is the parent owl?", chose a fifth animal with Swoop plus an Owlet Picked up state (decisions 1–3), said "keep going" when the build moved into the main checkout, and said "wrap up S1.1" and to include the docs changes. The four studio finds he made in the preview (P12–P15) came from the same session |
+| Agent sessions | Orchestrator (Architect, research lane); game engineer (build, then fix pass); game QA engineer; one code review; 2 coder sessions; 1 adjudicator session |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
+| Review/fix loops | One: QA (6 findings, 1 fixed by QA) and code review (2 Medium) in parallel, then one fix pass for all the open ones |
+
+## Still weak
+
+- **The owner hasn't run the exit test by hand.** Picking Parent owl, playing Swoop and moving a slider are proven by stage and store tests and two browser checks, not by the owner.
+- **The check proves "listed ⇒ drawn", not "drawn ⇒ listed".** The parent owl's body reuses the owlet's head, so the owlet's head values also change the parent but are listed under Owlet only.
+- **Four game defects are deferred**, each needing game code:
+  - Shader values baked at load never change live: row 15.
+  - The climb-out wingbeat never plays at the saved timing: row 16.
+  - `BEAK_HINGE[2]` is unread: row 17.
+  - The game's `reset()` keeps actor state: row 18. The studio works around it with a fresh view per replay.
+- **Pixels and shader programs were checked only on Apple Metal and software rendering.** No other real GPU has been checked, including whether one recompiles shader programs on each fresh view.
 
 ## Research closeout
 
-_Filled at closeout._
+| Item | Record |
+| --- | --- |
+| Units extracted | 15 `decisions.md` units (S1.1's) and 4 new or changed owner-level units (M9.985, the decision-log entry, A2, the P12–P15 roadmap rows); 27 R2 rows |
+| Coded | Batches A24 (19 units) and B08 (27 rows), both pinned coders, blind. Decision κ: origin 1.00, trigger 0.93, kind 1.00, authority 1.00, level 0.88, multi 0.46, supersedes 0.87. Defect κ: found_by 0.34, area 1.00, severity 0.57, escaped 0.94, fixed 1.00. 27 disputed codes on 25 units were adjudicated blind (RD18, seed 20261241): 25 matched coder 1, 2 matched coder 2. No `abstain` left. Most disputes were found_by: is a defect caught by a check the engineer wrote and ran during the build `unit-test` or `engineer-self`? That is v1.5 gap 24 |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2: S1.1 closeout rows; `full-pass.md` gaps 24–25 |
