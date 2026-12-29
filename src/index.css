@@ -49,6 +49,7 @@
 
   /* radii */
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 20px; --r-pill: 999px;
+  --scroll-cue-h: 32px; /* P10: the scroll cue's fade (ScrollCue.tsx); scroll panels pad their bottom at least this much */
 
   /* elevation */
   --shadow-plate: 0 2px 12px rgba(0, 0, 0, 0.25);

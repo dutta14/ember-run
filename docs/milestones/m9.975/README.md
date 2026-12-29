@@ -56,3 +56,12 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | Unit suite | 162 files, 3,539 tests, all passing (`vitest run --maxWorkers=3`, 91 s) |
 | Pins (architecture §3, PM header) | All pass: `render/three/renderParity`, `audio/audioParity`, `config/valuePins`, `config/valuePins.moved`, `sim/world` (GOLDEN), `game/loop.trace`, `game/lateGame.parity`, `sim/terrainParity`, `biomes/pine.parity`, `game/rareBranches.parity` (10 files, 1,680 tests) |
 | E2E, main's run [52606264510](https://github.com/dutta14/ember-run/actions/runs/52606264510) at `de9d72a` | Job time (E2E step) per shard: 1: 402 s (358) · 2: 396 s (359) · 3: 90 s (38) · 4: 334 s (299) · 5: 132 s (97) · **6: 455 s (420), the slowest** · 7: 215 s (184) · 8: 288 s (235); e2e-studio 44 s. E2E wall time (first shard start to last shard end) 457 s. Rebalance trigger (architecture §5): a shard job over 569 s (455 × 1.25) |
+
+### P10: scroll cue (folded in after kickoff, [decision 14](decisions.md))
+
+| Check | Result |
+| --- | --- |
+| Change | `.scroll-cue` (`src/ui/dialogs.css`): a 32 px fade (`--scroll-cue-h`, new in `index.css`) ending at `--c-hatch` (55%) instead of a 48 px band reaching 97% dark; the chevron sits on a pill (`.scroll-cue-pill`: `--c-plate-fallback`, `--c-line` border, `--r-pill`). Scroll panels (`.pause-panel`, phone `.title-flyout` sheets) pad their bottom by at least the cue's height (`--scroll-pad-b`), and the cue sticks to the panel's bottom edge, so at the end of the scroll it sits in that padding instead of over the last row. `scroll-padding-bottom` follows (48 px) |
+| Panels checked | Pause menu, pause Settings, title Settings, How to play and Goals sheets; 390×844 portrait and 844×390 touch landscape; reduced motion off and on (20 cases) with `scripts/m9975-p10-shots.mjs` (screens local only, gitignored) |
+| Before (kickoff CSS) | In all 20 cases, at the end of the scroll the cue's box overlaps the last row (it fades out only in the last 8 px of scroll); mid-scroll the 48 px band hides "Quit to title" in phone-landscape pause |
+| After | In all 20 cases the last row ends at or above the cue's top (gap 0 px) when scrolled to the end; mid-scroll the last visible row ("Quit to title" in landscape pause) stays readable under the fade, with the chevron pill below it. `src/ui` unit tests: 12 files, 157 tests pass |

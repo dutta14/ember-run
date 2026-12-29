@@ -43,8 +43,11 @@
 .pause-panel {
   --panel-pad: 32px;
   background: var(--c-panel-opaque);
+  /* P10: the bottom padding is at least the scroll cue's height, so the last row scrolls fully clear of it */
+  --scroll-pad-b: max(var(--panel-pad), var(--scroll-cue-h));
+  padding-bottom: var(--scroll-pad-b);
   /* a tabbed-to control scrolls fully clear of the scroll-cue fade */
-  scroll-padding-bottom: 56px;
+  scroll-padding-bottom: calc(var(--scroll-cue-h) + 16px);
 }
 
 .runover-panel {
@@ -471,7 +474,7 @@
 @media (max-width: 767px) {
   .pause-panel,
   .runover-panel { padding: 24px; }
-  .pause-panel { --panel-pad: 24px; }
+  .pause-panel { --panel-pad: 24px; padding-bottom: var(--scroll-pad-b); }
 }
 
 @media (max-width: 480px) {
@@ -501,14 +504,18 @@
 
 .scroll-cue {
   position: sticky;
-  bottom: 0;
+  /* P10: stick to the panel's bottom edge, not its content edge (sticky insets count from inside the padding) */
+  bottom: calc(-1 * var(--scroll-pad-b, 0px));
   z-index: 1;
   display: block;
-  height: 48px;
-  margin-top: -48px;
+  height: var(--scroll-cue-h);
+  /* P10: in flow the cue sits in the panel's bottom padding (never over the last row); the negative margin keeps it
+     out of the scroll height */
+  margin-bottom: calc(-1 * var(--scroll-cue-h));
   margin-inline: calc(-1 * var(--panel-pad, 24px));
   border-radius: 0 0 var(--r-xl) var(--r-xl);
-  background: linear-gradient(to bottom, rgba(13, 22, 28, 0) 0%, rgba(13, 22, 28, 0.97) 75%);
+  /* P10: a light fade that dims the last visible row without hiding it (was a 48 px band reaching 97% dark) */
+  background: linear-gradient(to bottom, rgba(13, 22, 28, 0), var(--c-hatch));
   color: var(--c-ink-2);
   pointer-events: none;
   opacity: 0;
@@ -517,11 +524,19 @@
 
 [data-more="true"] > .scroll-cue { opacity: 1; }
 
-.scroll-cue .icon {
+/* P10: the chevron sits on a small pill so it reads without a dark band behind it */
+.scroll-cue-pill {
   position: absolute;
   left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%) rotate(90deg);
+  bottom: 4px;
+  display: block;
+  padding: 2px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-plate-fallback);
+  transform: translateX(-50%);
 }
+
+.scroll-cue-pill .icon { transform: rotate(90deg); }
 
 .app[data-reduced-motion="true"] .scroll-cue { transition: none; }

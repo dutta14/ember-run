@@ -51,7 +51,9 @@ export function ScrollCue(): JSX.Element {
   });
   return (
     <div ref={el} class="scroll-cue" aria-hidden="true">
-      <Icon name="chevron" size={16} />
+      <span class="scroll-cue-pill">
+        <Icon name="chevron" size={16} />
+      </span>
     </div>
   );
 }
