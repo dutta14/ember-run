@@ -117,6 +117,21 @@ describe('App: 3D view status', () => {
     expect(screen.getByRole('button', { name: t('pause.resume') })).toHaveFocus();
   });
 
+  it.each([
+    ['the error screen', { error: 'webgl' as const }, { error: null }],
+    ['the view-lost dialog', { viewLost: 'final' as const }, { viewLost: null }],
+  ])('focuses the title Settings first control when %s closes over it', async (_name, open, closed) => {
+    const [state, setState] = createAppStore({ screen: 'title', titleSettingsOpen: true, ...open });
+    render(() => <App state={state} actions={actions()} />);
+    await Promise.resolve();
+    (document.activeElement as HTMLElement | null)?.blur();
+    setState(closed);
+    await Promise.resolve();
+    await Promise.resolve();
+    const dialog = screen.getByRole('dialog', { name: t('settings.heading') });
+    expect(dialog.querySelector('button, input')).toHaveFocus();
+  });
+
   it('marks Resume busy while a view is being built', () => {
     const [state] = createAppStore({ screen: 'paused', viewBuilding: true });
     render(() => <App state={state} actions={actions()} />);

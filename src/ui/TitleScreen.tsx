@@ -65,10 +65,13 @@ export function TitleScreen(props: TitleScreenProps): JSX.Element {
   /** A modal (title Settings, rotate, error, view lost) owns the keyboard. */
   const modalOpen = (): boolean =>
     props.state.titleSettingsOpen || props.state.rotate || blockingOverlayOpen(props.state);
-  // Back from the error screen or the view-lost dialog: the title's prompt has focus again.
+  // Back from the error screen or the view-lost dialog: the prompt (or the open Settings' first control) has focus again.
   useFocusAfterUnblock(
     () => props.state,
-    () => (props.state.titleSettingsOpen ? undefined : prompt),
+    () =>
+      props.state.titleSettingsOpen
+        ? (root?.querySelector<HTMLElement>('.pause--title .pause-panel button, .pause--title .pause-panel input') ?? undefined)
+        : prompt,
   );
 
   const goalsDone = (): number => LEVEL_1_OBJECTIVES.filter((o) => props.state.objectives[o.id]).length;
