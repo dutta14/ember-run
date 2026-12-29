@@ -66,6 +66,15 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | What changed | `loadRenderer(host, opts)` is 3D only and rejects on failure or timeout; the host probes and builds for four causes (boot, Retry, Redraw, frame-throw rebuild); `onFallbackRequest` → `onTooSlow` (a once-per-install notice, no swap); the View group is gone from Settings; the error screen gets a busy Retry, a failed-Retry status line and announcement; the lost-view dialog offers Redraw; the screens behind both are inert and Escape/P don't resume under them. Decisions 17–25 |
 | Scope cut (decision 16, owner) | No 2D settings migration: a stored `view` is ignored like any unknown field. Void, and not implemented: decision 4's behaviour, the PM spec's, design spec's and copy.md's migration criteria and the `notice.retired2d` / `.sr` strings, and the E2E case for a saved `view: '2d'`. The migration code and its unit tests (written in WP-1 before the cut, and counted in the 99 failing tests above) were removed in the follow-up commit |
 
+### Trace re-pin ([decision 15](decisions.md), `51c9e33`)
+
+| Check | Result |
+| --- | --- |
+| Pin | `game/loop.trace` `9975fc25` → `a02c2884`. Entries 19,508 → 19,495: store 5,759 → 5,750, renderer 8,619 → 8,617, storage 23 → 22; audio 5,044 and haptics 60 unchanged. The trace's 2D swap step is now an `onTooSlow` step |
+| Diff method | Both traces dumped one entry per line (session space, not committed) and diffed entry by entry after normalising the two mechanical changes: the `kind` tag dropped from 8,621 `r.*` / `load` entries, and `view` dropped from 6 settings writes |
+| Remaining differences (9 hunks) | Initial store snapshot loses `view` and `webgl2` (1). Boot `store rendererKind '3d'` gone (1). The swap's settings write and `store view '2d'` gone (2). The swap's `r.destroy`, `rendererKind null` and `load` become one `r.resetRun 1 0` at the quit to title (3 → 1). The reinstall's 8 store and renderer writes gone. First title frame after the quit: `dt` 0 → 0.016667 in `audio.update` and `r.render` (2), since no reinstall resets the frame clock. Notice: `emberrun.notices` `fallbackSlow` → `lowest`, announcement → `notice.lowest.sr` (2) |
+| Verdict | Every difference is the dropped `view` field, the removed 2D swap and its renderer calls, the new `onTooSlow` step and its notice, or the dropped `kind` tag. The `webgl2` snapshot field and the `dt` of one frame are filed under the removed 2D choice and swap. No regression |
+
 ### P10: scroll cue (folded in after kickoff, [decision 14](decisions.md))
 
 | Check | Result |
