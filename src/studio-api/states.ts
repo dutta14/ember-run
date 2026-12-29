@@ -1,0 +1,182 @@
+import { FOLLOWER } from '../config/rules/animals';
+import { SIM } from '../config/rules/engine';
+import { FOX } from '../config/rules/fox';
+import { TERRAIN } from '../config/rules/world';
+import { FOLLOWERS_VIEW_3D } from '../config/look/actors/motion';
+import { FOLLOWER_POSES_3D, FOLLOWER_STATES_3D } from '../config/look/actors/stage';
+import { followerHz, foxGaitHz } from '../render/three/species/gait';
+import { FOLLOWER_MOTION } from '../render/three/species/motion';
+import type { FoxPose } from '../render/shared/view3d';
+import type { Rabbit, RabbitState } from '../sim/followers';
+import type { Species } from '../sim/model';
+import type { Animal } from './registry';
+import { STUDIO_STAGE as S } from './settings';
+
+/**
+ * The row's state names (S1 decision 5) and, per animal, the game inputs that play each one: a fox pose for the fox,
+ * a follower record in one of the game's sim states for the others. A state the animal never plays in the game is
+ * listed unavailable, never faked.
+ */
+
+export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer';
+export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer'];
+
+export interface StateInfo {
+  id: StateId;
+  available: boolean;
+  /** Loops (run, wade, huddle) or plays once. */
+  loop: boolean;
+  /** Length of one loop or of the whole move (s), from the game's own timings now. */
+  duration: number;
+}
+
+/** The game inputs for one moment of a state. */
+export interface Scene {
+  pose: FoxPose;
+  foxVisible: boolean;
+  /** The follower drawn (none for the fox). */
+  followers: Rabbit[];
+  /** Ids riding the fox (the owlet in run, jump and wade). */
+  carried: number[];
+  /** A stream under the animal: columns [−streamHalf, streamHalf) are water. */
+  stream: boolean;
+  /** The stream is a refuge the follower shelters in (huddle, climb out, cheer). */
+  refuge: boolean;
+  /** Cheer: the refuge has just been banked. */
+  banked: boolean;
+}
+
+const FOX_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade']);
+const LOOPS: ReadonlySet<StateId> = new Set(['run', 'wade', 'huddle']);
+
+/** Which game sim state plays the row state for a follower; the owlet rides the fox while it runs, jumps and wades. */
+function simState(animal: Species, state: StateId): RabbitState {
+  if (animal === 'owlet' && FOX_STATES.has(state)) return 'carried';
+  switch (state) {
+    case 'run':
+    case 'jump':
+    case 'wade':
+      return 'following';
+    case 'huddle':
+      return 'sheltered';
+    case 'fear':
+      return 'scattered';
+    case 'climbOut':
+      return 'escaping';
+    case 'cheer':
+      return 'banked';
+  }
+}
+
+const isFox = (a: Animal): a is 'fox' => a === 'fox';
+
+/** Gallop or hop cycle length at speed `v` (s). */
+function cycle(animal: Animal, v: number): number {
+  const hz = isFox(animal) || animal === 'owlet' ? foxGaitHz(v) : followerHz(FOLLOWER_MOTION[animal].cadence, v);
+  return hz > 0 ? 1 / hz : 1;
+}
+
+const wadeSpeed = (): number => FOX.RUN_SPEED * FOX.WATER_SPEED_MULT;
+const airTime = (): number => (2 * FOX.JUMP_VY) / FOX.GRAVITY;
+
+/**
+ * Fear and Climb out end one game step before the game culls the shrinking animal (its shrink falls to the view's
+ * cut-off), so the stage is never empty and the last frame still shows it going (S1 decision 33).
+ */
+const goneAt = (t: number): number => t - SIM.DT;
+
+function duration(animal: Animal, state: StateId): number {
+  switch (state) {
+    case 'run':
+      return cycle(animal, FOX.RUN_SPEED);
+    case 'wade':
+      return cycle(animal, wadeSpeed());
+    case 'jump':
+      return airTime() + S.landHold;
+    case 'huddle':
+      return S.huddleLoop;
+    case 'fear':
+      return goneAt(FOLLOWER_POSES_3D.scatter.shrink + S.scatterFade * (1 - FOLLOWERS_VIEW_3D.update.n));
+    case 'climbOut':
+      return goneAt(FOLLOWER.ESCAPE_S - FOLLOWERS_VIEW_3D.update.n * FOLLOWER_POSES_3D.shelter.shrinkMinValues);
+    case 'cheer':
+      return FOLLOWER_STATES_3D.CHEER_S + S.tail;
+  }
+}
+
+/** The row's seven states for `animal`, each with whether the game plays it for that animal. */
+export function states(animal: Animal): StateInfo[] {
+  return STATE_IDS.map((id) => ({ id, available: !isFox(animal) || FOX_STATES.has(id), loop: LOOPS.has(id), duration: duration(animal, id) }));
+}
+
+export function isAvailable(animal: Animal, state: StateId): boolean {
+  return !isFox(animal) || FOX_STATES.has(state);
+}
+
+/** Ground height at x: flat, with the stream bed below the surface (y = 0) when there is a stream. */
+export function groundAt(stream: boolean, x: number): number {
+  return stream && inStream(Math.floor(x)) ? -TERRAIN.WATER_DEPTH : 0;
+}
+
+export const inStream = (col: number): boolean => col >= -S.streamHalf && col < S.streamHalf;
+
+/** Height of the jump arc at time t (m above the ground) and its vertical speed. */
+function arc(t: number): [y: number, vy: number] {
+  const T = airTime();
+  if (t <= 0 || t >= T) return [0, 0];
+  return [FOX.JUMP_VY * t - 0.5 * FOX.GRAVITY * t * t, FOX.JUMP_VY - FOX.GRAVITY * t];
+}
+
+function foxPoseAt(state: StateId, t: number, out: FoxPose): FoxPose {
+  const stream = state === 'wade';
+  out.x = 0;
+  out.facing = 1;
+  out.slope = 0;
+  out.dashing = false;
+  out.leaveT = -1;
+  out.inWater = stream;
+  out.soakT = 0;
+  out.landImpact = 0;
+  out.vx = stream ? wadeSpeed() : FOX.RUN_SPEED;
+  const [y, vy] = state === 'jump' ? arc(t) : [0, 0];
+  out.y = groundAt(stream, 0) + y;
+  out.vy = vy;
+  out.grounded = y <= 0;
+  if (state === 'jump' && t >= airTime()) out.landImpact = FOX.JUMP_VY;
+  return out;
+}
+
+/**
+ * The game inputs at time `t` (s) into the state. Callers step the game's actor code through every frame from 0 to t,
+ * since the actors keep their own memory (gait phase, landing squash, hop-in).
+ */
+export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose): Scene {
+  if (isFox(animal)) {
+    return { pose: foxPoseAt(state, t, pose), foxVisible: true, followers: [], carried: [], stream: state === 'wade', refuge: false, banked: false };
+  }
+  const st = simState(animal, state);
+  const refuge = st === 'sheltered' || st === 'banked' || st === 'escaping';
+  const stream = refuge || state === 'wade';
+  foxPoseAt(state === 'fear' || refuge ? 'run' : state, t, pose);
+  const [y, vy] = state === 'jump' ? arc(t) : [0, 0];
+  const [yPrev] = state === 'jump' ? arc(t - SIM.DT) : [0];
+  const g = groundAt(stream, 0);
+  const vx = state === 'wade' ? wadeSpeed() : st === 'following' ? FOX.RUN_SPEED : 0;
+  const r: Rabbit = {
+    id: S.followerId,
+    kind: animal,
+    x: 0,
+    y: g + y,
+    prevX: 0,
+    prevY: g + (vy === 0 && y === 0 ? 0 : yPrev),
+    vx,
+    state: st,
+    delaySteps: 0,
+    refugeId: refuge ? S.refugeId : -1,
+    scareT: 0,
+    lineFullNotified: false,
+    stateT: state === 'huddle' ? -S.huddleSettled : 0,
+  };
+  const carried = st === 'carried' ? [r.id] : [];
+  return { pose, foxVisible: st === 'carried', followers: [r], carried, stream, refuge, banked: st === 'banked' };
+}

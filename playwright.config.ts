@@ -8,6 +8,11 @@ if (process.env.GITHUB_ACTIONS !== 'true' || process.env.RUNNER_ENVIRONMENT !== 
 }
 
 const PORT = 4324;
+// The Character Studio's smoke (S1): its own CI job sets E2E_STUDIO=1, which runs only the studio project against
+// `npm run studio`; every game shard runs only the game project against the game server, exactly as before S1
+// (S1 decision 24: two Vite servers optimising deps at once broke the game shards).
+const STUDIO = process.env.E2E_STUDIO === '1';
+const STUDIO_PORT = 5180;
 const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 
 export default defineConfig({
@@ -35,24 +40,46 @@ export default defineConfig({
     trace: 'off',
     screenshot: 'off',
   },
-  projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1280, height: 720 },
-        // Half-resolution drawing: CSS layout, breakpoints and every viewport are unchanged, but CI's software WebGL
-        // fills a quarter of the pixels, so frames (and every Playwright action that waits on them) are ~4× cheaper.
-        // No tier feature depends on resolution; the DPR-cap test opens its own 2× context.
-        deviceScaleFactor: 0.5,
-        launchOptions: { args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', '--disable-gpu-vsync', ...glArgs] },
+  projects: STUDIO
+    ? [
+        {
+          name: 'studio',
+          testMatch: 'studio.spec.ts',
+          use: {
+            ...devices['Desktop Chrome'],
+            baseURL: `http://localhost:${STUDIO_PORT}/`,
+            viewport: { width: 1440, height: 900 },
+            deviceScaleFactor: 0.5,
+            launchOptions: { args: ['--enable-unsafe-swiftshader', '--disable-gpu-vsync', ...glArgs] },
+          },
+        },
+      ]
+    : [
+        {
+          name: 'chromium',
+          testIgnore: 'studio.spec.ts',
+          use: {
+            ...devices['Desktop Chrome'],
+            viewport: { width: 1280, height: 720 },
+            // Half-resolution drawing: CSS layout, breakpoints and every viewport are unchanged, but CI's software WebGL
+            // fills a quarter of the pixels, so frames (and every Playwright action that waits on them) are ~4× cheaper.
+            // No tier feature depends on resolution; the DPR-cap test opens its own 2× context.
+            deviceScaleFactor: 0.5,
+            launchOptions: { args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', '--disable-gpu-vsync', ...glArgs] },
+          },
+        },
+      ],
+  webServer: STUDIO
+    ? {
+        command: 'npm run studio',
+        url: `http://localhost:${STUDIO_PORT}/`,
+        reuseExistingServer: false,
+        timeout: 60_000,
+      }
+    : {
+        command: `npx vite --config e2e/vite.e2e.config.ts --port ${PORT} --strictPort`,
+        url: `http://localhost:${PORT}/`,
+        reuseExistingServer: false,
+        timeout: 60_000,
       },
-    },
-  ],
-  webServer: {
-    command: `npx vite --config e2e/vite.e2e.config.ts --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
 });

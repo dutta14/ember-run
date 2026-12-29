@@ -1,0 +1,312 @@
+/**
+ * The S1 exit test's matrix with no real GL: every animal × every state it has × every light × every tier builds on a
+ * recording fake `WebGLRenderer` (as `renderParity.test.ts` does) and renders the animal without error.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Color, Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D, type Scene } from 'three';
+
+const rec = vi.hoisted(() => ({ renders: [] as { scene: Scene; camera: Camera; exposure: number }[], onRender: null as (() => void) | null }));
+
+vi.mock('three', async (importOriginal) => {
+  const t = await importOriginal<typeof import('three')>();
+  class FakeWebGLRenderer {
+    constructor() {
+      const data: Record<string, unknown> = { domElement: document.createElement('canvas'), toneMappingExposure: 1, info: { programs: [] }, shadowMap: { enabled: false } };
+      const impl: Record<string, (...a: never[]) => unknown> = {
+        render: (scene: Scene, camera: Camera) => {
+          rec.onRender?.();
+          rec.renders.push({ scene, camera, exposure: data.toneMappingExposure as number });
+        },
+        getContext: () => null,
+      };
+      return new Proxy(data, {
+        get: (o, p) => (typeof p === 'symbol' ? undefined : (impl[p] ?? (p in o ? o[p] : () => undefined))),
+        set: (o, p, v) => ((o[p as string] = v), true),
+      });
+    }
+  }
+  return { ...t, WebGLRenderer: FakeWebGLRenderer };
+});
+
+const { ANIMALS, LIGHT_IDS, TIERS, states, createStage, disposeStage, setValue, valueOf, savedValueOf, placementOf } = await import('./index');
+const { ActorWater } = await import('../render/three/actorsWater');
+
+afterEach(() => {
+  rec.renders.length = 0;
+});
+
+function visibleMeshes(root: Object3D): number {
+  let n = 0;
+  root.traverseVisible((o) => {
+    if ((o as Mesh).isMesh || (o as { isSkinnedMesh?: boolean }).isSkinnedMesh) n++;
+  });
+  return n;
+}
+
+describe('stage matrix', () => {
+  for (const tier of TIERS) {
+    it(`builds and renders every animal, state and light at ${tier}`, async () => {
+      const stage = await createStage(document.createElement('canvas'), { tier });
+      stage.resize(640, 480);
+      let combos = 0;
+      for (const animal of ANIMALS) {
+        stage.setAnimal(animal);
+        for (const s of states(animal).filter((x) => x.available)) {
+          stage.setState(s.id);
+          for (const light of LIGHT_IDS) {
+            stage.applyLight(light);
+            stage.setTime(s.duration / 2);
+            stage.render();
+            const last = rec.renders.at(-1);
+            expect(last, `${animal} ${s.id} ${light}`).toBeDefined();
+            expect(Number.isFinite(last?.exposure)).toBe(true);
+            expect(last?.camera.position.toArray().every(Number.isFinite)).toBe(true);
+            const drawn = stage.drawn();
+            expect(drawn.fox || drawn.followers.length >= 4, `${animal} ${s.id} draws`).toBe(true);
+            combos++;
+          }
+        }
+      }
+      expect(visibleMeshes(rec.renders[0]?.scene as Object3D)).toBeGreaterThan(0);
+      expect(combos).toBe(ANIMALS.reduce((n, a) => n + states(a).filter((x) => x.available).length, 0) * LIGHT_IDS.length);
+      disposeStage(stage);
+    });
+  }
+});
+
+describe('stage time', () => {
+  it('replays from the start when time goes back, landing on the same pose', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit', state: 'jump' });
+    stage.setTime(0.3);
+    const a = [...stage.drawn().followers];
+    stage.setTime(0.1);
+    stage.setTime(0.3);
+    expect([...stage.drawn().followers]).toEqual(a);
+    disposeStage(stage);
+  });
+
+  it('stops at the end without loop and wraps with it', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'fox', state: 'jump' });
+    const d = stage.duration();
+    expect(stage.advance(d + 1, 1, false)).toBe(true);
+    expect(stage.time()).toBe(d);
+    stage.setTime(0);
+    expect(stage.advance(d * 1.5, 1, true)).toBe(false);
+    expect(stage.time()).toBeCloseTo(d * 0.5, 6);
+    disposeStage(stage);
+  });
+
+  it('refuses a state the animal does not have', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'fox' });
+    expect(() => stage.setState('huddle')).toThrow(/fox has no huddle/);
+    disposeStage(stage);
+  });
+});
+
+describe('stage values', () => {
+  it('rebuilds the live stage on a change and the saved stage draws the saved value', async () => {
+    const key = 'rabbitColors.back';
+    const live = await createStage(document.createElement('canvas'), { animal: 'rabbit' });
+    const saved = await createStage(document.createElement('canvas'), { animal: 'rabbit', mode: 'saved' });
+    const before = valueOf(key);
+    let seenInSaved = -1;
+    rec.onRender = () => {
+      seenInSaved = valueOf(key);
+    };
+    await setValue(key, 0x123456);
+    saved.render();
+    expect(seenInSaved).toBe(savedValueOf(key));
+    expect(seenInSaved).not.toBe(0x123456);
+    expect(valueOf(key)).toBe(0x123456);
+    live.render();
+    expect(seenInSaved).toBe(0x123456);
+    rec.onRender = null;
+    await setValue(key, before);
+    disposeStage(live);
+    disposeStage(saved);
+  });
+
+  it('builds the live pane from live values when both panes rebuild in the same tick', async () => {
+    const key = 'rabbitColors.nose';
+    const mark = 0x12ab34;
+    const live = await createStage(document.createElement('canvas'), { animal: 'rabbit' });
+    const saved = await createStage(document.createElement('canvas'), { animal: 'rabbit', mode: 'saved' });
+    const before = valueOf(key);
+    await setValue(key, mark);
+    try {
+      await Promise.all([saved.rebuild(), live.rebuild()]);
+      live.render();
+      expect(drawsColour(lastScene(), mark)).toBe(true);
+      saved.render();
+      expect(drawsColour(lastScene(), mark)).toBe(false);
+    } finally {
+      await setValue(key, before);
+      disposeStage(live);
+      disposeStage(saved);
+    }
+  });
+});
+
+function lastScene(): Scene {
+  const s = rec.renders.at(-1)?.scene;
+  if (!s) throw new Error('nothing rendered');
+  return s;
+}
+
+/** Whether any vertex drawn under `root` has the colour `hex` (sRGB, compared in linear as the species write it). */
+function drawsColour(root: Object3D, hex: number): boolean {
+  const c = new Color(hex);
+  let found = false;
+  root.traverse((o) => {
+    const a = (o as Partial<Mesh>).geometry?.getAttribute('color');
+    if (!a || found) return;
+    for (let i = 0; i < a.count && !found; i++) {
+      found = Math.abs(a.getX(i) - c.r) < 2e-3 && Math.abs(a.getY(i) - c.g) < 2e-3 && Math.abs(a.getZ(i) - c.b) < 2e-3;
+    }
+  });
+  return found;
+}
+
+/** Every visible object's world transform and instance matrices in the last render: differs iff something drawn moved. */
+function pose(): string {
+  const scene = rec.renders.at(-1)?.scene;
+  if (!scene) return '';
+  scene.updateMatrixWorld(true);
+  const out: string[] = [];
+  scene.traverseVisible((o) => {
+    out.push(o.matrixWorld.elements.map((v) => v.toFixed(4)).join(','));
+    const inst = o as InstancedMesh;
+    if (inst.isInstancedMesh) out.push([...inst.instanceMatrix.array.slice(0, inst.count * 16)].map((v) => v.toFixed(4)).join(','));
+  });
+  return out.join(';');
+}
+
+describe('stage poses (S1 exit check 2)', () => {
+  it("draws a different rabbit when the near ear's rest angle changes, and the same one when it goes back", async () => {
+    const key = 'rabbitPose.ears.restNearDeg';
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit', state: 'huddle' });
+    stage.setTime(0.5);
+    stage.render();
+    const before = pose();
+    const was = valueOf(key);
+    await setValue(key, was + 20);
+    stage.setTime(0.5);
+    stage.render();
+    expect(pose()).not.toBe(before);
+    await setValue(key, was);
+    stage.setTime(0.5);
+    stage.render();
+    expect(pose()).toBe(before);
+    disposeStage(stage);
+  });
+
+  it("lifts the running rabbit higher when its hop height goes up", async () => {
+    const key = 'followerMotion.rabbit.hop';
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit', state: 'run' });
+    const lift = (): number => {
+      const ys: number[] = [];
+      for (let i = 0; i <= 20; i++) {
+        stage.setTime((stage.duration() * i) / 20);
+        ys.push(stage.drawn().followers[3] ?? 0);
+      }
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    const was = valueOf(key);
+    const low = lift();
+    await setValue(key, was * 3);
+    const high = lift();
+    await setValue(key, was);
+    expect(high).toBeGreaterThan(low * 1.5);
+    disposeStage(stage);
+  });
+
+  it('draws a different pose for every state an animal has (no state is a copy of another)', async () => {
+    const stage = await createStage(document.createElement('canvas'), {});
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      const seen = new Map<string, string>();
+      for (const s of states(animal).filter((x) => x.available)) {
+        stage.setState(s.id);
+        stage.setTime(Math.min(0.4, s.duration / 2));
+        stage.render();
+        const p = pose();
+        expect(seen.get(p), `${animal} ${s.id} is drawn like ${seen.get(p)}`).toBeUndefined();
+        seen.set(p, s.id);
+      }
+    }
+    disposeStage(stage);
+  });
+
+  it('lists only run, jump and wade for the fox, and puts the owlet on the fox in those three', async () => {
+    expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade']);
+    const stage = await createStage(document.createElement('canvas'), { animal: 'owlet' });
+    for (const s of states('owlet')) {
+      stage.setState(s.id);
+      stage.setTime(0.2);
+      expect(stage.drawn().fox, `owlet ${s.id}`).toBe(['run', 'jump', 'wade'].includes(s.id));
+    }
+    disposeStage(stage);
+  });
+
+  it('keeps an animal that travels (fear, climb out) in the camera while it is drawn', async () => {
+    const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit' });
+    stage.resize(640, 480);
+    for (const id of ['fear', 'climbOut'] as const) {
+      stage.setState(id);
+      for (const k of [0.25, 0.5, 0.75]) {
+        stage.setTime(stage.duration() * k);
+        stage.render();
+        const [x = 0, y = 0, z = 0] = stage.drawn().followers;
+        if (stage.drawn().followers.length < 4) continue;
+        const camera = rec.renders.at(-1)?.camera as Camera;
+        camera.updateMatrixWorld();
+        const p = new Vector3(x, y, z).project(camera);
+        expect(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1, `${id} at ${k}: ${p.toArray().map((v) => v.toFixed(2)).join(', ')}`).toBe(true);
+      }
+    }
+    disposeStage(stage);
+  });
+});
+
+describe('stage never empty', () => {
+  it('draws the animal at every frame of every state, to the last (fear and climb out end before it is gone)', async () => {
+    const stage = await createStage(document.createElement('canvas'), {});
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      for (const s of states(animal).filter((x) => x.available)) {
+        stage.setState(s.id);
+        for (let t = 0; t < s.duration + 1 / 120; t += 1 / 30) {
+          stage.setTime(Math.min(t, s.duration));
+          const d = stage.drawn();
+          expect(d.fox || d.followers.length >= 4, `${animal} ${s.id} at ${Math.min(t, s.duration).toFixed(3)}`).toBe(true);
+        }
+      }
+    }
+    disposeStage(stage);
+  });
+});
+
+describe('water ring colour', () => {
+  it('is shown under exactly the animals whose wade leaves a wake (and so its rings)', async () => {
+    let wakes = 0;
+    const real = ActorWater.prototype.pushWake;
+    const spy = vi.spyOn(ActorWater.prototype, 'pushWake').mockImplementation(function (this: InstanceType<typeof ActorWater>, ...a) {
+      wakes++;
+      real.apply(this, a);
+    });
+    const stage = await createStage(document.createElement('canvas'), { state: 'wade' });
+    const leaves: string[] = [];
+    for (const animal of ANIMALS) {
+      stage.setAnimal(animal);
+      stage.setState('wade');
+      wakes = 0;
+      stage.setTime(stage.duration());
+      if (wakes > 0) leaves.push(animal);
+    }
+    spy.mockRestore();
+    disposeStage(stage);
+    expect(leaves.length).toBeGreaterThan(0);
+    expect([...(placementOf('palette.FIXED.rabbitTail')?.animals ?? [])].sort()).toEqual([...leaves].sort());
+    expect(placementOf('palette.FIXED.rabbitTail')?.section).toBe('effects');
+  });
+});
