@@ -94,3 +94,12 @@ The 2D (Pixi) renderer and everything that exists only for it are deleted: `src/
 | Pins | `renderParity`, `audioParity`, `valuePins` (rows only), `valuePins.moved` (rows only), world GOLDEN, `lateGame.parity`, `loop.trace` (`a02c2884`) all pass untouched |
 | Suite | 159 files, 3,453 tests pass; `knip` clean; `typecheck` clean. `src/sim` diff since kickoff: one comment (`species.ts`, "Pixi marker") |
 | P9 CSS move ([decision 11](decisions.md)) | Lines 343–471 of `src/index.css` (error overlay, rotate overlay with `@keyframes rotate-phone`, `.view-status`) moved to `src/ui/overlays.css`, imported right after `index.css`. `index.css` 471 → 341 lines. The built CSS is byte-identical before and after the move (same md5 of `index-*.css` and `ThreeRenderer-*.css`), so no visual change |
+
+### WP-3: studio and scripts
+
+| Check | Result |
+| --- | --- |
+| Studio `TWO_D` filter | Removed from `src/studio-api/registry.ts` with its `EXCLUDED` entries. It also hid 4 `PALETTE.FIXED` colours only 2D read (`foxDark`, `foxTailTip`, `rabbitEar`, `deerCoat`); they're deleted with their meta and listed inline in the FIXED pin, which keeps `fa11fdff` ([decision 26](decisions.md), now 12 colours) |
+| Studio registry | `listTunables` 3,504 → 3,214 keys; every removed key is a 2D/pixi key. The Characters workspace shows 576 keys before and after (dumped from a temporary worktree at `17295db`, not committed) |
+| Scripts | 2D modes removed from `m2-shots.mjs` (`[3d\|2d]` arg), `m3-qa.mjs` (`juice2d`, `errors2d` runs), `m4-t1-shots.mjs` (2D pass), plus `m2-qa.mjs` (2D selection and fallback checks become can't-start and Redraw checks), `m4-weather-shots.mjs` (2D veil shot) and `zz-t2-rock-shots.mjs`. The ignored `&renderer=3d` query and `view: '3d'` setting are dropped from every script. All scripts pass `node --check` |
+| Checks | `typecheck:studio` clean; studio, studio-api and config tests 22 files, 830 tests pass |

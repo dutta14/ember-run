@@ -1,4 +1,4 @@
-// M4 T1 visual check: a deer in the line, a carried owlet and a calling owlet (3D and 2D).
+// M4 T1 visual check: a deer in the line, a carried owlet and a calling owlet (3D; M9.975 retired the 2D pass).
 // Usage: npx vite build --outDir node_modules/.dist-t1 && npx vite preview --outDir node_modules/.dist-t1 --port 4327 --strictPort &
 //        node scripts/m4-t1-shots.mjs docs/milestones/m4/screens http://localhost:4327/
 import { chromium } from 'playwright';
@@ -16,13 +16,13 @@ const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', ...glArgs] });
 const errors = [];
 
-for (const view of ['3d', '2d']) {
+for (const view of ['3d']) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: close ? 3 : 1 });
   page.on('pageerror', (e) => errors.push(`[${view}] ${e.message}`));
-  await page.addInitScript((v) => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: v, sound: false, vibration: false }));
-  }, view);
-  await page.goto(`${base}?seed=4&debug=1&renderer=${view}`, { waitUntil: 'networkidle' });
+  await page.addInitScript(() => {
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: false, vibration: false }));
+  });
+  await page.goto(`${base}?seed=4&debug=1`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__ember?.world, null, { timeout: 20000 });
   await page.waitForTimeout(800);
   await page.keyboard.press('Enter');

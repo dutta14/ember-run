@@ -233,7 +233,6 @@ export const RULES: readonly Rule[] = [
 const SCENE = 'drawn by the scene around the animal (water, splashes, rings), not the animal itself';
 const POSES = 'per-state pose and timing tables the game derives from its sim states; not in S0\'s approved Characters set';
 
-const TWO_D = 'read only by the 2D renderer; the stage would show no change';
 const REDUCED = 'the reduced-motion swoop; the stage plays the full motion, so it would show no change (S1.1 decision 5)';
 // Left out because no studio state draws them, as the shown-means-drawn check finds (S1.1 decision 7).
 const HALO = 'the legacy halo, drawn only with the debug ?halo=1 flag: off in the game and on the stage';
@@ -267,10 +266,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   actorFxColors: SCENE,
   actorsView: SCENE,
   palette: 'world colours (ground, fire, smoke, interface); only the animal entries the 3D stage reads are placed',
-  'palette.FIXED.foxDark': TWO_D,
-  'palette.FIXED.foxTailTip': TWO_D,
-  'palette.FIXED.rabbitEar': TWO_D,
-  'palette.FIXED.deerCoat': TWO_D,
   'owletIdle.swoopPose.fadeInMinValues': REDUCED,
   'owletIdle.swoopPose.fadeOut': REDUCED,
   'owletIdle.swoopPose.fadeOutMaxValues2': REDUCED,
@@ -354,7 +349,7 @@ function longest<T>(key: string, prefixes: Iterable<[string, T]>): [string, T] |
   return best;
 }
 
-/** Where a key shows in the Characters workspace, or null when it is left out (excluded, 2D-only or outside it). */
+/** Where a key shows in the Characters workspace, or null when it is left out (excluded or outside it). */
 export function placementOf(key: string): Placement | null {
   const rule = longest(key, RULES.map((r): [string, Rule] => [r[0], r]));
   const ex = longest(key, Object.entries(EXCLUDED));

@@ -28,9 +28,9 @@ async function open(size, settings = {}) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: dpr });
   page.on('pageerror', (e) => errors.push(`[${size}] ${e.message}`));
   await page.addInitScript((s) => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: false, vibration: false, ...s }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: false, vibration: false, ...s }));
   }, settings);
-  await page.goto(`${base}?seed=${seed}&debug=1&renderer=3d`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=${seed}&debug=1`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 20000 });
   await page.waitForTimeout(900);

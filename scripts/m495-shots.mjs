@@ -32,9 +32,9 @@ for (const tier of tiers) {
       page.on('pageerror', (e) => log(`[pageerror] ${e.message}`));
       page.on('console', (m) => m.type() === 'error' && log(`[console] ${m.text()}`));
       await page.addInitScript((q) => {
-        localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, view: '3d', sound: false, vibration: false }));
+        localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, sound: false, vibration: false }));
       }, tier);
-      await page.goto(`${base}?seed=${seed}&debug=1&renderer=3d`, { waitUntil: 'networkidle' });
+      await page.goto(`${base}?seed=${seed}&debug=1`, { waitUntil: 'networkidle' });
       await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 60000 });
       await page.evaluate(() => window.__ember.restart());
       await page.waitForTimeout(400);

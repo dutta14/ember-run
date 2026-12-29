@@ -28,7 +28,7 @@ async function open(viewport, dpr = 1) {
   page.on('console', (m) => m.type() === 'error' && errors.push(`[console] ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
   await page.addInitScript(() => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', view: '3d', sound: true, vibration: false }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: 'high', sound: true, vibration: false }));
     localStorage.setItem('emberrun.progress', JSON.stringify({ v: 1, bestScore: 4151, bestDistance: 900, objectives: { save3InRun: true, reach800: true }, hintsSeen: [] }));
   });
   await page.goto(`${base}?seed=1&debug=1`, { waitUntil: 'networkidle' });

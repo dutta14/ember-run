@@ -93,6 +93,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
       ashFloor: 0x8c857c /* dead, deleted (decision 31) */,
       // 2D only, deleted (M9.975 decision 26)
       ...{ ashBody: 0x1c1a1b, ashSpeck: 0x8a837c, burnTint: 0xff8a3d, driftLine: 0xfff3d6, spark0: 0xffd27a, spark1: 0xff6a2a, frontCore: 0xffd27a, waterSparkle: 0xdff6f8 },
+      ...{ foxDark: 0x3a241a, foxTailTip: 0xfbf3e8, rabbitEar: 0xe7b7a8, deerCoat: 0xbc9a72 },
     }, 'fa11fdff'],
   ['render/shared/perch.ts:BACK_ROWS', PERCH.BACK_ROWS, '42bdf4bf'],
   ['render/shared/perch.ts:FOX_CLEAR', PERCH.FOX_CLEAR, '2c0d4ffb'],

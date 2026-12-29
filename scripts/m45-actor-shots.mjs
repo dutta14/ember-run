@@ -28,9 +28,9 @@ async function open(tier, dpr) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.addInitScript((q) => {
-    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, view: '3d', sound: false, vibration: false }));
+    localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, sound: false, vibration: false }));
   }, tier);
-  await page.goto(`${base}?seed=${seed}&debug=1&renderer=3d&halo=${halo}`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=${seed}&debug=1&halo=${halo}`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 20000 });
   await page.waitForTimeout(800);
@@ -70,7 +70,7 @@ async function dress(page) {
 }
 
 async function measure(page, scene, tier, dpr) {
-  // Under heavy load the controller can fall back to the 2D renderer: wait for 3D, else record the cell as skipped.
+  // Wait for the 3D view's diagnostics; if they never come, record the cell as skipped.
   const ok = await page.waitForFunction(() => window.__ember.diagnostics()?.kind === '3d', null, { timeout: 15000 }).then(() => true, () => false);
   if (!ok) {
     const kind = await page.evaluate(() => window.__ember.diagnostics()?.kind ?? 'none');

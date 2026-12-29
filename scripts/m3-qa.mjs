@@ -1,17 +1,17 @@
 // M3 Feel QA: audio lifecycle, juice/backburn screenshots, offline audio levels, fps, leak check.
 // Usage: npm run build && npx vite preview --port 4320 --strictPort & node scripts/m3-qa.mjs <outDir> [baseUrl]
-// Env: RUNS=audio,juice,juice2d,offline,leak,errors2d (default all), SHOTS=comma list of shot names to keep.
+// Env: RUNS=audio,juice,offline,leak (default all; M9.975 retired the 2D runs), SHOTS=comma list of shot names to keep.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const out = resolve(process.argv[2] ?? 'm3-screens');
 const base = process.argv[3] ?? 'http://localhost:4320/';
-const runs = new Set((process.env.RUNS ?? 'audio,juice,juice2d,offline,leak,errors2d').split(','));
+const runs = new Set((process.env.RUNS ?? 'audio,juice,offline,leak').split(','));
 mkdirSync(out, { recursive: true });
 const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', ...glArgs] });
-const errors = { '3d': [], '2d': [] };
+const errors = { '3d': [] };
 const log = [];
 const fpsSamples = [];
 const drawSamples = [];
@@ -23,7 +23,7 @@ async function open(kind, viewport = { width: 1280, height: 720 }, extra = '', s
     if (m.type() === 'error') errors[kind].push(`[console] ${m.text()}`);
   });
   page.on('pageerror', (e) => errors[kind].push(`[pageerror] ${e.message}`));
-  await page.goto(`${base}?seed=${seed}&debug=1&renderer=${kind}${extra}`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=${seed}&debug=1${extra}`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 15000 });
   await page.waitForTimeout(600);
@@ -247,26 +247,10 @@ if (runs.has('juice')) {
   }
 }
 
-if (runs.has('juice2d')) {
-  await juiceRun('2d', { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 }, 1, [
-    { name: 'backburn-flames', cue: 'emberDropped', delay: 1.6 },
-    { name: 'fire-stopped', cue: 'fireStopped', delay: 1.6, when: (s) => (s.cues.firebreak ?? 0) > 0 },
-    { name: 'escape', cue: 'rabbitsEscaping', delay: 1.0 },
-  ]);
-}
-
-if (runs.has('errors2d')) {
-  const page = await open('2d');
-  await start(page, { refuge: 1, backburnOffset: 12, mode: 'runOn', holdS: 2 });
-  await page.waitForTimeout(12000);
-  await page.close();
-}
-
 const valid = fpsSamples.filter((f) => f > 0).sort((a, b) => a - b);
 const avg = valid.reduce((a, b) => a + b, 0) / Math.max(1, valid.length);
 const draws = [...drawSamples].sort((a, b) => a - b);
 check('0 console errors in 3D', errors['3d'].length === 0, errors['3d'].slice(0, 5).join(' | '));
-check('0 console errors in 2D', errors['2d'].length === 0, errors['2d'].slice(0, 5).join(' | '));
 console.log(log.join('\n'));
 console.log(
   JSON.stringify(

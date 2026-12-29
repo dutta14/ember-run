@@ -1,13 +1,12 @@
-// M2 visual check: scripted play via the ?debug=1 autopilot hook in the 3D (or 2D) view.
-// Usage: npm run build && npx vite preview --port 4318 --strictPort & node scripts/m2-shots.mjs <outDir> [3d|2d] [baseUrl]
+// M2 visual check: scripted play via the ?debug=1 autopilot hook in the 3D view (M9.975 retired the 2D mode).
+// Usage: npm run build && npx vite preview --port 4318 --strictPort & node scripts/m2-shots.mjs <outDir> [baseUrl]
 // Env: RUNS=title,A,B,C,D,perf,throttle,memory (default all), SHOT_PREFIX.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const out = resolve(process.argv[2] ?? 'm2-screens');
-const kind = process.argv[3] ?? '3d';
-const base = process.argv[4] ?? 'http://localhost:4318/';
+const base = process.argv[3] ?? 'http://localhost:4318/';
 const runs = new Set((process.env.RUNS ?? 'title,A,B,C,D,perf,throttle,memory').split(','));
 mkdirSync(out, { recursive: true });
 const glArgs = (process.env.SMOKE_GL_ARGS ?? (process.platform === 'darwin' ? '--use-angle=metal' : '')).split(' ').filter(Boolean);
@@ -17,7 +16,7 @@ const fpsSamples = [];
 const drawSamples = [];
 const log = [];
 const threeRequests = [];
-const prefix = `${process.env.SHOT_PREFIX ?? ''}${kind}-`;
+const prefix = `${process.env.SHOT_PREFIX ?? ''}3d-`;
 
 async function open(viewport, extra = '') {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
@@ -28,7 +27,7 @@ async function open(viewport, extra = '') {
   page.on('request', (r) => {
     if (/ThreeRenderer|three/i.test(r.url())) threeRequests.push(r.url());
   });
-  await page.goto(`${base}?seed=1&debug=1&renderer=${kind}${extra}`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}?seed=1&debug=1${extra}`, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '.app-debug{display:none !important}' });
   await page.waitForFunction(() => window.__ember?.info() !== null, null, { timeout: 15000 });
   await page.waitForTimeout(800);
@@ -166,7 +165,7 @@ if (runs.has('D')) {
 }
 
 // CPU throttled 4×: Auto must step down without errors.
-if (runs.has('throttle') && kind === '3d') {
+if (runs.has('throttle')) {
   const page = await open({ width: 1280, height: 720 });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.THROTTLE_RATE ?? 4) });
@@ -184,7 +183,7 @@ if (runs.has('throttle') && kind === '3d') {
 }
 
 // 20 restarts: GPU memory (geometries / textures) must not grow.
-if (runs.has('memory') && kind === '3d') {
+if (runs.has('memory')) {
   const page = await open({ width: 1280, height: 720 });
   await start(page, { refuge: 1, backburnOffset: 12, mode: 'runOn', holdS: 2.5 });
   await page.waitForTimeout(3000);

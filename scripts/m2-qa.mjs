@@ -1,4 +1,4 @@
-// M2 QA browser checks (renderer selection, fallback, lifecycle, layout).
+// M2 QA browser checks (3D start, failure screens, lifecycle, layout). M9.975 retired the 2D view and its checks.
 // Usage: npm run build && npx vite preview --port 4319 --strictPort & node scripts/m2-qa.mjs [baseUrl]
 // Prints one line per check and exits non-zero if any check fails.
 import { chromium } from 'playwright';
@@ -41,23 +41,23 @@ const startRun = async (page) => {
 };
 
 const threeChunk = (u) => /ThreeRenderer-[^/]*\.js/.test(u);
-const pixiChunk = (u) => /\/assets\/Renderer-[^/]*\.js/.test(u);
+const cantStart = (page) => page.getByRole('alertdialog', { name: "The forest can't be drawn here" });
+const waitCantStart = (page) => cantStart(page).waitFor({ timeout: 20000 });
 
-// 1–3. Both renderers load cleanly; each path fetches only its own chunk.
-for (const kind of ['3d', '2d']) {
-  const { page, errors, requests } = await open(`&renderer=${kind}`);
+// 1–3. The 3D view loads cleanly (M9.975: the only view).
+{
+  const { page, errors, requests } = await open('');
   await startRun(page);
   await page.waitForTimeout(4000);
   const i = await info(page);
-  check(`?renderer=${kind} starts the ${kind} view`, i.kind === kind, `kind ${i.kind} tier ${i.tier ?? '-'} draws ${i.drawCalls ?? '-'}`);
-  check(`?renderer=${kind} plays 4 s with 0 console errors`, errors.length === 0, errors.join(' | '));
-  if (kind === '2d') check('2D path makes no request for the Three chunk', !requests.some(threeChunk), requests.filter(threeChunk).join(','));
-  else check('3D path makes no request for the Pixi chunk', !requests.some(pixiChunk), requests.filter(pixiChunk).join(','));
-  check(`?renderer=${kind} has exactly one canvas, aria-hidden`, (await canvases(page)) === 1 && (await page.locator('canvas').getAttribute('aria-hidden')) === 'true');
+  check('Starts the 3D view', i.kind === '3d', `kind ${i.kind} tier ${i.tier ?? '-'} draws ${i.drawCalls ?? '-'}`);
+  check('Plays 4 s with 0 console errors', errors.length === 0, errors.join(' | '));
+  check('Fetches the Three chunk', requests.some(threeChunk));
+  check('Has exactly one canvas, aria-hidden', (await canvases(page)) === 1 && (await page.locator('canvas').getAttribute('aria-hidden')) === 'true');
   await page.close();
 }
 
-// 4. No WebGL2: 2D with the notice at the first run, and the 3D option disabled.
+// 4. No WebGL2: the can't-start screen, never a blank page, with Try again focused.
 {
   const init = () => {
     const orig = HTMLCanvasElement.prototype.getContext;
@@ -66,49 +66,25 @@ for (const kind of ['3d', '2d']) {
       return orig.call(this, type, ...rest);
     };
   };
-  const { page, errors, requests } = await open('&renderer=3d', { init });
-  const i = await info(page);
-  check('No WebGL2 + ?renderer=3d falls back to the 2D view', i.kind === '2d', `kind ${i.kind}`);
+  const { page, requests } = await open('', { init, waitReady: false });
+  await waitCantStart(page);
+  check('No WebGL2 shows the can\'t-start screen', (await cantStart(page).count()) === 1);
+  check('No WebGL2 focuses Try again', await page.getByRole('button', { name: 'Try again', exact: true }).evaluate((el) => el === document.activeElement));
   check('No WebGL2 never requests the Three chunk', !requests.some(threeChunk));
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const three = page.getByRole('radio', { name: '3D', exact: true });
-  check('No WebGL2 disables the 3D view option in Settings', await three.isDisabled());
-  {
-    const high = page.getByRole('radio', { name: 'High', exact: true });
-    const wasChecked = await high.isChecked();
-    await high.focus();
-    const focused = await high.evaluate((el) => el === document.activeElement);
-    await page.keyboard.press('Space');
-    check(
-      'No WebGL2: graphics levels are aria-disabled, focusable and inert in Settings',
-      (await high.getAttribute('aria-disabled')) === 'true' && !(await high.evaluate((el) => el.disabled)) && focused && (await high.isChecked()) === wasChecked,
-      `aria-disabled ${await high.getAttribute('aria-disabled')} native disabled ${await high.evaluate((el) => el.disabled)} focused ${focused} checked ${wasChecked}→${await high.isChecked()}`,
-    );
-  }
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await startRun(page);
-  await page.waitForTimeout(300);
-  check('No WebGL2 shows "Using the 2D view on this device" at the first run', (await page.getByText('Using the 2D view on this device', { exact: true }).count()) === 1);
-  check('No WebGL2 shows no error screen and logs 0 errors', errors.length === 0 && (await page.getByRole('alertdialog').count()) === 0, errors.join(' | '));
   await page.close();
 }
 
-// 5. Three chunk 404 → 2D with the notice, one warning, no error screen.
+// 5. Three chunk 404 → the can't-start screen.
 {
   const route = (p) => p.route(/ThreeRenderer-[^/]*\.js/, (r) => r.fulfill({ status: 404, body: '' }));
-  const { page, errors, warnings } = await open('', { route });
-  const i = await info(page);
-  check('Three chunk 404 falls back to the 2D view', i.kind === '2d');
-  check('Three chunk 404 logs the 3D failure once (warning)', warnings.filter((w) => /Falling back/.test(w)).length === 1, warnings.join(' | '));
-  check('Three chunk 404 leaves exactly one canvas', (await canvases(page)) === 1);
-  await startRun(page);
-  await page.waitForTimeout(300);
-  check('Three chunk 404 shows the 2D notice at run start', (await page.getByText('Using the 2D view on this device', { exact: true }).count()) === 1);
-  check('Three chunk 404 shows no error screen', (await page.getByRole('alertdialog').count()) === 0, errors.filter((e) => !/404|Failed to (load|fetch)/i.test(e)).join(' | '));
+  const { page } = await open('', { route, waitReady: false });
+  await waitCantStart(page);
+  check('Three chunk 404 shows the can\'t-start screen', (await cantStart(page).count()) === 1);
+  check('Three chunk 404 leaves no canvas', (await canvases(page)) === 0, `canvases ${await canvases(page)}`);
   await page.close();
 }
 
-// 5b. Shader compile that never finishes → load timeout → 2D, with the half-built 3D canvas gone.
+// 5b. Shader compile that never finishes → load timeout → the can't-start screen, half-built canvas gone.
 {
   const init = () => {
     const orig = WebGL2RenderingContext.prototype.getProgramParameter;
@@ -117,17 +93,14 @@ for (const kind of ['3d', '2d']) {
       return orig.call(this, p, pname);
     };
   };
-  const { page, errors } = await open('&renderer=3d', { init });
-  const i = await info(page);
-  check('Hung 3D shader compile times out to the 2D view', i.kind === '2d', `kind ${i.kind}`);
-  check('Hung 3D start leaves exactly one canvas', (await canvases(page)) === 1, `canvases ${await canvases(page)}`);
-  await startRun(page);
-  await page.waitForTimeout(1500);
-  check('Hung 3D start: run plays with no error screen and 0 errors', (await page.getByRole('alertdialog').count()) === 0 && errors.length === 0 && (await steps(page)) > 0, errors.join(' | '));
+  const { page } = await open('', { init, waitReady: false });
+  await page.getByRole('alertdialog').waitFor({ timeout: 40000 });
+  check('Hung 3D shader compile times out to the can\'t-start screen', (await cantStart(page).count()) === 1);
+  check('Hung 3D start leaves no canvas', (await canvases(page)) === 0, `canvases ${await canvases(page)}`);
   await page.close();
 }
 
-// 5c. The first 3D frame throws → 2D with the notice, not the error screen.
+// 5c. The first 3D frame throws → one quiet rebuild, still 3D, no error screen.
 {
   const init = () => {
     let thrown = false;
@@ -142,14 +115,12 @@ for (const kind of ['3d', '2d']) {
       };
     }
   };
-  const { page, errors, warnings } = await open('&renderer=3d', { init, waitReady: false });
-  await page.waitForFunction(() => window.__ember?.info()?.kind === '2d', null, { timeout: 20000 });
-  check('First 3D frame throwing falls back to the 2D view', true);
-  check('First-frame failure logs one warning and no errors', warnings.filter((w) => /3D view failed while drawing/.test(w)).length === 1 && errors.length === 0, `${warnings.join(' | ')} / ${errors.join(' | ')}`);
-  check('First-frame failure leaves exactly one canvas and no error screen', (await canvases(page)) === 1 && (await page.getByRole('alertdialog').count()) === 0);
+  const { page } = await open('', { init });
   await startRun(page);
-  await page.waitForTimeout(300);
-  check('First-frame failure shows the 2D notice at run start', (await page.getByText('Using the 2D view on this device', { exact: true }).count()) === 1);
+  await page.waitForTimeout(1500);
+  const i = await info(page);
+  check('First-frame failure rebuilds the 3D view once and keeps playing', i?.kind === '3d' && (await steps(page)) > 0, `kind ${i?.kind}`);
+  check('First-frame failure leaves exactly one canvas and no error screen', (await canvases(page)) === 1 && (await page.getByRole('alertdialog').count()) === 0);
   await page.close();
 }
 
@@ -181,7 +152,7 @@ for (const kind of ['3d', '2d']) {
 
 // 7. Resize mid-run, pause/resume, tab hidden, 20 restarts, context loss (3D).
 {
-  const { page, errors } = await open('&renderer=3d');
+  const { page, errors } = await open('');
   await startRun(page);
   await page.waitForTimeout(1500);
   const tierBefore = (await info(page)).tier;
@@ -259,31 +230,31 @@ for (const kind of ['3d', '2d']) {
   const after = await info(page);
   check('After restore the run resumes and renders', (await steps(page)) > l0 && after.drawCalls > 0, `draws ${after.drawCalls}`);
 
-  // Second loss → straight to the 2D offer → Continue in 2D keeps the run.
+  // Second loss → the lost-view dialog → Redraw keeps the run.
   const worldSeed = await page.evaluate(() => window.__ember.world.seed);
   await page.evaluate(() => {
     window.__lose = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     window.__lose.loseContext();
   });
   await page.waitForTimeout(300);
-  const offer = page.getByRole('alertdialog', { name: "The 3D view couldn't restart" });
-  check('A second context loss goes straight to the 2D offer', (await offer.count()) === 1);
+  const dialog = page.getByRole('alertdialog', { name: "The view didn't come back" });
+  check('A second context loss shows the lost-view dialog', (await dialog.count()) === 1);
   const s2 = await steps(page);
-  await page.getByRole('button', { name: 'Continue in 2D' }).click();
-  await page.waitForFunction(() => window.__ember.info()?.kind === '2d', null, { timeout: 10000 });
+  await page.getByRole('button', { name: 'Redraw', exact: true }).click();
+  await page.waitForFunction(() => (window.__ember.info()?.drawCalls ?? 0) > 0, null, { timeout: 20000 });
   await page.waitForTimeout(300);
   const same = (await page.evaluate(() => window.__ember.world.seed)) === worldSeed && (await steps(page)) === s2;
-  check('Continue in 2D keeps the same paused run with one canvas', same && (await canvases(page)) === 1 && (await page.getByRole('dialog').count()) === 1);
+  check('Redraw keeps the same paused run with one canvas', same && (await canvases(page)) === 1 && (await page.getByRole('dialog').count()) === 1);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
-  check('The run resumes in 2D', (await steps(page)) > s2);
+  check('The run resumes after Redraw', (await steps(page)) > s2);
   check('3D lifecycle checks log 0 console errors', errors.filter((e) => !/CONTEXT_LOST|context lost/i.test(e)).length === 0, errors.join(' | '));
   await page.close();
 }
 
 // 8. Settings keyboard: arrow keys move between quality levels and save.
 {
-  const { page } = await open('&renderer=3d');
+  const { page } = await open('');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const auto = page.getByRole('radio', { name: 'Auto', exact: true });
   await auto.focus();
@@ -302,7 +273,7 @@ for (const kind of ['3d', '2d']) {
 
 // 9. Objective toast shows its full text (no ellipsis) at desktop and phone sizes.
 for (const vp of [{ width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
-  const { page } = await open('&renderer=2d', { viewport: vp });
+  const { page } = await open('', { viewport: vp });
   await startRun(page);
   await page.waitForTimeout(200);
   const m = await page.evaluate(() => {

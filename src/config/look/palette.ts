@@ -11,15 +11,12 @@ export const PALETTE = {
     charcoal: 0x1b1716,
     fox: 0xe07a3a,
     foxCream: 0xf6e6d2,
-    foxDark: 0x3a241a,
-    foxTailTip: 0xfbf3e8,
     ink: 0x1a120d,
     rim: 0xffb36b,
     soak: 0x8fd3dc,
     droplet: 0xbfe9ef,
     rabbit: 0xd8c8b0,
     rabbitBelly: 0xefe6d8,
-    rabbitEar: 0xe7b7a8,
     rabbitTail: 0xfbf6ee,
     emberCore: 0xfff1c2,
     emberGlow: 0xff9a3d,
@@ -38,8 +35,7 @@ export const PALETTE = {
     smolderSmoke: 0x8a837c,
     frontGlow: 0xff6a2a,
     vignette: 0x1a0806,
-    // M4 T1 (design spec §1, §2): the deer coat and the parent owl's back are the only new actor colours.
-    deerCoat: 0xbc9a72,
+    // M4 T1 (design spec §1, §2): the parent owl's back (the deer coat, 2D only, went with the 2D view at M9.975).
     owlBack: 0x6a4a36,
   } as const,
 };
