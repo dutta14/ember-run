@@ -1,6 +1,6 @@
 # S0: Studio design
 
-**Status:** 🚧 in progress · **Branch / merge:** `studio/s0` · PR pending · **Record:** full (the studio's whole user-facing surface is designed here, for users who don't read code; [decision 1](decisions.md)) · [Studio roadmap](../../STUDIO_ROADMAP.md)
+**Status:** ✅ shipped · **Branch / merge:** `studio/s0` · PR pending · **Record:** full (the studio's whole user-facing surface is designed here, for users who don't read code; [decision 1](decisions.md)) · [Studio roadmap](../../STUDIO_ROADMAP.md)
 
 ## Scope
 
@@ -77,9 +77,22 @@ Design the Character Studio before any studio code: (1) the shell, (2) the works
 
 The fix pass covers only what S1 reuses (`studio.css`, `tokens.css`, `copy.js` and the HTML structure and ARIA); `mockup.js` navigation and the sample data are deleted in S1 (owner).
 
-## R3 effort
+## Effort (R3)
 
-_Filled at closeout._
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff and ship 2026-12-28 (kickoff 22:37; fix pass 23:59) |
+| Owner hours | About 20 minutes: the folder move (decision 9), two scope cuts ("that's almost like building the real thing?", "this should be lighter"; decisions 14, 5), the approval ("lgtm") and the review-fix cut ("fixing A11y bugs on a throwaway page?", decision 18). He reviewed the mockups on a live preview while they were being built |
+| Agent sessions | Orchestrator (Architect, research lane); PM; designer; copywriter; engineer (build, then fix pass); one combined accessibility and code review; 2 coder sessions; 1 adjudicator session |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
+| Review/fix loops | One: the combined review (4 Major, 12 Minor), then a fix pass narrowed by the owner to the 9 findings that land in what S1 reuses |
+
+## Still weak
+
+- **Over-scoped at first, by the Architect.** The engineer's first brief asked for simulated behaviour (undo stacks, search, save flows), which S1 builds for real; the owner cut it twice (decisions 14, 5) and again at the fix pass (decision 18). The kickoff's "should it stay?" check asks whether an existing part should exist; it didn't ask how much of a throwaway artefact to build. S1's kickoff should size its work against what it keeps.
+- **Behaviour isn't designed by clicking.** Dialog focus, F6, undo granularity and save conflicts are written in the spec but only S1 can show them (decision 17's not-drawn items; review #3–#6). S1's exit test checks them against the spec, not the mockups.
+- **The labels are a rule, not done.** About 465 Characters values still carry machine-made labels; copy.md §3 has the rule and 35 worked examples, and S1 writes the rest (decision 11). If that overloads S1, which blocks M9.99, a labelling row goes first.
+- **The grouping map doesn't exist yet.** The mockups' animal, section and part tags came from a throwaway script's pattern rules, and 35 shared values were tagged Fox only (review #16). S1 builds the real map behind `src/studio-api/` with a test.
 
 ## Research closeout
 
