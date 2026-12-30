@@ -28,6 +28,23 @@ See [architecture.md](architecture.md) §6: WP-0 contract 2 and the kit assemble
 
 _Filled by the engineer and the asset agent._
 
+### WP-0: contract 2 and the kit assembler (game, 2026-12-30)
+
+Commits `055b59b` (contract 2), `726cfe8` (assembler and dressing extraction), `ef41ea4` (wiring), plus the records commit. Decisions [12–31](decisions.md).
+
+| Check | Result |
+| --- | --- |
+| `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip` | Pass |
+| `test:run` | 166 files, 3,575 tests, all pass (new: `rockKit.test.ts` 16, `rockKits.test.ts` 13, plus contract, schema and validator cases) |
+| `build`, `studio:build` | Pass |
+| `assets:check` | `62 entries, 18 files, contract v2, OK`; the kit fixtures `test-rock-kit` and `test-rock-kit-knoll` pass, `validate.test.ts` rejects, by name, a missing part, an undeclared mesh node, a missing socket, sockets 4.4 m apart or off trail level, a third image, a second material, a texture under the tier cap, an origin off the foot, and triangles over budget |
+| GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged; `git diff 39ada3e -- src/sim src/agents` is empty |
+| E2E | None run locally (owner rule); none added at WP-0 |
+| Bundle (`ThreeRenderer` gzip) | 294.36 kB → 297.72 kB with the kit path beside the procedural rock; `index` unchanged (303.28 kB); measured against pm-spec 46 after WP-4 |
+| Hubs | `game/loop.ts` 239 lines, `ThreeRenderer.ts` 197 |
+
+Until the asset lane delivers, the kit path runs on the fixtures only (`?debug=1&swap=refuge-rock-pile:test-rock-kit`); the game draws M9.98's procedural rock, so no player sees a change.
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
