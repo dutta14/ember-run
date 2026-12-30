@@ -95,8 +95,7 @@ export const ROCK_OUTCROP_3D = {
   SILL_H: 0.2,
   /** The sill's step reaches this far in front of the face. */
   SILL_D: 0.3,
-  /** The master joint's half-width and the lip's shadow band under it. */
-  JOINT_HALF: 0.12,
+  /** The lip's shadow band under it. */
   SHADOW_BAND: 0.4,
   /** Lichen on the upper 60 % and moss on the shaded lower faces: the share of vertices each covers. */
   LICHEN: 0.2,
@@ -123,6 +122,10 @@ export const ROCK_APRON_3D = {
   /** Ground flames over the apron: at most FLAME_H_MAX m at FUEL_REF initial load (scaled by the column's load). */
   FLAME_H_MAX: 0.6,
   FUEL_REF: 0.4,
+  /** A burning apron cell's flames stand at least this share of its fuel-scaled cap, fading with the cell (thin fuel's raw
+   * height falls under the 0.2 m sliver cut, leaving only the bed's glow), as narrow tongues this wide rather than sheets. */
+  FLAME_FLOOR_K: 0.85,
+  TONGUE_W: 0.7,
   /** Ground sheets there sit in front of the face, from FACE_Z + SHEET_Z0 to SHEET_Z1. */
   SHEET_Z0: 0.3,
   SHEET_Z1: 0.8,

@@ -379,7 +379,9 @@ export function rockOutcropGeometry(def: RefugeDefOf<'rock'>, detail: QualityTie
   run(x, jr, def.x1 - farNose, Math.max(O.SHOULDER_H, O.FAR_K * H), 0.75 * D, 0.6, s + 4);
   run(x, def.x1 - farNose, def.x1, O.NOSE_H, 0.4 * D, 1.2, s + 5);
 
-  // The mouth: jambs to the lip's underside, the lip halves, the summit halves split at the master joint.
+  // The mouth: jambs to the lip's underside, the lip halves closing over it, the summit halves meeting over the mouth
+  // like any other vertical joint (M9.98 fix pass: an open seam with a dark backing read as a keyhole, cut off from the
+  // crack; the mouth now reads as a crack under the overhanging lip).
   const top = floor + H;
   const zb = O.FACE_Z - D;
   for (const side of [-1, 1]) {
@@ -398,7 +400,7 @@ export function rockOutcropGeometry(def: RefugeDefOf<'rock'>, detail: QualityTie
       { y: yS, inset: 0, role: 'shadow', ...span(yS) },
       { y: floor + hm, inset: 0.05, role: 'shadow', ...span(floor + hm) },
     ]);
-    const lipIn = (y: number): number => mm - side * (halfTop + (O.JOINT_HALF - halfTop) * Math.min(1, Math.max(0, (y - floor - hm) / O.LIP_T)));
+    const lipIn = (y: number): number => mm - side * (halfTop - halfTop * Math.min(1, Math.max(0, (y - floor - hm) / O.LIP_T)));
     const lipSpan = (y: number): { xa: number; xb: number } => (side < 0 ? { xa: jl - 0.1, xb: lipIn(y) } : { xa: lipIn(y), xb: jr + 0.1 });
     const yL = floor + hm;
     const lip: Block = { xa: side < 0 ? jl - 0.1 : mm, xb: side < 0 ? mm : jr + 0.1, zf: O.FACE_Z + O.LIP_OUT, zb, rc: 0.35, base: floor, top, salt: salt + 1, batter: false };
@@ -412,24 +414,10 @@ export function rockOutcropGeometry(def: RefugeDefOf<'rock'>, detail: QualityTie
       ],
       true,
     );
-    const summit: Block = { xa: side < 0 ? jl : mm + O.JOINT_HALF, xb: side < 0 ? mm - O.JOINT_HALF : jr, zf: O.FACE_Z, zb: zb - 0.3, rc: 0.5, base: floor, top, salt: salt + 2, batter: true };
+    const summit: Block = { xa: side < 0 ? jl : mm, xb: side < 0 ? mm : jr, zf: O.FACE_Z, zb: zb - 0.3, rc: 0.5, base: floor, top, salt: salt + 2, batter: true };
     if (top - (yL + O.LIP_T) > 0.4) sheets(x, summit, yL + O.LIP_T - 0.1, top);
   }
   chamber(x, floor, hm, taper);
-  // The master joint's dark backing, so the seam between the summit halves never shows sky.
-  quad(
-    x,
-    [
-      [mm - 0.6, floor + hm, O.FACE_Z - 1],
-      [mm + 0.6, floor + hm, O.FACE_Z - 1],
-      [mm + 0.6, top - 0.3, O.FACE_Z - 1],
-      [mm - 0.6, top - 0.3, O.FACE_Z - 1],
-    ],
-    () => {
-      c.copy(C_CRACK());
-      return 0;
-    },
-  );
   satellites(x, t.sats);
   darkenCrack(x, floor, hm);
 

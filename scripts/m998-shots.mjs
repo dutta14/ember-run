@@ -7,7 +7,7 @@
  *
  *   node scripts/m998-shots.mjs side  <base-url> <label>   # owner moments (i)-(iii) → scripts/out/m998-side-by-side/<label>/
  *   node scripts/m998-shots.mjs perf  <base-url> <label>   # overlay + timeRender readings, scenes (a) and (b), High/Medium/Low
- *   node scripts/m998-shots.mjs close <base-url> <label>   # art-direction close-ups at the rock, every tier, 1× and 2×, calm and fire
+ *   node scripts/m998-shots.mjs close <base-url> <label>   # art-direction close-ups at the rock, every tier, 1× and 2×, calm, fire and apron
  *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/ and after/
  *
  * Env: ROCKS (comma list of name:seed:nth, default R1:6:0; nth = the nth rock on that seed), ONLY (comma list of
@@ -217,7 +217,7 @@ async function rockClip(page, rock) {
   return { x, y, width: Math.max(10, Math.min(vp.width, Math.max(...xs)) - x), height: Math.max(10, Math.min(vp.height, Math.max(...ys)) - y) };
 }
 
-/** Close-ups: (ii) calm, sheltered and (iii) fire alongside at the rock, cropped to it, every tier at 1× and 2×. */
+/** Close-ups: (ii) calm, sheltered, (iii) fire alongside and the near apron alight, cropped to the rock, every tier at 1× and 2×. */
 async function close() {
   const dir = join('scripts/out/m998/close', label);
   mkdirSync(dir, { recursive: true });
@@ -256,7 +256,19 @@ async function close() {
         rows[`fire-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
         await page.close();
       }
-      console.log(tag, JSON.stringify(rows[`calm-${tag}`].shelters), JSON.stringify(rows[`fire-${tag}`].shelters));
+      {
+        // The near apron fully alight (the front past x0): the low, broken flames over the thin fuel.
+        const { page } = await openGame({ seed: R.seed, tier, dpr, view: 'desktop' });
+        const rock = await findRock(page, R.nth);
+        await plan(page, rock.id);
+        await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 + 3`, 400);
+        await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: join(dir, `apron-${tag}.png`), clip: await rockClip(page, rock) });
+        rows[`apron-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
+        await page.close();
+      }
+      console.log(tag, JSON.stringify(rows[`calm-${tag}`].shelters), JSON.stringify(rows[`fire-${tag}`].shelters), JSON.stringify(rows[`apron-${tag}`].shelters));
     }
   }
   writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ label, commit: gitHead(), rows }, null, 1)}\n`);

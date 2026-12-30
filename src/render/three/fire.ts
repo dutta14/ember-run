@@ -258,9 +258,10 @@ export class FireView {
               z = (k % 2 === 0 ? -1.2 : 0.6) + sheetJitter(col * 3 + l, k + 130, FIRE_FX.SHEET_BASE.jitterZ);
               y = gy - 0.1 + sheetJitter(col * 3 + l, k + 90, FIRE_FX.SHEET_BASE.jitterY);
               // M4.5 F1: wildfire ground cards are wide noise-eroded sheets (backburn keeps its crawling tongues).
+              // M9.98 fix pass: over a rock's apron, knee-high licking tongues, not a sheet eroded down to a glow.
               if (!back) {
-                mode = FLAME_CARD_MODE.sheet;
-                w = 1.7 + 0.5 * s2;
+                if (!apron) mode = FLAME_CARD_MODE.sheet;
+                w = apron ? ROCK_APRON_3D.TONGUE_W : 1.7 + 0.5 * s2;
                 h = 1.4 + 0.8 * s1;
               }
             } else if (l === LAYER.SHRUB) {
@@ -293,7 +294,8 @@ export class FireView {
                 ? Math.min(capH, h * (0.88 + 0.16 * grow) * (0.85 + 0.15 * I) * (0.7 + 0.3 * Math.min(1, presence * CT.presenceK)))
                 : h * hk * (0.55 + 0.6 * grow) * (0.6 + 0.6 * I) * presence;
             const groundApron = apron && l === LAYER.GROUND;
-            const ch = groundApron ? Math.min(chRaw, (ROCK_APRON_3D.FLAME_H_MAX * f0) / ROCK_APRON_3D.FUEL_REF) : chRaw;
+            const apronCap = ROCK_APRON_3D.FLAME_H_MAX * Math.min(1, f0 / ROCK_APRON_3D.FUEL_REF);
+            const ch = groundApron ? Math.min(apronCap, Math.max(chRaw, apronCap * ROCK_APRON_3D.FLAME_FLOOR_K * vis)) : chRaw;
             if (groundApron) z = Math.min(ROCK_OUTCROP_3D.FACE_Z + ROCK_APRON_3D.SHEET_Z1, Math.max(ROCK_OUTCROP_3D.FACE_Z + ROCK_APRON_3D.SHEET_Z0, z));
             // M4.5 T-fix F1: no slivers under 0.2 m (they read as flat triangle shards on the ground).
             if (ch < 0.2) continue;
