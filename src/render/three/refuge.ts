@@ -4,7 +4,7 @@ import { refugeDanger, type Refuge } from '../../sim/refuges';
 import { lerp3 } from '../shared/palette';
 import { Batch } from './batch';
 import type { HandleOf } from './content/kit';
-import { h01, type Frame } from './frame';
+import { h01, tierOfCaps, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
 import { viewOf, type RefugeFx } from './refugeKinds';
@@ -84,7 +84,7 @@ export class RefugeLayer {
   update(f: Frame, refuges: readonly Refuge[], left: number, right: number): void {
     this.time = f.time;
     const fl = f.flags;
-    const fx: RefugeFx = { glows: this.glows, rings: this.rings, time: f.time, simTime: f.world.time, flags: fl };
+    const fx: RefugeFx = { glows: this.glows, rings: this.rings, time: f.time, simTime: f.world.time, flags: fl, tier: tierOfCaps(f.caps) };
     this.rings.begin();
     this.glows.begin();
     const kd = 1 - Math.exp(-f.dt / 0.3);
@@ -121,44 +121,54 @@ export class RefugeLayer {
         seenAge: this.time - seen,
       });
 
-      // Danger ring + fail sweep.
-      const rx = half + 0.4;
-      if (!view.ring) {
+      // Danger ring + fail sweep; a kind with an anchor (the rock's mouth) plays its bank and fail rings there.
+      const an = view.anchor?.(d);
+      const ax = an ? an.x : midX;
+      const az = an ? an.z : 0;
+      const rx = an ? an.half + 1 : half + 0.4;
+      if (!view.ring && !an) {
         // The kind shows its own state (audit W2/W12).
       } else if (r.state === 'sheltering') {
-        const pulse = dz >= 0.7 && !fl.reducedFlash ? 0.03 * Math.sin(this.time * 1.5 * 2 * Math.PI) : 0;
-        const w = 0.12 + 0.1 * dz + pulse;
-        this.c.setHex(lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, dz));
-        const gain = 0.6 + 0.8 * dz;
-        this.rings.push(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, this.c.r * gain, this.c.g * gain, this.c.b * gain, 0.95, 0, w / rx, 1, 0);
-        const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);
-        if (sweep > 0.01) {
-          const r2 = rx + 0.12;
-          this.rings.pushC(midX, wy + 0.035, 0, r2 * 2, r2 * 2 * 0.55, C_SWEEP(), 1, 0, 0.06 / r2, sweep, 0);
+        if (view.ring) {
+          const pulse = dz >= 0.7 && !fl.reducedFlash ? 0.03 * Math.sin(this.time * 1.5 * 2 * Math.PI) : 0;
+          const w = 0.12 + 0.1 * dz + pulse;
+          this.c.setHex(lerp3(PALETTE.FIXED.coolRing, PALETTE.FIXED.hotRing, PALETTE.FIXED.dangerRing, dz));
+          const gain = 0.6 + 0.8 * dz;
+          this.rings.push(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, this.c.r * gain, this.c.g * gain, this.c.b * gain, 0.95, 0, w / rx, 1, 0);
+          const sweep = Math.min(1, r.failAccum / REFUGE.FAIL_TIME);
+          if (sweep > 0.01) {
+            const r2 = rx + 0.12;
+            this.rings.pushC(midX, wy + 0.035, 0, r2 * 2, r2 * 2 * 0.55, C_SWEEP(), 1, 0, 0.06 / r2, sweep, 0);
+          }
         }
       } else if (r.state === 'banked' && bankAge < 3) {
         const k = Math.min(1, bankAge / 0.3);
-        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_COOL(), 1 - bankAge / 3, 0, (0.12 + 0.06 * k) / rx, 1, 0);
+        this.rings.pushC(ax, wy + 0.03, az, rx * 2, rx * 2 * 0.55, C_COOL(), 1 - bankAge / 3, 0, (0.12 + 0.06 * k) / rx, 1, 0);
       } else if (r.state === 'failed' && failAge < 3) {
-        this.rings.pushC(midX, wy + 0.03, 0, rx * 2, rx * 2 * 0.55, C_FAILED(), 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
+        this.rings.pushC(ax, wy + 0.03, az, rx * 2, rx * 2 * 0.55, C_FAILED(), 0.8 * (1 - failAge / 3), 12, 0.12 / rx, 1, 0);
       }
 
-      // Banked payoff: rising motes, protected glints.
+      // Banked payoff: rising motes, protected glints (at an anchor: over the mouth, glints rising up the face).
       if (r.state === 'banked') {
         if (bankAge > 0.1 && bankAge < 1.5 && !fl.reducedMotion) {
           for (let k = 0; k < 24; k++) {
             const tt = (bankAge - 0.1 - h01(k, id) * 0.4) / 1.0;
             if (tt <= 0 || tt >= 1) continue;
-            const mx = d.x0 + h01(k, id + 3) * (d.x1 - d.x0 + 0.5);
-            const mz = (h01(k, id + 5) - 0.5) * 2;
+            const hx = h01(k, id + 3);
+            const hz = h01(k, id + 5) - 0.5;
+            const mx = an ? ax - an.half + hx * 2 * an.half : d.x0 + hx * (d.x1 - d.x0 + 0.5);
+            const mz = an ? az + hz : hz * 2;
             this.glows.pushC(mx, wy + 0.5 + 3.5 * tt, mz, 0.12, 0.12, C_SPARK(), Math.sin(tt * Math.PI), 0, 3, 0, k);
           }
         }
         if (r.protected && bankAge < 1.2) {
-          const gr = Math.min(1.6, half + 0.2) + 0.4;
+          const gr = an ? an.half : Math.min(1.6, half + 0.2) + 0.4;
           for (let k = 0; k < 8; k++) {
             const ang = (k / 8) * Math.PI * 2 + bankAge;
-            this.glows.pushC(midX + Math.cos(ang) * gr, wy + 2, Math.sin(ang) * gr, 0.22, 0.22, C_GLINT(), 1 - bankAge / 1.2, 0, 3, 0, k);
+            // At an anchor the glints climb the face, staggered by their place round the ring.
+            const gy = an ? wy + (an.rise + 1) * Math.min(1, bankAge + (ang - bankAge) / (2 * Math.PI)) : wy + 2;
+            const gz = an ? az + Math.sin(ang) * 0.5 : Math.sin(ang) * gr;
+            this.glows.pushC(ax + Math.cos(ang) * gr, gy, gz, 0.22, 0.22, C_GLINT(), 1 - bankAge / 1.2, 0, 3, 0, k);
           }
         }
       }

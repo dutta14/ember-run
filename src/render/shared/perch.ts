@@ -1,4 +1,3 @@
-import type { RefugeDefOf } from '../../sim/terrain';
 import { PERCH } from '../../config/look/motion';
 
 /**
@@ -16,10 +15,4 @@ export function spreadPerch(x0: number, x1: number, k: number, total: number, fo
   if (free < 0.5) return { x: x0 + ((slot + 0.5) / t) * (x1 - x0), z };
   const u = x0 + ((slot + 0.5) / t) * free;
   return { x: u < g0 ? u : u + (g1 - g0), z };
-}
-
-/** A rock perch: spread over the crack mouth (where the sim keeps them), on the trail. */
-export function rockPerch(d: RefugeDefOf<'rock'>, k: number, total: number, foxX: number | null): { x: number; y: number | null; z: number } {
-  const p = spreadPerch(d.shelter.x0 + 0.2, d.shelter.x1 - 0.2, k, total, foxX);
-  return { x: p.x, y: null, z: p.z };
 }
