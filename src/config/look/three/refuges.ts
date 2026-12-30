@@ -189,6 +189,54 @@ export const ROCK_OUTCROP_3D = {
   TURF_MEADOW_K: 0.5,
 };
 
+/**
+ * M9.982 (architecture §3, decisions 5–11): the authored rock kit's assembly (`refugeKinds/rockKit.ts`). A core's
+ * mouth sockets land on the sim's mouth, its wings fill each side out to the rock's ends; heights and depths follow
+ * `ROCK_OUTCROP_3D` (`TOP_M`, `FACE_Z`, `DEPTH_LIFT_MAX`, the tuft caps).
+ */
+export const ROCK_KIT_3D = {
+  /** The core's x scale (set by its sockets) may differ from 1 by at most this. */
+  CORE_S_TOL: 0.15,
+  /** A wing's x scale range (design-spec §2.4). */
+  WING_S_MIN: 0.85,
+  WING_S_MAX: 1.15,
+  /** A piece's y and z scale stay within this share of its x scale (±20%). */
+  ASPECT_MIN: 0.8,
+  ASPECT_MAX: 1.2,
+  /** Neighbouring pieces overlap this much in x (design-spec §2.3). */
+  OVERLAP_MIN: 0.5,
+  OVERLAP_MAX: 1,
+  /** The wings end at most this far past the rock's end (x0, x1), and aim this far past it. */
+  OVERHANG_M: 3,
+  AIM_PAST: 1,
+  /** The most wing pieces on one side. */
+  MAX_WINGS: 5,
+  /** A wing's seeded scale wobble around the side's common scale (share of it). */
+  WING_JITTER: 0.06,
+  /** The core's front may stand this far in front of `FACE_Z` (else the core moves back). */
+  FRONT_OUT: 0.25,
+  /** Every piece sits this far into the ground. */
+  SINK: 0.05,
+  /** A wing taller than its inner neighbour at its smallest y scale sinks, by at most this share of its height. */
+  WING_BURY: 0.3,
+  /** Salts for the wing sequence, the knoll's first cap, the wing scale wobble and the plants. */
+  SEQ_SALT: 611,
+  CAP_SALT: 613,
+  JITTER_SALT: 617,
+  PLANT_SALT: 619,
+  /** Tufts at each piece's foot and join, spread this far in x either side, this far in behind the face at most. */
+  FOOT_TUFTS: 3,
+  TUFT_SPREAD: 0.9,
+  PLANT_Z_IN: 0.4,
+  /** Tuft and shrub height scales: base plus a seeded share of `_ADD`. */
+  TUFT_S: 1.4,
+  TUFT_S_ADD: 0.6,
+  SHRUB_S: 1,
+  SHRUB_S_ADD: 0.6,
+  /** Plants stay within this of the rock's ends. */
+  PLANT_PAD: 2.5,
+};
+
 /** M9.98 design-spec §2.4: the rock apron's drawn ground and the low fire on it (render only). */
 export const ROCK_APRON_3D = {
   /** Decomposed-granite gravel on the bare columns (not grass, not ash, not the faces). */

@@ -13,7 +13,8 @@ import {
 } from 'three';
 import { createActorLook, type ActorLook } from '../../look';
 import { lambert } from '../../materials';
-import { C_TUFT, rockOutcropBuild, type RockPlant } from '../../refugeKinds/rockOutcrop';
+import { C_TUFT, rockOutcropBuild } from '../../refugeKinds/rockOutcrop';
+import type { RockPlant } from '../../refugeKinds/rockDressing';
 import { buildShrubGeometry, buildTuftGeometry } from '../../terrain/understoreyGeometry';
 import type { ContentInstance, LookContext, ModelContent } from '../types';
 import { MATERIALS_3D } from '../../../../config/look/three/scene';

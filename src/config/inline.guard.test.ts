@@ -164,6 +164,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'render/three/refugeKinds/rockOutcrop.ts': GEOMETRY,
   'render/three/refugeKinds/rockBoulder.ts': GEOMETRY,
   'render/three/refugeKinds/rockShade.ts': GEOMETRY,
+  'render/three/refugeKinds/rockDressing.ts': GEOMETRY,
   'render/three/content/generators/rock.ts': GEOMETRY,
   'render/three/terrain/understoreyGeometry.ts': GEOMETRY,
   'content/contract.ts': 'asset contract facts (budgets, tolerances), each named and allowed in ratchet.guard and held to docs/design/asset-contract.md by contract.test.ts (M9.982 decision 14)',

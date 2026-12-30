@@ -244,7 +244,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/refugeKinds/rockBoulder.ts:TAG_INSIDE': 'vertex tag ids, not amounts',
   'render/three/refugeKinds/rockBoulder.ts:TAG_ROCK': 'vertex tag ids, not amounts',
   'render/three/refugeKinds/rockBoulder.ts:TAG_TURF': 'vertex tag ids, not amounts',
-  'render/three/refugeKinds/rockOutcrop.ts:tapered': 'scratch taper reused per call, not a value',
+  'render/three/refugeKinds/rockDressing.ts:tapered': 'scratch taper reused per call, not a value',
   'render/three/ridges.ts:COLS': 'mesh resolution',
   'render/three/ridges.ts:ROWS': 'mesh resolution',
   'render/three/ridges.ts:SAW_CAP': 'pool size',

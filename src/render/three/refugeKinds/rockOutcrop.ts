@@ -8,7 +8,6 @@ import {
   crackRise,
   openingEdge,
   openingShare,
-  openingTaper,
   owletLedgeX,
   rockFormation,
   rockLift,
@@ -36,7 +35,7 @@ import {
 } from './rockBoulder';
 import { shade } from './rockShade';
 import { C_MEADOW } from '../terrain/shared';
-import { buildShrubGeometry, buildTuftGeometry } from '../terrain/understoreyGeometry';
+import { plantRise, ring, taper, veil, worn, type RockPlant } from './rockDressing';
 
 /**
  * The rock clearing's outcrop (M9.98 decisions 57, 64–68, design-spec §2–3): one of two natural formations per rock,
@@ -75,18 +74,6 @@ const TURF = [new Color(), new Color()] as const;
 /** The knoll's turf colour `c` pulled toward the biome's meadow ground (decision 71), in scratch slot `i`. */
 function meadowed(c: Color, i: 0 | 1): Color {
   return TURF[i].copy(c).lerp(C_MEADOW, ROCK_OUTCROP_3D.TURF_MEADOW_K);
-}
-
-/** A plant on the rock: the forest's tuft or shrub kit (`s` its height scale). */
-export interface RockPlant {
-  kind: 'tuft' | 'shrub';
-  x: number;
-  y: number;
-  z: number;
-  s: number;
-  yaw: number;
-  /** 0..1: the tint's mix (tufts: olive → straw; shrubs: value). */
-  tint: number;
 }
 
 export interface RockBuild {
@@ -163,25 +150,6 @@ function tuftsAround(x: Ctx, s: Solid, n: number, salt: number): void {
     const pz = Math.min(O.FACE_Z + O.TUFT_CLEAR - 0.05, s.z + Math.sin(a) * s.rz * (0.8 + 0.2 * h01(salt + i, 3)));
     plant(x, 'tuft', px, pz, 1.6 + h01(salt + i, 4), salt + i);
   }
-}
-
-let rises: { tuft: number; shrub: number } | null = null;
-
-/**
- * A plant's top over its foot per unit of its scale: the forest's tuft, or a shrub's tallest leaf mass (the core,
- * lifted 0.1 and scaled 0.7 × 1.1 up, as `content/generators/rock.ts` places it).
- */
-function plantRise(kind: RockPlant['kind']): number {
-  if (!rises) {
-    const t = buildTuftGeometry();
-    const b = buildShrubGeometry();
-    t.computeBoundingBox();
-    b.computeBoundingBox();
-    rises = { tuft: t.boundingBox?.max.y ?? 1, shrub: 0.1 + 0.77 * (b.boundingBox?.max.y ?? 1) };
-    t.dispose();
-    b.dispose();
-  }
-  return rises[kind];
 }
 
 /** Places a plant on the ground or the knoll's turf, never in the opening or on the worn patch. */
@@ -716,24 +684,6 @@ export function rockOutcropGeometry(
   return b.geometry;
 }
 
-const tapered = { sx: 1, sy: 1 };
-
-/** The interior's scale at `d` metres in from the face: across (sx) and up (sy); reused, read at once. */
-function taper(d: number): { sx: number; sy: number } {
-  return openingTaper(d, tapered);
-}
-
-/** The opening's outline at `d` in from the face, from the left foot over the apex to the right foot. */
-function ring(x: Ctx, d: number, out: [number, number][]): [number, number][] {
-  const { sx, sy } = taper(d);
-  out.length = 0;
-  const lo = x.floor - ROCK_OUTCROP_3D.RING_DROP;
-  const n = ROCK_OUTCROP_3D.RING_N;
-  for (let i = 0; i <= n; i++) out.push([x.m + (edgeAt(x, -1, i / n) - x.m) * sx, lo + (x.floor + (x.apex * i) / n - lo) * sy]);
-  for (let i = n - 1; i >= 0; i--) out.push([x.m + (edgeAt(x, 1, i / n) - x.m) * sx, lo + (x.floor + (x.apex * i) / n - lo) * sy]);
-  return out;
-}
-
 /** The interior: rings of the opening shrinking to a back wall, a stepped floor, and the owlets' side ledges. */
 function tunnel(x: Ctx): void {
   const O = ROCK_OUTCROP_3D;
@@ -833,63 +783,4 @@ function darkenCrack(x: Ctx, g: BufferGeometry): void {
     col.setXYZ(i, c.r, c.g, c.b);
     em.setXYZW(i, 0, 0, 0, 0);
   }
-}
-
-/** The worn dirt patch: an irregular soft-edged oval on the ground in front of the mouth, running into it. */
-function worn(x: Ctx): BufferGeometry {
-  const O = ROCK_OUTCROP_3D;
-  const N = 14;
-  const cz = O.FACE_Z + O.WORN_D / 2 - 0.15;
-  const rx = x.hw + O.WORN_PAD;
-  const rz = O.WORN_D / 2 + 0.15;
-  const pos: number[] = [];
-  const col: number[] = [];
-  const c = new Color().copy(C_SOIL()).multiplyScalar(0.7);
-  const put = (px: number, pz: number, alpha: number): void => {
-    pos.push(px, x.footAt(px) + 0.03, pz);
-    col.push(c.r, c.g, c.b, alpha);
-  };
-  put(x.m, cz, 0.6);
-  for (const [k, alpha] of [
-    [0.6, 0.35],
-    [1, 0],
-  ] as const)
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const j = 0.8 + 0.35 * h01(x.def.mass.seed + i, k === 1 ? 81 : 82);
-      put(x.m + Math.cos(a) * rx * k * j, cz + Math.sin(a) * rz * k * j, alpha);
-    }
-  const idx: number[] = [];
-  for (let i = 0; i < N; i++) {
-    const a = 1 + i;
-    const b = 1 + ((i + 1) % N);
-    idx.push(0, b, a, a, b, b + N, a, b + N, a + N);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 4));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Dark veils across the interior at `VEIL_AT` (less the first `skip`): fans of the opening's outline there. */
-function veil(x: Ctx, skip: number): BufferGeometry {
-  const O = ROCK_OUTCROP_3D;
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const pts: [number, number][] = [];
-  for (const d of O.VEIL_AT.slice(skip)) {
-    const i0 = pos.length / 3;
-    const { sy } = taper(d);
-    pos.push(x.m, x.floor + x.apex * 0.35 * sy, O.FACE_Z - d);
-    const ring0 = ring(x, d, pts);
-    for (const [px, py] of ring0) pos.push(px, py, O.FACE_Z - d);
-    for (let i = 1; i <= ring0.length; i++) idx.push(i0, i0 + (i === ring0.length ? 1 : i + 1), i0 + i);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
 }

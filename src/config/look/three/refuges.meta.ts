@@ -1,5 +1,5 @@
 import { defineMeta } from '../../meta';
-import type { REFUGE_3D, REFUGE_GROUND_3D, MEADOW_3D, ROCK_REFUGE_3D, ROCK_OUTCROP_3D, ROCK_APRON_3D, ROCK_SHELTER_3D, STREAM_3D, ROCK_OUTCROP_COLORS_3D } from './refuges';
+import type { REFUGE_3D, REFUGE_GROUND_3D, MEADOW_3D, ROCK_REFUGE_3D, ROCK_OUTCROP_3D, ROCK_KIT_3D, ROCK_APRON_3D, ROCK_SHELTER_3D, STREAM_3D, ROCK_OUTCROP_COLORS_3D } from './refuges';
 
 export const REFUGE_3D_META = defineMeta<typeof REFUGE_3D>('refugeLook', {
   AHEAD: { label: 'Ahead', range: [60, 240] },
@@ -133,6 +133,35 @@ export const ROCK_OUTCROP_3D_META = defineMeta<typeof ROCK_OUTCROP_3D>('rockOutc
   C_GRASS_DRY: { label: 'C grass dry', kind: 'color' },
   C_SHRUB: { label: 'C shrub', kind: 'color' },
   TURF_MEADOW_K: { label: 'Turf → meadow', range: [0, 1] },
+});
+
+export const ROCK_KIT_3D_META = defineMeta<typeof ROCK_KIT_3D>('rockKit', {
+  CORE_S_TOL: { label: 'Core scale tolerance', range: [0.05, 0.2] },
+  WING_S_MIN: { label: 'Wing scale min', range: [0.8, 1] },
+  WING_S_MAX: { label: 'Wing scale max', range: [1, 1.2] },
+  ASPECT_MIN: { label: 'Aspect min', range: [0.7, 1] },
+  ASPECT_MAX: { label: 'Aspect max', range: [1, 1.3] },
+  OVERLAP_MIN: { label: 'Overlap min', unit: 'm', range: [0.3, 0.8] },
+  OVERLAP_MAX: { label: 'Overlap max', unit: 'm', range: [0.8, 1.5] },
+  OVERHANG_M: { label: 'Overhang', unit: 'm', range: [1, 4] },
+  AIM_PAST: { label: 'Aim past', unit: 'm', range: [0, 2] },
+  MAX_WINGS: { label: 'Max wings', kind: 'int', range: [3, 8] },
+  WING_JITTER: { label: 'Wing jitter', range: [0, 0.1] },
+  FRONT_OUT: { label: 'Front out', unit: 'm', range: [0, 0.3] },
+  SINK: { label: 'Sink', unit: 'm', range: [0, 0.2] },
+  WING_BURY: { label: 'Wing bury', range: [0, 0.3] },
+  SEQ_SALT: { label: 'Sequence salt', range: [1, 1000] },
+  CAP_SALT: { label: 'Cap salt', range: [1, 1000] },
+  JITTER_SALT: { label: 'Jitter salt', range: [1, 1000] },
+  PLANT_SALT: { label: 'Plant salt', range: [1, 1000] },
+  FOOT_TUFTS: { label: 'Foot tufts', kind: 'int', range: [0, 6] },
+  TUFT_SPREAD: { label: 'Tuft spread', unit: 'm', range: [0.3, 1.5] },
+  PLANT_Z_IN: { label: 'Plant z in', unit: 'm', range: [0, 1] },
+  TUFT_S: { label: 'Tuft scale', range: [1, 2] },
+  TUFT_S_ADD: { label: 'Tuft scale add', range: [0, 1] },
+  SHRUB_S: { label: 'Shrub scale', range: [0.6, 1.4] },
+  SHRUB_S_ADD: { label: 'Shrub scale add', range: [0, 1] },
+  PLANT_PAD: { label: 'Plant pad', unit: 'm', range: [1, 4] },
 });
 
 export const ROCK_APRON_3D_META = defineMeta<typeof ROCK_APRON_3D>('rockApron', {
