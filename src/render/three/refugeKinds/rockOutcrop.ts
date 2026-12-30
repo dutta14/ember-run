@@ -3,7 +3,19 @@ import { RENDER3D } from '../../../config/look/camera';
 import { GROUND_ART } from '../../../config/look/ground';
 import { ROCK_OUTCROP_3D, ROCK_OUTCROP_COLORS_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import type { RefugeDefOf } from '../../../sim/terrain';
-import { crackFloor, crackRise, mouthHeight, rockFormation, type RockFormation } from '../../shared/rockShelter';
+import {
+  crackFloor,
+  crackRise,
+  openingEdge,
+  openingShare,
+  openingTaper,
+  owletLedgeX,
+  rockFormation,
+  rockLift,
+  rockOpening,
+  type RockFormation,
+  type RockOpening,
+} from '../../shared/rockShelter';
 import type { QualityTier } from '../../types';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
@@ -24,6 +36,7 @@ import {
 } from './rockBoulder';
 import { shade } from './rockShade';
 import { C_MEADOW } from '../terrain/shared';
+import { buildShrubGeometry, buildTuftGeometry } from '../terrain/understoreyGeometry';
 
 /**
  * The rock clearing's outcrop (M9.98 decisions 57, 64–68, design-spec §2–3): one of two natural formations per rock,
@@ -88,21 +101,16 @@ export interface RockBuild {
   lift: number;
 }
 
-interface Ctx {
+/** The build's context; its opening is `rockOpening`'s (heights over `floor`). */
+interface Ctx extends RockOpening {
   o: Out;
   def: RefugeDefOf<'rock'>;
   detail: QualityTier;
   footAt: (x: number) => number;
   gap: Gap;
   floor: number;
-  /** The opening's apex above the floor, the mouth's middle and its half-width at the floor. */
-  apex: number;
-  m: number;
-  hw: number;
-  ax: number;
-  /** The opening's sides (left, right): the width share's power (a curved, pointed side) and its wobble's phase. */
-  pw: readonly [number, number];
-  ph: readonly [number, number];
+  /** The actor base scale it's built at (decision 66). */
+  base: number;
   hero: number;
   rest: number;
   solids: Solid[];
@@ -115,37 +123,8 @@ interface Ctx {
 
 const NO_TURF = (): number => -Infinity;
 
-/** The drawn fox's widest height at actor base scale `base` (m). */
-function foxDrawn(base: number): number {
-  const O = ROCK_OUTCROP_3D;
-  return O.FOX_M * base * O.WIDE_MAX;
-}
-
-/**
- * Decision 66: how much rock `def`'s height is lifted as `formation` at actor base scale `base`, so the pile's top is
- * `PILE_FOX` and the knoll's peak `KNOLL_FOX` drawn foxes tall at the widest framing (1 at least, `LIFT_MAX` at most).
- */
-export function rockLift(def: RefugeDefOf<'rock'>, formation: RockFormation, base: number): number {
-  const O = ROCK_OUTCROP_3D;
-  const k = formation === 'pile' ? O.PILE_FOX : O.KNOLL_FOX;
-  return Math.min(O.LIFT_MAX, Math.max(1, (k * foxDrawn(base)) / def.mass.height));
-}
-
-/**
- * The opening's width share on `side` at share `t` of the apex: 1 at the floor, 0 at the apex, its side bowing out
- * (`1 − t^pw`, so it reads pointed, never a straight-sided triangle) with a low wobble that is 0 at both ends.
- */
-function share(x: Ctx, side: -1 | 1, t: number): number {
-  const i = side < 0 ? 0 : 1;
-  const tt = Math.min(1, Math.max(0, t));
-  const wob = ROCK_OUTCROP_3D.GAP_JITTER * 0.5 * Math.sin(Math.PI * tt) * Math.sin(2 * Math.PI * tt + (x.ph[i] ?? 0));
-  return Math.min(1, Math.max(0, 1 - tt ** (x.pw[i] ?? 1.3) + wob));
-}
-
-/** The opening's edge on `side` at share `t` of the apex (0 the floor, 1 the apex). */
-function edgeAt(x: Ctx, side: -1 | 1, t: number): number {
-  return x.ax + (x.m + side * x.hw - x.ax) * share(x, side, t);
-}
+const share = openingShare;
+const edgeAt = openingEdge;
 
 /** The height share where the opening's `side` edge reaches `px` (its sloping roof), or −1 outside it. */
 function roofShare(x: Ctx, side: -1 | 1, px: number): number {
@@ -186,6 +165,25 @@ function tuftsAround(x: Ctx, s: Solid, n: number, salt: number): void {
   }
 }
 
+let rises: { tuft: number; shrub: number } | null = null;
+
+/**
+ * A plant's top over its foot per unit of its scale: the forest's tuft, or a shrub's tallest leaf mass (the core,
+ * lifted 0.1 and scaled 0.7 × 1.1 up, as `content/generators/rock.ts` places it).
+ */
+function plantRise(kind: RockPlant['kind']): number {
+  if (!rises) {
+    const t = buildTuftGeometry();
+    const b = buildShrubGeometry();
+    t.computeBoundingBox();
+    b.computeBoundingBox();
+    rises = { tuft: t.boundingBox?.max.y ?? 1, shrub: 0.1 + 0.77 * (b.boundingBox?.max.y ?? 1) };
+    t.dispose();
+    b.dispose();
+  }
+  return rises[kind];
+}
+
 /** Places a plant on the ground or the knoll's turf, never in the opening or on the worn patch. */
 function plant(x: Ctx, kind: RockPlant['kind'], px: number, pz: number, s: number, salt: number): void {
   const O = ROCK_OUTCROP_3D;
@@ -194,12 +192,16 @@ function plant(x: Ctx, kind: RockPlant['kind'], px: number, pz: number, s: numbe
   if (px < x.def.x0 - 2.5 || px > x.def.x1 + 2.5) return;
   const turf = x.turfAt(px, pz);
   const foot = x.footAt(px);
+  const y = Number.isFinite(turf) ? Math.max(foot, turf) - 0.05 : foot - 0.03;
+  // Decision 74 (R2 row 19): smaller near the top, so nothing drawn stands over `TOP_M`; dropped when it can't fit.
+  const fit = Math.min(s, (x.def.waterY + O.TOP_M - y) / plantRise(kind));
+  if (fit < s * 0.5) return;
   x.plants.push({
     kind,
     x: px,
-    y: Number.isFinite(turf) ? Math.max(foot, turf) - 0.05 : foot - 0.03,
+    y,
     z: pz,
-    s,
+    s: fit,
     yaw: h01(salt, 5) * Math.PI * 2,
     tint: h01(salt, 6),
   });
@@ -323,6 +325,59 @@ function knollShape(x: Ctx, P: number, zLip: number, D: number): (px: number, pz
   };
 }
 
+/** Whether 2-D triangle `t` (x, y pairs) overlaps box `[x0, x1] × [y0, y1]` (separating axes). */
+function overlapsBox(t: readonly number[], x0: number, x1: number, y0: number, y1: number): boolean {
+  const ax = t[0] ?? 0;
+  const ay = t[1] ?? 0;
+  const bx = t[2] ?? 0;
+  const by = t[3] ?? 0;
+  const cx = t[4] ?? 0;
+  const cy = t[5] ?? 0;
+  if (Math.max(ax, bx, cx) <= x0 || Math.min(ax, bx, cx) >= x1) return false;
+  if (Math.max(ay, by, cy) <= y0 || Math.min(ay, by, cy) >= y1) return false;
+  for (let e = 0; e < 3; e++) {
+    const px = t[e * 2] ?? 0;
+    const py = t[e * 2 + 1] ?? 0;
+    const qx = t[((e + 1) % 3) * 2] ?? 0;
+    const qy = t[((e + 1) % 3) * 2 + 1] ?? 0;
+    const rx = t[((e + 2) % 3) * 2] ?? 0;
+    const ry = t[((e + 2) % 3) * 2 + 1] ?? 0;
+    // The edge's normal; the box is separated when all its corners lie beyond the edge from the third vertex.
+    const nx = qy - py;
+    const ny = px - qx;
+    const side = Math.sign(nx * (rx - px) + ny * (ry - py));
+    let out = true;
+    for (const [bx2, by2] of [
+      [x0, y0],
+      [x1, y0],
+      [x0, y1],
+      [x1, y1],
+    ] as const)
+      if (Math.sign(nx * (bx2 - px) + ny * (by2 - py)) === side) out = false;
+    if (out) return false;
+  }
+  return true;
+}
+
+const triXY: number[] = [];
+
+/**
+ * Adds triangle `a b c` unless it crosses the opening (decision 74, R2 row 18): its middle in the opening below the
+ * roof, or any part over the sim's mouth at trail level (a sheet whose vertices `keep` lifts to the roof or sets aside
+ * would otherwise cut across the opening's foot).
+ */
+function tri(x: Ctx, a: number, b: number, c: number): void {
+  const q = x.o.pos;
+  triXY.length = 0;
+  for (const v of [a, b, c]) triXY.push(q[v * 3] ?? 0, q[v * 3 + 1] ?? 0);
+  const cx = ((triXY[0] ?? 0) + (triXY[2] ?? 0) + (triXY[4] ?? 0)) / 3;
+  const cy = ((triXY[1] ?? 0) + (triXY[3] ?? 0) + (triXY[5] ?? 0)) / 3;
+  if (cy < x.gap.roof(cx) - 0.02 && cy >= x.floor - ROCK_OUTCROP_3D.BURY) return;
+  const { shelter } = x.def;
+  if (overlapsBox(triXY, shelter.x0, shelter.x1, x.floor, x.floor + x.apex * ROCK_OUTCROP_3D.FOOT_T[0])) return;
+  x.o.idx.push(a, b, c);
+}
+
 /**
  * Variant D, the cave knoll (decision 68): a smooth turf dome (its front row a fringe draping over the rock), a rock
  * skirt under its front, leaning jambs either side of a tall pointed mouth under a heavy head mass, masses stepping
@@ -367,7 +422,8 @@ function knoll(x: Ctx, P: number): void {
       const p01 = at(i, j + 1);
       const p11 = at(i + 1, j + 1);
       // Winding: up-facing (the grid runs +x, then −z).
-      x.o.idx.push(p00, p10, p11, p00, p11, p01);
+      tri(x, p00, p10, p11);
+      tri(x, p00, p11, p01);
     }
   // The rock skirt under the turf's front: from just under the fringe down to the ground, bulging forward.
   const skirt: number[] = [];
@@ -386,7 +442,10 @@ function knoll(x: Ctx, P: number): void {
     }
   const sk = (i: number, j: number): number => skirt[j * (cols + 1) + i] ?? 0;
   for (let j = 0; j < ROWS; j++)
-    for (let i = 0; i < cols; i++) x.o.idx.push(sk(i, j), sk(i, j + 1), sk(i + 1, j + 1), sk(i, j), sk(i + 1, j + 1), sk(i + 1, j));
+    for (let i = 0; i < cols; i++) {
+      tri(x, sk(i, j), sk(i, j + 1), sk(i + 1, j + 1));
+      tri(x, sk(i, j), sk(i + 1, j + 1), sk(i + 1, j));
+    }
 
   const cliff = (px: number): number => shape(px, zLip);
   // The jambs, leaning in either side of the mouth, and a third on one side.
@@ -567,28 +626,17 @@ export function rockOutcropBuild(
   const lift = rockLift(def, formation, actorBase);
   const H = def.mass.height * lift;
   const s = def.mass.seed;
-  const apex =
-    formation === 'pile' ? Math.max(mouthHeight(def), O.PILE_GAP_FOX * O.FOX_M * actorBase) : O.KNOLL_GAP_K * H;
-  const m = (def.shelter.x0 + def.shelter.x1) / 2;
+  const op = rockOpening(def, formation, actorBase);
+  const { apex, m, hw } = op;
   const isPile = formation === 'pile';
-  // Decision 71: the pile's gap is a little wider (`PILE_GAP_WIDEN`), so a sheltered rabbit's silhouette shows.
-  const hw = (def.shelter.x1 - def.shelter.x0) / 2 + O.GAP_PAD + (isPile ? O.PILE_GAP_WIDEN : 0);
-  const mid = O.GAP_MID + (isPile ? O.PILE_GAP_MID_ADD : 0);
-  const j = (k: number): number => (h01(s, k) - 0.5) * 2 * O.GAP_JITTER;
-  // The side's power from its share at half height (GAP_MID ± jitter): 1 − ½^pw = mid.
-  const pw = (k: number): number => Math.log(1 - Math.min(0.85, Math.max(0.3, mid + j(k)))) / Math.log(0.5);
   const x: Ctx = {
     o: newOut(),
     def,
     detail,
     footAt,
     floor,
-    apex,
-    m,
-    hw,
-    ax: m + (h01(s, 74) - 0.5) * 0.35 * hw,
-    pw: [pw(72), pw(76)],
-    ph: [h01(s, 73) * Math.PI * 2, h01(s, 77) * Math.PI * 2],
+    ...op,
+    base: actorBase,
     ...subsOf(detail),
     solids: [],
     piece: [],
@@ -620,7 +668,9 @@ export function rockOutcropBuild(
   for (const side of [-1, 1] as const)
     for (let n = 0; n < 2; n++)
       plant(x, 'tuft', m + side * (hw + O.WORN_PAD + 0.2 + 0.5 * n), O.FACE_Z + 0.1 - 0.4 * n, 1.8, s + 900 + n + side);
-  const most = detail === 'low' ? O.TUFTS_LOW : detail === 'medium' ? O.TUFTS_MEDIUM : O.TUFTS_HIGH;
+  const tier = detail === 'low' ? O.TUFTS_LOW : detail === 'medium' ? O.TUFTS_MEDIUM : O.TUFTS_HIGH;
+  // Decision 74 (R2 row 20): the pile's plants stay within decision 69's count.
+  const most = isPile ? Math.min(tier, O.PILE_TUFTS) : tier;
   let tufts = 0;
   x.plants = x.plants.filter((p) => p.kind !== 'tuft' || ++tufts <= most);
 
@@ -666,18 +716,18 @@ export function rockOutcropGeometry(
   return b.geometry;
 }
 
-/** The interior's scale at `d` metres in from the face: across (sx) and up (sy). */
+const tapered = { sx: 1, sy: 1 };
+
+/** The interior's scale at `d` metres in from the face: across (sx) and up (sy); reused, read at once. */
 function taper(d: number): { sx: number; sy: number } {
-  const O = ROCK_OUTCROP_3D;
-  const t = Math.max(0, d) / O.CRACK_DEPTH;
-  return { sx: 1 - 0.5 * O.TUNNEL_TAPER * t, sy: 1 - O.TUNNEL_TAPER * t };
+  return openingTaper(d, tapered);
 }
 
 /** The opening's outline at `d` in from the face, from the left foot over the apex to the right foot. */
 function ring(x: Ctx, d: number, out: [number, number][]): [number, number][] {
   const { sx, sy } = taper(d);
   out.length = 0;
-  const lo = x.floor - 0.08;
+  const lo = x.floor - ROCK_OUTCROP_3D.RING_DROP;
   const n = ROCK_OUTCROP_3D.RING_N;
   for (let i = 0; i <= n; i++) out.push([x.m + (edgeAt(x, -1, i / n) - x.m) * sx, lo + (x.floor + (x.apex * i) / n - lo) * sy]);
   for (let i = n - 1; i >= 0; i--) out.push([x.m + (edgeAt(x, 1, i / n) - x.m) * sx, lo + (x.floor + (x.apex * i) / n - lo) * sy]);
@@ -747,12 +797,13 @@ function tunnel(x: Ctx): void {
     }
   }
   // The owlets' side ledges, one at each side of the opening.
-  const { shelter } = x.def;
   const ly = x.floor + O.SIDE_LEDGE_Y;
-  const lz0 = O.FACE_Z + 0.05;
+  // From the first ring in (decision 74), so a front-row head seen rising toward the camera passes under it.
+  const lz0 = O.FACE_Z - 0.35;
   const lz1 = O.FACE_Z - ROCK_SHELTER_3D.LEDGE_DEPTH - 0.3;
-  for (const side of [-1, 1]) {
-    const w0 = side < 0 ? shelter.x0 + 0.12 : shelter.x1 - 0.12;
+  for (const side of [-1, 1] as const) {
+    // Decision 74: under the owlet's slot, which fits the opening (`owletLedgeX`).
+    const w0 = owletLedgeX(x.def, side, x.base) + side * (ROCK_SHELTER_3D.OWLET_IN - 0.12);
     const w1 = w0 - side * O.SIDE_LEDGE_W;
     quad([
       [w0, ly, lz0],

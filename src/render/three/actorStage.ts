@@ -50,7 +50,7 @@ export class ActorStage {
     private readonly look: LookContext,
     private readonly asset?: DebugAsset,
   ) {
-    this.input = { pose, foxVisible: true, carried: -1, scale: RENDER3D.ACTOR_SCALE };
+    this.input = { pose, foxVisible: true, carried: -1, scale: RENDER3D.ACTOR_SCALE, base: RENDER3D.ACTOR_SCALE };
   }
 
   reset(): void {
@@ -66,6 +66,7 @@ export class ActorStage {
     input.foxVisible = pose.leaveT < 1;
     input.carried = !title && world.embers.carried ? world.embers.carried.life : -1;
     input.scale = rig.actorScale;
+    input.base = rig.small ? RENDER3D.ACTOR_SCALE_SMALL : RENDER3D.ACTOR_SCALE;
     if (title) {
       const r = this.titleRabbit[0];
       if (r) r.y = r.prevY = world.terrain.heightAt(ACTOR_STAGE_3D.TITLE_RABBIT_X);
@@ -73,7 +74,7 @@ export class ActorStage {
       this.refuge.update(f, [], rig.left, rig.right);
     } else {
       this.actors.update(f, input, world.followers.rabbits, world.refuges, world.embers.drifts);
-      this.refuge.update(f, world.refuges.all(), rig.left, rig.right, rig.small ? RENDER3D.ACTOR_SCALE_SMALL : RENDER3D.ACTOR_SCALE);
+      this.refuge.update(f, world.refuges.all(), rig.left, rig.right, input.base);
     }
     this.actors.tiers.request(this.display.tier);
     if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group, this.look);

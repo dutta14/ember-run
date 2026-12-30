@@ -210,7 +210,7 @@ export class ActorsView {
     for (const b of this.batches) b.begin();
     this.water.begin(f.world.terrain, f.world.fox.x);
     this.fox.update(f, input, dt, this.parts);
-    this.followers.update(f, rabbits, refuges, input.scale, dt);
+    this.followers.update(f, rabbits, refuges, input.scale, dt, input.base);
     this.water.end(dt);
     // Rabbits can be in the fire while the fox is far ahead (a failing refuge): their line and halo follow the
     // nearest drawn rabbit's own fire gap (smoothed like f.n), never less than the fox's.

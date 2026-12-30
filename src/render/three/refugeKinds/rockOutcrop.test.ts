@@ -313,9 +313,8 @@ describe('rockOutcropBuild across actor scales (M9.98 QA, formation rework 2026-
     expect(openingHits('pile')).toEqual([]);
   }, 120_000);
 
-  // Known defect, R2 row 18: the knoll's jamb rocks reach up to 0.3 m into the mouth's ends at trail level. `it.fails`
-  // keeps the suite green and turns red once it's fixed; then make it a plain `it`.
-  it.fails('draws the knoll’s opening over the whole of shelter.x0…x1 at trail level at ×1, ×1.25, ×1.9 and ×2.2', () => {
+  // R2 row 18 (fixed, decision 74): the opening's foot stands at its full floor width and no sheet crosses it.
+  it('draws the knoll’s opening over the whole of shelter.x0…x1 at trail level at ×1, ×1.25, ×1.9 and ×2.2', () => {
     expect(openingHits('knoll')).toEqual([]);
   }, 120_000);
 
@@ -331,8 +330,9 @@ describe('rockOutcropBuild across actor scales (M9.98 QA, formation rework 2026-
           }
   }, 120_000);
 
-  // Known defect, R2 row 19: the knoll's top shrubs reach about 9.8 m at ×2.2, over the manifest's 9 m.
-  it.fails('keeps the plants on top at or under the manifest’s heightM too, so the manifest describes what is drawn', () => {
+  // R2 row 19 (fixed, decision 74): plants near the top are scaled down under `TOP_M`.
+  it('keeps the plants on top at or under the manifest’s heightM too, so the manifest describes what is drawn', () => {
+    expect(O.TOP_M).toBe(rockManifest.heightM);
     for (const f of FORMATIONS)
       for (const base of BASES)
         for (const d of [...DEFS, ...CORNERS]) {
@@ -355,9 +355,8 @@ describe('rockOutcropBuild across actor scales (M9.98 QA, formation rework 2026-
         expect(plantTris(rockOutcropBuild(d, t, undefined, 'knoll')), `${t} rock ${d.id}`).toBeLessThanOrEqual(PLANT_BUDGET.knoll[t]);
   }, 120_000);
 
-  // Known defect, R2 row 20: at a mass corner the pile plants 26 tufts on High and Medium, 2,388 triangles against
-  // decision 69's 2,352 (the 27-shape grid stays at 2,352).
-  it.fails('keeps the pile’s plants within decision 69’s plant budget per tier, counted apart from the rock', () => {
+  // R2 row 20 (fixed, decision 74): the pile plants at most `PILE_TUFTS` tufts.
+  it('keeps the pile’s plants within decision 69’s plant budget per tier, counted apart from the rock', () => {
     for (const t of TIERS)
       for (const d of [...DEFS, ...CORNERS])
         expect(plantTris(rockOutcropBuild(d, t, undefined, 'pile')), `${t} rock ${d.id}`).toBeLessThanOrEqual(PLANT_BUDGET.pile[t]);
@@ -417,9 +416,8 @@ describe('rockOutcropBuild across actor scales (M9.98 QA, formation rework 2026-
     }
   });
 
-  // Known defect, R2 row 21: at ×2.2 row C's right-hand slot (x1 − 0.3) sits outside the narrowing veils in both
-  // formations (13 of 27 shapes each), so that animal is drawn without the interior's darkening.
-  it.fails('hangs a veil in front of every deeper row (B, C), so the dark interior holds whatever the scale', () => {
+  // R2 row 21 (fixed, decision 74): each row's slots fit the opening at its depth, so the veils cover them.
+  it('hangs a veil in front of every deeper row (B, C), so the dark interior holds whatever the scale', () => {
     const out = new Vector3(0, 0.3, 1).normalize();
     const kinds: Species[] = ['rabbit', 'rabbit', 'rabbit', 'rabbit', 'deer', 'deer', 'deer', 'deer', 'rabbit', 'rabbit', 'rabbit'];
     const slots: RockSlot[] = [];
@@ -438,9 +436,8 @@ describe('rockOutcropBuild across actor scales (M9.98 QA, formation rework 2026-
     expect(misses).toEqual([]);
   }, 120_000);
 
-  // Known defect, R2 row 21: the gap narrows with height but the slots don't, so some row B deer heads (pile: 18 of 243
-  // at ×1.9, 28 of 243 at ×2.2) and some side-ledge owlets sit behind rock, unseen by the camera (PM criterion 41).
-  it.fails('lets the camera see every sheltered follower’s head through the mouth, whatever the row and scale', () => {
+  // R2 row 21 (fixed, decision 74): each row's slots, and the owlets' ledges, fit the opening for its tallest head.
+  it('lets the camera see every sheltered follower’s head through the mouth, whatever the row and scale', () => {
     const out = new Vector3(0, 0.3, 1).normalize();
     const kinds: Species[] = ['rabbit', 'rabbit', 'rabbit', 'rabbit', 'deer', 'deer', 'deer', 'owlet', 'owlet', 'rabbit', 'rabbit', 'deer', 'rabbit', 'rabbit'];
     const head: Partial<Record<Species, number>> = { rabbit: 0.3, deer: 0.9, owlet: 0.25 };

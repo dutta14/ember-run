@@ -1,4 +1,5 @@
 import { FOLLOWER, REFUGE_KINDS } from '../../../config/rules/animals';
+import { RENDER3D } from '../../../config/look/camera';
 import { ROCK_OUTCROP_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import { FOLLOWER_POSES_3D } from '../../../config/look/actors/stage';
 import type { Rabbit } from '../../../sim/followers';
@@ -53,8 +54,11 @@ export class RockCrawl {
     this.slotOf.clear();
   }
 
-  /** Lay out every rock's slots for this frame (`scale`: the actor scale over the ×1 the capacities are set at). */
-  plan(list: readonly Rabbit[], refuges: RefugeLookup, ground: BaseHeightSource, scale: number): void {
+  /**
+   * Lay out every rock's slots for this frame (`scale`: the actor scale over the ×1 the capacities are set at; `base`:
+   * the actor base scale the outcrops are built at, whose openings the slots fit).
+   */
+  plan(list: readonly Rabbit[], refuges: RefugeLookup, ground: BaseHeightSource, scale: number, base = scale * RENDER3D.ACTOR_SCALE): void {
     this.ground = ground;
     this.slotOf.clear();
     for (const c of this.cracks.values()) c.members.length = 0;
@@ -84,7 +88,7 @@ export class RockCrawl {
       for (const r of c.members) if (r.state !== 'escaping') c.held++;
       c.kinds.length = 0;
       for (const r of c.members) c.kinds.push(r.kind);
-      planRockSlots(c.def, c.kinds, c.slots, scale);
+      planRockSlots(c.def, c.kinds, c.slots, scale, base);
       c.floor = crackFloor(c.def, this.footAt);
       for (let i = 0; i < c.members.length; i++) {
         const r = c.members[i];

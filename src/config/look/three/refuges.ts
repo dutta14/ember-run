@@ -101,6 +101,21 @@ export const ROCK_OUTCROP_3D = {
   PILE_GAP_MID_ADD: 0.08,
   /** Samples up each side of the opening's outline (the tunnel's rings). */
   RING_N: 7,
+  /** The tunnel's rings start this far below the crack floor. */
+  RING_DROP: 0.08,
+  /**
+   * Decision 74 (R2 row 18): the opening's sides stand at its full floor width (clear of the sim's mouth) up to share
+   * `FOOT_T[0]` of the apex, then ease into the pointed profile by `FOOT_T[1]`.
+   */
+  FOOT_T: [0.14, 0.28] as const,
+  /** The opening's apex sits up to this share of its half-width off the mouth's middle; its half-height share is clamped here. */
+  AX_K: 0.35,
+  OPEN_MID_MIN: 0.3,
+  OPEN_MID_MAX: 0.85,
+  /** Hash salts of the opening's profile (from `mass.seed`): left and right pointedness, their wobble phases, the apex's x. */
+  OPEN_SALTS: [72, 76, 73, 77, 74] as const,
+  /** Decision 74 (R2 row 19): nothing drawn, plants included, stands higher than this above the trail (= the manifest's heightM). */
+  TOP_M: 9,
   /** The interior shrinks this much (share) from the face to its back wall. */
   TUNNEL_TAPER: 0.3,
   /** Dark veils across the interior at these depths, each this opaque: sheltered animals fade into the dark. */
@@ -161,6 +176,8 @@ export const ROCK_OUTCROP_3D = {
   TUFTS_HIGH: 36,
   TUFTS_MEDIUM: 26,
   TUFTS_LOW: 16,
+  /** Decision 74 (R2 row 20): the pile plants at most this many tufts on High and Medium (decision 69's 2,352 plant triangles). */
+  PILE_TUFTS: 24,
   SHRUBS_HIGH: 3,
   SHRUBS_MEDIUM: 2,
   SHRUBS_LOW: 2,
@@ -203,6 +220,17 @@ export const ROCK_SHELTER_3D = {
   LEDGE_DEPTH: 1,
   /** Slots keep this far inside the mouth's edges. */
   EDGE: 0.3,
+  /**
+   * Decision 74 (R2 row 21): each row's slots fit the opening's width at that row's depth, so the camera sees every
+   * sheltered head through the mouth and the veils: a head stands `HEAD` × the scale over its floor, seen along a line
+   * rising `VIEW_RISE` per metre toward the camera, kept `FIT_PAD` inside the opening, checked at `FIT_STEPS` + 1 depths.
+   */
+  HEAD: { rabbit: 0.3, deer: 0.9, owlet: 0.25 },
+  VIEW_RISE: 0.3,
+  FIT_PAD: 0.12,
+  FIT_STEPS: 6,
+  /** An owlet's side-ledge slot sits this far in from the mouth's end, or further in to fit the opening. */
+  OWLET_IN: 0.5,
   /** The crawl's phases (shares of `CRAWL_S`): turn in to the threshold, crawl to the slot, turn and settle. */
   TURN_END: 0.2,
   CRAWL_END: 0.75,
