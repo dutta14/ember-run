@@ -10,7 +10,7 @@ import { emissiveLambert, type FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
 import { REFUGE_GROUND_3D } from '../../config/look/three/refuges';
 import type { QualityTier } from '../types';
-import type { HeightSource } from './terrain';
+import type { BaseHeightSource } from './terrain';
 
 interface Placed {
   readonly node: Object3D;
@@ -30,8 +30,9 @@ export class RefugeGround {
   private nShown = 0;
   /** The tier the procedural rocks are built at (from `f.caps`); a change rebuilds them (M9.98, D13). */
   private detail: QualityTier = 'high';
-  private ground: HeightSource | null = null;
-  private readonly footAt = (x: number): number => this.ground?.heightAt(x) ?? 0;
+  private ground: BaseHeightSource | null = null;
+  /** The base height: an outcrop is built once, often before its columns are generated (`heightAt` would clamp there). */
+  private readonly footAt = (x: number): number => this.ground?.baseHeight(x) ?? 0;
   private readonly tally = (p: Placed): void => {
     if (onScreen(p.node)) this.nShown++;
   };

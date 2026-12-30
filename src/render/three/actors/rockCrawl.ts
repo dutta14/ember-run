@@ -11,7 +11,7 @@ import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { followerHz, followerStride } from '../species/gait';
 import { DEG } from '../species/kit';
-import type { HeightSource } from '../terrain';
+import type { BaseHeightSource } from '../terrain';
 import type { ShelterFact } from '../../diagnostics';
 import type { Placement, StateCtx } from './parts';
 
@@ -42,8 +42,9 @@ export class RockCrawl {
   private readonly arrived = new Map<number, number>();
   private readonly cracks = new Map<number, Crack>();
   private readonly slotOf = new Map<number, RockSlot>();
-  private ground: HeightSource | null = null;
-  private readonly heightAt = (x: number): number => this.ground?.heightAt(x) ?? 0;
+  private ground: BaseHeightSource | null = null;
+  /** The same height source as the outcrop's foot (`RefugeGround.footAt`), so the crack floor meets the drawn rock. */
+  private readonly footAt = (x: number): number => this.ground?.baseHeight(x) ?? 0;
   private readonly byArrival = (a: Rabbit, b: Rabbit): number => (this.arrived.get(a.id) ?? a.stateT) - (this.arrived.get(b.id) ?? b.stateT) || a.id - b.id;
 
   reset(): void {
@@ -53,7 +54,7 @@ export class RockCrawl {
   }
 
   /** Lay out every rock's slots for this frame (`scale`: the actor scale over the ×1 the capacities are set at). */
-  plan(list: readonly Rabbit[], refuges: RefugeLookup, ground: HeightSource, scale: number): void {
+  plan(list: readonly Rabbit[], refuges: RefugeLookup, ground: BaseHeightSource, scale: number): void {
     this.ground = ground;
     this.slotOf.clear();
     for (const c of this.cracks.values()) c.members.length = 0;
@@ -84,7 +85,7 @@ export class RockCrawl {
       c.kinds.length = 0;
       for (const r of c.members) c.kinds.push(r.kind);
       planRockSlots(c.def, c.kinds, c.slots, scale);
-      c.floor = crackFloor(c.def, this.heightAt);
+      c.floor = crackFloor(c.def, this.footAt);
       for (let i = 0; i < c.members.length; i++) {
         const r = c.members[i];
         const s = c.slots[i];
@@ -134,7 +135,7 @@ export class RockCrawl {
       const turnIn = e < S.TURN_END;
       const u = turnIn ? smoothstep(0, S.TURN_END, e) : (e - S.TURN_END) / (S.CRAWL_END - S.TURN_END);
       if (turnIn) {
-        const ty = this.heightAt(slot.x);
+        const ty = this.footAt(slot.x);
         o.x = m.fromX + (slot.x - m.fromX) * u;
         o.z = m.fromZ + (tz - m.fromZ) * u;
         o.y = m.fromY + (ty - m.fromY) * u;

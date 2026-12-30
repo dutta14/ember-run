@@ -32,6 +32,15 @@ export interface HeightSource {
   heightAt(x: number): number;
 }
 
+/**
+ * The sim's base height (before streams are carved): defined everywhere, where `heightAt` clamps past the generated
+ * edge. Under a rock's span and apron the two agree (the sim keeps a rock's columns at the base height), so built-once
+ * meshes such as the outcrop read this one (M9.98 review).
+ */
+export interface BaseHeightSource {
+  baseHeight(x: number): number;
+}
+
 /** World height of the 3D floor at (x, z). */
 export function floorY(t: HeightSource, x: number, z: number): number {
   return t.heightAt(x - meander(z)) + floorOffset(x, z);
