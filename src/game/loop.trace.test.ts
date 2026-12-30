@@ -214,6 +214,6 @@ describe('GameController call trace (M6 parity proof)', () => {
       haptics: count('haptics.'),
       storage: count('storage'),
       hash: fnv1a(JSON.stringify(trace)),
-    }).toEqual({ entries: 19495, store: 5750, renderer: 8617, audio: 5044, haptics: 60, storage: 22, hash: 'a02c2884' });
+    }).toEqual({ entries: 19495, store: 5750, renderer: 8617, audio: 5044, haptics: 60, storage: 22, hash: 'b3d5069b' }); // M9.98: a02c2884; only 7 audio.update waterPan signs moved (rock 2 is longer)
   }, 60_000);
 });
