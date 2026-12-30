@@ -24,7 +24,14 @@ test.describe('M4 refuges', () => {
     // there: playing on, one CI frame (up to ~3 s of sim) could carry the fox past the rock before the pill is read.
     await fastForwardUntil(page, (w) => w.snapshot().nearestRefugeAhead?.kind === 'rock', { max: 120, pause: true, label: 'the rock to be the next refuge' });
     await expect(page.locator('.hud-refuge[data-kind="rock"]')).toContainText('Rocks');
-    const line = await page.evaluate(() => window.__ember!.world.followers.line.length);
+    // The longest line on the way in (it is still growing when the pill first names the rock), checked every step.
+    await page.evaluate((id) => {
+      const rec = { line: 0 };
+      (window as unknown as { __rockLine: typeof rec }).__rockLine = rec;
+      window.__ember!.onStep((w) => {
+        if (w.refuges.get(id)?.state === 'idle') rec.line = Math.max(rec.line, w.followers.line.length);
+      });
+    }, rockId ?? -1);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeHidden();
 
@@ -44,6 +51,10 @@ test.describe('M4 refuges', () => {
       return x ? { state: x.state, count: x.count } : null;
     });
     expect(r?.state).toBe('banked');
+    const line = await page.evaluate(() => {
+      window.__ember!.onStep(null);
+      return (window as unknown as { __rockLine: { line: number } }).__rockLine.line;
+    });
     expect(line, 'the line is longer than 4 when the rock is next').toBeGreaterThan(4);
     expect(r?.count ?? 0, 'more than 4 sheltered: a rock has no capacity (M9.98 decision 4)').toBeGreaterThan(4);
     watch.expectClean();
