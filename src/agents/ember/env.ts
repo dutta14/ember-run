@@ -7,6 +7,7 @@ import { windTrend } from '../../sim/weather';
 import { World } from '../../sim/world';
 import { readAction, type AgentEnv, type EmberStats, type StepResult } from '../contract';
 import { bodyObs, frontObs, groundObs, inWindow, spanObs, type BodyObs, type GroundObs } from '../observation';
+import { RefugeTally, type RefugeOutcomes } from './refugeTally';
 
 /** 5 minutes. Ember Run has no natural end for a player who keeps ahead of the fire. */
 export const EMBER_MAX_STEPS = 18_000;
@@ -51,6 +52,8 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
   private world: World | null = null;
   private heatMax = 0;
   private stepsAbove = 0;
+  private readonly tally = new RefugeTally();
+  private readonly x1Of = (id: number): number => this.world?.refuges.get(id)?.def.x1 ?? Infinity;
 
   constructor(readonly maxSteps: number = EMBER_MAX_STEPS) {}
 
@@ -58,6 +61,7 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
     this.world = new World({ seed });
     this.heatMax = 0;
     this.stepsAbove = 0;
+    this.tally.reset();
     return observe(this.world);
   }
 
@@ -66,7 +70,7 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
     if (this.isDone(w)) throw new Error('step after done: call reset first');
     const before = totalScore(w.score);
     w.step(readAction<Input>(this.actionKeys, act));
-    w.drainEvents();
+    for (const e of w.drainEvents()) this.tally.see(e, w.time, this.x1Of);
     this.heatMax = Math.max(this.heatMax, w.fox.heat);
     if (w.fox.heat >= FOX.HEAT_WARN) this.stepsAbove++;
     return { obs: observe(w), reward: totalScore(w.score) - before, done: this.isDone(w) };
@@ -86,6 +90,11 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
       heatMax: this.heatMax,
       heatAbove: this.stepsAbove * SIM.DT,
     };
+  }
+
+  /** Per-kind refuge outcomes so far (M9.98 decision 8); not part of the row, so batches stay byte for byte. */
+  refugeOutcomes(crawlS: number): RefugeOutcomes {
+    return this.tally.summary(this.running().fox.maxX, crawlS);
   }
 
   private isDone(w: World): boolean {
