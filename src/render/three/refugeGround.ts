@@ -10,7 +10,7 @@ import type { LookMood } from './look/types';
 import type { FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
 import { rockMaterial } from './refugeKinds/rockMaterial';
-import { REFUGE_GROUND_3D } from '../../config/look/three/refuges';
+import { REFUGE_GROUND_3D, ROCK_KIT_3D } from '../../config/look/three/refuges';
 import { RENDER3D } from '../../config/look/camera';
 import type { RockFact } from '../diagnostics';
 import type { QualityTier } from '../types';
@@ -34,7 +34,8 @@ interface Placed {
  * With its formation's rock kit loaded (M9.982, `RockKits`), a rock is assembled from the kit's pieces; otherwise it is
  * the `refuge-rock` content: the procedural rock, built for each refuge into a mesh carrying this layer's material, or
  * an authored rock (a `?swap=` fixture) fitted to it (`fitRock`) with its own look. A rock keeps the look it was placed
- * with until it leaves (decision 10), a tier or scale rebuild, or its kit's tier swap.
+ * with until it leaves (decision 10), a tier or scale rebuild, or its kit's tier swap; one placed while its kit loaded takes
+ * the kit when it arrives if the rock is still out of sight (decision 40).
  */
 export class RefugeGround {
   readonly group = new Group();
@@ -86,7 +87,13 @@ export class RefugeGround {
       if (f) this.kits?.request(rockFormation(d), this.detail);
       if (d.x0 > right + REFUGE_GROUND_3D.AHEAD) continue;
       keep.add(d.id);
-      if (!this.placed.has(d.id)) this.placed.set(d.id, this.place(d));
+      const p = this.placed.get(d.id);
+      if (!p) this.placed.set(d.id, this.place(d));
+      // Placed while its kit loaded and still out of sight (wings and all): it takes the kit now, unseen (decision 40).
+      else if (!p.kit && d.x0 - ROCK_KIT_3D.OVERHANG_M > right && this.kits?.ready(rockFormation(d))) {
+        this.drop(d.id, p);
+        this.placed.set(d.id, this.place(d));
+      }
     }
     for (const [id, p] of this.placed) if (!keep.has(id)) this.drop(id, p);
     if (!f) return;

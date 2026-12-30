@@ -5,6 +5,7 @@ import { WebIO } from '@gltf-transform/core';
 import { FIXTURES } from '../../../scripts/assets/make-fixtures';
 import { buildModel, type Kit } from '../../../scripts/assets/models';
 import { QUALITY } from '../../config/look/quality';
+import { ROCK_KIT_3D } from '../../config/look/three/refuges';
 import type { Tier } from '../../content/contract';
 import type { ContentRegistry } from '../../content/registry';
 import type { ContentEntry } from '../../content/schema';
@@ -226,6 +227,24 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
       expect(Math.abs((fact?.sockets?.[1] ?? 0) - d.shelter.x1)).toBeLessThan(0.05);
       away(g);
     }
+    g.dispose();
+  });
+
+  it('gives a rock placed while its kit loaded the kit once it arrives, if the rock is still out of sight (decision 40)', async () => {
+    const { loader, open } = rigged();
+    const { g } = groundWith(loader);
+    const pile = of('pile');
+    // Placed ahead of the view (its x0 more than the wings' overhang past the right edge), before the kit is ready.
+    const right = pile.x0 - ROCK_KIT_3D.OVERHANG_M - 1;
+    g.update(frame(), [pile], right - 60, right);
+    await settle();
+    expect(g.facts().find((f) => f.id === pile.id)?.look).toBe('procedural');
+    open();
+    await settle();
+    await new Promise((r) => setTimeout(r, 0));
+    await settle();
+    g.update(frame(), [pile], right - 60, right);
+    expect(g.facts().find((f) => f.id === pile.id)?.look).toBe('kit');
     g.dispose();
   });
 
