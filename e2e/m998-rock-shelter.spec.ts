@@ -25,7 +25,7 @@ test.describe('M9.98 rock shelter', () => {
     // A few sim seconds before the line commits, then real frames.
     await fastForwardUntil(page, (w, r) => w.fox.x >= r.mouth.x0 - 25, { max: 120, args: rock, label: 'the fox 25 m before the mouth' });
 
-    // Pause once the whole line has sheltered and the crawl (CRAWL_S, 2 s of sim) has had time to finish. Checked
+    // Pause once the whole line has sheltered and the crawl (CRAWL_S, 1.75 s of sim) has had time to finish. Checked
     // every step: one CI frame can carry ~3 s of sim, and the front reaches x1 only ≈ 9 s after they shelter.
     await page.evaluate((r) => {
       const e = window.__ember!;

@@ -65,7 +65,7 @@ export const REFUGE_KINDS = {
     /** Inside the crack the line takes this share of the open exposure… */
     SHELTER_MULT: 0.25,
     /** …except for this long after the latest animal crawled in (each arrival restarts it). */
-    CRAWL_S: 2,
+    CRAWL_S: 1.75,
     CLOSE_CALL_PEAK: 0.18,
     CLOSE_CALL_POINTS: 50,
   },
