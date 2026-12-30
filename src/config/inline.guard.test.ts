@@ -166,6 +166,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'render/three/refugeKinds/rockShade.ts': GEOMETRY,
   'render/three/content/generators/rock.ts': GEOMETRY,
   'render/three/terrain/understoreyGeometry.ts': GEOMETRY,
+  'content/contract.ts': 'asset contract facts (budgets, tolerances), each named and allowed in ratchet.guard and held to docs/design/asset-contract.md by contract.test.ts (M9.982 decision 14)',
   'studio-api/settings.ts': "the Character Studio's own stage numbers, never in the game's bundle (S1 decision 10)",
 };
 
@@ -179,7 +180,6 @@ const PINNED: Readonly<Record<string, number>> = {
   'audio/music.ts': 6,
   'audio/soundBank.ts': 11,
   'audio/synth.ts': 40,
-  'content/contract.ts': 26,
   'game/autopilot.ts': 7,
   'game/debugInstall.ts': 4,
   'game/feedback.ts': 19,
@@ -267,4 +267,4 @@ const PINNED: Readonly<Record<string, number>> = {
 };
 
 /** The sum over the pinned files: the headline number in the README Evidence. */
-const PINNED_TOTAL = 2243; // 3503 before M9.975 deleted the 2D renderer's 25 pinned files and its flame LUT (2); 2345 before M9.98 exempted the rock outcrop's model data (101) and trimmed rock.ts (1)
+const PINNED_TOTAL = 2217; // 2243 before M9.982 exempted the asset contract's facts (26); 3503 before M9.975 deleted the 2D renderer's 25 pinned files and its flame LUT (2); 2345 before M9.98 exempted the rock outcrop's model data (101) and trimmed rock.ts (1)

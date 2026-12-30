@@ -128,6 +128,8 @@ const ALLOW: Readonly<Record<string, string>> = {
   'audio/synth.ts:NOISE_SEED': 'PRNG seed',
   'content/contract.ts:BUDGETS': 'asset triangle/texture budgets (asset contract)',
   'content/contract.ts:CONTRACT_VERSION': 'asset contract version',
+  'content/contract.ts:CONTRACTS': 'asset contract versions a build accepts',
+  'content/contract.ts:KIT': 'asset contract tolerances (refuge kits, contract 2)',
   'content/contract.ts:QUADRUPED_MIN_TAIL': 'asset contract rule',
   'content/contract.ts:REST_EPS': 'numeric tolerance',
   'content/contract.ts:SPACE': 'asset contract tolerances',

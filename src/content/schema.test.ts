@@ -159,8 +159,10 @@ describe('validateEntry: identity and version', () => {
     expect(validateEntry(with_(QUADRUPED, { type: 'props' }), P)).toEqual([`${P}: type "props" does not match folder "species"`]);
   });
 
-  it('rejects an unsupported contract version', () => {
-    expect(validateEntry(with_(QUADRUPED, { contract: 2 }), P)).toEqual([`${P}: contract 2 is not supported (this build accepts 1)`]);
+  it('rejects an unsupported contract version, and still accepts contract 1 beside contract 2 (M9.982 decision 12)', () => {
+    expect(validateEntry(with_(QUADRUPED, { contract: 3 }), P)).toEqual([`${P}: contract 3 is not supported (this build accepts 1 or 2)`]);
+    expect(validateEntry(with_(QUADRUPED, { contract: 2 }), P)).toEqual([]);
+    expect(validateEntry(QUADRUPED, P)).toEqual([]);
   });
 
   it('rejects authored audio with the reserved-audio message', () => {
@@ -176,6 +178,53 @@ describe('validateEntry: identity and version', () => {
       'content/species/fox.json: missing required key "sizeClass"',
       'content/species/fox.json: missing required key "heightM"',
       'content/species/fox.json: missing required key "motion"',
+    ]);
+  });
+});
+
+describe('validateEntry: contract 2 refuge kits (M9.982 criteria 2, 3)', () => {
+  const K = 'content/fixtures/refuges/test-rock-kit.json';
+  const KIT = {
+    contract: 2,
+    id: 'test-rock-kit',
+    type: 'refuges',
+    sizeClass: 'refuge',
+    heightM: 9,
+    motion: 'static',
+    parts: ['core_low', 'core_tall', 'trail_l', 'trail_m', 'trail_s'],
+    sockets: ['socket_mouth_l', 'socket_mouth_r'],
+    critical: false,
+    source: { kind: 'authored', tiers: { high: 'test-rock-kit/high.glb', medium: 'test-rock-kit/medium.glb', low: 'test-rock-kit/low.glb' } },
+    licence: QUADRUPED.licence,
+  };
+
+  it('accepts a pile kit and a knoll kit with both cores and the two mouth sockets', () => {
+    expect(validateEntry(KIT, K)).toEqual([]);
+    expect(validateEntry(with_(KIT, { parts: ['core_low', 'core_tall', 'shoulder_l', 'shoulder_r', 'cap_l', 'cap_r'] }), K)).toEqual([]);
+  });
+
+  it('names a part outside the kit names, a missing core and mixed wing families', () => {
+    expect(validateEntry(with_(KIT, { parts: ['core_low', 'trail_l', 'rock_07'] }), K)).toEqual([
+      `${K}: part "rock_07" is not a kit part name (core_low, core_tall, trail_l, trail_m, trail_s, shoulder_l, shoulder_r, cap_l, cap_r)`,
+      `${K}: kit is missing part "core_tall"`,
+    ]);
+    expect(validateEntry(with_(KIT, { parts: ['core_low', 'core_tall', 'trail_l', 'cap_l'] }), K)).toEqual([
+      `${K}: a kit's wings are one family: trail_* (pile) or shoulder_* and cap_* (knoll)`,
+    ]);
+    expect(validateEntry(with_(KIT, { parts: ['core_low', 'core_tall', 'shoulder_l'] }), K)).toEqual([
+      `${K}: a knoll kit needs a cap_l or cap_r (the knoll always ends in a cap)`,
+    ]);
+  });
+
+  it('requires exactly the two mouth sockets, contract 2 and an authored static refuge', () => {
+    expect(validateEntry(with_(KIT, { sockets: ['socket_mouth_l'] }), K)).toEqual([`${K}: "sockets" must be socket_mouth_l and socket_mouth_r on a kit (got ["socket_mouth_l"])`]);
+    expect(validateEntry(with_(KIT, { contract: 1 }), K)).toEqual([`${K}: "parts" needs contract 2`]);
+    expect(validateEntry(with_(KIT, { motion: 'skinned', skeleton: 'quadruped' }), K)).toEqual([`${K}: "parts" is for authored static refuge kits only`]);
+  });
+
+  it('keeps the mouth sockets off entries without parts', () => {
+    expect(validateEntry(with_(QUADRUPED, { sockets: ['socket_mouth_l'] }), P)).toEqual([
+      `${P}: "sockets" must be a list of distinct names from socket_mouth, socket_back, socket_head (got ["socket_mouth_l"])`,
     ]);
   });
 });

@@ -1,0 +1,34 @@
+{
+  "contract": 2,
+  "id": "test-rock-kit-knoll",
+  "type": "refuges",
+  "sizeClass": "refuge",
+  "heightM": 9,
+  "motion": "static",
+  "parts": [
+    "core_low",
+    "core_tall",
+    "shoulder_l",
+    "shoulder_r",
+    "cap_l",
+    "cap_r"
+  ],
+  "sockets": [
+    "socket_mouth_l",
+    "socket_mouth_r"
+  ],
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "test-rock-kit-knoll/high.glb",
+      "medium": "test-rock-kit-knoll/medium.glb",
+      "low": "test-rock-kit-knoll/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (scripts/assets/make-fixtures.ts)"
+  }
+}

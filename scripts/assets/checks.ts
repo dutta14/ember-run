@@ -1,7 +1,21 @@
 import { ImageUtils, WebIO, type Document, type Node } from '@gltf-transform/core';
 import { validateBytes } from 'gltf-validator';
 import { Matrix4, Vector3 } from 'three';
-import { BIRD_BONES, BUDGETS, PART_NAME, QUADRUPED_BONES, QUADRUPED_MIN_TAIL, REST_EPS, SPACE, TREE_MATERIALS, type Tier } from '../../src/content/contract.ts';
+import {
+  BIRD_BONES,
+  BUDGETS,
+  KIT,
+  KIT_CORES,
+  KIT_MATERIAL,
+  KIT_SOCKETS,
+  PART_NAME,
+  QUADRUPED_BONES,
+  QUADRUPED_MIN_TAIL,
+  REST_EPS,
+  SPACE,
+  TREE_MATERIALS,
+  type Tier,
+} from '../../src/content/contract.ts';
 import type { ContentEntry } from '../../src/content/schema.ts';
 
 /** One authored tier file to check: its repo-relative path, bytes, entry and tier. */
@@ -64,6 +78,11 @@ export async function checkGlb(g: GlbInput): Promise<string[]> {
   const used = json?.extensionsUsed;
   if (Array.isArray(used)) for (const x of used) say(`uses glTF extension "${String(x)}"; contract v1 allows none`);
   const doc = await new WebIO().readBinary(g.bytes);
+  if (g.entry.parts) {
+    checkBudget(doc, g, say);
+    checkKit(doc, g, say);
+    return out;
+  }
   checkSpace(doc, g, say);
   checkBudget(doc, g, say);
   if (g.entry.motion === 'skinned') checkSkeleton(doc, g.entry.skeleton === 'bird' ? 'bird' : 'quadruped', say);
@@ -221,4 +240,82 @@ function checkSockets(doc: Document, entry: ContentEntry, say: Say): void {
     if (!n) say(`missing socket "${s}"`);
     else if (entry.motion === 'skinned' && !bones.has(n.getParentNode() as Node)) say(`socket "${s}" must be a child of the bone it rides on`);
   }
+}
+
+/** Bounding box of one node's own mesh in its local space, or null when it has no vertex. */
+function localBounds(n: Node): { min: Vector3; max: Vector3 } | null {
+  const min = new Vector3(Infinity, Infinity, Infinity);
+  const max = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const p of n.getMesh()?.listPrimitives() ?? []) {
+    const pos = p.getAttribute('POSITION');
+    for (let i = 0; pos && i < pos.getCount(); i++) {
+      const [x = 0, y = 0, z = 0] = pos.getElement(i, []);
+      min.min(new Vector3(x, y, z));
+      max.max(new Vector3(x, y, z));
+    }
+  }
+  return Number.isFinite(min.y) ? { min, max } : null;
+}
+
+const isIdentity = (n: Node): boolean => {
+  const q = n.getRotation();
+  const s = n.getScale();
+  return Math.max(Math.abs(q[0]), Math.abs(q[1]), Math.abs(q[2]), 1 - Math.abs(q[3])) <= REST_EPS && s.every((v) => Math.abs(v - 1) <= REST_EPS);
+};
+
+/**
+ * Contract 2 refuge kit (§3, §7, §8, §10): every declared part is a top-level mesh node with no rotation or scale, its
+ * origin at its bottom centre and no taller than `heightM`; no other mesh; the mouth sockets are empties under each
+ * core, at trail level, 4 m apart along x; one material `rock` with a base colour and a normal map at the tier's cap.
+ */
+function checkKit(doc: Document, g: GlbInput, say: Say): void {
+  const declared = new Set<string>(g.entry.parts);
+  const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+  const top = new Set(scene?.listChildren() ?? []);
+  for (const name of declared) {
+    const n = byName(doc, name);
+    if (!n?.getMesh()) {
+      say(`missing part "${name}"`);
+      continue;
+    }
+    if (!top.has(n)) say(`part "${name}" must be a top-level node`);
+    if (!isIdentity(n)) say(`part "${name}" has a rotation or scale; apply transforms before export`);
+    const b = localBounds(n);
+    if (!b) continue;
+    const h = b.max.y - b.min.y;
+    if (Math.abs(b.min.y) > KIT.footY) say(`part "${name}" origin not at its foot: bottom at y = ${m2(b.min.y)} m (allowed 0 ± ${m2(KIT.footY)} m)`);
+    const cx = (b.min.x + b.max.x) / 2;
+    const cz = (b.min.z + b.max.z) / 2;
+    const tol = KIT.centreFrac * Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    if (Math.abs(cx) > tol || Math.abs(cz) > tol) say(`part "${name}" origin not centred: centre at x = ${m2(cx)} m, z = ${m2(cz)} m (allowed ± ${m2(tol)} m)`);
+    if (g.entry.heightM !== undefined && h > g.entry.heightM) say(`part "${name}" is ${m2(h)} m tall, over heightM ${g.entry.heightM}`);
+  }
+  for (const n of nodes(doc)) if (n.getMesh() && !declared.has(n.getName())) say(`node "${n.getName()}" is not a declared part`);
+  for (const core of KIT_CORES) {
+    const c = byName(doc, core);
+    if (!c?.getMesh()) continue;
+    const at = KIT_SOCKETS.map((s) => {
+      const n = c.listChildren().find((k) => k.getName() === s);
+      if (!n) say(`missing socket "${s}" under "${core}"`);
+      else if (n.getMesh()) say(`socket "${s}" under "${core}" must be an empty node`);
+      return n?.getTranslation();
+    });
+    for (const [i, t] of at.entries()) if (t && Math.abs(t[1]) > KIT.socketY) say(`${KIT_SOCKETS[i]} under "${core}" at y = ${m2(t[1])} m; contract 2 needs 0 ± ${m2(KIT.socketY)} m`);
+    const [l, r] = at;
+    if (!l || !r) continue;
+    const dx = r[0] - l[0];
+    if (Math.abs(dx - KIT.mouthW) > KIT.mouthTol) say(`socket_mouth_r is ${m2(dx)} m from socket_mouth_l along x under "${core}"; contract 2 needs ${KIT.mouthW.toFixed(1)} ± ${KIT.mouthTol} m`);
+    if (Math.abs(r[2] - l[2]) > KIT.socketZ) say(`the mouth sockets under "${core}" differ by ${m2(Math.abs(r[2] - l[2]))} m in z (allowed ${m2(KIT.socketZ)} m)`);
+  }
+  const mats = doc.getRoot().listMaterials();
+  if (mats.length !== 1 || mats[0]?.getName() !== KIT_MATERIAL) say(`a kit has one material "${KIT_MATERIAL}" (found ${mats.map((m) => `"${m.getName()}"`).join(', ') || 'none'})`);
+  const m = mats[0];
+  if (m && (!m.getBaseColorTexture() || !m.getNormalTexture())) say(`material "${m.getName()}" needs a base colour texture and a normal map`);
+  const cap = BUDGETS.refuge[g.tier].texture;
+  const images = doc.getRoot().listTextures();
+  if (images.length !== KIT.images) say(`${images.length} images; a kit has ${KIT.images} (base colour and normal map)`);
+  images.forEach((t, i) => {
+    const [w, h] = (t.getImage() && ImageUtils.getSize(t.getImage() as Uint8Array, t.getMimeType())) ?? [0, 0];
+    if ((w !== cap || h !== cap) && w <= cap && h <= cap) say(`texture ${i} is ${w}×${h}; a kit's textures are ${cap}×${cap} at ${CAP[g.tier]}`);
+  });
 }

@@ -1,0 +1,33 @@
+{
+  "contract": 2,
+  "id": "test-rock-kit",
+  "type": "refuges",
+  "sizeClass": "refuge",
+  "heightM": 9,
+  "motion": "static",
+  "parts": [
+    "core_low",
+    "core_tall",
+    "trail_l",
+    "trail_m",
+    "trail_s"
+  ],
+  "sockets": [
+    "socket_mouth_l",
+    "socket_mouth_r"
+  ],
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "test-rock-kit/high.glb",
+      "medium": "test-rock-kit/medium.glb",
+      "low": "test-rock-kit/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (scripts/assets/make-fixtures.ts)"
+  }
+}

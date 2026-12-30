@@ -1,7 +1,8 @@
 // @vitest-environment node
 import type { ContentEntry } from '../../src/content/schema';
 import { checkGlb } from './checks';
-import { buildModel as build, patch } from './models';
+import { FIXTURES } from './make-fixtures';
+import { buildModel as build, patch, type Kit } from './models';
 import { validateRepo } from './validate';
 
 const entry = (patch_: Partial<ContentEntry> = {}): ContentEntry => ({
@@ -180,6 +181,71 @@ describe('assets:check: trees (contract v1.1)', () => {
   });
 });
 
+describe('assets:check: refuge kits (contract 2, M9.982 criteria 2, 3)', () => {
+  const pile = FIXTURES['test-rock-kit'];
+  const kit = entry(pile?.entry as Partial<ContentEntry>);
+  const base = (): Kit => structuredClone(pile?.tiers.high.kit as Kit);
+  const KIT_PATH = PATH;
+  const at = (k: Kit, core: string, name: string): number[] => k.sockets.find((s) => s.parent === core && s.name === name)?.at ?? [];
+
+  it('passes the pile fixture at every tier, and the knoll fixture', async () => {
+    for (const t of ['high', 'medium', 'low'] as const) expect(await checkGlb({ path: KIT_PATH, bytes: await build(pile?.tiers[t]), entry: kit, tier: t }), t).toEqual([]);
+    const knoll = FIXTURES['test-rock-kit-knoll'];
+    expect(await check(build(knoll?.tiers.high), entry(knoll?.entry as Partial<ContentEntry>))).toEqual([]);
+  });
+
+  it('names a missing part', async () => {
+    const k = base();
+    k.parts = k.parts.filter((p) => p.name !== 'trail_s');
+    expect(await check(build({ kit: k }), kit)).toEqual(line('missing part "trail_s"'));
+  });
+
+  it('names an undeclared mesh node', async () => {
+    const k = base();
+    k.parts.push({ name: 'rock_07', pieces: [{ at: [0, 0.5, 0], half: [0.5, 0.5, 0.5] }] });
+    expect(await check(build({ kit: k }), kit)).toEqual(line('node "rock_07" is not a declared part'));
+  });
+
+  it('names a missing socket under a core', async () => {
+    const k = base();
+    k.sockets = k.sockets.filter((s) => !(s.parent === 'core_tall' && s.name === 'socket_mouth_r'));
+    expect(await check(build({ kit: k }), kit)).toEqual(line('missing socket "socket_mouth_r" under "core_tall"'));
+  });
+
+  it('rejects sockets 4.4 m apart, and a socket off trail level', async () => {
+    const k = base();
+    at(k, 'core_low', 'socket_mouth_r')[0] = 2.15;
+    at(k, 'core_tall', 'socket_mouth_l')[1] = 0.3;
+    expect(await check(build({ kit: k }), kit)).toEqual([
+      ...line('socket_mouth_r is 4.40 m from socket_mouth_l along x under "core_low"; contract 2 needs 4.0 ± 0.1 m'),
+      ...line('socket_mouth_l under "core_tall" at y = 0.30 m; contract 2 needs 0 ± 0.05 m'),
+    ]);
+  });
+
+  it('rejects a third image, a second-name material and a texture under the tier cap', async () => {
+    expect(await check(build({ kit: { ...base(), extraImage: true } }), kit)).toEqual(line('3 images; a kit has 2 (base colour and normal map)'));
+    expect(await check(build({ kit: { ...base(), material: 'granite' } }), kit)).toEqual(line('a kit has one material "rock" (found "granite")'));
+    expect(await check(build({ kit: { ...base(), tex: 512 } }), kit)).toEqual([
+      ...line('texture 0 is 512×512; a kit\'s textures are 1024×1024 at High'),
+      ...line('texture 1 is 512×512; a kit\'s textures are 1024×1024 at High'),
+    ]);
+  });
+
+  it('rejects a part whose origin is not at its foot', async () => {
+    const k = base();
+    const s = k.parts.find((p) => p.name === 'trail_m');
+    for (const piece of s?.pieces ?? []) piece.at[1] += 0.5;
+    expect(await check(build({ kit: k }), kit)).toEqual(line('part "trail_m" origin not at its foot: bottom at y = 0.50 m (allowed 0 ± 0.02 m)'));
+  });
+
+  it('rejects triangles over the refuge budget (4,000 at High)', async () => {
+    const k = base();
+    const s = k.parts.find((p) => p.name === 'trail_s');
+    s?.pieces.push(...Array.from({ length: 340 }, () => ({ at: [0, 0.2, 0] as [number, number, number], half: [0.2, 0.2, 0.2] as [number, number, number] })));
+    expect((await check(build({ kit: k }), kit))[0]).toMatch(/: 4,\d{3} triangles, budget for "refuge" at High is 4,000$/);
+  });
+});
+
 describe('assets:check: manifests and files', () => {
   const J = 'content/fixtures/species/test-quadruped.json';
   const glbs = async (): Promise<Record<string, Uint8Array>> => {
@@ -193,7 +259,7 @@ describe('assets:check: manifests and files', () => {
   it('passes a valid entry with its three files and prints the OK summary', async () => {
     const r = await validateRepo({ [J]: JSON.stringify(e) }, await glbs());
     expect(r.problems).toEqual([]);
-    expect(r.summary).toBe('assets:check: 1 entries, 3 files, contract v1, OK');
+    expect(r.summary).toBe('assets:check: 1 entries, 3 files, contract v2, OK');
   });
 
   it('fails when it finds no content entry at all, so a run that read the wrong place never passes', async () => {
@@ -209,7 +275,7 @@ describe('assets:check: manifests and files', () => {
     ['a generated licence without tool', { ...e, licence: { origin: 'generated', spdx: 'MIT', author: 'A', plan: 'p', inputs: [{ url: 'u', licence: 'MIT', author: 'A' }] } }, `${J}: generated assets need licence.tool`],
     ['a type that does not match its folder', { ...e, type: 'props' }, `${J}: type "props" does not match folder "species"`],
     ['an id that does not match its file name', { ...e, id: 'crate' }, `${J}: id "crate" does not match file name "test-quadruped"`],
-    ['an unsupported contract', { ...e, contract: 2 }, `${J}: contract 2 is not supported (this build accepts 1)`],
+    ['an unsupported contract', { ...e, contract: 3 }, `${J}: contract 3 is not supported (this build accepts 1 or 2)`],
   ])('rejects %s with its exact line', async (_, json, want) => {
     const problems = await repo(json);
     expect(problems).toEqual([want]);

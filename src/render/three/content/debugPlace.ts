@@ -1,5 +1,5 @@
 import type { Object3D, WebGLRenderer } from 'three';
-import type { Tier } from '../../../content/contract';
+import { SOCKETS, type SocketName, type Tier } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
 import type { ContentDrawn, ContentFacts } from '../../diagnostics';
 import type { DebugAsset } from '../../types';
@@ -176,7 +176,7 @@ export class DebugPlace {
     const first = this.placed[0]?.inst;
     const sockets: Record<string, boolean> = {};
     if (h?.form === 'model')
-      for (const s of this.entry?.sockets ?? []) {
+      for (const s of (this.entry?.sockets ?? []).filter((n): n is SocketName => (SOCKETS as readonly string[]).includes(n))) {
         const o = first?.socket(s);
         sockets[s] = !!o && inScene(o);
       }
