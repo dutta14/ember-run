@@ -82,7 +82,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['animals:REFUGE.SAFETY_VALVE', REFUGE.SAFETY_VALVE, '0bfe98cc'],
   ['animals:REFUGE.PROTECT_RANGE', REFUGE.PROTECT_RANGE, '87f05176'],
   ['animals:REFUGE_KINDS.stream', REFUGE_KINDS.stream, 'a6265471'],
-  ['animals:REFUGE_KINDS.rock', REFUGE_KINDS.rock, '21203452'],
+  ['animals:REFUGE_KINDS.rock', REFUGE_KINDS.rock, '4201bd12'],
   ['animals:REFUGE_KINDS.meadow', REFUGE_KINDS.meadow, '425b065f'],
   ['art/actors:ACTOR_ART.OUTLINE', ACTOR_ART.OUTLINE, 'b73e918d'],
   ['art/actors:ACTOR_ART.HALO', ACTOR_ART.HALO, '464b0760'],
