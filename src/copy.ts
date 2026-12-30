@@ -340,23 +340,22 @@ export const COPY = {
   // Not in copy.md: the per-owlet polite call (PM §7 announcer row), worded from hint.owlet.
   'announce.owletCalling': 'An owlet is calling behind you.',
 
-  // M4 refuges (T2, copy.md §4–5)
+  // M4 refuges (T2, copy.md §4–5); rock rewritten in M9.98 (copy.md)
   'refuge.stream.name': 'Stream',
   'refuge.rock.name': 'Rocks',
   'refuge.meadow.name': 'Burnt ground',
   'hud.nextRefuge.rock': 'Rocks {n} m',
-  'hud.nextRefuge.rock.sr': 'Next rock clearing in {n} metres',
-  'hint.rockAhead': 'Rocks ahead. Nothing burns there, but nothing cools you.',
-  'hint.rockNoWater': 'No water here, so no soaking. Arrive just ahead of the fire.',
-  'toast.rockFull': 'Room for 4. The rest follow you',
-  'toast.rockFull.sr': 'The rocks hold 4. The rest follow you',
-  'toast.shelteredRock': '{n} sheltering on the rocks',
-  'toast.shelteredRock_one': '1 sheltering on the rocks',
-  'toast.closeCallRock': ['Close call +50', 'The rocks held, just +50'],
-  'toast.closeCallRock.sr': 'Close call on the rocks. 50 points',
-  'toast.bankedRock': ['{n} safe. The rocks held.', '{n} safe. The fire passed.'],
-  'toast.bankedRock_one': '1 safe. The rocks held.',
-  'toast.failedRock': 'Too hot. They ran off the rocks.',
+  'hud.nextRefuge.rock.sr': 'Next rock shelter in {n} metres',
+  'hint.rockAhead': "Rocks ahead. Run past the crack and they'll slip inside.",
+  'hint.rockShelter': 'The crack blocks the heat. Get them in ahead of the fire.',
+  'toast.shelteredRock': '{n} sheltering in the rock',
+  'toast.shelteredRock_one': '1 sheltering in the rock',
+  'toast.closeCallRock': ['Close call +50', 'Got in just in time +50'],
+  'toast.closeCallRock.sr': 'Close call at the rock. 50 points',
+  'toast.bankedRock': ['{n} safe. The rock held.', '{n} safe. The fire passed.'],
+  'toast.bankedRock_one': '1 safe. The rock held.',
+  'toast.failedRock': 'Too late. They ran off.',
+  'toast.failedRock.sr': 'Too late. Fire reached the crack first. They ran off.',
   'world.meadow': 'Burnt ground',
   'announce.meadow': 'Safe burnt ground. Brake to shelter.',
   'hint.meadowShelter.kbd': 'Your backburn made safe ground. Hold ← on it to shelter.',
@@ -367,7 +366,7 @@ export const COPY = {
   'toast.bankedMeadow_one': '1 safe. Saved by your backburn',
   'toast.failedMeadow': 'A patch caught. They ran off.',
   'toast.failedMeadow.sr': 'An unburnt patch caught. They ran off.',
-  'title.howTo.6': 'Rocks and your own burnt ground shelter them too.',
+  'title.howTo.6': 'A crack in the rocks and your own burnt ground shelter them too.',
 } as const;
 
 type Copy = typeof COPY;

@@ -104,13 +104,13 @@ export const REFUGE_HINTS: Readonly<Record<RefugeKind, RefugeHintRow>> = {
   stream: { ahead: null, ready: null, sheltering: null },
   rock: {
     ahead: {
-      id: 'rocks',
+      id: 'rockCrack',
       key: 'hint.rockAhead',
       get within(): number {
         return REFUGE_HINTS_UI.rock.ahead.within;
       },
     },
-    ready: null, sheltering: { id: 'rockNoWater', key: 'hint.rockNoWater' },
+    ready: null, sheltering: { id: 'rockShelter', key: 'hint.rockShelter' },
   },
   meadow: { ahead: null, ready: { id: 'meadow', key: byMode('hint.meadowShelter.kbd', 'hint.meadowShelter.touch') }, sheltering: null },
 };

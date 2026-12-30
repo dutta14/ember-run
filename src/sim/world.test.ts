@@ -126,6 +126,21 @@ describe('World', () => {
     expect(s.fireGap).toBeGreaterThan(0);
     expect(s.carryingEmber).toBe(false);
   });
+
+  it('counts a rock’s distance to its crack’s near edge, even once the fox is past the span’s start (M9.98)', () => {
+    let rock: RefugeDef | undefined;
+    let w = new World({ seed: 1 });
+    for (let seed = 1; seed <= 60 && !rock; seed++) {
+      w = new World({ seed });
+      w.terrain.ensure(1200);
+      rock = w.terrain.refuges.find((r) => r.kind === 'rock' && r.x0 < w.terrain.generatedTo);
+    }
+    if (rock?.kind !== 'rock') throw new Error('no rock in seeds 1–60');
+    w.refuges.sync(w.terrain);
+    w.fox.x = rock.x0 + 1;
+    expect(rock.shelter.x0).toBeGreaterThan(w.fox.x);
+    expect(w.snapshot().nearestRefugeAhead).toEqual({ dist: Math.round(rock.shelter.x0 - w.fox.x), kind: 'rock' });
+  });
 });
 
 /** Put a rabbit straight into the given state (following joins the line). */
