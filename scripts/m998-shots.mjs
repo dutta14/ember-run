@@ -8,7 +8,7 @@
  *   node scripts/m998-shots.mjs side  <base-url> <label>   # owner moments (i)-(iii) → scripts/out/m998-side-by-side/<label>/
  *   node scripts/m998-shots.mjs perf  <base-url> <label>   # overlay + timeRender readings, scenes (a) and (b), High/Medium/Low
  *   node scripts/m998-shots.mjs close <base-url> <label>   # art-direction close-ups at the rock, every tier, 1× and 2×, calm, fire and apron
- *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/ and after/
+ *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/, after/ and (M9.982) authored/
  *
  * Env: ROCKS (comma list of name:seed:nth, default R1:6:0; nth = the nth rock on that seed), ONLY (comma list of
  * shot-key substrings to take), TIERS / DPRS / MOMENTS (close: subsets, e.g. high / 1 / calm,fire), SIDE_OUT (side-by-side folder), NOTE (page: a line under the heading), COMMIT (label for a build not at HEAD).
@@ -391,6 +391,9 @@ function writePage() {
   const before = read('before');
   const after = read('after');
   if (!before || !after) throw new Error(`need ${SIDE}/before/meta.json and after/meta.json`);
+  // M9.982: the authored kits, a third column where the shot exists.
+  const authored = read('authored');
+  const has = (l, k) => existsSync(join(SIDE, l, `${k}.png`));
   const order = ['i', 'ii', 'iii'];
   const keys = Object.keys(after.shots)
     .filter((k) => before.shots[k] && existsSync(join(SIDE, 'before', `${k}.png`)) && existsSync(join(SIDE, 'after', `${k}.png`)))
@@ -400,33 +403,43 @@ function writePage() {
       return ra.join('-').localeCompare(rb.join('-')) || order.indexOf(sa) - order.indexOf(sb);
     });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const fig = (l, m, k) => `<figure><img src="${l}/${k}.png" alt="${esc(`${m.scene}, ${m.tier} ${m.dpr}×, ${m.view}, ${l}`)}" loading="lazy"><figcaption>${esc(l === 'before' ? before.commit : after.commit)}</figcaption></figure>`;
+  const fig = (l, m, k) => `<figure><img src="${l}/${k}.png" alt="${esc(`${m.scene}, ${m.tier} ${m.dpr}×, ${m.view}, ${l}`)}" loading="lazy"><figcaption>${esc(`${l} · ${{ before, after, authored }[l].commit}`)}</figcaption></figure>`;
   const sections = keys.map((k) => {
     const m = after.shots[k];
     const h = `${m.scene} · ${m.rock} (seed ${m.seed}) · ${m.tier} ${m.dpr}× · ${m.view}`;
-    return `<section class="${m.view}"><h2>${esc(h)}</h2><div class="pair">${fig('before', before.shots[k], k)}${fig('after', m, k)}</div></section>`;
+    return `<section class="${m.view}"><h2>${esc(h)}</h2><div class="pair">${fig('before', before.shots[k], k)}${fig('after', m, k)}${authored?.shots[k] && has('authored', k) ? fig('authored', authored.shots[k], k) : ''}</div></section>`;
   });
   // The close-ups beside the owner's mockups (scripts/out/m998/close/form/compare-*.png), copied under the served root.
   const FORM = 'scripts/out/m998/close/form';
   const compares = existsSync(FORM) ? readdirSync(FORM).filter((f) => f.startsWith('compare-') && f.endsWith('.png')).sort() : [];
   if (compares.length) mkdirSync(join(SIDE, 'compare'), { recursive: true });
   for (const f of compares) copyFileSync(join(FORM, f), join(SIDE, 'compare', f));
-  const lead = compares.filter((f) => /-calm-high-1x\.png$/.test(f));
-  const compareHtml = compares.length
-    ? `<section><h2>In game beside the mockups (A pile, D knoll)</h2>${lead.map((f) => `<figure><img src="compare/${f}" alt="${esc(f)}" loading="lazy"><figcaption>${esc(f)}</figcaption></figure>`).join('')}<p>All ${compares.length}: ${compares.map((f) => `<a href="compare/${f}">${esc(f.replace(/^compare-|\.png$/g, ''))}</a>`).join(' · ')}</p></section>`
-    : '';
+  // M9.982: the authored close-ups beside the same mockups (scripts/out/m998/close/authored/compare-*.png).
+  const AUTH = 'scripts/out/m998/close/authored';
+  const authCompares = existsSync(AUTH) ? readdirSync(AUTH).filter((f) => f.startsWith('compare-') && f.endsWith('.png')).sort() : [];
+  if (authCompares.length) mkdirSync(join(SIDE, 'compare-authored'), { recursive: true });
+  for (const f of authCompares) copyFileSync(join(AUTH, f), join(SIDE, 'compare-authored', f));
+  const block = (title, dir, list) => {
+    const lead = list.filter((f) => /-calm-high-1x\.png$/.test(f));
+    return list.length
+      ? `<section><h2>${esc(title)}</h2>${lead.map((f) => `<figure><img src="${dir}/${f}" alt="${esc(f)}" loading="lazy"><figcaption>${esc(f)}</figcaption></figure>`).join('')}<p>All ${list.length}: ${list.map((f) => `<a href="${dir}/${f}">${esc(f.replace(/^compare-|\.png$/g, ''))}</a>`).join(' · ')}</p></section>`
+      : '';
+  };
+  const compareHtml =
+    block('Authored (M9.982) in game beside the mockups (A pile, D knoll)', 'compare-authored', authCompares) +
+    block('Procedural (M9.98) in game beside the mockups (A pile, D knoll)', 'compare', compares);
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>M9.98 rock: before and after</title>
+<title>Rock refuge: before, after${authored ? ', authored' : ''}</title>
 <style>
 body{margin:0;padding:24px;background:#111;color:#ddd;font:14px/1.4 system-ui,sans-serif}
 h1{font-size:18px;margin:0 0 16px}h2{font-size:14px;font-weight:600;margin:28px 0 8px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;align-items:start}
 figure{margin:0}img{width:100%;height:auto;display:block;border:1px solid #333}
 figcaption{font:12px ui-monospace,monospace;color:#999;padding-top:4px}
 a{color:#8cc}
 </style></head><body>
-<h1>Rock refuge · before (${esc(before.commit)}) · after (${esc(after.commit)})</h1>
+<h1>Rock refuge · before (${esc(before.commit)}) · after (${esc(after.commit)})${authored ? ` · authored (${esc(authored.commit)})` : ''}</h1>
 ${process.env.NOTE ? `<p>${esc(process.env.NOTE)}</p>` : ''}
 ${compareHtml}
 ${sections.join('\n')}
