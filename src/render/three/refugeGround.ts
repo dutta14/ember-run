@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, type MeshLambertMaterial, type Object3D } from 'three';
+import { Group, Mesh, type MeshLambertMaterial, type Object3D } from 'three';
 import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
 import type { HandleOf } from './content/kit';
 import { onScreen } from './content/onScreen';
@@ -6,8 +6,9 @@ import type { ContentInstance } from './content/types';
 import { tierOfCaps, type Frame } from './frame';
 import { applyMood } from './look';
 import type { LookMood } from './look/types';
-import { emissiveLambert, type FogUniforms } from './materials';
+import type { FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
+import { rockMaterial } from './refugeKinds/rockMaterial';
 import { REFUGE_GROUND_3D } from '../../config/look/three/refuges';
 import type { QualityTier } from '../types';
 import type { BaseHeightSource } from './terrain';
@@ -24,7 +25,12 @@ interface Placed {
  */
 export class RefugeGround {
   readonly group = new Group();
+  /**
+   * The rock material with its shader detail (High, Medium), decision 67; the plain one (Low) is made on first use, so
+   * construction keeps the material order render parity pins.
+   */
   private readonly mat: MeshLambertMaterial;
+  private plain: MeshLambertMaterial | null = null;
   private readonly placed = new Map<number, Placed>();
   private readonly mood: LookMood = { n: 0, s: 0, soak: 0, bgL: null, dt: 0 };
   private nShown = 0;
@@ -38,10 +44,10 @@ export class RefugeGround {
   };
 
   constructor(
-    fog: FogUniforms,
+    private readonly fog: FogUniforms,
     private rock: HandleOf<'model'>,
   ) {
-    this.mat = emissiveLambert(fog, { vertexColors: true, side: DoubleSide }, 'plain');
+    this.mat = rockMaterial(fog, true);
     this.group.name = 'refuge-ground';
   }
 
@@ -96,15 +102,17 @@ export class RefugeGround {
   dispose(): void {
     this.reset();
     this.mat.dispose();
+    this.plain?.dispose();
   }
 
   private place(d: RefugeDefOf<'rock'>): Placed {
     const procedural = this.rock.kind === 'procedural';
-    const node = procedural ? new Mesh(undefined, this.mat) : new Group();
+    const mat = this.detail === 'low' ? (this.plain ??= rockMaterial(this.fog, false)) : this.mat;
+    const node = procedural ? new Mesh(undefined, mat) : new Group();
     const inst = this.rock.instantiate(node, { def: d, detail: this.detail, footAt: this.footAt });
     if (!procedural) fitRock(node, d);
     node.traverse((o) => {
-      if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;
+      if (o instanceof Mesh && !o.userData.noShadow) o.castShadow = o.receiveShadow = true;
     });
     this.group.add(node);
     return { node, inst };

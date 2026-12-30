@@ -47,9 +47,10 @@ describe('M9.98 rock shelter layout', () => {
   });
 
   it('steps the crack floor up at ledges B and C', () => {
-    expect(crackRise(0.5)).toBe(0);
-    expect(crackRise(1.1)).toBe(ROCK_OUTCROP_3D.LEDGE_B_Y);
-    expect(crackRise(1.8)).toBe(ROCK_OUTCROP_3D.LEDGE_C_Y);
+    const O = ROCK_OUTCROP_3D;
+    expect(crackRise(O.LEDGE_B_AT - 0.2)).toBe(0);
+    expect(crackRise(O.LEDGE_B_AT + 0.2)).toBe(O.LEDGE_B_Y);
+    expect(crackRise(O.LEDGE_C_AT + 0.2)).toBe(O.LEDGE_C_Y);
   });
 
   const family: Species[] = ['rabbit', 'rabbit', 'deer', 'owlet', 'rabbit', 'deer', 'rabbit', 'rabbit', 'rabbit', 'owlet', 'owlet', 'deer', 'rabbit', 'rabbit', 'rabbit', 'rabbit'];

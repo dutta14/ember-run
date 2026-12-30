@@ -162,6 +162,9 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'render/three/species/owlet.ts': GEOMETRY,
   'render/three/species/rabbit.ts': GEOMETRY,
   'render/three/refugeKinds/rockOutcrop.ts': GEOMETRY,
+  'render/three/refugeKinds/rockBoulder.ts': GEOMETRY,
+  'render/three/refugeKinds/rockShade.ts': GEOMETRY,
+  'render/three/content/generators/rock.ts': GEOMETRY,
   'render/three/terrain/understoreyGeometry.ts': GEOMETRY,
   'studio-api/settings.ts': "the Character Studio's own stage numbers, never in the game's bundle (S1 decision 10)",
 };

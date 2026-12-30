@@ -11,7 +11,7 @@
  *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/ and after/
  *
  * Env: ROCKS (comma list of name:seed:nth, default R1:6:0; nth = the nth rock on that seed), ONLY (comma list of
- * shot-key substrings to take), SIDE_OUT (side-by-side folder), COMMIT (label for a build not at HEAD).
+ * shot-key substrings to take), TIERS / DPRS / MOMENTS (close: subsets, e.g. high / 1 / calm,fire), SIDE_OUT (side-by-side folder), NOTE (page: a line under the heading), COMMIT (label for a build not at HEAD).
  *
  * Moments are relative to the rock, so they line up between builds even if its x moves (both xs are recorded):
  *   (i) approach: the fox 40 m before x0 in a real autopilot run, camera settled;
@@ -21,7 +21,7 @@
  */
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -33,6 +33,8 @@ const ROCKS = (process.env.ROCKS ?? 'R1:6:0').split(',').map((s) => {
 });
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const VIEW = { desktop: { width: 1280, height: 720 }, phone: { width: 844, height: 390 } };
+/** close: the viewport (`desktop`, or `phone` for the short-viewport ×2.2 actor scale). */
+const CLOSE_VIEW = process.env.VIEW ?? 'desktop';
 // The phone is 390 × 844 held sideways: the game plays in landscape only (portrait shows "Turn your phone sideways").
 const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 
@@ -195,7 +197,8 @@ async function side() {
 
 /** The rock's screen box (CSS px): its span plus a few metres either side, from the trail to above the summit. */
 async function rockClip(page, rock) {
-  const h = rock.mass?.height ?? 3;
+  // The drawn rock is lifted with the actor scale (decision 66): up to 2.2 × its mass height.
+  const h = Math.max(9, (rock.mass?.height ?? 3) * 1.7);
   const pts = await page.evaluate(
     ([x0, x1, h]) => {
       const w = window.__ember.world;
@@ -222,12 +225,15 @@ async function close() {
   const dir = join('scripts/out/m998/close', label);
   mkdirSync(dir, { recursive: true });
   const rows = {};
-  const R = ROCKS[0];
-  for (const tier of ['high', 'medium', 'low']) {
-    for (const dpr of [1, 2]) {
-      const tag = `${R.name}-${tier}-${dpr}x`;
-      {
-        const { page } = await openGame({ seed: R.seed, tier, dpr, view: 'desktop' });
+  const tiers = process.env.TIERS ? process.env.TIERS.split(',') : ['high', 'medium', 'low'];
+  const dprs = process.env.DPRS ? process.env.DPRS.split(',').map(Number) : [1, 2];
+  const want = (m) => !process.env.MOMENTS || process.env.MOMENTS.split(',').includes(m);
+  for (const R of ROCKS)
+  for (const tier of tiers) {
+    for (const dpr of dprs) {
+      const tag = `${R.name}-${tier}-${dpr}x${CLOSE_VIEW === 'desktop' ? '' : `-${CLOSE_VIEW}`}`;
+      if (want('calm')) {
+        const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
         await plan(page, rock.id);
         await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
@@ -245,8 +251,8 @@ async function close() {
         rows[`calm-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
         await page.close();
       }
-      {
-        const { page } = await openGame({ seed: R.seed, tier, dpr, view: 'desktop' });
+      if (want('fire')) {
+        const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
         await plan(page, rock.id);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 4`, 400);
@@ -256,9 +262,9 @@ async function close() {
         rows[`fire-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
         await page.close();
       }
-      {
+      if (want('apron')) {
         // The near apron fully alight (the front past x0): the low, broken flames over the thin fuel.
-        const { page } = await openGame({ seed: R.seed, tier, dpr, view: 'desktop' });
+        const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
         await plan(page, rock.id);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 + 3`, 400);
@@ -268,10 +274,54 @@ async function close() {
         rows[`apron-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
         await page.close();
       }
-      console.log(tag, JSON.stringify(rows[`calm-${tag}`].shelters), JSON.stringify(rows[`fire-${tag}`].shelters), JSON.stringify(rows[`apron-${tag}`].shelters));
+      console.log(tag, ...['calm', 'fire', 'apron'].map((m) => JSON.stringify(rows[`${m}-${tag}`]?.shelters ?? null)));
     }
   }
   writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ label, commit: gitHead(), rows }, null, 1)}\n`);
+}
+
+/**
+ * Drawn sizes at the rock (decision 66): the fox's and each follower's screen height turned into metres at the trail
+ * (px per metre measured at z = 0 by projecting a 1 m stick), on a desktop window 900 px tall and on the short phone.
+ * The rock's heights come from its geometry (`rockMetrics`, the same build the game draws).
+ */
+async function scale() {
+  const out = join('scripts/out/m998', 'scale');
+  mkdirSync(out, { recursive: true });
+  const rows = [];
+  const views = { desk900: { width: 1440, height: 900 }, phone: VIEW.phone };
+  for (const R of ROCKS)
+    for (const [vname, vp] of Object.entries(views)) {
+      VIEW[vname] = vp;
+      const { page } = await openGame({ seed: R.seed, tier: 'high', dpr: 1, view: vname });
+      const rock = await findRock(page, R.nth);
+      await plan(page, rock.id);
+      await ffUntil(page, rock, `w.followers.line.length >= 3 && w.fox.x >= rock.x0 - 40`, 300);
+      const m = await page.evaluate(() => {
+        const e = window.__ember;
+        const w = e.world;
+        const i = e.info();
+        const y = w.terrain.heightAt(w.fox.x);
+        const [a, b] = e.projectToScreen([
+          [w.fox.x, y, 0],
+          [w.fox.x, y + 1, 0],
+        ]);
+        const ppm = Math.abs(a.y - b.y);
+        const kinds = w.followers.rabbits.filter((r) => r.state === 'following').map((r) => r.kind);
+        const boxes = i.rabbitBoxes ?? [];
+        const per = {};
+        for (let k = 0; k < boxes.length / 3; k++) {
+          const kind = kinds[k] ?? `#${k}`;
+          const hM = Math.abs((boxes[k * 3 + 2] ?? 0) - (boxes[k * 3 + 1] ?? 0)) / ppm;
+          per[kind] = Math.max(per[kind] ?? 0, hM);
+        }
+        return { ppm, foxM: i.foxPx / ppm, per, viewH: innerHeight };
+      });
+      rows.push({ rock: R.name, view: vname, ...m });
+      console.log(R.name, vname, JSON.stringify(m));
+      await page.close();
+    }
+  writeFileSync(join(out, `${label}.json`), `${JSON.stringify({ label, rows }, null, 1)}\n`);
 }
 
 /** The M9.8 overlay's text, once it has a full window (120 drawn frames at 60 Hz ≈ 2 s; read 2.2 s after resuming). */
@@ -356,6 +406,15 @@ function writePage() {
     const h = `${m.scene} · ${m.rock} (seed ${m.seed}) · ${m.tier} ${m.dpr}× · ${m.view}`;
     return `<section class="${m.view}"><h2>${esc(h)}</h2><div class="pair">${fig('before', before.shots[k], k)}${fig('after', m, k)}</div></section>`;
   });
+  // The close-ups beside the owner's mockups (scripts/out/m998/close/form/compare-*.png), copied under the served root.
+  const FORM = 'scripts/out/m998/close/form';
+  const compares = existsSync(FORM) ? readdirSync(FORM).filter((f) => f.startsWith('compare-') && f.endsWith('.png')).sort() : [];
+  if (compares.length) mkdirSync(join(SIDE, 'compare'), { recursive: true });
+  for (const f of compares) copyFileSync(join(FORM, f), join(SIDE, 'compare', f));
+  const lead = compares.filter((f) => /-calm-high-1x\.png$/.test(f));
+  const compareHtml = compares.length
+    ? `<section><h2>In game beside the mockups (A pile, D knoll)</h2>${lead.map((f) => `<figure><img src="compare/${f}" alt="${esc(f)}" loading="lazy"><figcaption>${esc(f)}</figcaption></figure>`).join('')}<p>All ${compares.length}: ${compares.map((f) => `<a href="compare/${f}">${esc(f.replace(/^compare-|\.png$/g, ''))}</a>`).join(' · ')}</p></section>`
+    : '';
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>M9.98 rock: before and after</title>
@@ -365,8 +424,11 @@ h1{font-size:18px;margin:0 0 16px}h2{font-size:14px;font-weight:600;margin:28px 
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 figure{margin:0}img{width:100%;height:auto;display:block;border:1px solid #333}
 figcaption{font:12px ui-monospace,monospace;color:#999;padding-top:4px}
+a{color:#8cc}
 </style></head><body>
 <h1>Rock refuge · before (${esc(before.commit)}) · after (${esc(after.commit)})</h1>
+${process.env.NOTE ? `<p>${esc(process.env.NOTE)}</p>` : ''}
+${compareHtml}
 ${sections.join('\n')}
 </body></html>
 `;
@@ -378,6 +440,7 @@ try {
   if (mode === 'side') await side();
   else if (mode === 'perf') await perf();
   else if (mode === 'close') await close();
+  else if (mode === 'scale') await scale();
   else throw new Error(`unknown mode ${mode}`);
 } finally {
   await browser.close();

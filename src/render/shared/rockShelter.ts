@@ -10,10 +10,23 @@ import { ROCK_OUTCROP_3D, ROCK_SHELTER_3D } from '../../config/look/three/refuge
  * authored M16 rock all read these, never the mesh.
  */
 
-/** The mouth's drawn height: clamp(0.3 · mass.height, 1.9, 2.5) m. */
+/** The mouth's crawl height for effects (shimmer, anchor): clamp(0.3 · mass.height, 1.9, 2.5) m. */
 export function mouthHeight(def: RefugeDefOf<'rock'>): number {
   const O = ROCK_OUTCROP_3D;
   return Math.min(O.MOUTH_H_MAX, Math.max(O.MOUTH_H_MIN, O.MOUTH_H_K * def.mass.height));
+}
+
+/** M9.98 decision 57: the two drawn formations of a rock refuge. */
+export type RockFormation = 'pile' | 'knoll';
+
+/**
+ * Which formation rock `def` is drawn as: the boulder pile (A) or the cave knoll (D), about half each, hashed from the
+ * drawn mass's seed (itself hashed from the id and x0). Render only: the sim's def, mouth, apron and capacity are the same
+ * for both.
+ */
+export function rockFormation(def: RefugeDefOf<'rock'>): RockFormation {
+  const O = ROCK_OUTCROP_3D;
+  return rockColumnHash(def.mass.seed, O.PICK_SALT) < O.PILE_SHARE ? 'pile' : 'knoll';
 }
 
 /** The crack floor's drawn rise above the trail at `depth` metres in from the face (ledges B and C). */
@@ -30,14 +43,12 @@ function ease(a: number, b: number, v: number): number {
 
 /**
  * A crawling animal's rise above the crack floor at `depth` in from the face (negative: in front of it): the ledges
- * as small eased steps and one small step over the sill (design-spec §4.1).
+ * as small eased steps (design-spec §4.1). The trail runs flush into the mouth over the worn patch (no sill).
  */
 export function crawlRise(depth: number): number {
   const O = ROCK_OUTCROP_3D;
   const w = ROCK_SHELTER_3D.STEP_W;
-  const ledges = O.LEDGE_B_Y * ease(O.LEDGE_B_AT - w, O.LEDGE_B_AT, depth) + (O.LEDGE_C_Y - O.LEDGE_B_Y) * ease(O.LEDGE_C_AT - w, O.LEDGE_C_AT, depth);
-  const over = (depth + O.SILL_D) / (O.SILL_D + w);
-  return ledges + (over > 0 && over < 1 ? O.SILL_H * Math.sin(Math.PI * over) : 0);
+  return O.LEDGE_B_Y * ease(O.LEDGE_B_AT - w, O.LEDGE_B_AT, depth) + (O.LEDGE_C_Y - O.LEDGE_B_Y) * ease(O.LEDGE_C_AT - w, O.LEDGE_C_AT, depth);
 }
 
 /** The crack's drawn floor: the highest trail height across the mouth, so the ground never shows through it. */
@@ -53,7 +64,7 @@ export interface RockAnchor {
 }
 
 /**
- * Where effects anchor on a rock: the mouth's middle, just in front of the sill, and the mouth's half-width. Fills
+ * Where effects anchor on a rock: the mouth's middle, just in front of the face, and the mouth's half-width. Fills
  * `out` (it runs every frame for every rock in view; callers read it at once).
  */
 export function rockAnchor(def: RefugeDefOf<'rock'>, out: RockAnchor): RockAnchor {

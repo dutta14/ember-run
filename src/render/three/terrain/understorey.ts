@@ -21,6 +21,7 @@ import { liveColor } from '../liveColor';
 import { REFUGE_KINDS } from '../../../config/rules/animals';
 import { ROCK_APRON_3D, ROCK_OUTCROP_3D, ROCK_OUTCROP_COLORS_3D } from '../../../config/look/three/refuges';
 import { rockApronAt, rockNear } from '../../shared/rockShelter';
+import type { RefugeDefOf } from '../../../sim/terrain';
 
 /** The understorey's content: the `shrub` and `tuft` scenery kits. */
 export interface UnderstoreyKits {
@@ -32,6 +33,12 @@ export interface UnderstoreyKits {
 const C_STUBBLE = liveColor(() => GROUND_ART.ASH.stubble);
 /** M9.98: a rock apron's thin tufts dry toward straw. */
 const C_STRAW = liveColor(() => ROCK_OUTCROP_COLORS_3D.tuft.straw);
+
+/** On rock `d`'s worn dirt patch in front of the mouth (no tufts there). */
+function worn(d: RefugeDefOf<'rock'>, x: number, z: number): boolean {
+  const O = ROCK_OUTCROP_3D;
+  return x > d.shelter.x0 - O.WORN_PAD && x < d.shelter.x1 + O.WORN_PAD && z < O.FACE_Z + O.WORN_D;
+}
 
 /** Shrubs (leaf-mass lobes, charred stumps once burnt) and grass tufts (blade clusters, ash stubble). */
 export class Understorey {
@@ -148,7 +155,7 @@ export class Understorey {
     for (let c = Math.max(f.c0, Math.floor(f.viewL) - 4); c <= Math.min(f.c1, Math.ceil(f.viewR) + 4); c++) {
       if (t.isWater(c) || t.isWater(c - 1) || t.isWater(c + 1)) continue;
       // M9.98: around a rock the grass is thin (decision 9): none on bare columns, one tuft on sparse ones, short and
-      // dry elsewhere; along the outcrop only in front of the sill. Other slabs carry no tufts.
+      // dry elsewhere; along the outcrop only in front of the face, and none on the worn patch at the mouth. Other slabs carry no tufts.
       const rock = rockNear(t.refuges, c, REFUGE_KINDS.rock.APRON_M);
       const apron = rock ? rockApronAt(rock, c) : 'none';
       if (apron === 'bare') continue;
@@ -170,7 +177,8 @@ export class Understorey {
         if (hs < (j ? 0.45 : 0.2)) continue;
         const x = c + h01(c, 300 + r + j);
         const z = (Understorey.TUFT_Z[r] ?? 0) + (h01(c, 400 + r + j) - 0.5) * (j ? 0.9 : 0.4);
-        if (inSpan && z < ROCK_OUTCROP_3D.FACE_Z + ROCK_OUTCROP_3D.SILL_D) continue;
+        if (inSpan && z < ROCK_OUTCROP_3D.FACE_Z + ROCK_OUTCROP_3D.TUFT_CLEAR) continue;
+        if (rock && worn(rock, x, z)) continue;
         const y = t.heightAt(x);
         const sc = (0.9 + 1.1 * hs * hs) * (burnt ? 0.8 : 1) * (j ? 0.8 : 1);
         this.v.set(x, y - 0.02, z);

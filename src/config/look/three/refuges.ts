@@ -34,13 +34,14 @@ export const ROCK_REFUGE_3D = {
 
 /** From `render/three/refugeKinds/rockOutcrop.ts` (M9.97; M9.98 the granite tor, design-spec §2–3). */
 export const ROCK_OUTCROP_3D = {
-  /** Lit tops and upper faces: the ground props' stone (`GROUND_ART.PROPS.colors`), so tor and boulders are one geology. */
+  /** Lit tops and upper faces: the ground props' stone (`GROUND_ART.PROPS.colors`), so the rock and boulders are one geology. */
   C_TOP: 0x9a968c,
+  /** Mid value on the rock's flanks, between the lit top and the side. */
   C_SHOULDER: 0x6a6760,
   C_SIDE: 0x6a6862,
-  /** The lowest 0.4 m of every block (ambient occlusion into the ground). */
+  /** Where the rock meets the ground and the deepest baked occlusion lean to this. */
   C_FOOT: 0x3a3834,
-  /** Where the rock meets the ground: damp dark soil and a moss band (the skirt), and a crack colour for joints. */
+  /** Damp dark soil at the rock's foot and the worn patch at the mouth; a crevice tint for the baked occlusion. */
   C_SOIL: 0x2e2a22,
   C_MOSS: 0x4f5a2a,
   C_CRACK: 0x26241f,
@@ -50,63 +51,118 @@ export const ROCK_OUTCROP_3D = {
   GLOW_TOP: 0.25,
   GLOW_SIDE: 0.15,
   GLOW_BASE: 0.05,
-  /** Every block runs this far below the trail, so a sloping trail never shows its underside. */
+  /** Every piece runs this far below the trail, so a sloping trail never shows its underside. */
   BURY: 0.6,
-  /** The near face line (just outside the props run band) and its seeded undulation. */
+  /** The near face line: the front of the rock at trail level (just outside the props run band). */
   FACE_Z: -1.7,
-  FACE_WOBBLE: 0.4,
-  /** The face leans back this many metres per metre of height (8–15°), except under the lip. */
-  BATTER: 0.18,
-  /** Horizontal sheeting joints every ~SHEET_M of height; vertical joints every ~JOINT_M along x (±40 %). */
-  SHEET_M: 1.6,
-  JOINT_M: 3.2,
-  /** A sheet overhangs the one below it by this much (the stacked read). */
-  OVERHANG: 0.2,
-  /** The ends nose down to this height over their last NOSE_M metres. */
-  NOSE_H: 1.25,
-  NOSE_M: 2.5,
-  /** The near shoulder's height, the middle step's and the far step's share of `mass.height`. */
-  SHOULDER_H: 1.6,
-  MIDDLE_K: 0.55,
-  FAR_K: 0.5,
-  /** The summit is centred over the mouth, this far either side. */
-  SUMMIT_HALF: 3,
-  /** The mouth's drawn height: clamp(MOUTH_H_K · mass.height, MOUTH_H_MIN, MOUTH_H_MAX). */
+  /** The crawl height the effects use (shimmer, anchor): clamp(MOUTH_H_K · mass.height, MOUTH_H_MIN, MOUTH_H_MAX). */
   MOUTH_H_K: 0.3,
   MOUTH_H_MIN: 1.9,
   MOUTH_H_MAX: 2.5,
-  /** The opening narrows to this width at its top (an inverted, rounded V). */
-  MOUTH_TOP_W: 1.6,
   /** The interior runs this deep from `FACE_Z`, dark (`C_MOUTH`) from `MOUTH_DARK_AT` in. */
-  CRACK_DEPTH: 2.4,
-  MOUTH_DARK_AT: 1,
+  CRACK_DEPTH: 3.2,
+  MOUTH_DARK_AT: 0.8,
   /** Floor steps: ledge B and ledge C (depth from `FACE_Z`, rise above the trail; render only). */
-  LEDGE_B_AT: 0.9,
+  LEDGE_B_AT: 1.3,
   LEDGE_B_Y: 0.25,
-  LEDGE_C_AT: 1.6,
+  LEDGE_C_AT: 2,
   LEDGE_C_Y: 0.5,
-  /** The owlets' side ledge at each jamb. */
-  SIDE_LEDGE_Y: 0.75,
+  /** The owlets' side ledge at each side of the opening. */
+  SIDE_LEDGE_Y: 0.6,
   SIDE_LEDGE_W: 0.45,
-  /** The lip projects this far beyond the face; the jambs come forward this much; the sill is this tall. */
+  /** Rock over the mouth may project this far beyond the face (above the run band). */
   LIP_OUT: 0.65,
-  LIP_T: 0.9,
-  JAMB_OUT: 0.2,
-  SILL_H: 0.2,
-  /** The sill's step reaches this far in front of the face. */
-  SILL_D: 0.3,
-  /** The lip's shadow band under it. */
-  SHADOW_BAND: 0.4,
-  /** Lichen on the upper 60 % and moss on the shaded lower faces: the share of vertices each covers. */
-  LICHEN: 0.2,
-  MOSS: 0.15,
-  /** Ring segments per block on High, Medium and Low (D13: Low simplifies, never redesigns). */
-  SEG_HIGH: 10,
-  SEG_MEDIUM: 8,
-  SEG_LOW: 6,
-  /** Low satellite boulders at the ends, behind the face, on High and Medium. */
-  SATELLITES_HIGH: 3,
-  SATELLITES_MEDIUM: 2,
+  /** Along a rock's span, the understorey's tufts stay this far in front of the face. */
+  TUFT_CLEAR: 0.3,
+  /** The worn dirt patch at the mouth: this deep in front of the face, this much wider than the mouth each side. */
+  WORN_D: 1.3,
+  WORN_PAD: 0.7,
+  /**
+   * Decision 66, scale: the drawn fox is `FOX_M` × the actor scale tall (measured 1.50 m at ×1.9, 1.75 m at ×2.2);
+   * the wide framing grows actors by up to `WIDE_MAX`. The pile's top stands `PILE_FOX` and the knoll's peak
+   * `KNOLL_FOX` of the widest drawn fox, so a rock's height and depth are lifted (`LIFT_MAX` at most; depth
+   * `DEPTH_LIFT_MAX`); the span along the trail and the mouth never change.
+   */
+  FOX_M: 0.79,
+  WIDE_MAX: 1.25,
+  PILE_FOX: 3.6,
+  KNOLL_FOX: 4.1,
+  LIFT_MAX: 2.2,
+  DEPTH_LIFT_MAX: 1.5,
+  /** The opening's apex: the pile's is `PILE_GAP_FOX` drawn (calm) fox heights, the knoll's `KNOLL_GAP_K` of its peak. */
+  PILE_GAP_FOX: 1.55,
+  KNOLL_GAP_K: 0.52,
+  /** The opening covers the sim's mouth plus this each side at the floor; it narrows to `GAP_MID` (± `GAP_JITTER`) at half height. */
+  GAP_PAD: 0.15,
+  GAP_MID: 0.6,
+  GAP_JITTER: 0.12,
+  /** Samples up each side of the opening's outline (the tunnel's rings). */
+  RING_N: 7,
+  /** The interior shrinks this much (share) from the face to its back wall. */
+  TUNNEL_TAPER: 0.3,
+  /** Dark veils across the interior at these depths, each this opaque: sheltered animals fade into the dark. */
+  VEIL_AT: [0.3, 0.7, 1.25, 1.85] as const,
+  VEIL_OPACITY: 0.8,
+  /** Moss (pile) and turf (knoll rock tops) where the smooth normal's y passes from `MOSS_NY0` to `MOSS_NY1`. */
+  MOSS_NY0: 0.45,
+  MOSS_NY1: 0.8,
+  /** Low-frequency noise per metre: rock value, moss patches, turf patches. */
+  VALUE_FREQ: 0.35,
+  MOSS_FREQ: 0.45,
+  TURF_FREQ: 0.18,
+  /** Radial noise of a boulder (share of its radius) and its frequency on the unit sphere: low, never spiky. */
+  ROUGH: 0.12,
+  ROUGH_FREQ: 1.4,
+  /** Baked occlusion: probe distances along the normal (m), the darkest it gets, the ground contact band (m). */
+  AO_NEAR: 0.5,
+  AO_FAR: 1.3,
+  AO_MIN: 0.35,
+  AO_GROUND: 1.1,
+  /** Shader detail (High and Medium): grain and speckle per metre and strength, lichen patches, the bump's strength. */
+  GRAIN_FREQ: 3.2,
+  GRAIN_K: 0.2,
+  SPECK_K: 0.1,
+  LICHEN_FREQ: 0.8,
+  LICHEN_K: 0.4,
+  BUMP_FREQ: 2.2,
+  BUMP_K: 0.35,
+  /** The face normal's share in the rock's shading (a facet hint over the smooth normal; 0 fully smooth). */
+  FACET_K: 0.18,
+  /** Every rock face takes at least this share of `C_TOP` (light granite flanks), more as it faces up. */
+  TOP_LIFT: 0.3,
+  /** Icosphere subdivisions per tier (D13: Low simplifies, never redesigns): the hero boulders and the rest. */
+  HERO_SUB_HIGH: 3,
+  HERO_SUB_MEDIUM: 2,
+  HERO_SUB_LOW: 2,
+  REST_SUB_HIGH: 2,
+  REST_SUB_MEDIUM: 2,
+  REST_SUB_LOW: 1,
+  /** M9.98 decision 57: the share of rocks drawn as the boulder pile (A); the rest are the cave knoll (D). */
+  PILE_SHARE: 0.5,
+  PICK_SALT: 57,
+  /** The pile's boulders trailing off at each end. */
+  TRAIL_MAX: 4,
+  /** The knoll's grid cell along the trail and its rows back from the face per tier. */
+  KNOLL_CELL: 1.1,
+  /** Rocks breaking through the knoll's turf up the slope, alternating sides. */
+  SLOPE_ROCKS: 6,
+  KNOLL_ROWS_HIGH: 8,
+  KNOLL_ROWS_MEDIUM: 6,
+  KNOLL_ROWS_LOW: 5,
+  /** Plants per rock per tier (instanced forest shrub and tuft kits, and aspen saplings): tufts, shrubs, saplings. */
+  TUFTS_HIGH: 36,
+  TUFTS_MEDIUM: 26,
+  TUFTS_LOW: 16,
+  SHRUBS_HIGH: 7,
+  SHRUBS_MEDIUM: 5,
+  SHRUBS_LOW: 4,
+  SAPLINGS: 2,
+  /** The knoll's turf and its dry patches, the plants' leaves, and the saplings' pale bark and light leaves. */
+  C_GRASS: 0x4e6a36,
+  C_GRASS_DRY: 0x7a7a3e,
+  C_SHRUB: 0x56783c,
+  C_BARK: 0xc9c2b0,
+  C_LEAF: 0x7d9a4a,
 };
 
 /** M9.98 design-spec §2.4: the rock apron's drawn ground and the low fire on it (render only). */
@@ -134,10 +190,10 @@ export const ROCK_APRON_3D = {
 /** M9.98 design-spec §4: where sheltered animals settle in a rock's crack, and how they crawl in (render only). */
 export const ROCK_SHELTER_3D = {
   /** Rows A, B, C: depth from `FACE_Z` and slots per row at ×1 scale. */
-  ROW_DEPTH: [0.5, 1.1, 1.8] as const,
+  ROW_DEPTH: [0.9, 1.6, 2.3] as const,
   ROW_CAP: [5, 4, 3] as const,
   /** The owlets' side ledges sit this deep. */
-  LEDGE_DEPTH: 0.6,
+  LEDGE_DEPTH: 1,
   /** Slots keep this far inside the mouth's edges. */
   EDGE: 0.3,
   /** The crawl's phases (shares of `CRAWL_S`): turn in to the threshold, crawl to the slot, turn and settle. */
@@ -154,7 +210,7 @@ export const ROCK_SHELTER_3D = {
   /** Escaping at a rock (until M9.99): ease this far deeper and fade over the last FADE_S seconds. */
   DEEPER: 0.6,
   FADE_S: 0.6,
-  /** Ledge and sill rises ease over this much of the crawl's depth (small steps, never a hop arc). */
+  /** Ledge rises ease over this much of the crawl's depth (small steps, never a hop arc). */
   STEP_W: 0.12,
   /** The world marker floats this far above the mouth's top, on the face. */
   MARKER_UP: 0.8,
