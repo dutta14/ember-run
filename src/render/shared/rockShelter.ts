@@ -46,9 +46,21 @@ export function crackFloor(def: RefugeDefOf<'rock'>, heightAt: (x: number) => nu
   return Math.max(heightAt(x0), heightAt((x0 + x1) / 2), heightAt(x1 - 0.01));
 }
 
-/** Where effects anchor on a rock: the mouth's middle, just in front of the sill, and the mouth's half-width. */
-export function rockAnchor(def: RefugeDefOf<'rock'>): { x: number; z: number; half: number } {
-  return { x: (def.shelter.x0 + def.shelter.x1) / 2, z: ROCK_OUTCROP_3D.FACE_Z + 0.5, half: (def.shelter.x1 - def.shelter.x0) / 2 };
+export interface RockAnchor {
+  x: number;
+  z: number;
+  half: number;
+}
+
+/**
+ * Where effects anchor on a rock: the mouth's middle, just in front of the sill, and the mouth's half-width. Fills
+ * `out` (it runs every frame for every rock in view; callers read it at once).
+ */
+export function rockAnchor(def: RefugeDefOf<'rock'>, out: RockAnchor): RockAnchor {
+  out.x = (def.shelter.x0 + def.shelter.x1) / 2;
+  out.z = ROCK_OUTCROP_3D.FACE_Z + 0.5;
+  out.half = (def.shelter.x1 - def.shelter.x0) / 2;
+  return out;
 }
 
 /** The rock refuge whose span widened by `margin` either side contains `x` (`[x0 − margin, x1 + margin)`), or null. */

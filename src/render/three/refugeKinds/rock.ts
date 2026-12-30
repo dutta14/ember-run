@@ -1,8 +1,8 @@
 import { Color } from 'three';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
-import { mouthHeight, rockAnchor } from '../../shared/rockShelter';
-import type { RefugeView } from './types';
+import { mouthHeight, rockAnchor, type RockAnchor } from '../../shared/rockShelter';
+import type { RefugeAnchor, RefugeView } from './types';
 import { ROCK_OUTCROP_3D, ROCK_REFUGE_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import { REFUGE_KINDS } from '../../../config/rules/animals';
 import { PALETTE } from '../../../config/look/palette';
@@ -12,6 +12,11 @@ const C_COOL = liveColor(() => PALETTE.FIXED.coolRing);
 const C_HOT = liveColor(() => PALETTE.FIXED.hotRing);
 export const C_DUST = liveColor(() => ROCK_REFUGE_3D.C_DUST);
 const c = new Color();
+type MutableAnchor = { -readonly [K in keyof RefugeAnchor]: RefugeAnchor[K] };
+const blankAnchor = (): MutableAnchor => ({ x: 0, z: 0, half: 0, rise: 0 });
+const scratch: RockAnchor = blankAnchor();
+/** `anchor`'s result, overwritten by the next call: every reader uses it at once (refuge rings, marker, inset). */
+const anchorOut = blankAnchor();
 
 /**
  * Rocks (M9.98 design-spec §5): the granite tor (the `refuge-rock` content, `RefugeGround`; no ground ring: audit W2),
@@ -22,8 +27,9 @@ const c = new Color();
 export const rockView: RefugeView<'rock'> = {
   ring: false,
   anchor(d) {
-    const a = rockAnchor(d);
-    return { x: a.x, z: a.z, half: a.half, rise: mouthHeight(d) };
+    rockAnchor(d, anchorOut);
+    anchorOut.rise = mouthHeight(d);
+    return anchorOut;
   },
   // The threshold in front of the mouth: where a crawl turns in (the slots are `planRockSlots`).
   perch(d, _k, _total, _size, t) {
@@ -33,7 +39,7 @@ export const rockView: RefugeView<'rock'> = {
   draw(fx, r, d, ages) {
     const top = d.waterY;
     const fl = fx.flags;
-    const a = rockAnchor(d);
+    const a = rockAnchor(d, scratch);
     if (r.state === 'sheltering' && !fl.reducedMotion) {
       const k = smoothstep(0.02, 0.22, r.exposure);
       c.copy(C_COOL()).lerp(C_HOT(), k);
