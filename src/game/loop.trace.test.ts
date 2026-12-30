@@ -214,6 +214,6 @@ describe('GameController call trace (M6 parity proof)', () => {
       haptics: count('haptics.'),
       storage: count('storage'),
       hash: fnv1a(JSON.stringify(trace)),
-    }).toEqual({ entries: 19495, store: 5750, renderer: 8617, audio: 5044, haptics: 60, storage: 22, hash: 'b3d5069b' }); // M9.98: a02c2884; only 7 audio.update waterPan signs moved (rock 2 is longer)
+    }).toEqual({ entries: 19494, store: 5749, renderer: 8617, audio: 5044, haptics: 60, storage: 22, hash: 'ecab0173' }); // M9.98: a02c2884; only 7 audio.update waterPan signs moved (rock 2 is longer). Then b3d5069b: the rock pill counts to the crack (+13 m), so the run ends before "Rocks ahead" fires and "followersDanger" takes its slot
   }, 60_000);
 });
