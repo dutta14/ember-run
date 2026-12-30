@@ -1,0 +1,14 @@
+# M9.98: decisions
+
+[← M9.98](README.md) · Every decision made during the milestone (R1). Pinned-test failures, if any, go in the R5 table below.
+
+| # | Decision | Options considered | Why | Raised by | Kind | Supersedes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | **Full record** plus a physics note from the physics consultant (the M4.9 role) | (a) Light; (b) full | The player sees a new refuge and its rules change | architect | process | — |
+| 2 | **The rock refuge stays and is rebuilt** (owner, 2026-12-29, at kickoff, taking the default: *"defaults"*) | (a) Keep and rebuild; (b) retire rock refuges | D16 already decided that the picture should explain the refuge; the kickoff's "should it stay?" check confirmed it | owner | scope | — |
+| 3 | **The trail runs along the foot of the outcrop.** The rock rises beside and behind the trail into the scenery, and the shelter crack opens at trail level. The fox runs past at ground level, with no climbing; the followers peel off into the crack when they commit (owner, defaults) | (a) A trail along the foot; (b) the fox climbs over the rock | The fox's movement and the camera stay as they are; the landmark reads in depth; the shelter is where the line is | owner | design | M4's boulders that the fox runs over |
+| 4 | **Capacity is the stream's (the whole line)** (owner, defaults) | (a) The whole line; (b) keep 4 | The "rocks are small" reason for 4 is gone with a 20–30 m outcrop | owner | product | M4's rock capacity of 4 |
+| 5 | **The shelter cuts most radiant heat; the danger is arriving late.** The physics consultant sets the numbers, replaces the 1.5× multiplier and sets the band for "banks about as often as a stream". The rock still banks once the fire front passes its far edge (owner, defaults) | (a) Shelter-led rule, retuned; (b) keep the 1.5× radiant rule | The rules follow the picture (D16) | owner | product | M4's 1.5× radiant multiplier at 15 m |
+| 6 | **Re-pin the terrain parity pin** (`sim/terrainParity.test.ts`) and, if rocks appear in its runs, late-game parity, each in its own commit with a diff of what moved. GOLDEN is expected to stay; if it moves, the work stops and asks the owner (owner, defaults) | (a) Re-pin only what rock geometry reaches; (b) re-pin GOLDEN as the row says | GOLDEN's runs end at 340 m, before rocks can spawn at 600 m | owner | process | The row's "GOLDEN re-pinned in its own commit" |
+| 7 | **The owner signs off on a side by side on localhost before merge** (owner, defaults) | (a) Owner sign-off; (b) merge on green | The exit test is the owner's own judgement of the picture | owner | process | — |
+| 8 | **A per-kind banking measurement is added** to the headless batch (`src/agents/` plus a script). It reports banked, failed and arrived-too-late counts per refuge kind over a seeded batch | (a) Add it; (b) count by hand from traces | The exit test needs a banking rate per kind, and nothing reports one | architect | testing | — |
