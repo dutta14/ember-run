@@ -23,6 +23,7 @@ import {
   type Solid,
 } from './rockBoulder';
 import { shade } from './rockShade';
+import { C_MEADOW } from '../terrain/shared';
 
 /**
  * The rock clearing's outcrop (M9.98 decisions 57, 64–68, design-spec §2–3): one of two natural formations per rock,
@@ -30,7 +31,7 @@ import { shade } from './rockShade';
  * resting on top between them, the shelter the dark triangular gap where the three meet, smaller boulders trailing off
  * to both ends. The cave knoll (D): a turfed knoll (a mesh on the ground, never terrain) highest above a tall, pointed
  * cave mouth between leaning rock jambs under a heavy head, rock masses breaking through the turf, boulder clusters
- * at both sides of the base, shrubs, tufts and saplings. Both are smooth-normal, vertex-painted from position and
+ * at both sides of the base, shrubs and tufts. Both are smooth-normal, vertex-painted from position and
  * normal (`rockShade`), with a receding dark tunnel behind the opening and dark veils across it so sheltered animals
  * fade into the dark. Height and depth are lifted with the drawn actor scale (decision 66); the span along the trail
  * and the mouth are the def's.
@@ -56,16 +57,22 @@ export const C_CRACK = liveColor(() => ROCK_OUTCROP_3D.C_CRACK);
 const C_MOUTH = liveColor(() => ROCK_OUTCROP_3D.C_MOUTH);
 const C_GRASS = liveColor(() => ROCK_OUTCROP_3D.C_GRASS);
 const C_GRASS_DRY = liveColor(() => ROCK_OUTCROP_3D.C_GRASS_DRY);
+const TURF = [new Color(), new Color()] as const;
 
-/** A plant on the rock: the forest's tuft or shrub kit, or an aspen sapling (`s` its height scale). */
+/** The knoll's turf colour `c` pulled toward the biome's meadow ground (decision 71), in scratch slot `i`. */
+function meadowed(c: Color, i: 0 | 1): Color {
+  return TURF[i].copy(c).lerp(C_MEADOW, ROCK_OUTCROP_3D.TURF_MEADOW_K);
+}
+
+/** A plant on the rock: the forest's tuft or shrub kit (`s` its height scale). */
 export interface RockPlant {
-  kind: 'tuft' | 'shrub' | 'sapling';
+  kind: 'tuft' | 'shrub';
   x: number;
   y: number;
   z: number;
   s: number;
   yaw: number;
-  /** 0..1: the tint's mix (tufts: olive → straw; shrubs and saplings: value). */
+  /** 0..1: the tint's mix (tufts: olive → straw; shrubs: value). */
   tint: number;
 }
 
@@ -319,7 +326,7 @@ function knollShape(x: Ctx, P: number, zLip: number, D: number): (px: number, pz
 /**
  * Variant D, the cave knoll (decision 68): a smooth turf dome (its front row a fringe draping over the rock), a rock
  * skirt under its front, leaning jambs either side of a tall pointed mouth under a heavy head mass, masses stepping
- * down the hill through the turf, boulder clusters at both sides of the base, and tufts, shrubs and two saplings.
+ * down the hill through the turf, boulder clusters at both sides of the base, and tufts and a few shrubs.
  */
 function knoll(x: Ctx, P: number): void {
   const O = ROCK_OUTCROP_3D;
@@ -521,7 +528,7 @@ function knoll(x: Ctx, P: number): void {
     });
     tuftsAround(x, sol, 1, k + 50);
   }
-  // Tufts and shrubs up the slope and on top, saplings near the crown; tufts either side of the mouth.
+  // Tufts up the slope and on top, a few shrubs; tufts either side of the mouth (decision 71: no saplings).
   const tufts = detail === 'low' ? O.TUFTS_LOW : detail === 'medium' ? O.TUFTS_MEDIUM : O.TUFTS_HIGH;
   for (let n = 0; n < tufts / 2; n++) {
     const k = s + 601 + n * 19;
@@ -532,11 +539,6 @@ function knoll(x: Ctx, P: number): void {
     const k = s + 401 + n * 19;
     const px = a + (b - a) * (0.08 + 0.84 * h01(k, 1));
     plant(x, 'shrub', px, zLip - (0.02 + 0.45 * h01(k, 2)) * D, 1 + 0.6 * h01(k, 3), k);
-  }
-  for (let n = 0; n < O.SAPLINGS; n++) {
-    const k = s + 503 + n * 23;
-    const px = x.m + (n % 2 ? 1 : -1) * (x.hw + 1.5 + 3 * h01(k, 1));
-    plant(x, 'sapling', px, zLip - (0.15 + 0.2 * h01(k, 2)) * D, 0.9 + 0.3 * h01(k, 3), k);
   }
 }
 
@@ -568,10 +570,13 @@ export function rockOutcropBuild(
   const apex =
     formation === 'pile' ? Math.max(mouthHeight(def), O.PILE_GAP_FOX * O.FOX_M * actorBase) : O.KNOLL_GAP_K * H;
   const m = (def.shelter.x0 + def.shelter.x1) / 2;
-  const hw = (def.shelter.x1 - def.shelter.x0) / 2 + O.GAP_PAD;
+  const isPile = formation === 'pile';
+  // Decision 71: the pile's gap is a little wider (`PILE_GAP_WIDEN`), so a sheltered rabbit's silhouette shows.
+  const hw = (def.shelter.x1 - def.shelter.x0) / 2 + O.GAP_PAD + (isPile ? O.PILE_GAP_WIDEN : 0);
+  const mid = O.GAP_MID + (isPile ? O.PILE_GAP_MID_ADD : 0);
   const j = (k: number): number => (h01(s, k) - 0.5) * 2 * O.GAP_JITTER;
   // The side's power from its share at half height (GAP_MID ± jitter): 1 − ½^pw = mid.
-  const pw = (k: number): number => Math.log(1 - Math.min(0.85, Math.max(0.3, O.GAP_MID + j(k)))) / Math.log(0.5);
+  const pw = (k: number): number => Math.log(1 - Math.min(0.85, Math.max(0.3, mid + j(k)))) / Math.log(0.5);
   const x: Ctx = {
     o: newOut(),
     def,
@@ -608,7 +613,7 @@ export function rockOutcropBuild(
     xMax: def.x1 + 3,
     footAt,
   };
-  if (formation === 'pile') pile(x, H);
+  if (isPile) pile(x, H);
   else knoll(x, H);
   tunnel(x);
   // Tufts flanking the mouth, either side of the worn patch.
@@ -633,8 +638,8 @@ export function rockOutcropBuild(
       moss: C_MOSS(),
       crack: C_CRACK(),
       mouth: C_MOUTH(),
-      grass: C_GRASS(),
-      grassDry: C_GRASS_DRY(),
+      grass: meadowed(C_GRASS(), 0),
+      grassDry: meadowed(C_GRASS_DRY(), 1),
     },
     solids: x.solids,
     piece: x.piece,
@@ -644,7 +649,7 @@ export function rockOutcropBuild(
     salt: s,
   });
   darkenCrack(x, g);
-  return { geometry: g, worn: worn(x), veil: veil(x), plants: x.plants, lift };
+  return { geometry: g, worn: worn(x), veil: veil(x, isPile ? O.PILE_VEIL_SKIP : 0), plants: x.plants, lift };
 }
 
 /** The rock's geometry alone (the tests' and the budget's view of `rockOutcropBuild`). */
@@ -817,13 +822,13 @@ function worn(x: Ctx): BufferGeometry {
   return g;
 }
 
-/** Dark veils across the interior at `VEIL_AT`: fans of the opening's outline there. */
-function veil(x: Ctx): BufferGeometry {
+/** Dark veils across the interior at `VEIL_AT` (less the first `skip`): fans of the opening's outline there. */
+function veil(x: Ctx, skip: number): BufferGeometry {
   const O = ROCK_OUTCROP_3D;
   const pos: number[] = [];
   const idx: number[] = [];
   const pts: [number, number][] = [];
-  for (const d of O.VEIL_AT) {
+  for (const d of O.VEIL_AT.slice(skip)) {
     const i0 = pos.length / 3;
     const { sy } = taper(d);
     pos.push(x.m, x.floor + x.apex * 0.35 * sy, O.FACE_Z - d);

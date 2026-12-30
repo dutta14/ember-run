@@ -37,12 +37,13 @@ for (const span of [20, 25, 30])
 
 const tris = (g: BufferGeometry): number => (g.index?.count ?? 0) / 3;
 /**
- * The per-rock mesh budgets proposed in decision 69 (smooth, rounded rock, decision 67), per formation; plants are
- * instanced forest assets and counted apart. Pending the owner's approval at preview; decision 28's were 2,500/1,600/950.
+ * The per-rock mesh budgets of decision 69 (smooth, rounded rock, decision 67), per formation, set from the post-cut
+ * counts (decision 71) and approved by the owner; plants are instanced forest assets and counted apart. Decision 28's
+ * were 2,500/1,600/950.
  */
 const BUDGET: Record<RockFormation, Record<QualityTier, number>> = {
-  pile: { high: 7000, medium: 4200, low: 2000 },
-  knoll: { high: 9000, medium: 6000, low: 3400 },
+  pile: { high: 4200, medium: 4200, low: 2000 },
+  knoll: { high: 6000, medium: 6000, low: 3400 },
 };
 const FORMATIONS: readonly RockFormation[] = ['pile', 'knoll'];
 
@@ -139,11 +140,12 @@ describe('rockOutcropGeometry (M9.98 decision 57: a boulder pile or a cave knoll
       }
   });
 
-  it('simplifies on lower tiers rather than redesigning (fewer triangles, same extent)', () => {
+  it('simplifies on lower tiers rather than redesigning (never more triangles, Low fewer, same extent)', () => {
     for (const f of FORMATIONS)
       for (const d of DEFS) {
         const [hi, md, lo] = (['high', 'medium', 'low'] as const).map((t) => rockOutcropGeometry(d, t, undefined, f));
-        expect(tris(md as BufferGeometry)).toBeLessThan(tris(hi as BufferGeometry));
+        // Decision 71: High's pile shares Medium's subdivisions (High keeps the shader detail and the shadows).
+        expect(tris(md as BufferGeometry)).toBeLessThanOrEqual(tris(hi as BufferGeometry));
         expect(tris(lo as BufferGeometry)).toBeLessThan(tris(md as BufferGeometry));
         for (const g of [hi, md, lo]) {
           g?.computeBoundingBox();

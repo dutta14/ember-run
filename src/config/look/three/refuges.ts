@@ -96,6 +96,9 @@ export const ROCK_OUTCROP_3D = {
   GAP_PAD: 0.15,
   GAP_MID: 0.6,
   GAP_JITTER: 0.12,
+  /** Decision 71: the pile's gap is this much wider each side at the floor and this much fuller at half height. */
+  PILE_GAP_WIDEN: 0.25,
+  PILE_GAP_MID_ADD: 0.08,
   /** Samples up each side of the opening's outline (the tunnel's rings). */
   RING_N: 7,
   /** The interior shrinks this much (share) from the face to its back wall. */
@@ -103,6 +106,8 @@ export const ROCK_OUTCROP_3D = {
   /** Dark veils across the interior at these depths, each this opaque: sheltered animals fade into the dark. */
   VEIL_AT: [0.3, 0.7, 1.25, 1.85] as const,
   VEIL_OPACITY: 0.8,
+  /** Decision 71: the pile drops this many front veils, so the front row reads as a dim silhouette in the gap. */
+  PILE_VEIL_SKIP: 1,
   /** Moss (pile) and turf (knoll rock tops) where the smooth normal's y passes from `MOSS_NY0` to `MOSS_NY1`. */
   MOSS_NY0: 0.45,
   MOSS_NY1: 0.8,
@@ -130,8 +135,11 @@ export const ROCK_OUTCROP_3D = {
   FACET_K: 0.18,
   /** Every rock face takes at least this share of `C_TOP` (light granite flanks), more as it faces up. */
   TOP_LIFT: 0.3,
-  /** Icosphere subdivisions per tier (D13: Low simplifies, never redesigns): the hero boulders and the rest. */
-  HERO_SUB_HIGH: 3,
+  /**
+   * Icosphere subdivisions per tier (D13: Low simplifies, never redesigns): the hero boulders and the rest. Decision 71:
+   * High's hero 3 → 2 (smooth normals carry the round silhouette).
+   */
+  HERO_SUB_HIGH: 2,
   HERO_SUB_MEDIUM: 2,
   HERO_SUB_LOW: 2,
   REST_SUB_HIGH: 2,
@@ -149,20 +157,19 @@ export const ROCK_OUTCROP_3D = {
   KNOLL_ROWS_HIGH: 8,
   KNOLL_ROWS_MEDIUM: 6,
   KNOLL_ROWS_LOW: 5,
-  /** Plants per rock per tier (instanced forest shrub and tuft kits, and aspen saplings): tufts, shrubs, saplings. */
+  /** Plants per rock per tier (the forest's instanced tuft and shrub kits). Decision 71: shrubs 7/5/4 → 3/2/2. */
   TUFTS_HIGH: 36,
   TUFTS_MEDIUM: 26,
   TUFTS_LOW: 16,
-  SHRUBS_HIGH: 7,
-  SHRUBS_MEDIUM: 5,
-  SHRUBS_LOW: 4,
-  SAPLINGS: 2,
-  /** The knoll's turf and its dry patches, the plants' leaves, and the saplings' pale bark and light leaves. */
+  SHRUBS_HIGH: 3,
+  SHRUBS_MEDIUM: 2,
+  SHRUBS_LOW: 2,
+  /** The knoll's turf and its dry patches, and the plants' leaves. */
   C_GRASS: 0x4e6a36,
   C_GRASS_DRY: 0x7a7a3e,
   C_SHRUB: 0x56783c,
-  C_BARK: 0xc9c2b0,
-  C_LEAF: 0x7d9a4a,
+  /** Decision 71: the knoll's turf is pulled this share toward the biome's meadow ground colour (no putting green). */
+  TURF_MEADOW_K: 0.5,
 };
 
 /** M9.98 design-spec §2.4: the rock apron's drawn ground and the low fire on it (render only). */

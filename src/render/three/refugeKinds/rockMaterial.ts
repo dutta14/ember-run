@@ -83,12 +83,15 @@ function bumpBody(): string {
   vec3 rkF = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
   if (dot(rkF, normal) < 0.0) rkF = -rkF;
   normal = normalize(mix(normal, rkF, ${f(O.FACET_K)}));
-  vec3 q = vRockP * ${f(O.BUMP_FREQ)};
-  float n0 = rkNoise(q);
-  vec3 gr = vec3(rkNoise(q + vec3(0.1, 0, 0)) - n0, rkNoise(q + vec3(0, 0.1, 0)) - n0, rkNoise(q + vec3(0, 0, 0.1)) - n0) * 10.0;
-  vec3 gv = mat3(viewMatrix) * gr;
-  gv -= dot(gv, normal) * normal;
-  normal = normalize(normal - ${f(O.BUMP_K)} * 0.25 * (1.0 - 0.6 * vEm.w) * gv);
+  // The bump's height is one noise read, differentiated in screen space (decision 71: was four reads per pixel).
+  float rkH = ${f((O.BUMP_K * 0.25) / O.BUMP_FREQ)} * (1.0 - 0.6 * vEm.w) * rkNoise(vRockP * ${f(O.BUMP_FREQ)});
+  vec3 rkSx = dFdx(-vViewPosition);
+  vec3 rkSy = dFdy(-vViewPosition);
+  vec3 rkR1 = cross(rkSy, normal);
+  vec3 rkR2 = cross(normal, rkSx);
+  float rkDet = dot(rkSx, rkR1);
+  vec3 rkG = sign(rkDet) * (dFdx(rkH) * rkR1 + dFdy(rkH) * rkR2);
+  normal = normalize(abs(rkDet) * normal - rkG);
 }
 `;
 }

@@ -1,7 +1,6 @@
 import {
   type BufferGeometry,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Group,
   InstancedMesh,
@@ -24,30 +23,22 @@ import { liveColor } from '../../liveColor';
 
 const none = (): undefined => undefined;
 const C_SHRUB = liveColor(() => ROCK_OUTCROP_3D.C_SHRUB);
-const C_BARK = liveColor(() => ROCK_OUTCROP_3D.C_BARK);
-const C_LEAF = liveColor(() => ROCK_OUTCROP_3D.C_LEAF);
 const C_GRASS_TIP = liveColor(() => GROUND_ART.GRASS.tip);
 
-/** The rock's shared kits: the forest's tuft and shrub geometry, a sapling trunk, and their materials. */
+/** The rock's shared kits: the forest's tuft and shrub geometry and their materials. */
 interface Kit {
   tuft: BufferGeometry;
   shrub: BufferGeometry;
-  trunk: BufferGeometry;
   plant: MeshLambertMaterial;
-  bark: MeshLambertMaterial;
   worn: MeshLambertMaterial;
   veil: MeshLambertMaterial;
 }
 
 function kitOf(ctx: LookContext): Kit {
-  const trunk = new CylinderGeometry(0.05, 0.09, 1, 5, 1);
-  trunk.translate(0, 0.5, 0);
   return {
     tuft: buildTuftGeometry(),
     shrub: buildShrubGeometry(),
-    trunk,
     plant: lambert(ctx.fog, { vertexColors: true, side: DoubleSide }, 'er-fog-rock-plant'),
-    bark: lambert(ctx.fog, {}, 'er-fog-rock-bark'),
     worn: lambert(
       ctx.fog,
       { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 },
@@ -84,14 +75,15 @@ function instanced(
     mesh.setColorAt(i, c);
   });
   mesh.computeBoundingSphere();
+  // Cost cut (decision 71): plants never cast shadows; the rock's own mass carries the contact shadow.
+  mesh.userData.noShadow = true;
   return mesh;
 }
 
-/** The rock's plants as instanced meshes (tufts, shrubs, sapling trunks and crowns), added to `root`. */
+/** The rock's plants as instanced meshes (tufts and shrubs), added to `root`. */
 function addPlants(root: Object3D, kit: Kit, plants: readonly RockPlant[]): void {
   const tufts = plants.filter((p) => p.kind === 'tuft');
   const shrubs = plants.filter((p) => p.kind === 'shrub');
-  const saplings = plants.filter((p) => p.kind === 'sapling');
   const meshes = [
     instanced(kit.tuft, kit.plant, tufts, (p) => {
       at.set(p.x, p.y, p.z);
@@ -107,20 +99,6 @@ function addPlants(root: Object3D, kit: Kit, plants: readonly RockPlant[]): void
       const k1 = k === 0 ? 0.7 : 0.5;
       sc.set(p.s * k1, p.s * k1 * 1.1, p.s * k1);
       c.copy(C_SHRUB()).offsetHSL(0, 0, (p.tint - 0.5) * 0.08 + (k === 0 ? 0.04 : 0));
-    }),
-    instanced(kit.trunk, kit.bark, saplings, (p) => {
-      at.set(p.x, p.y, p.z);
-      sc.set(p.s * 0.8, 3 * p.s, p.s * 0.8);
-      c.copy(C_BARK());
-    }),
-    // Three crowns per sapling, overlapping into one loose, irregular leaf mass over a bare lower trunk.
-    instanced(kit.shrub, kit.plant, [...saplings, ...saplings, ...saplings], (p, i) => {
-      const k = Math.floor(i / saplings.length);
-      const side = k === 1 ? 1 : k === 0 ? -1 : 0;
-      at.set(p.x + side * 0.3 * p.s, p.y + p.s * (1.7 + 0.45 * k), p.z + side * 0.15 * p.s);
-      const k1 = [0.85, 0.75, 0.6][k] ?? 0.7;
-      sc.set(p.s * k1, p.s * k1 * 0.85, p.s * k1);
-      c.copy(C_LEAF()).offsetHSL(0, 0, (p.tint - 0.5) * 0.08 + 0.04 * (k % 2) - 0.03);
     }),
   ];
   for (const mesh of meshes) if (mesh) root.add(mesh);
@@ -172,8 +150,8 @@ export function rockModel(ctx: LookContext): ModelContent {
     dispose() {
       look?.dispose();
       if (!kit) return;
-      for (const g of [kit.tuft, kit.shrub, kit.trunk]) g.dispose();
-      for (const m of [kit.plant, kit.bark, kit.worn, kit.veil]) m.dispose();
+      for (const g of [kit.tuft, kit.shrub]) g.dispose();
+      for (const m of [kit.plant, kit.worn, kit.veil]) m.dispose();
       kit = null;
     },
   };
