@@ -138,11 +138,26 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | Local commits (not pushed, decision 70) | `c5075af` formations A/D and the smooth-shaded restyle (one commit: the restyle rewrote the builder) · `43457c7` scale with actors · `62a0e92` cost cut · `1b403fe` `heightM` 6 → 9 · then these records and the architect's docs commit |
 | E2E | Pending the first push (owner: no push until M9.982; decision 70) |
 
+### QA fix pass (R2 rows 18–23, decisions 74–76)
+
+| Check | Result |
+| --- | --- |
+| Row 18 | The opening's profile is shared (`rockShelter.rockOpening`); its foot stands at the full floor width up to `FOOT_T`, and knoll sheets crossing it are dropped. "draws the knoll's opening…" passes at ×1, ×1.25, ×1.9 and ×2.2 on all 27 shapes |
+| Row 19 | Plants scale under `TOP_M` 9 m (unit-tied to `heightM`); the plants-on-top test passes at every scale. `heightM` unchanged |
+| Row 20 | The pile plants ≤ 24 tufts on High and Medium: plants pile ≤ 2,352 / 2,352 / 2,208 (decision 69 unchanged) |
+| Row 21 | Slots fit the opening per row (heads and veils): both tests pass on both formations at ×1.9 and ×2.2; the followers plan at the outcrop's actor base |
+| Rows 22, 23 | Row 22 accepted (decision 75); row 23 deferred to M9.982 (decision 76) |
+| Tests | QA's five `it.fails` are plain `it` again; one line ties `TOP_M` to the manifest's `heightM` |
+| Rock triangles (max, 27 shapes, ×1.9 and ×2.2) | Pile 3,978 / 3,978 / 1,818 (unchanged); knoll 5,779 / 5,664 / 3,206 (was 5,794 / 5,678 / 3,220; crossing sheets dropped) |
+| Pins | None moved |
+| Close-ups | Seeds 6 (knoll) and 7 (pile), High, 1× and 2×, calm and fire (`scripts/out/m998/close/fix74/`): the opening is unchanged at a glance; its foot stands a little straighter. `diagnostics({shelter: true})` agrees (calm 3/3, fire 6/6) |
+| Commits (local, not pushed) | `dd0b095` the fixes · then these records |
+
 ### Final checks
 
 | Check | Result |
 | --- | --- |
-| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing. Fix pass: 164 files, 3,506 tests, all passing. Cost-cut pass (local commits, decision 70): all seven pass; unit suite 164 files, 3,510 tests, all passing |
+| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing. Fix pass: 164 files, 3,506 tests, all passing. Cost-cut pass (local commits, decision 70): all seven pass; unit suite 164 files, 3,510 tests, all passing. QA fix pass (decisions 74–76): all seven pass; unit suite 164 files, 3,534 tests, all passing |
 | E2E | Pending the first push (owner: no push until M9.982; decision 70) |
 | Full CI | [52686489105](https://github.com/dutta14/ember-run/actions/runs/52686489105) at `d5f52f5`: build, 8 e2e shards and e2e-studio green. Fix pass: [52695183323](https://github.com/dutta14/ember-run/actions/runs/52695183323) at `3f35ea9`: build, 8 e2e shards and e2e-studio green. The commit after it changes only this line |
 
@@ -162,6 +177,9 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 - Low draws the rock without shader detail (vertex colour only).
 - Mockup pass: the danger ring on the ground at the mouth (existing refuge effect) reads as a light ellipse in front of the gap.
 - High's frame p95 (33.3 ms) was already over before this milestone.
+- **For M9.982's brief (R2 row 23, decision 76):** the pile's sheltered followers read brighter than the knoll's (no front veil); the authored gap and interior should darken them to match.
+- QA fix pass: the opening's foot is vertical up to 0.14 of the apex (decision 74), so its lowest part reads slightly straighter-sided than the mockups.
+- QA fix pass: fitted slots crowd toward the middle of narrow openings at ×2.2; heads and veils are tested along an assumed camera ray (rising 0.3 per metre).
 
 ## R2 defect ledger
 
@@ -186,9 +204,9 @@ Rows 2–8 are test and record gaps that Game QA found and fixed (details and CI
 | 15 | M9.98 | Owner | preview | Major | Render (art) | — | *"Again actual vs expected"* (mockup A): the pile is a low row of similar boulders and a black box on a slab, with followers lit in a row as on a stage (decisions 65, 68) | local commit (decision 70) |
 | 16 | M9.98 | Owner | preview | Major | Render (scale) | — | *"Check the scale in code"*: the rock is drawn at world metres while actors are drawn at ×1.9–2.2, so a deer stands as tall as the pile (decision 66) | local commit (decision 70) |
 | 17 | M9.98 | Owner | preview | Major | Render (art) | — | *"This triangle style looks awful though"*: the faceted triangle style looks awful versus the mockup (coarse flat-lit icospheres, per-triangle random colour) (decision 67) | local commit (decision 70) |
-| 18 | M9.98 | Game QA | QA | Minor | Render (rock) | — | The knoll's jamb rocks reach up to 0.3 m into the ends of `[sx0, sx1]` at trail level in most shapes and scales (criterion 38). Slots keep EDGE 0.3, so no animal is in rock | — |
-| 19 | M9.98 | Game QA | QA | Minor | Render (rock) | — | The knoll's top shrubs reach about 9.83 m at ×2.2, over the manifest's heightM 9 (decision 73 measured only the rock mesh) | — |
-| 20 | M9.98 | Game QA | QA | Minor | Performance | — | At a plannable mass corner, the pile's plants reach 2,388 triangles on High and Medium, over decision 69's 2,352 | — |
-| 21 | M9.98 | Game QA | QA | Minor | Render (rock) | — | Slots stay at shelter ± EDGE while the tunnel, gap and veils narrow: some row B deer heads and side-ledge owlets are hidden by rock (pile ×1.9: 18/243 heads in row B, 8/108 owlets), and at ×2.2 the right slot of row C misses the veils in 13/27 shapes (criteria 41, 42) | — |
-| 22 | M9.98 | Game QA | QA | Observation | Render (HUD) | — | On the phone (×2.2, 844×390), both formations' tops cross under the HUD's top row; allowed on phones if recorded (design-spec §2.2). Desktop is clear | — |
-| 23 | M9.98 | Game QA | QA | Observation | Render (art) | — | The pile's sheltered followers read brighter than the knoll's (no front veil, decision 71); a deer's head reaches the top of the gap (see row 15) | — |
+| 18 | M9.98 | Game QA | QA | Minor | Render (rock) | — | The knoll's jamb rocks reach up to 0.3 m into the ends of `[sx0, sx1]` at trail level in most shapes and scales (criterion 38). Slots keep EDGE 0.3, so no animal is in rock | `dd0b095` (decision 74) |
+| 19 | M9.98 | Game QA | QA | Minor | Render (rock) | — | The knoll's top shrubs reach about 9.83 m at ×2.2, over the manifest's heightM 9 (decision 73 measured only the rock mesh) | `dd0b095` (decision 74) |
+| 20 | M9.98 | Game QA | QA | Minor | Performance | — | At a plannable mass corner, the pile's plants reach 2,388 triangles on High and Medium, over decision 69's 2,352 | `dd0b095` (decision 74) |
+| 21 | M9.98 | Game QA | QA | Minor | Render (rock) | — | Slots stay at shelter ± EDGE while the tunnel, gap and veils narrow: some row B deer heads and side-ledge owlets are hidden by rock (pile ×1.9: 18/243 heads in row B, 8/108 owlets), and at ×2.2 the right slot of row C misses the veils in 13/27 shapes (criteria 41, 42) | `dd0b095` (decision 74) |
+| 22 | M9.98 | Game QA | QA | Observation | Render (HUD) | — | On the phone (×2.2, 844×390), both formations' tops cross under the HUD's top row; allowed on phones if recorded (design-spec §2.2). Desktop is clear | — (accepted, decision 75) |
+| 23 | M9.98 | Game QA | QA | Observation | Render (art) | — | The pile's sheltered followers read brighter than the knoll's (no front veil, decision 71); a deer's head reaches the top of the gap (see row 15) | — (deferred to M9.982, decision 76) |

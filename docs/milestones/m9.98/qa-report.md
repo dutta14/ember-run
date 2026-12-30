@@ -199,4 +199,6 @@ Seeds 6 (knoll), 7 and 11 (pile), at 1280×720 (×1.9) and 844×390 (×2.2), on 
 | 22 | Observation | On the phone (×2.2, 844×390), the knoll's summit and the pile's top cross under the HUD's top row (stat bars and distance badge). Design-spec §2.2 allows this on phones if recorded. Desktop is clear | Screenshots of seeds 6 and 7 at 844×390 | Owner's call: accept it as recorded, or cap the lift on short viewports |
 | 23 | Observation | The pile's sheltered rabbits and deer read noticeably brighter than the knoll's, because the pile has no front veil (decision 71's trade-off). A deer's head reaches the top of the gap. Owner row 15 asked for no stage-lit followers | Sheltered screenshots of seeds 7 and 11 compared with seed 6 | Art director's call: a low-cost front veil or darker AO in the pile's gap |
 
+Resolution (engineer, `dd0b095`): rows 18–21 fixed (decision 74), their five `it.fails` tests flipped to `it`; row 22 accepted (decision 75); row 23 deferred to M9.982 (decision 76).
+
 Not filed: on a sine-bumpy base (an artificial 0.25 m bump), a few pile boulders hover 0.08–0.31 m. On a smooth slope the most is 0.07 m, and the screenshots showed none. A faint orange glow on the pile's right boulder in the seed 7 desktop fire shot is probably a spark; I could not reproduce it.
