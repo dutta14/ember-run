@@ -81,7 +81,8 @@ export class RefugeLayer {
     return this.danger.get(id) ?? 0;
   }
 
-  update(f: Frame, refuges: readonly Refuge[], left: number, right: number): void {
+  /** `actorBase`: the actors' base scale (the procedural rocks' height follows it, M9.98 decision 66). */
+  update(f: Frame, refuges: readonly Refuge[], left: number, right: number, actorBase?: number): void {
     this.time = f.time;
     const fl = f.flags;
     const fx: RefugeFx = { glows: this.glows, rings: this.rings, time: f.time, simTime: f.world.time, flags: fl, tier: tierOfCaps(f.caps) };
@@ -93,6 +94,7 @@ export class RefugeLayer {
       refuges.map((r) => r.def),
       left,
       right,
+      actorBase,
     );
     for (const r of refuges) {
       const d = r.def;

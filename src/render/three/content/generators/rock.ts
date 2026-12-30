@@ -147,7 +147,7 @@ export function rockModel(ctx: LookContext): ModelContent {
       if (!placement) return { root: slot ?? new Group(), bone: none, socket: none, dispose: none };
       if (!(slot instanceof Mesh)) throw new Error('refuge-rock: a placed outcrop is built into a Mesh slot');
       const k = (kit ??= kitOf(ctx));
-      const b = rockOutcropBuild(placement.def, placement.detail, (x) => placement.footAt(x));
+      const b = rockOutcropBuild(placement.def, placement.detail, (x) => placement.footAt(x), undefined, placement.actorBase);
       slot.geometry = b.geometry;
       const worn = new Mesh(b.worn, k.worn);
       const veil = new Mesh(b.veil, k.veil);

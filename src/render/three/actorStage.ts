@@ -73,7 +73,7 @@ export class ActorStage {
       this.refuge.update(f, [], rig.left, rig.right);
     } else {
       this.actors.update(f, input, world.followers.rabbits, world.refuges, world.embers.drifts);
-      this.refuge.update(f, world.refuges.all(), rig.left, rig.right);
+      this.refuge.update(f, world.refuges.all(), rig.left, rig.right, rig.small ? RENDER3D.ACTOR_SCALE_SMALL : RENDER3D.ACTOR_SCALE);
     }
     this.actors.tiers.request(this.display.tier);
     if (this.asset && diag && !this.place) this.place = new diag.DebugPlace(this.content, this.asset, this.actors.group, this.look);

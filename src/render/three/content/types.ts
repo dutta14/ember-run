@@ -24,10 +24,14 @@ export interface ContentInstance {
   dispose(): void;
 }
 
-/** A rock refuge's placement (M9.98): its def, the tier's detail (procedural content is built per tier) and the trail height at x. */
+/**
+ * A rock refuge's placement (M9.98): its def, the tier's detail (procedural content is built per tier), the trail
+ * height at x and the actors' base scale (the procedural rock's height follows it, decision 66).
+ */
 export interface RockPlacement {
   readonly def: RefugeDefOf<'rock'>;
   readonly detail: QualityTier;
+  readonly actorBase: number;
   footAt(x: number): number;
 }
 

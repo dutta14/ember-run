@@ -10,6 +10,7 @@ import type { FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
 import { rockMaterial } from './refugeKinds/rockMaterial';
 import { REFUGE_GROUND_3D } from '../../config/look/three/refuges';
+import { RENDER3D } from '../../config/look/camera';
 import type { QualityTier } from '../types';
 import type { BaseHeightSource } from './terrain';
 
@@ -36,6 +37,8 @@ export class RefugeGround {
   private nShown = 0;
   /** The tier the procedural rocks are built at (from `f.caps`); a change rebuilds them (M9.98, D13). */
   private detail: QualityTier = 'high';
+  /** The actors' base scale the rocks are built for (decision 66); a change rebuilds them. */
+  private actorBase: number = RENDER3D.ACTOR_SCALE;
   private ground: BaseHeightSource | null = null;
   /** The base height: an outcrop is built once, often before its columns are generated (`heightAt` would clamp there). */
   private readonly footAt = (x: number): number => this.ground?.baseHeight(x) ?? 0;
@@ -51,11 +54,12 @@ export class RefugeGround {
     this.group.name = 'refuge-ground';
   }
 
-  update(f: Frame | null, defs: Iterable<RefugeDef>, left: number, right: number): void {
+  update(f: Frame | null, defs: Iterable<RefugeDef>, left: number, right: number, actorBase = this.actorBase): void {
     if (f) {
       const tier = tierOfCaps(f.caps);
-      if (tier !== this.detail && this.rock.kind === 'procedural') this.reset();
+      if ((tier !== this.detail || actorBase !== this.actorBase) && this.rock.kind === 'procedural') this.reset();
       this.detail = tier;
+      this.actorBase = actorBase;
       this.ground = f.world.terrain;
     }
     const keep = new Set<number>();
@@ -109,7 +113,7 @@ export class RefugeGround {
     const procedural = this.rock.kind === 'procedural';
     const mat = this.detail === 'low' ? (this.plain ??= rockMaterial(this.fog, false)) : this.mat;
     const node = procedural ? new Mesh(undefined, mat) : new Group();
-    const inst = this.rock.instantiate(node, { def: d, detail: this.detail, footAt: this.footAt });
+    const inst = this.rock.instantiate(node, { def: d, detail: this.detail, actorBase: this.actorBase, footAt: this.footAt });
     if (!procedural) fitRock(node, d);
     node.traverse((o) => {
       if (o instanceof Mesh && !o.userData.noShadow) o.castShadow = o.receiveShadow = true;
