@@ -59,6 +59,15 @@ async function openGame({ seed, tier, view, dpr, settings = {} }) {
   );
   await page.goto(`${base}?seed=${seed}&debug=1`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 60000 });
+  // `ACTOR_SCALE` (dev server only: it imports the live config module) draws the actors at that base scale, e.g. 1 for
+  // the knoll's `core_low`, which the game's own 1.9 / 2.2 never pick.
+  if (process.env.ACTOR_SCALE)
+    await page.evaluate(async ([s, mod]) => {
+      const { RENDER3D } = await import(mod);
+      RENDER3D.ACTOR_SCALE = s;
+      RENDER3D.ACTOR_SCALE_SMALL = s;
+      window.dispatchEvent(new Event('resize'));
+    }, [Number(process.env.ACTOR_SCALE), '/src/config/look/camera.ts']);
   await page.evaluate(() => window.__ember.restart());
   await page.waitForTimeout(300);
   const commit = await page.evaluate(() => document.querySelector('meta[name="ember-build"]')?.getAttribute('content') ?? null);
