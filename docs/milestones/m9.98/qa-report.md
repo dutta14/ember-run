@@ -140,7 +140,7 @@ No E2E flake was seen. The engineer's `m998-rock-shelter` checks state only, nev
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | M9.98 | Game QA | QA | Major | Balance (band) | — | At `CRAWL_S` 2.0 the band passes on the gate's seeds 1–200 (+17.2 pp) but fails on seeds 201–400 (+14.1 pp); together it is ≈ +15.6 pp, at the floor. The rock rate (69–71 %) is below the physics note's 78–81 %. `CRAWL_S` 1.75 gives +24.6 / +22.3 pp. Criterion 55 makes tuning the engineer's call, with the physics consultant | Not fixed (handed to engineer) |
+| 1 | M9.98 | Game QA | QA | Major | Balance (band) | — | At `CRAWL_S` 2.0 the band passes on the gate's seeds 1–200 (+17.2 pp) but fails on seeds 201–400 (+14.1 pp); together it is ≈ +15.6 pp, at the floor. The rock rate (69–71 %) is below the physics note's 78–81 %. `CRAWL_S` 1.75 gives +24.6 / +22.3 pp. Criterion 55 makes tuning the engineer's call, with the physics consultant | `0cd640e` |
 | 2 | M9.98 | Game QA | QA | Minor | Unit coverage | — | `hints.test` asserted `.not.toBe('rocks')` after the id became `rockCrack`, so the rock-ahead test could not fail. There was no test that the renamed hints show once to a returning player | `abc3429` |
 | 3 | M9.98 | Game QA | QA | Minor | Records (R5) | — | The rareBranches re-pin (`07b979b`) named "checkpoints 17–23". The moved hashes are checkpoints 15–21 (steps 4000–5500) | `abc3429` |
 | 4 | M9.98 | Game QA | QA | Minor | Unit coverage | — | Criteria 14–15 were checked only by the band script. There was no Vitest across seeds that canopy near a rock never burns and the apron fire stays low | `abc3429` |
@@ -148,8 +148,10 @@ No E2E flake was seen. The engineer's `m998-rock-shelter` checks state only, nev
 | 6 | M9.98 | Game QA | QA | Minor | Unit coverage | — | The crawl-window reopening was tested only for rabbits. No test covered a late deer or owlet, or ignored an arrival at another refuge | `abc3429` |
 | 7 | M9.98 | Game QA | QA | Minor | Unit coverage | — | No test covered `toast.failedRock.sr` being announced, the absence of a rock full toast, or the rock close-call toast; nor that the deleted copy keys (50) and boulder rule keys (8) are gone | `abc3429`, `fe20c26` |
 | 8 | M9.98 | Game QA | QA | Minor | E2E coverage | — | Criterion 51 [E2E] checked only the pill's name. The number (to `shelter.x0`) and the `.sr` text were not checked | `abc3429` |
-| 9 | M9.98 | Game QA | QA | Observation | Render | — | A dark vertical joint above the mouth reads as a keyhole, cut off from the crack (the engineer listed it too) | Owner call |
-| 10 | M9.98 | Game QA | QA | Observation | Render | — | The burning apron reads as a red-orange glow with almost no flame cards at gameplay distance. It is low, but "knee-high patchy flames" (criterion 40) barely reads | Owner call |
+| 9 | M9.98 | Game QA | QA | Observation | Render | — | A dark vertical joint above the mouth reads as a keyhole, cut off from the crack (the engineer listed it too) | `74ad2e1` |
+| 10 | M9.98 | Game QA | QA | Observation | Render | — | The burning apron reads as a red-orange glow with almost no flame cards at gameplay distance. It is low, but "knee-high patchy flames" (criterion 40) barely reads | `74ad2e1` |
+| 11 | M9.98 | Code review | review | High | Render (terrain) | — | `RefugeGround.footAt` and the outcrop and crawl read `terrain.heightAt`, which clamps past `generatedTo`; an outcrop built ahead of the edge stood at the wrong height and was never rebuilt (decision 51) | `29171f3` |
+| 12 | M9.98 | Code review | review | Low | Performance | — | Per-frame allocations in `rockAnchor` / `rockView.anchor` and `tierOfCaps` (decision 52) | `06e5282` |
 
 ## Not verified by QA
 

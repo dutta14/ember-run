@@ -69,7 +69,7 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | Commits | `81d4786` outcrop, `e2534e6` mouth anchors, `b3193a2` crawl and the diagnostics shelter fact, `958dd6e` apron, `ac58578` copy and pill, `95a8943` guards, `5a9fd57` value pins, `07b979b` and `720436f` re-pins (not geometry: decision 45) |
 | Outcrop triangles per rock (all 27 plannable shapes, min / median / max) | High 1,180 / 1,610 / 2,150 · Medium 848 / 1,080 / 1,496 · Low 406 / 574 / 856. vs the manifest's 950: Low fits; High and Medium are over, so decision 28 proposes 2,500 / 1,600 / 950 for M16 A3. The manifest's `heightM` is 1.5 → 6 (decision 14) |
 | Frame budget overlay after | High (a) 16.7 / 33.3, 25.9, 56 / 105,784 · (b) 16.7 / 33.3, 26.8, 69 / 96,306. Medium (a) 16.7 / 16.7, 18.9, 48 / 63,210 · (b) 16.7 / 16.8, 19.4, 60 / 58,818. Low (a) 16.7 / 16.8, 14.0, 30 / 25,828 · (b) 16.7 / 16.8, 15.9, 42 / 26,262. Draws flat (−1 on Medium fire), triangles down on every tier (the flat slab's boulders and the trees in the clearing are gone), render +0.3–0.5 ms; draws within the overlay's 84 / 71 / 47 |
-| Close-ups (`scripts/m998-shots.mjs close`, every tier, 1× and 2×, calm and fire) | `diag3({shelter: true})` agrees in every shot: calm 3 of 3 sheltered and drawn inside, fire 6 of 6. Local in `scripts/out/m998/close/after/` |
+| Close-ups (`scripts/m998-shots.mjs close`, every tier, 1× and 2×, calm, fire and, since the fix pass, the apron alight) | `diag3({shelter: true})` agrees in every shot: calm 3 of 3 sheltered and drawn inside, fire 6 of 6, apron 6 of 6. Fix pass (`74ad2e1`): no keyhole joint over the mouth; low tongues on the burning apron. Local in `scripts/out/m998/close/after/` (pre-fix set in `after-pre-fix/`) |
 | 3D load path after | `index` 96,115 + `ThreeRenderer` 282,459 = **378,574 B** (+5,166 B) |
 | Hubs after | `loop.ts` 239, `ThreeRenderer.ts` 197 (unchanged) |
 
@@ -78,7 +78,8 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | Check | Result |
 | --- | --- |
 | Band (decision 11), seeds 1–200 | Rock **71.3 %** (288/404, ±4.4) · stream **54.1 %** (829/1,532, ±2.5) · difference **+17.2 pp (±5.1): IN**. All 110 rock failures fall in the crawl window. Before: rock 98.4 %, stream 54.0 % |
-| Tuning | None (decision 48) |
+| Band, seeds 201–400 at 2.0 (QA, robustness) | Rock 68.5 % (276/403), +14.1 pp: **OUT** |
+| Tuning (fix pass, `0cd640e`, decision 53) | `CRAWL_S` 2.0 → **1.75 s**. Seeds 1–200: rock **78.7 %** (318/404, ±4.0) · stream **54.1 %** (829/1,532) · **+24.6 pp (±4.7): IN**; 78 of 80 rock failures in the crawl window. Seeds 201–400: rock **76.7 %** (309/403, ±4.1) · stream **54.4 %** (851/1,564) · **+22.3 pp (±4.8): IN**; 93 of 93 in the window. 0 canopy cells burnt near rocks (0 / 27,573 and 0 / 27,231). Pins moved: only the value pins `valuePins` `animals:REFUGE_KINDS.rock` `4201bd12` → `eced39e5` and `pine.parity` `REFUGE_KINDS.rock.CRAWL_S` `370cabd5` → `a005b7d2`; loop.trace, lateGame.parity, rareBranches, GOLDEN, render and audio parity unchanged |
 
 ### WP-5: E2E (CI only)
 
@@ -93,22 +94,22 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | Check | Result |
 | --- | --- |
 | Live docs (`64dce2b`) | tech.md §5.9 and the module map, refuges.md, design D16, fidelity-audit #4 and W2, ASSET_ROADMAP A3, ROADMAP. Criterion 73's grep for the old slab finds only history and the unrelated `boulder` prop |
-| Side by side | `scripts/out/m998-side-by-side/index.html`: 18 pairs (`c320d8f` vs the branch), the same seeds and moments, desktop and phone, 1× and 2×, calm and fire. Serve with `python3 -m http.server 4983 -d scripts/out/m998-side-by-side` |
+| Side by side | `scripts/out/m998-side-by-side/index.html`: 18 pairs (`c320d8f` vs the branch; the after set regenerated at `74ad2e1` in the fix pass), the same seeds and moments, desktop and phone, 1× and 2×, calm and fire. Serve with `python3 -m http.server 4983 -d scripts/out/m998-side-by-side` |
 
 ### Final checks
 
 | Check | Result |
 | --- | --- |
-| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing |
+| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing. Fix pass: 164 files, 3,506 tests, all passing |
 | Full CI | [52686489105](https://github.com/dutta14/ember-run/actions/runs/52686489105) at `d5f52f5`: build, 8 e2e shards and e2e-studio green. The commit after it changes only this line |
 
 ### Engineer's still-weak list (for the architect's closeout)
 
-- The band difference (+17.2 pp) sits near the +15 floor.
+- Fix pass: at 1.75 s the band sits mid-range (+24.6 / +22.3 pp); the rock rate (≈ 77–79 %) is now closer to the 90 % ceiling than to the 65 % floor.
 - Low-tier lichen is only a tint per block; no soot band (decision 37).
 - The visibility test uses an assumed camera ray; the `drawnInShelter` z test is simple.
 - The owlets' eyes sit near the jamb; a deer's head stands up near the top of the mouth; the fox standing at the threshold partly hides the animals.
-- The apron's bare grus barely reads at gameplay camera distance; a dark joint above the mouth reads a little like a keyhole.
+- The apron's bare grus barely reads at gameplay camera distance. Fix pass: the keyhole joint is gone; the apron tongues read on High and Medium, but Low draws only a few (one card per ground cell).
 - `gameAudio` still pans water toward the span centre, not the mouth.
 - High's frame p95 (33.3 ms) was already over before this milestone.
 
@@ -118,7 +119,7 @@ Rows 2–8 are test and record gaps that Game QA found and fixed (details and CI
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | M9.98 | Game QA | QA | Major | Balance (band) | — | At `CRAWL_S` 2.0 the band passes on the gate's seeds 1–200 (+17.2 pp) but fails on seeds 201–400 (+14.1 pp); together it is ≈ +15.6 pp, at the floor. The rock rate (69–71 %) is below the physics note's 78–81 %. `CRAWL_S` 1.75 gives +24.6 / +22.3 pp. Criterion 55 makes tuning the engineer's call, with the physics consultant | Not fixed (handed to engineer) |
+| 1 | M9.98 | Game QA | QA | Major | Balance (band) | — | At `CRAWL_S` 2.0 the band passes on the gate's seeds 1–200 (+17.2 pp) but fails on seeds 201–400 (+14.1 pp); together it is ≈ +15.6 pp, at the floor. The rock rate (69–71 %) is below the physics note's 78–81 %. `CRAWL_S` 1.75 gives +24.6 / +22.3 pp. Criterion 55 makes tuning the engineer's call, with the physics consultant | `0cd640e` |
 | 2 | M9.98 | Game QA | QA | Minor | Unit coverage | — | `hints.test` asserted `.not.toBe('rocks')` after the id became `rockCrack`, so the rock-ahead test could not fail. There was no test that the renamed hints show once to a returning player | `abc3429` |
 | 3 | M9.98 | Game QA | QA | Minor | Records (R5) | — | The rareBranches re-pin (`07b979b`) named "checkpoints 17–23". The moved hashes are checkpoints 15–21 (steps 4000–5500) | `abc3429` |
 | 4 | M9.98 | Game QA | QA | Minor | Unit coverage | — | Criteria 14–15 were checked only by the band script. There was no Vitest across seeds that canopy near a rock never burns and the apron fire stays low | `abc3429` |
@@ -126,5 +127,7 @@ Rows 2–8 are test and record gaps that Game QA found and fixed (details and CI
 | 6 | M9.98 | Game QA | QA | Minor | Unit coverage | — | The crawl-window reopening was tested only for rabbits. No test covered a late deer or owlet, or ignored an arrival at another refuge | `abc3429` |
 | 7 | M9.98 | Game QA | QA | Minor | Unit coverage | — | No test covered `toast.failedRock.sr` being announced, the absence of a rock full toast, or the rock close-call toast; nor that the deleted copy keys (50) and boulder rule keys (8) are gone | `abc3429`, `fe20c26` |
 | 8 | M9.98 | Game QA | QA | Minor | E2E coverage | — | Criterion 51 [E2E] checked only the pill's name. The number (to `shelter.x0`) and the `.sr` text were not checked | `abc3429` |
-| 9 | M9.98 | Game QA | QA | Observation | Render | — | A dark vertical joint above the mouth reads as a keyhole, cut off from the crack (the engineer listed it too) | Owner call |
-| 10 | M9.98 | Game QA | QA | Observation | Render | — | The burning apron reads as a red-orange glow with almost no flame cards at gameplay distance. It is low, but "knee-high patchy flames" (criterion 40) barely reads | Owner call |
+| 9 | M9.98 | Game QA | QA | Observation | Render | — | A dark vertical joint above the mouth reads as a keyhole, cut off from the crack (the engineer listed it too) | `74ad2e1` |
+| 10 | M9.98 | Game QA | QA | Observation | Render | — | The burning apron reads as a red-orange glow with almost no flame cards at gameplay distance. It is low, but "knee-high patchy flames" (criterion 40) barely reads | `74ad2e1` |
+| 11 | M9.98 | Code review | review | High | Render (terrain) | — | `RefugeGround.footAt` and the outcrop and crawl read `terrain.heightAt`, which clamps past `generatedTo`; an outcrop built ahead of the edge stood at the wrong height and was never rebuilt (decision 51) | `29171f3` |
+| 12 | M9.98 | Code review | review | Low | Performance | — | Per-frame allocations in `rockAnchor` / `rockView.anchor` and `tierOfCaps` (decision 52) | `06e5282` |
