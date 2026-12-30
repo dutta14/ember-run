@@ -37,3 +37,77 @@ The rock refuge becomes a believable outcrop, still procedural. A 20–30 m gran
 3. Game engineer: the work packages in architecture §4.
 4. Game QA engineer and code review in parallel, then the engineer's fix pass.
 5. The owner's side by side on localhost, then the research closeout and this README's closeout.
+
+## Evidence
+
+Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at DPR 2, seed 6, rock id 2, the M9.8 overlay. Scene (a) calm at the rock, (b) the fire alongside. Outputs are local under `scripts/out/m998/` (gitignored).
+
+### WP-1 and WP-0: measurement and baselines (main at `c320d8f`)
+
+| Check | Baseline |
+| --- | --- |
+| Per-kind bank rates (`node scripts/m998-bank-rates.mjs`, seeds 1–200, autopilot; `4f8ff12`) | Rock **98.4 %** (419/426) · stream **54.0 %** (842/1,560) |
+| Frame budget overlay p50 / p95 ms, `timeRender` p50, draws / triangles | High (a) 16.7 / 33.3, 26.1, 56 / 121,606 · (b) 16.7 / 33.4, 26.8, 69 / 120,032. Medium (a) 16.7 / 16.7, 18.4, 48 / 72,518 · (b) 16.7 / 16.8, 19.6, 61 / 72,068. Low (a) 16.7 / 16.8, 13.2, 30 / 28,296 · (b) 16.7 / 16.7, 15.3, 42 / 29,608. High's p95 was already over before this milestone |
+| 3D load path (`gzip -9`) | `index` + `ThreeRenderer` = **373,408 B** |
+| Hubs | `loop.ts` 239, `ThreeRenderer.ts` 197 |
+| Unit suite | 160 files, 3,460 tests |
+| "Before" shots (`scripts/m998-shots.mjs side`, `0f7a6b2`) | 18 shots: desktop and phone (844×390), 1× and 2×, calm and fire, `scripts/out/m998-side-by-side/before/` |
+
+### WP-2: the sim (tests first)
+
+| Check | Result |
+| --- | --- |
+| Sim (`0e06ec1`) | Rock plan with `shelter` and render-only `mass`; heat at the mouth × `SHELTER_MULT` 0.25 after the `CRAWL_S` 2 window; the whole line; banks at `x1`. Autopilots stop in the mouth (decision 12); stream replay unchanged against `c320d8f` |
+| GOLDEN, render parity, audio parity | **Unchanged** |
+| Pins moved | See the [R5 table](decisions.md#r5-pinned-test-failures): terrainParity (`c3b6a26`, rock defs only, every column before each seed's first rock identical), value pins (`d27a8e0`, 7 deleted, 16 added, 2 changed), loop.trace (`b309b9a`, 7 `waterPan` flips), lateGame.parity (`eb09cfe`), rareBranches.parity (`5c51abc`); each rock-caused by a rock-blind hash |
+| Criterion 15 | `9156596`: 0 of 27,573 canopy cells within `CLEAR_M` of a rock ever ignited, seeds 1–200 |
+
+### WP-3: render
+
+| Check | Result |
+| --- | --- |
+| Commits | `81d4786` outcrop, `e2534e6` mouth anchors, `b3193a2` crawl and the diagnostics shelter fact, `958dd6e` apron, `ac58578` copy and pill, `95a8943` guards, `5a9fd57` value pins, `07b979b` and `720436f` re-pins (not geometry: decision 45) |
+| Outcrop triangles per rock (all 27 plannable shapes, min / median / max) | High 1,180 / 1,610 / 2,150 · Medium 848 / 1,080 / 1,496 · Low 406 / 574 / 856. vs the manifest's 950: Low fits; High and Medium are over, so decision 28 proposes 2,500 / 1,600 / 950 for M16 A3. The manifest's `heightM` is 1.5 → 6 (decision 14) |
+| Frame budget overlay after | High (a) 16.7 / 33.3, 25.9, 56 / 105,784 · (b) 16.7 / 33.3, 26.8, 69 / 96,306. Medium (a) 16.7 / 16.7, 18.9, 48 / 63,210 · (b) 16.7 / 16.8, 19.4, 60 / 58,818. Low (a) 16.7 / 16.8, 14.0, 30 / 25,828 · (b) 16.7 / 16.8, 15.9, 42 / 26,262. Draws flat (−1 on Medium fire), triangles down on every tier (the flat slab's boulders and the trees in the clearing are gone), render +0.3–0.5 ms; draws within the overlay's 84 / 71 / 47 |
+| Close-ups (`scripts/m998-shots.mjs close`, every tier, 1× and 2×, calm and fire) | `diag3({shelter: true})` agrees in every shot: calm 3 of 3 sheltered and drawn inside, fire 6 of 6. Local in `scripts/out/m998/close/after/` |
+| 3D load path after | `index` 96,115 + `ThreeRenderer` 282,459 = **378,574 B** (+5,166 B) |
+| Hubs after | `loop.ts` 239, `ThreeRenderer.ts` 197 (unchanged) |
+
+### WP-4: tuning
+
+| Check | Result |
+| --- | --- |
+| Band (decision 11), seeds 1–200 | Rock **71.3 %** (288/404, ±4.4) · stream **54.1 %** (829/1,532, ±2.5) · difference **+17.2 pp (±5.1): IN**. All 110 rock failures fall in the crawl window. Before: rock 98.4 %, stream 54.0 % |
+| Tuning | None (decision 48) |
+
+### WP-5: E2E (CI only)
+
+| Check | Result |
+| --- | --- |
+| `e2e/m998-rock-shelter.spec.ts` (new) | Seed 6, rock id 2: every sheltered follower's x is in `[shelter.x0, shelter.x1)`, `sheltered === drawnInShelter === count`; banks on or after the step the front reaches `x1` and never fails. 19.1 s in CI |
+| `e2e/m4-refuges.spec.ts` | Same seed; the line and count must be over 4 (the whole line); the longest line on the way in is read by an onStep hook (decision 49) |
+| CI subset runs | [52684583392](https://github.com/dutta14/ember-run/actions/runs/52684583392) (m4 failed: line 3 at the first pill) → [52685211086](https://github.com/dutta14/ember-run/actions/runs/52685211086) green |
+
+### WP-6 and WP-7
+
+| Check | Result |
+| --- | --- |
+| Live docs (`64dce2b`) | tech.md §5.9 and the module map, refuges.md, design D16, fidelity-audit #4 and W2, ASSET_ROADMAP A3, ROADMAP. Criterion 73's grep for the old slab finds only history and the unrelated `boulder` prop |
+| Side by side | `scripts/out/m998-side-by-side/index.html`: 18 pairs (`c320d8f` vs the branch), the same seeds and moments, desktop and phone, 1× and 2×, calm and fire. Serve with `python3 -m http.server 4983 -d scripts/out/m998-side-by-side` |
+
+### Final checks
+
+| Check | Result |
+| --- | --- |
+| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing |
+| Full CI on the final head | pending |
+
+### Engineer's still-weak list (for the architect's closeout)
+
+- The band difference (+17.2 pp) sits near the +15 floor.
+- Low-tier lichen is only a tint per block; no soot band (decision 37).
+- The visibility test uses an assumed camera ray; the `drawnInShelter` z test is simple.
+- The owlets' eyes sit near the jamb; a deer's head stands up near the top of the mouth; the fox standing at the threshold partly hides the animals.
+- The apron's bare grus barely reads at gameplay camera distance; a dark joint above the mouth reads a little like a keyhole.
+- `gameAudio` still pans water toward the span centre, not the mouth.
+- High's frame p95 (33.3 ms) was already over before this milestone.
