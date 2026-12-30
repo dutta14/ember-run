@@ -29,7 +29,8 @@ export async function validateRepo(json: Readonly<Record<string, string>>, glbs:
       problems.push(`${path}: not valid JSON (${(e as Error).message})`);
     }
   }
-  const files = Object.keys(glbs).filter((p) => !p.endsWith('/.gitkeep'));
+  // Generator sources live in `assets/src/<id>/` (AGENTS.md): they make the `.glb`s and are not assets themselves.
+  const files = Object.keys(glbs).filter((p) => !p.endsWith('/.gitkeep') && !p.startsWith('assets/src/'));
   for (const p of files) if (!p.endsWith('.glb')) problems.push(`${p}: not a .glb; every asset is one self-contained .glb`);
   const m = parseManifest(parsed, Object.fromEntries(files.map((p) => [`/${p}`, p])), validateEntry);
   problems.push(...m.errors);

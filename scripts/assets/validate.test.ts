@@ -312,4 +312,11 @@ describe('assets:check: manifests and files', () => {
     expect(r.problems).toEqual(['assets/props/stray.glb: not referenced by any content entry']);
     expect(r.summary).toBe('assets:check: 1 problems in 1 files');
   });
+
+  it('skips generator sources under assets/src/, whatever their type, and still checks the rest of assets/', async () => {
+    const text = new TextEncoder().encode('print(1)');
+    const files = { ...(await glbs()), 'assets/src/refuge-rock/build.py': text, 'assets/src/refuge-rock/stray.glb': await build(), 'assets/props/notes.txt': text };
+    const r = await validateRepo({ [J]: JSON.stringify(e) }, files);
+    expect(r.problems).toEqual(['assets/props/notes.txt: not a .glb; every asset is one self-contained .glb']);
+  });
 });
