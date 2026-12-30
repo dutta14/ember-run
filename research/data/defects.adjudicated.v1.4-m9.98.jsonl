@@ -1,0 +1,35 @@
+{"id":"m9.98:r2#1","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"sim","severity":"major","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#2","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#3","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"docs","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#4","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#5","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#6","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#7","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#8","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#9","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#10","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#11","codebook":"v1.4","adjudicator":"adjudicator subagent, gemini-4-neon, blind to coder identity (RD18)","found_by":"code-review","area":"render","severity":"major","escaped":"qa","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#12","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"code-review","area":"perf","severity":"minor","escaped":"qa","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#13","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"sim","severity":"major","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#14","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#15","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"docs","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#16","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#17","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#18","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#19","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#20","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"tests","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#21","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#22","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#23","codebook":"v1.4","adjudicator":"adjudicator subagent, gemini-4-neon, blind to coder identity (RD18)","found_by":"code-review","area":"render","severity":"major","escaped":"qa","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#24","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"code-review","area":"perf","severity":"minor","escaped":"qa","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#25","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"owner","area":"render","severity":"cosmetic","escaped":"ci","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#26","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"owner","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#27","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"owner","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#28","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"owner","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#29","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"owner","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#30","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#31","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#32","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"perf","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#33","codebook":"v1.4","adjudicator":"adjudicator subagent, gemini-4-neon, blind to coder identity (RD18)","found_by":"qa","area":"render","severity":"minor","escaped":"unit","fixed":"same-milestone","duplicate":"no"}
+{"id":"m9.98:r2#34","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"not-fixed","duplicate":"no"}
+{"id":"m9.98:r2#35","codebook":"v1.4","adjudicator":"none needed (full agreement)","found_by":"qa","area":"render","severity":"cosmetic","escaped":"unit","fixed":"not-fixed","duplicate":"no"}

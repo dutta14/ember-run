@@ -1,6 +1,6 @@
 # M9.98: A rock refuge that makes sense
 
-**Status:** 🚧 in progress · **Branch / merge:** `game/m9.98` · PR pending · **Record:** full (players see a new outcrop and shelter, and the refuge's rules change; [decision 1](decisions.md)) · adds [physics-note.md](physics-note.md) from the physics consultant
+**Status:** ✅ closed (local commits) · **Branch / merge:** `game/m9.98` · no PR yet: one PR with M9.982 once the authored rocks land, nothing pushed until then ([decision 70](decisions.md)) · **Record:** full (players see a new outcrop and shelter, and the refuge's rules change; [decision 1](decisions.md)) · adds [physics-note.md](physics-note.md) from the physics consultant
 
 ## Scope
 
@@ -210,3 +210,43 @@ Rows 2–8 are test and record gaps that Game QA found and fixed (details and CI
 | 21 | M9.98 | Game QA | QA | Minor | Render (rock) | — | Slots stay at shelter ± EDGE while the tunnel, gap and veils narrow: some row B deer heads and side-ledge owlets are hidden by rock (pile ×1.9: 18/243 heads in row B, 8/108 owlets), and at ×2.2 the right slot of row C misses the veils in 13/27 shapes (criteria 41, 42) | `dd0b095` (decision 74) |
 | 22 | M9.98 | Game QA | QA | Observation | Render (HUD) | — | On the phone (×2.2, 844×390), both formations' tops cross under the HUD's top row; allowed on phones if recorded (design-spec §2.2). Desktop is clear | — (accepted, decision 75) |
 | 23 | M9.98 | Game QA | QA | Observation | Render (art) | — | The pile's sheltered followers read brighter than the knoll's (no front veil, decision 71); a deer's head reaches the top of the gap (see row 15) | — (deferred to M9.982, decision 76) |
+
+## Exit test
+
+| Part | Result |
+| --- | --- |
+| The owner can say why the animals survive at the rock, from a side-by-side | **Met.** The owner rejected the first outcrop at preview (*"this is not the right rock formation"*, R2 row 13), chose the two formations from mockups (decision 57) and, after the mockup, scale, restyle and cost-cut passes, signed off: *"things look good to me"* (2026-12-30). The surface stays stylised; the mockups' authored look is M9.982 (decision 72) |
+| Followers visibly go into the shelter | **Met.** They crawl into the dark mouth and read as dim silhouettes inside (decisions 65, 74); unit tests cover the slots and veils at actor scales 1–2.2 |
+| The fire around the outcrop is low and patchy, never a crown fire at the rock's edge | **Met.** The apron burns in low, fuel-scaled tongues under the 0.6 m clamp; no canopy cell near a rock burned on seeds 1–400 |
+| Rock refuges bank within the physics consultant's band of streams | **Met.** At `CRAWL_S` 1.75 s: seeds 1–200 rock 78.7 %, streams 54.1 % (+24.6 pp); seeds 201–400 rock 76.7 %, streams 54.4 % (+22.3 pp); band 65–90 % and +15 to +35 pp |
+| Each tier holds the M9.8 overlay's frame target | **Met with an exception carried over:** p50 16.7 ms on every tier before and after; the cost-cut pass keeps the rock within ±0.5 ms. High's p95 (33.3 ms) was already over before M9.98. Measured on a shared machine; the final measurement is M24.4 ([D21](../../design/decisions.md)) |
+| E2E | **Pending the first push** (owner: nothing pushed until M9.982). The last full CI, [52695183323](https://github.com/dutta14/ember-run/actions/runs/52695183323) at `3f35ea9`, was green before the formation rework; the rework changes render code only, and no pin moved |
+
+## Effort (R3)
+
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff 2026-12-29 19:04; physics note, PM, design and copy 19:00–20:30; build (WP-0 to WP-7) to 2026-12-30 early; QA and code review, fix pass; owner preview from 00:38: formation rejected, mockups, A/D rebuild, mockup, scale and restyle passes, cost cut; second code review and QA, fix pass; closed 2026-12-30 ~12:00 |
+| Owner hours | About an hour across previews: took the kickoff defaults ("defaults"), approved four re-pins, rejected the tor and chose formations A and D from four mockups, sent three actual-vs-expected screenshots, ruled on textures (D20), moved the performance phase (D21), chose to close on the procedural rock and author it in M9.982, and asked for no push until then |
+| Agent sessions | Orchestrator (Architect, research lane); explore; physics consultant; PM; designer; copywriter; game engineer (one long session: build, fix pass, formation, mockup, restyle, cost-cut and QA fix passes); game QA engineer ×2; code review ×2; 2 coder sessions; 1 adjudicator session; image generation for the four formation mockups |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
+| Review/fix loops | Three: review High plus QA Major (band on seeds 201–400), fixed; five owner preview rounds on the look (R2 rows 13–17); second review (clean) and QA (4 Minor), fixed |
+
+## Still weak
+
+- **The surface is stylised.** Smooth procedural shading and shader noise, not the mockups' sculpted, painted stone. The authored rock is [M9.982](../../ROADMAP.md), which also owns R2 row 23 (the pile's sheltered followers read brighter than the knoll's).
+- **The rock's budget is raised for now:** decision 69 (pile 4,200 / 4,200 / 2,000, knoll 6,000 / 6,000 / 3,400, plants counted separately) and `heightM` 9 (decision 73). M9.982's authored mesh is expected to bring the triangles back down, with texture memory as the new cost.
+- **No E2E on the final head.** Nothing is pushed; the first push (with M9.982) runs the full suite.
+- **Performance was measured on a shared machine** (±0.5 ms); High's p95 was over before M9.98.
+- **Look gaps left for M9.982 or later:** the knoll's turf doesn't scorch in fire and still reads a little olive; the shrubs read slightly blobby; Low draws the rock without shader detail and few apron flames; the danger ring reads as a light ellipse in front of the gap; slots crowd toward the middle of narrow openings at ×2.2.
+- **Unchanged from before:** game audio pans water toward the span centre, not the mouth; the rock rate (77–79 %) sits nearer the band's ceiling than its floor.
+- **On phones** the formations' tops pass under the HUD's top row (decision 75, accepted under D21).
+
+## Research closeout
+
+| Item | Record |
+| --- | --- |
+| Units extracted | 76 `decisions.md` units (M9.98's) and 15 new or changed owner-level units (D13 and D16 amended, D20, D21, the M9.982 row, and the roadmap rows D21 re-pointed). 35 R2 rows, with QA's listed in both the ledger and `qa-report.md` |
+| Coded | Batches A26 (91 units) and B10 (35 rows), both pinned coders, blind. Decisions κ origin 0.87, trigger 0.77, kind 0.80, authority 0.98, level 0.86, multi 0.55, supersedes 0.75. Defects κ found_by 1.00, area 1.00, severity 0.85, escaped 1.00, fixed 1.00. 77 disputed codes on 52 units were adjudicated blind (RD18, seed 20261243): 45 matched coder 1 and 32 coder 2. 4 `origin` codes stay `abstain` (the physics consultant's decisions 9–12; v1.5 gap 28) |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2 have M9.98 closeout rows; `full-pass.md` gaps 28–31 |
