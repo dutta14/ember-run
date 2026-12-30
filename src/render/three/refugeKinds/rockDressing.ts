@@ -140,7 +140,8 @@ export function veilOf(rings: readonly VeilRing[], quads: readonly (readonly (re
     const n = r.ring.length;
     for (let i = 1; i <= n; i++) idx.push(i0, i0 + (i === n ? 1 : i + 1), i0 + i);
   }
-  // Extra flat pieces (four corners each), e.g. the kit's floor veil.
+  // Extra flat pieces (four corners each), e.g. the kit's floor veil; `userData.flatFrom` is their first vertex.
+  const flatFrom = pos.length / 3;
   for (const q of quads) {
     const i0 = pos.length / 3;
     for (const [px, py, pz] of q) pos.push(px, py, pz);
@@ -150,5 +151,6 @@ export function veilOf(rings: readonly VeilRing[], quads: readonly (readonly (re
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  g.userData.flatFrom = flatFrom;
   return g;
 }

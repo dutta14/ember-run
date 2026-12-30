@@ -172,6 +172,8 @@ export const ROCK_KIT_3D_META = defineMeta<typeof ROCK_KIT_3D>('rockKit', {
   INTERIOR_N: { label: 'Interior heights', kind: 'int', range: [4, 16] },
   INTERIOR_MIN: { label: 'Interior min', unit: 'm', range: [0.2, 1] },
   VEIL_INTO: { label: 'Veil into', unit: 'm', range: [0, 0.4] },
+  START_VEIL_IN: { label: 'Start veil in', unit: 'm', range: [0, 0.5] },
+  START_VEIL_GAP: { label: 'Start veil gap', unit: 'm', range: [0, 1] },
   INTERIOR_WIDE: { label: 'Interior wide', unit: 'm', range: [0.2, 1.5] },
   VEIL_CY: { label: 'Veil centre (share of height)', range: [0.1, 0.9] },
 });

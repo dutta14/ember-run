@@ -259,6 +259,9 @@ export const ROCK_KIT_3D = {
   INTERIOR_N: 10,
   INTERIOR_MIN: 0.4,
   VEIL_INTO: 0.15,
+  /** A veil also hangs `START_VEIL_IN` m in from the crack's start when that lies `START_VEIL_GAP` m in front of the first `VEIL_AT` veil (decision 44). */
+  START_VEIL_IN: 0.1,
+  START_VEIL_GAP: 0.1,
   INTERIOR_WIDE: 0.6,
   /** The veil fan's centre stands at this share of the crack's height, as M9.98's veils. */
   VEIL_CY: 0.35,

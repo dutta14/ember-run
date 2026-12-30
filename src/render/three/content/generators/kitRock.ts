@@ -21,7 +21,7 @@ import { assembleRock, type KitPlacement, type KitShapes, type RockAssembly } fr
 import { buildShrubGeometry, buildTuftGeometry } from '../../terrain/understoreyGeometry';
 import type { LookContext, RockKitPlacer } from '../types';
 import { GROUND_ART } from '../../../../config/look/ground';
-import { ROCK_OUTCROP_3D } from '../../../../config/look/three/refuges';
+import { ROCK_KIT_3D, ROCK_OUTCROP_3D } from '../../../../config/look/three/refuges';
 import { liveColor } from '../../liveColor';
 
 /**
@@ -147,9 +147,9 @@ export function mirrorOf(g: BufferGeometry): BufferGeometry {
 
 /**
  * The veils fitted to the core's crack as authored (decision 37): one at each `VEIL_AT` depth that lies inside it, every
- * formation the same (the pile keeps all its veils, R2 row 1), and a floor veil lying on the crack's floor from where the
- * crack starts to the first of them, which the sky lit as a pale band under the followers (R2 row 4); null when the
- * core has no measured crack.
+ * formation the same (the pile keeps all its veils, R2 row 1), and a floor veil lying on the crack's floor from the
+ * sockets' line to the first of them, which the sky lit as a pale band under the followers (R2 row 4), and in the knoll
+ * one just in from the crack's start (decision 44); null when the core has no measured crack.
  */
 export function fittedVeil(a: RockAssembly, shapes: KitShapes): BufferGeometry | null {
   const core = a.placements[0];
@@ -173,11 +173,37 @@ export function fittedVeil(a: RockAssembly, shapes: KitShapes): BufferGeometry |
         [rt[0], y, r.z],
       ];
     };
-    const [a0, a1] = feet(start) as [[number, number, number], [number, number, number]];
+    // From the sockets' line: the core's floor runs out under the open lip in front of the crack too (round 2, R2 row 4).
+    const front = (core.matrix[14] ?? 0) + core.sz * sock.l[2];
+    const [a0, a1] = (feet(start) as [number, number, number][]).map(([x, y]) => [x, y, front] as [number, number, number]) as [
+      [number, number, number],
+      [number, number, number],
+    ];
+    // As wide as the widest ring and as far again under the walls as a veil may flare (`INTERIOR_WIDE`), and on past the
+    // last ring to the core's back: a Low tier's simplified shell lets a sight line in past the rings onto the ground
+    // under the rock (decision 48).
+    const ft = [start, ...rings].map(feet);
+    const pad = ROCK_KIT_3D.INTERIOR_WIDE;
+    const xl = Math.min(...ft.map((f) => (f[0] as [number, number, number])[0])) - pad;
+    const xr = Math.max(...ft.map((f) => (f[1] as [number, number, number])[0])) + pad;
     const [b0, b1] = feet(first) as [[number, number, number], [number, number, number]];
-    quads.push([a0, a1, b1, b0]);
+    quads.push([[xl, a0[1], a0[2]], [xr, a1[1], a1[2]], [xr, b1[1], b1[2]], [xl, b0[1], b0[2]]]);
+    const last = feet(rings[rings.length - 1] as VeilRing) as [[number, number, number], [number, number, number]];
+    const min = shapes[core.part]?.min;
+    const back = min ? (core.matrix[14] ?? 0) + core.sz * min[2] : last[0][2];
+    if (back < last[0][2]) {
+      // At the lowest ring's floor: past the core's own floor it lies on the ground.
+      const y = Math.min(...ft.map((f) => (f[0] as [number, number, number])[1]));
+      quads.push([[xl, b0[1], b0[2]], [xr, b1[1], b1[2]], [xr, y, back], [xl, y, back]]);
+    }
   }
-  return rings.length ? veilOf(rings, quads) : null;
+  // The knoll's flattened arch: a veil just in from the crack's start too, under its roof, where its walls and roof
+  // caught the sky in front of the first veil (asset request h). The pile's wedge narrows behind its lip, so a veil
+  // there would hang over the face.
+  const d0 = crackStart(inner, core, sock.l[2]) + ROCK_KIT_3D.START_VEIL_IN;
+  const lead = a.formation === 'knoll' && first && ROCK_OUTCROP_3D.FACE_Z - first.z - d0 >= ROCK_KIT_3D.START_VEIL_GAP ? interiorVeil(inner, core, sock.l[2], d0) : null;
+  const all = lead ? [lead, ...rings] : rings;
+  return all.length ? veilOf(all, quads) : null;
 }
 
 /**

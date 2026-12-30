@@ -58,7 +58,7 @@ export function measureInterior(g: BufferGeometry, sockets: { l: V3; r: V3 }): K
   const out: KitInterior = { d: [], floor: [], roof: [], l: [], r: [], cap: [], mid };
   const wide = (sockets.r[0] - sockets.l[0]) / 2 + K.INTERIOR_WIDE;
   // Up from under the part: the floor is the last face we leave rock through at or under the crack's highest step,
-  // the roof the first face we meet rock through above it.
+  // the roof the first face above it, met from either side (the knoll's turf is a sheet over gaps in its frame).
   const spans: { d: number; floor: number; roof: number }[] = [];
   for (let d = 0; d <= K.INTERIOR_MAX; d += K.INTERIOR_STEP) {
     o.set(mid, box.min.y - 1, z0 - d);
@@ -68,7 +68,7 @@ export function measureInterior(g: BufferGeometry, sockets: { l: V3; r: V3 }): K
     for (const h of cast(rc, mesh)) {
       const y = o.y + h.t;
       if (h.along > 0 && y <= y0 + ROCK_OUTCROP_3D.LEDGE_C_Y + K.INTERIOR_MIN) floor = Math.max(floor, y);
-      else if (h.along < 0 && y > floor) {
+      else if (y > floor) {
         roof = y;
         break;
       }
