@@ -66,7 +66,7 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 
 | Check | Result |
 | --- | --- |
-| Commits | `81d4786` outcrop, `e2534e6` mouth anchors, `b3193a2` crawl and the diagnostics shelter fact, `958dd6e` apron, `ac58578` copy and pill, `95a8943` guards, `5a9fd57` value pins, `07b979b` and `720436f` re-pins (not geometry: decision 45) |
+| Commits | `81d4786` outcrop, `e2534e6` mouth anchors, `b3193a2` crawl and the diagnostics shelter fact, `958dd6e` apron, `ac58578` copy and pill, `95a8943` guards, `5a9fd57` value pins, `07b979b` and `720436f` re-pins (not geometry: decision 45; approved by the owner, decision 58) |
 | Outcrop triangles per rock (all 27 plannable shapes, min / median / max) | High 1,180 / 1,610 / 2,150 · Medium 848 / 1,080 / 1,496 · Low 406 / 574 / 856. vs the manifest's 950: Low fits; High and Medium are over, so decision 28 proposes 2,500 / 1,600 / 950 for M16 A3. The manifest's `heightM` is 1.5 → 6 (decision 14) |
 | Frame budget overlay after | High (a) 16.7 / 33.3, 25.9, 56 / 105,784 · (b) 16.7 / 33.3, 26.8, 69 / 96,306. Medium (a) 16.7 / 16.7, 18.9, 48 / 63,210 · (b) 16.7 / 16.8, 19.4, 60 / 58,818. Low (a) 16.7 / 16.8, 14.0, 30 / 25,828 · (b) 16.7 / 16.8, 15.9, 42 / 26,262. Draws flat (−1 on Medium fire), triangles down on every tier (the flat slab's boulders and the trees in the clearing are gone), render +0.3–0.5 ms; draws within the overlay's 84 / 71 / 47 |
 | Close-ups (`scripts/m998-shots.mjs close`, every tier, 1× and 2×, calm, fire and, since the fix pass, the apron alight) | `diag3({shelter: true})` agrees in every shot: calm 3 of 3 sheltered and drawn inside, fire 6 of 6, apron 6 of 6. Fix pass (`74ad2e1`): no keyhole joint over the mouth; low tongues on the burning apron. Local in `scripts/out/m998/close/after/` (pre-fix set in `after-pre-fix/`) |
@@ -79,7 +79,7 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | --- | --- |
 | Band (decision 11), seeds 1–200 | Rock **71.3 %** (288/404, ±4.4) · stream **54.1 %** (829/1,532, ±2.5) · difference **+17.2 pp (±5.1): IN**. All 110 rock failures fall in the crawl window. Before: rock 98.4 %, stream 54.0 % |
 | Band, seeds 201–400 at 2.0 (QA, robustness) | Rock 68.5 % (276/403), +14.1 pp: **OUT** |
-| Tuning (fix pass, `0cd640e`, decision 53) | `CRAWL_S` 2.0 → **1.75 s**. Seeds 1–200: rock **78.7 %** (318/404, ±4.0) · stream **54.1 %** (829/1,532) · **+24.6 pp (±4.7): IN**; 78 of 80 rock failures in the crawl window. Seeds 201–400: rock **76.7 %** (309/403, ±4.1) · stream **54.4 %** (851/1,564) · **+22.3 pp (±4.8): IN**; 93 of 93 in the window. 0 canopy cells burnt near rocks (0 / 27,573 and 0 / 27,231). Pins moved: only the value pins `valuePins` `animals:REFUGE_KINDS.rock` `4201bd12` → `eced39e5` and `pine.parity` `REFUGE_KINDS.rock.CRAWL_S` `370cabd5` → `a005b7d2`; loop.trace, lateGame.parity, rareBranches, GOLDEN, render and audio parity unchanged |
+| Tuning (fix pass, `0cd640e`, decision 53) | `CRAWL_S` 2.0 → **1.75 s**. Seeds 1–200: rock **78.7 %** (318/404, ±4.0) · stream **54.1 %** (829/1,532) · **+24.6 pp (±4.7): IN**; 78 of 80 rock failures in the crawl window. Seeds 201–400: rock **76.7 %** (309/403, ±4.1) · stream **54.4 %** (851/1,564) · **+22.3 pp (±4.8): IN**; 93 of 93 in the window. 0 canopy cells burnt near rocks (0 / 27,573 and 0 / 27,231). Pins moved: only the value pins `valuePins` `animals:REFUGE_KINDS.rock` `4201bd12` → `eced39e5` and `pine.parity` `REFUGE_KINDS.rock.CRAWL_S` `370cabd5` → `a005b7d2` (approved by the owner, decision 58); loop.trace, lateGame.parity, rareBranches, GOLDEN, render and audio parity unchanged |
 
 ### WP-5: E2E (CI only)
 
@@ -96,11 +96,54 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | Live docs (`64dce2b`) | tech.md §5.9 and the module map, refuges.md, design D16, fidelity-audit #4 and W2, ASSET_ROADMAP A3, ROADMAP. Criterion 73's grep for the old slab finds only history and the unrelated `boulder` prop |
 | Side by side | `scripts/out/m998-side-by-side/index.html`: 18 pairs (`c320d8f` vs the branch; the after set regenerated at `74ad2e1` in the fix pass), the same seeds and moments, desktop and phone, 1× and 2×, calm and fire. Serve with `python3 -m http.server 4983 -d scripts/out/m998-side-by-side` |
 
+### Formation pass (decision 57, uncommitted per decision 63)
+
+| Check | Result |
+| --- | --- |
+| Pick rule | `rockFormation(def)`: `rockColumnHash(mass.seed, PICK_SALT 57) < PILE_SHARE 0.5` → pile (A), else knoll (D). Unit test: deterministic, 40–60 % piles over 400 seeds. Seed 6's first rock (id 2, 730 m) is a knoll; seed 7's (id 2, 948 m) is a pile |
+| Outcrop triangles per rock (27 plannable shapes, min / median / max) | **Pile:** High 1,238 / 1,638 / 1,718 · Medium 758 / 1,158 / 1,238 · Low 338 / 438 / 458. **Knoll:** High 2,046 / 2,164 / 2,360 · Medium 1,258 / 1,370 / 1,560 · Low 635 / 681 / 745. All inside decision 28's 2,500 / 1,600 / 950; Low fits the manifest's 950 for both. *Superseded by the mockup pass* (decision 69) |
+| Manifest | `heightM` unchanged at 6: both formations top out at `mass.height`. *Superseded by the mockup pass:* the actor-scale lift (decision 66) takes the tops above 6 m; reported, not changed |
+| Pins | None moved: GOLDEN, terrainParity, lateGame.parity, rareBranches, loop.trace, render parity, audio parity and the value pins (the pinned `C_*` colours, `GLOW_TOP`, `GLOW_SIDE` and `BURY` are kept) all pass unchanged |
+| Close-ups | `ROCKS=R1:6:0,P1:7:0 node scripts/m998-shots.mjs close <url> form`: both formations, every tier, 1× and 2×, calm, fire and apron. `diagnostics({shelter: true})` agrees in all 36 shots: calm 3 of 3 sheltered and drawn inside, fire 6 of 6, apron 6 of 6. Local in `scripts/out/m998/close/form/` |
+| Unit suite | 164 files, 3,508 tests, all passing |
+
+### Mockup pass: smooth formations toward mockups A and D (decisions 64–69, uncommitted)
+
+| Check | Result |
+| --- | --- |
+| Actor scale (`scale` mode, seeds 6 and 7) | 1440×900 desktop: ×1.9, fox drawn 1.49 m, rabbit 1.21 m, deer 2.35–2.38 m. Short viewport (844×390): ×2.2, fox 1.74–1.75 m, rabbit 1.40–1.42 m, deer 2.72–2.75 m. Lifted tops (decision 66): pile ≈ 6.8 m desktop / 7.8 m phone, knoll ≈ 7.7 / 8.8 m (≥ 3.6 and 4.1 widest drawn foxes; unit test ≥ 3.4 / 3.9 over all shapes at ×1, 1.25, 1.9, 2.2). **Conflicts with `heightM` 6 (reported, unchanged)** |
+| Rock triangles per rock (max over 27 shapes at ×1.9 and ×2.2) | **Pile:** High 6,858 · Medium 3,978 · Low 1,818. **Knoll:** High 8,674 · Medium 5,678 · Low 3,220. Over decision 28 (2,500 / 1,600 / 950); proposed budget in decision 69 (pile 7,000 / 4,200 / 2,000, knoll 9,000 / 6,000 / 3,400), unit-pinned |
+| Plants (instanced forest tufts 18 tris, shrubs 320 tris; counted apart) | Pile: 26 / 26 / 18 instances, ≈ 2,350 / 2,350 / 2,210 tris. Knoll: 45 / 33 / 22 instances, ≈ 9,300 / 7,200 / 6,070 tris (shrub clumps of 3 and sapling crowns dominate) |
+| Build time per rock (worst shape, Vitest in Node) | Pile 30 / 6 / 5 ms, knoll 34 / 17 / 8 ms (High / Medium / Low; High includes warm-up). Once per placement |
+| Frame time, `timeRender` p50 / p95 ms, draws, scene tris (DPR 2, 1280×720; `fa3ab0d` → this pass, same machine and session) | **Knoll (seed 6):** High (a) 26.3/27.8 → 25.6/30.7, draws 56 → 64 · (b) 26.3/29.5 → 26.8/31.0, 69 → 80. Medium (a) 19.0/21.7 → 18.9/21.3 · (b) 19.2/22.3 → 19.8/22.2. Low (a) 13.6/14.3 → 13.9/15.0 · (b) 15.2/17.5 → 15.6/17.4. **Pile (seed 7):** High (a) 26.1/27.0 → 27.8/35.6, draws 53 → 59 · (b) 25.9/28.0 → 30.0/36.6, 68 → 75. Medium (a) 19.1/20.5 → 20.2/23.4 · (b) 19.7/22.4 → 20.0/22.7. Low (a) 14.2/15.0 → 13.9/17.1 · (b) 15.7/17.5 → 15.7/17.2. Shader cost shows on High's pile (large screen area of rock): up to +4.1 ms p50 |
+| Bundle (`ThreeRenderer` chunk, gzip) | 283,255 → 289,057 B (**+5,802 B**; raw +14,254 B). `index` unchanged |
+| Pins | None moved: GOLDEN, terrainParity, lateGame.parity, rareBranches, loop.trace, render parity, audio parity, value pins and the pinned colours. Render parity failed once mid-pass (a second rock material at construction) and was fixed in code by making the Low material lazily (decision 67) |
+| Tests | `rockOutcrop.test.ts`: per-formation budget (decision 69), front-row view out of the mouth (deeper rows fade by design, decision 65), outward faces by ray hits on indexed geometry, the fox-ratio lift at four actor scales, moss only on upward normals. `rockShelter.test.ts`: ledge steps read from config. Unit suite 164 files, 3,510 tests |
+| Close-ups | `ROCKS=R1:6:0,P1:7:0 TIERS=high,medium,low DPRS=1,2 node scripts/m998-shots.mjs close <url> form` and `VIEW=phone … DPRS=1`: 54 shots, `diagnostics({shelter: true})` agrees in all (calm 3/3, fire 6/6, apron 6/6) |
+| Compare to mockups | `scripts/out/m998/close/form/compare-{knoll,pile}-{calm,fire,apron}-{high,medium,low}-{1x,2x,1x-phone}.png` (54), copied to and linked from the side-by-side page (`compare/`) |
+| Side by side | `scripts/out/m998-side-by-side/after/` regenerated (36 pairs, seed 6 knoll and seed 7 pile) |
+
+### Cost-cut pass and close on the procedural rock (decisions 69–73)
+
+| Check | Result |
+| --- | --- |
+| Cuts (decision 71) | High's hero subdivision 3 → 2; plants cast no shadows; the shader's bump reads its noise once (screen-space derivative, was four reads); knoll saplings removed and shrubs 7/5/4 → 3/2/2; the knoll's turf pulled halfway toward the biome's meadow ground colour; the pile's gap 0.25 m wider each side and its front veil dropped. The rock was already one merged mesh; the shader patch adds no pass (shadow and depth passes use three's default depth material) |
+| Frame time, `timeRender` p50 ms, paired Δ vs `fa3ab0d` (DPR 2, 1280×720, same machine and session, previews of both builds alternated; pile 3 rounds, knoll 4 quiet rounds, median Δ) | **Pile (seed 7):** High (a) −0.1 · (b) +0.4 (was up to +4.1); Medium (a) +0.3 · (b) +0.4; Low (a) 0.0 · (b) −0.4. **Knoll (seed 6):** High (a) −0.2 · (b) +0.3; Medium (a) −0.1 · (b) +0.4; Low (a) −0.1 · (b) −0.2. Typical absolute: High ≈ 26.2–26.4, Medium ≈ 19.0–19.8, Low ≈ 13.8–16.1. Draws: pile 53 → 58 (a), 68 → 73 (b); knoll 56 → 58, 69 → 74. The shared machine was loaded during some rounds; those rounds (fa3 itself at 38–57 ms) are excluded |
+| Rock triangles (max over 27 shapes at ×1.9 and ×2.2) | **Pile:** High 3,978 · Medium 3,978 · Low 1,818 (was 6,858 / 3,978 / 1,818). **Knoll:** High 5,794 · Medium 5,678 · Low 3,220 (was 8,674 / 5,678 / 3,220). Budget (decision 69, approved): pile 4,200 / 4,200 / 2,000, knoll 6,000 / 6,000 / 3,400, unit-pinned |
+| Plants (instanced forest tufts 18 tris, shrub clumps 3 × 320; counted apart) | **Pile:** ≤ 2,352 / 2,352 / 2,208 (unchanged). **Knoll:** ≤ 3,528 / 2,388 / 2,208 (was ≈ 9,300 / 7,200 / 6,070: −62 % / −67 % / −64 %) |
+| Bundle (`ThreeRenderer` chunk, gzip) | `fa3ab0d` 283,255 → 289,017 B (**+5,762 B**; the mockup pass was +5,802). `index` unchanged (96,245 B) |
+| `heightM` (decision 73) | 6 → **9** in `content/refuges/refuge-rock.json`. Measured tops: pile ≤ 8.23 m at every actor scale, knoll ≤ 8.02 m at ×1–1.9 and 8.95 m at ×2.2. No pin moved |
+| Pins | None moved: GOLDEN, terrainParity, lateGame.parity, rareBranches, loop.trace, render parity, audio parity, value pins and the pinned colours |
+| Close-ups and compare | 54 close-ups and 54 compare images regenerated (`scripts/out/m998/close/form/`); a sheltered rabbit reads as a dim silhouette in the pile's gap at 1× desktop; `diagnostics({shelter: true})` agrees in all (calm 3/3, fire 6/6, apron 6/6). Side by side regenerated in place (36 pairs, compare section) |
+| Local commits (not pushed, decision 70) | `c5075af` formations A/D and the smooth-shaded restyle (one commit: the restyle rewrote the builder) · `43457c7` scale with actors · `62a0e92` cost cut · `1b403fe` `heightM` 6 → 9 · then these records and the architect's docs commit |
+| E2E | Pending the first push (owner: no push until M9.982; decision 70) |
+
 ### Final checks
 
 | Check | Result |
 | --- | --- |
-| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing. Fix pass: 164 files, 3,506 tests, all passing |
+| Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing. Fix pass: 164 files, 3,506 tests, all passing. Cost-cut pass (local commits, decision 70): all seven pass; unit suite 164 files, 3,510 tests, all passing |
+| E2E | Pending the first push (owner: no push until M9.982; decision 70) |
 | Full CI | [52686489105](https://github.com/dutta14/ember-run/actions/runs/52686489105) at `d5f52f5`: build, 8 e2e shards and e2e-studio green. Fix pass: [52695183323](https://github.com/dutta14/ember-run/actions/runs/52695183323) at `3f35ea9`: build, 8 e2e shards and e2e-studio green. The commit after it changes only this line |
 
 ### Engineer's still-weak list (for the architect's closeout)
@@ -111,6 +154,13 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 - The owlets' eyes sit near the jamb; a deer's head stands up near the top of the mouth; the fox standing at the threshold partly hides the animals.
 - The apron's bare grus barely reads at gameplay camera distance. Fix pass: the keyhole joint is gone; the apron tongues read on High and Medium, but Low draws only a few (one card per ground cell).
 - `gameAudio` still pans water toward the span centre, not the mouth.
+- Formation pass: the knoll's turf doesn't scorch or darken in fire; only the apron burns.
+- The rock's surface is stylised (smooth procedural shading, vertex colour and shader noise); the authored look of the mockups (sculpted detail, painted texture, normal map) is M9.982 (decision 72).
+- Cost-cut pass: High's pile now shares Medium's mesh; High differs only in shader detail and shadows.
+- Cost-cut pass: the knoll's turf, halfway to the meadow colour, still reads a little olive-green against the mockup; shrubs are the forest's shrub kit and still read slightly blobby.
+- Cost-cut pass: the frame deltas are within ≈ ±0.5 ms but were measured on a shared, sometimes loaded machine; re-measure on the M10/M15.5 phone probe.
+- Low draws the rock without shader detail (vertex colour only).
+- Mockup pass: the danger ring on the ground at the mouth (existing refuge effect) reads as a light ellipse in front of the gap.
 - High's frame p95 (33.3 ms) was already over before this milestone.
 
 ## R2 defect ledger
@@ -131,3 +181,8 @@ Rows 2–8 are test and record gaps that Game QA found and fixed (details and CI
 | 10 | M9.98 | Game QA | QA | Observation | Render | — | The burning apron reads as a red-orange glow with almost no flame cards at gameplay distance. It is low, but "knee-high patchy flames" (criterion 40) barely reads | `74ad2e1` |
 | 11 | M9.98 | Code review | review | High | Render (terrain) | — | `RefugeGround.footAt` and the outcrop and crawl read `terrain.heightAt`, which clamps past `generatedTo`; an outcrop built ahead of the edge stood at the wrong height and was never rebuilt (decision 51) | `29171f3` |
 | 12 | M9.98 | Code review | review | Low | Performance | — | Per-frame allocations in `rockAnchor` / `rockView.anchor` and `tierOfCaps` (decision 52) | `06e5282` |
+| 13 | M9.98 | Owner | preview | Major | Render (art) | — | *"This is not the right rock formation"*: the tor's stacked blocks and neat arched doorway read as a stone hut or ruin wall, not a natural outcrop. Rebuilt as two render-only formations, a boulder pile or a cave in a rocky knoll, picked per rock (decision 57) | local commit (decision 70) |
+| 14 | M9.98 | Owner | preview | Major | Render (art) | — | *"Actual vs expected"* (mockup D): the cave reads as a boxy doorway with a plinth; per-triangle checkerboard moss; bead-row boulders; blob shrubs (decisions 64, 65) | local commit (decision 70) |
+| 15 | M9.98 | Owner | preview | Major | Render (art) | — | *"Again actual vs expected"* (mockup A): the pile is a low row of similar boulders and a black box on a slab, with followers lit in a row as on a stage (decisions 65, 68) | local commit (decision 70) |
+| 16 | M9.98 | Owner | preview | Major | Render (scale) | — | *"Check the scale in code"*: the rock is drawn at world metres while actors are drawn at ×1.9–2.2, so a deer stands as tall as the pile (decision 66) | local commit (decision 70) |
+| 17 | M9.98 | Owner | preview | Major | Render (art) | — | *"This triangle style looks awful though"*: the faceted triangle style looks awful versus the mockup (coarse flat-lit icospheres, per-triangle random colour) (decision 67) | local commit (decision 70) |

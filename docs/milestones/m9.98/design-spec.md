@@ -12,8 +12,8 @@ The picture has to answer "why do they live here?" before any text does. The pla
 
 | # | Moment | The read | What carries it |
 | --- | --- | --- | --- |
-| 1 | **First sighting** (the outcrop enters frame) | *A big bare rock in a clearing.* | (a) A gap in the tree line: no trees within `CLEAR_M` 18 m of the outcrop. (b) A pale granite tor, 4–8 m tall, rising over the trail and well above any grass. Its silhouette is stepped and rounded, never a box. |
-| 2 | **Approach** (about 25 m to the mouth) | *There's a way in at my feet.* | A dark slot at trail level under a projecting lip. A vertical **master joint** runs from the summit down into the slot, so the eye travels top → crack. The slot is the darkest value on the rock. |
+| 1 | **First sighting** (the outcrop enters frame) | *A big bare rock in a clearing.* | (a) A gap in the tree line: no trees within `CLEAR_M` 18 m of the outcrop. (b) A pale granite formation, 4–8 m tall, rising over the trail and well above any grass: a boulder pile or a rocky knoll (§2.2, decision 57). Its silhouette is rounded and irregular, never a box. |
+| 2 | **Approach** (about 25 m to the mouth) | *There's a way in at my feet.* | A dark opening at trail level, where two boulders lean together (pile) or between rock jambs under a brow boulder (knoll). The opening is the darkest value on the rock. (The master joint is gone: decisions 54, 57.) |
 | 3 | **Commit and crawl-in** (0–2 s per animal) | *They're going in.* | Each follower turns off the trail, lowers its body and crawls through the mouth. The last one's hindquarters are still in the opening for about `CRAWL_S`. That is the window the rule treats as open exposure, so the picture shows the risk too. |
 | 4 | **Sheltered** | *They're inside, and the rock is between them and the fire.* | Heads, ears and eyes catch light just inside the mouth. Bodies are hidden by the jambs and the sill, and back rows sit higher on stepped ledges. The fire around the rock is a **knee-high, broken line in thin grass**. The pines burn **far back** at the clearing's edge. |
 | 5 | **Banked / failed** | *The fire went past them* / *it caught them at the door.* | Banked: the sweep and glints play at the mouth, and heads lift with ears up. Failed: grey ring at the mouth, and the animals bolt out of the crack (the existing scatter). |
@@ -37,27 +37,30 @@ The picture has to answer "why do they live here?" before any text does. The pla
 - Actor scale grows up to ×1.25 in wide framing (`rig.actorScale = base × (1 + 0.25·wide)`) and to `ACTOR_SCALE_SMALL` 2.2 on short viewports. **Every crack dimension and slot below is sized for the largest case** (×2.75 / 1.9 ≈ 1.45 of the sizes above), and it is laid out in metres from the def, never from the mesh. That way the authored M16 A3 rock fits the same slots.
 - Against the fox: a 4–8 m mass is 4–8 fox heights, a 20–30 m span is 13–20 fox lengths, and the 4 m mouth is about 2.7 fox lengths.
 
-### 2.2 The form: a granite tor, not a boulder pile
+### 2.2 The form: a boulder pile or a cave in a rocky knoll (decision 57)
 
-The target is a **weathered granite tor**: rounded "woolsack" blocks stacked along horizontal sheeting joints and split by vertical joints. That is how granite actually weathers, and it reads as *rock that has been here forever*. It does not read as props dropped on a trail.
+> **Superseded (owner, 2026-12-30, decision 57).** The weathered granite tor this section first specified (stacked woolsack blocks, sheeting and vertical joints, a stepped profile with the summit over the mouth, satellites) read as a stone hut or a ruin wall. Each rock is now drawn as one of two natural formations, matching the owner's mockups `A-boulder-pile.png` and `D-cave-hillside.png` (local, in `scripts/out/m998-side-by-side/formations/`).
 
-**Plan (top view).**
-- The footprint runs `x0…x1` along the trail. The near face line sits at **`FACE_Z` −1.7** (new render key, just outside the run band), with a seeded ±0.4 m undulation. The footprint goes back to `FACE_Z − mass.depth` (6–12 m).
-- Both ends **nose down** to 1.0–1.5 m and round into the apron over their last 2–3 m, so the outcrop grows out of the ground instead of starting with a wall.
-- The footprint is wider at the back than at the face, in a slight trapezoid, so at M15.7's angled camera the mass still reads as a mass and not as a facade.
-- Nothing is drawn at z > −1.5 except apron texture and tufts: no satellite rock may sit on the trail.
+**Common to both.**
+- **Render only.** The sim def, the opening (`shelter.x0…x1`), the apron, capacity and the `RockCrawl` path are the same for either formation. `rockFormation(def)` picks per rock: `rockColumnHash(mass.seed, PICK_SALT 57) < PILE_SHARE 0.5` → pile, else knoll (about 50/50, stable per seed).
+- **Style (decision 67, supersedes decision 59's flat facets):** rounded, smooth-shaded stone at the D13 painterly bar, without image textures. Every boulder is an egg or ellipsoid (subdivided icosphere, `HERO_SUB_*` 3/2/2, `REST_SUB_*` 2/2/1; small and half-buried pieces one step lower) with low-frequency radial noise (`ROUGH` 0.12 at `ROUGH_FREQ` 1.4), squashed, stretched, flattened where it beds into the ground and turned by its seed, so no two read alike. Normals are smooth, with a slight facet hint in the shader (`FACET_K` 0.18 of the face normal, High and Medium). No arches, bricks, stacked cubes or straight lintels.
+- **Colour (decision 67):** never per triangle. Vertex colour is a smooth function of position and normal: grey rock (`C_SIDE` → `C_SHOULDER` by low-frequency noise, lifted toward `C_TOP` on upward normals by `TOP_LIFT` 0.3), moss blended in by `smoothstep(MOSS_NY0 0.45, MOSS_NY1 0.8, n.y)` × a low-frequency patch noise, and baked occlusion (darker at boulder contacts, against the ground over `AO_GROUND` 1.1 m, on undersides, under the knoll's turf lip and toward the mouth; floor `AO_MIN` 0.35). The per-face random paint and the lichen and moss face shares are gone.
+- **Shader detail (decision 67):** `rockMaterial` patches the Lambert material (`onBeforeCompile`, depth fog kept) with object-space value noise: fine grain (`GRAIN_K`), speckles (`SPECK_K`), lichen (`LICHEN_K`, the pinned lichen colour) outside the moss mask, moss mottling inside it, and a small normal perturbation (`BUMP_K`). Low uses the plain vertex colour only. No texture files, no new dependencies.
+- **Scale (decision 66):** height and depth (never the span along the trail or `sx0…sx1`) are lifted so the pile's top stands ≥ `PILE_FOX` 3.6 and the knoll's peak ≥ `KNOLL_FOX` 4.1 of the widest drawn fox at the current actor scale, by at most `LIFT_MAX` 2.2 (depth `DEPTH_LIFT_MAX` 1.5). It can exceed the manifest's `heightM` 6 (reported, not changed).
+- **Footprint:** `x0 − 3 … x1 + 3` along the trail, nothing forward of `FACE_Z + LIP_OUT` (−1.05), and nothing forward of `FACE_Z + 0.3` below the run band's top (`waterY + 1.5`). Every foot is buried `BURY` into the drawn ground.
+- **The opening (decision 68, supersedes decision 60's half-planes):** a tall, irregular, roughly pointed outline: each side's width share is `1 − t^pw` (its share at half height `GAP_MID` 0.6 ± `GAP_JITTER`) plus a low wobble, its apex off centre. It covers `shelter.x0…x1` + `GAP_PAD` at the floor. The pile's gap is ≥ `PILE_GAP_FOX` 1.55 drawn foxes tall (a low gap animals squeeze into); the knoll's is `KNOLL_GAP_K` 0.52 of its height. Pieces are carved to it, and a tunnel of `RING_N` 7-point rings at depths 0.35–3.2 m darkens to black (§2.3). No plinth or slab: a worn dirt patch (`WORN_D`, `WORN_PAD`) lies flush on the ground at the mouth.
 
-**Elevation (from today's side-on camera, FOV 30°, pitch −8°).**
-- A stepped profile in 3–4 tiers (audit W2's "stepped granite, 3 tiers", scaled up):
-  - **near shoulder** 1.2–2.0 m;
-  - **middle step** about 0.55 × `mass.height`;
-  - **summit block** at `mass.height`, centred over the mouth ± 3 m;
-  - **far step-down** to 0.4–0.6 × `mass.height`, then the far nose.
-- **Why the summit sits over the mouth:** it puts the landmark's highest point and the shelter on one vertical line. The master joint then carries the eye down to the door. It also gets the summit into frame earlier, because the mouth sits 6–10 m from `x0` on short spans.
-- **Sheeting joints:** horizontal joints every 1.2–2.0 m of height, dipping ≤ 8°, drawn as recessed dark seams (`C_CRACK`), with the block above slightly overhanging the one below (0.1–0.3 m). This is the "stacked" read.
-- **Vertical joints:** every 2.5–4 m along x, recessed and with hard normals. Never at regular spacing: seed each one ±40 %.
-- **Block surfaces:** smooth-shaded and rounded (D13: "smooth-shaded … no longer faceted"). Normals are split only at joints, so each block reads as one weathered pillow with crisp seams. The face is battered back 8–15° from vertical, except under the overhang lip.
-- **Satellites:** 2–3 low boulders (0.5–1.2 m) **behind or beside** the ends, on the apron's back edge (z ≤ −1.6). They break the silhouette's ends and tie the tor to the ground. Low tier: none (§7).
+**A, the boulder pile (tor)** (decision 68, owner: *"again actual vs expected"*).
+- Two big lower boulders either side of the mouth lean together; one huge egg-shaped boulder **rests on top of and between them**, overlapping them in depth. The shelter is the dark, roughly triangular gap underneath where the three meet.
+- The two lower heroes differ clearly in size, value and shape so they don't merge.
+- Up to `TRAIL_MAX` 4 smaller boulders trail off at each end, shrinking outward, staggered and some half buried.
+- Moss only on upward tops; tufts tucked around the base of every boulder; a few shrubs at the base.
+
+**D, the cave in a rocky knoll** (decision 68, owner: *"actual vs expected"*).
+- A smooth-normal turf dome: a mesh on the drawn ground (never terrain, the fox never climbs it, decision 61), `KNOLL_CELL` 1.1 m columns and `KNOLL_ROWS_*` 8/6/5 rows, highest above the cave and sloping down at the sides. Its front row drapes over the rock as a turf fringe (lip). Turf colour varies in large patches (grass, dry grass, mossy hollows), never per triangle, pulled `TURF_MEADOW_K` 0.5 toward the biome's meadow ground colour so it doesn't read as a putting green (decision 71).
+- Large angular-but-rounded rock masses form the cave's jambs and a heavy head (two masses, one set back and high, one lower and forward) and break through the turf at the front.
+- Boulders cluster at both sides of the base in mixed sizes, smaller outward, some half buried or tucked against the hill; `SLOPE_ROCKS` 6 half-buried rocks up the slope, alternating sides.
+- Plants (decision 65's reuse, §7): the forest's grass tufts at the base, around the mouth and up the slope, and a few leafy shrub clumps (`SHRUBS_*` 3/2/2). No saplings (decision 71) and no conifers.
 
 ### 2.3 The crack mouth, overhang lip and interior
 
@@ -66,11 +69,11 @@ The mouth is the most important 4 m in the milestone.
 | Part | Spec |
 | --- | --- |
 | **Opening** | It spans `shelter.x0…shelter.x1` (4 m) at the floor and tapers to 1.4–1.8 m at the top, like an inverted, rounded V (a joint-controlled cleft, not a round cave). Drawn height `H_m = clamp(0.3 × mass.height, 1.9, 2.5)` m, inside physics §4's 1.5–2.5 m and tall enough for a lying deer at the largest actor scale. |
-| **Master joint** | A vertical seam about 0.15 m wide, in `C_CRACK`, from the summit's top edge down to the opening's apex. It widens over its last metre into the slot. This is the leading line. |
-| **Overhang lip** | The block above the opening projects **0.5–0.8 m** toward the camera beyond the face. Its underside sits at `H_m` and its front edge is rounded. Under it, a shadow band 0.3–0.5 m tall in vertex colour (it shows on Low too). Occlusion check: at the steepest M15.7 tilt (30°), a ray grazing the lip's front edge drops to about 0.55 m at the back row, so heads stay visible. Do **not** project the lip more than 0.8 m. |
-| **Jambs** | The blocks either side of the opening come forward 0.15–0.25 m from the face, with rounded edges. They frame the door and hide the sheltered animals' flanks. |
-| **Sill** | A low granite sill across the opening, 0.15–0.25 m high, set at z `FACE_Z` to `FACE_Z + 0.3`. It hides paws and lower bodies. This is physics §4's "drawn lip ≤ 0.3 m". The sim trail stays flat, and the sill sits outside the run band, so the fox never touches it. |
-| **Interior chamber** | It runs **2.4 m** deep (`CRACK_DEPTH`, new render key) from `FACE_Z`, and its floor steps up twice: ledge B +0.25 m at depth 0.9 m and ledge C +0.5 m at depth 1.6 m (render-only heights). The walls converge slightly toward the back. Each jamb has a side ledge at +0.6–0.9 m for owlets. |
+| **Master joint** | **Removed** (decisions 54, 57). The leading line is the opening itself: the gap between the leaning boulders (pile) or the jambs and brow (knoll). |
+| **Overhang lip** | *Decision 57:* the pile's leaning heroes or the knoll's brow boulder stand in for the block; nothing projects past `LIP_OUT` 0.65 m. *Original:* The block above the opening projects **0.5–0.8 m** toward the camera beyond the face. Its underside sits at `H_m` and its front edge is rounded. Under it, a shadow band 0.3–0.5 m tall in vertex colour (it shows on Low too). Occlusion check: at the steepest M15.7 tilt (30°), a ray grazing the lip's front edge drops to about 0.55 m at the back row, so heads stay visible. Do **not** project the lip more than 0.8 m. |
+| **Jambs** | *Decision 57:* the hero boulders (pile) or rock jambs (knoll), carved straight by the opening's half-planes. *Original:* The blocks either side of the opening come forward 0.15–0.25 m from the face, with rounded edges. They frame the door and hide the sheltered animals' flanks. |
+| **Sill** | *Decision 68: removed.* The trail runs flush into the mouth over the worn patch. *Original:* A low granite sill across the opening, 0.15–0.25 m high, set at z `FACE_Z` to `FACE_Z + 0.3`. It hides paws and lower bodies. This is physics §4's "drawn lip ≤ 0.3 m". The sim trail stays flat, and the sill sits outside the run band, so the fox never touches it. |
+| **Interior chamber** | *Decisions 65, 68:* a tunnel of receding rings that darkens to `C_MOUTH`, with dark veils (`VEIL_AT` 0.3/0.7/1.25/1.85 m, `VEIL_OPACITY` 0.8; the pile skips the first, `PILE_VEIL_SKIP`, and its gap is `PILE_GAP_WIDEN` 0.25 m wider each side, so a sheltered rabbit shows as a dim silhouette, decision 71) so sheltered animals fade into the dark (at most a dim partial silhouette, no lit stage); ledges B and C at 1.3 m and 2.0 m. *Original:* It runs **2.4 m** deep (`CRACK_DEPTH`, new render key) from `FACE_Z`, and its floor steps up twice: ledge B +0.25 m at depth 0.9 m and ledge C +0.5 m at depth 1.6 m (render-only heights). The walls converge slightly toward the back. Each jamb has a side ledge at +0.6–0.9 m for owlets. |
 | **Value** | The interior's vertex colour ramps from shaded granite (`C_FOOT`) at the opening to **`C_MOUTH`** (new, §3) by 1.0 m in, and the interior has **zero self-light** (`aEm` 0). The front 0.5 m is the "light band", where front-row faces catch scene light. |
 
 **Readability check (PM crit 38):** in a 1× screenshot, the mean relative luminance of a box inset 15 % inside the opening must be **≤ ⅓** of the mean of a same-size box of face beside the mouth (a ≥ 3:1 non-text contrast, after WCAG 1.4.11). It must hold in calm and fire light, on every tier. Animals are masked out of the opening box. They are meant to be lighter than it.
@@ -114,7 +117,7 @@ The mouth is the most important 4 m in the milestone.
 | Faces | `C_SIDE` → `PROPS.colors.side` | 0x6a6862 | Vertical faces |
 | Shoulders, upper edges | `C_SHOULDER` | 0x6a6760 (keep) | Rounded block edges; a touch warmer than the faces |
 | Base band | `C_FOOT` → `PROPS.colors.base` | 0x3a3834 | Lowest 0.4 m of every block (ambient occlusion into the ground) |
-| Joints, seams | `C_CRACK` | 0x26241f (keep) | Sheeting and vertical joints, master joint |
+| Joints, seams | `C_CRACK` | 0x26241f (keep) | Kept as a pinned colour; no joints are drawn since decisions 54 and 57 |
 | **Mouth interior** | **`ROCK_OUTCROP_3D.C_MOUTH` (new)** | **0x15130f** | Interior beyond 1.0 m depth. *Why new:* the opening must be the darkest value on the rock with ≥ 3:1 contrast (§2.3). `C_CRACK` is tuned as a seam blended at 0.55 and can't reach that. `PALETTE.FIXED.charcoal` would borrow a burnt-ground meaning. |
 | Lichen | `ROCK_OUTCROP_COLORS_3D.lichen.yellow` / `.ochre` | 0xa4a868 / 0xb89a52 | Sun-facing tops and the upper 60 % of the mass; blotches 0.3–1.2 m; 15–25 % coverage (ochre ≤ ⅓ of it) |
 | Moss | `ROCK_OUTCROP_3D.C_MOSS` | 0x4f5a2a | Shaded and downward faces, inside joints, the base band and the skirt; 10–20 % coverage. Never on sunlit tops |
@@ -126,7 +129,7 @@ The mouth is the most important 4 m in the milestone.
 
 **Delete or retire:**
 - `C_LIP` and `LIP_DROP`: the "flat top is the sim surface" lip band no longer exists.
-- `SHOULDER_*`, `BASE_OUT`, `FOOT_OUT`, `SKIRT_OUT`: these block-ring constants are replaced by the tor generator's own (with `.meta.ts` entries).
+- `SHOULDER_*`, `BASE_OUT`, `FOOT_OUT`, `SKIRT_OUT`: these block-ring constants are replaced by the tor generator's own (with `.meta.ts` entries), and since decision 57 by the formation keys (`JAMB_SLOPE`, `LEAN_SLOPE`, `ROUGH`, `HERO_SUB_*`, `REST_SUB_*`, `PILE_SHARE`, `PICK_SALT`, `TRAIL_MAX`, `KNOLL_*`, `SHRUBS_*`, `TREES_*`, the knoll colours).
 - `ROCK_FIT_3D.Z_MID`/`Z_HALF`: replaced by `FACE_Z`, `CRACK_DEPTH` and the def's `mass.depth`.
 
 Each deletion needs a decision row (PM crit 8, 75). The rock rows of `valuePins.moved.test.ts` (`C_DUST`, `ROCK_FIT_3D`, `rockOutcrop C_TOP`) move in the value-pin commit (decision 13).
@@ -223,7 +226,7 @@ The crawl still plays (it shows game state, PM crit 48), as a smooth eased trans
 
 | State | What the frame shows | Notes |
 | --- | --- | --- |
-| **Approach, far** (rock built at 160 m, first in frame at ≥ 25 m desktop / ≥ 12 m phone) | The clearing's gap in the trees, the tor's summit, the master joint | Refuge effects (120 m) are not live yet; nothing animates on the rock |
+| **Approach, far** (rock built at 160 m, first in frame at ≥ 25 m desktop / ≥ 12 m phone) | The clearing's gap in the trees, the pile's crowns or the knoll's crest | Refuge effects (120 m) are not live yet; nothing animates on the rock |
 | **Approach, near** (≤ 25 m) | The mouth readable as a dark slot under its lip; the apron's thin grass and grus; the world marker over the mouth (§8) | `hint.rockAhead` may show (≤ 45 m) |
 | **Committing / crawl-in** | The fox runs past at ground level, and followers turn off one by one and crawl in (§4.1). Dust ring and scrape at the mouth | `toast.shelteredRock*` on the first arrival (existing timing) |
 | **Sheltered, calm** (front far) | Faces in the opening, ears twitching, the shimmer faint or absent, the apron unburnt | The marker's state is cool. Nothing on the rock is warm |
@@ -236,22 +239,24 @@ The crawl still plays (it shows game state, PM crit 48), as a smooth eased trans
 
 ## 7. Tiers
 
-**One design on every tier** (D13: Low may simplify, never redesign). The silhouette, block count and heights, the mouth, the lip, the slots and the apron pattern are identical on every tier. Only the detail changes.
+> **Decisions 67, 69 and 71 supersede the facet, colour and triangle rows below where they differ:** hero/rest subdivisions 2/2 (High and Medium), 2/1 (Low) (decision 71: High's hero 3 → 2); colour is smooth vertex paint on every tier, with the shader detail on High and Medium only; the approved per-rock budget is pile 4,200 / 4,200 / 2,000 and knoll 6,000 / 6,000 / 3,400, plants (instanced forest tufts and shrubs) counted apart; up to 5 draw calls per visible rock (rock, worn patch, veil, instanced tufts and shrubs), plus the rock's own shadow draw on tiers that cast (plants cast none, decision 71). The authored look of the mockups is M9.982 (decision 72).
+
+**One design per formation on every tier** (D13: Low may simplify, never redesign). The silhouette, boulder count and heights, the mouth, the lip, the slots and the apron pattern are identical on every tier. Only the detail changes.
 
 | | High | Medium | Low |
 | --- | --- | --- | --- |
-| Block rings | Smooth, about 10 segments per block ring | About 8 | About 6 |
+| Boulder facets (decision 59) | Hero 2 subdivisions (320 faces), others 1 (80) | Hero 1, others 1 | Hero 1, others 0 (20) |
+| Knoll rows, shrubs, conifers | 5, 7, 2 | 4, 5, 2 | 3, 3, 1 |
 | Lichen and moss | Per-vertex blotches | Per-vertex, coarser | Per-face tint only |
-| Satellites | 3 | 2 | 0 |
 | Apron tufts | `QUALITY.high.tufts` (4) per vegetated column | 3 | 2 |
 | Soot band | Yes | Yes | No |
 | Shimmer particles | 6 | 4 | 4 |
 | Outcrop casts shadow | Yes, if props cast on that tier | Same rule as props | No |
-| **Triangles per rock (target, reported)** | ≤ 2,400 | ≤ 1,600 | ≤ 950 |
+| **Triangles per rock (decision 28's budget, each formation)** | ≤ 2,500 | ≤ 1,600 | ≤ 950 |
 | **Draw calls added per visible rock** | 1 (≤ 2) | 1 (≤ 2) | 1 (≤ 2) |
 
 - **Against the 950 manifest budget (decision 14):** Low meets it. High and Medium will likely exceed it. That is expected for a 20–30 m set piece and is reported, not gated. The engineer records the measured counts and, if they're above 950, writes the decision row proposing a `refuge` class budget for M16 A3. **My recommendation for that row:** 2,500 High / 1,600 Medium / 950 Low.
-- **Manifest:** `refuge-rock.json` `heightM` 1.5 → **6** (the midpoint of `mass.height` 4–8, so a fitted authored rock lands at the typical size). The per-placement height still comes from the def.
+- **Manifest:** `refuge-rock.json` `heightM` 1.5 → **6** (the midpoint of `mass.height` 4–8, so a fitted authored rock lands at the typical size). The per-placement height still comes from the def. *Decision 73:* 6 → **9**, covering the measured lifted tops (≤ 8.95 m).
 - **Fire cap:** the scene with fire alongside must stay inside each tier's overlay targets (PM crit 59, 61). The apron cards come out of the existing `flames` cap, and the clamp makes them smaller, not more numerous.
 - **Build cost:** one mesh build per placement, no per-frame allocation in slots, shimmer or rings (PM crit 60).
 
@@ -262,7 +267,7 @@ The crawl still plays (it shows game state, PM crit 48), as a smooth eased trans
 - **Distance pill:** `hud.nextRefuge.rock` / `.sr` count to **`shelter.x0`**, the crack's near edge (PM crit 51), not `x0`. The pill's existing rock glyph and style are unchanged. The 12-character limit with a 3-digit distance holds. No new HUD element.
 - **World marker and "Rocks" label** (`refuge.rock.name`): centred on the mouth, at `H_m + 0.8` m, on the face just under the summit. It points at the door, not at the middle of a 30 m rock. It must not overlap the opening, so it never covers the animals' faces.
 - **Inset:** it centres on the mouth (PM crit 45) and frames the opening plus about 4 m either side, so the heads read at the inset's minimum width (168 px). Check this in the review set (§10).
-- **Hints:** `hint.rockAhead` (≤ 45 m, unchanged distance) and `hint.rockShelter` (the first shelter). No hint visuals beyond the existing hint chrome. No arrow or highlight on the crack: the master joint and the marker do that work.
+- **Hints:** `hint.rockAhead` (≤ 45 m, unchanged distance) and `hint.rockShelter` (the first shelter). No hint visuals beyond the existing hint chrome. No arrow or highlight on the crack: the dark opening and the marker do that work.
 - **Toasts:** `toast.shelteredRock*`, `toast.closeCallRock*`, `toast.bankedRock*`, `toast.failedRock` / `.sr` keep the existing toast styling and announcer path. `toast.rockFull*` goes (decision 4).
 - **Note for the copywriter:** the drawn feature is a **crack, or cleft, under an overhanging lip**, 2–2.5 m tall, which the animals crawl *into*. It is not a cave or a tunnel, and nothing stands "on" the rock. "Crack" matches the picture.
 
@@ -271,7 +276,7 @@ The crawl still plays (it shows game state, PM crit 48), as a smooth eased trans
 ## 9. Accessibility
 
 - **The shelter read is colour-independent.**
-  - The opening is a **value** contrast (≥ 3:1, §2.3) with a distinct **shape** (the slot, the lip shadow, the master joint).
+  - The opening is a **value** contrast (≥ 3:1, §2.3) with a distinct **shape** (the gap between leaning boulders, or the jambs and brow).
   - Occupancy is shown by **form**: heads and ears in the opening.
   - Bare patches differ from grass by **form** (no tufts) as well as value.
   - Danger at the mouth is shown by shimmer **amplitude** and animal **posture** (ears back) as well as the cool → hot tint.
