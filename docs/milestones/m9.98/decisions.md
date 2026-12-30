@@ -66,5 +66,5 @@ GOLDEN (`sim/world`), render parity and audio parity did not move.
 | `game/loop.trace` | WP-2: seed 1's rock span `[784,813)` moves the water pan centre | Expected, rock-caused: 7 `waterPan` flips only (decision 20) | `b309b9a` (`a02c2884` → `b3d5069b`) |
 | `game/lateGame.parity` | WP-2: both seeds plan a rock | Expected, rock-caused: a rock-blind hash is identical until terrain covers the first changed column | `eb09cfe` |
 | `game/rareBranches.parity` | WP-2: rocks in both runs | Expected, rock-caused; two scenario tweaks (decision 19) | `5c51abc` |
-| `game/rareBranches.parity` riders cp 17–23 | WP-3: the pill counts to the mouth (criterion 51) | Expected but **not geometry**: copy- and pill-mandated (decision 45). Deviation from the brief's rule, reported | `07b979b` |
+| `game/rareBranches.parity` riders cp 15–21 (steps 4000–5500; QA R2 corrected from "17–23") | WP-3: the pill counts to the mouth (criterion 51) | Expected but **not geometry**: copy- and pill-mandated (decision 45). Deviation from the brief's rule, reported | `07b979b` |
 | `game/loop.trace` | WP-3: the pill to the mouth and the renamed hint | Expected but **not geometry** (decision 45): entries 19,495 → 19,494, store 5,750 → 5,749 | `720436f` (`b3d5069b` → `ecab0173`) |

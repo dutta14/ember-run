@@ -101,6 +101,30 @@ describe('Feedback (M3)', () => {
     expect(sink.said).toEqual([fmt(COPY['toast.bankedProtected'], { n: 3 })]);
   });
 
+  it('shows the short rock failure toast but announces the fuller timing lesson (M9.98 toast.failedRock.sr)', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'refugeFailed', kind: 'rock', refugeId: 2, n: 3 }, 0);
+    fb.update(1);
+    expect(sink.list[0]?.text).toBe(t('toast.failedRock'));
+    expect(sink.said).toEqual([t('toast.failedRock.sr')]);
+  });
+
+  it('never shows a full toast at a rock, whatever the line', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'refugeFull', kind: 'rock', refugeId: 2, n: 9, left: 3 }, 0);
+    fb.update(10_000);
+    expect(sink.list).toHaveLength(0);
+    expect(sink.said).toHaveLength(0);
+  });
+
+  it('shows and announces the rock close call in its own words', () => {
+    const { fb, sink } = setup();
+    fb.handle({ type: 'refugeCloseCall', kind: 'rock', refugeId: 2, points: 50 }, 0);
+    fb.update(1);
+    expect(COPY['toast.closeCallRock']).toContain(sink.list[0]?.text);
+    expect(sink.said).toEqual([t('toast.closeCallRock.sr')]);
+  });
+
   it('shows and announces that rabbits were saved when the fire stops at a firebreak behind a saved refuge', () => {
     const { fb, sink } = setup();
     fb.fireStopped(true, 0);

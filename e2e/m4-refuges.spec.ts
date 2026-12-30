@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ConsoleWatch, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
+import { t } from '../src/copy';
 
 /**
  * M4 A5–A9: rock shelters and burnt meadows, end to end.
@@ -24,6 +25,15 @@ test.describe('M4 refuges', () => {
     // there: playing on, one CI frame (up to ~3 s of sim) could carry the fox past the rock before the pill is read.
     await fastForwardUntil(page, (w) => w.snapshot().nearestRefugeAhead?.kind === 'rock', { max: 120, pause: true, label: 'the rock to be the next refuge' });
     await expect(page.locator('.hud-refuge[data-kind="rock"]')).toContainText('Rocks');
+    // M9.98 criterion 51: the pill counts to the crack mouth's near edge, and its visible and .sr texts agree.
+    const toMouth = await page.evaluate(() => {
+      const w = window.__ember!.world;
+      const d = w.refuges.all().find((r) => r.def.kind === 'rock')?.def;
+      return d && d.kind === 'rock' ? Math.round(d.shelter.x0 - w.fox.x) : null;
+    });
+    expect(toMouth, 'the rock has a crack mouth ahead').toBeGreaterThan(0);
+    await expect(page.locator('.hud-refuge[data-kind="rock"] > span[aria-hidden="true"]')).toHaveText(t('hud.nextRefuge.rock', { n: toMouth ?? 0 }));
+    await expect(page.locator('.hud-refuge[data-kind="rock"] > .sr-only')).toHaveText(t('hud.nextRefuge.rock.sr', { n: toMouth ?? 0 }));
     // The longest line on the way in (it is still growing when the pill first names the rock), checked every step.
     await page.evaluate((id) => {
       const rec = { line: 0 };

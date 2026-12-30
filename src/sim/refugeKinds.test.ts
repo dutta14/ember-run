@@ -12,6 +12,7 @@ import { REFUGE_ZONE } from './refugeZone';
 import { closeCallPoints, createRefuge, refugeBankPoints, stepRefuge, type Refuge } from './refuges';
 import type { RefugeDef, Terrain } from './terrain';
 import { flatTerrain } from './testHelpers';
+import type { Species } from './model';
 import type { GameEvent, RefugeKind } from './types';
 import type { WorldCtx } from './worldCtx';
 
@@ -91,15 +92,15 @@ describe('rock shelter rules (M9.98)', () => {
   });
 
   /** The refuge zone's own step, reading the crawl window off the sheltered animals' `stateT` as the world does. */
-  function zoneRig(r: Refuge, fire: FireGrid): { shelter(time: number): void; step(): void; time(): number } {
+  function zoneRig(r: Refuge, fire: FireGrid): { shelter(time: number, kind?: Species, refugeId?: number): void; step(): void; time(): number } {
     const followers = createFollowers();
     const w = { fire, embers: { backburns: [] }, followers, time: 0 };
     const ctx = { w, wind: 0, wildFront: 0 } as unknown as WorldCtx;
     return {
-      shelter(time) {
-        const a = addAnimal(followers, 'rabbit', MOUTH_MID, 0, 0);
+      shelter(time, kind = 'rabbit', refugeId = r.def.id) {
+        const a = addAnimal(followers, kind, MOUTH_MID, 0, 0);
         a.state = 'sheltered';
-        a.refugeId = r.def.id;
+        a.refugeId = refugeId;
         a.stateT = time;
       },
       step() {
@@ -143,6 +144,26 @@ describe('rock shelter rules (M9.98)', () => {
     expect(r.exposure).toBe(open);
     for (let i = 0; i < Math.round(0.2 / DT); i++) z.step();
     expect(r.exposure).toBeCloseTo(open * R.SHELTER_MULT, 12);
+  });
+
+  it('reopens the crawl window for a late deer or owlet as for a rabbit, but not for an animal sheltered at another refuge', () => {
+    const { fire } = rig();
+    heat(fire, MOUTH_MID, atMouth(0.1));
+    const open = fire.exposureAt(MOUTH_MID, R.EXPOSURE_RADIUS, 0);
+    const r = sheltering('rock');
+    const z = zoneRig(r, fire);
+    z.shelter(0);
+    for (let i = 0; i < Math.round(3 / DT); i++) z.step();
+    z.shelter(z.time(), 'rabbit', r.def.id + 1);
+    z.step();
+    expect(r.exposure).toBeCloseTo(open * R.SHELTER_MULT, 12);
+    for (const kind of ['deer', 'owlet'] as const) {
+      z.shelter(z.time(), kind);
+      z.step();
+      expect(r.exposure, kind).toBe(open);
+      for (let i = 0; i < Math.round((R.CRAWL_S + 0.1) / DT); i++) z.step();
+      expect(r.exposure, kind).toBeCloseTo(open * R.SHELTER_MULT, 12);
+    }
   });
 
   it('never fails once the line is in: the measured worst open heat at the mouth (0.42) shelters at ≤ 0.105', () => {
