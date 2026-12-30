@@ -39,9 +39,9 @@ PARAMS = {
     'tiers': {'high': 1.0, 'medium': 0.6, 'low': 0.3},
     'tex': {'high': 1024, 'medium': 512, 'low': 256},
     'bake_margin_px': 8,
-    'uv_margin': 10 / 1024,
+    'uv_margin': 4 / 1024,  # ≥ 4 px on High, 2 on Medium, 1 on Low (design spec §4)
     # Linear texel-density factor by surface (design spec §4): backs, deep interior and buried faces get ¼ the area.
-    'uv_back': 0.5,
+    'uv_back': 0.35,
     'uv_turf': 0.62,
     'ao_rays': 20,
     'ao_dist': 2.6,
@@ -63,10 +63,12 @@ PARAMS = {
         'tris': {'core_low': 1000, 'core_tall': 1250, 'shoulder_l': 420, 'shoulder_r': 560, 'cap_l': 370, 'cap_r': 370},
         # Code opening: 2.15 m half-width at the floor, KNOLL_GAP_K 0.52 × peak; authored 0.2 m outside it, apex 4.6 m
         # at scale 1 (0.55 H), roof of 2-3 straight planes, left jamb leaning in, right one stepping in at a joint.
-        'gap_left': [(-2.38, -0.1), (-2.38, 0.9), (-2.12, 1.9), (-1.92, 2.75), (-1.55, 3.35), (-0.95, 3.95), (0.45, 4.6)],
-        'gap_right': [(2.4, -0.1), (2.4, 1.75), (2.18, 2.15), (2.12, 3.05), (1.62, 3.85), (0.45, 4.6)],
+        'gap_left': [(-2.38, -0.1), (-2.38, 0.9), (-2.15, 1.9), (-1.85, 2.8), (-1.3, 3.55), (-0.55, 4.2), (0.35, 4.6)],
+        'gap_right': [(2.4, -0.1), (2.4, 1.75), (2.18, 2.15), (2.05, 3.05), (1.45, 3.8), (0.95, 4.25), (0.35, 4.6)],
         'depth': 3.7,
         'taper': 0.3,
+        # core_low's opening: apex 0.8 × 4.6 = 3.7 m, 0.55 of its drawn height (art director: 0.50-0.58).
+        'low_yscale': 0.8,
     },
 }
 
@@ -269,16 +271,16 @@ def rot_z(a):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
-def facet(rng, P, level, k):
+def facet(rng, P, level, k, jitter=0.14, radial=0.02):
     """Weathered granite reads as broad flat facets meeting at soft edges (the mockups' look): project every vertex
     radially onto a coarse, jittered polyhedron of the same shape (icosphere level 1-3) and blend by k."""
     Vc, Fc = ico(level)
     d = P / np.linalg.norm(P, axis=1)[:, None]
     # Coarse corners: the shaped surface sampled along jittered coarse directions.
-    Vc = Vc + np.array([[rng.uniform(-0.14, 0.14) for _ in range(3)] for _ in range(len(Vc))]) / (level + 1)
+    Vc = Vc + np.array([[rng.uniform(-jitter, jitter) for _ in range(3)] for _ in range(len(Vc))]) / (level + 1)
     Vc /= np.linalg.norm(Vc, axis=1)[:, None]
     near = np.argmax(Vc @ d.T, axis=1)
-    Q = P[near] * np.array([rng.uniform(0.98, 1.02) for _ in range(len(Vc))])[:, None]
+    Q = P[near] * np.array([rng.uniform(1 - radial, 1 + radial * 0.7) for _ in range(len(Vc))])[:, None]
     out = P.copy()
     done = np.zeros(len(P), bool)
     for f in Fc:
@@ -299,8 +301,38 @@ def facet(rng, P, level, k):
     return P + (out - P) * k
 
 
+def facet_hull(rng, P, m, k, radial=0.03):
+    """Crisp convex facets (worn granite, the mockups' low-poly read): sample m jittered directions on the shaped
+    surface, take their convex hull, and move every vertex radially onto it. Convex, so every edge reads as a ridge."""
+    i = np.arange(m) + 0.5
+    phi = np.arccos(1 - 2 * i / m)
+    th = math.pi * (1 + math.sqrt(5)) * i
+    D = np.stack([np.cos(th) * np.sin(phi), np.cos(phi), np.sin(th) * np.sin(phi)], 1)
+    D += np.array([[rng.uniform(-1, 1) for _ in range(3)] for _ in range(m)]) * (1.2 / math.sqrt(m))
+    D /= np.linalg.norm(D, axis=1)[:, None]
+    d = P / np.linalg.norm(P, axis=1)[:, None]
+    near = np.argmax(D @ d.T, axis=1)
+    Q = P[near] * np.array([rng.uniform(1 - 0.3 * radial, 1 + 1.3 * radial) for _ in range(m)])[:, None]
+    bm = bmesh.new()
+    for q in Q:
+        bm.verts.new(tuple(q))
+    res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    faces = [f for f in res['geom'] if isinstance(f, bmesh.types.BMFace)]
+    bm.normal_update()
+    Nf = np.array([tuple(f.normal) for f in faces])
+    Af = np.array([tuple(f.verts[0].co) for f in faces])
+    bm.free()
+    off = (Nf * Af).sum(1)
+    keep = off > 1e-6
+    Nf, off = Nf[keep], off[keep]
+    nd = d @ Nf.T
+    t = np.where(nd > 1e-6, off[None, :] / np.maximum(nd, 1e-6), np.inf).min(1)
+    out = d * t[:, None]
+    return P + (out - P) * k
+
+
 def stone(rng, centre, half, kind='boulder', sub=5, planes=4, plane_k=0.5, bed=True, noise_amp=0.05, seedn=0,
-          yaw=0.0, lean=0.0, chips=4, top_flat=0.0, facets=None, facet_k=0.85):
+          yaw=0.0, lean=0.0, chips=4, top_flat=0.0, facets=None, facet_k=0.85, facet_noise=0.45, facet_jit=(0.14, 0.02)):
     """A sub-rounded granite boulder ('woolsack') or an angular jointed block, in world metres.
 
     Superellipsoid base (exponent 2.4 boulder, 4.5 block), 3-6 broad planes cut with a soft minimum (edge radius
@@ -326,12 +358,14 @@ def stone(rng, centre, half, kind='boulder', sub=5, planes=4, plane_k=0.5, bed=T
         t = P[:, 1]
         cap = hy * (1 - top_flat)
         P[:, 1] = smin(t, cap, 0.25 * size)
-    if facets:
-        P = facet(rng, P, facets, facet_k)
+    if facets and facets > 10:
+        P = facet_hull(rng, P, facets, facet_k, facet_jit[1])
+    elif facets:
+        P = facet(rng, P, facets, facet_k, *facet_jit)
     N = vnormals_fast(P, F)
     big = fbm(P, 0.45 / max(size, 0.5), 3, seedn * 7 + 1)
     mid = fbm(P, 1.6 / max(size, 0.5) + 0.9, 3, seedn * 7 + 2)
-    amp = noise_amp * (0.45 if facets else 1.0)
+    amp = noise_amp * (facet_noise if facets else 1.0)
     P += N * (big * amp * size * 1.6 + mid * amp * size * 0.5)[:, None]
     # Chips: shallow spherical bites on upper and side surfaces.
     for _ in range(chips):
@@ -491,8 +525,10 @@ def floor_slab(op, steps):
 class Comp:
     """One sculpted component of a piece: vertices, faces and per-vertex paint attributes."""
 
-    def __init__(self, name, V, F, closed=True, tone=0.0, turf=0.0, occluder=True):
+    def __init__(self, name, V, F, closed=True, tone=0.0, turf=0.0, occluder=True, sharp=None):
         self.name = name
+        # Facet edges sharper than this angle (degrees) bake as crisp ridges (high source only; the low stays smooth).
+        self.sharp = sharp
         self.V = V
         self.F = F
         self.closed = closed
@@ -534,6 +570,8 @@ def pile_core(rng, H, seedn):
         ('T', T_c, T_half, 0.0, 0.05, 5),  # leans right, onto R
         # A buried back boulder closes the gap's back (design spec §1.1).
         ('B', (0.6 * k, 1.6 * k, -op.depth - 1.3), (3.0 * k, 2.0 * k + 0.3, 1.8), -0.02, 0.0, 4),
+        # A wedge chocked into the L-T contact, so no sky shows between them.
+        ('W', (L_c[0] + 0.55 * L_half[0], L_c[1] + L_half[1] + 0.1 * k, -1.6), (1.6, 0.75 * k, 1.3), -0.03, 0.0, 4),
         # Small stones tucked at each foot.
         ('fl', (L_c[0] - L_half[0] + 0.3, 0.55, -0.35), (1.05, 0.75, 0.9), 0.05, 0.0, 4),
         ('fr', (R_c[0] + R_half[0] - 0.2, 0.5, -0.55), (0.95, 0.7, 0.85), -0.03, 0.0, 4),
@@ -542,12 +580,12 @@ def pile_core(rng, H, seedn):
     for i, (nm, c, h, tone, yaw, sub) in enumerate(stones):
         hero = nm in ('L', 'R', 'T')
         V, F = stone(rng, c, h, 'boulder', sub=sub, planes=rng.randint(4, 5) if hero else 3, plane_k=0.3,
-                     facets=2, facet_k=0.92,
+                     facets=48 if hero else 26, facet_k=1.0, facet_noise=0.15, facet_jit=(0, 0.07),
                      noise_amp=0.04, seedn=seedn * 17 + i, yaw=yaw + rng.uniform(-0.15, 0.15), chips=5 if hero else 1,
                      bed=nm != 'T', lean=-0.07 if nm == 'T' else 0.0, top_flat=0.1 if nm == 'T' else 0.0)
         V = op.carve(V, 0.14)
-        comps.append(Comp(nm, V, F, tone=tone))
-    TV, TF = tunnel(op, rng, seedn)
+        comps.append(Comp(nm, V, F, tone=tone, sharp=9))
+    TV, TF = tunnel(op, rng, seedn, flare=0.4)
     comps.append(Comp('tunnel', TV, TF, closed=False, occluder=True))
     FV, FF = floor_slab(op, PILE_STEPS)
     comps.append(Comp('floor', FV, FF, closed=False, occluder=True))
@@ -585,9 +623,10 @@ def pile_trail(rng, name, seedn):
         cy = top - hy
         c = (x + rng.uniform(-0.05, 0.05), cy, -hd + fz)
         sub = 5 if top > 1.5 else 4
-        V, F = stone(rng, c, (hw, hy, hd), 'boulder', sub=sub, planes=rng.randint(3, 4), plane_k=0.45, facets=2,
-                     noise_amp=0.05, seedn=seedn * 31 + i, yaw=rng.uniform(-0.5, 0.5), chips=2)
-        comps.append(Comp(f's{i}', V, F, tone=rng.uniform(-0.06, 0.06)))
+        V, F = stone(rng, c, (hw, hy, hd), 'boulder', sub=sub, planes=rng.randint(3, 4), plane_k=0.45,
+                     facets=22 if top < 1.5 else 34, facet_k=1.0, facet_noise=0.15, facet_jit=(0, 0.07), noise_amp=0.05,
+                     seedn=seedn * 31 + i, yaw=rng.uniform(-0.5, 0.5), chips=2)
+        comps.append(Comp(f's{i}', V, F, tone=rng.uniform(-0.06, 0.06), sharp=9))
     return comps
 
 
@@ -602,58 +641,180 @@ def piecewise(xp, yp):
     return lambda x: np.interp(x, xp, yp)
 
 
+def hermite(x0, y0, s0, x1, y1, s1):
+    """Cubic Hermite segment from (x0, y0) with slope s0 to (x1, y1) with slope s1, clamped outside [x0, x1]."""
+    d = x1 - x0
+
+    def f(x):
+        t = np.clip((np.asarray(x, float) - x0) / d, 0.0, 1.0)
+        t2, t3 = t * t, t * t * t
+        return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * d * s0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * d * s1
+    return f
+
+
+def chain(*segs):
+    """Join Hermite segments given as (x0, x1, f): each x uses the segment whose range holds it."""
+    def f(x):
+        x = np.asarray(x, float)
+        out = segs[0][2](x)
+        for x0, x1, g in segs[1:]:
+            out = np.where(x >= x0, g(x), out)
+        return out
+    return f
+
+
+def mound_front(x0, x1, z0, zfront, height_fn, floor_fn, nx_step=0.17, nz=48):
+    """Like mound(), but each column's front edge sits at zfront(x): the grid runs from z0 to that edge."""
+    nx = int((x1 - x0) / nx_step) + 1
+    xs = np.linspace(x0, x1, nx)
+    zf = zfront(xs)
+    v = np.linspace(0.0, 1.0, nz)
+    X = np.repeat(xs[:, None], nz, 1)
+    Z = z0 + (zf[:, None] - z0) * v[None, :]
+    top = height_fn(X, Z)
+    bot = floor_fn(X, Z)
+    top = np.maximum(top, bot + 0.05)
+    V = np.concatenate([np.stack([X, top, Z], -1).reshape(-1, 3), np.stack([X, bot, Z], -1).reshape(-1, 3)])
+    off = nx * nz
+    F = []
+    for i in range(nx - 1):
+        for k in range(nz - 1):
+            a, b = i * nz + k, (i + 1) * nz + k
+            F += [(a, a + 1, b + 1), (a, b + 1, b), (off + a, off + b + 1, off + a + 1), (off + a, off + b, off + b + 1)]
+    ring = [(i, 0) for i in range(nx - 1)] + [(nx - 1, k) for k in range(nz - 1)] + \
+           [(i, nz - 1) for i in range(nx - 1, 0, -1)] + [(0, k) for k in range(nz - 1, 0, -1)]
+    for (i0, k0), (i1, k1) in zip(ring, ring[1:] + ring[:1]):
+        a, b = i0 * nz + k0, i1 * nz + k1
+        F += [(a, b, off + b), (a, off + b, off + a)]
+    return V, fix_winding(V, F)
+
+
+# The knoll's turf crest (art director, round 1): a soft dome, highest over the cave, falling to KNOLL_E × H at
+# each end of the core with slope KNOLL_S, so a shoulder continues the slope at <= ~30 degrees down to the ground.
+KNOLL_E = 0.60
+KNOLL_S = 0.55
+KNOLL_XE = 7.2
+KNOLL_PEAK_X = 0.8
+
+
+def knoll_crest(H):
+    k = H / 8.4
+    E = KNOLL_E * H
+    return chain((-99, KNOLL_PEAK_X, hermite(-KNOLL_XE, E, KNOLL_S * k, KNOLL_PEAK_X, H, 0.0)),
+                 (KNOLL_PEAK_X, 99, hermite(KNOLL_PEAK_X, H, 0.0, KNOLL_XE, E, -KNOLL_S * k)))
+
+
+def rise(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def outcrop(rng, x, z, ground, half, seedn, name):
+    """A half-buried angular rock: its top 40-55 % stands out of the turf at (x, z)."""
+    hy = half[1]
+    cy = ground - hy * rng.uniform(0.1, 0.25)
+    V, F = stone(rng, (x, cy, z), half, 'block', sub=4, planes=3, plane_k=0.4, noise_amp=0.04, seedn=seedn,
+                 yaw=rng.uniform(-0.4, 0.4), lean=rng.uniform(-0.12, 0.12), chips=2, bed=False,
+                 facets=24, facet_k=1.0, facet_noise=0.15, facet_jit=(0, 0.06))
+    return Comp(name, V, F, tone=rng.uniform(-0.05, 0.05), sharp=11)
+
+
+def boulder_cluster(rng, spec, seedn, prefix):
+    """(x, front z, top above ground, half width, sunk fraction): mixed sizes, mixed depths, some half buried."""
+    comps = []
+    for i, (x, fz, top, hw, sunk) in enumerate(spec):
+        hy = top / (2.0 * (1.0 - sunk))
+        hd = hw * rng.uniform(0.8, 1.0)
+        V, F = stone(rng, (x, top - hy, fz - hd), (hw, hy, hd), 'boulder', sub=4, planes=rng.randint(3, 4),
+                     plane_k=0.35, noise_amp=0.05, seedn=seedn + i, yaw=rng.uniform(-0.6, 0.6), chips=2,
+                     facets=22 if top < 1.2 else 30, facet_k=1.0, facet_noise=0.15, facet_jit=(0, 0.07))
+        comps.append(Comp(f'{prefix}{i}', V, F, tone=rng.uniform(-0.06, 0.06), sharp=9))
+    return comps
+
+
 def knoll_core(rng, H, seedn):
     p = PARAMS['knoll']
     k = H / 8.4
-    op = Opening(p['gap_left'], p['gap_right'], p['depth'], p['taper'], yscale=1.0 if k > 0.9 else 0.66)
+    op = Opening(p['gap_left'], p['gap_right'], p['depth'], p['taper'], yscale=1.0 if k > 0.9 else p['low_yscale'])
     ap = op.apex[1]
     comps = []
-    # The rock frame: jambs (stacked, leaning in), outer blocks, and a two-mass head over the mouth.
+    # The frame (design spec §1.2, art director round 1): six large angular blocks leaning in on the mouth under one
+    # heavy head. lean is a rotation about z: negative tips a block's top toward +x. BK, hidden behind, closes gaps.
     blocks = [
-        ('LJ1', (-3.85, 1.55 * k + 0.1, -1.45), (1.6, 1.65 * k + 0.1, 1.65), 0.10, -0.03, -0.05),
-        ('LJ2', (-3.15, 3.0 * k + 1.15, -1.5), (1.45, 1.25 * k, 1.55), -0.03, 0.05, 0.22),
-        ('LO', (-5.55, 1.3 * k, -1.95), (1.2, 1.35 * k, 1.65), 0.05, 0.12, -0.08),
-        ('RJ1', (3.95, 2.35 * k, -1.5), (1.55, 2.35 * k, 1.65), -0.06, -0.08, -0.04),
-        ('RJ2', (3.35, 4.7 * k + 0.75, -1.85), (1.65, 1.05 * k, 1.55), 0.04, 0.1, -0.1),
-        ('RO', (5.65, 1.8 * k, -1.85), (1.15, 1.85 * k, 1.6), 0.09, -0.15, 0.06),
-        ('HA', (0.2, ap + 0.9, -0.95), (2.85, 0.95, 1.25), 0.0, 0.03, 0.04),
-        # Arch shoulders: the carve cuts their inner faces to the roof's diagonals.
-        ('LC', (-2.05, ap - 0.75, -1.15), (1.15, 0.95, 1.1), 0.03, 0.2, 0.1),
-        ('RC', (2.1, ap - 1.0, -1.2), (1.1, 1.0, 1.1), -0.02, -0.15, -0.08),
-        ('HB', (-0.3, ap + 2.05, -2.7), (3.45, 1.05, 2.0), -0.05, -0.05, -0.02),
-        ('crown', (-2.4, H - 0.15, -4.1), (0.95, 0.55, 0.85), 0.06, 0.3, 0.05),
+        ('L1', (-3.75, 2.2 * k, -1.5), (1.7, 2.3 * k, 1.7), 0.02, 0.08, -0.2, True),
+        ('L2', (-2.85, 4.35 * k, -1.6), (1.5, 1.3 * k, 1.6), -0.04, -0.1, -0.35, False),
+        ('LO', (-5.85, 1.4 * k, -2.0), (1.25, 1.45 * k, 1.6), 0.05, 0.15, -0.12, True),
+        ('R1', (3.95, 2.0 * k, -1.5), (1.6, 2.1 * k, 1.7), -0.04, -0.06, 0.05, True),
+        ('R2', (3.2, 4.55 * k, -1.7), (1.55, 1.3 * k, 1.6), 0.03, 0.12, 0.3, False),
+        ('RO', (5.95, 1.85 * k, -2.0), (1.2, 1.9 * k, 1.6), 0.06, -0.12, 0.15, True),
+        ('HA', (0.25, ap + 0.75, -1.0), (3.25, 1.1, 1.3), 0.0, 0.04, 0.03, False),
+        ('HB', (-0.3, ap + 1.5, -3.1), (3.4, 0.9, 1.7), -0.05, -0.06, -0.02, False),
+        # Backing (hidden): BK sits wholly behind the tunnel, so the carve never leaves a membrane across the mouth;
+        # low side fillers and a head filler close the frame's joints in front of it.
+        ('BK', (0.0, 3.2 * k, -5.55), (5.8, 3.2 * k, 1.4), 0.0, 0.0, 0.0, True),
+        ('BKL', (-4.3, 2.3 * k, -2.3), (1.95, 2.3 * k, 1.6), 0.0, 0.0, 0.0, True),
+        ('BKR', (4.4, 2.3 * k, -2.3), (1.95, 2.3 * k, 1.6), 0.0, 0.0, 0.0, True),
+        ('BKT', (0.0, ap + 1.35, -2.3), (2.9, 1.2, 1.6), 0.0, 0.0, 0.0, False),
+        ('BKa', (-1.35, ap - 0.75, -2.3), (0.95, 0.95, 1.6), 0.0, 0.0, 0.0, False),
+        ('BKb', (1.45, ap - 0.85, -2.3), (0.95, 0.95, 1.6), 0.0, 0.0, 0.0, False),
     ]
-    for i, (nm, c, h, tone, yaw, lean) in enumerate(blocks):
-        V, F = stone(rng, c, h, 'block', sub=5, planes=rng.randint(2, 4), plane_k=0.35, noise_amp=0.04, facets=2,
-                     seedn=seedn * 19 + i, yaw=yaw, lean=lean, chips=3, bed=nm in ('LJ1', 'LO', 'RJ1', 'RO'))
+    frame = []
+    for i, (nm, c, h, tone, yaw, lean, bed) in enumerate(blocks):
+        V, F = stone(rng, c, h, 'block', sub=5, planes=rng.randint(2, 3), plane_k=0.35, noise_amp=0.04,
+                     seedn=seedn * 19 + i, yaw=yaw, lean=lean, chips=3, bed=bed,
+                     facets=20 if nm.startswith('BK') else 30, facet_k=1.0, facet_noise=0.15, facet_jit=(0, 0.06))
         V = op.carve(V, 0.14)
-        comps.append(Comp(nm, V, F, tone=tone))
-    # Base boulders at both feet (small, half buried).
-    for i, (x, top, hw) in enumerate([(-6.55, 0.9, 0.8), (6.65, 1.1, 0.85), (-2.95, 0.55, 0.6)]):
-        V, F = stone(rng, (x, top - 0.55 * top, 0.0 - 0.45), (hw, 0.62 * top, hw * 0.85), 'boulder', sub=4,
-                     planes=3, plane_k=0.6, noise_amp=0.05, seedn=seedn * 23 + i, chips=1, facets=2)
-        V = op.carve(V, 0.14)
-        comps.append(Comp(f'b{i}', V, F, tone=rng.uniform(-0.05, 0.05)))
-    # Turf crown: high point right of the mouth, front edge riding just under the frame's tops.
-    crown = piecewise([-6.9, -4.5, -2.0, 0.5, 2.2, 4.2, 6.9], np.array([0.83, 0.9, 0.95, 0.985, 1.0, 0.97, 0.86]) * H)
-    front_top = piecewise([-6.9, -5.4, -3.6, -1.0, 1.5, 3.6, 5.6, 6.9],
-                          np.array([2.5, 2.7, 3.0 * k + 2.2, ap + 2.0, ap + 1.9, 4.7 * k + 1.65, 3.6 * k, 3.3 * k]))
+        cc = Comp(nm, V, F, tone=tone, sharp=12)
+        comps.append(cc)
+        if not nm.startswith('BK'):
+            frame.append(cc)
+    # Base boulders: a cluster at each side of the frame, mixed sizes and depths, some half buried.
+    base = [(-6.3, 0.15, 1.3, 0.95, 0.15), (-5.0, 0.2, 0.55, 0.5, 0.45), (-6.85, -1.3, 2.1, 1.0, 0.0),
+            (-4.45, 0.22, 0.4, 0.42, 0.3), (6.35, 0.1, 1.55, 1.0, 0.1), (5.15, 0.22, 0.7, 0.6, 0.5),
+            (6.8, -1.5, 2.5, 1.05, 0.0), (4.7, 0.2, 0.35, 0.36, 0.2)]
+    for c in boulder_cluster(rng, base, seedn * 23, 'b'):
+        c.V = op.carve(c.V, 0.14)
+        comps.append(c)
+
+    # Turf: a dome draped over the frame. rock_top(x) is the frame's top along its front; in the frame the turf's
+    # front edge is a ragged lip just under that top, set back from the rock's face; beyond the frame it runs out
+    # to a toe on the ground. The shell under the lip is thin, so the lip overhangs.
+    xs = np.linspace(-KNOLL_XE, KNOLL_XE, 145)
+    rt = np.zeros_like(xs)
+    for c in frame:
+        m = c.V[:, 2] > -1.6
+        idx = np.clip(np.round((c.V[m, 0] + KNOLL_XE) / (xs[1] - xs[0])).astype(int), 0, len(xs) - 1)
+        np.maximum.at(rt, idx, c.V[m, 1])
+    rt = np.array([rt[max(0, i - 4):i + 5].max() for i in range(len(rt))])
+    rt = np.convolve(np.pad(rt, 3, mode='edge'), np.ones(7) / 7, mode='valid')
+    rock_top = lambda x: np.interp(x, xs, rt)
+    crest = knoll_crest(H)
+    zc = -4.4
+    pz = np.stack([xs, np.zeros_like(xs), np.zeros_like(xs)], 1)
+    lip_z = -0.8 + 0.35 * fbm(pz, 1.1, 2, seedn * 3 + 7)
+    frame_w = lambda x: rise((6.4 - np.abs(x)) / 1.6)
+
+    def zfront(x):
+        w = frame_w(x)
+        return w * np.interp(x, xs, lip_z) + (1 - w) * 0.1
 
     def height(X, Z):
-        c = crown(X) + fbm_grid(X, Z, 0.35, seedn * 3 + 1) * 0.22 * k
-        f = front_top(X)
-        t = smoothstep(-0.7, -3.6, Z)
-        h = f + (c - f) * (t ** 0.8)
-        back = smoothstep(-10.6 * min(1, k + 0.15), -6.0 * k - 0.5, Z)
-        # Round the ends so the core never shows a cut wall where no shoulder covers it.
-        ends = 0.5 + 0.5 * smoothstep(6.95, 5.0, np.abs(X))
-        return np.maximum(h * ends * (0.25 + 0.75 * back) * smoothstep(-11.2, -9.6, Z) + 0.0, 0.0)
+        c = crest(X) + fbm_grid(X, Z, 0.3, seedn * 3 + 1) * 0.28 * k
+        w = frame_w(X)
+        lip = np.minimum(rock_top(X) - 0.15, c - 0.3)
+        zl = zfront(X)
+        t = (zl - Z) / (zl - zc)
+        hf = lip + (c - lip) * (1 - (1 - np.clip(t, 0, 1)) ** 2)
+        ho = c * rise((0.1 - Z) / (0.1 - (zc - 1.0)))
+        h = w * hf + (1 - w) * ho
+        back = 0.35 + 0.65 * rise((Z + 7.9) / 2.6)
+        return h * back
 
     def floor(X, Z):
-        m = smoothstep(3.6, 2.6, np.abs(X - 0.2)) * smoothstep(-4.6, -3.9, Z)
-        return m * (ap + 0.7)
+        # Thin (an overhanging lip) only where the frame stands behind it; solid toward the ends.
+        return rise((5.0 - np.abs(X)) / 0.9) * np.maximum(height(X, Z) - 0.55, 0.0)
 
-    V, F = mound(-6.95, 6.95, -11.0 * min(1, k + 0.12), -0.55, height, floor, step=0.17, seedn=seedn)
+    V, F = mound_front(-KNOLL_XE, KNOLL_XE, -7.9, zfront, height, floor)
     V = op.carve(V, 0.25)
     comps.append(Comp('turf', V, F, closed=True, turf=1.0))
     TV, TF = tunnel(op, rng, seedn, rings=13)
@@ -674,52 +835,53 @@ def fbm_grid(X, Z, scale, seedn):
 
 
 def knoll_shoulder(rng, name, seedn, H=8.4):
-    """A turf slope with exposed rock, authored for the right side: inner end (-x) at 0.8 H."""
+    """A turf slope, authored for the right side: the inner end (-x) continues the core's crest (KNOLL_E × H, slope
+    KNOLL_S) and falls at <= ~30 degrees; the outer end rolls down under the cap. Half-buried outcrops break through."""
+    E = KNOLL_E * H - 0.05  # tucks 0.05 m under the core's edge (design spec §2.3)
     if name == 'shoulder_r':
-        x0, x1 = -3.3, 3.3
-        prof = piecewise([-3.3, -2.0, 0.0, 2.0, 3.3], np.array([0.81, 0.72, 0.56, 0.42, 0.34]) * H)
-        rocks = [(-0.4, 2.95, 1.35, 0.1), (1.55, 2.55, 1.05, 0.15), (-2.3, 1.25, 0.9, 0.05), (2.75, 0.8, 0.7, 0.1)]
+        x0, x1, xm, hm, sm = -3.3, 3.3, 2.2, 0.30 * H, -0.35
+        prof = chain((-99, xm, hermite(x0, E, -KNOLL_S, xm, hm, sm)), (xm, 99, hermite(xm, hm, sm, x1, 0.08 * H, -2.5)))
+        rocks = [(-0.9, -2.6, (1.25, 0.8, 1.0)), (1.5, -1.4, (1.0, 0.65, 0.85))]
         depth = 9.0
     else:
-        x0, x1 = -2.35, 2.35
-        prof = piecewise([-2.35, -1.4, -0.4, 0.4, 2.35], np.array([0.81, 0.7, 0.47, 0.41, 0.39]) * H)
-        rocks = [(-0.55, 3.25, 1.2, 0.1), (1.2, 1.45, 0.95, 0.1), (-1.8, 1.05, 0.75, 0.0)]
-        depth = 8.0
-    comps = []
-    for i, (x, top, hw, fz) in enumerate(rocks):
-        V, F = stone(rng, (x, top - 0.6 * top, -0.95 * hw + fz), (hw, 0.6 * top + 0.08, 0.95 * hw), 'block', sub=4,
-                     planes=3, plane_k=0.4, noise_amp=0.045, seedn=seedn * 29 + i, yaw=rng.uniform(-0.3, 0.3), facets=2,
-                     chips=2)
-        comps.append(Comp(f'r{i}', V, F, tone=rng.uniform(-0.05, 0.05)))
+        # The short side: a drop to a terrace at ~0.40 H, then the roll-off under the cap.
+        x0, x1, xm, hm, sm = -2.35, 2.35, 1.0, 0.40 * H, -0.15
+        prof = chain((-99, xm, hermite(x0, E, -KNOLL_S, xm, hm, sm)), (xm, 99, hermite(xm, hm, sm, x1, 0.1 * H, -3.0)))
+        rocks = [(0.6, -1.5, (1.15, 0.7, 0.95))]
+        depth = 8.5
+    zc = -5.8
+
+    def zfront(x):
+        P = np.stack([x, np.zeros_like(x), np.zeros_like(x)], 1)
+        return -0.05 + 0.12 * fbm(P, 1.3, 2, seedn * 5 + 3)
 
     def height(X, Z):
         c = prof(X) + fbm_grid(X, Z, 0.4, seedn * 3 + 2) * 0.18
-        # The outer end runs down to the ground (the cap sits there): no cut wall.
-        c = c * (0.06 + 0.94 * smoothstep(x1, x1 - 1.8, X))
-        t = smoothstep(-0.2, -3.8, Z)
-        back = smoothstep(-depth - 0.2, -depth + 3.6, Z)
-        return c * (0.08 + 0.92 * t) * (0.2 + 0.8 * back)
+        t = (zfront(X[:, 0])[:, None] - Z) / (zfront(X[:, 0])[:, None] - zc)
+        back = 0.3 + 0.7 * rise((Z + depth) / 2.6)
+        return c * rise(t) * back
 
-    V, F = mound(x0, x1, -depth, -0.15, height, lambda X, Z: np.zeros_like(X), step=0.18, seedn=seedn)
-    comps.append(Comp('turf', V, F, closed=True, turf=1.0))
+    V, F = mound_front(x0, x1, -depth, zfront, height, lambda X, Z: np.zeros_like(X), nx_step=0.18)
+    comps = [Comp('turf', V, F, closed=True, turf=1.0)]
+    for i, (x, z, half) in enumerate(rocks):
+        g = float(height(np.array([[x]]), np.array([[z]]))[0, 0])
+        comps.append(outcrop(rng, x, z, g, half, seedn * 29 + i, f'r{i}'))
     return comps
 
 
 def knoll_cap(rng, name, seedn, H=8.4):
-    """End boulder group, authored for the right side: inner ≤ 0.40 H, outer ≤ 0.10 H; turf creeping on the inner tops."""
-    flip = 1 if name == 'cap_r' else -1
-    spec = [(-1.75, 3.1, 1.35, 1.45, -0.25), (0.05, 2.05, 1.05, 1.05, 0.15), (1.45, 1.2, 0.8, 0.75, 0.0),
-            (2.45, 0.6, 0.5, 0.5, 0.1), (-0.6, 1.1, 0.75, 0.8, -2.3), (0.9, 0.35, 0.55, 0.45, 0.45)]
-    comps = []
-    for i, (x, top, hw, hd, fz) in enumerate(spec):
-        hy = 0.62 * top + 0.05
-        V, F = stone(rng, (x + rng.uniform(-0.1, 0.1) * flip, top - hy, -hd + fz), (hw, hy, hd), 'block', sub=4,
-                     planes=rng.randint(2, 4), plane_k=0.55, noise_amp=0.05, seedn=seedn * 37 + i, facets=2,
-                     yaw=rng.uniform(-0.4, 0.4), chips=2)
-        c = Comp(f'c{i}', V, F, tone=rng.uniform(-0.06, 0.06))
-        if i in (0, 4):
-            c.attr['drape'] = smoothstep(top - 0.75, top - 0.25, V[:, 1]) * 0.9
-        comps.append(c)
+    """End boulder group, authored for the right side: inner <= 0.40 H, outer <= 0.10 H; mixed sizes and depths,
+    some half buried; turf creeping on the inner tops. cap_l and cap_r are two arrangements, not mirrors."""
+    if name == 'cap_r':
+        spec = [(-2.0, -1.0, 3.1, 1.35, 0.1), (-0.55, 0.15, 1.7, 1.0, 0.3), (0.85, -0.5, 1.15, 0.85, 0.45),
+                (-1.45, 0.25, 0.75, 0.55, 0.2), (2.25, 0.2, 0.6, 0.5, 0.4), (1.5, -2.0, 0.95, 0.75, 0.5)]
+    else:
+        spec = [(-1.75, -0.5, 2.7, 1.3, 0.25), (-0.15, -1.9, 1.95, 1.1, 0.1), (0.35, 0.2, 0.9, 0.72, 0.45),
+                (1.55, -0.3, 0.8, 0.62, 0.3), (2.45, 0.2, 0.38, 0.36, 0.2), (-2.45, 0.25, 0.85, 0.6, 0.5)]
+    comps = boulder_cluster(rng, spec, seedn * 37, 'c')
+    for c, (x, fz, top, hw, s) in zip(comps, spec):
+        if top > 1.8:
+            c.attr['drape'] = smoothstep(top - 0.8, top - 0.25, c.V[:, 1]) * 0.9
     return comps
 
 
@@ -951,18 +1113,18 @@ def paint_material(formation, seed):
     up = g.smooth(ny, 0.15, 0.75)
     body = g.mix(up, lin(C['side']), lin(C['top']))
     drift = g.noise(P, 0.45, 2.0, 0.5)
-    body = g.mulc(body, g.add(0.92, g.mul(drift, 0.16)))
-    body = g.mulc(body, g.add(1.0, g.mul(tone, 1.6)))
+    body = g.mulc(body, g.add(0.95, g.mul(drift, 0.10)))
+    body = g.mulc(body, g.add(1.0, g.mul(tone, 1.3)))
     grain = g.noise(P, 18.0, 3.0, 0.65)
-    body = g.mulc(body, g.add(0.94, g.mul(grain, 0.12)))
+    body = g.mulc(body, g.add(0.96, g.mul(grain, 0.08)))
     # Speckle: dark biotite and light feldspar dots, 1.5-3 cm, few percent of the area.
     sp = g.voronoi(P, 42.0, 'F1', 1.0, 0)
     spm = g.noise(P, 9.0, 1.0, 0.5)
     dark = g.mul(g.smooth(sp, 0.2, 0.12), g.smooth(spm, 0.52, 0.6))
-    body = g.mix(g.mul(dark, 0.55), body, lin(C['speck_dark']))
+    body = g.mix(g.mul(dark, 0.4), body, lin(C['speck_dark']))
     sp2 = g.voronoi(g.vadd(P, (3.3, 1.1, 7.7)), 38.0, 'F1', 1.0, 0)
     light = g.mul(g.smooth(sp2, 0.18, 0.1), g.smooth(spm, 0.45, 0.38))
-    body = g.mix(g.mul(light, 0.55), body, lin(C['speck_light']))
+    body = g.mix(g.mul(light, 0.4), body, lin(C['speck_light']))
     # Chips and edge wear: lighter on convex edges (pointiness > 0.5).
     convex = g.smooth(point, 0.53, 0.62)
     body = g.mulc(body, g.add(1.0, g.mul(convex, 0.09)))
@@ -986,14 +1148,14 @@ def paint_material(formation, seed):
     lich = g.mul(g.mul(lc, lr), lit)
     lcol = g.mix(g.smooth(g.noise(P, 0.8, 1.0, 0.5), 0.55, 0.65), lin(C['lichen_y']), lin(C['lichen_o']))
     lcol = g.mix(g.smooth(g.noise(g.vadd(P, (2.0, 2.0, 2.0)), 1.6, 1.0, 0.5), 0.66, 0.72), lcol, lin(C['lichen_p']))
-    body = g.mix(g.mul(lich, 0.65), body, lcol)
+    body = g.mix(g.mul(lich, 0.5), body, lcol)
 
     # --- moss on upward faces only (n.y 0.45 -> 0.8), patchy (0.5-1.5 m), feathered with a stipple.
     patch = g.noise(g.vadd(P, (7.0, 1.0, 3.0)), 0.95, 3.0, 0.55)
     stip = g.noise(P, 30.0, 2.0, 0.6)
     pm = g.add(patch, g.mul(g.sub(stip, 0.5), 0.16))
-    thr = 0.43 if not knoll else 0.53
-    mossm = g.mul(g.smooth(ny, 0.45, 0.8), g.smooth(pm, thr, thr + 0.1))
+    thr = 0.33 if not knoll else 0.4
+    mossm = g.mul(g.smooth(ny, 0.4, 0.75), g.smooth(pm, thr, thr + 0.12))
     mossm = g.mul(mossm, g.sub(1.0, g.smooth(interior, 0.0, 0.3)))
     mtone = g.noise(P, 3.5, 2.0, 0.6)
     mcol = g.mix(g.smooth(mtone, 0.35, 0.7), lin(C['moss_lo']), lin(C['moss_tip']))
@@ -1001,7 +1163,7 @@ def paint_material(formation, seed):
     rock = g.mix(mossm, body, mcol)
 
     # --- turf: soft patches 2-5 m, clump mottle 5-15 cm, soil gaps (denser on steep turf), drape onto rock.
-    tp = g.noise(P, 0.3, 2.0, 0.5)
+    tp = g.noise(P, 0.17, 2.0, 0.5)
     tcol = g.mix(g.smooth(tp, 0.38, 0.55), lin(C['turf_green']), lin(C['turf']))
     tcol = g.mix(g.smooth(tp, 0.58, 0.7), tcol, lin(C['turf_dry']))
     tcol = g.mix(g.mul(g.smooth(g.noise(g.vadd(P, (1.0, 5.0, 1.0)), 0.5, 2.0, 0.5), 0.62, 0.72), 0.8), tcol,
@@ -1025,12 +1187,14 @@ def paint_material(formation, seed):
 
     # --- ground contact: lowest 0.4-0.6 m ramps to the foot colour, damp soil at the very foot.
     foot = g.smooth(py, 0.55, 0.0)
-    col = g.mix(g.mul(foot, g.sub(1.0, g.mul(turf, 0.6))), col, lin(C['foot']))
-    col = g.mix(g.smooth(py, 0.1, 0.0), col, lin(C['soil']))
+    col = g.mix(g.mul(foot, g.sub(1.0, turf)), col, lin(C['foot']))
+    col = g.mix(g.mul(g.smooth(py, 0.1, 0.0), g.sub(1.0, turf)), col, lin(C['soil']))
     # --- baked non-directional occlusion (contacts, crevices), toward the crease colour.
+    # Turf meeting the meadow takes no contact occlusion (the game's ground continues it).
+    ao = g.add(ao, g.mul(g.sub(1.0, ao), g.mul(turf, g.smooth(py, 0.9, 0.2))))
     occ = g.smooth(ao, 0.95, 0.25)
     col = g.mix(g.mul(occ, 0.85), col, lin(C['crease']))
-    col = g.mulc(col, g.add(0.62, g.mul(ao, 0.38)))
+    col = g.mulc(col, g.add(0.7, g.mul(ao, 0.3)))
     # --- the opening: rim light band (0-0.4 m) to C_FOOT, then C_MOUTH by 0.8 m; nothing bright inside.
     col = g.mix(g.smooth(interior, 0.0, 0.5), col, lin(C['foot']))
     col = g.mix(g.smooth(interior, 0.45, 1.0), col, lin(C['mouth']))
@@ -1233,7 +1397,7 @@ def unwrap_atlas(ob):
         k = 1.0
         if n.z < -0.35 and n.y < 0.5:
             k = PARAMS['uv_back']
-        if n.y < -0.75:
+        if n.y < -0.5:
             k = PARAMS['uv_back']
         if dsum / area > 0.97 and zsum / area < -1.5:
             k = PARAMS['uv_back']
@@ -1457,6 +1621,8 @@ def build_formation(formation, seed, out_dir, samples, log):
         kept = cull_hidden(comps)
         for c, Fk in zip(comps, kept):
             ob = comp_object(c, f'{nm}_hi', Fk)
+            if c.sharp:
+                ob.data.set_sharp_from_angle(angle=math.radians(c.sharp))
             ob.data.materials.append(paint)
             ob.location.x = i * spacing
             hs.append(ob)
