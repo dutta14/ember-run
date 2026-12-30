@@ -100,7 +100,7 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 | Check | Result |
 | --- | --- |
 | Local | `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip`, `build`, `studio:build` pass; unit suite 163 files, 3,495 tests, all passing |
-| Full CI on the final head | pending |
+| Full CI | [52686489105](https://github.com/dutta14/ember-run/actions/runs/52686489105) at `d5f52f5`: build, 8 e2e shards and e2e-studio green. The commit after it changes only this line |
 
 ### Engineer's still-weak list (for the architect's closeout)
 
