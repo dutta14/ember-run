@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3, type BufferGeometry } from 'three';
+import { BufferGeometry, Vector3 } from 'three';
 import type { RefugeDefOf } from '../../../sim/terrain';
 import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 import type { QualityTier } from '../../types';
-import { mouthHeight, planRockSlots, rockFormation, type RockFormation, type RockSlot } from '../../shared/rockShelter';
-import { rockOutcropBuild, rockOutcropGeometry } from './rockOutcrop';
+import type { Species } from '../../../sim/species';
+import rockManifest from '../../../../content/refuges/refuge-rock.json';
+import { buildShrubGeometry, buildTuftGeometry } from '../terrain/understoreyGeometry';
+import { crackFloor, mouthHeight, planRockSlots, rockFormation, type RockFormation, type RockSlot } from '../../shared/rockShelter';
+import { rockOutcropBuild, rockOutcropGeometry, type RockBuild } from './rockOutcrop';
 
 const O = ROCK_OUTCROP_3D;
 
@@ -251,4 +254,250 @@ describe('rockOutcropGeometry (M9.98 decision 57: a boulder pile or a cave knoll
       expect(g.index?.count ?? 0).toBeGreaterThan(2 * n.count);
     }
   });
+});
+
+/** The corners of the sim's mass range (height 4–8 m and depth 6–12 m are drawn independently), which DEFS's grid misses. */
+const CORNERS: RefugeDefOf<'rock'>[] = [
+  [4, 6],
+  [4, 12],
+  [8, 6],
+  [8, 12],
+].flatMap(([h = 6, dp = 9]) => [
+  rock(800, 25, 10, h, dp, 9000 + h * 13 + dp),
+  rock(800, 20, 6, h, dp, 9100 + h * 13 + dp),
+  rock(800, 30, 20, h, dp, 9200 + h * 13 + dp),
+]);
+/** Decision 66's actor scales: ×1, a mid scale, the desktop ×1.9 and the short viewport ×2.2. */
+const BASES = [1, 1.25, 1.9, 2.2] as const;
+const TIERS = ['high', 'medium', 'low'] as const;
+/** Decision 69's plant triangles (instanced tufts and shrubs), counted apart from the rock. */
+const PLANT_BUDGET: Record<RockFormation, Record<QualityTier, number>> = {
+  pile: { high: 2352, medium: 2352, low: 2208 },
+  knoll: { high: 3528, medium: 2388, low: 2208 },
+};
+const TUFT = buildTuftGeometry();
+const SHRUB = buildShrubGeometry();
+TUFT.computeBoundingBox();
+SHRUB.computeBoundingBox();
+const triCount = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+/** Plant triangles as `rockModel` instances them: one tuft each, three leaf masses per shrub. */
+const plantTris = (b: RockBuild): number => b.plants.reduce((n, p) => n + (p.kind === 'tuft' ? triCount(TUFT) : 3 * triCount(SHRUB)), 0);
+/** The plants' highest point, with `rockModel`'s transforms (a shrub's main mass is 0.7 × 1.1 tall, lifted 0.1 s; the others 0.5 × 1.1). */
+const plantTop = (b: RockBuild): number => {
+  const tuft = TUFT.boundingBox?.max.y ?? 0;
+  const shrub = SHRUB.boundingBox?.max.y ?? 0;
+  let top = -Infinity;
+  for (const p of b.plants)
+    top = Math.max(top, p.kind === 'tuft' ? p.y + p.s * tuft : Math.max(p.y + 0.1 * p.s + p.s * 0.77 * shrub, p.y + p.s * 0.55 * shrub));
+  return top;
+};
+const flat = (d: RefugeDefOf<'rock'>) => (): number => d.waterY;
+
+describe('rockOutcropBuild across actor scales (M9.98 QA, formation rework 2026-12-30)', () => {
+  /** Points just inside the mouth at trail level, looking out toward the camera: open air over all of `[sx0, sx1]`. */
+  function openingHits(f: RockFormation): string[] {
+    const out = new Vector3(0, 0, 1);
+    const hits: string[] = [];
+    for (const base of BASES)
+      for (const d of DEFS) {
+        const g = rockOutcropBuild(d, 'medium', undefined, f, base).geometry;
+        const floor = crackFloor(d, flat(d));
+        for (const dx of [0.1, 0.2, 0.3, 1, 2, 3, 3.7, 3.8, 3.9])
+          for (const y of [0.05, 0.1, 0.2])
+            if (blocked(g, new Vector3(d.shelter.x0 + dx, floor + y, O.FACE_Z - 0.5), out, 10)) hits.push(`×${base} rock ${d.id} dx ${dx} y ${y}`);
+      }
+    return hits;
+  }
+
+  it('draws the pile’s opening over the whole of shelter.x0…x1 at trail level at ×1, ×1.25, ×1.9 and ×2.2', () => {
+    expect(openingHits('pile')).toEqual([]);
+  }, 120_000);
+
+  // Known defect, R2 row 18: the knoll's jamb rocks reach up to 0.3 m into the mouth's ends at trail level. `it.fails`
+  // keeps the suite green and turns red once it's fixed; then make it a plain `it`.
+  it.fails('draws the knoll’s opening over the whole of shelter.x0…x1 at trail level at ×1, ×1.25, ×1.9 and ×2.2', () => {
+    expect(openingHits('knoll')).toEqual([]);
+  }, 120_000);
+
+  it('keeps the rock mesh at or under the manifest’s heightM (9 m, decision 73) at every scale, tier and shape', () => {
+    expect(rockManifest.heightM).toBe(9);
+    for (const f of FORMATIONS)
+      for (const base of BASES)
+        for (const t of TIERS)
+          for (const d of [...DEFS, ...CORNERS]) {
+            const g = rockOutcropBuild(d, t, undefined, f, base).geometry;
+            g.computeBoundingBox();
+            expect((g.boundingBox?.max.y ?? 0) - d.waterY, `${f} ×${base} ${t} rock ${d.id}`).toBeLessThanOrEqual(rockManifest.heightM);
+          }
+  }, 120_000);
+
+  // Known defect, R2 row 19: the knoll's top shrubs reach about 9.8 m at ×2.2, over the manifest's 9 m.
+  it.fails('keeps the plants on top at or under the manifest’s heightM too, so the manifest describes what is drawn', () => {
+    for (const f of FORMATIONS)
+      for (const base of BASES)
+        for (const d of [...DEFS, ...CORNERS]) {
+          const b = rockOutcropBuild(d, 'high', undefined, f, base);
+          expect(plantTop(b) - d.waterY, `${f} ×${base} rock ${d.id}`).toBeLessThanOrEqual(rockManifest.heightM);
+        }
+  }, 120_000);
+
+  it('keeps the rock mesh within decision 69’s budget per formation and tier at every actor scale, mass corners included', () => {
+    for (const f of FORMATIONS)
+      for (const t of TIERS)
+        for (const base of BASES)
+          for (const d of [...DEFS, ...CORNERS])
+            expect(tris(rockOutcropBuild(d, t, undefined, f, base).geometry), `${f} ${t} ×${base} rock ${d.id}`).toBeLessThanOrEqual(BUDGET[f][t]);
+  }, 120_000);
+
+  it('keeps the knoll’s plants within decision 69’s plant budget per tier, counted apart from the rock', () => {
+    for (const t of TIERS)
+      for (const d of [...DEFS, ...CORNERS])
+        expect(plantTris(rockOutcropBuild(d, t, undefined, 'knoll')), `${t} rock ${d.id}`).toBeLessThanOrEqual(PLANT_BUDGET.knoll[t]);
+  }, 120_000);
+
+  // Known defect, R2 row 20: at a mass corner the pile plants 26 tufts on High and Medium, 2,388 triangles against
+  // decision 69's 2,352 (the 27-shape grid stays at 2,352).
+  it.fails('keeps the pile’s plants within decision 69’s plant budget per tier, counted apart from the rock', () => {
+    for (const t of TIERS)
+      for (const d of [...DEFS, ...CORNERS])
+        expect(plantTris(rockOutcropBuild(d, t, undefined, 'pile')), `${t} rock ${d.id}`).toBeLessThanOrEqual(PLANT_BUDGET.pile[t]);
+  }, 120_000);
+
+  it('never plants more on a lower tier', () => {
+    for (const f of FORMATIONS)
+      for (const d of DEFS) {
+        const [hi, md, lo] = TIERS.map((t) => plantTris(rockOutcropBuild(d, t, undefined, f)));
+        expect(md, `${f} rock ${d.id}`).toBeLessThanOrEqual(hi ?? 0);
+        expect(lo, `${f} rock ${d.id}`).toBeLessThanOrEqual(md ?? 0);
+      }
+  }, 120_000);
+
+  it('paints the knoll’s rock moss only on upward-facing faces (its turf is green whatever the slope)', () => {
+    for (const d of DEFS) {
+      const g = rockOutcropBuild(d, 'high', undefined, 'knoll').geometry;
+      const n = g.getAttribute('normal');
+      const em = g.getAttribute('aEm');
+      // Rock vertices carry a partial moss mask; turf and fringe carry exactly 1 and the crack's inside 0.
+      for (let i = 0; i < n.count; i++) {
+        const w = em.getW(i);
+        if (w > 0.3 && w < 0.999) expect(n.getY(i), `rock ${d.id} vertex ${i}`).toBeGreaterThan(O.MOSS_NY0);
+      }
+    }
+  }, 120_000);
+
+  it('never colours per triangle: vertices at one position carry one colour, in both formations', () => {
+    for (const f of FORMATIONS)
+      for (const d of DEFS.slice(0, 9)) {
+        const g = rockOutcropBuild(d, 'medium', undefined, f).geometry;
+        const p = g.getAttribute('position');
+        const c = g.getAttribute('color');
+        const at = new Map<string, number>();
+        for (let i = 0; i < p.count; i++) {
+          const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+          const j = at.get(k);
+          if (j === undefined) at.set(k, i);
+          else {
+            const dc = Math.abs(c.getX(i) - c.getX(j)) + Math.abs(c.getY(i) - c.getY(j)) + Math.abs(c.getZ(i) - c.getZ(j));
+            expect(dc, `${f} rock ${d.id}`).toBeLessThan(0.05);
+          }
+        }
+      }
+  }, 120_000);
+
+  it('builds the same mesh for the same actor scale and a taller rock for a larger one', () => {
+    for (const f of FORMATIONS) {
+      const d = DEFS[13] as RefugeDefOf<'rock'>;
+      const a = rockOutcropBuild(d, 'medium', undefined, f, 1.9).geometry;
+      const b = rockOutcropBuild(d, 'medium', undefined, f, 1.9).geometry;
+      expect(Array.from(b.getAttribute('position').array)).toEqual(Array.from(a.getAttribute('position').array));
+      const tall = rockOutcropBuild(d, 'medium', undefined, f, 2.2).geometry;
+      tall.computeBoundingBox();
+      a.computeBoundingBox();
+      expect(tall.boundingBox?.max.y ?? 0, f).toBeGreaterThan(a.boundingBox?.max.y ?? 0);
+    }
+  });
+
+  // Known defect, R2 row 21: at ×2.2 row C's right-hand slot (x1 − 0.3) sits outside the narrowing veils in both
+  // formations (13 of 27 shapes each), so that animal is drawn without the interior's darkening.
+  it.fails('hangs a veil in front of every deeper row (B, C), so the dark interior holds whatever the scale', () => {
+    const out = new Vector3(0, 0.3, 1).normalize();
+    const kinds: Species[] = ['rabbit', 'rabbit', 'rabbit', 'rabbit', 'deer', 'deer', 'deer', 'deer', 'rabbit', 'rabbit', 'rabbit'];
+    const slots: RockSlot[] = [];
+    const misses: string[] = [];
+    for (const f of FORMATIONS)
+      for (const base of [1.9, 2.2])
+        for (const d of DEFS) {
+          const b = rockOutcropBuild(d, 'medium', undefined, f, base);
+          const floor = crackFloor(d, flat(d));
+          // The followers plan at the actor scale over ×1.9 (`followers.ts`).
+          planRockSlots(d, kinds, slots, base / 1.9);
+          for (const s of slots.slice(0, kinds.length).filter((s) => s.row === 1 || s.row === 2))
+            if (!blocked(b.veil, new Vector3(s.x, floor + s.rise + 0.25, s.z), out, 10))
+              misses.push(`${f} ×${base} rock ${d.id} row ${s.row} dx ${(s.x - d.shelter.x0).toFixed(2)}`);
+        }
+    expect(misses).toEqual([]);
+  }, 120_000);
+
+  // Known defect, R2 row 21: the gap narrows with height but the slots don't, so some row B deer heads (pile: 18 of 243
+  // at ×1.9, 28 of 243 at ×2.2) and some side-ledge owlets sit behind rock, unseen by the camera (PM criterion 41).
+  it.fails('lets the camera see every sheltered follower’s head through the mouth, whatever the row and scale', () => {
+    const out = new Vector3(0, 0.3, 1).normalize();
+    const kinds: Species[] = ['rabbit', 'rabbit', 'rabbit', 'rabbit', 'deer', 'deer', 'deer', 'owlet', 'owlet', 'rabbit', 'rabbit', 'deer', 'rabbit', 'rabbit'];
+    const head: Partial<Record<Species, number>> = { rabbit: 0.3, deer: 0.9, owlet: 0.25 };
+    const slots: RockSlot[] = [];
+    const hidden: string[] = [];
+    for (const f of FORMATIONS)
+      for (const base of [1.9, 2.2])
+        for (const d of DEFS) {
+          const g = rockOutcropBuild(d, 'medium', undefined, f, base).geometry;
+          const floor = crackFloor(d, flat(d));
+          planRockSlots(d, kinds, slots, base / 1.9);
+          kinds.forEach((k, i) => {
+            const s = slots[i] as RockSlot;
+            const eye = new Vector3(s.x, floor + s.rise + (head[k] ?? 0.3) * (base / 1.9), s.z);
+            if (blocked(g, eye, out, 10)) hidden.push(`${f} ×${base} rock ${d.id} ${k} row ${s.row}`);
+          });
+        }
+    expect(hidden).toEqual([]);
+  }, 120_000);
+
+  it('sets every visible low piece down on a sloped base: nothing hovers just above the ground', () => {
+    const hover: string[] = [];
+    const down = new Vector3(0, -1, 0);
+    const view = new Vector3(0, 0.3, 1).normalize();
+    for (const f of FORMATIONS)
+      for (const d of DEFS) {
+        const foot = (x: number): number => d.waterY + 0.08 * (x - d.x0);
+        const g = rockOutcropBuild(d, 'medium', foot, f).geometry;
+        const p = g.getAttribute('position');
+        const idx = g.index?.array ?? [];
+        // Connected pieces (union–find over the index); a piece resting on another sits well above the ground.
+        const up = Array.from({ length: p.count }, (_, i) => i);
+        const root = (i: number): number => {
+          while (up[i] !== i) i = up[i] = up[up[i] ?? i] ?? i;
+          return i;
+        };
+        for (let i = 0; i < idx.length; i += 3) for (const k of [1, 2]) up[root(idx[i + k] ?? 0)] = root(idx[i] ?? 0);
+        const gap = new Map<number, number>();
+        const low = new Map<number, number>();
+        for (let i = 0; i < p.count; i++) {
+          const h = p.getY(i) - foot(p.getX(i));
+          if (h < (gap.get(root(i)) ?? Infinity)) {
+            gap.set(root(i), h);
+            low.set(root(i), i);
+          }
+        }
+        // The crack's floor and ledges are level at the mouth's highest ground (the sim's flat refuge), so skip them.
+        for (const [r, h] of gap) {
+          const at = new Vector3().fromBufferAttribute(p, low.get(r) ?? r);
+          if (h <= 0.1 || h >= 1 || (at.x > d.shelter.x0 - 1 && at.x < d.shelter.x1 + 1)) continue;
+          // A piece may rest on another (a boulder on a lower one) or tuck its foot into the knoll's mound: it hovers only
+          // if nothing is under its foot and the camera can see that gap.
+          if (blocked(g, at.setY(at.y - 0.01), down, h)) continue;
+          const others = new BufferGeometry().setAttribute('position', p).setIndex(Array.from(idx).filter((_, k) => root(idx[k - (k % 3)] ?? 0) !== r));
+          if (!blocked(others, at, view, 40)) hover.push(`${f} rock ${d.id} piece at x ${at.x.toFixed(1)} hovers ${h.toFixed(2)} m`);
+        }
+      }
+    expect(hover).toEqual([]);
+  }, 120_000);
 });

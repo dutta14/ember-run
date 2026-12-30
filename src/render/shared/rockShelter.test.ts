@@ -4,7 +4,8 @@ import { ROCK_OUTCROP_3D } from '../../config/look/three/refuges';
 import { rockColumnHash } from '../../sim/refugeTerrain';
 import type { Species } from '../../sim/species';
 import type { RefugeDefOf } from '../../sim/terrain';
-import { crackRise, mouthHeight, planRockSlots, rockApronAt, type RockSlot } from './rockShelter';
+import { World } from '../../sim/world';
+import { crackRise, mouthHeight, planRockSlots, rockApronAt, rockFormation, type RockSlot } from './rockShelter';
 
 const R = REFUGE_KINDS.rock;
 
@@ -93,6 +94,54 @@ describe('M9.98 rock shelter layout', () => {
     for (let row = 0; row < 3; row++) {
       const xs = out.slice(0, family.length).filter((s) => s.row === row).map((s) => s.x.toFixed(3));
       expect(new Set(xs).size).toBe(xs.length);
+    }
+  });
+});
+
+/** Every rock the sim plans in the first 2.5 km of `seed`'s run. */
+function plannedRocks(seed: number): RefugeDefOf<'rock'>[] {
+  const w = new World({ seed });
+  w.terrain.ensure(2500);
+  return w.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
+}
+
+/** `src/sim/` source text, tests excluded. */
+const SIM_SOURCES = Object.entries(import.meta.glob<string>('../../sim/**/*.ts', { query: '?raw', import: 'default', eager: true })).filter(
+  ([f]) => !/\.test\.ts$/.test(f),
+);
+
+describe('rockFormation over the sim’s own rocks (M9.98 decision 57, QA 2026-12-30)', () => {
+  it('draws about half the rocks the sim actually plans as piles and half as knolls', () => {
+    const forms = Array.from({ length: 120 }, (_, i) => plannedRocks(i + 1)).flat().map(rockFormation);
+    const piles = forms.filter((f) => f === 'pile').length;
+    expect(forms.length).toBeGreaterThan(150);
+    expect(piles / forms.length).toBeGreaterThan(0.35);
+    expect(piles / forms.length).toBeLessThan(0.65);
+  });
+
+  it('gives the same rock the same formation in a fresh world with the same seed', () => {
+    for (const seed of [3, 6, 7, 11, 42]) expect(plannedRocks(seed).map(rockFormation)).toEqual(plannedRocks(seed).map(rockFormation));
+  });
+
+  it('keeps the debug fixtures: seed 6 opens on a knoll at 730 m, seeds 7 and 11 on a pile', () => {
+    const first = (seed: number) => plannedRocks(seed)[0] as RefugeDefOf<'rock'>;
+    expect([first(6).x0, rockFormation(first(6))]).toEqual([730, 'knoll']);
+    expect(rockFormation(first(7))).toBe('pile');
+    expect(rockFormation(first(11))).toBe('pile');
+  });
+
+  it('picks from the mass seed only, so the sim’s span, mouth and mass size never change the drawn formation', () => {
+    const d = plannedRocks(6)[0] as RefugeDefOf<'rock'>;
+    const moved = { ...d, x0: d.x0 + 40, x1: d.x1 + 40, shelter: { x0: d.shelter.x0 + 40, x1: d.shelter.x1 + 40 }, mass: { ...d.mass, height: 8, depth: 12 } };
+    expect(rockFormation(moved)).toBe(rockFormation(d));
+  });
+
+  it('stays render-only: no sim file imports render code or three, or names the formation', () => {
+    expect(SIM_SOURCES.length).toBeGreaterThan(10);
+    for (const [file, src] of SIM_SOURCES) {
+      expect(src, file).not.toMatch(/from\s+['"][^'"]*\/render\//);
+      expect(src, file).not.toMatch(/from\s+['"]three['"]/);
+      expect(src, file).not.toMatch(/rockFormation|RockFormation/);
     }
   });
 });

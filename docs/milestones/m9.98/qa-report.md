@@ -159,3 +159,44 @@ No E2E flake was seen. The engineer's `m998-rock-shelter` checks state only, nev
 - Reduced motion and reduced flash (48–49): code review only, not driven.
 - The owner's side-by-side and phone checks (62, 69–71) and the art director's verdict (46).
 - Any pin movement a `CRAWL_S` retune would cause.
+
+## Formation rework, 2026-12-30
+
+Scope: `fa3ab0d..HEAD`, the rock refuge's look only. That covers the two formations (pile and knoll, decision 57), smooth shading with vertex colour, AO and moss (67), instanced plants, the actor-scale lift (66), the cost-cut pass (71) and heightM 9 (73). Checked against decisions 57–73, design-spec §2.2+ and the PM spec. Commit locally only; no push and no E2E (pending the first push).
+
+### Tests added (24, in 3 files)
+
+- `src/render/shared/rockShelter.test.ts` (+5): over the sim's own planned rocks (seeds 1–120 to 2,500 m: 114 piles and 140 knolls), the pick is about 50/50 and the same for the same seed. The fixtures hold (seed 6 gives a knoll at 730 m; seeds 7 and 11 give a pile). The pick reads the mass seed only, and no sim file imports render code or three or names the formation.
+- `src/render/three/refugeGround.test.ts` (+5):
+  - Both formations sit on `terrain.baseHeight` when built beyond the generated edge.
+  - The leak test places and scrolls away 6 laps of rocks, alternating High and Low. It tracks geometry, materials, instanced plants and their instance buffers through `'dispose'` events. The live count stays bounded, and after dispose nothing is left, including the shared shader-patched material.
+  - A resize to ×2.2 rebuilds once and disposes the old mesh. 30 frames at the same scale rebuild nothing.
+  - A tier change rebuilds once onto the plain material, then back.
+- `src/render/three/refugeKinds/rockOutcrop.test.ts` (+14, 5 of them `it.fails`). The grid is 27 shapes plus 12 mass corners, at ×1, ×1.25, ×1.9 and ×2.2, on every tier.
+  - The pile's opening covers `sx0..sx1`.
+  - The rock mesh stays at or under heightM 9, and within decision 69's budget (max pile 3,978/3,978/1,818; knoll 5,794/5,678/3,220).
+  - The knoll's plant budget holds, and a lower tier never has more plants.
+  - Knoll moss is on upward faces only, and no colour is per triangle.
+  - The build is deterministic per scale and taller at ×2.2.
+  - No visible piece hovers on a sloped base.
+
+`it.fails` is new to this repo. It marks a test of a filed defect (rows 18–21): the suite stays green, and the test turns red once the defect is fixed, at which point the engineer flips it to `it`. Each one names its row.
+
+Results: full unit suite 164 files, 3,529 passed and 5 expected failures; `typecheck` and `knip` are clean.
+
+### Visual sanity (debug hook, swiftshader; images kept outside git)
+
+Seeds 6 (knoll), 7 and 11 (pile), at 1280×720 (×1.9) and 844×390 (×2.2), on approach, sheltered and in fire. Compared with `scripts/out/m998-side-by-side/formations/A-boulder-pile.png` and `D-cave-hillside.png`, both formations read as intended. I saw no z-fighting, holes, floating or sunk boulders, or back wall. The effects sit on the mouth, and the apron flames stay low. In the knoll, the followers are dim inside a dark mouth.
+
+### Findings
+
+| # | Severity | Finding | Evidence | Suggested fix |
+| --- | --- | --- | --- | --- |
+| 18 | Minor | The knoll's jamb rocks reach up to 0.3 m into the ends of `[sx0, sx1]` at trail level (PM criterion 38: the drawn opening matches the shelter). Slots keep EDGE 0.3, so no animal is inside rock | `it.fails` "draws the knoll's opening…". Fails on about 20–30 of 27 shapes per scale, e.g. rock 294 at ×1 has a vertex at x 745.80 for sx0 746 | Clamp or shift the knoll's jamb pieces outside `[sx0, sx1]` below the mouth height, or pad the half-width |
+| 19 | Minor | The knoll's top shrubs reach about 9.83 m at ×2.2, over the manifest's heightM 9. Decision 73 measured only the rock mesh (8.96) | `it.fails` "keeps the plants on top at or under…" | Cap the shrub's y plus height at heightM, or set heightM to 10 and re-check criterion 59 |
+| 20 | Minor | At a mass corner (height 4–8 and depth 6–12 are independent hashes, so it can be planned), the pile's plants reach 2,388 triangles on High and Medium, over decision 69's 2,352 | `it.fails` "keeps the pile's plants within…" | Cap the pile's tufts at 24 on High and Medium, or amend decision 69 to 2,388 |
+| 21 | Minor | Slots stay at shelter ± EDGE while the tunnel, gap and veils narrow with depth and height. Some row B deer heads and side-ledge owlets are hidden by rock: the pile at ×1.9 hides 18/243 heads in row B, 8/81 in row C and 8/108 owlets; at ×2.2, 28/243 in row B; the knoll hides 1–4 per scale. At ×2.2 the right slot of row C (dx 3.70) misses the veils in 13 of 27 shapes per formation (PM criteria 41 and 42) | Both `it.fails` tests: "hangs a veil in front of every deeper row…" and "lets the camera see every sheltered follower's head…" | Clamp each row's slot x to the drawn opening's width at that depth and height, or widen the veils to the slots |
+| 22 | Observation | On the phone (×2.2, 844×390), the knoll's summit and the pile's top cross under the HUD's top row (stat bars and distance badge). Design-spec §2.2 allows this on phones if recorded. Desktop is clear | Screenshots of seeds 6 and 7 at 844×390 | Owner's call: accept it as recorded, or cap the lift on short viewports |
+| 23 | Observation | The pile's sheltered rabbits and deer read noticeably brighter than the knoll's, because the pile has no front veil (decision 71's trade-off). A deer's head reaches the top of the gap. Owner row 15 asked for no stage-lit followers | Sheltered screenshots of seeds 7 and 11 compared with seed 6 | Art director's call: a low-cost front veil or darker AO in the pile's gap |
+
+Not filed: on a sine-bumpy base (an artificial 0.25 m bump), a few pile boulders hover 0.08–0.31 m. On a smooth slope the most is 0.07 m, and the screenshots showed none. A faint orange glow on the pile's right boulder in the seed 7 desktop fire shot is probably a spark; I could not reproduce it.
