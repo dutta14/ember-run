@@ -1,11 +1,14 @@
-import { type Bone, Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture } from 'three';
+import { type Bone, type BufferGeometry, Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { KIT_SOCKETS, type KitPartName } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
 import { withOutlineNormals } from '../geometry';
 import { createActorLook } from '../look';
 import { MaterialAdapter } from './adaptMaterial';
 import { parseTree } from './treeConform';
+import { rockKitPlacer } from './generators/kitRock';
+import type { KitPartShape, KitShapes } from '../refugeKinds/rockKit';
 import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
 import { MATERIALS_3D } from '../../../config/look/three/scene';
 
@@ -113,10 +116,87 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
   };
 }
 
-/** Fetch and parse an authored entry's file for one tier: a tree through the tree conform, anything else as a model. */
+const at = new Vector3();
+
+/**
+ * Parse a refuge rock kit (contract 2, M9.982 architecture §3): no conform (a kit is authored in the game's frame, +Y
+ * up, its front +Z), each declared part's geometry kept in its own frame with its measured box, its mouth sockets
+ * (cores) and its triangles, and the kit's one material adapted to the game's look with no contour line. Placing a
+ * rock is `rockKit.place`; a copy with no placement is the whole file as authored (the debug placement).
+ */
+export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx: LookContext): Promise<ModelContent> {
+  const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  const look = createActorLook(ctx.fog, { ...MATERIALS_3D.DEFAULT_LOOK_SPEC, contour: 'large', length: entry.heightM ?? MATERIALS_3D.DEFAULT_LOOK_SPEC.length }, ctx.ember, 'content', false);
+  const adapter = new MaterialAdapter(ctx, look);
+  const geos: Partial<Record<KitPartName, BufferGeometry>> = {};
+  const shapes: KitShapes = {};
+  const sources = new Set<Material>();
+  let material: Material | null = null;
+  let triangles = 0;
+  gltf.scene.updateMatrixWorld(true);
+  for (const name of entry.parts ?? []) {
+    const node = gltf.scene.getObjectByName(name);
+    if (!(node instanceof Mesh)) throw new Error(`kit part "${name}" is not one mesh`);
+    const g = node.geometry as BufferGeometry;
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    const src = node.material as Material;
+    sources.add(src);
+    material ??= adapter.adapt(src, g.getAttribute('color') !== undefined).lit;
+    const tris = (g.index?.count ?? g.getAttribute('position').count) / 3;
+    triangles += tris;
+    const box = g.boundingBox;
+    if (!box) throw new Error(`kit part "${name}" has no geometry`);
+    const socket = (s: string): [number, number, number] | null => {
+      const o = node.getObjectByName(s);
+      if (!o) return null;
+      node.worldToLocal(o.getWorldPosition(at));
+      return [at.x, at.y, at.z];
+    };
+    const [l, r] = KIT_SOCKETS.map(socket);
+    const shape: KitPartShape = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], triangles: tris };
+    shapes[name] = l && r ? { ...shape, sockets: { l, r } } : shape;
+    geos[name] = g;
+  }
+  if (!material) throw new Error('a rock kit with no parts');
+  const placer = rockKitPlacer(ctx, { geos, shapes, material });
+  const textures = new Set<Texture>();
+  for (const m of sources) texturesOf(m, textures);
+  return {
+    form: 'model',
+    kind: 'authored',
+    stats: { triangles, bones: 0, bytes: bytes.byteLength },
+    look,
+    rockKit: placer,
+    instantiate(slot?: Object3D, placement?): ContentInstance {
+      const none = (): undefined => undefined;
+      const root = slot ?? new Group();
+      const placed = placement ? placer.place(root, placement) : null;
+      if (placed) return placed;
+      if (placement) throw new Error(`${entry.id}: the kit can't build rock ${placement.def.id}`);
+      for (const name of entry.parts ?? []) {
+        const g = geos[name];
+        if (g) root.add(new Mesh(g, material));
+      }
+      return { root, bone: none, socket: none, dispose: () => root.clear() };
+    },
+    dispose() {
+      placer.dispose();
+      for (const g of Object.values(geos)) g.dispose();
+      for (const t of textures) t.dispose();
+      for (const m of sources) m.dispose();
+      adapter.dispose();
+      look.dispose();
+    },
+  };
+}
+
+/** Fetch and parse an authored entry's file for one tier: a tree through the tree conform, a refuge kit as a kit, anything else as a model. */
 export async function loadAuthored(url: string, entry: ContentEntry, ctx: LookContext): Promise<ModelContent | KitContent> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const bytes = await res.arrayBuffer();
-  return entry.type === 'trees' ? parseTree(bytes, url) : parseAuthored(bytes, entry, ctx);
+  if (entry.type === 'trees') return parseTree(bytes, url);
+  return entry.parts ? parseRockKit(bytes, entry, ctx) : parseAuthored(bytes, entry, ctx);
 }

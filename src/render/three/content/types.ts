@@ -50,8 +50,24 @@ export interface ModelContent {
    * authored copy ignores it (its consumer fits it, `rockFit`).
    */
   instantiate(slot?: Object3D, placement?: RockPlacement): ContentInstance;
+  /** A refuge rock kit (contract 2, M9.982): builds a placement's rock from the kit's parts. */
+  readonly rockKit?: RockKitPlacer;
   /** Frees the shared geometry, materials and textures; instances never free them. */
   dispose(): void;
+}
+
+/**
+ * A refuge rock kit's builder (M9.982 architecture §3): `place` assembles the refuge's rock from the kit's parts into
+ * `slot` (pieces sharing the kit's geometry and material, plus the code-owned dressing), or returns null when the kit
+ * can't build that rock (the consumer draws the procedural one).
+ */
+export interface RockKitPlacer {
+  place(slot: Object3D, placement: RockPlacement): RockKitInstance | null;
+}
+
+/** A rock assembled from a kit: a copy whose mouth sockets landed at world x `mouth` (`socket_mouth_l`, `_r`). */
+export interface RockKitInstance extends ContentInstance {
+  readonly mouth: readonly [number, number];
 }
 
 /** The `batch` form: follower geometry only (body and limb shapes) for `SpeciesInstances`; motion is `FollowerMotionSpec`. */

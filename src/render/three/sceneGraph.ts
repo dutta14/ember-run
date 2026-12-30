@@ -85,7 +85,7 @@ export function buildScene(gl: WebGLRenderer, host: HTMLElement, content: Conten
   // ── M4.5 A1: the legacy halo is off by default (art review §3); `?halo=1` brings it back for comparison ──
   const haloOn = typeof location !== 'undefined' && new URLSearchParams(location.search).get('halo') === '1';
   const actors = new ActorsView(fog, time, haloOn, content.loader, content.ember);
-  const refuge = new RefugeLayer(fog, time, tiers.claim('refuge-rock', ['model'], { rebuild: (h) => refuge.redraw(h), count: (): number => refuge.rocksShown, wanted: (): number => refuge.rocks }));
+  const refuge = new RefugeLayer(fog, time, tiers.claim('refuge-rock', ['model'], { rebuild: (h) => refuge.redraw(h), count: (): number => refuge.rocksShown, wanted: (): number => refuge.rocks }), content.loader);
   const juice = new JuiceView(fog, time);
   scene.add(sky.sky, sky.overlay);
   for (const r of ridges.meshes) scene.add(r);

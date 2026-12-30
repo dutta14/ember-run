@@ -201,7 +201,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/content/debugPlace.ts:RGB_EVERY': 'debug placement tool, not in the game',
   'render/three/content/debugPlace.ts:STEP': 'debug placement tool, not in the game',
   'render/three/content/generators/fox.ts:FOX_SOCKETS': 'rig sockets: asset contract geometry',
-  'render/three/content/generators/rock.ts:up': 'axis vector, not an amount',
+  'render/three/content/generators/kitRock.ts:up': 'axis vector, not an amount',
   'render/three/content/poseQuadruped.ts:BOUND': 'gait leg phase pattern (Math.PI offsets)',
   'render/three/content/poseQuadruped.ts:TROT': 'gait leg phase pattern (Math.PI offsets)',
   'render/three/debugInfo.ts:PX1': 'readback scratch buffer',

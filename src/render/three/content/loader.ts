@@ -3,6 +3,7 @@ import { CONTENT_TYPES, type ContentEntry } from '../../../content/schema';
 import type { ContentRegistry } from '../../../content/registry';
 import type { ContentSwap } from '../../types';
 import { GENERATORS } from './generators';
+import { ROCK_KIT_IDS } from '../rockKits';
 import type { ContentHandle, ContentModel, LookContext } from './types';
 
 /** Builds the model behind one (entry, tier): a generator call or the authored file. */
@@ -31,6 +32,8 @@ export class ContentLoader {
   private readonly live = new Set<ContentHandle>();
   /** What each preloaded id draws: its own entry, or the fixture a debug swap put in its place. */
   private readonly drawn = new Map<string, ContentHandle>();
+  /** A lazily loaded id's debug swap (a refuge rock kit, M9.982): the fixture its consumer loads in its place. */
+  private readonly lazy = new Map<string, string>();
   private destroyed = false;
 
   constructor(
@@ -101,6 +104,11 @@ export class ContentLoader {
     if (prev) this.release(prev);
   }
 
+  /** The entry a lazily loaded id's consumer loads: its debug swap's fixture, else the id itself. */
+  source(id: string): string {
+    return this.lazy.get(id) ?? id;
+  }
+
   /** Every preloaded id and the handle it draws (debug: `content.drawn`). */
   drawnHandles(): ReadonlyMap<string, ContentHandle> {
     return this.drawn;
@@ -117,8 +125,10 @@ export class ContentLoader {
 
   private async swap({ id, fixture }: ContentSwap, tier: Tier): Promise<void> {
     const target = this.drawn.get(id);
-    if (!target) return this.note(`Swap "${id}:${fixture}": unknown content id "${id}"`);
+    if (!target && !LAZY.includes(id)) return this.note(`Swap "${id}:${fixture}": unknown content id "${id}"`);
     if (!this.registry.get(fixture)) return this.note(`Unknown swap fixture "${fixture}" for "${id}"`);
+    // A lazily loaded id isn't loaded here: its consumer loads the fixture when it first needs it, and checks the form.
+    if (!target) return void this.lazy.set(id, fixture);
     const h = await this.acquire(fixture, tier).catch(() => null);
     if (!h) return;
     const why = swapRejection(id, this.registry.get(fixture), h);
@@ -169,6 +179,9 @@ export class ContentLoader {
     if (!this.destroyed && !this.errors.includes(msg)) this.errors.push(msg);
   }
 }
+
+/** Ids their consumer loads when first needed, not preloaded: the refuge rock kits (M9.982, `RockKits`). */
+const LAZY: readonly string[] = Object.values(ROCK_KIT_IDS);
 
 /** The fixture each id's consumer accepts (architecture §3.4): motion, then form. Owls wait for the bird binding (M16 A2). */
 const ACCEPTS: Readonly<Record<string, readonly ['skinned' | 'static', 'model' | 'kit']>> = {

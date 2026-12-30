@@ -1,7 +1,7 @@
 import type { Object3D, WebGLRenderer } from 'three';
 import { SOCKETS, type SocketName, type Tier } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
-import type { ContentDrawn, ContentFacts } from '../../diagnostics';
+import type { ContentDrawn, ContentFacts, RockFact } from '../../diagnostics';
 import type { DebugAsset } from '../../types';
 import type { Display } from '../display';
 import type { Frame } from '../frame';
@@ -40,6 +40,8 @@ export interface ContentStage {
   readonly content: Pick<ContentLoader, 'preloaded' | 'gltfLoaded' | 'errors' | 'drawnHandles'>;
   readonly place: Pick<DebugPlace, 'facts'> | null;
   readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'missingFrames' | 'copies'> & { tier?: Tier | undefined } };
+  /** The rock refuges placed now (M9.982 pm-spec 26). */
+  readonly refuge?: { rockFacts(): RockFact[] };
 }
 
 /** What scenery's consumers drew of an id (`ContentTiers.drawnOf`); undefined for an id scenery doesn't draw. */
@@ -59,7 +61,8 @@ export function contentFacts(s: ContentStage, withDrawn: boolean, scenery: Scene
     const d = scenery.drawnOf(id) ?? s.actors.drawnOf(id);
     drawn[id] = { form: h.form, kind: h.kind, ...d, tier: d.tier ?? h.tier };
   }
-  return { ...facts, drawn };
+  const rocks = s.refuge?.rockFacts();
+  return rocks ? { ...facts, drawn, rocks } : { ...facts, drawn };
 }
 
 const drawn = (p: Placed): boolean => onScreen(p.inst.root);

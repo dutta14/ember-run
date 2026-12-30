@@ -4,6 +4,8 @@ import { refugeDanger, type Refuge } from '../../sim/refuges';
 import { lerp3 } from '../shared/palette';
 import { Batch } from './batch';
 import type { HandleOf } from './content/kit';
+import type { ContentLoader } from './content/loader';
+import type { RockFact } from '../diagnostics';
 import { h01, tierOfCaps, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
@@ -37,11 +39,11 @@ export class RefugeLayer {
   private readonly c = new Color();
   private time = 0;
 
-  /** `rock`: the `refuge-rock` content the rock refuges draw. */
-  constructor(fog: FogUniforms, time: { value: number }, rock: HandleOf<'model'>) {
+  /** `rock`: the `refuge-rock` content the rock refuges draw; `loader`: where their rock kits load from (M9.982). */
+  constructor(fog: FogUniforms, time: { value: number }, rock: HandleOf<'model'>, loader?: ContentLoader) {
     this.rings = new Batch({ cap: 40, facing: 'flat', shape: 'ring', additive: true, fog, time, renderOrder: 26 });
     this.glows = new Batch({ cap: 120, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 27 });
-    this.ground = new RefugeGround(fog, rock);
+    this.ground = new RefugeGround(fog, rock, loader);
     this.group.add(this.rings.mesh, this.glows.mesh, this.ground.group);
   }
 
@@ -187,6 +189,11 @@ export class RefugeLayer {
   /** Placed rocks the renderer drew this frame (debug `content.drawn`). */
   get rocksShown(): number {
     return this.ground.shown;
+  }
+
+  /** Every placed rock: formation, look and mouth sockets (debug `content.rocks`). */
+  rockFacts(): RockFact[] {
+    return this.ground.facts();
   }
 
   /** An authored rock's tier swap (`RefugeGround.redraw`). */

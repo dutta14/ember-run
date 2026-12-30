@@ -148,6 +148,19 @@ export interface ContentFacts {
   };
   /** With `diagnostics({ content: true })`: every preloaded id and the handle its gameplay view draws (pm-spec §4). */
   drawn?: Record<string, ContentDrawn>;
+  /** With `diagnostics({ content: true })`: every placed rock refuge (M9.982 pm-spec 26). */
+  rocks?: RockFact[];
+}
+
+/** One placed rock refuge (M9.982 pm-spec 26): how it draws and where its mouth sockets landed. */
+export interface RockFact {
+  /** The refuge's id. */
+  id: number;
+  formation: 'pile' | 'knoll';
+  /** `kit`: assembled from its formation's rock kit; `procedural`: the `refuge-rock` content (M9.98's rock, or a swap). */
+  look: 'kit' | 'procedural';
+  /** World x of `socket_mouth_l` and `socket_mouth_r`; null for a rock not built from a kit. */
+  sockets: [number, number] | null;
 }
 
 /** One gameplay view's content (pm-spec §4): the handle it draws and how many copies it drew on the last frame. */
