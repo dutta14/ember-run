@@ -34,7 +34,7 @@ import { PERCH, WEATHER_MOTION } from './look/motion';
 import { PALETTE } from './look/palette';
 import { QUALITY } from './look/quality';
 import { FIRE_3D, FLAME_3D, SMOKE_3D } from './look/three/fire';
-import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, STREAM_3D } from './look/three/refuges';
+import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_OUTCROP_3D, STREAM_3D } from './look/three/refuges';
 import { FRAME_3D, GRADE_3D, LIGHTING_3D, MATERIALS_3D, OVERLAY_3D, PERIMETER_3D, RIG_3D, SHADOWS_3D } from './look/three/scene';
 import { GROUND_3D, RIDGES_3D, TERRAIN_SHARED_3D } from './look/three/terrain';
 import { BACKDROP_ROWS_3D, BUILDER_3D, CONIFER_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, TREES_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D } from './look/three/trees';
@@ -189,26 +189,16 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/refugeKinds/meadow.ts:DRAW_ON', MEADOW_3D.DRAW_ON, '5380b33f'],
   ['render/three/refugeKinds/meadow.ts:DASH_M', MEADOW_3D.DASH_M, '340ca71c'],
   ['render/three/refugeKinds/rock.ts:C_DUST', render_three_refugeKinds_rock.C_DUST(), 'c7ea7753'],
-  ['render/three/refugeKinds/rockFit.ts:Z_MID', ROCK_FIT_3D.Z_MID, '1eaba082'],
-  ['render/three/refugeKinds/rockFit.ts:Z_HALF', ROCK_FIT_3D.Z_HALF, '291e1056'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_TOP', render_three_refugeKinds_rockOutcrop.C_TOP(), '71717e69'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_LIP', render_three_refugeKinds_rockOutcrop.C_LIP(), '73e30486'],
+  ['render/three/refugeKinds/rockOutcrop.ts:C_TOP', render_three_refugeKinds_rockOutcrop.C_TOP(), 'c7ea7753'],
   ['render/three/refugeKinds/rockOutcrop.ts:C_SHOULDER', render_three_refugeKinds_rockOutcrop.C_SHOULDER(), 'aba6056f'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SIDE', render_three_refugeKinds_rockOutcrop.C_SIDE(), 'bf7cefbc'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_FOOT', render_three_refugeKinds_rockOutcrop.C_FOOT(), '662e1fc3'],
+  ['render/three/refugeKinds/rockOutcrop.ts:C_SIDE', render_three_refugeKinds_rockOutcrop.C_SIDE(), 'eaadae2f'],
+  ['render/three/refugeKinds/rockOutcrop.ts:C_FOOT', render_three_refugeKinds_rockOutcrop.C_FOOT(), '84f4a078'],
   ['render/three/refugeKinds/rockOutcrop.ts:C_SOIL', render_three_refugeKinds_rockOutcrop.C_SOIL(), '09cac56d'],
   ['render/three/refugeKinds/rockOutcrop.ts:C_MOSS', render_three_refugeKinds_rockOutcrop.C_MOSS(), '0f81a5f2'],
   ['render/three/refugeKinds/rockOutcrop.ts:C_CRACK', render_three_refugeKinds_rockOutcrop.C_CRACK(), '1ec1eb68'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_TOP', ROCK_OUTCROP_3D.GLOW_TOP, 'e98db6cf'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_LIP', ROCK_OUTCROP_3D.GLOW_LIP, '4e80ab60'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_SIDE', ROCK_OUTCROP_3D.GLOW_SIDE, 'e88ff3d3'],
-  ['render/three/refugeKinds/rockOutcrop.ts:LIP_DROP', ROCK_OUTCROP_3D.LIP_DROP, '6c930236'],
-  ['render/three/refugeKinds/rockOutcrop.ts:BURY', ROCK_OUTCROP_3D.BURY, 'e98db6cf'],
-  ['render/three/refugeKinds/rockOutcrop.ts:SHOULDER_AT', ROCK_OUTCROP_3D.SHOULDER_AT, 'e99efff0'],
-  ['render/three/refugeKinds/rockOutcrop.ts:SHOULDER_OUT', ROCK_OUTCROP_3D.SHOULDER_OUT, '9f14c0c9'],
-  ['render/three/refugeKinds/rockOutcrop.ts:FOOT_OUT', ROCK_OUTCROP_3D.FOOT_OUT, 'ea421a5f'],
-  ['render/three/refugeKinds/rockOutcrop.ts:BASE_OUT', ROCK_OUTCROP_3D.BASE_OUT, '2b0d4e68'],
-  ['render/three/refugeKinds/rockOutcrop.ts:SKIRT_OUT', ROCK_OUTCROP_3D.SKIRT_OUT, 'ac0a47e4'],
+  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_TOP', ROCK_OUTCROP_3D.GLOW_TOP, 'ed8ffbb2'],
+  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_SIDE', ROCK_OUTCROP_3D.GLOW_SIDE, '6d9303c9'],
+  ['render/three/refugeKinds/rockOutcrop.ts:BURY', ROCK_OUTCROP_3D.BURY, '5380b33f'],
   ['render/three/refugeKinds/stream.ts:C_SPARK', render_three_refugeKinds_stream.C_SPARK(), '25050494'],
   ['render/three/refugeKinds/stream.ts:HUDDLE_Z', STREAM_3D.HUDDLE_Z, 'dab2ed8f'],
   ['render/three/ridges.ts:H_SCALE', RIDGES_3D.H_SCALE, 'c50b472a'],
@@ -306,7 +296,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/backdrop.ts:ROWS', dataOf(render_three_backdrop.ROWS), '35be9a0c'],
   ['render/three/flora/aspen.ts:FORKS0', dataOf(render_three_flora_aspen.FORKS0), '72316035'],
   ['render/three/flora/aspen.ts:FORKS1', dataOf(render_three_flora_aspen.FORKS1), 'd692b9e9'],
-  ['game/hints.ts:REFUGE_HINTS', dataOf(game_hints.REFUGE_HINTS), '4b86286f'],
+  ['game/hints.ts:REFUGE_HINTS', dataOf(game_hints.REFUGE_HINTS), '83de6a66'], // M9.98 copy.md §5: rock hint ids renamed (was 4b86286f)
   ['sim/species.ts:SPECIES', dataOf(sim_species.SPECIES), '8120aaa4'],
   ['audio/soundBank.ts:SOUNDS', dataOf(audio_soundBank.SOUNDS), 'f1750dbc'],
 ];
