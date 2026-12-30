@@ -55,6 +55,7 @@ export interface WorldCtx {
   smoke: number;
   /** The wildfire front (`wildFrontX`), sampled once after the embers step. */
   wildFront: number;
+  /** Where refuge `id`'s committed animals shelter (its kind's `shelterZone`) and the surface they rest on. */
   readonly refugeSpan: (id: number) => { x0: number; x1: number; waterY: number } | null;
   readonly onArrive: (refugeId: number) => void;
   readonly onEscape: (refugeId: number, n: number) => void;

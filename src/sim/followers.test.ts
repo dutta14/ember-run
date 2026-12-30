@@ -23,7 +23,7 @@ interface Rig {
   step(moveFoxToo?: boolean): void;
 }
 
-function rig(spawns: number[], foxX = 20, dense: [number, number] | null = null): Rig {
+function rig(spawns: number[], foxX = 20, dense: [number, number] | null = null, zone = { x0: 150, x1: 156, waterY: -0.6 }): Rig {
   const t = flatTerrain();
   if (dense) for (let c = dense[0]; c < dense[1]; c++) setColumn(t, c, { shrub: 0.7, canopy: 0.9 });
   t.rabbitSpawns.length = 0;
@@ -43,7 +43,7 @@ function rig(spawns: number[], foxX = 20, dense: [number, number] | null = null)
       r.time += DT;
       if (moveFoxToo) moveFox(r.fox, NO_INPUT, r.t, DT, r.events);
       r.fire.step(DT, 2.5, 1, rng, 0);
-      stepFollowers(r.f, r.fox, r.t, r.fire, 2.5, r.time, DT, r.events, () => ({ x0: 150, x1: 156, waterY: -0.6 }), (id) => r.arrivals.push(id));
+      stepFollowers(r.f, r.fox, r.t, r.fire, 2.5, r.time, DT, r.events, () => zone, (id) => r.arrivals.push(id));
     },
   };
   return r;
@@ -154,6 +154,23 @@ describe('followers', () => {
     expect(r.arrivals).toEqual([0]);
     expect(r.f.rabbits[0]?.state).toBe('sheltered');
     expect(r.f.line).toHaveLength(0);
+  });
+
+  it('shelters committed animals only inside a rock’s crack mouth, however far the fox runs on, and keeps them there', () => {
+    const mouth = { x0: 158, x1: 162, waterY: 0 };
+    const r = rig([30, 34, 38], 20, null, mouth);
+    while (r.fox.x < 150) r.step();
+    expect(commitLine(r.f, 0, r.time)).toBe(3);
+    for (let i = 0; i < 600; i++) {
+      r.step();
+      for (const a of r.f.rabbits) if (a.state === 'committed') expect(a.x < mouth.x0 || a.x >= mouth.x1).toBe(true);
+    }
+    expect(r.fox.x).toBeGreaterThan(mouth.x1 + 20);
+    expect(r.f.rabbits.map((a) => a.state)).toEqual(['sheltered', 'sheltered', 'sheltered']);
+    for (const a of r.f.rabbits) {
+      expect(a.x).toBeGreaterThanOrEqual(mouth.x0);
+      expect(a.x).toBeLessThan(mouth.x1);
+    }
   });
 });
 

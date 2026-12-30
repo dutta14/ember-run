@@ -5,8 +5,8 @@ import { fitRock } from './rockFit';
 import { ROCK_FIT_3D } from '../../../config/look/three/refuges';
 
 function rock(x0: number, x1: number, foot: number, top: number): RefugeDefOf<'rock'> {
-  const mid = (x0 + x1) / 2;
-  return { id: 1, kind: 'rock', x0, x1, bedY: foot, waterY: top, boulders: [{ x0, x1: mid, foot, top: top - 0.3 }, { x0: mid, x1, foot: foot + 0.2, top }] };
+  const sx0 = Math.floor((x0 + x1) / 2) - 2;
+  return { id: 1, kind: 'rock', x0, x1, bedY: foot, waterY: foot, shelter: { x0: sx0, x1: sx0 + 4 }, mass: { height: top - foot, depth: 8, seed: 1 } };
 }
 
 function fitted(def: RefugeDefOf<'rock'>): { root: Object3D; box: Box3 } {
@@ -17,7 +17,7 @@ function fitted(def: RefugeDefOf<'rock'>): { root: Object3D; box: Box3 } {
 }
 
 describe('fitRock (M9 WP-3: an authored rock refuge fitted per placement)', () => {
-  it('stretches the model over the boulders span and height, seated on the lowest foot at the outcrop depth', () => {
+  it('stretches the model over the outcrop span and mass height, seated on the trail at the outcrop depth', () => {
     const { box } = fitted(rock(10, 16, 2, 4.5));
     expect(box.min.x).toBeCloseTo(10);
     expect(box.max.x).toBeCloseTo(16);

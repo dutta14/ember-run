@@ -6,7 +6,7 @@ import { CELL_BURNT, FireGrid, KIND_BACKBURN } from '../sim/fire';
 import { createFox, type FoxState } from '../sim/fox';
 import { createRng } from '../kernel/rng';
 import { flatTerrain, setColumn } from '../sim/testHelpers';
-import type { Terrain } from '../sim/terrain';
+import type { RefugeDef, Terrain } from '../sim/terrain';
 import type { GameEvent } from '../sim/types';
 import {
   Feel,
@@ -31,7 +31,10 @@ function fakeWorld(opts: { burning?: boolean; water?: boolean } = {}): FeelWorld
     terrain: { isWater: () => opts.water ?? false, heightAt: (x: number) => terrain.heightAt(x) },
     fire: { intensityAt: () => (opts.burning ? 1 : 0), isBurning: () => opts.burning ?? false, isSpent: () => false },
     followers: { rabbits: [{ id: 7, x: 31, state: 'following', kind: 'rabbit' }], line: [3, 7], carried: [] },
-    refuges: new Map([[0, { def: { x0: 100, x1: 110 } }]]),
+    refuges: new Map<number, { def: RefugeDef }>([
+      [0, { def: { kind: 'stream', id: 0, x0: 100, x1: 110, bedY: 0, waterY: 0 } }],
+      [1, { def: { kind: 'rock', id: 1, x0: 200, x1: 224, bedY: 0, waterY: 0, shelter: { x0: 208, x1: 212 }, mass: { height: 6, depth: 9, seed: 1 } } }],
+    ]),
   };
 }
 
@@ -104,6 +107,13 @@ describe('feel cues', () => {
       { type: 'emberDenied', reason: 'noEmber' },
       { type: 'spotFire', toX: 50 },
     ]);
+  });
+
+  it('places a rock’s stone scrape at its crack mouth, not the middle of its span', () => {
+    const w = fakeWorld();
+    const feel = ready(w);
+    const cues = feel.update(w, [{ type: 'refugeEntered', refugeId: 1, kind: 'rock' }], DT).cues;
+    expect(cues).toEqual([{ type: 'refugeEntered', refugeId: 1, kind: 'rock', x: 210 }]);
   });
 
   it('produces no cue for an idle rabbit fleeing', () => {

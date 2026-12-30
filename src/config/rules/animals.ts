@@ -33,23 +33,39 @@ export const REFUGE_KINDS = {
   /** Streams take any number of animals (M3 behaviour). */
   stream: { CAPACITY: Infinity, SCORE_MULT: 1 },
   rock: {
-    CAPACITY: 4,
+    /** M9.98 decision 4: a crack holds a family; the limit now comes from timing (the crawl window). */
+    CAPACITY: Infinity,
     SCORE_MULT: 1,
     /** Rocks may replace streams from this x on, never twice in a row (how often: the biome's `refuges.ROCK_CHANCE`). */
     FROM_X: 600,
-    W_MIN: 6,
-    W_MAX: 9,
-    /** Each boulder's top rises this far above the highest ground under it (hashed per boulder). */
-    RAISE_MIN: 0.6,
-    RAISE_MAX: 1.1,
-    /** Largest step between neighbouring boulders (the fox stays grounded below 0.6). */
-    MAX_STEP: 0.35,
-    /** Spans this wide or wider get 3 boulders, narrower ones 2. */
-    THREE_FROM_W: 8,
-    /** No trees within this many metres of either edge. */
-    CLEAR_M: 6,
+    /** The outcrop's extent along the trail (whole metres, kind RNG). */
+    SPAN_MIN: 20,
+    SPAN_MAX: 30,
+    /** The crack's mouth: this wide, with at least `MOUTH_INSET` of rock on either side. */
+    MOUTH_W: 4,
+    MOUTH_INSET: 6,
+    /** Thin apron fuel this far either side of the outcrop. */
+    APRON_M: 8,
+    /** No trees (so no canopy) within this many metres of either outcrop edge, apron included. */
+    CLEAR_M: 18,
+    /** Span ground fuel: MIN + (MAX − MIN)·h, h a per-column hash (decision 9: no sim bare holes). */
+    SPAN_GROUND_MIN: 0.22,
+    SPAN_GROUND_MAX: 0.34,
+    APRON_GROUND_MIN: 0.25,
+    APRON_GROUND_MAX: 0.4,
+    /** Drawn mass (render only; the sim never reads it). */
+    MASS_HEIGHT_MIN: 4,
+    MASS_HEIGHT_MAX: 8,
+    MASS_DEPTH_MIN: 6,
+    MASS_DEPTH_MAX: 12,
+    /** Render only: span and apron columns whose hash is below this are drawn bare (granite, gravel, lichen). */
+    BARE_DRAW_BELOW: 0.3,
+    /** Radiant heat is sampled at the mouth centre over this radius. */
     EXPOSURE_RADIUS: 15,
-    EXPOSURE_MULT: 1.5,
+    /** Inside the crack the line takes this share of the open exposure… */
+    SHELTER_MULT: 0.25,
+    /** …except for this long after the latest animal crawled in (each arrival restarts it). */
+    CRAWL_S: 2,
     CLOSE_CALL_PEAK: 0.18,
     CLOSE_CALL_POINTS: 50,
   },

@@ -9,6 +9,15 @@ import type { EmberEntity, EmberObs } from './env';
 type EmberPolicy = Policy<EmberObs, Input>;
 type RefugeObs = Extract<EmberEntity, { kind: 'refuge' }>;
 
+/**
+ * Where the line shelters in `r`, relative to the fox: a rock's crack mouth (M9.98 decision 12), any other refuge's
+ * span. Null while a rock's mouth is out of view.
+ */
+function shelterOf(r: RefugeObs): { readonly dx: number; readonly dxEnd: number } | null {
+  if (r.refuge !== 'rock') return r;
+  return r.shelterDx !== undefined && r.shelterDxEnd !== undefined ? { dx: r.shelterDx, dxEnd: r.shelterDxEnd } : null;
+}
+
 /** Keeps the random policy's draws apart from the world's own streams for the same seed. */
 const RANDOM_SALT = 0x9b05688c;
 
@@ -46,8 +55,8 @@ const DASH_SPARE = 0.6;
 
 /**
  * A fair scripted player (decision 8): it sees only the observation. Embers come from running through a drift or
- * past the flames, as a player's do. With animals in tow it backburns before the next stream or rock, stops in it so
- * they shelter, then runs on. With none it leaps them.
+ * past the flames, as a player's do. With animals in tow it backburns before the next stream or rock, stops in it (a
+ * rock's crack mouth) so they shelter, then runs on. With none it leaps them.
  */
 export function autopilot(): EmberPolicy {
   let phase: 'running' | 'sheltering' | 'leaving' = 'running';
@@ -68,20 +77,24 @@ export function autopilot(): EmberPolicy {
     const { self, ground, front, entities } = obs;
     const refuges = entities.filter((e): e is RefugeObs => e.kind === 'refuge' && e.refuge !== 'meadow');
     const following = entities.some((e) => e.kind === 'animal' && e.state === 'following');
-    const under = refuges.find((r) => r.dx <= 0 && r.dxEnd > 0) ?? null;
+    const under = refuges.find((r) => {
+      const z = shelterOf(r);
+      return z !== null && z.dx <= 0 && z.dxEnd > 0;
+    }) ?? null;
+    const zone = under === null ? null : shelterOf(under);
     const usable = (r: RefugeObs): boolean => r.state === 'idle' || r.state === 'sheltering';
     const target = phase !== 'leaving' && (following || self.owlets > 0) ? refuges.find((r) => r.dxEnd > 0 && usable(r)) : undefined;
     dropWait = Math.max(0, dropWait - 1);
     air = self.grounded ? 0 : air + 1;
 
     if (phase === 'leaving' && under === null) phase = 'running';
-    if (phase === 'running' && self.grounded && under !== null && under === target && under.dx <= -0.5) {
+    if (phase === 'running' && self.grounded && zone !== null && under === target && zone.dx <= -0.5) {
       phase = 'sheltering';
       sheltered = 0;
     }
     if (phase === 'sheltering') {
       sheltered++;
-      if (under !== null && sheltered < SHELTER) return { left: self.vx > 0.2 || under.dx + under.dxEnd < 0 };
+      if (zone !== null && sheltered < SHELTER) return { left: self.vx > 0.2 || zone.dx + zone.dxEnd < 0 };
       phase = 'leaving';
     }
 

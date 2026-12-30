@@ -1,4 +1,5 @@
 import { SIM } from '../config/rules/engine';
+import { rulesOf } from '../sim/refugeKinds';
 import { NO_INPUT, type Input } from '../sim/types';
 import type { World } from '../sim/world';
 
@@ -36,6 +37,8 @@ export class Autopilot {
     const fox = w.fox;
     const target = w.refuges.get(this.plan.refuge);
     const def = target?.def;
+    // Where the line shelters: a rock's crack mouth, any other refuge's span (M9.98 decision 12).
+    const zone = def ? rulesOf(def).shelterZone(def) : { x0: 0, x1: 0 };
 
     if (def && this.phase === 'approach') {
       const off = this.plan.backburnOffset;
@@ -49,13 +52,13 @@ export class Autopilot {
           this.dropped = true;
         }
       }
-      if (fox.grounded && fox.x >= def.x0 + 0.5 && fox.x < def.x1) {
+      if (fox.grounded && fox.x >= zone.x0 + 0.5 && fox.x < zone.x1) {
         this.phase = 'sheltering';
         this.enteredAt = w.time;
       }
     }
     if (def && target && this.phase === 'sheltering') {
-      const mid = (def.x0 + def.x1) / 2;
+      const mid = (zone.x0 + zone.x1) / 2;
       o.right = false;
       if (fox.vx > 0.2 || fox.x > mid) o.left = true;
       const waiting = w.followers.rabbits.some((r) => r.state === 'committed');

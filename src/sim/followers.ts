@@ -273,6 +273,13 @@ export function shelteredWeight(f: FollowerState, refugeId: number): number {
   return scoreWeight(kinds);
 }
 
+/** When the latest animal sheltered at `refugeId` arrived (its `stateT`); -Infinity with none there. */
+export function latestShelterT(f: FollowerState, refugeId: number): number {
+  let t = -Infinity;
+  for (const r of f.rabbits) if (r.state === 'sheltered' && r.refugeId === refugeId && r.stateT > t) t = r.stateT;
+  return t;
+}
+
 /** Read-only counts for the snapshot/HUD/hints. */
 export function summarize(f: FollowerState, foxX: number): FollowerSummary {
   const line = perSpecies(0);

@@ -62,7 +62,7 @@ async function main() {
   try {
     const agents = await import(bundle);
     const seeds = agents.parseSeeds(o.seeds);
-    const crawl = o.crawl === undefined ? (agents.ROCK_CRAWL_S ?? 2) : Number(o.crawl);
+    const crawl = o.crawl === undefined ? (agents.rockCrawlS?.() ?? 2) : Number(o.crawl);
     const jobs = Math.max(1, Math.min(Number(o.jobs) || 1, seeds.length));
     const start = performance.now();
     const shards = Array.from({ length: jobs }, (_, j) => seeds.filter((_, i) => i % jobs === j));

@@ -1,5 +1,5 @@
 import type { ZoneRule } from '../kernel/zone';
-import { resolveSheltered, shelteredWeight } from './followers';
+import { latestShelterT, resolveSheltered, shelteredWeight } from './followers';
 import { closeCallPoints, refugeBankPoints, stepRefuge, type Refuge } from './refuges';
 import type { WorldCtx, WorldState } from './worldCtx';
 
@@ -10,7 +10,7 @@ import type { WorldCtx, WorldState } from './worldCtx';
  */
 export const REFUGE_ZONE: ZoneRule<Refuge, WorldCtx> = {
   resolve(r, c, dt) {
-    const outcome = stepRefuge(r, c.w.fire, c.w.embers.backburns, c.wind, dt, c.wildFront);
+    const outcome = stepRefuge(r, c.w.fire, c.w.embers.backburns, c.wind, dt, c.wildFront, c.w.time - latestShelterT(c.w.followers, r.def.id));
     return outcome === 'banked' ? 'delivered' : outcome ?? 'pending';
   },
   settle(r, outcome, { w }) {

@@ -11,11 +11,9 @@ const size = new Vector3();
  * centred on the span and at `Z_MID`. The procedural rock needs no fit: it is built for `def`.
  */
 export function fitRock(root: Object3D, def: RefugeDefOf<'rock'>): void {
-  const bs = def.boulders;
-  const x0 = Math.min(...bs.map((b) => b.x0));
-  const x1 = Math.max(...bs.map((b) => b.x1));
-  const foot = Math.min(...bs.map((b) => b.foot));
-  const top = Math.max(...bs.map((b) => b.top));
+  const { x0, x1 } = def;
+  const foot = def.waterY;
+  const top = def.waterY + def.mass.height;
   root.position.set(0, 0, 0);
   root.scale.set(1, 1, 1);
   root.updateMatrixWorld(true);

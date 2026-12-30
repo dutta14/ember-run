@@ -18,7 +18,16 @@ export type EmberEntity =
   | { readonly kind: 'animal'; readonly species: Species; readonly dx: number; readonly state: AnimalState }
   /** A drifting ember, falling or smouldering on the ground; `dy` is relative to the fox. */
   | { readonly kind: 'ember'; readonly dx: number; readonly dy: number; readonly landed: boolean }
-  | { readonly kind: 'refuge'; readonly refuge: RefugeKind; readonly dx: number; readonly dxEnd: number; readonly state: RefugeStatus };
+  /** `shelterDx`/`shelterDxEnd` (rocks only): the crack mouth, where the line commits and shelters. */
+  | {
+      readonly kind: 'refuge';
+      readonly refuge: RefugeKind;
+      readonly dx: number;
+      readonly dxEnd: number;
+      readonly state: RefugeStatus;
+      readonly shelterDx?: number;
+      readonly shelterDxEnd?: number;
+    };
 
 export interface EmberObs {
   /** `ember`: one in the mouth. `owlets`: how many ride on the back. */
@@ -135,7 +144,13 @@ function entitiesOf(w: World, x: number, y: number): EmberEntity[] {
   for (const d of w.embers.drifts) if (inWindow(d.x - x)) out.push({ kind: 'ember', dx: d.x - x, dy: d.y - y, landed: d.landed });
   for (const r of w.refuges) {
     const span = spanObs(r.def.x0, r.def.x1, x);
-    if (span) out.push({ kind: 'refuge', refuge: r.def.kind, ...span, state: r.state });
+    if (!span) continue;
+    const mouth = r.def.kind === 'rock' ? spanObs(r.def.shelter.x0, r.def.shelter.x1, x) : null;
+    out.push(
+      mouth
+        ? { kind: 'refuge', refuge: r.def.kind, ...span, state: r.state, shelterDx: mouth.dx, shelterDxEnd: mouth.dxEnd }
+        : { kind: 'refuge', refuge: r.def.kind, ...span, state: r.state },
+    );
   }
   return out;
 }

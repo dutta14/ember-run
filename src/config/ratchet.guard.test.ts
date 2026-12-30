@@ -265,6 +265,7 @@ const ALLOW: Readonly<Record<string, string>> = {
   'sim/refugeKinds.ts:REFUGE_RULES': 'kind behaviour wiring config to code; literals are 0 / structural',
   'sim/refugeRegistry.ts:RUNTIME_ID_BASE': 'id namespace offset',
   'sim/refugeTerrain.ts:REFUGE_TERRAIN': 'kind terrain wiring config to code; literals are structural',
+  'sim/refugeTerrain.ts:ROCK_HASH_K': 'hash salt for the rock column hash and mass (terrainParity depends on it)',
   'sim/rng.ts:RNG_STREAMS': 'PRNG stream salts (GOLDEN depends on them)',
   'sim/species.ts:NO_LOAD': 'zero load (identity)',
   'sim/weather.ts:NEUTRAL_EFFECT': 'identity effect',

@@ -2,7 +2,7 @@ import type { BiomeGameplay } from '../biomes/gameplay';
 import { REFUGE_KINDS } from '../config/rules/animals';
 import { TERRAIN } from '../config/rules/world';
 import { hash01, type Rng } from '../kernel/rng';
-import type { RefugeDefOf, RockBoulder, TerrainRefugeKind } from './terrain';
+import type { RefugeDefOf, TerrainRefugeKind } from './terrain';
 
 /** A terrain refuge as the generator plans it (meadows are made at runtime, never here). */
 export type TerrainRefugeDef = { [K in TerrainRefugeKind]: RefugeDefOf<K> }[TerrainRefugeKind];
@@ -33,6 +33,13 @@ interface RefugeTerrainRow<K extends TerrainRefugeKind = TerrainRefugeKind> {
   readonly surface: RefugeSurface;
   /** No trees within this many metres of the span. */
   readonly treeClearM: number;
+  /** Ground fuel of span column `col` (shrub and canopy are always 0 in a span). */
+  spanGround(def: RefugeDefOf<K>, col: number): number;
+  /**
+   * Thin fuel either side of the span: `m` metres wide, ground from `ground`, shrub and canopy 0. Written after the
+   * column's main draws, so the main RNG sequence doesn't depend on it. Null: the biome's fuel runs up to the span.
+   */
+  readonly apron: { readonly m: number; ground(def: RefugeDefOf<K>, col: number): number } | null;
 }
 
 const R = REFUGE_KINDS.rock;
@@ -48,6 +55,8 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
     height: (def) => def.bedY,
     surface: 'water',
     treeClearM: 1,
+    spanGround: () => 0,
+    apron: null,
   },
   rock: {
     placement: {
@@ -56,55 +65,51 @@ export const REFUGE_TERRAIN: { readonly [K in TerrainRefugeKind]: RefugeTerrainR
       },
       chanceOf: (refuges) => refuges.ROCK_CHANCE,
     },
-    // A5: a granite outcrop (2–3 flat-topped boulders) with no fuel, no water and no trees.
+    // M9.98: a granite outcrop beside a flat trail, with a crack (the shelter mouth) the line crawls into.
     plan: ({ id, x0, kindRng, baseHeight }) => {
-      const x1 = x0 + kindRng.int(R.W_MIN, R.W_MAX);
-      const boulders = planBoulders(id, x0, x1, baseHeight);
-      const top = Math.max(...boulders.map((b) => b.top));
-      return { kind: 'rock', id, x0, x1, bedY: top, waterY: top, boulders };
+      const span = kindRng.int(R.SPAN_MIN, R.SPAN_MAX);
+      const sx0 = x0 + kindRng.int(R.MOUTH_INSET, span - R.MOUTH_INSET - R.MOUTH_W);
+      const shelter = { x0: sx0, x1: sx0 + R.MOUTH_W };
+      const floor = baseHeight((shelter.x0 + shelter.x1) / 2);
+      return { kind: 'rock', id, x0, x1: x0 + span, bedY: floor, waterY: floor, shelter, mass: rockMass(id, x0) };
     },
-    height: (def, base, col) => boulderAt(def.boulders, col)?.top ?? base,
+    height: (_def, base) => base,
     surface: 'slab',
     get treeClearM(): number {
       return R.CLEAR_M;
     },
+    spanGround: (def, col) => R.SPAN_GROUND_MIN + (R.SPAN_GROUND_MAX - R.SPAN_GROUND_MIN) * rockColumnHash(def.id, col),
+    apron: {
+      get m(): number {
+        return R.APRON_M;
+      },
+      ground: (def, col) => R.APRON_GROUND_MIN + (R.APRON_GROUND_MAX - R.APRON_GROUND_MIN) * rockColumnHash(def.id, col),
+    },
   },
 };
 
+/** Spreads refuge ids across the hash so neighbouring rocks don't share a fuel pattern. */
+const ROCK_HASH_K = 7919;
+
 /**
- * The outcrop's blocks: hashed from the refuge id (no RNG draws, so no seed's stream moves). Each
- * is at least 2 columns, rises `RAISE_MIN…RAISE_MAX` over its highest ground, and steps at most
- * `MAX_STEP` from its neighbour.
+ * Rock column hash `h` in [0, 1): the span and apron fuel load (sim) and the drawn bare patches (render, `h` below
+ * `BARE_DRAW_BELOW`) read the same value, so the art's bare stone sits on the sim's thinnest fuel. No RNG draws.
  */
-function planBoulders(id: number, x0: number, x1: number, baseHeight: (x: number) => number): RockBoulder[] {
-  const n = x1 - x0 >= R.THREE_FROM_W ? 3 : 2;
-  const out: RockBoulder[] = [];
-  let a = x0;
-  for (let i = 0; i < n; i++) {
-    const left = x1 - a;
-    const rest = n - i - 1;
-    const want = Math.round(left / (rest + 1) + (hash01(id, i) - 0.5) * 1.5);
-    const b = rest === 0 ? x1 : a + Math.min(left - 2 * rest, Math.max(2, want));
-    let ground = -Infinity;
-    let foot = Infinity;
-    for (let c = a - 1; c <= b; c++) {
-      const h = baseHeight(c);
-      ground = Math.max(ground, h);
-      foot = Math.min(foot, h);
-    }
-    let top = ground + R.RAISE_MIN + hash01(id, i + 7) * (R.RAISE_MAX - R.RAISE_MIN);
-    const prev = out[i - 1];
-    if (prev) top = Math.max(ground + R.RAISE_MIN * 0.75, Math.min(prev.top + R.MAX_STEP, Math.max(prev.top - R.MAX_STEP, top)));
-    out.push({ x0: a, x1: b, top, foot });
-    a = b;
-  }
-  return out;
+export function rockColumnHash(id: number, col: number): number {
+  return hash01(id * ROCK_HASH_K, col);
 }
 
-/** The boulder over column `col`, if any. */
-export function boulderAt(boulders: readonly RockBoulder[], col: number): RockBoulder | null {
-  for (const b of boulders) if (col >= b.x0 && col < b.x1) return b;
-  return null;
+/**
+ * The drawn mass (render only): hashed from the id and the outcrop's start, so it costs no RNG draw, nothing in the sim
+ * reads it, and rock #2 on one seed doesn't copy rock #2 on another.
+ */
+function rockMass(id: number, x0: number): { height: number; depth: number; seed: number } {
+  const k = id * ROCK_HASH_K + x0 * 31 + 1;
+  return {
+    height: R.MASS_HEIGHT_MIN + (R.MASS_HEIGHT_MAX - R.MASS_HEIGHT_MIN) * hash01(k, 1),
+    depth: R.MASS_DEPTH_MIN + (R.MASS_DEPTH_MAX - R.MASS_DEPTH_MIN) * hash01(k, 2),
+    seed: Math.floor(hash01(k, 3) * 0x7fffffff),
+  };
 }
 
 /** The terrain row for `def`, typed so it takes that def. */

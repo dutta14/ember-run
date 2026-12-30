@@ -21,8 +21,13 @@ interface RefugeRules<K extends RefugeKind = RefugeKind> {
   canCommit(fox: Readonly<FoxState>, def: RefugeDefOf<K>): boolean;
   /** Seconds `canCommit` must hold in a row before the line commits (0 = at once). */
   commitHoldS: number;
-  /** Exposure of the sheltering animals now (fails above `REFUGE.FAIL_EXPOSURE` for `FAIL_TIME`). */
-  exposure(def: RefugeDefOf<K>, fire: FireGrid, wind: number): number;
+  /**
+   * Exposure of the sheltering animals now (fails above `REFUGE.FAIL_EXPOSURE` for `FAIL_TIME`). `sinceArrival`:
+   * seconds since the latest animal sheltered here, from its `stateT` (the rock's crawl window).
+   */
+  exposure(def: RefugeDefOf<K>, fire: FireGrid, wind: number, sinceArrival: number): number;
+  /** Where committed animals shelter: they settle on reaching `[x0, x1)` and stay there. */
+  shelterZone(def: RefugeDefOf<K>): { readonly x0: number; readonly x1: number };
   /** Banks at once, on top of the base rules. `wildFront` is the step's wildfire front (`wildFrontX`). */
   extraBank(def: RefugeDefOf<K>, fire: FireGrid, wildFront: number): boolean;
   /** Fails at once, on top of the base exposure rule. */
@@ -64,6 +69,14 @@ function wildInSpan(def: RefugeDef, fire: FireGrid): boolean {
 const R = REFUGE_KINDS.rock;
 const M = REFUGE_KINDS.meadow;
 
+/** The whole span shelters (streams, meadows). */
+const wholeSpan = (def: RefugeDef): RefugeDef => def;
+
+/** The middle of a rock's crack mouth: where its animals huddle, its heat is sampled and its effects sit. */
+export function mouthMid(def: RefugeDefOf<'rock'>): number {
+  return (def.shelter.x0 + def.shelter.x1) / 2;
+}
+
 export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
   stream: {
     get capacity(): number {
@@ -72,6 +85,7 @@ export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
     canCommit: (fox) => fox.grounded && fox.inWater,
     commitHoldS: 0,
     exposure: baseExposure,
+    shelterZone: wholeSpan,
     extraBank: never,
     extraFail: never,
     get valveS(): number {
@@ -89,10 +103,15 @@ export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
     get capacity(): number {
       return R.CAPACITY;
     },
-    canCommit: (fox) => fox.grounded,
+    // M9.98: the line peels off into the crack as the fox runs grounded over its mouth (no stop, no hold).
+    canCommit: (fox, def) => fox.grounded && fox.x >= def.shelter.x0 && fox.x < def.shelter.x1,
     commitHoldS: 0,
-    // A5: radiant heat only, from further out and hotter (no water to cool them).
-    exposure: (def, fire, wind) => fire.exposureAt((def.x0 + def.x1) / 2, R.EXPOSURE_RADIUS, wind) * R.EXPOSURE_MULT,
+    // Physics note §2: open radiant heat at the mouth while an animal is still crawling in, then the crack's cut.
+    exposure: (def, fire, wind, sinceArrival) => {
+      const open = fire.exposureAt(mouthMid(def), R.EXPOSURE_RADIUS, wind);
+      return sinceArrival < R.CRAWL_S ? open : open * R.SHELTER_MULT;
+    },
+    shelterZone: (def) => def.shelter,
     extraBank: (def, _fire, wildFront) => wildFront >= def.x1,
     extraFail: never,
     get valveS(): number {
@@ -124,6 +143,7 @@ export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
     },
     exposure: (def, fire, wind) =>
       Math.max(baseExposure(def, fire, wind), smoulderFloor(def.burntAt, fire.time)),
+    shelterZone: wholeSpan,
     extraBank: never,
     extraFail: wildInSpan,
     get valveS(): number {

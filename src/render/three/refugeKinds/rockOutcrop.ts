@@ -1,6 +1,22 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import { GROUND_ART } from '../../../config/look/ground';
-import type { RefugeDefOf, RockBoulder } from '../../../sim/terrain';
+import type { RefugeDefOf } from '../../../sim/terrain';
+
+interface RockBoulder {
+  readonly x0: number;
+  readonly x1: number;
+  readonly top: number;
+  readonly foot: number;
+}
+
+/** Interim blocks over the span (WP-2); the WP-3 outcrop replaces them. */
+function blocksOf(def: RefugeDefOf<'rock'>): RockBoulder[] {
+  const top = def.waterY + def.mass.height;
+  return [
+    { x0: def.x0, x1: def.shelter.x0, top, foot: def.waterY },
+    { x0: def.shelter.x1, x1: def.x1, top, foot: def.waterY },
+  ];
+}
 import { h01 } from '../frame';
 import { ROCK_FIT_3D, ROCK_OUTCROP_3D, ROCK_OUTCROP_COLORS_3D } from '../../../config/look/three/refuges';
 import { liveColor } from '../liveColor';
@@ -135,7 +151,7 @@ function satellites(o: Out, def: RefugeDefOf<'rock'>): void {
     const salt = def.id * 29 + k * 11 + 500;
     const front = false;
     const x = def.x0 - 0.5 + h01(salt, 1) * w;
-    const b = def.boulders.find((q) => x >= q.x0 - 1 && x < q.x1) ?? def.boulders[0];
+    const b = blocksOf(def).find((q) => x >= q.x0 - 1 && x < q.x1) ?? blocksOf(def)[0];
     if (!b) return;
     const s = 0.45 + 0.35 * h01(salt, 2);
     block(o, {
@@ -169,7 +185,7 @@ function tufts(o: Out, x: number, y: number, id: number, salt: number): void {
 /** The outcrop of rock clearing `def` as one flat-shaded, vertex-coloured geometry (`aEm` self-light). */
 export function rockOutcropGeometry(def: RefugeDefOf<'rock'>): BufferGeometry {
   const o: Out = { pos: [], col: [], em: [] };
-  const bs = def.boulders;
+  const bs = blocksOf(def);
   bs.forEach((b, i) => simBlock(o, b, def.id, i, i === 0 || i === bs.length - 1));
   satellites(o, def);
   for (let i = 1; i < bs.length; i++) {

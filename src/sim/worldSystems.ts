@@ -10,6 +10,7 @@ import { exposeFox, moveFox } from './fox';
 import { stepMeadows } from './meadow';
 import { stepOwlets } from './owlets';
 import { stepCommit } from './refugeCommit';
+import { rulesOf } from './refugeKinds';
 import { arrive, REFUGE_ZONE } from './refugeZone';
 import { distanceFrom, newlyCompleted } from './scoring';
 import { stepSmoke } from './smoke';
@@ -204,13 +205,23 @@ export const WORLD_SYSTEMS: readonly WorldSystem[] = [
 
 /** The world's one ctx: built in its constructor with its callbacks bound once; the input is assigned each step. */
 export function createWorldCtx(w: WorldState): WorldCtx {
+  // One zone object reused per call: the followers step reads it at once, so no allocation per animal per step.
+  const zone = { x0: 0, x1: 0, waterY: 0 };
   return {
     w,
     input: NO_INPUT,
     wind: 0,
     smoke: 0,
     wildFront: 0,
-    refugeSpan: (id) => w.refuges.get(id)?.def ?? null,
+    refugeSpan: (id) => {
+      const def = w.refuges.get(id)?.def;
+      if (!def) return null;
+      const s = rulesOf(def).shelterZone(def);
+      zone.x0 = s.x0;
+      zone.x1 = s.x1;
+      zone.waterY = def.waterY;
+      return zone;
+    },
     onArrive: (refugeId) => arrive(w, refugeId),
     onEscape: (refugeId, n) => {
       const r = w.refuges.get(refugeId);
