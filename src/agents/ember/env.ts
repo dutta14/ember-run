@@ -1,4 +1,5 @@
 import { SIM } from '../../config/rules/engine';
+import { REFUGE_KINDS } from '../../config/rules/animals';
 import { FOX } from '../../config/rules/fox';
 import type { RabbitState, Species, WindTrend } from '../../sim/model';
 import { totalScore } from '../../sim/scoring';
@@ -104,6 +105,27 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
   /** Per-kind refuge outcomes so far (M9.98 decision 8); not part of the row, so batches stay byte for byte. */
   refugeOutcomes(crawlS: number): RefugeOutcomes {
     return this.tally.summary(this.running().fox.maxX, crawlS);
+  }
+
+  /**
+   * PM criterion 15: canopy cells within `CLEAR_M` of a generated rock (apron included) that ever ignited, out of how
+   * many were checked. The clear zone holds no canopy fuel, so `burnt` must stay 0.
+   */
+  rockClearCanopy(): { readonly checked: number; readonly burnt: number } {
+    const w = this.running();
+    const t = w.terrain;
+    const clear = REFUGE_KINDS.rock.CLEAR_M;
+    let checked = 0;
+    let burnt = 0;
+    for (const r of t.refuges) {
+      if (r.kind !== 'rock') continue;
+      for (let c = Math.floor(r.x0 - clear); c < Math.ceil(r.x1 + clear); c++) {
+        if (!t.inRange(c) || c > w.fire.maxCol) continue;
+        checked++;
+        if ((w.fire.canopyIgnitedAt[t.idx(c)] ?? -1) >= 0) burnt++;
+      }
+    }
+    return { checked, burnt };
   }
 
   private isDone(w: World): boolean {
