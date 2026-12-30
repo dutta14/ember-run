@@ -1,0 +1,302 @@
+/**
+ * M9.98 local captures (WP-0, WP-3, WP-7): the owner's side by side, the art director's close-ups and the frame
+ * readings at a rock. Images and readings go to a gitignored folder (scripts/out/); never commit them.
+ *
+ * Serve a production build first (any free port; not 5180/5191/5199), for example:
+ *   npx vite build --outDir scripts/out/m998/after-dist && npx vite preview --outDir scripts/out/m998/after-dist --port 4982 --strictPort
+ *
+ *   node scripts/m998-shots.mjs side  <base-url> <label>   # owner moments (i)-(iii) → scripts/out/m998-side-by-side/<label>/
+ *   node scripts/m998-shots.mjs perf  <base-url> <label>   # overlay + timeRender readings, scenes (a) and (b), High/Medium/Low
+ *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/ and after/
+ *
+ * Env: ROCKS (comma list of name:seed:nth, default R1:6:0; nth = the nth rock on that seed), ONLY (comma list of
+ * shot-key substrings to take), SIDE_OUT (side-by-side folder), COMMIT (label for a build not at HEAD).
+ *
+ * Moments are relative to the rock, so they line up between builds even if its x moves (both xs are recorded):
+ *   (i) approach: the fox 40 m before x0 in a real autopilot run, camera settled;
+ *   (ii) calm, sheltered: the line taken to x0 − 18 m ahead of the fire (teleported, as zz-t2-rock-shots did), then
+ *        everyone sheltered and settled (+ 2.5 s), the front ≥ 30 m away;
+ *   (iii) fire alongside: a real autopilot run until the front is within 10 m of x0 with animals sheltered.
+ */
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpus, totalmem } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const [mode, base, label] = process.argv.slice(2);
+const SIDE = resolve(process.env.SIDE_OUT ?? 'scripts/out/m998-side-by-side');
+const ROCKS = (process.env.ROCKS ?? 'R1:6:0').split(',').map((s) => {
+  const [name, seed, nth] = s.split(':');
+  return { name, seed: Number(seed), nth: Number(nth ?? 0) };
+});
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const VIEW = { desktop: { width: 1280, height: 720 }, phone: { width: 844, height: 390 } };
+// The phone is 390 × 844 held sideways: the game plays in landscape only (portrait shows "Turn your phone sideways").
+const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
+
+if (mode === 'page') {
+  writePage();
+  process.exit(0);
+}
+if (!base || !label) {
+  console.error('usage: node scripts/m998-shots.mjs side|perf <base-url> <label>  |  page');
+  process.exit(2);
+}
+
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', ...glArgs] });
+const errors = [];
+
+async function openGame({ seed, tier, view, dpr, settings = {} }) {
+  const page = await browser.newPage({ viewport: VIEW[view], deviceScaleFactor: dpr, isMobile: view === 'phone', hasTouch: view === 'phone' });
+  page.on('pageerror', (e) => errors.push(`[${seed} ${tier} ${view}] ${e.message}`));
+  await page.addInitScript(
+    ([q, s]) => localStorage.setItem('emberrun.settings', JSON.stringify({ v: 1, reducedMotion: false, reducedFlash: false, quality: q, sound: false, vibration: false, ...s })),
+    [tier, settings],
+  );
+  await page.goto(`${base}?seed=${seed}&debug=1`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__ember?.info() != null, null, { timeout: 60000 });
+  await page.evaluate(() => window.__ember.restart());
+  await page.waitForTimeout(300);
+  const commit = await page.evaluate(() => document.querySelector('meta[name="ember-build"]')?.getAttribute('content') ?? null);
+  return { page, commit };
+}
+
+/** The nth rock on this seed: its def as the build knows it (before: boulders; after: shelter + mass). */
+const findRock = (page, nth) =>
+  page.evaluate((nth) => {
+    const w = window.__ember.world;
+    w.terrain.ensure(3000);
+    w.refuges.sync(w.terrain);
+    const d = w.terrain.refuges.filter((r) => r.kind === 'rock')[nth];
+    if (!d) return null;
+    return { id: d.id, x0: d.x0, x1: d.x1, shelter: d.shelter ?? null, mass: d.mass ? { height: d.mass.height, depth: d.mass.depth } : null, boulders: d.boulders?.length ?? null };
+  }, nth);
+
+const state = (page, id) =>
+  page.evaluate((id) => {
+    const w = window.__ember.world;
+    const r = w.refuges.get(id);
+    const mine = w.followers.rabbits.filter((a) => a.refugeId === id);
+    return {
+      t: +w.time.toFixed(2),
+      foxX: +w.fox.x.toFixed(2),
+      front: Number.isFinite(w.fire.frontX) ? +w.fire.frontX.toFixed(1) : null,
+      refuge: r?.state ?? null,
+      sheltered: mine.filter((a) => a.state === 'sheltered').map((a) => +a.x.toFixed(2)),
+      line: w.followers.line.length,
+      over: w.over ? true : false,
+    };
+  }, id);
+
+const plan = (page, id) => page.evaluate((id) => window.__ember.autopilot({ refuge: id, backburnOffset: null, mode: 'stay', holdS: 120 }), id);
+
+/**
+ * Fast-forward with a predicate over (world, rock), then draw a few real frames (a paused fast-forward leaves the
+ * camera where it was) and pause (Esc). The moment lands ≤ 0.1 s of sim after the predicate holds.
+ */
+async function ffUntil(page, rock, src, max = 300) {
+  const r = await page.evaluate(
+    ([rock, src, max]) => {
+      const f = new Function('w', 'rock', `return (${src});`);
+      return window.__ember.advance(max, { until: (w) => f(w, rock), settle: true });
+    },
+    [rock, src, max],
+  );
+  await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => res())))));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.pause') !== null, null, { timeout: 10000 }).catch(() => {});
+  return r;
+}
+
+const sheltered = `w.followers.rabbits.some((a) => a.refugeId === rock.id && a.state === 'sheltered')`;
+const settled = `w.followers.line.length === 0 && w.followers.rabbits.filter((a) => a.refugeId === rock.id).length > 0 && w.followers.rabbits.every((a) => a.refugeId !== rock.id || a.state === 'sheltered')`;
+
+/** Calm staging: the line moved to x0 − 18 m, and the director held off (no rubber band or re-ignition) so the front stays far behind. */
+async function teleportLine(page, rock) {
+  await page.evaluate((x0) => {
+    const w = window.__ember.world;
+    w.director.rubberCooldown = 1e9;
+    window.__ember.onStep((w) => (w.director.rubberCooldown = 1e9));
+    const dx = x0 - 18 - w.fox.x;
+    w.fox.x += dx;
+    w.fox.y = w.terrain.heightAt(w.fox.x);
+    for (const r of w.followers.rabbits) {
+      if (r.state !== 'following') continue;
+      r.x += dx;
+      r.y = w.terrain.heightAt(r.x);
+    }
+  }, rock.x0);
+}
+
+async function shoot(page, path) {
+  await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path });
+}
+
+const tierCases = [
+  { tier: 'high', dpr: 1 },
+  { tier: 'high', dpr: 2 },
+  { tier: 'low', dpr: 1 },
+];
+
+async function side() {
+  const dir = join(SIDE, label);
+  mkdirSync(dir, { recursive: true });
+  const metaPath = join(dir, 'meta.json');
+  const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : { label, commit: gitHead(), shots: {} };
+  const want = (k) => !ONLY || ONLY.some((o) => k.includes(o));
+  for (const R of ROCKS) {
+    for (const view of ['desktop', 'phone']) {
+      for (const c of tierCases) {
+        const tag = `${R.name}-${view}-${c.tier}-${c.dpr}x`;
+        // (i) and (iii) in one real run.
+        if (want(`i-${tag}`) || want(`iii-${tag}`)) {
+          const { page } = await openGame({ seed: R.seed, ...c, view });
+          const rock = await findRock(page, R.nth);
+          await plan(page, rock.id);
+          const a = await ffUntil(page, rock, `w.fox.x >= rock.x0 - 40`, 300);
+          await shoot(page, join(dir, `i-${tag}.png`));
+          meta.shots[`i-${tag}`] = { scene: '(i) approach', rock: R.name, seed: R.seed, ...c, view, def: rock, reason: a.reason, at: await state(page, rock.id) };
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(200);
+          const b = await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 10`, 400);
+          await shoot(page, join(dir, `iii-${tag}.png`));
+          meta.shots[`iii-${tag}`] = { scene: '(iii) fire alongside', rock: R.name, seed: R.seed, ...c, view, def: rock, reason: b.reason, at: await state(page, rock.id) };
+          console.log(tag, JSON.stringify(meta.shots[`i-${tag}`].at), JSON.stringify(meta.shots[`iii-${tag}`].at));
+          await page.close();
+        }
+        if (want(`ii-${tag}`)) {
+          const { page } = await openGame({ seed: R.seed, ...c, view });
+          const rock = await findRock(page, R.nth);
+          await plan(page, rock.id);
+          await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
+          await teleportLine(page, rock);
+          if (process.env.DEBUG) console.log('teleported', JSON.stringify(await state(page, rock.id)));
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(200);
+          await ffUntil(page, rock, settled, 60);
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(200);
+          const t = await page.evaluate(() => window.__ember.world.time);
+          const r = await ffUntil(page, rock, `w.time >= ${t + 2.5}`, 5);
+          await shoot(page, join(dir, `ii-${tag}.png`));
+          meta.shots[`ii-${tag}`] = { scene: '(ii) calm, sheltered', rock: R.name, seed: R.seed, ...c, view, def: rock, reason: r.reason, at: await state(page, rock.id) };
+          console.log(tag, 'ii', JSON.stringify(meta.shots[`ii-${tag}`].at));
+          await page.close();
+        }
+        writeFileSync(metaPath, `${JSON.stringify(meta, null, 1)}\n`);
+      }
+    }
+  }
+}
+
+/** The M9.8 overlay's text, once it has a full window (120 drawn frames at 60 Hz ≈ 2 s; read 2.2 s after resuming). */
+const overlay = (page) => page.evaluate(() => [...document.querySelectorAll('.app-budget')].map((e) => e.textContent).join('\n'));
+
+async function perf() {
+  const out = join('scripts/out/m998', 'perf');
+  mkdirSync(out, { recursive: true });
+  const R = ROCKS[0];
+  const rows = [];
+  for (const tier of ['high', 'medium', 'low']) {
+    for (const scene of ['a', 'b']) {
+      const { page } = await openGame({ seed: R.seed, tier, view: 'desktop', dpr: 2 });
+      const rock = await findRock(page, R.nth);
+      if (scene === 'a') {
+        // Calm: the line staged 55 m before x0 with the director held off (as in moment (ii)); the fox runs on (it
+        // never stands still), so the 120-frame window (≈ 2 s at 8.5 m/s) has the rock 55 → 38 m ahead.
+        await plan(page, rock.id);
+        await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 80`, 300);
+        await page.evaluate((x0) => {
+          const w = window.__ember.world;
+          w.director.rubberCooldown = 1e9;
+          window.__ember.onStep((w) => (w.director.rubberCooldown = 1e9));
+          w.fox.x = x0 - 55;
+          w.fox.vx = 0;
+          w.fox.y = w.terrain.heightAt(w.fox.x);
+          for (const r of w.followers.rabbits) if (r.state === 'following') (r.x = w.fox.x - 2), (r.y = w.terrain.heightAt(r.x));
+        }, rock.x0);
+      } else {
+        await plan(page, rock.id);
+        await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 10`, 400);
+      }
+      const at0 = await state(page, rock.id);
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(2200);
+      const ov = await overlay(page);
+      const mid = await state(page, rock.id);
+      const t = await page.evaluate(async () => window.__ember.timeRender({ seconds: 2 }));
+      const at = await state(page, rock.id);
+      const row = { tier, scene, seed: R.seed, rock, at0, mid, at, overlay: ov, timeRender: { p50: t.p50Ms, p95: t.p95Ms, mean: t.meanMs, frames: t.frames, draws: t.drawCalls, tris: t.triangles, gpu: t.gpuSynced, tierSeen: t.tier } };
+      rows.push(row);
+      console.log(`${label} ${tier} (${scene}) start ${JSON.stringify(at0)}\n  at overlay read ${JSON.stringify(mid)}\n  end foxX ${at.foxX} front ${at.front} sheltered ${at.sheltered.length}\n${ov}\n  timeRender p50 ${t.p50Ms.toFixed(2)} p95 ${t.p95Ms.toFixed(2)} draws ${t.drawCalls} tris ${t.triangles}`);
+      await page.close();
+    }
+  }
+  const ua = await (async () => {
+    const p = await browser.newPage();
+    const s = await p.evaluate(() => navigator.userAgent);
+    await p.close();
+    return s;
+  })();
+  const machine = `${execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim()}, ${cpus().length} cores, ${Math.round(totalmem() / 2 ** 30)} GB; ${ua}; headless Chromium ${browser.version()}, ANGLE Metal; 1280×720 @ DPR 2`;
+  writeFileSync(join(out, `${label}.json`), `${JSON.stringify({ label, commit: gitHead(), machine, rows }, null, 1)}\n`);
+  console.log(machine);
+}
+
+function gitHead() {
+  if (process.env.COMMIT) return process.env.COMMIT;
+  return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+}
+
+function writePage() {
+  const read = (l) => {
+    const p = join(SIDE, l, 'meta.json');
+    return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
+  };
+  const before = read('before');
+  const after = read('after');
+  if (!before || !after) throw new Error(`need ${SIDE}/before/meta.json and after/meta.json`);
+  const order = ['i', 'ii', 'iii'];
+  const keys = Object.keys(after.shots)
+    .filter((k) => before.shots[k] && existsSync(join(SIDE, 'before', `${k}.png`)) && existsSync(join(SIDE, 'after', `${k}.png`)))
+    .sort((a, b) => {
+      const [sa, ...ra] = a.split('-');
+      const [sb, ...rb] = b.split('-');
+      return ra.join('-').localeCompare(rb.join('-')) || order.indexOf(sa) - order.indexOf(sb);
+    });
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const fig = (l, m, k) => `<figure><img src="${l}/${k}.png" alt="${esc(`${m.scene}, ${m.tier} ${m.dpr}×, ${m.view}, ${l}`)}" loading="lazy"><figcaption>${esc(l === 'before' ? before.commit : after.commit)}</figcaption></figure>`;
+  const sections = keys.map((k) => {
+    const m = after.shots[k];
+    const h = `${m.scene} · ${m.rock} (seed ${m.seed}) · ${m.tier} ${m.dpr}× · ${m.view}`;
+    return `<section class="${m.view}"><h2>${esc(h)}</h2><div class="pair">${fig('before', before.shots[k], k)}${fig('after', m, k)}</div></section>`;
+  });
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M9.98 rock: before and after</title>
+<style>
+body{margin:0;padding:24px;background:#111;color:#ddd;font:14px/1.4 system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 16px}h2{font-size:14px;font-weight:600;margin:28px 0 8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+figure{margin:0}img{width:100%;height:auto;display:block;border:1px solid #333}
+figcaption{font:12px ui-monospace,monospace;color:#999;padding-top:4px}
+</style></head><body>
+<h1>Rock refuge · before (${esc(before.commit)}) · after (${esc(after.commit)})</h1>
+${sections.join('\n')}
+</body></html>
+`;
+  writeFileSync(join(SIDE, 'index.html'), html);
+  console.log(`${keys.length} pairs → ${join(SIDE, 'index.html')}`);
+}
+
+try {
+  if (mode === 'side') await side();
+  else if (mode === 'perf') await perf();
+  else throw new Error(`unknown mode ${mode}`);
+} finally {
+  await browser.close();
+  if (errors.length) console.log(errors.join('\n'));
+}
