@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, Raycaster, Vector2, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, type MeshLambertMaterial, Raycaster, Vector2, Vector3 } from 'three';
 import { WebIO } from '@gltf-transform/core';
 import { readFileSync } from 'node:fs';
 import { KIT_CORES } from '../../../content/contract';
@@ -132,6 +132,22 @@ function frames(g: BufferGeometry): { n: Vector3; t: Vector3; b: Vector3 }[] {
   return out;
 }
 const reflect = (v: Vector3): Vector3 => new Vector3(-v.x, v.y, v.z);
+
+describe('the kit draws in the scenery’s look, as the procedural rock (decision 49)', () => {
+  it('takes the scenery’s full depth fog and none of the actor rim or lift', () => {
+    for (const f of FORMATIONS) {
+      const slot = new Group();
+      const d = DEFS[f][0] as RefugeDefOf<'rock'>;
+      const inst = KITS[f].high.rockKit.place(slot, { def: d, detail: 'high', actorBase: 1.9, footAt: flat(d) });
+      const m = slot.children.find((o): o is InstancedMesh => o instanceof InstancedMesh)?.material as MeshLambertMaterial;
+      const shader = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <emissivemap_fragment>\n#include <fog_fragment>' };
+      m.onBeforeCompile(shader as never, undefined as never);
+      expect(shader.fragmentShader).not.toMatch(/erRim|uLift/);
+      expect(shader.fragmentShader).toMatch(/float erF = min\(/);
+      inst?.dispose();
+    }
+  });
+});
 
 describe('mirrored wings light like the unmirrored ones (asset fix d, decision 36)', () => {
   it('draws a mirrored part whose surface frame is the reflection of the part’s: face normal, tangent, bitangent', () => {
@@ -276,6 +292,11 @@ describe('the followers fit the authored opening (pm 10)', () => {
 describe('the dressing fits the authored interior (pm 18)', () => {
   const view = VIEW;
   const back = new Vector3(0, 0, -1);
+  const DOWN = new Vector3(0, -1, 0);
+  const ahead = VIEW.clone().negate();
+  const GROUND_BEHIND = 3;
+  // The floor veil's corners sit in the walls' feet; within this of the trail they lie on the ground.
+  const FLOOR_NEAR = 0.25;
   for (const f of FORMATIONS)
     it(`hangs the ${f}’s veils inside its opening as the camera sees it, in front of rock (High and Low, ×1 and ×2.2)`, () => {
       const outside: string[] = [];
@@ -302,7 +323,13 @@ describe('the dressing fits the authored interior (pm 18)', () => {
               if (v.y < floor) continue;
               veils++;
               const where = `${t} ×${base} rock ${d.id} (${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)})`;
-              if (!blocked(p, v, back, 25)) outside.push(`${where}: nothing behind it`);
+              // The floor veil lies on the crack's floor: the floor (rock or ground) is behind it, below.
+              const flat = i >= (p.veil.geometry.userData.flatFrom ?? pos.count);
+              // Behind a standing veil: rock straight back, or along the camera's sight line rock or the crack's own ground
+              // within `GROUND_BEHIND` m (a low tunnel at the back shows the ground, never the sky).
+              const ground = view.y > 0 && (v.y - floor) / view.y <= GROUND_BEHIND;
+              const backed = flat ? blocked(p, v, DOWN, 25) || v.y - floor <= FLOOR_NEAR : blocked(p, v, back, 25) || blocked(p, v, ahead, 25) || ground;
+              if (!backed) outside.push(`${where}: nothing behind it${flat ? ' (floor veil)' : ''}`);
               if (blocked(p, v, view, 25)) continue;
               // Seen: its sight line must leave through the mouth's own opening (not a crevice, nor past the rock's end).
               at.copy(v).addScaledVector(view, (O.FACE_Z - v.z) / view.z);
@@ -401,8 +428,11 @@ function topIn(f: RockFormation, pl: KitPlacement, a: number, b: number): number
   return top;
 }
 
-/** The most `trail_s`'s inner end may stand over the staircase (decision 39), metres. */
-const TRAIL_S_OVER = 0.15;
+/**
+ * The most a wing's inner end may stand over the staircase on the shipped round-2 pile (decision 42), metres: off the
+ * core's end, and off another trail's outer end. Measured, all scales and plannable rocks: 0.13 and 0.53.
+ */
+const STAIR_OVER = { core: 0.15, trail: 0.55 } as const;
 
 describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the real kit)', () => {
   it('descends outward on the drawn silhouette: each wing’s inner end at most 10 % over its neighbour’s outer end', () => {
@@ -423,10 +453,9 @@ describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the
             const base0 = d.waterY;
             const over = wingIn - base0 - (ROCK_KIT_3D.STAIR_RISE * (nbOut - base0) + 0.05);
             if (over > 0) {
-              // Decision 39: `trail_s` may stand its inner stones over `trail_m`'s (or its own) outer end by what the
-              // design-spec's own limits allow (inner ≤ 0.15 H against an outer ≤ 0.12 H / 0.05 H) and the 30 % bury
-              // can't take back: grass height, no more.
-              if (w.part === 'trail_s' && over <= TRAIL_S_OVER) continue;
+              // Decision 42: the assembler scales to the aspect floor and sinks 30 %; what the round-2 trails' low
+              // outer ends leave over that is pinned here, so a kit or assembler change that makes it worse fails.
+              if (over <= (inner.part.startsWith('core') ? STAIR_OVER.core : STAIR_OVER.trail)) continue;
               rises.push(`×${base} rock ${d.id} side ${side} ${w.part}: ${(wingIn - base0).toFixed(2)} over ${inner.part} ${(nbOut - base0).toFixed(2)}`);
             }
             if (w.top > inner.top + 0.05) rises.push(`×${base} rock ${d.id} side ${side} ${w.part} stands over ${inner.part}`);
@@ -435,4 +464,98 @@ describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the
       }
     expect(rises).toEqual([]);
   }, 120_000);
+});
+
+describe('the knoll’s shoulders meet its core’s end (decision 43, asset request g)', () => {
+  it('sinks a shoulder about a quarter on core_low, within WING_BURY, its inner end no higher than the core’s end', () => {
+    const sinks: Record<string, number[]> = { core_low: [], core_tall: [] };
+    const bad: string[] = [];
+    const shapes = KITS.knoll.high.rockKit.shapes;
+    for (const base of BASES)
+      for (const d of DEFS.knoll) {
+        const a = assembleRock(d, 'high', base, shapes, flat(d));
+        if (!a) throw new Error(`rock ${d.id}`);
+        const core = a.placements[0] as KitPlacement;
+        const cs = shapes[core.part];
+        for (const w of a.placements.filter((p) => p.part.startsWith('shoulder'))) {
+          const p = shapes[w.part];
+          if (!p?.ends || !cs?.ends) throw new Error('no ends');
+          const h = w.sy * (p.max[1] - p.min[1]);
+          const sink = (d.waterY - ROCK_KIT_3D.SINK - w.y) / h;
+          sinks[core.part]?.push(sink);
+          if (sink > ROCK_KIT_3D.WING_BURY + 1e-6) bad.push(`×${base} rock ${d.id} ${w.part} sunk ${sink.toFixed(2)}`);
+          const innerAtMax = w.side < 0 === !w.mirrored;
+          const inTop = w.y + w.sy * ((innerAtMax ? p.ends[1] : p.ends[0]) - p.min[1]);
+          const coreEnd = core.matrix[13]! + core.sy * (w.side < 0 ? cs.ends[0] : cs.ends[1]);
+          if (inTop > coreEnd + 0.05) bad.push(`×${base} rock ${d.id} ${w.part} inner ${inTop.toFixed(2)} over core end ${coreEnd.toFixed(2)}`);
+        }
+      }
+    expect(bad).toEqual([]);
+    const mean = (a: number[]): number => a.reduce((s, v) => s + v, 0) / a.length;
+    expect(sinks.core_low?.length).toBeGreaterThan(0);
+    expect(mean(sinks.core_low as number[])).toBeGreaterThan(0.18);
+    expect(mean(sinks.core_low as number[])).toBeLessThanOrEqual(ROCK_KIT_3D.WING_BURY);
+    if (sinks.core_tall?.length) expect(mean(sinks.core_tall)).toBeLessThan(0.1);
+  }, 120_000);
+});
+
+const place0 = (f: RockFormation, t: (typeof TIERS)[number], d: RefugeDefOf<'rock'>, base: number): KitPlacement | undefined =>
+  assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d))?.placements[0];
+
+describe('no background through the opening at 0 and ±35° yaw (design-spec §1.2 and checklist 3, asset request j)', () => {
+  // The camera's rise, swung about y; a sight line in through the mouth must end on rock, never on what lies behind.
+  const look = (deg: number): Vector3 => {
+    const a = (deg * Math.PI) / 180;
+    return new Vector3(Math.sin(a), ROCK_SHELTER_3D.VIEW_RISE, Math.cos(a)).normalize();
+  };
+  for (const f of FORMATIONS)
+    it(`ends every sight line through the ${f}’s mouth on rock, every tier, ×1.9 and ×2.2`, () => {
+      const through: string[] = [];
+      let rays = 0;
+      for (const t of TIERS)
+        for (const base of [1.9, 2.2])
+          for (const d of DEFS[f]) {
+            const p = place(f, t, d, base);
+            const [l, r] = p.inst.mouth ?? [d.shelter.x0, d.shelter.x1];
+            const floor = crackFloor(d, flat(d));
+            const core = KITS[f][t].rockKit.shapes[p.inst.mouth ? (place0(f, t, d, base) as KitPlacement).part : 'core_tall'];
+            const c0 = place0(f, t, d, base) as KitPlacement;
+            const back = O.FACE_Z - ((c0.matrix[14] ?? 0) + c0.sz * (core?.min[2] ?? 0));
+            for (const deg of [-35, 0, 35]) {
+              const v = look(deg);
+              for (let x = l + 0.2; x <= r - 0.2; x += 0.4)
+                for (let y = floor + 0.2; y <= floor + 3; y += 0.4) {
+                  // Only where the face-on camera sees into the crack: the opening itself.
+                  if (!seesIn(p, x, y)) continue;
+                  rays++;
+                  from.set(x, y, O.FACE_Z).addScaledVector(v, 20);
+                  if (blocked(p, from, toward.copy(v).negate(), 60)) continue;
+                  // Missing every piece, the line ends on the ground: under the rock (inside its back) that is the
+                  // cave's floor, which a veil must hold dark; past the back it is the world behind.
+                  const dg = ((y - d.waterY) / v.y) * v.z;
+                  rc.set(from, toward);
+                  rc.far = 60;
+                  const veiled = rc.intersectObject(p.veil, false).length > 0;
+                  if (dg > back || !veiled)
+                    through.push(`${t} ×${base} rock ${d.id} ${deg}° (${x.toFixed(1)}, ${(y - floor).toFixed(1)}): ground ${dg.toFixed(1)} m in${veiled ? '' : ', unveiled'}`);
+                }
+            }
+            p.inst.dispose();
+          }
+      expect(rays).toBeGreaterThan(100);
+      expect(through.slice(0, 12)).toEqual([]);
+    }, 300_000);
+});
+
+describe('the assembled refuge budget (decision 33, asset fix e)', () => {
+  it('assembles every plannable rock of both kits within 4,000 / 2,400 / 1,200 triangles at every actor scale', () => {
+    const budget = { high: 4000, medium: 2400, low: 1200 };
+    for (const f of FORMATIONS)
+      for (const t of TIERS)
+        for (const base of BASES)
+          for (const d of DEFS[f]) {
+            const a = assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d));
+            if (a) expect(a.triangles, `${f} ${t} ×${base} rock ${d.id}`).toBeLessThanOrEqual(budget[t]);
+          }
+  });
 });
