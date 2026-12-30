@@ -1,5 +1,6 @@
 import { Color, Group, Vector4, type MeshLambertMaterial, type Object3D, type Vector3 } from 'three';
 import type { Drift } from '../../../sim/embers';
+import type { ShelterFact } from '../../diagnostics';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { mapSpecies, SPECIES, SPECIES_ORDER, type Species } from '../../../sim/species';
@@ -171,6 +172,11 @@ export class ActorsView {
   /** Species of each `rabbitPts` quad (R5b backdrop and the perimeter probe). */
   get rabbitKinds(): readonly Species[] {
     return this.followers.kinds;
+  }
+
+  /** M9.98 diagnostics: each rock's sheltered followers and how many are drawn inside its mouth. */
+  shelters(): ShelterFact[] {
+    return this.followers.states.rock.facts();
   }
 
   /** Copies of content id `id` drawn this frame, its missing frames, and each skinned follower copy (debug `content.drawn`). */

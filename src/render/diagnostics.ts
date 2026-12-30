@@ -15,6 +15,17 @@ export interface DiagnosticsOptions {
   detail?: boolean;
   /** Opt-in content block (M9 decision 21): the loader's facts and `drawn`, what each content id draws this frame. */
   content?: boolean;
+  /** Opt-in shelter block (M9.98): per rock refuge, its sheltered followers and how many are drawn inside the mouth. */
+  shelter?: boolean;
+}
+
+/** One rock refuge's shelter this frame (M9.98 pm-spec criterion 67). */
+export interface ShelterFact {
+  id: number;
+  /** Followers sheltered or banked there (sim). */
+  sheltered: number;
+  /** Of those, drawn inside the mouth: x in `[shelter.x0, shelter.x1)` and behind the face (z ≤ `FACE_Z`). */
+  drawnInShelter: number;
 }
 
 export type ShadowMode = 'map' | 'blobs' | 'none';
@@ -108,6 +119,8 @@ export interface ThreeDiagnostics {
   };
   /** M8 content pipeline: only with `?asset=<id>` (pm-spec §4), so a plain debug snapshot stays byte-identical. */
   content?: ContentFacts;
+  /** Only with `{ shelter: true }`: every rock refuge with sheltered or banked followers this frame. */
+  shelters?: ShelterFact[];
 }
 
 /** The content loader and the `?asset=` placement, as plain data (pm-spec §4). */

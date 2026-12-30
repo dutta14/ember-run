@@ -93,6 +93,7 @@ function makeSource() {
       halo: null as { fox: Material; animal: Material } | null,
       species,
       rabbitKinds: ['rabbit'] as Species[],
+      shelters: () => [{ id: 4, sheltered: 3, drawnInShelter: 2 }],
     },
     fire: { particles: 0, activeLights: 0, front: { leadX: null } },
     backdrop: { fgMinInnerNdc: () => 0, fgFloating: () => 0 },
@@ -268,6 +269,12 @@ describe('readThreeDiagnostics', () => {
     const s = makeSource();
     expect(read(s).detail).toBeUndefined();
     expect(read(s, true).detail).toEqual({ shrubX: [3, 7], propZ: [-4], groundSurface: { grass: 2, ash: 2, burning: 1 } });
+  });
+
+  it('adds the rock shelter block only on request (M9.98)', () => {
+    const src = makeSource();
+    expect('shelters' in readThreeDiagnostics(src)).toBe(false);
+    expect(readThreeDiagnostics(src, { shelter: true }).shelters).toEqual([{ id: 4, sheltered: 3, drawnInShelter: 2 }]);
   });
 
   it('adds the content block only with ?asset= or on request, and what each view draws only on request (decision 21)', () => {
