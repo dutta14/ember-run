@@ -163,7 +163,7 @@ function suite(kits: Kits, known: { knollLowTall?: boolean } = {}): void {
     }
     if (!known.knollLowTall) expect(over).toEqual([]);
     else {
-      // R2 row 2: round 1's knoll core_low (6.83 m) can't come down to 1.15 × a 4 m knoll's target at the y floor (0.8).
+      // R2 row 2: the knoll's core_low (round 2 6.45 m) can't come down to 1.15 × a 4 m knoll's target at the y floor (0.8).
       expect(over.length).toBeGreaterThan(0);
       for (const o of over) expect(o).toMatch(/^knoll core_low /);
     }

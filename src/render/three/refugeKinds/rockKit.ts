@@ -252,9 +252,18 @@ export function assembleRock(
   for (const side of [-1, 1] as const) {
     const need = side < 0 ? needL : needR;
     if (need <= 0) continue;
-    const groups = candidates(formation, shapes, shoulderOf(side), seed + side);
     // A short side tucks its first wing further into the core (never nearer the mouth than `MOUTH_CLEAR`).
     const edge0 = side < 0 ? coreAt.x0 : coreAt.x1;
+    const all = candidates(formation, shapes, shoulderOf(side), seed + side);
+    // The pile tries first the runs whose first wing can come down to the staircase off the core's end at its
+    // smallest and most sunk (decision 42): a low core end starts with a smaller trail rather than step up.
+    const coreEnd = formation === 'pile' && cs.ends ? ty + sy * (side < 0 ? cs.ends[0] : cs.ends[1]) - footAt(edge0) : Infinity;
+    const lowestIn = (p: KitPartShape): number =>
+      p.ends ? K.ASPECT_MIN * K.WING_S_MIN * (p.ends[0] - p.min[1] - K.WING_BURY * height(p)) : 0;
+    const stairs = Number.isFinite(coreEnd)
+      ? all.map((g) => g.filter((seq) => lowestIn(shapes[(seq[0] as Wing).part] as KitPartShape) <= K.STAIR_RISE * coreEnd))
+      : [];
+    const groups = [...stairs, ...all];
     const room = side * (edge0 - (side < 0 ? ctx + sx * sock.l[0] : ctx + sx * sock.r[0])) - K.OVERLAP_MAX - K.MOUTH_CLEAR;
     let fit: Fit | null = null;
     let tuck = 0;
@@ -290,8 +299,17 @@ export function assembleRock(
       const rout = ends ? (innerAtMax ? ends[0] : ends[1]) - p.min[1] : 0;
       const stair = base + K.STAIR_RISE * Math.max(0, prevOuter - base);
       const fitY = Math.min((limit - ground) / p.max[1], rin > 0 ? (stair - ground) / rin : Infinity);
-      const wy = Math.max(K.ASPECT_MIN * s, Math.min(clamp(hf, K.ASPECT_MIN * s, K.ASPECT_MAX * s), fitY));
-      const over = Math.max(ground + wy * height(p) - limit, ends ? ground + wy * rin - stair : 0);
+      // The knoll's shoulder keeps the core's own height scale and sinks until its inner end meets the core's end
+      // (decision 43): on `core_low` (ends 3.8 m against the shoulders' 5 m) that hides the core's turf end walls.
+      const meet = formation === 'knoll' && i === 0 && w.part.startsWith('shoulder') && coreEnds && p.ends ? prevOuter : null;
+      const hw = meet === null ? hf : sy;
+      const wy = Math.max(K.ASPECT_MIN * s, Math.min(clamp(hw, K.ASPECT_MIN * s, K.ASPECT_MAX * s), fitY));
+      const shIn = meet === null || !p.ends ? 0 : (innerAtMax ? p.ends[1] : p.ends[0]) - p.min[1];
+      const over = Math.max(
+        ground + wy * height(p) - limit,
+        ends ? ground + wy * rin - stair : 0,
+        meet === null ? 0 : ground + wy * shIn - meet,
+      );
       const y = ground - Math.max(0, Math.min(over, K.WING_BURY * wy * height(p)));
       const wz = clamp(Math.min(sz, depth / (p.max[2] - p.min[2])), K.ASPECT_MIN * s, K.ASPECT_MAX * s);
       const wty = y - wy * p.min[1];
