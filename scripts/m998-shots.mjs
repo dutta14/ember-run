@@ -7,6 +7,7 @@
  *
  *   node scripts/m998-shots.mjs side  <base-url> <label>   # owner moments (i)-(iii) → scripts/out/m998-side-by-side/<label>/
  *   node scripts/m998-shots.mjs perf  <base-url> <label>   # overlay + timeRender readings, scenes (a) and (b), High/Medium/Low
+ *   node scripts/m998-shots.mjs close <base-url> <label>   # art-direction close-ups at the rock, every tier, 1× and 2×, calm and fire
  *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/ and after/
  *
  * Env: ROCKS (comma list of name:seed:nth, default R1:6:0; nth = the nth rock on that seed), ONLY (comma list of
@@ -40,7 +41,7 @@ if (mode === 'page') {
   process.exit(0);
 }
 if (!base || !label) {
-  console.error('usage: node scripts/m998-shots.mjs side|perf <base-url> <label>  |  page');
+  console.error('usage: node scripts/m998-shots.mjs side|perf|close <base-url> <label>  |  page');
   process.exit(2);
 }
 
@@ -192,6 +193,75 @@ async function side() {
   }
 }
 
+/** The rock's screen box (CSS px): its span plus a few metres either side, from the trail to above the summit. */
+async function rockClip(page, rock) {
+  const h = rock.mass?.height ?? 3;
+  const pts = await page.evaluate(
+    ([x0, x1, h]) => {
+      const w = window.__ember.world;
+      const y = w.terrain.heightAt((x0 + x1) / 2);
+      return window.__ember.projectToScreen([
+        [x0 - 6, y - 1, 2],
+        [x1 + 6, y - 1, 2],
+        [x0 - 6, y + h + 1.5, -6],
+        [x1 + 6, y + h + 1.5, -6],
+      ]);
+    },
+    [rock.x0, rock.x1, h],
+  );
+  const vp = page.viewportSize();
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const x = Math.max(0, Math.min(...xs));
+  const y = Math.max(0, Math.min(...ys));
+  return { x, y, width: Math.max(10, Math.min(vp.width, Math.max(...xs)) - x), height: Math.max(10, Math.min(vp.height, Math.max(...ys)) - y) };
+}
+
+/** Close-ups: (ii) calm, sheltered and (iii) fire alongside at the rock, cropped to it, every tier at 1× and 2×. */
+async function close() {
+  const dir = join('scripts/out/m998/close', label);
+  mkdirSync(dir, { recursive: true });
+  const rows = {};
+  const R = ROCKS[0];
+  for (const tier of ['high', 'medium', 'low']) {
+    for (const dpr of [1, 2]) {
+      const tag = `${R.name}-${tier}-${dpr}x`;
+      {
+        const { page } = await openGame({ seed: R.seed, tier, dpr, view: 'desktop' });
+        const rock = await findRock(page, R.nth);
+        await plan(page, rock.id);
+        await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
+        await teleportLine(page, rock);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        await ffUntil(page, rock, settled, 60);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        const t = await page.evaluate(() => window.__ember.world.time);
+        await ffUntil(page, rock, `w.time >= ${t + 2.5}`, 5);
+        await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: join(dir, `calm-${tag}.png`), clip: await rockClip(page, rock) });
+        rows[`calm-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
+        await page.close();
+      }
+      {
+        const { page } = await openGame({ seed: R.seed, tier, dpr, view: 'desktop' });
+        const rock = await findRock(page, R.nth);
+        await plan(page, rock.id);
+        await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 4`, 400);
+        await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: join(dir, `fire-${tag}.png`), clip: await rockClip(page, rock) });
+        rows[`fire-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
+        await page.close();
+      }
+      console.log(tag, JSON.stringify(rows[`calm-${tag}`].shelters), JSON.stringify(rows[`fire-${tag}`].shelters));
+    }
+  }
+  writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ label, commit: gitHead(), rows }, null, 1)}\n`);
+}
+
 /** The M9.8 overlay's text, once it has a full window (120 drawn frames at 60 Hz ≈ 2 s; read 2.2 s after resuming). */
 const overlay = (page) => page.evaluate(() => [...document.querySelectorAll('.app-budget')].map((e) => e.textContent).join('\n'));
 
@@ -295,6 +365,7 @@ ${sections.join('\n')}
 try {
   if (mode === 'side') await side();
   else if (mode === 'perf') await perf();
+  else if (mode === 'close') await close();
   else throw new Error(`unknown mode ${mode}`);
 } finally {
   await browser.close();
