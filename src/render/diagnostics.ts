@@ -161,6 +161,21 @@ export interface RockFact {
   look: 'kit' | 'procedural';
   /** World x of `socket_mouth_l` and `socket_mouth_r`; null for a rock not built from a kit. */
   sockets: [number, number] | null;
+  /** A kit rock's tier and how its pieces' material binds its maps (M9.982 decision 46); absent for a procedural rock. */
+  kit?: RockKitFact;
+}
+
+/** What a kit rock's pieces draw with: the tier served and each map's size, colour space and the pieces' attributes. */
+export interface RockKitFact {
+  tier: string;
+  /** Base colour map: width in px and colour space; null when the material has none. */
+  map: { px: number; space: string } | null;
+  normalMap: { px: number; space: string; scale: [number, number] } | null;
+  /** Every piece's geometry carries uv (and tangent, when authored). */
+  uv: boolean;
+  tangent: boolean;
+  /** Draw calls the rock's pieces take (one instanced mesh per part and mirror). */
+  pieceDraws: number;
 }
 
 /** One gameplay view's content (pm-spec §4): the handle it draws and how many copies it drew on the last frame. */

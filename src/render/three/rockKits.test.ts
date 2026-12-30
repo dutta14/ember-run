@@ -222,7 +222,8 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
       const d = of(formation);
       show(g, d);
       const fact = g.facts().find((f) => f.id === d.id);
-      expect(fact).toMatchObject({ formation, look: 'kit' });
+      expect(fact).toMatchObject({ formation, look: 'kit', kit: { tier: 'high', uv: true } });
+      expect(fact?.kit?.pieceDraws).toBeGreaterThan(0);
       expect(Math.abs((fact?.sockets?.[0] ?? 0) - d.shelter.x0)).toBeLessThan(0.05);
       expect(Math.abs((fact?.sockets?.[1] ?? 0) - d.shelter.x1)).toBeLessThan(0.05);
       away(g);

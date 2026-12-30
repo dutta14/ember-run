@@ -1,4 +1,4 @@
-import { Group, Mesh, type MeshLambertMaterial, type Object3D } from 'three';
+import { Group, InstancedMesh, Mesh, type MeshLambertMaterial, type Object3D, type Texture } from 'three';
 import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
 import type { HandleOf } from './content/kit';
 import type { ContentLoader } from './content/loader';
@@ -12,11 +12,41 @@ import { fitRock } from './refugeKinds/rockFit';
 import { rockMaterial } from './refugeKinds/rockMaterial';
 import { REFUGE_GROUND_3D, ROCK_KIT_3D } from '../../config/look/three/refuges';
 import { RENDER3D } from '../../config/look/camera';
-import type { RockFact } from '../diagnostics';
+import type { RockFact, RockKitFact } from '../diagnostics';
 import type { QualityTier } from '../types';
 import type { BaseHeightSource } from './terrain';
 import { rockFormation, type RockFormation } from '../shared/rockShelter';
 import { RockKits } from './rockKits';
+
+const tex = (t: Texture | null): { px: number; space: string } | null => {
+  const img = t?.image as { width?: number } | undefined;
+  return t ? { px: img?.width ?? 0, space: t.colorSpace } : null;
+};
+
+/** A kit rock's pieces as drawn (debug `content.rocks`, decision 46). */
+function kitFact(tier: string, node: Object3D): RockKitFact {
+  let m: MeshLambertMaterial | null = null;
+  let uv = true;
+  let tangent = true;
+  let pieceDraws = 0;
+  node.traverse((o) => {
+    if (!(o instanceof InstancedMesh) || !o.name.startsWith('rock-')) return;
+    pieceDraws++;
+    m ??= o.material as MeshLambertMaterial;
+    uv &&= !!o.geometry.getAttribute('uv');
+    tangent &&= !!o.geometry.getAttribute('tangent');
+  });
+  const lit = m as MeshLambertMaterial | null;
+  const n = lit?.normalMap ?? null;
+  return {
+    tier,
+    map: tex(lit?.map ?? null),
+    normalMap: n && lit ? { ...(tex(n) as { px: number; space: string }), scale: [lit.normalScale.x, lit.normalScale.y] } : null,
+    uv: pieceDraws > 0 && uv,
+    tangent: pieceDraws > 0 && tangent,
+    pieceDraws,
+  };
+}
 
 interface Placed {
   readonly node: Object3D;
@@ -111,7 +141,13 @@ export class RefugeGround {
 
   /** Every placed rock: its formation, look and mouth sockets (debug `content.rocks`, pm-spec 26). */
   facts(): RockFact[] {
-    return [...this.placed].map(([id, p]) => ({ id, formation: p.formation, look: p.kit ? 'kit' : 'procedural', sockets: p.mouth ? [p.mouth[0], p.mouth[1]] : null }));
+    return [...this.placed].map(([id, p]) => ({
+      id,
+      formation: p.formation,
+      look: p.kit ? 'kit' : 'procedural',
+      sockets: p.mouth ? [p.mouth[0], p.mouth[1]] : null,
+      ...(p.kit ? { kit: kitFact(p.kit.tier, p.node) } : {}),
+    }));
   }
 
   /** Rocks placed now (debug `content.drawn`). */
