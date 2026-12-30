@@ -14,9 +14,10 @@ import {
 } from 'three';
 import type { KitPartName } from '../../../../content/contract';
 import { lambert } from '../../materials';
-import { veil, worn, type RockPlant } from '../../refugeKinds/rockDressing';
+import { veil, veilOf, worn, type RockPlant, type VeilRing } from '../../refugeKinds/rockDressing';
+import { crackStart, interiorVeil } from '../../refugeKinds/rockInterior';
 import { C_TUFT } from '../../refugeKinds/rockOutcrop';
-import { assembleRock, type KitPlacement, type KitShapes } from '../../refugeKinds/rockKit';
+import { assembleRock, type KitPlacement, type KitShapes, type RockAssembly } from '../../refugeKinds/rockKit';
 import { buildShrubGeometry, buildTuftGeometry } from '../../terrain/understoreyGeometry';
 import type { LookContext, RockKitPlacer } from '../types';
 import { GROUND_ART } from '../../../../config/look/ground';
@@ -118,14 +119,20 @@ export interface RockKitSource {
   readonly material: Material;
 }
 
-/** `g` mirrored in x (normals too, winding reversed), so a mirrored piece draws with a positive matrix. */
-function mirrorOf(g: BufferGeometry): BufferGeometry {
+/**
+ * `g` mirrored in x (normals and tangents too, winding reversed), so a mirrored piece draws with a positive matrix and
+ * its normal map still reads raised: without tangents three.js derives the frame from the mirrored positions and the
+ * unchanged UVs; with tangents, the tangent's x and its handedness `w` flip (the bitangent is `w · N × T`, and a
+ * reflection turns the cross product round).
+ */
+export function mirrorOf(g: BufferGeometry): BufferGeometry {
   const m = g.clone();
-  m.deleteAttribute('tangent');
-  for (const name of ['position', 'normal']) {
+  for (const name of ['position', 'normal', 'tangent']) {
     const a = m.getAttribute(name);
     if (a) for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i));
   }
+  const t = m.getAttribute('tangent');
+  if (t && t.itemSize === 4) for (let i = 0; i < t.count; i++) t.setW(i, -t.getW(i));
   const n = m.getAttribute('position').count;
   const idx = m.index ?? new BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1);
   for (let i = 0; i + 2 < idx.count; i += 3) {
@@ -136,6 +143,41 @@ function mirrorOf(g: BufferGeometry): BufferGeometry {
   m.setIndex(idx);
   m.computeBoundingSphere();
   return m;
+}
+
+/**
+ * The veils fitted to the core's crack as authored (decision 37): one at each `VEIL_AT` depth that lies inside it, every
+ * formation the same (the pile keeps all its veils, R2 row 1), and a floor veil lying on the crack's floor from where the
+ * crack starts to the first of them, which the sky lit as a pale band under the followers (R2 row 4); null when the
+ * core has no measured crack.
+ */
+export function fittedVeil(a: RockAssembly, shapes: KitShapes): BufferGeometry | null {
+  const core = a.placements[0];
+  const inner = core && shapes[core.part]?.interior;
+  const sock = core && shapes[core.part]?.sockets;
+  if (!core || !inner || !sock) return null;
+  const rings = ROCK_OUTCROP_3D.VEIL_AT.map((d) => interiorVeil(inner, core, sock.l[2], d)).filter(
+    (r): r is VeilRing => r !== null,
+  );
+  const start = interiorVeil(inner, core, sock.l[2], crackStart(inner, core, sock.l[2]));
+  const first = rings[0];
+  const quads: [number, number, number][][] = [];
+  if (start && first && start.z > first.z) {
+    // Each ring's feet: its first and last points, `RING_DROP` under the floor; the floor veil lies just over it.
+    const feet = (r: VeilRing): [number, number, number][] => {
+      const l = r.ring[0] as readonly [number, number];
+      const rt = r.ring[r.ring.length - 1] as readonly [number, number];
+      const y = l[1] + ROCK_OUTCROP_3D.RING_DROP + 0.02;
+      return [
+        [l[0], y, r.z],
+        [rt[0], y, r.z],
+      ];
+    };
+    const [a0, a1] = feet(start) as [[number, number, number], [number, number, number]];
+    const [b0, b1] = feet(first) as [[number, number, number], [number, number, number]];
+    quads.push([a0, a1, b1, b0]);
+  }
+  return rings.length ? veilOf(rings, quads) : null;
 }
 
 /**
@@ -155,6 +197,7 @@ export function rockKitPlacer(ctx: LookContext, src: RockKitSource): RockKitPlac
     return m;
   };
   return {
+    shapes: src.shapes,
     place(slot, p) {
       const footAt = (x: number): number => p.footAt(x);
       const a = assembleRock(p.def, p.detail, p.actorBase, src.shapes, footAt);
@@ -180,7 +223,7 @@ export function rockKitPlacer(ctx: LookContext, src: RockKitSource): RockKitPlac
       }
       const x = { ...a.opening, def: p.def, floor: a.floor, footAt };
       const w = worn(x);
-      const v = veil(x, a.formation === 'pile' ? ROCK_OUTCROP_3D.PILE_VEIL_SKIP : 0);
+      const v = fittedVeil(a, src.shapes) ?? veil(x, a.formation === 'pile' ? ROCK_OUTCROP_3D.PILE_VEIL_SKIP : 0);
       const wm = new Mesh(w, k.worn);
       const vm = new Mesh(v, k.veil);
       wm.userData.noShadow = vm.userData.noShadow = true;

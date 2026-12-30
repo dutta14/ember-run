@@ -209,16 +209,29 @@ export const ROCK_KIT_3D = {
   /** The wings end at most this far past the rock's end (x0, x1), and aim this far past it. */
   OVERHANG_M: 3,
   AIM_PAST: 1,
+  /**
+   * Where a side has less to fill than its smallest wing reaches, the first wing tucks this much further into the core
+   * at most, in steps of `TUCK_STEP`, and its inner end stays `MOUTH_CLEAR` outside the mouth's socket.
+   */
+  TUCK_MAX: 3,
+  TUCK_STEP: 0.25,
+  MOUTH_CLEAR: 1,
   /** The most wing pieces on one side. */
   MAX_WINGS: 5,
   /** A wing's seeded scale wobble around the side's common scale (share of it). */
   WING_JITTER: 0.06,
-  /** The core's front may stand this far in front of `FACE_Z` (else the core moves back). */
-  FRONT_OUT: 0.25,
+  /** The core's front may stand this far in front of `FACE_Z` (else the core moves back): `FACE_Z` + this is the run band's near edge (decision 34). */
+  FRONT_OUT: 0.2,
   /** Every piece sits this far into the ground. */
   SINK: 0.05,
   /** A wing taller than its inner neighbour at its smallest y scale sinks, by at most this share of its height. */
   WING_BURY: 0.3,
+  /**
+   * The pile's staircase (design-spec §2.1): a wing's top within `END_M` of its inner end stays within `STAIR_RISE` times
+   * its inner neighbour's top within `END_M` of its outer end (over the ground), scaled down then sunk as above.
+   */
+  STAIR_RISE: 1.1,
+  END_M: 1.5,
   /** Salts for the wing sequence, the knoll's first cap, the wing scale wobble and the plants. */
   SEQ_SALT: 611,
   CAP_SALT: 613,
@@ -235,6 +248,20 @@ export const ROCK_KIT_3D = {
   SHRUB_S_ADD: 0.6,
   /** Plants stay within this of the rock's ends. */
   PLANT_PAD: 2.5,
+  /**
+   * The core's crack as authored (`rockInterior.ts`, decision 37), measured at load: every `INTERIOR_STEP` m in from the
+   * sockets to `INTERIOR_MAX`, at `INTERIOR_N` + 1 heights; it ends where it is lower than `INTERIOR_MIN`. The veils fit
+   * it and reach `VEIL_INTO` m into the walls and the roof, so no lit seam shows round them. Where a wall stands more
+   * than `INTERIOR_WIDE` m outside its socket, the mouth flares into the face there: no veil.
+   */
+  INTERIOR_STEP: 0.25,
+  INTERIOR_MAX: 6,
+  INTERIOR_N: 10,
+  INTERIOR_MIN: 0.4,
+  VEIL_INTO: 0.15,
+  INTERIOR_WIDE: 0.6,
+  /** The veil fan's centre stands at this share of the crack's height, as M9.98's veils. */
+  VEIL_CY: 0.35,
 };
 
 /** M9.98 design-spec §2.4: the rock apron's drawn ground and the low fire on it (render only). */

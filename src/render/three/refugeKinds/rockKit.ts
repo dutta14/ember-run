@@ -5,6 +5,7 @@ import { crackFloor, rockFormation, rockLift, rockOpening, type RockFormation, t
 import type { QualityTier } from '../../types';
 import { h01 } from '../frame';
 import { plantRise, type RockPlant } from './rockDressing';
+import type { KitInterior } from './rockInterior';
 
 /**
  * The authored rock's assembler (M9.982 architecture §3, decisions 5–9): from a rock def, a tier and the actor scale,
@@ -23,6 +24,10 @@ export interface KitPartShape {
   max: V3;
   sockets?: { l: V3; r: V3 };
   triangles: number;
+  /** A core's crack as authored (`rockInterior.ts`), measured at load; absent on a kit with no open crack. */
+  interior?: KitInterior;
+  /** The top within `END_M` of its −x and +x ends (its own frame), measured at load: the pile's staircase reads them. */
+  ends?: [number, number];
 }
 
 /** A formation's kit as measured: the parts the file holds. */
@@ -247,10 +252,22 @@ export function assembleRock(
   for (const side of [-1, 1] as const) {
     const need = side < 0 ? needL : needR;
     if (need <= 0) continue;
-    const fit = fitSide(candidates(formation, shapes, shoulderOf(side), seed + side), shapes, need, seed, side);
+    const groups = candidates(formation, shapes, shoulderOf(side), seed + side);
+    // A short side tucks its first wing further into the core (never nearer the mouth than `MOUTH_CLEAR`).
+    const edge0 = side < 0 ? coreAt.x0 : coreAt.x1;
+    const room = side * (edge0 - (side < 0 ? ctx + sx * sock.l[0] : ctx + sx * sock.r[0])) - K.OVERLAP_MAX - K.MOUTH_CLEAR;
+    let fit: Fit | null = null;
+    let tuck = 0;
+    for (let i = 0; !fit && i * K.TUCK_STEP <= Math.min(K.TUCK_MAX, room); i++) {
+      tuck = i * K.TUCK_STEP;
+      fit = fitSide(groups, shapes, need + tuck, seed, side);
+    }
     if (!fit) return null;
-    let inner = side < 0 ? coreAt.x0 : coreAt.x1;
+    let inner = edge0 - side * tuck;
     let prevTop = coreAt.top;
+    // The pile's staircase (design-spec §2.1): the outer end's top of the piece a wing joins (the core is never mirrored).
+    const coreEnds = cs.ends;
+    let prevOuter = coreEnds ? ty + sy * (side < 0 ? coreEnds[0] : coreEnds[1]) : coreAt.top;
     fit.seq.forEach((w, i) => {
       const p = shapes[w.part] as KitPartShape;
       const s = fit.scales[i] as number;
@@ -265,8 +282,17 @@ export function assembleRock(
       // Never above its inner neighbour (pm-spec 11) nor `TOP_M`: scaled down to the aspect limit, then sunk, at most
       // `WING_BURY` of its height (pm-spec 12's half-buried allowance).
       const limit = Math.min(ceiling, prevTop);
-      const wy = Math.max(K.ASPECT_MIN * s, Math.min(clamp(hf, K.ASPECT_MIN * s, K.ASPECT_MAX * s), (limit - ground) / p.max[1]));
-      const y = ground - Math.max(0, Math.min(ground + wy * height(p) - limit, K.WING_BURY * wy * height(p)));
+      // On the pile its inner end also stays within `STAIR_RISE` of that outer end, over the ground (local, from its foot).
+      const base = ground + K.SINK;
+      const ends = formation === 'pile' ? p.ends : undefined;
+      const innerAtMax = side < 0 === (m > 0);
+      const rin = ends ? (innerAtMax ? ends[1] : ends[0]) - p.min[1] : 0;
+      const rout = ends ? (innerAtMax ? ends[0] : ends[1]) - p.min[1] : 0;
+      const stair = base + K.STAIR_RISE * Math.max(0, prevOuter - base);
+      const fitY = Math.min((limit - ground) / p.max[1], rin > 0 ? (stair - ground) / rin : Infinity);
+      const wy = Math.max(K.ASPECT_MIN * s, Math.min(clamp(hf, K.ASPECT_MIN * s, K.ASPECT_MAX * s), fitY));
+      const over = Math.max(ground + wy * height(p) - limit, ends ? ground + wy * rin - stair : 0);
+      const y = ground - Math.max(0, Math.min(over, K.WING_BURY * wy * height(p)));
       const wz = clamp(Math.min(sz, depth / (p.max[2] - p.min[2])), K.ASPECT_MIN * s, K.ASPECT_MAX * s);
       const wty = y - wy * p.min[1];
       const top = wty + wy * p.max[1];
@@ -284,6 +310,7 @@ export function assembleRock(
         side,
       });
       prevTop = top;
+      prevOuter = ends ? y + wy * rout : top;
       inner = outer;
     });
   }

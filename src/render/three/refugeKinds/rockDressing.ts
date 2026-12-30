@@ -108,19 +108,43 @@ export function worn(x: RockDressCtx): BufferGeometry {
   return g;
 }
 
+/** One veil: the outline (x, y) at `z`, fanned from (`cx`, `cy`) inside it. */
+export interface VeilRing {
+  z: number;
+  cx: number;
+  cy: number;
+  ring: readonly (readonly [number, number])[];
+}
+
 /** Dark veils across the interior at `VEIL_AT` (less the first `skip`): fans of the opening's outline there. */
 export function veil(x: RockDressCtx, skip: number): BufferGeometry {
   const O = ROCK_OUTCROP_3D;
+  return veilOf(
+    O.VEIL_AT.slice(skip).map((d) => ({
+      z: O.FACE_Z - d,
+      cx: x.m,
+      cy: x.floor + x.apex * 0.35 * taper(d).sy,
+      ring: ring(x, d, []),
+    })),
+  );
+}
+
+/** The veils' mesh: each ring a fan from its centre (the authored rock's are measured, `rockInterior.ts`). */
+export function veilOf(rings: readonly VeilRing[], quads: readonly (readonly (readonly [number, number, number])[])[] = []): BufferGeometry {
   const pos: number[] = [];
   const idx: number[] = [];
-  const pts: [number, number][] = [];
-  for (const d of O.VEIL_AT.slice(skip)) {
+  for (const r of rings) {
     const i0 = pos.length / 3;
-    const { sy } = taper(d);
-    pos.push(x.m, x.floor + x.apex * 0.35 * sy, O.FACE_Z - d);
-    const ring0 = ring(x, d, pts);
-    for (const [px, py] of ring0) pos.push(px, py, O.FACE_Z - d);
-    for (let i = 1; i <= ring0.length; i++) idx.push(i0, i0 + (i === ring0.length ? 1 : i + 1), i0 + i);
+    pos.push(r.cx, r.cy, r.z);
+    for (const [px, py] of r.ring) pos.push(px, py, r.z);
+    const n = r.ring.length;
+    for (let i = 1; i <= n; i++) idx.push(i0, i0 + (i === n ? 1 : i + 1), i0 + i);
+  }
+  // Extra flat pieces (four corners each), e.g. the kit's floor veil.
+  for (const q of quads) {
+    const i0 = pos.length / 3;
+    for (const [px, py, pz] of q) pos.push(px, py, pz);
+    idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));

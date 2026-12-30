@@ -1,5 +1,5 @@
 import { type Bone, type BufferGeometry, Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { KIT_SOCKETS, type KitPartName } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
@@ -9,8 +9,10 @@ import { MaterialAdapter } from './adaptMaterial';
 import { parseTree } from './treeConform';
 import { rockKitPlacer } from './generators/kitRock';
 import type { KitPartShape, KitShapes } from '../refugeKinds/rockKit';
+import { measureInterior } from '../refugeKinds/rockInterior';
 import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
 import { MATERIALS_3D } from '../../../config/look/three/scene';
+import { ROCK_KIT_3D } from '../../../config/look/three/refuges';
 
 /**
  * The authored path (architecture §5), its own lazy chunk with `GLTFLoader` and `SkeletonUtils`: the loader imports
@@ -118,6 +120,13 @@ export async function parseAuthored(bytes: ArrayBuffer, entry: ContentEntry, ctx
 
 const at = new Vector3();
 
+/** A loaded object's node name as written in the file (three.js makes duplicate names unique with a suffix). */
+function fileName(gltf: GLTF, o: Object3D): string {
+  const at = gltf.parser.associations.get(o);
+  const i = at?.nodes;
+  return (i === undefined ? undefined : gltf.parser.json.nodes?.[i]?.name) ?? o.name;
+}
+
 /**
  * Parse a refuge rock kit (contract 2, M9.982 architecture §3): no conform (a kit is authored in the game's frame, +Y
  * up, its front +Z), each declared part's geometry kept in its own frame with its measured box, its mouth sockets
@@ -148,15 +157,28 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
     triangles += tris;
     const box = g.boundingBox;
     if (!box) throw new Error(`kit part "${name}" has no geometry`);
+    // Both cores carry sockets of the same names and three.js renames the second (`socket_mouth_l_1`): find each
+    // core's own by the file's node name, among its descendants.
     const socket = (s: string): [number, number, number] | null => {
-      const o = node.getObjectByName(s);
+      let o: Object3D | undefined;
+      node.traverse((c) => {
+        if (!o && c !== node && fileName(gltf, c) === s) o = c;
+      });
       if (!o) return null;
       node.worldToLocal(o.getWorldPosition(at));
       return [at.x, at.y, at.z];
     };
     const [l, r] = KIT_SOCKETS.map(socket);
-    const shape: KitPartShape = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], triangles: tris };
-    shapes[name] = l && r ? { ...shape, sockets: { l, r } } : shape;
+    const ends: [number, number] = [-Infinity, -Infinity];
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      if (x <= box.min.x + ROCK_KIT_3D.END_M) ends[0] = Math.max(ends[0], y);
+      if (x >= box.max.x - ROCK_KIT_3D.END_M) ends[1] = Math.max(ends[1], y);
+    }
+    const shape: KitPartShape = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], triangles: tris, ends };
+    shapes[name] = l && r ? { ...shape, sockets: { l, r }, interior: measureInterior(g, { l, r }) } : shape;
     geos[name] = g;
   }
   if (!material) throw new Error('a rock kit with no parts');

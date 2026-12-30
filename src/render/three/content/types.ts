@@ -5,6 +5,7 @@ import type { QualityTier } from '../../types';
 import type { FogUniforms } from '../materials';
 import type { ActorLook, Ember } from '../look';
 import type { FollowerGeometry } from '../species/types';
+import type { KitShapes } from '../refugeKinds/rockKit';
 
 /**
  * One drawable copy of a content entry: its own root and (skinned) skeleton (architecture §5). Bones and sockets are
@@ -62,6 +63,8 @@ export interface ModelContent {
  * can't build that rock (the consumer draws the procedural one).
  */
 export interface RockKitPlacer {
+  /** The kit's parts as measured from the file (bounds, mouth sockets, triangles). */
+  readonly shapes: KitShapes;
   place(slot: Object3D, placement: RockPlacement): RockKitInstance | null;
 }
 

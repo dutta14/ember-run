@@ -2,11 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from '../../../../scripts/assets/make-fixtures';
 import type { Kit } from '../../../../scripts/assets/models';
+import { GROUND_ART } from '../../../config/look/ground';
 import { ROCK_KIT_3D, ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 import type { KitPartName, Tier } from '../../../content/contract';
 import type { RefugeDefOf } from '../../../sim/terrain';
 import { rockFormation, type RockFormation } from '../../shared/rockShelter';
 import { plantRise } from './rockDressing';
+import { authoredShapes } from '../content/authoredKit.fixture';
 import { assembleRock, type KitPlacement, type KitShapes, type RockAssembly, type V3 } from './rockKit';
 
 /** A kit fixture's parts measured as the loader measures a file: bounds, mouth sockets, triangles (12 per box). */
@@ -27,7 +29,8 @@ function shapesOf(kit: Kit): KitShapes {
   return out;
 }
 
-const KITS: Record<RockFormation, Record<Tier, KitShapes>> = {
+type Kits = Record<RockFormation, Record<Tier, KitShapes>>;
+const KITS: Kits = {
   pile: {
     high: shapesOf(FIXTURES['test-rock-kit']?.tiers.high.kit as Kit),
     medium: shapesOf(FIXTURES['test-rock-kit']?.tiers.medium.kit as Kit),
@@ -61,19 +64,9 @@ for (const formation of ['pile', 'knoll'] as const)
         for (const depth of [6, 12])
           DEFS.push(as(formation, 600 + span * 7, span, inset, h, depth, span * 13 + h * 7 + inset + depth));
 const BASES = [1, 1.25, 1.9, 2.2];
+const SHIPPED: Kits = await authoredShapes();
 const TIERS: Tier[] = ['high', 'medium', 'low'];
 const EPS = 1e-9;
-
-function build(def: RefugeDefOf<'rock'>, tier: Tier, base: number, footAt?: (x: number) => number): RockAssembly {
-  const a = assembleRock(def, tier, base, KITS[rockFormation(def)][tier], footAt);
-  if (!a) throw new Error(`no assembly for rock ${def.id}`);
-  return a;
-}
-
-/** Every (def, tier, base) assembly. */
-function* every(): Generator<{ def: RefugeDefOf<'rock'>; tier: Tier; base: number; a: RockAssembly }> {
-  for (const def of DEFS) for (const tier of TIERS) for (const base of BASES) yield { def, tier, base, a: build(def, tier, base) };
-}
 
 /** A placement's world z range (front, back) from its matrix and part bounds. */
 function zRange(p: KitPlacement, shapes: KitShapes): [number, number] {
@@ -85,7 +78,17 @@ function zRange(p: KitPlacement, shapes: KitShapes): [number, number] {
 
 const sideOf = (a: RockAssembly, side: -1 | 1): KitPlacement[] => a.placements.filter((p) => p.side === side);
 
-describe('rockKit: the authored rock assembler (M9.982 WP-0)', () => {
+/** The assembler's criteria, held for the fixture kits (WP-0) and the shipped kits (WP-3). */
+function suite(kits: Kits, known: { knollLowTall?: boolean } = {}): void {
+  const build = (def: RefugeDefOf<'rock'>, tier: Tier, base: number, footAt?: (x: number) => number): RockAssembly => {
+    const a = assembleRock(def, tier, base, kits[rockFormation(def)][tier], footAt);
+    if (!a) throw new Error(`no assembly for rock ${def.id}`);
+    return a;
+  };
+  /** Every (def, tier, base) assembly, made once. */
+  const all = DEFS.flatMap((def) => TIERS.flatMap((tier) => BASES.map((base) => ({ def, tier, base, a: build(def, tier, base) }))));
+  const every = (): typeof all => all;
+
   it('has both formations across the grid', () => {
     expect(new Set(DEFS.map(rockFormation))).toEqual(new Set(['pile', 'knoll']));
   });
@@ -95,7 +98,7 @@ describe('rockKit: the authored rock assembler (M9.982 WP-0)', () => {
       expect(Math.abs(a.sockets[0] - def.shelter.x0)).toBeLessThanOrEqual(0.05);
       expect(Math.abs(a.sockets[1] - def.shelter.x1)).toBeLessThanOrEqual(0.05);
       const core = a.placements[0] as KitPlacement;
-      const sock = KITS[a.formation][tier][a.core]?.sockets;
+      const sock = kits[a.formation][tier][a.core]?.sockets;
       if (!sock) throw new Error('core without sockets');
       expect(Math.abs((core.matrix[13] as number) + core.sy * sock.l[1] - def.waterY)).toBeLessThanOrEqual(0.05);
     }
@@ -116,15 +119,18 @@ describe('rockKit: the authored rock assembler (M9.982 WP-0)', () => {
     }
   });
 
-  it('overlaps every pair of neighbouring pieces by 0.5–1 m', () => {
+  it('overlaps every pair of neighbouring pieces by 0.5–1 m, the core and its first wing by up to TUCK_MAX more, never within MOUTH_CLEAR of the mouth', () => {
     const K = ROCK_KIT_3D;
-    for (const { a } of every())
+    for (const { def, a } of every())
       for (const side of [-1, 1] as const) {
         let prev = a.placements[0] as KitPlacement;
         for (const p of sideOf(a, side)) {
           const o = side < 0 ? p.x1 - prev.x0 : prev.x1 - p.x0;
           expect(o).toBeGreaterThanOrEqual(K.OVERLAP_MIN - EPS);
-          expect(o).toBeLessThanOrEqual(K.OVERLAP_MAX + EPS);
+          // Decision 32: a short side tucks its first wing into the core.
+          expect(o).toBeLessThanOrEqual(K.OVERLAP_MAX + (prev.side === 0 ? K.TUCK_MAX : 0) + EPS);
+          if (side < 0) expect(p.x1).toBeLessThanOrEqual(def.shelter.x0 - K.MOUTH_CLEAR + EPS);
+          else expect(p.x0).toBeGreaterThanOrEqual(def.shelter.x1 + K.MOUTH_CLEAR - EPS);
           prev = p;
         }
       }
@@ -147,23 +153,32 @@ describe('rockKit: the authored rock assembler (M9.982 WP-0)', () => {
   });
 
   it('stands at most heightM (9 m) over the base with plants included, its own top within 0.85–1.15 of the lifted target', () => {
-    for (const { def, a } of every()) {
+    const over: string[] = [];
+    for (const { def, base, a } of every()) {
       const plantTop = Math.max(-Infinity, ...a.plants.map((p) => p.y + p.s * plantRise(p.kind)));
       expect(Math.max(a.top, plantTop) - def.waterY).toBeLessThanOrEqual(ROCK_OUTCROP_3D.TOP_M + EPS);
       const own = a.top - def.waterY;
       expect(own).toBeGreaterThanOrEqual(0.85 * a.target);
-      expect(own).toBeLessThanOrEqual(1.15 * a.target);
+      if (own > 1.15 * a.target) over.push(`${a.formation} ${a.core} mass ${def.mass.height} ×${base}`);
+    }
+    if (!known.knollLowTall) expect(over).toEqual([]);
+    else {
+      // R2 row 2: round 1's knoll core_low (6.83 m) can't come down to 1.15 × a 4 m knoll's target at the y floor (0.8).
+      expect(over.length).toBeGreaterThan(0);
+      for (const o of over) expect(o).toMatch(/^knoll core_low /);
     }
   });
 
-  it('keeps the front behind the trail (z ≤ FACE_Z + 0.3) and the back within the lifted depth + 10 %, unless at the z scale floor', () => {
+  it('keeps the front out of the run band (z ≤ its near edge, inside FACE_Z + 0.3) and the back within the lifted depth + 10 %, unless at the z scale floor', () => {
     const O = ROCK_OUTCROP_3D;
     let floored = 0;
     for (const { def, tier, a } of every()) {
       const depth = def.mass.depth * Math.min(a.lift, O.DEPTH_LIFT_MAX);
       for (const p of a.placements) {
-        const [front, back] = zRange(p, KITS[a.formation][tier]);
+        const [front, back] = zRange(p, kits[a.formation][tier]);
         expect(front).toBeLessThanOrEqual(O.FACE_Z + 0.3 + EPS);
+        // Decision 34: no piece's bounds reach the props run band (the trail the animals run).
+        expect(front).toBeLessThanOrEqual(GROUND_ART.PROPS.runBand[0] + EPS);
         if (O.FACE_Z - back <= 1.1 * depth + EPS) continue;
         // Decision 18: the aspect limit (pm-spec 13) wins over the depth (pm-spec 14) for a piece authored deeper than that.
         expect(p.sz).toBeCloseTo(ROCK_KIT_3D.ASPECT_MIN * p.sx, 9);
@@ -247,10 +262,10 @@ describe('rockKit: the authored rock assembler (M9.982 WP-0)', () => {
     }
   });
 
-  it('counts each placed copy within the refuge budget (fixture kits)', () => {
+  it('counts each placed copy within the refuge budget (decision 13; measured for the shipped kits, decision 33)', () => {
     const budget = { high: 4000, medium: 2400, low: 1200 };
     for (const { tier, a } of every()) {
-      expect(a.triangles).toBe(a.placements.reduce((n, p) => n + (KITS[a.formation][tier][p.part]?.triangles ?? 0), 0));
+      expect(a.triangles).toBe(a.placements.reduce((n, p) => n + (kits[a.formation][tier][p.part]?.triangles ?? 0), 0));
       expect(a.triangles).toBeLessThanOrEqual(budget[tier]);
     }
   });
@@ -286,10 +301,13 @@ describe('rockKit: the authored rock assembler (M9.982 WP-0)', () => {
 
   it('returns null (the caller draws the procedural rock) when the kit has no core with sockets or no wing reaches an end', () => {
     const def = as('pile', 600, 30, 20, 6, 9, 3);
-    const { core_low: _l, core_tall: _t, ...wings } = KITS.pile.high;
+    const { core_low: _l, core_tall: _t, ...wings } = kits.pile.high;
     expect(assembleRock(def, 'high', 1.9, wings)).toBeNull();
-    const { core_tall } = KITS.pile.high;
+    const { core_tall } = kits.pile.high;
     expect(assembleRock(def, 'high', 1.9, { core_tall })).toBeNull();
-    expect(assembleRock(as('knoll', 600, 30, 20, 6, 9, 3), 'high', 1.9, KITS.pile.high)).toBeNull();
+    expect(assembleRock(as('knoll', 600, 30, 20, 6, 9, 3), 'high', 1.9, kits.pile.high)).toBeNull();
   });
-});
+}
+
+describe('rockKit: the authored rock assembler on the fixture kits (M9.982 WP-0)', () => suite(KITS));
+describe('rockKit: the authored rock assembler on the shipped kits (M9.982 WP-3)', () => suite(SHIPPED, { knollLowTall: true }));
