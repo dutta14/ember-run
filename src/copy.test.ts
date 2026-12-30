@@ -62,3 +62,16 @@ describe('M9.975 copy', () => {
     expect(t('notice.lowest')).toBe('Graphics are on Low, the lightest level');
   });
 });
+
+describe('M9.98 copy', () => {
+  it('has no rock full, no-water or "on the rocks" text, and every rock string says "in", not "on"', () => {
+    for (const k of ['toast.rockFull', 'toast.rockFull.sr', 'hint.rockNoWater']) expect(COPY, k).not.toHaveProperty(k);
+    const rock = Object.entries(COPY).filter(([k]) => /rock/i.test(k));
+    expect(rock.length).toBeGreaterThan(10);
+    for (const [k, v] of rock) {
+      for (const s of [v].flat()) {
+        expect(s, k).not.toMatch(/on the rocks|rock clearing|hold 4|nothing burns/i);
+      }
+    }
+  });
+});

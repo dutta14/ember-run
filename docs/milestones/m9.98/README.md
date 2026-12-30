@@ -111,3 +111,20 @@ Machine for frame readings: macOS, headless Chromium (ANGLE Metal), 1280×720 at
 - The apron's bare grus barely reads at gameplay camera distance; a dark joint above the mouth reads a little like a keyhole.
 - `gameAudio` still pans water toward the span centre, not the mouth.
 - High's frame p95 (33.3 ms) was already over before this milestone.
+
+## R2 defect ledger
+
+Rows 2–8 are test and record gaps that Game QA found and fixed (details and CI runs in [qa-report.md](qa-report.md)). Row 1 is the Major one: the band passes on the gate's seeds 1–200 (+17.2 pp) but fails on seeds 201–400 (+14.1 pp) at `CRAWL_S` 2.0. It is handed to the engineer and the physics consultant (criterion 55); 1.75 gives +24.6 / +22.3 pp. Rows 9–10 are render observations for the owner. After QA the unit suite is 163 files and 3,504 tests (+9), and the m4-refuges E2E checks the pill's number and `.sr` text. The full CI run is [52690581697](https://github.com/dutta14/ember-run/actions/runs/52690581697).
+
+| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M9.98 | Game QA | QA | Major | Balance (band) | — | At `CRAWL_S` 2.0 the band passes on the gate's seeds 1–200 (+17.2 pp) but fails on seeds 201–400 (+14.1 pp); together it is ≈ +15.6 pp, at the floor. The rock rate (69–71 %) is below the physics note's 78–81 %. `CRAWL_S` 1.75 gives +24.6 / +22.3 pp. Criterion 55 makes tuning the engineer's call, with the physics consultant | Not fixed (handed to engineer) |
+| 2 | M9.98 | Game QA | QA | Minor | Unit coverage | — | `hints.test` asserted `.not.toBe('rocks')` after the id became `rockCrack`, so the rock-ahead test could not fail. There was no test that the renamed hints show once to a returning player | `abc3429` |
+| 3 | M9.98 | Game QA | QA | Minor | Records (R5) | — | The rareBranches re-pin (`07b979b`) named "checkpoints 17–23". The moved hashes are checkpoints 15–21 (steps 4000–5500) | `abc3429` |
+| 4 | M9.98 | Game QA | QA | Minor | Unit coverage | — | Criteria 14–15 were checked only by the band script. There was no Vitest across seeds that canopy near a rock never burns and the apron fire stays low | `abc3429` |
+| 5 | M9.98 | Game QA | QA | Minor | Unit coverage | — | Criterion 28's "seeded scenario" was synthetic only. There was no world-level run in which a late line fails and an early one banks | `abc3429` |
+| 6 | M9.98 | Game QA | QA | Minor | Unit coverage | — | The crawl-window reopening was tested only for rabbits. No test covered a late deer or owlet, or ignored an arrival at another refuge | `abc3429` |
+| 7 | M9.98 | Game QA | QA | Minor | Unit coverage | — | No test covered `toast.failedRock.sr` being announced, the absence of a rock full toast, or the rock close-call toast; nor that the deleted copy keys (50) and boulder rule keys (8) are gone | `abc3429`, QA_COMMIT2 |
+| 8 | M9.98 | Game QA | QA | Minor | E2E coverage | — | Criterion 51 [E2E] checked only the pill's name. The number (to `shelter.x0`) and the `.sr` text were not checked | `abc3429` |
+| 9 | M9.98 | Game QA | QA | Observation | Render | — | A dark vertical joint above the mouth reads as a keyhole, cut off from the crack (the engineer listed it too) | Owner call |
+| 10 | M9.98 | Game QA | QA | Observation | Render | — | The burning apron reads as a red-orange glow with almost no flame cards at gameplay distance. It is low, but "knee-high patchy flames" (criterion 40) barely reads | Owner call |

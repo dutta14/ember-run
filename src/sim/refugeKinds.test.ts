@@ -243,6 +243,10 @@ describe('rock shelter rules (M9.98)', () => {
     expect(closeCallPoints(r)).toBe(0);
   });
 
+  it('has none of the boulder strip’s rule keys left (criterion 8)', () => {
+    for (const k of ['W_MIN', 'W_MAX', 'RAISE_MIN', 'RAISE_MAX', 'MAX_STEP', 'THREE_FROM_W', 'EXPOSURE_MULT']) expect(R, k).not.toHaveProperty(k);
+  });
+
   it('scores a rock like a stream at the same place (SCORE_MULT 1)', () => {
     expect(refugeBankPoints(sheltering('rock'), 7, false)).toBe(refugeBankPoints(sheltering('stream'), 7, false));
   });
