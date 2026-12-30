@@ -6,6 +6,7 @@ import { World } from './world';
 /**
  * M7 P3 (architecture §6): terrain parity far past GOLDEN's 350 m. Written and pinned on the untouched M6 code;
  * the pins are never edited during M7. A changed hash means a moved draw or a changed float operation order.
+ * M9.98 re-pinned them once (decision 6) for the new rock defs; everything before each seed's first rock is unchanged.
  */
 
 const SEEDS = [1, 7, 42, 1234] as const;
@@ -51,7 +52,7 @@ function terrainHash(seed: number): string {
   for (const r of t.refuges) {
     h.str(r.kind);
     h.f64(r.id, r.x0, r.x1, r.bedY, r.waterY);
-    if (r.kind === 'rock') for (const b of r.boulders) h.f64(b.x0, b.x1, b.top, b.foot);
+    if (r.kind === 'rock') h.f64(r.shelter.x0, r.shelter.x1, r.mass.height, r.mass.depth, r.mass.seed);
   }
   for (const tr of t.trees) h.f64(tr.x, tr.col, tr.height, tr.trunkW);
   h.str('rabbits');
@@ -65,10 +66,10 @@ function terrainHash(seed: number): string {
 
 describe('M7 P3: terrain parity to 6 km', () => {
   const PINS: Record<(typeof SEEDS)[number], string> = {
-    1: '6084:21:1068:43c4263d',
-    7: '6084:21:1059:f348e3c6',
-    42: '6084:21:1030:4cf4c127',
-    1234: '6084:21:1062:8e0c64da',
+    1: '6084:20:1013:bee1a738',
+    7: '6084:20:1021:a34ca226',
+    42: '6084:20:1031:153bf05b',
+    1234: '6084:21:1036:d9d23c2b',
   };
   for (const seed of SEEDS) {
     it(`seed ${seed}: every per-column array, refuge, tree, spawn and base height is unchanged`, () => {
