@@ -1,4 +1,4 @@
-import { type Bone, type BufferGeometry, Group, Mesh, type Material, type Object3D, type Skeleton, SkinnedMesh, type Texture, Vector3 } from 'three';
+import { type Bone, type BufferGeometry, Group, Mesh, type Material, MeshLambertMaterial, MeshStandardMaterial, type Object3D, type Skeleton, SkinnedMesh, type Texture, Vector3 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { KIT_SOCKETS, type KitPartName } from '../../../content/contract';
@@ -6,6 +6,7 @@ import type { ContentEntry } from '../../../content/schema';
 import { withOutlineNormals } from '../geometry';
 import { createActorLook } from '../look';
 import { MaterialAdapter } from './adaptMaterial';
+import { applyDepthFog } from '../materials';
 import { parseTree } from './treeConform';
 import { rockKitPlacer } from './generators/kitRock';
 import type { KitPartShape, KitShapes } from '../refugeKinds/rockKit';
@@ -128,19 +129,36 @@ function fileName(gltf: GLTF, o: Object3D): string {
 }
 
 /**
+ * The kit's material in the scenery's look, as M9.98's procedural rock (decision 49): Lambert over the authored base
+ * colour and normal map with the scenery's full depth fog. Not the actor look: its sky rim and lift are for animals,
+ * and on 20 m of rock they washed the turf pale and lit grazing faces white.
+ */
+function kitMaterial(src: Material, ctx: LookContext): MeshLambertMaterial {
+  const pbr = src instanceof MeshStandardMaterial ? src : null;
+  const m = new MeshLambertMaterial({ map: pbr?.map ?? null, normalMap: pbr?.normalMap ?? null, side: src.side });
+  if (pbr) {
+    m.color.copy(pbr.color);
+    m.normalScale.copy(pbr.normalScale);
+  }
+  m.onBeforeCompile = (shader) => applyDepthFog(shader, ctx.fog);
+  m.customProgramCacheKey = () => 'er-rock-kit';
+  return m;
+}
+
+/**
  * Parse a refuge rock kit (contract 2, M9.982 architecture §3): no conform (a kit is authored in the game's frame, +Y
  * up, its front +Z), each declared part's geometry kept in its own frame with its measured box, its mouth sockets
- * (cores) and its triangles, and the kit's one material adapted to the game's look with no contour line. Placing a
+ * (cores) and its triangles, and the kit's one material in the scenery's look (`kitMaterial`). Placing a
  * rock is `rockKit.place`; a copy with no placement is the whole file as authored (the debug placement).
  */
 export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx: LookContext): Promise<ModelContent> {
   const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  // The handle's look (its interface); the kit draws nothing with it.
   const look = createActorLook(ctx.fog, { ...MATERIALS_3D.DEFAULT_LOOK_SPEC, contour: 'large', length: entry.heightM ?? MATERIALS_3D.DEFAULT_LOOK_SPEC.length }, ctx.ember, 'content', false);
-  const adapter = new MaterialAdapter(ctx, look);
   const geos: Partial<Record<KitPartName, BufferGeometry>> = {};
   const shapes: KitShapes = {};
   const sources = new Set<Material>();
-  let material: Material | null = null;
+  let material: MeshLambertMaterial | null = null;
   let triangles = 0;
   gltf.scene.updateMatrixWorld(true);
   for (const name of entry.parts ?? []) {
@@ -152,7 +170,7 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
     g.computeBoundingSphere();
     const src = node.material as Material;
     sources.add(src);
-    material ??= adapter.adapt(src, g.getAttribute('color') !== undefined).lit;
+    material ??= kitMaterial(src, ctx);
     const tris = (g.index?.count ?? g.getAttribute('position').count) / 3;
     triangles += tris;
     const box = g.boundingBox;
@@ -208,7 +226,7 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
       for (const g of Object.values(geos)) g.dispose();
       for (const t of textures) t.dispose();
       for (const m of sources) m.dispose();
-      adapter.dispose();
+      material?.dispose();
       look.dispose();
     },
   };
