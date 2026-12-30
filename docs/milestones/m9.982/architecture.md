@@ -26,10 +26,11 @@ Each formation is authored as a **kit**: a few pieces sharing one texture set, a
 
 | Formation | Pieces (named nodes in one `.glb` per tier) |
 | --- | --- |
-| **Pile (A)** | `core`: the huge boulder resting on two big ones, with the dark triangular gap; `trail_l`, `trail_m`, `trail_s`: three clusters of smaller boulders, large to small |
-| **Knoll (D)** | `core`: the cave mouth framed by leaning rock under a rock head, with the knoll's crown above it; `shoulder_l`, `shoulder_r`: turf slopes with exposed rock running down to the ground; `cap_l`, `cap_r`: end boulder groups |
+| **Pile (A)** | `core_low` and `core_tall` (about 5 m and 8 m drawn height): the huge boulder resting on two big ones, with the dark triangular gap; `trail_l`, `trail_m`, `trail_s`: three clusters of smaller boulders, large to small |
+| **Knoll (D)** | `core_low` and `core_tall` (about 5 m and 8 m): the cave mouth framed by leaning rock under a rock head, with the knoll's crown above it; `shoulder_l`, `shoulder_r`: turf slopes with exposed rock running down to the ground; `cap_l`, `cap_r`: end boulder groups |
 
-- **The mouth is a landmark, not a guess.** Each `core` carries two sockets, `socket_mouth_l` and `socket_mouth_r`, at the opening's two sides at trail level. The assembler places the core so they land on `sx0` and `sx1` (scaling the core in x by at most ±15% to fit the 4 m mouth; the core is authored for exactly 4 m).
+- **Two core heights.** The assembler picks the core nearer the rock's lifted height and scales it in y by at most ±20%, so 4–9 m is covered without distortion (decision 9).
+- **The mouth is a landmark, not a guess.** Each core carries two sockets, `socket_mouth_l` and `socket_mouth_r`, at the opening's two sides at trail level. The assembler places the core so they land on `sx0` and `sx1` (scaling the core in x by at most ±15% to fit the 4 m mouth; the core is authored for exactly 4 m).
 - **Wings fill to the span ends.** From each side of the core, the assembler places wing pieces outward until `x0` and `x1`: picks and orders them from the rock's seed, scales each by 0.85–1.15 and flips them in x as needed, overlapping them slightly into the neighbour so no gap shows. The pile trails off toward its ends; the knoll ends in a `cap`.
 - **Height and depth** follow the lifted mass height and `mass.depth` with uniform-ish scaling per piece (y and z within ±20% of x), never more than `heightM` 9 overall (plants included, decision 74).
 - **Deterministic and render only:** the assembly is a pure function of the def, the tier and the actor scale (decision 66's lift). Nothing in `src/sim` changes; the formation pick stays `rockFormation(def)`.
@@ -55,8 +56,8 @@ Each formation is authored as a **kit**: a few pieces sharing one texture set, a
 
 | Content ID | Asset row | Body plan | Parts and sockets | Tiers and budget | Needed by |
 | --- | --- | --- | --- | --- | --- |
-| `refuge-rock-pile` | A3 (rock, pulled forward) | Static, unrigged; granite boulder pile, mockup `A-boulder-pile.png` | `core` (gap 4 m wide at trail level; `socket_mouth_l`, `socket_mouth_r`), `trail_l`, `trail_m`, `trail_s` | High, Medium, Low; assembled largest rock ≤ 4,000 / 2,400 / 1,200 triangles (proposed, §4); one base colour and one normal map at 1024 / 512 / 256 px | WP-3, this milestone |
-| `refuge-rock-knoll` | A3 (rock, pulled forward) | Static, unrigged; cave mouth in a grassy rocky knoll, mockup `D-cave-hillside.png` | `core` (cave mouth 4 m wide at trail level, rock head, crown; `socket_mouth_l`, `socket_mouth_r`), `shoulder_l`, `shoulder_r`, `cap_l`, `cap_r` | As above | WP-3, this milestone |
+| `refuge-rock-pile` | A3 (rock, pulled forward) | Static, unrigged; granite boulder pile, mockup `A-boulder-pile.png` | `core_low`, `core_tall` (gap 4 m wide at trail level; `socket_mouth_l`, `socket_mouth_r`), `trail_l`, `trail_m`, `trail_s` | High, Medium, Low; assembled largest rock ≤ 4,000 / 2,400 / 1,200 triangles (proposed, §4); one base colour and one normal map at 1024 / 512 / 256 px | WP-3, this milestone |
+| `refuge-rock-knoll` | A3 (rock, pulled forward) | Static, unrigged; cave mouth in a grassy rocky knoll, mockup `D-cave-hillside.png` | `core_low`, `core_tall` (cave mouth 4 m wide at trail level, rock head, crown; `socket_mouth_l`, `socket_mouth_r`), `shoulder_l`, `shoulder_r`, `cap_l`, `cap_r` | As above | WP-3, this milestone |
 
 ## 6. Work packages
 
