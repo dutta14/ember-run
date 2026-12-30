@@ -117,7 +117,7 @@ With `motion: "clips"`, the manifest lists the clip names (`"clips": ["idle", "f
 
 ## 10. Budgets
 
-**Provisional** (decision 4): today's measured procedural content × 1.5 for the largest entry in each size class; M12 replaces them with final budgets as a contract version bump. A file over any number fails with the number it broke, for example `31,204 triangles, budget for "prop-small" at High is 120`.
+**Provisional** (decision 4): today's measured procedural content × 1.5 for the largest entry in each size class; M24.4 (was M12, [D21](decisions.md)) replaces them with final budgets as a contract version bump. A file over any number fails with the number it broke, for example `31,204 triangles, budget for "prop-small" at High is 120`.
 
 | Size class | Triangles (High / Medium / Low) | Bones | Texture side, px (High / Medium / Low) | File bytes (High / Medium / Low) |
 | --- | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ With `motion: "clips"`, the manifest lists the clip names (`"clips": ["idle", "f
 
 - Triangles and bones are the measured numbers × 1.5 (both animal classes use the quadruped's 23 bones × 1.5).
 - File bytes are the measured glTF geometry bytes × 1.5 plus one byte per texel of the tier's texture cap (decision 12).
-- Scenery picks the nearest class until M12 adds one.
+- Scenery picks the nearest class until M24.4 adds one.
 - Fifteen skinned animals on screen are measured in the [M8 summary](../milestones/m8/README.md); a Low tier that can't hold a scene drops bones (a shorter tail) rather than switching to `parts`.
 
 ## 11. Materials and textures

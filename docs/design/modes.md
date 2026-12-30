@@ -87,7 +87,7 @@ Today's save file only keeps best score, best distance, goals and hints, and the
 - **The resident system is built here.** M21 builds the reusable foundation for calm animals in the world: seeded placement, pooling, quality tiers and calm behaviours. M22 extends it with ambient species and the alert and flee states, rather than building a second system.
 - **Presentation reads the mode.** Renderers pick the "after" scene preset (charred stage, regrowth layer, grade, no fire cards or smoke). Audio creates no fire buses. The UI shows no informational HUD.
 - **Content through the registry.** Regrowth vegetation and refuge-island dressing are content entries per biome (asset row A7.5), with procedural placeholders until authored assets land.
-- **Budget:** a Zen scene costs no more than a calm scene of the same biome under the M12 budgets, at any time of day. With no fire or smoke it should be cheaper; the regrowth layer is instanced. The fidelity gate checks Zen at dawn, day and night.
+- **Budget:** a Zen scene costs no more than a calm scene of the same biome under the provisional M9.8 targets (final budgets in M24.4, [D21](decisions.md)), at any time of day. With no fire or smoke it should be cheaper; the regrowth layer is instanced. The fidelity gate checks Zen at dawn, day and night.
 - **Test seam:** the debug hook reports the mode and the resident counts per refuge island, so E2E can assert that the animals saved in a run appear in Zen mode.
 
 ### Tests (M21 definition of done)
@@ -167,7 +167,7 @@ The rain is the ending's main event, so it's built to the same fidelity bar as t
   - **High:** layered rain particles, splashes, wet-surface sheen and per-cell steam.
   - **Medium:** fewer layers and no surface sheen.
   - **Low:** a screen-space rain layer, a darkened ground tint and pooled steam puffs.
-  - Every tier stays within the M12 frame budget at peak storm, with the fire still burning underneath.
+  - Every tier stays within the provisional M9.8 frame targets (final in M24.4, [D21](decisions.md)) at peak storm, with the fire still burning underneath.
 - **Fidelity gate:** the storm passes the art-direction gate like any visible feature, at 1× and 2×, at day and at night, against reference footage of heavy rain on a wildfire.
 
 ### The ending
