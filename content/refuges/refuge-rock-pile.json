@@ -1,0 +1,42 @@
+{
+  "contract": 2,
+  "id": "refuge-rock-pile",
+  "type": "refuges",
+  "sizeClass": "refuge",
+  "heightM": 9,
+  "motion": "static",
+  "parts": [
+    "core_low",
+    "core_tall",
+    "trail_l",
+    "trail_m",
+    "trail_s"
+  ],
+  "sockets": [
+    "socket_mouth_l",
+    "socket_mouth_r"
+  ],
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "refuge-rock-pile/high.glb",
+      "medium": "refuge-rock-pile/medium.glb",
+      "low": "refuge-rock-pile/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (assets/src/refuge-rock/build.py)",
+    "tool": "Blender 5.3.1 (headless, --factory-startup)",
+    "plan": "Blender -b --factory-startup --python assets/src/refuge-rock/build.py -- --formation pile --seed 9820 --samples 16",
+    "inputs": [
+      {
+        "url": "scripts/out/m998-side-by-side/formations/A-boulder-pile.png",
+        "licence": "MIT",
+        "author": "Ember Run (owner-approved style mockup, M9.98; reference only, no pixels used)"
+      }
+    ]
+  }
+}
