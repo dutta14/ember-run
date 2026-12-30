@@ -11,6 +11,9 @@ import type { FogUniforms } from './materials';
 import { treeZ } from './trees';
 import { FIRE_3D, FLAME_3D } from '../../config/look/three/fire';
 import { liveColor } from './liveColor';
+import { rockNear } from '../shared/rockShelter';
+import { REFUGE_KINDS } from '../../config/rules/animals';
+import { ROCK_APRON_3D, ROCK_OUTCROP_3D } from '../../config/look/three/refuges';
 
 export const C_GROUND = liveColor(() => FIRE_3D.C_GROUND);
 export const C_SHRUB = liveColor(() => FIRE_3D.C_SHRUB);
@@ -207,6 +210,8 @@ export class FireView {
       this.backWall(fr, fire, flameCap);
       for (let col = lo; col <= hi; col++) {
         const gy = t.heightAt(col + 0.5);
+        // M9.98: a rock's apron burns low and broken (thin fuel, cards clamped), in front of the face, never in the mouth.
+        const apron = rockNear(t.refuges, col, REFUGE_KINDS.rock.APRON_M) !== null;
         for (let l = 0; l < 3; l++) {
           const fk = front.idx(fire, col, l);
           const vis = front.vis[fk] ?? 0;
@@ -283,10 +288,13 @@ export class FireView {
               x = col + 0.5 + (main ? 0 : (k === 1 ? -1 : 1) * CT.sideOffset * H);
             }
             const crown = mode === FLAME_CARD_MODE.crown;
-            const ch =
+            const chRaw =
               crown
                 ? Math.min(capH, h * (0.88 + 0.16 * grow) * (0.85 + 0.15 * I) * (0.7 + 0.3 * Math.min(1, presence * CT.presenceK)))
                 : h * hk * (0.55 + 0.6 * grow) * (0.6 + 0.6 * I) * presence;
+            const groundApron = apron && l === LAYER.GROUND;
+            const ch = groundApron ? Math.min(chRaw, (ROCK_APRON_3D.FLAME_H_MAX * f0) / ROCK_APRON_3D.FUEL_REF) : chRaw;
+            if (groundApron) z = Math.min(ROCK_OUTCROP_3D.FACE_Z + ROCK_APRON_3D.SHEET_Z1, Math.max(ROCK_OUTCROP_3D.FACE_Z + ROCK_APRON_3D.SHEET_Z0, z));
             // M4.5 T-fix F1: no slivers under 0.2 m (they read as flat triangle shards on the ground).
             if (ch < 0.2) continue;
             let cw =
@@ -414,6 +422,8 @@ export class FireView {
       const cs = fire.cellState(col, LAYER.CANOPY);
       if (gs === 0 && cs === 0 && x < lead - 1) continue;
       if (fire.cellKind(col, LAYER.GROUND) === KIND_BACKBURN) continue;
+      // M9.98: no crown wall over a rock's clearing; the pines burning at its edge stay.
+      if (rockNear(t.refuges, x, REFUGE_KINDS.rock.CLEAR_M)) continue;
       let k = Math.min(1, (lead + 1 - x) / 2.5) * Math.min(1, (x - tail) / 3);
       if (gs === CELL_BURNT && cs !== CELL_BURNING) {
         const bt = fire.burntAt[t.idx(col)] ?? -1;
