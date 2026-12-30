@@ -3,7 +3,7 @@
   "id": "refuge-rock",
   "type": "refuges",
   "sizeClass": "refuge",
-  "heightM": 1.5,
+  "heightM": 6,
   "motion": "static",
   "critical": true,
   "source": { "kind": "procedural", "generator": "refuge-rock", "params": {} },

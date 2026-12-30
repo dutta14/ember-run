@@ -24,7 +24,7 @@ export function rockModel(ctx: LookContext): ModelContent {
     instantiate(slot?: Object3D, placement?): ContentInstance {
       if (!placement) return { root: slot ?? new Group(), bone: none, socket: none, dispose: none };
       if (!(slot instanceof Mesh)) throw new Error('refuge-rock: a placed outcrop is built into a Mesh slot');
-      const geo = rockOutcropGeometry(placement);
+      const geo = rockOutcropGeometry(placement.def, placement.detail, (x) => placement.footAt(x));
       slot.geometry = geo;
       return { root: slot, bone: none, socket: none, dispose: () => geo.dispose() };
     },

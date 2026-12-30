@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { REFUGE_KINDS } from '../../config/rules/animals';
+import { ROCK_OUTCROP_3D } from '../../config/look/three/refuges';
+import { rockColumnHash } from '../../sim/refugeTerrain';
+import type { Species } from '../../sim/species';
+import type { RefugeDefOf } from '../../sim/terrain';
+import { crackRise, mouthHeight, planRockSlots, rockApronAt, type RockSlot } from './rockShelter';
+
+const R = REFUGE_KINDS.rock;
+
+function rock(id: number, height = 6): RefugeDefOf<'rock'> {
+  return { kind: 'rock', id, x0: 700, x1: 726, bedY: 3, waterY: 3, shelter: { x0: 710, x1: 714 }, mass: { height, depth: 8, seed: 1 } };
+}
+
+describe('M9.98 rock shelter layout', () => {
+  it('draws a column bare exactly when the sim’s own column hash is below BARE_DRAW_BELOW, outside a 4th low column', () => {
+    for (const id of [3, 11, 42]) {
+      const d = rock(id);
+      let run = 0;
+      for (let col = d.x0 - R.APRON_M; col < d.x1 + R.APRON_M; col++) {
+        const low = rockColumnHash(d.id, col) < R.BARE_DRAW_BELOW;
+        const cell = rockApronAt(d, col);
+        if (!low) expect(cell, `col ${col}`).toBe('vegetated');
+        else expect(cell, `col ${col}`).toBe(run % 4 === 3 ? 'sparse' : 'bare');
+        run = low ? run + 1 : 0;
+      }
+    }
+  });
+
+  it('never draws more than 3 bare columns in a row, and draws nothing outside the apron', () => {
+    for (let id = 1; id <= 60; id++) {
+      const d = rock(id);
+      let run = 0;
+      for (let col = d.x0 - R.APRON_M; col < d.x1 + R.APRON_M; col++) {
+        run = rockApronAt(d, col) === 'bare' ? run + 1 : 0;
+        expect(run).toBeLessThanOrEqual(3);
+      }
+      expect(rockApronAt(d, d.x0 - R.APRON_M - 1)).toBe('none');
+      expect(rockApronAt(d, d.x1 + R.APRON_M)).toBe('none');
+    }
+  });
+
+  it('draws the mouth 1.9–2.5 m tall, at 0.3 of the mass where that fits', () => {
+    expect(mouthHeight(rock(1, 4))).toBeCloseTo(1.9);
+    expect(mouthHeight(rock(1, 7))).toBeCloseTo(2.1);
+    expect(mouthHeight(rock(1, 8.5))).toBeCloseTo(2.5);
+  });
+
+  it('steps the crack floor up at ledges B and C', () => {
+    expect(crackRise(0.5)).toBe(0);
+    expect(crackRise(1.1)).toBe(ROCK_OUTCROP_3D.LEDGE_B_Y);
+    expect(crackRise(1.8)).toBe(ROCK_OUTCROP_3D.LEDGE_C_Y);
+  });
+
+  const family: Species[] = ['rabbit', 'rabbit', 'deer', 'owlet', 'rabbit', 'deer', 'rabbit', 'rabbit', 'rabbit', 'owlet', 'owlet', 'deer', 'rabbit', 'rabbit', 'rabbit', 'rabbit'];
+
+  it('keeps every slot inside the mouth and behind the face, for any family and actor scale', () => {
+    const d = rock(5);
+    const out: RockSlot[] = [];
+    for (const scale of [1, 1.25, 1.45]) {
+      for (let n = 1; n <= family.length; n++) {
+        planRockSlots(d, family.slice(0, n), out, scale);
+        for (let i = 0; i < n; i++) {
+          const s = out[i] as RockSlot;
+          expect(s.x).toBeGreaterThanOrEqual(d.shelter.x0 + 0.3 - 1e-9);
+          expect(s.x).toBeLessThanOrEqual(d.shelter.x1 - 0.3 + 1e-9);
+          expect(s.z).toBeLessThan(ROCK_OUTCROP_3D.FACE_Z);
+          expect(s.z).toBeGreaterThan(ROCK_OUTCROP_3D.FACE_Z - ROCK_OUTCROP_3D.CRACK_DEPTH);
+        }
+      }
+    }
+  });
+
+  it('seats rabbits in front, deer behind them and owlets on the side ledges', () => {
+    const out: RockSlot[] = [];
+    planRockSlots(rock(5), ['rabbit', 'deer', 'owlet', 'rabbit', 'owlet'], out);
+    expect(out.slice(0, 5).map((s) => s.row)).toEqual([0, 1, 3, 0, 3]);
+  });
+
+  it('keeps an animal’s row and slot when a later one arrives', () => {
+    const d = rock(5);
+    const a: RockSlot[] = [];
+    const b: RockSlot[] = [];
+    planRockSlots(d, family.slice(0, 6), a);
+    planRockSlots(d, family.slice(0, 7), b);
+    for (let i = 0; i < 6; i++) expect(b[i]?.row).toBe(a[i]?.row);
+  });
+
+  it('places no two animals of one row at the same x', () => {
+    const out: RockSlot[] = [];
+    planRockSlots(rock(5), family, out);
+    for (let row = 0; row < 3; row++) {
+      const xs = out.slice(0, family.length).filter((s) => s.row === row).map((s) => s.x.toFixed(3));
+      expect(new Set(xs).size).toBe(xs.length);
+    }
+  });
+});

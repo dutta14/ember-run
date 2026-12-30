@@ -2,7 +2,7 @@ import { Box3, BoxGeometry, Mesh, Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { RefugeDefOf } from '../../../sim/terrain';
 import { fitRock } from './rockFit';
-import { ROCK_FIT_3D } from '../../../config/look/three/refuges';
+import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 
 function rock(x0: number, x1: number, foot: number, top: number): RefugeDefOf<'rock'> {
   const sx0 = Math.floor((x0 + x1) / 2) - 2;
@@ -17,14 +17,14 @@ function fitted(def: RefugeDefOf<'rock'>): { root: Object3D; box: Box3 } {
 }
 
 describe('fitRock (M9 WP-3: an authored rock refuge fitted per placement)', () => {
-  it('stretches the model over the outcrop span and mass height, seated on the trail at the outcrop depth', () => {
+  it('stretches the model over the outcrop span and mass height, seated on the trail with its front at the face line and its depth the mass’s', () => {
     const { box } = fitted(rock(10, 16, 2, 4.5));
     expect(box.min.x).toBeCloseTo(10);
     expect(box.max.x).toBeCloseTo(16);
     expect(box.min.y).toBeCloseTo(2);
     expect(box.max.y).toBeCloseTo(4.5);
-    expect(box.min.z).toBeCloseTo(ROCK_FIT_3D.Z_MID - ROCK_FIT_3D.Z_HALF);
-    expect(box.max.z).toBeCloseTo(ROCK_FIT_3D.Z_MID + ROCK_FIT_3D.Z_HALF);
+    expect(box.max.z).toBeCloseTo(ROCK_OUTCROP_3D.FACE_Z);
+    expect(box.min.z).toBeCloseTo(ROCK_OUTCROP_3D.FACE_Z - 8);
   });
 
   it('gives two refuges of different size two different scales', () => {

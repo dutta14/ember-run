@@ -3,12 +3,14 @@ import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
 import type { HandleOf } from './content/kit';
 import { onScreen } from './content/onScreen';
 import type { ContentInstance } from './content/types';
-import type { Frame } from './frame';
+import { tierOfCaps, type Frame } from './frame';
 import { applyMood } from './look';
 import type { LookMood } from './look/types';
 import { emissiveLambert, type FogUniforms } from './materials';
 import { fitRock } from './refugeKinds/rockFit';
 import { REFUGE_GROUND_3D } from '../../config/look/three/refuges';
+import type { QualityTier } from '../types';
+import type { HeightSource } from './terrain';
 
 interface Placed {
   readonly node: Object3D;
@@ -26,6 +28,10 @@ export class RefugeGround {
   private readonly placed = new Map<number, Placed>();
   private readonly mood: LookMood = { n: 0, s: 0, soak: 0, bgL: null, dt: 0 };
   private nShown = 0;
+  /** The tier the procedural rocks are built at (from `f.caps`); a change rebuilds them (M9.98, D13). */
+  private detail: QualityTier = 'high';
+  private ground: HeightSource | null = null;
+  private readonly footAt = (x: number): number => this.ground?.heightAt(x) ?? 0;
   private readonly tally = (p: Placed): void => {
     if (onScreen(p.node)) this.nShown++;
   };
@@ -39,6 +45,12 @@ export class RefugeGround {
   }
 
   update(f: Frame | null, defs: Iterable<RefugeDef>, left: number, right: number): void {
+    if (f) {
+      const tier = tierOfCaps(f.caps);
+      if (tier !== this.detail && this.rock.kind === 'procedural') this.reset();
+      this.detail = tier;
+      this.ground = f.world.terrain;
+    }
     const keep = new Set<number>();
     for (const d of defs) {
       if (d.kind !== 'rock' || d.x1 < left - REFUGE_GROUND_3D.BEHIND || d.x0 > right + REFUGE_GROUND_3D.AHEAD) continue;
@@ -88,7 +100,7 @@ export class RefugeGround {
   private place(d: RefugeDefOf<'rock'>): Placed {
     const procedural = this.rock.kind === 'procedural';
     const node = procedural ? new Mesh(undefined, this.mat) : new Group();
-    const inst = this.rock.instantiate(node, d);
+    const inst = this.rock.instantiate(node, { def: d, detail: this.detail, footAt: this.footAt });
     if (!procedural) fitRock(node, d);
     node.traverse((o) => {
       if (o instanceof Mesh) o.castShadow = o.receiveShadow = true;

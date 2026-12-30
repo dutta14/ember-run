@@ -24,6 +24,13 @@ export interface ContentInstance {
   dispose(): void;
 }
 
+/** A rock refuge's placement (M9.98): its def, the tier's detail (procedural content is built per tier) and the trail height at x. */
+export interface RockPlacement {
+  readonly def: RefugeDefOf<'rock'>;
+  readonly detail: QualityTier;
+  footAt(x: number): number;
+}
+
 /** The `model` form: whole objects the consumer instantiates (today's fox, authored glTF; architecture §3.2). */
 export interface ModelContent {
   readonly form: 'model';
@@ -35,9 +42,10 @@ export interface ModelContent {
    * A new copy with its own root, placed by the consumer. With `slot`, a procedural rig is built into `slot`
    * itself (its root, so the fox keeps the node and allocation order it always had; decision 20), an authored copy's
    * root is added to `slot`. `placement` is the refuge a per-placement shape is built for: the procedural rock builds
-   * that refuge's outcrop into its `Mesh` slot; an authored copy ignores it (its consumer fits it, `rockFit`).
+   * that refuge's outcrop into its `Mesh` slot at the placement's tier detail, its foot on the drawn ground; an
+   * authored copy ignores it (its consumer fits it, `rockFit`).
    */
-  instantiate(slot?: Object3D, placement?: RefugeDefOf<'rock'>): ContentInstance;
+  instantiate(slot?: Object3D, placement?: RockPlacement): ContentInstance;
   /** Frees the shared geometry, materials and textures; instances never free them. */
   dispose(): void;
 }
