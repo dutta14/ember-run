@@ -188,6 +188,8 @@ function record(w: World, steps: number, input: () => Input, after = (): void =>
  * Re-pinned once in M9.98 (rock refuges): drift from checkpoint 14 (step 3750) and riders from checkpoint 8 (step
  * 2250), where a new rock def enters the refuge registry. With rock defs masked, drift is identical to 610cbe6 for
  * the whole run and riders until terrain generation covers the first column the new rock changes (step 4000).
+ * Riders checkpoints 17–23 moved again in M9.98 WP-3 (criterion 51): the snapshot's rock pill counts to the crack's
+ * near edge, which the hash reads through `snapshot()`; the sim state is unchanged.
  */
 const PINNED = {
   drift: {
@@ -203,8 +205,8 @@ const PINNED = {
     steps: 6000,
     hashes: [
       '8b395a7f', 'dc2804df', 'f6eaa17b', '33c2480e', '4d741849', '53f80877', '73cbac33', '878a2e01',
-      '13976985', 'f1b51782', 'ab320cca', 'd5ac5b9c', '62254fc5', 'a66f30a8', 'bc038593', '200f5197',
-      '612336d9', 'cea00c88', '9c1a7077', 'd72d5569', 'c5bca73a', '37966a74', '9e310cb8', '5efeedc8',
+      '13976985', 'f1b51782', 'ab320cca', 'd5ac5b9c', '62254fc5', 'a66f30a8', 'bc038593', 'b0f4aa28',
+      '59dd65e1', '9acde215', '93045fbc', '6ae656bc', 'dc36b3be', 'a706cd51', '9e310cb8', '5efeedc8',
     ],
   },
 };
