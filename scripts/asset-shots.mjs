@@ -27,6 +27,13 @@ const AT = 25;
 const RUN_ON = { refuge: 1, backburnOffset: 12, mode: 'runOn', holdS: 2.5 };
 const W = 1280;
 const H = 720;
+/**
+ * Refuge kits (M9.982 decision 61) shoot on a quarter-area canvas: eight 9 m rocks with 1024 px maps under software GL
+ * on CI draw a frame in seconds, and a 1280×720 screenshot outran Playwright's 30 s default. Shots get SHOT_MS.
+ */
+const KIT_W = 640;
+const KIT_H = 360;
+const SHOT_MS = 120_000;
 
 mkdirSync(out, { recursive: true });
 const logf = join(out, 'asset-shots-log.txt');
@@ -56,7 +63,7 @@ async function placed(page, id, tier) {
 }
 
 /** Screen boxes around each instance: its feet and a point `top` metres up, projected through the live camera. */
-async function boxes(page, top) {
+async function boxes(page, top, [W, H]) {
   const pts = await page.evaluate(
     ([top, z0, back]) => {
       const w = window.__ember.world;
@@ -102,7 +109,9 @@ async function shoot(browser, id, tier) {
     log(`${id}: ${entry ? 'audio has no preview' : 'no content entry'}; skipped`);
     return !!entry;
   }
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
+  const size = entry.sizeClass === 'refuge' ? [KIT_W, KIT_H] : [W, H];
+  const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: dpr });
+  page.setDefaultTimeout(SHOT_MS);
   page.on('pageerror', (e) => log(`[pageerror] ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && log(`[console] ${m.text()}`));
   await page.addInitScript((q) => {
@@ -127,7 +136,7 @@ async function shoot(browser, id, tier) {
   }
   const top = (entry.heightM ?? 0.77) * 1.6;
   await page.screenshot({ path: join(out, `${name}-calm.png`) });
-  const crops = await boxes(page, top);
+  const crops = await boxes(page, top, size);
   for (const [i, box] of crops.entries()) if (box) await page.screenshot({ path: join(out, `${name}-turn-${String(i * TURN).padStart(3, '0')}.png`), clip: box });
   log(`${name}: ${c.placed.kind}, ${c.placed.triangles} tris, ${c.placed.bones} bones, calm rgb ${c.placed.rgb.join(',')}, turntable ${crops.filter(Boolean).length}/${ANGLES}`);
   // Autopilot off and resumed, fast-forward until the fire front is within 15 m, then play on for real frames so the
@@ -147,7 +156,7 @@ async function shoot(browser, id, tier) {
   return true;
 }
 
-const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
+const glArgs = process.env.ANGLE ? [`--use-angle=${process.env.ANGLE}`] : process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required', '--disable-gpu-vsync', ...glArgs] });
 let ok = true;
 for (const id of ids) for (const tier of tiers) ok = (await shoot(browser, id, tier)) && ok;
