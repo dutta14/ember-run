@@ -31,6 +31,9 @@ for (const tier of TIERS) {
     const seats = await page.evaluate(async () => {
       const e = window.__ember!;
       const w = e.world;
+      // At (or just before) a refuge the sim drops a carried animal in to shelter, so the owlet goes up clear of them all.
+      const clear = (w: typeof e.world): boolean => w.refuges.all().every((r) => w.fox.x < r.def.x0 - 10 || w.fox.x > r.def.x1 + 2);
+      if (!clear(w)) e.advance(30, { until: clear, settle: true });
       const y = w.terrain.heightAt(w.fox.x);
       const id = w.followers.nextId++;
       w.followers.rabbits.push({ id, kind: 'owlet', x: w.fox.x, y, prevX: w.fox.x, prevY: y, vx: 0, state: 'carried', delaySteps: 0, refugeId: -1, scareT: 0, lineFullNotified: false, stateT: w.time });

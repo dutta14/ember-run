@@ -27,7 +27,7 @@ Baseline `69df406`. `src/sim` and `src/agents` have no diff; GOLDEN and the sim,
 
 ### WP-1: leavers (`f682b1f`; e2e `fa160ee`, `f1906e0`)
 
-`actors/leavers.ts` (the per-kind `EXITS` table, the route, phases, fade, soak) and `actors/leaverMotion.ts` (spawn from where the animal was last drawn, the tier cap, draw after the live followers) replace D6's swim in `followerStates.ts`. Stream: climb out onto the burnt bank, fan out −z. Rock: out of the mouth, along the face, round the nearer end ([decision 14](decisions.md)). Meadow: stand up and walk off −z. `diagnostics({ leavers: true })` reports each leaver's phase, ground, `inWater` and `onBurnt`. Tests: `leavers.test.ts`, `leavers.seeds.test.ts` (seeds 1, 6 and 3 reach stream, rock and meadow headless), `view.m999.test.ts`; `feedback.test.ts` and `e2e/m3-feel.spec.ts` no longer pin the swim; new `e2e/m999-exit.spec.ts`.
+`actors/leavers.ts` (the per-kind `EXITS` table, the route, phases, fade, soak) and `actors/leaverMotion.ts` (spawn from where the animal was last drawn, the tier cap, draw after the live followers) replace D6's swim in `followerStates.ts`. Stream: climb out onto the burnt bank, fan out −z. Rock: out of the mouth, along the face, round the nearer end ([decision 14](decisions.md)). Meadow: stand up and walk off −z. `diagnostics({ leavers: true })` reports each leaver's phase, ground, `inWater` and `onBurnt`. Tests: `leavers.test.ts`, `leavers.seeds.test.ts` (seeds 1, 6 and 3 reach stream, rock and meadow headless), `view.m999.test.ts`; `feedback.test.ts` and `e2e/m3-feel.spec.ts` no longer pin the swim; new `e2e/m999-exit.spec.ts`; `e2e/m9985-skeletons.spec.ts` seats its owlet clear of refuges ([decision 35](decisions.md)).
 
 ### WP-2: follower shake-dry (`f1f7bc0`)
 
