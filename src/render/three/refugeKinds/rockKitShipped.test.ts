@@ -563,14 +563,6 @@ describe('the knoll’s shoulders meet its core’s end (decision 43, asset requ
 const place0 = (f: RockFormation, t: (typeof TIERS)[number], d: RefugeDefOf<'rock'>, base: number): KitPlacement | undefined =>
   assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d))?.placements[0];
 
-/**
- * Decision 68: the one gap asset round 3 left: a hole in the knoll's Low `core_low` left inner wall (core-local y 1.5–1.9 m,
- * z 0.96–1.80 m, 2.0–2.85 m behind the sockets; 0.2 × 0.2 m on Medium, which no sight line here meets). Only a +35° line
- * entering 1.6–2.0 m over the floor may pass through it, and one must (the pin can't go stale). Round 3.1 closes it and
- * this goes.
- */
-const WALL_GAP = { key: 'knoll low core_low', deg: 35, y: [1.6, 2.0] } as const;
-
 describe('no background through the opening at 0 and ±35° yaw (design-spec §1.2 and checklist 3, asset request j)', () => {
   // The camera's rise, swung about y; a sight line in through the mouth must end on rock, never on what lies behind.
   const look = (deg: number): Vector3 => {
@@ -581,7 +573,6 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
     it(`ends every sight line through the ${f}’s mouth on rock, every tier, ×1.9 and ×2.2`, () => {
       const through: string[] = [];
       let rays = 0;
-      let gapRays = 0;
       for (const t of TIERS)
         for (const base of [1.9, 2.2])
           for (const d of DEFS[f]) {
@@ -590,7 +581,6 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
             const floor = crackFloor(d, flat(d));
             const core = KITS[f][t].rockKit.shapes[p.inst.mouth ? (place0(f, t, d, base) as KitPlacement).part : 'core_tall'];
             const c0 = place0(f, t, d, base) as KitPlacement;
-            const gap = `${f} ${t} ${c0.part}` === WALL_GAP.key;
             const back = O.FACE_Z - ((c0.matrix[14] ?? 0) + c0.sz * (core?.min[2] ?? 0));
             for (const deg of [-35, 0, 35]) {
               const v = look(deg);
@@ -607,20 +597,14 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
                   rc.set(from, toward);
                   rc.far = 60;
                   const veiled = rc.intersectObject(p.veil, false).length > 0;
-                  if (dg > back || !veiled) {
-                    if (gap && deg === WALL_GAP.deg && y - floor >= WALL_GAP.y[0] && y - floor <= WALL_GAP.y[1]) {
-                      gapRays++;
-                      continue;
-                    }
+                  if (dg > back || !veiled)
                     through.push(`${t} ×${base} rock ${d.id} ${deg}° (${x.toFixed(1)}, ${(y - floor).toFixed(1)}): ground ${dg.toFixed(1)} m in${veiled ? '' : ', unveiled'}`);
-                  }
                 }
             }
             p.inst.dispose();
           }
       expect(rays).toBeGreaterThan(100);
       expect(through.slice(0, 12)).toEqual([]);
-      if (WALL_GAP.key.startsWith(`${f} `)) expect(gapRays).toBeGreaterThan(0);
     }, 300_000);
 });
 
