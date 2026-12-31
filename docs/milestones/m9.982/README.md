@@ -178,6 +178,23 @@ CI run 52901656827 on PR #29 failed in build, e2e (8) and asset-preview. R2 rows
 | GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
 | E2E | None run locally. The pm 27 and pm 28 flows were reproduced with a plain Playwright script against the dev server (SwiftShader): seed 6 `kit` (knoll, Low), seed 7 `kit` (pile, Low), aborted `stand-in` with one loader line |
 
+### Asset round 3: game side (game, 2026-12-31)
+
+Decision 63's follow-up on `game/m9.985`; decisions 64–66. The asset lane's round 3 (`asset/a3-refuge-rock-r3`) isn't merged yet.
+
+- **`core_low` in play (decision 64):** seeds 1–50 to 6 km, High, ×1.9 desktop: **114 / 239 = 48 %** (pile 52 %, knoll 44 %); ×2.2 phone 0 % (the lift's floor is out of `core_low`'s reach). Each rock takes the same core on every tier. Tested in `rockKitShipped.test.ts` (*decision 64* block: share 30–60 % and ≥ 20 % per formation, the same core across tiers, only low rocks); the shelter tests (pm 10 rays, veils, ±35°) cover `core_low` at ×1.9.
+- **Close-ups at game scale (×1.9), calm, High / Medium / Low × 1× / 2×:** `scripts/out/m998/close/r3-corelow/`. Knoll on `core_low` with the shoulder sink: `calm-knoll-low-*` (seed 4) and `calm-knoll-low-b-*` (seed 3, rock 2); pile on `core_low`: `calm-pile-low-*` (seed 5); knoll on `core_tall` for reference: `calm-knoll-tall-*` (seed 6). The rows in `meta.json` give each rock's core, shelter count and turf ΔE.
+- **Round-3 support (decision 65):** `STAIR_OVER` goes to 0 on the merge; turf ΔE is measured on every tier by `m998-shots.mjs close` (≤ 8; round 2 measures 6.2–13.5); the knoll's Low hollow shell is pinned in `SHELL_OPEN` and empties on the merge.
+
+| Check | Result |
+| --- | --- |
+| `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip` | Pass |
+| `test:run` | 167 files, 3,621 tests, all pass (+4: the decision 64 block) |
+| `build`, `studio:build`, `assets:check`, `dist:check` | Pass |
+| Bundle (`gzip -9`) | `ThreeRenderer` 290,217 → 290,428 B (+211 B, decision 66: owner to confirm) |
+| GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
+| E2E | None run locally |
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -226,8 +243,8 @@ CI run 52901656827 on PR #29 failed in build, e2e (8) and asset-preview. R2 rows
 ## Still weak
 
 - The staircase: 16 joints rise more than 10 % (worst 0.13 m off a core; 0.53 m trail after trail on the pile); trail outer ends could fall lower. An asset ask for round 3, pinned by `STAIR_OVER`.
-- At the game's actor scales (1.9 desktop, 2.2 phone) every plannable rock picks `core_tall`; `core_low` and its shoulder sink are only seen at scale 1–1.25.
-- The knoll's Low tier is coarse: jagged turf edges and a visible hollow shell from close angles (the veils hide it from the gameplay camera).
+- `core_low` is used by 48 % of rocks at desktop scale (decision 64) but by none at phone scale (×2.2): the lift's floor there is out of its reach.
+- The knoll's Low tier is coarse: jagged turf edges and a hollow shell, which `core_low` at ×1.9 now exposes to the see-through rays (pinned, `SHELL_OPEN`; the mouth still reads dark in game). Round 3.
 - Texel density is below the spec's close-up target (decision 47); judged acceptable at the gameplay camera.
 - Upper turf is closer to the meadow after decision 51 (ΔE 15.8 → 10.7 High, 10.8 Medium, 14.1 Low) but still a shade darker, most at Low.
 - The rock's missing-frame sensing (M9 criterion 39f) went with the `refuge-rock` claim; `content.rocks` reports each rock's look instead (decision 54).
