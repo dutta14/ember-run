@@ -226,7 +226,7 @@ The asset lane's round 3 (`asset/a3-refuge-rock-r3`, `83adb05` and `7cf8942`; it
 | `build`, `studio:build`, `assets:check` (62 entries, contract v2), `dist:check` (6 shipped `.glb`, no fixtures) | Pass |
 | Bundle (`gzip -9`, `ThreeRenderer`) | This round's commits change it by −3 B (292,824 → 292,821 B, built clean at each commit). The rest since 290,428 B is the M9.985 lane's: +40 B in the merge base, +2,356 B in `392a48b` and +2,901 B uncommitted, so 295,722 B in the working tree |
 | GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
-| E2E | None run locally; CI: RUN_ID |
+| E2E | None run locally. CI run 52936245015 (`f863451`): build, `e2e-studio` and the rock E2E (`m9982-rock-kit` seeds 6 and 7 `kit`, the stand-in on aborted files, `m998-rock-shelter`) pass. e2e (5) and (8) fail on the M9.985 lane's WP-2 (`392a48b`: the rabbit and deer are now models, so `m45-fidelity` legacy rabbit halo and `m9-registry` `form: 'batch'` / `?asset=rabbit`), not on this work |
 
 ## R2 defect ledger
 
