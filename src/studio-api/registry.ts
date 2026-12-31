@@ -105,6 +105,11 @@ export const RULES: readonly Rule[] = [
   ['owletLook', 'owlet', 'pose', 'head'],
   ['owletLook.NECK', 'owlet', 'pose', 'neck'],
   ['owletLook.ARM', 'parentOwl', 'pose', 'wings'],
+  // M9.985 WP-4: the face plate is on both owls (P12); the owlet's shoulders and hips place its bird-skeleton bones.
+  ['owletLook.FACE_PLATE', SWOOP, 'pose', 'head'],
+  ['owletLook.FACE_DEPTH', SWOOP, 'pose', 'head'],
+  ['owletLook.SHOULDER', 'owlet', 'pose', 'wings'],
+  ['owletLook.HIP', 'owlet', 'pose', 'legs'],
   ['owletColors', 'owlet', 'colour', 'head'],
   ['owletColors.belly', 'owlet', 'colour', 'body'],
   ['owletColors.buff', 'owlet', 'colour', 'body'],
@@ -120,6 +125,9 @@ export const RULES: readonly Rule[] = [
   ['owletPose', 'owlet', 'pose', 'head'],
   ['owletPose.wings', 'owlet', 'pose', 'wings'],
   ['owletPose.wings.lower', 'parentOwl', 'pose', 'wings'],
+  ['owletPose.perch', 'owlet', 'pose', 'legs'],
+  ['owletPose.carryFlap', 'owlet', 'pose', 'wings'],
+  ['owletPose.rideWing', 'owlet', 'pose', 'wings'],
   // M9.985: the rabbit and deer are skinned; the shared quadruped pose drives them (the deer's own leg keys win).
   ['followerGait.rabbit', 'rabbit', 'movement', 'legs'],
   ['followerGait.rabbit.head', 'rabbit', 'movement', 'head'],
@@ -351,6 +359,7 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'deerPose.neck.setZ': 'the old run\'s neck bob; the planted-feet gait steadies the head instead (followerGait.deer.head), decision 19',
   'followerMotion.rabbit.hop': PLANTED,
   'followerMotion.deer.hop': PLANTED,
+  'owletRide.steady.bob': 'the old seat\'s lift against the fox\'s bob; the seat follows socket_back since P15, so the feet stay on it (decision 22)',
   'followerGait.rabbit.wade.sink': 'the rabbit swims in every stream the game has; it never wades on the bed',
   'actorArt.MOTION.air.owlet.pitch': ON_FOOT,
   'followerMotion.owlet.lane': ON_FOOT,
@@ -360,7 +369,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'followerMotion.rabbit.lanes.4': LANES,
   'followerMotion.rabbit.lanes.5': LANES,
   'followerMotion.deer.lanes.1': LANES,
-  'owletLook.BEAK_HINGE.2': 'never read: the beak hinges on the head\'s mid-plane',
   'actorArt.MOTION.air.fox.pitch': UNREAD + '; the fox\'s airborne pitch is foxAnim\'s',
 };
 

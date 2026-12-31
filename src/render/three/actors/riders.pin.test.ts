@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Object3D } from 'three';
+import { Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Rabbit } from '../../../sim/followers';
 import type { Frame } from '../frame';
@@ -18,6 +18,14 @@ import { Riders } from './riders';
 /** Rounded to 1e-6: `hash3` multiplies a sine by 43,758, so a last-bit difference in `Math.sin` between CPUs (pinned on ARM, CI on x64) shows. */
 const hash = (xs: readonly number[]): string => createHash('sha256').update(xs.map((x) => (Math.round(x * 1e6) / 1e6 || 0).toString()).join()).digest('hex').slice(0, 16);
 
+/**
+ * M9.985 decision 7: pins that P15 (the seat on `socket_back`, without the old bob lift) and P17 (the climb-out beat inside
+ * the swoop) move on purpose, held at their old values (not re-pinned) until the owner signs off the preview. After
+ * sign-off: empty this set and re-pin with `-u` in the same commit as render parity's (the README lists them).
+ */
+const PENDING_REPIN: ReadonlySet<'swoop' | 'carried'> = new Set(['swoop', 'carried']);
+const pinned = (key: 'swoop' | 'carried'): typeof it | typeof it.skip => (PENDING_REPIN.has(key) ? it.skip : it);
+
 describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
   it('keeps the look-around curve', () => {
     const out: number[] = [];
@@ -25,7 +33,7 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
     expect(hash(out)).toMatchInlineSnapshot(`"5070a2e54055df1c"`);
   });
 
-  it('keeps the call and swoop curves', () => {
+  pinned('swoop')('keeps the call and swoop curves', () => {
     const out: number[] = [];
     const cp: CallPose = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
     for (let a = 0; a < 6; a += 0.021) {
@@ -36,11 +44,11 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
     expect(hash(out)).toMatchInlineSnapshot(`"99e257ace8513b1d"`);
   });
 
-  it('keeps the carried owlets\' pose (seat, steadying, head yaw)', () => {
+  pinned('carried')('keeps the carried owlets\' pose (seat, steadying, head yaw)', () => {
     const body = new Object3D();
     const root = new Object3D();
     root.add(body);
-    const fox = { root, body, run: 0 } as unknown as FoxActor & { run: number };
+    const fox = { root, body, back: body, backAt: new Vector3(), backRest: new Vector3(), run: 0 } as unknown as FoxActor & { run: number };
     const out: number[] = [];
     const draw = { push: (m: { elements: number[] }, lp: { headYaw: number; headPitch: number }) => out.push(...m.elements, lp.headYaw, lp.headPitch) };
     const species = { rabbit: draw, deer: draw, owlet: draw } as unknown as Record<'rabbit' | 'deer' | 'owlet', FollowerDraw>;

@@ -1,8 +1,7 @@
 import { CircleGeometry, Color, ConeGeometry, SphereGeometry, type BufferGeometry } from 'three';
 import { ACTOR_ART } from '../../../../../../config/look/actors/shared';
-import { mergeOwned } from '../../../../geometry';
 import { DEG, fluff, hash3, lin, part, shape, type Painter, type Shape } from '../../../../species/kit';
-import { OWLET_COLORS_3D } from '../../../../../../config/look/actors/owlet';
+import { OWLET_3D, OWLET_COLORS_3D } from '../../../../../../config/look/actors/owlet';
 import { PALETTE } from '../../../../../../config/look/palette';
 
 /**
@@ -66,12 +65,13 @@ const discPaint: Painter = (_x, y) => tmp.copy(C.rim).lerp(C.disc, Math.min(1, M
 /** A low-poly ball (`w`×`h` segments) for small fluffy parts, cheaper than ico(1). */
 export const ball = (w: number, h: number): BufferGeometry => new SphereGeometry(1, w, h);
 
-/** Head geometry, pivot at the neck (O1: 0.16 wide × 0.10 tall, flat on top; O3 disc, eyes, beak). */
-export function head(s: number, salt: number): Shape {
+/** Head parts, pivot at the neck (O1: 0.16 wide × 0.10 tall, flat on top; O3 face plate, eyes, beak). */
+export function headParts(s: number, salt: number): BufferGeometry[] {
   const parts = [
     part(fluff(ball(8, 4), 0.07, 0, salt), 0.072 * s, 0.06 * s, 0.083 * s, 0, 0.045 * s, 0, down(C.belly, C.buff, C.crown, 0.3, salt)),
-    // Pale disc with a dark rim (the ringed disc is what reads "owl" at 1×).
-    part(dome(), 0.026 * s, OL.discR[0] * s, OL.discR[1] * s, 0.05 * s, 0.042 * s, 0, discPaint, 0, 0, -90 * DEG),
+    // P12: a shallow pale face plate with a dark rim (the ringed disc reads "owl" at 1×). The dome's pole is +y and
+    // `part` scales before it turns it to face +x, so its x scale is the plate's height and its y scale its depth.
+    part(dome(), OL.discR[0] * OWLET_3D.FACE_PLATE[0] * s, OWLET_3D.FACE_DEPTH * s, OL.discR[1] * OWLET_3D.FACE_PLATE[1] * s, 0.05 * s, 0.042 * s, 0, discPaint, 0, 0, -90 * DEG),
     // Hooked upper beak, pointing down and forward.
     part(new ConeGeometry(0.011 * s, 0.028 * s, 3), 1, 1, 1, 0.083 * s, 0.026 * s, 0, C.beak, 0, 0, 156 * DEG),
   ];
@@ -85,10 +85,13 @@ export function head(s: number, salt: number): Shape {
     // Ear tufts: M96-10 taller, darker and splayed 26° so the tips clear the crown and the head reads as two points.
     parts.push(part(new ConeGeometry(OL.tuft[0] * s, OL.tuft[1] * s, 3), 1, 1, 0.6, 0.01 * s, OL.tuftY * s, 0.045 * side * s, C.tuft, OL.tuftSplay * side * DEG, 0, 8 * DEG));
   }
-  return shape(parts);
+  return parts;
 }
 
-/** The lower mandible: a separate small cone that swings open on a call (O6). */
-export function lowerBeak(s: number): BufferGeometry {
-  return mergeOwned([part(new ConeGeometry(0.008 * s, 0.017 * s, 3), 1, 1, 1, 0.002 * s, -0.008 * s, 0, C.beakLo, 0, 0, 160 * DEG)]);
+/** Head geometry and hull, pivot at the neck. */
+export const head = (s: number, salt: number): Shape => shape(headParts(s, salt));
+
+/** The lower mandible's parts, about its hinge: a small cone that swings open on a call (O6). */
+export function lowerBeakParts(s: number): BufferGeometry[] {
+  return [part(new ConeGeometry(0.008 * s, 0.017 * s, 3), 1, 1, 1, 0.002 * s, -0.008 * s, 0, C.beakLo, 0, 0, 160 * DEG)];
 }

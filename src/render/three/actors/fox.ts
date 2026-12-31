@@ -12,6 +12,7 @@ import { foxGait, foxGaitHz, foxLegTarget, landEnvelope, landSquash, ramp01, ste
 import { FOX_BONE, FOX_LEGS, FOX_TAIL_N } from '../species/foxSkeleton';
 import { DEG } from '../species/kit';
 import { RIDE_SEATS } from '../species/owlMotion';
+import { FOX_SOCKETS } from '../content/generators/fox';
 import { AuthoredFox } from './foxSwap';
 import { FoxTrail } from './foxTrail';
 import { type ActorInput, type ActorParts } from './parts';
@@ -58,6 +59,14 @@ export class FoxActor {
   readonly top = new Vector3();
   /** The procedural fox's instance (built into `body`); null for an authored swap. */
   private readonly inst: ContentInstance | null = null;
+  /**
+   * Where riders sit (P15): `socket_back` is the point `backAt` in `back`'s frame, and rests at `backRest` in `body`.
+   * The procedural fox's socket is read from its bone, not made as a node, so the fox's scene graph is unchanged
+   * (decision 4); an authored model's is its own socket node (or `body` without one).
+   */
+  back: Object3D = this.body;
+  readonly backAt = new Vector3();
+  readonly backRest = new Vector3();
   private readonly trail: FoxTrail;
 
   constructor(
@@ -80,7 +89,23 @@ export class FoxActor {
       this.bones = Array.from({ length: N_BONES }, () => new Bone());
       this.authored = new AuthoredFox(registry, handle, this.root, this.snout);
     }
+    this.bindBack();
     for (let i = 0; i < FOX_TAIL_N; i++) this.tailSprings.push({ value: 0, vel: 0 });
+  }
+
+  /** Finds `socket_back` and where it rests in the `body` frame, read while the rig is still at rest. */
+  private bindBack(): void {
+    const [bone, x, y, z] = FOX_SOCKETS.socket_back;
+    const b = this.inst ? this.bones[bone] : undefined;
+    if (b) {
+      this.back = b;
+      this.backAt.set(x, y, z);
+    } else {
+      this.back = this.authored?.socket('socket_back') ?? this.body;
+      this.backAt.set(0, 0, 0);
+    }
+    this.root.updateMatrixWorld(true);
+    this.body.worldToLocal(this.backRest.copy(this.backAt).applyMatrix4(this.back.matrixWorld));
   }
 
   reset(): void {
@@ -231,6 +256,7 @@ export class FoxActor {
     this.authored = new AuthoredFox(this.registry, next, this.root, this.snout);
     this.look = next.look;
     prev.dispose();
+    this.bindBack();
   }
 
   /** Frees this fox's instance; its claim and the handle (geometry, look) go with the view and the loader. */
@@ -241,7 +267,7 @@ export class FoxActor {
 }
 
 /** The legacy halo layer (`?halo=1`): one more skinned mesh on the contour hull, bound to the same skeleton. */
-function addHalo(parent: Object3D, hull: SkinnedMesh, mat: Material): void {
+export function addHalo(parent: Object3D, hull: SkinnedMesh, mat: Material): void {
   const s = new SkinnedMesh(hull.geometry, mat);
   s.frustumCulled = false;
   parent.add(s);

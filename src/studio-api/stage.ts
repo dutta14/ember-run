@@ -415,13 +415,22 @@ export class Stage {
    * swoop draws both owls, so what each owl's values change is told apart by these (S1.1 shown-means-drawn check).
    */
   meshesOf(a: Animal): Object3D[] {
-    const h = this.loader?.drawnHandles().get(a === 'parentOwl' ? 'parent-owl' : a);
+    const id = a === 'parentOwl' ? 'parent-owl' : a;
+    const h = this.loader?.drawnHandles().get(id);
     const view = this.view;
     if (!view) return [];
+    if (h?.form === 'model' && a !== 'fox') return this.copyRoots(id);
     if (h?.form !== 'batch') return a === 'fox' ? [view.foxRoot] : [];
     const shapes = [h.parts.body, ...h.parts.limbs.flatMap((l) => (l.lower ? [l, l.lower] : [l]))];
     const geos = new Set(shapes.flatMap((x) => (x.hull ? [x.geo, x.hull] : [x.geo])));
     return view.group.children.filter((o) => o instanceof InstancedMesh && geos.has(o.geometry));
+  }
+
+  /** The root of every skinned copy of follower content `id` drawn now (a model-form follower; the owlet from M9.985). */
+  private copyRoots(id: string): Object3D[] {
+    const roots = new Set<Object3D>();
+    for (const m of this.view?.drawMeshes(id) ?? []) if (m.parent?.visible) roots.add(m.parent);
+    return [...roots];
   }
 
   /** Length of the current state (s). */
@@ -527,6 +536,7 @@ export class Stage {
   private bodyAt(id: string): number[] | null {
     const h = this.loader?.drawnHandles().get(id);
     const view = this.view;
+    if (h?.form === 'model') return this.copyAt(id);
     if (!view || h?.form !== 'batch') return null;
     const geo = h.parts.body.geo;
     const mesh = view.group.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry === geo);
@@ -536,6 +546,16 @@ export class Stage {
     if (!geo.boundingBox) geo.computeBoundingBox();
     this.box.copy(geo.boundingBox ?? this.box.makeEmpty()).applyMatrix4(this.m4);
     const e = this.m4.elements;
+    return [e[12] ?? 0, e[13] ?? 0, e[14] ?? 0, this.box.isEmpty() ? (e[13] ?? 0) + S.minFrameH : this.box.max.y];
+  }
+
+  /** World [x, feetY, z, topY] of the first drawn skinned copy of `id`, posed (its skinned box), or null when none is drawn. */
+  private copyAt(id: string): number[] | null {
+    const root = this.copyRoots(id)[0];
+    if (!root) return null;
+    root.updateMatrixWorld(true);
+    this.box.setFromObject(root, true);
+    const e = root.matrixWorld.elements;
     return [e[12] ?? 0, e[13] ?? 0, e[14] ?? 0, this.box.isEmpty() ? (e[13] ?? 0) + S.minFrameH : this.box.max.y];
   }
 
@@ -552,6 +572,11 @@ export class Stage {
   private extentOf(id: string): Box3 | null {
     const h = this.loader?.drawnHandles().get(id);
     const view = this.view;
+    if (h?.form === 'model') {
+      this.span.makeEmpty();
+      for (const r of this.copyRoots(id)) this.span.union(this.box.setFromObject(r, true));
+      return this.span.isEmpty() ? null : this.span;
+    }
     if (!view || h?.form !== 'batch') return null;
     const geos = new Set([h.parts.body.geo, ...h.parts.limbs.flatMap((l) => (l.lower ? [l.geo, l.lower.geo] : [l.geo]))]);
     this.span.makeEmpty();

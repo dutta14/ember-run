@@ -95,7 +95,7 @@ test.describe.serial('M9 every visual on a plain seeded run (criteria 19, 39a, 3
     expect([...(await content(page)).preloaded].sort()).toEqual(VISUAL);
   });
 
-  test('(a, b) every visual draws a procedural handle: the fox a model, the followers batches, the scenery kits', async () => {
+  test('(a, b) every visual draws a procedural handle: the fox and the rabbit, deer and owlet models (M9.985), the parent owl a batch, the scenery kits', async () => {
     const d = await untilDrawn(page, 'rabbit');
     expect(Object.keys(d).sort()).toEqual(VISUAL);
     for (const id of VISUAL) expect(d[id]?.kind, id).toBe('procedural');
@@ -103,8 +103,9 @@ test.describe.serial('M9 every visual on a plain seeded run (criteria 19, 39a, 3
     for (const id of ['pine', 'fir', 'shrub', 'tuft']) expect(d[id]?.instances, id).toBeGreaterThan(0);
     expect(d.fox?.form).toBe('model');
     expect(d.fox?.instances).toBe(1);
-    for (const id of SPECIES.filter((s) => s !== 'fox')) expect(d[id]?.form, id).toBe('batch');
-    expect(d.rabbit?.copies, 'a batch reports no skinned copies').toBeUndefined();
+    for (const id of ['rabbit', 'deer', 'owlet']) expect(d[id]?.form, id).toBe('model');
+    expect(d['parent-owl']?.form, 'the parent owl stays batched (M9.985 decision 5)').toBe('batch');
+    expect(d.rabbit?.copies?.length, 'the skinned rabbits report their copies').toBeGreaterThan(0);
   });
 
   test('(g) no content error, console error or WebGL error', async () => {
@@ -240,24 +241,25 @@ test.describe.serial('M9 a refused swap (pm-spec §4 errors)', () => {
     await nextFrames(page, 3);
     const c = await content(page);
     expect(c.errors).toEqual(['Swap "owlet:test-quadruped": owlet accepts no authored model']);
-    expect(c.drawn?.owlet).toMatchObject({ form: 'batch', kind: 'procedural' });
+    expect(c.drawn?.owlet, 'the owlet is a skinned model since M9.985').toMatchObject({ form: 'model', kind: 'procedural' });
     expect(watch.glErrors()).toEqual([]);
     watch.expectClean();
   });
 });
 
 test.describe.serial('M9 what can be placed or swapped (criterion 12, pm-spec §4 errors)', () => {
-  test('?asset=rabbit places nothing, keeps playing and reports once that a batch is not placeable', async ({ page }) => {
+  // M9.985 decision 24: the rabbit, deer and owlet are models now, so the parent owl is the batch that can't be placed.
+  test('?asset=parent-owl places nothing, keeps playing and reports once that a batch is not placeable', async ({ page }) => {
     test.setTimeout(120_000);
     const watch = new ConsoleWatch(page);
-    await open(page, { query: 'asset=rabbit' });
+    await open(page, { query: 'asset=parent-owl' });
     await startRun(page);
     await until(page, () => ((window.__ember!.diagnostics() as ThreeDiagnostics | null)?.content?.errors.length ?? 0) > 0, 30_000, 'the not-placeable error');
     const t0 = await page.evaluate(() => window.__ember!.world.time);
     await nextFrames(page, 5);
     const c = await content(page);
     expect(c.placed).toBeNull();
-    expect(c.errors).toEqual(['Content id "rabbit" is a batch; only models and kits can be placed']);
+    expect(c.errors).toEqual(['Content id "parent-owl" is a batch; only models and kits can be placed']);
     expect(await page.evaluate(() => window.__ember!.world.time)).toBeGreaterThan(t0);
     watch.expectClean();
   });

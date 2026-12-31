@@ -11,7 +11,7 @@ import type { ContentInstance, ContentModel, LookContext } from '../types';
 const BONE_INDEX: ReadonlyMap<string, number> = new Map(Array.from({ length: FOX_BONE.tail + FOX_TAIL_N }, (_, i) => [foxBoneName(i), i]));
 
 /** Where the fox's sockets ride: bone and position in that bone's frame (fox-local metres). */
-const FOX_SOCKETS: Readonly<Record<SocketName, readonly [bone: number, x: number, y: number, z: number]>> = {
+export const FOX_SOCKETS: Readonly<Record<SocketName, readonly [bone: number, x: number, y: number, z: number]>> = {
   socket_mouth: [FOX_BONE.head, 0.18, -0.03, 0],
   socket_back: [FOX_BONE.body, 0, 0.12, 0],
   socket_head: [FOX_BONE.head, 0, 0.07, 0],

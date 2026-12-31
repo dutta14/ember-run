@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { Color, Group, Matrix4, Quaternion, Scene, Vector3, Vector4 } from 'three';
+import { Color, Group, Matrix4, MeshBasicMaterial, Quaternion, Scene, Vector3, Vector4 } from 'three';
 import { buildModel } from '../../../../scripts/assets/models';
 import type { ContentEntry } from '../../../content/schema';
 import { SkinnedFollowers } from '../actors/followerDraw';
@@ -182,6 +182,22 @@ describe('SkinnedFollowers: a follower species drawn from a skinned model', () =
     expect(parent.children.map((c) => c.visible)).toEqual([true, false]);
     draw.dispose();
     expect(parent.children).toHaveLength(0);
+  });
+
+  it('draws the legacy animal halo (?halo=1) on every copy\'s hull, and none without it', () => {
+    const h = GENERATORS.owlet(ctx, 'high', {});
+    if (h.form !== 'model') throw new Error('the owlet is a model');
+    const halo = new MeshBasicMaterial();
+    const on = new SkinnedFollowers(Object.assign(h, { id: 'owlet', tier: 'high' as const }), FOLLOWER_MOTION.owlet, 2, new Group(), 1, FOLLOWER_RIG.owlet, halo);
+    const off = new SkinnedFollowers(Object.assign(h, { id: 'owlet', tier: 'high' as const }), FOLLOWER_MOTION.owlet, 2, new Group(), 1, FOLLOWER_RIG.owlet);
+    for (const d of [on, off]) {
+      d.begin();
+      d.push(world(1, 1), restPose());
+      d.push(world(2, 1), restPose());
+      d.end();
+    }
+    expect(on.meshes.filter((m) => m.material === halo)).toHaveLength(2);
+    expect(off.meshes.some((m) => m.material === halo)).toBe(false);
   });
 
   it('a tier swap drops the old copies at once and draws the next frame from the new handle', async () => {

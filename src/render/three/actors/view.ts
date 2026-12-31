@@ -1,4 +1,4 @@
-import { Color, Group, Vector4, type MeshLambertMaterial, type Object3D, type Vector3 } from 'three';
+import { Color, Group, Vector4, type Mesh, type MeshLambertMaterial, type Object3D, type Vector3 } from 'three';
 import type { Drift } from '../../../sim/embers';
 import type { ShelterFact } from '../../diagnostics';
 import type { Rabbit } from '../../../sim/followers';
@@ -88,7 +88,7 @@ export class ActorsView {
     this.species = mapSpecies((k): FollowerDraw => {
       const h = sp[k];
       const cap = MAX_RABBITS + (SPECIES[k].carried ? RIDE_SEATS.length : 0);
-      if (h.form === 'model') return new SkinnedFollowers(h, FOLLOWER_MOTION[k], cap, this.group, loader.registry.get(h.id)?.heightM ?? 1, FOLLOWER_RIG[k]);
+      if (h.form === 'model') return new SkinnedFollowers(h, FOLLOWER_MOTION[k], cap, this.group, loader.registry.get(h.id)?.heightM ?? 1, FOLLOWER_RIG[k], halo?.animal ?? null);
       const look = this.looks[k];
       return new SpeciesInstances(h.parts, { lit: look.lit, outline: look.contour, halo: halo?.animal ?? null }, cap);
     });
@@ -184,6 +184,11 @@ export class ActorsView {
   drawnOf(id: string): DrawnOf {
     const d = this.tiers.drawnOf(id);
     return { instances: d?.instances ?? 0, missingFrames: d?.missingFrames ?? 0, copies: this.draws.get(id)?.copies?.(), tier: this.tiers.tierOf(id) };
+  }
+
+  /** Every mesh content id `id` draws through its follower draw (each skinned copy's meshes; studio stage). */
+  drawMeshes(id: string): readonly Mesh[] {
+    return this.draws.get(id)?.meshes ?? [];
   }
 
   reset(): void {

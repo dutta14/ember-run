@@ -20,7 +20,7 @@ export const GENERATORS: Readonly<Record<GeneratorName, Generator>> = {
   fox: foxModel,
   rabbit: (ctx) => followerModel('rabbit', ctx),
   deer: (ctx) => followerModel('deer', ctx),
-  owlet: () => followerBatch('owlet'),
+  owlet: (ctx) => followerModel('owlet', ctx),
   'parent-owl': () => followerBatch('parent-owl'),
   pine: () => treeKit('pine'),
   fir: () => treeKit('fir'),

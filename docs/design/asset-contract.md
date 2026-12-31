@@ -14,6 +14,7 @@ Every manifest entry declares the contract version it was made against (`"contra
 | 1.1 | 2026-12-26 (M9) | Additive: no existing entry changes, and entries still declare `"contract": 1`. **Handle forms:** the runtime turns an entry into a `model` (the fox, the rock refuge, any authored `skinned` or `static` entry), a `batch` (procedural rabbit, deer, owlet and parent owl: geometry the view instances) or a `kit` (trees, props, the understorey and the backdrop trunks: geometry pieces; the view keeps materials, burn and wind) ([M9 decision 5](../milestones/m9/decisions.md)). **Trees** name their materials `trunk` and `foliage` (§11). **The rock refuge** is fitted per placement to the gameplay rock's span, height and depth, so one authored rock serves every refuge. **Exceptions:** the owls stay on the procedural `batch` path until the bird skeleton gets its runtime binding with M16 A2; the stream and meadow refuges and the generated scenery (terrain, water, ridges, sky) are systems, not entries; `shrub`, `tuft` and `trunk` are entries but stay procedural. **Sounds:** every sound is an `audio` entry `sfx-<SoundId>` with the procedural generator `sfx` (§15). **Replacement rule:** an authored asset that passes the fidelity gate at every quality tier replaces the procedural entry, and the procedural generator is deleted with its tests in a reviewed follow-up; the Low tier is a lighter version of the same authored asset, not a second design |
 | 2 | 2026-12-30 (M9.982) | **Refuge kits** ([M9.982 decisions 5, 6, 9, 11–13](../milestones/m9.982/decisions.md)): a refuge entry may declare `parts`, the named pieces of one rock formation in one file per tier (§7), and the two mouth sockets `socket_mouth_l` and `socket_mouth_r` as empties under each core (§8); the game assembles a rock per placement from them. Kits are checked per part, not as one model (§3), with **one material `rock`, one base colour and one normal map** at the tier's texture cap, and may bake **occlusion and crevice darkening** (never sun or shadow, §11). The `refuge` budget becomes a kit as assembled for the largest rock: **4,000 / 2,400 / 1,200** triangles, provisional until the first authored kit is measured (§10). Kit entries declare `"contract": 2`; contract-1 entries stay valid |
 | 2.1 | 2026-12-30 (M9.982 WP-4) | **The procedural rock is replaced** ([M9.982 decisions 53–55](../milestones/m9.982/decisions.md)): the `refuge-rock` entry and its generator are deleted (the replacement rule, contract 1.1); `GENERATORS` drops `refuge-rock`. Rocks draw from the kit entries `refuge-rock-pile` and `refuge-rock-knoll`; while a kit is missing, loading or failed, the game draws a code-built stand-in (plain blocks, full dressing), not a procedural entry. Entries still declare `"contract": 2`; no existing kit entry changes. `assets:check` now checks a kit across its tiers (§8, pm-spec 7) |
+| 2.2 | 2026-12-31 (M9.985) | Additive ([M9.985 decision 11](../milestones/m9.985/decisions.md)): the bird skeleton gains an **optional `beak_lower` bone** under `head` (§6), which a call opens; a rig without it stays valid. The bird skeleton gets its runtime binding, and the procedural owlet moves from the `batch` form onto it as a rigid-skinned `model`; the parent owl stays `batch` until M16 A2. No existing entry changes; entries still declare their contract version |
 
 ## 2. Files
 
@@ -76,7 +77,7 @@ Taken from the fox's rig and matched on more than names, because the gait writes
 
 ## 6. Bird skeleton
 
-Validated in v1; its runtime binding comes with the owlet (M16 A2).
+Validated in v1; bound at runtime from M9.985 (`content/bindBird.ts`), first by the procedural owlet. A rig missing any bone below fails to bind with an error naming the bone.
 
 | Bone | Parent |
 | --- | --- |
@@ -89,8 +90,9 @@ Validated in v1; its runtime binding comes with the owlet (M16 A2).
 | `leg_r` | `body` |
 | `leg_l` | `body` |
 | `tail` | `body` |
+| `beak_lower` (optional) | `head` |
 
-Same rest-pose, side and no-retargeting rules as the quadruped.
+`beak_lower` is optional (contract 2.2): a rig without it binds, and its call does not open the beak. Same rest-pose, side and no-retargeting rules as the quadruped.
 
 ## 7. Parts
 

@@ -8,11 +8,11 @@ import { deerRig } from '../content/generators/procedural/deer/body';
 import { foxGeometry } from '../content/generators/procedural/fox/body';
 import { FOX_LIMB, FOX_REACH } from './foxSkeleton';
 import { crouchFor, followerHz, followerStride, foxDuty, foxGaitHz, landDrop, landSquash, legIK, pawPath, stepAir, wadePitch, type AirState } from './gait';
-import { lin, loft } from './kit';
+import { DEG, lin, loft } from './kit';
 import { emberHaloSide } from '../actorsFx';
 import { FOLLOWER_MOTION } from './motion';
 import { callPose, RIDE_SEATS, swoopPose } from './owlMotion';
-import { owlet } from '../content/generators/procedural/owlet/body';
+import { owletRig } from '../content/generators/procedural/owlet/body';
 import { parentOwl } from '../content/generators/procedural/parent-owl/body';
 import { rabbitRig } from '../content/generators/procedural/rabbit/body';
 import { rigTriangles, type RigidBody } from '../content/rigidSkin';
@@ -20,9 +20,9 @@ import { QUADRUPED_BONES } from '../../../content/contract';
 import { FOX_SKELETON_3D } from '../../../config/look/actors/fox';
 import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
 
-/** Follower geometry by species: rigid-skinned rigs (the rabbit and deer, M9.985) and the owlet's batch parts. */
+/** Follower geometry by species: rigid-skinned rigs (the rabbit and deer on the quadruped skeleton, the owlet on the bird's; M9.985). */
 const RIGS = { rabbit: rabbitRig, deer: deerRig } as const;
-const BODIES = { rabbit: () => rabbitRig().geo, deer: () => deerRig().geo, owlet: () => owlet.body().geo } as const;
+const BODIES = { rabbit: () => rabbitRig().geo, deer: () => deerRig().geo, owlet: () => owletRig().geo } as const;
 
 const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
@@ -37,7 +37,6 @@ describe('species render table', () => {
   it('keeps each body within the design-spec triangle budget (decision 14 for the rigged rabbit and deer)', () => {
     expect(rigTriangles(rabbitRig())).toBeLessThanOrEqual(700);
     expect(rigTriangles(deerRig())).toBeLessThanOrEqual(1100);
-    expect(tris(owlet.body().geo)).toBeLessThanOrEqual(200);
     expect(tris(parentOwl.body().geo)).toBeLessThanOrEqual(380);
     expect(tris(foxGeometry(false).geo)).toBeLessThanOrEqual(1200);
   });
@@ -139,7 +138,7 @@ describe('species render table', () => {
       for (const l of b.limbs()) n += l.anchors.length * (tris(l.geo) + (l.lower ? tris(l.lower.geo) : 0));
       return n;
     };
-    expect(rig(owlet)).toBeLessThanOrEqual(240);
+    expect(rigTriangles(owletRig())).toBeLessThanOrEqual(240);
     expect(rig(parentOwl)).toBeLessThanOrEqual(640);
   });
 
@@ -182,6 +181,19 @@ describe('swoopPose', () => {
   it('flaps the parent wings during the swoop', () => {
     const flaps = [0.7, 0.8, 0.9, 1.0].map((t) => swoopPose(t, OWLET.SWOOP_S, false).flap);
     expect(Math.max(...flaps) - Math.min(...flaps)).toBeGreaterThan(0.5);
+  });
+
+  it('plays the climb-out beat inside the swoop, continuous from the power beat with no step over 5° per 60 Hz frame across the switch (P17, decision 21)', () => {
+    const switchT = OWL_MOTION_3D.PICK_S + ACTOR_ART.OWL_WING.holdS + OWL_MOTION_3D.BEAT_S;
+    expect(switchT).toBeLessThan(OWLET.SWOOP_S);
+    const at = (t: number): number => swoopPose(t, OWLET.SWOOP_S, false).flap / DEG;
+    // Fine steps: the angle is continuous at the switch (no snap hidden between frames).
+    for (let t = switchT - 0.02; t < switchT + 0.02; t += 0.001) expect(Math.abs(at(t + 0.001) - at(t))).toBeLessThan(1);
+    // The 60 Hz frame that spans the switch, at every phase offset (the beat's own speed either side is the saved motion).
+    for (let t = switchT - 1 / 60; t <= switchT; t += 1 / 600) expect(Math.abs(at(t + 1 / 60) - at(t))).toBeLessThanOrEqual(5);
+    // The climb beats: its wing angle swings through the saved climb mean ± amplitude before the swoop ends.
+    const climb = Array.from({ length: 20 }, (_, i) => at(switchT + 0.1 + (i * (OWLET.SWOOP_S - switchT - 0.1)) / 19));
+    expect(Math.max(...climb) - Math.min(...climb)).toBeGreaterThan(15);
   });
 
   it('holds the wings fully spread through the pickup so the leading edge reads (M96-10)', () => {

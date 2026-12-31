@@ -6,17 +6,17 @@ import type { FollowerParts } from '../../species/types';
 import { rigidInstance, rigTriangles, type RigidBody } from '../rigidSkin';
 import type { ContentModel, LookContext } from '../types';
 import { deerRig } from './procedural/deer/body';
-import { owlet } from './procedural/owlet/body';
+import { owletRig } from './procedural/owlet/body';
 import { parentOwl } from './procedural/parent-owl/body';
 import { rabbitRig } from './procedural/rabbit/body';
 
-/** Followers still on the instanced `batch` path: the owls (the parent until M16 A2, decision 5). */
+/** Followers still on the instanced `batch` path: the parent owl (until M16 A2, decision 5). */
 type BatchId = Exclude<FollowerId, SkinnedId>;
-/** Followers drawn as rigid-skinned models on a standard skeleton (decision 3). */
-export type SkinnedId = 'rabbit' | 'deer';
+/** Followers drawn as rigid-skinned models on a standard skeleton (decision 3): the owlet on the bird's (WP-4). */
+export type SkinnedId = 'rabbit' | 'deer' | 'owlet';
 
-const FOLLOWER_PARTS: Readonly<Record<BatchId, FollowerParts>> = { owlet, 'parent-owl': parentOwl };
-const FOLLOWER_RIGS: Readonly<Record<SkinnedId, () => RigidBody>> = { rabbit: rabbitRig, deer: deerRig };
+const FOLLOWER_PARTS: Readonly<Record<BatchId, FollowerParts>> = { 'parent-owl': parentOwl };
+const FOLLOWER_RIGS: Readonly<Record<SkinnedId, () => RigidBody>> = { rabbit: rabbitRig, deer: deerRig, owlet: owletRig };
 
 /**
  * A follower as a rigid-skinned procedural `model` (decision 3): one merged body and hull per species, one copy per

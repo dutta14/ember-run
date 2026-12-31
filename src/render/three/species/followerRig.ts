@@ -44,10 +44,13 @@ export interface FollowerRig {
   readonly head?: HeadKeys;
   /** The planted-feet gait (M9.985 WP-3); without one the legs swing on the pose's sine. */
   readonly gait?: GaitProfile;
+  /** The standard skeleton the body is bound to (asset contract §5, §6); the quadruped's when absent. */
+  readonly skeleton?: 'bird';
 }
 
 /** The pose data per follower; values read live from each species' pose config (the studio keys keep their names). */
 export const FOLLOWER_RIG: Readonly<Partial<Record<FollowerId, FollowerRig>>> = {
+  owlet: { skeleton: 'bird' },
   rabbit: {
     gait: FOLLOWER_GAIT_3D.rabbit,
     // Upright and a little back at rest; laid back along the spine at a run, the far ear trailing more.

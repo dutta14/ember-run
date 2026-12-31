@@ -3,6 +3,7 @@ import { validateBytes } from 'gltf-validator';
 import { Matrix4, Vector3 } from 'three';
 import {
   BIRD_BONES,
+  BIRD_OPTIONAL_BONES,
   BUDGETS,
   KIT,
   KIT_CORES,
@@ -231,7 +232,7 @@ function checkSkeleton(doc: Document, kind: 'quadruped' | 'bird', say: Say): voi
   const table: (readonly [string, string | null])[] = [...(kind === 'quadruped' ? QUADRUPED_BONES : BIRD_BONES)];
   if (kind === 'quadruped') {
     for (let k = 1; k < QUADRUPED_MIN_TAIL || joint.has(`tail_${k}`); k++) table.push([`tail_${k}`, `tail_${k - 1}`]);
-  }
+  } else table.push(...BIRD_OPTIONAL_BONES.filter(([n]) => joint.has(n)));
   for (const [name, parent] of table) {
     const j = joint.get(name);
     if (!j) {

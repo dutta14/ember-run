@@ -84,3 +84,13 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 - **States:** `followerStates.ts` runs following, joining, wading and fear through the gait for the gait species; the jump keys and the lying fold blend over the solved legs; wading lowers the body and shortens the stride; the head steadies against the body's pitch, with the deer's walk nod ([decision 17](decisions.md)).
 - **Studio:** a **Walk** state at 1.5 m/s for the rabbit and deer; the gait values under Movement; the superseded swing values excluded ([decision 19](decisions.md)).
 - **Tests:** `legSolver.test.ts`: planted feet for the rabbit, deer and `test-quadruped` at 0, 8 and 16 m/s and S = 1, 1.9, 2.2 (criterion 18); ±20 % leg bones (19); the rabbit's bound order, flight and spine (20); the deer's walk, trot pairs and switch without flicker (21); stride × cadence within 2 % (22); the head within ±3° (24); wading (30). Fox and world digests hold.
+
+### WP-4: the bird skeleton, P12, P15, P17
+
+- **Bird binding:** `content/bindBird.ts` binds a rig by `BIRD_BONES` names and throws naming a missing bone (criterion 33); `beak_lower` is optional (asset contract §6, changelog 2.2, `scripts/assets/checks.ts`). `poseBird` turns the head (look, call, steadying), opens the lower beak, raises and closes the wing stubs, and folds the legs under a sunk body for the perch ([decision 23](decisions.md)).
+- **Owlet:** `procedural/owlet/body.ts` `owletRig` builds the chick on the bird skeleton (≤ 240 triangles); it goes through the skinned pool (`followerDraw.ts` picks the bird poser from `FOLLOWER_RIG.owlet`). The studio stage reads model-form followers' copies (`meshesOf`, `bodyAt`, `extentOf`). The parent owl stays batched (decision 5).
+- **P12:** the face plate is a shallow dome, `discR` × `FACE_PLATE`, 0.026 deep, on both owls ([decision 20](decisions.md)).
+- **P15:** riders sit on `socket_back`; the feet stay within 0.015 m × S of the seat through run, jump, land and wade at S 1, 1.9 and 2.2 (`bindBird.test.ts`); riding wings open `rideWing`, carried ones echo the parent's beat × `carryFlap` ([decision 22](decisions.md)).
+- **P17:** one power beat, then the climb-out from 0.93 s, continuous across the switch ([decision 21](decisions.md); `species.test.ts`).
+- **P18:** `BEAK_HINGE[2]` is read (a test moves it and the hinge follows; decision 22).
+- **Pending pins:** `riders.pin.test.ts` holds `swoop` (P17) and `carried` (P15) in its own `PENDING_REPIN`, beside render parity's `phases` and `leak`. Fox and world digests hold.
