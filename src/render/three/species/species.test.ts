@@ -1,10 +1,10 @@
-import { Euler, type BufferGeometry } from 'three';
+import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { FIRE_ART } from '../../../config/look/fire';
 import { OWLET } from '../../../config/rules/animals';
 import { SPECIES_ORDER } from '../../../sim/species';
-import { deer } from '../content/generators/procedural/deer/body';
+import { deerRig } from '../content/generators/procedural/deer/body';
 import { foxGeometry } from '../content/generators/procedural/fox/body';
 import { FOX_LIMB, FOX_REACH } from './foxSkeleton';
 import { crouchFor, followerHz, followerStride, foxDuty, foxGaitHz, landDrop, landSquash, legIK, pawPath, stepAir, wadePitch, type AirState } from './gait';
@@ -14,39 +14,60 @@ import { FOLLOWER_MOTION } from './motion';
 import { callPose, RIDE_SEATS, swoopPose } from './owlMotion';
 import { owlet } from '../content/generators/procedural/owlet/body';
 import { parentOwl } from '../content/generators/procedural/parent-owl/body';
-import { rabbit } from '../content/generators/procedural/rabbit/body';
-import { restPose } from './types';
+import { rabbitRig } from '../content/generators/procedural/rabbit/body';
+import { rigTriangles, type RigidBody } from '../content/rigidSkin';
+import { QUADRUPED_BONES } from '../../../content/contract';
 import { FOX_SKELETON_3D } from '../../../config/look/actors/fox';
 import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
 
-/** Follower geometry (what the `batch` generators build) by species. */
-const PARTS = { rabbit, deer, owlet } as const;
+/** Follower geometry by species: rigid-skinned rigs (the rabbit and deer, M9.985) and the owlet's batch parts. */
+const RIGS = { rabbit: rabbitRig, deer: deerRig } as const;
+const BODIES = { rabbit: () => rabbitRig().geo, deer: () => deerRig().geo, owlet: () => owlet.body().geo } as const;
 
 const tris = (g: BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 
 describe('species render table', () => {
   it('has geometry and a motion spec for every species in the sim table', () => {
     for (const k of SPECIES_ORDER) {
-      expect(PARTS[k]).toBeDefined();
+      expect(BODIES[k]).toBeDefined();
       expect(FOLLOWER_MOTION[k]).toBeDefined();
     }
   });
 
-  it('keeps each body within the design-spec triangle budget', () => {
-    const budget = { rabbit: 1000, deer: 620, owlet: 200 } as const;
-    for (const k of SPECIES_ORDER) {
-      const sh = PARTS[k].body();
-      expect(tris(sh.geo), k).toBeLessThanOrEqual(budget[k]);
-    }
+  it('keeps each body within the design-spec triangle budget (decision 14 for the rigged rabbit and deer)', () => {
+    expect(rigTriangles(rabbitRig())).toBeLessThanOrEqual(700);
+    expect(rigTriangles(deerRig())).toBeLessThanOrEqual(1100);
+    expect(tris(owlet.body().geo)).toBeLessThanOrEqual(200);
     expect(tris(parentOwl.body().geo)).toBeLessThanOrEqual(380);
+    expect(tris(foxGeometry(false).geo)).toBeLessThanOrEqual(1200);
   });
 
-  it('keeps the M4.5 fox within 1200 triangles and the whole rabbit (body and ears) within 380', () => {
-    expect(tris(foxGeometry(false).geo)).toBeLessThanOrEqual(1200);
-    const r = rabbit;
-    let n = tris(r.body().geo);
-    for (const l of r.limbs()) n += l.anchors.length * tris(l.geo);
-    expect(n).toBeLessThanOrEqual(380);
+  it('builds the rabbit and deer on the quadruped skeleton, every vertex weighted 1 to the one bone its piece rides', () => {
+    const names = QUADRUPED_BONES.map(([n]) => n);
+    for (const [k, build] of Object.entries(RIGS)) {
+      const r: RigidBody = build();
+      for (const [n, parent] of QUADRUPED_BONES) expect(r.bones.find((b) => b.name === n)?.parent ?? null, `${k} ${n}`).toBe(parent);
+      expect(r.bones.filter((b) => b.name.startsWith('tail_')).length, k).toBeGreaterThanOrEqual(2);
+      expect(r.bones.every((b) => names.includes(b.name) || b.name.startsWith('tail_')), k).toBe(true);
+      for (const g of [r.geo, r.hull]) {
+        if (!g) continue;
+        const w = g.getAttribute('skinWeight');
+        const idx = g.getAttribute('skinIndex');
+        for (let i = 0; i < w.count; i++) {
+          expect([w.getX(i), w.getY(i), w.getZ(i), w.getW(i)]).toEqual([1, 0, 0, 0]);
+          expect(idx.getX(i)).toBeLessThan(r.bones.length);
+        }
+      }
+    }
+  });
+
+  it('gives the rabbit four legs: a foreleg and paw, and a haunch, shank and long foot each side, one piece per bone', () => {
+    const r = rabbitRig();
+    const idx = r.geo.getAttribute('skinIndex');
+    const on = new Set<string>();
+    for (let i = 0; i < idx.count; i++) on.add(r.bones[idx.getX(i)]?.name ?? '');
+    for (const s of ['r', 'l']) for (const b of ['fore_upper', 'fore_lower', 'hind_upper', 'hind_lower']) expect(on.has(`${b}_${s}`), `${b}_${s}`).toBe(true);
+    expect(on.has('hind')).toBe(true);
   });
 
   it('winds lofted surfaces outward so their faces are lit from outside', () => {
@@ -123,44 +144,10 @@ describe('species render table', () => {
   });
 
   it('draws the deer taller than the fox shoulder and behind the gameplay plane', () => {
-    const geo = deer.body().geo;
+    const geo = deerRig().geo;
     geo.computeBoundingBox();
     expect(geo.boundingBox?.max.y).toBeGreaterThan(0.8);
     for (const z of FOLLOWER_MOTION.deer.lanes) expect(z).toBeLessThan(-0.5);
-  });
-
-  it('swings the deer legs in diagonal pairs and tucks them when lying down', () => {
-    const [legs] = deer.limbs();
-    if (!legs) throw new Error('deer has legs');
-    const pose = (i: number, phase: number, stride: number, fold = 0): number => {
-      const e = new Euler();
-      legs.pose(i, { ...restPose(), phase, stride, fold }, e);
-      return e.z;
-    };
-    const swing = (i: number): number => pose(i, Math.PI / 2, 1) - pose(i, Math.PI / 2, 0);
-    expect(swing(0)).toBeCloseTo(swing(3));
-    expect(swing(1)).toBeCloseTo(-swing(0));
-    expect(Math.abs(swing(0))).toBeGreaterThan(0.2);
-    expect(Math.abs(pose(0, 0, 1, 1))).toBeGreaterThan(0.2);
-    expect(Math.abs(pose(2, 0, 1, 1))).toBeGreaterThan(1);
-  });
-
-  it('bends the deer hind hock backward at rest and keeps the whole rig within budget', () => {
-    const [legs, neck] = deer.limbs();
-    const lower = legs?.lower;
-    if (!legs || !lower || !neck?.lower) throw new Error('deer has jointed legs, neck and ears');
-    const up = new Euler();
-    const lo = new Euler();
-    legs.pose(2, restPose(), up);
-    lower.pose(2, 0, restPose(), lo);
-    expect(up.z).toBeLessThan(0);
-    expect(up.z + lo.z).toBeCloseTo(0);
-    const total =
-      tris(deer.body().geo) +
-      4 * (tris(legs.geo) + tris(lower.geo)) +
-      tris(neck.geo) +
-      2 * tris(neck.lower.geo);
-    expect(total).toBeLessThanOrEqual(900);
   });
 
   it('stands carried owlets upright with their heads clear above the fox back line (y 0.62)', () => {

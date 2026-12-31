@@ -48,3 +48,31 @@ Each body moved with `git mv` (no code change) to `src/render/three/content/gene
 | `procedural/parent-owl/` | `generators/followers.ts` only | `species.test.ts` |
 
 **Parity** (criterion 4): every whole-scene phase hash, the fox digests and the world digests are unchanged in the WP-1 commit. The full suite passes.
+
+### WP-2: rigid-skinned rabbit and deer
+
+`content/rigidSkin.ts` builds a body from pieces, each weighted 1 to one standard bone ([decision 3](decisions.md)), merged into one `SkinnedMesh` plus one hull. `procedural/rabbit/body.ts` (`rabbitRig`) and `procedural/deer/body.ts` (`deerRig`) build on the contract's quadruped bones (with `tail_0..n`), and `generators/followers.ts` `followerModel` hands them to the loader as models, so both go through the skinned pool (`followerDraw.ts`, M9 decision 2). The owlet and parent owl stay batched for now.
+
+- **Rabbit (P14):** four legs. Each foreleg is an upper cylinder and a paw; each hind leg is a haunch on `hind_upper` (an `ico(1)`), a shank on `hind_lower`'s parent span and a long foot ([decision 10](decisions.md)). The fore paw is below the outline's `minPart`, so it has no hull.
+- **Deer (P13):** hip and shoulder caps (`ico(1)`) close the gap where the legs meet the body. The cap paint is the torso's, blended to the coat below the belly line.
+- **Ears:** a spec-level ear set (decision 16). The rabbit's rest and run lay-back keep their S1 contract test, now on the rig's `ear_r`/`ear_l` bones.
+- **Budgets:** rabbit 682 triangles, deer 1084 ([decision 14](decisions.md)).
+- **Tests:** `species.test.ts` checks the bone table against `QUADRUPED_BONES`, one weight of 1 per vertex, the rabbit's four two-piece legs, the budgets and the deer's height. `poseQuadruped.test.ts` covers the ear set.
+
+**Parity:** the fox digests and the world digests hold. The whole-scene phases and the leak snapshot move, and wait in `PENDING_REPIN` ([decision 15](decisions.md)).
+
+| Pending pin | Pinned (old) | Now (pending) |
+| --- | --- | --- |
+| `build` | c630cf371806f60c | ee7462ffb7cbee38 |
+| `destroy` | 3d1ffb20e9a75469 | e84e653365b6ca2b |
+| `over` | adddbf3b0a5a6460 | 9c27ce321aabf231 |
+| `play` | 79addb293e977e26 | 5d25ad3ad094a41e |
+| `reduced` | dc642d44f7afb429 | 98870e92ad33439d |
+| `restart` | b5083e83a7f24c50 | b9cbe03d8022602b |
+| `tiers` | 5e764bd917c12441 | 0fd81eac0bd338ef |
+| `title` | 93be9d9ba5506bdc | 4cdc756c4b0c6c67 |
+| leak | 101 reachable, 101 disposed | 92 reachable, 92 disposed |
+
+These values are recorded at WP-2; later WPs move them again. The re-pin takes whatever the tree gives after sign-off.
+
+`scripts/m9985-shots.mjs` takes studio close-ups (`node scripts/m9985-shots.mjs http://localhost:5191/ <label>`; `ANIMALS`, `STATES`, `TIMES`, `VIEWS`, `TIER`) into `scripts/out/m9985/<label>/`.

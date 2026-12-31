@@ -3,6 +3,7 @@ import type { Tier } from '../../../content/contract';
 import type { ContentDrawn, SkinnedCopy } from '../../diagnostics';
 import { onScreen } from '../content/onScreen';
 import { bindJoints, poseQuadruped, type QuadrupedJoints } from '../content/poseQuadruped';
+import type { FollowerRig } from '../species/followerRig';
 import type { ContentHandle, ContentInstance } from '../content/types';
 import type { FollowerMotionSpec } from '../species/motion';
 import type { LimbPose } from '../species/types';
@@ -52,13 +53,14 @@ interface Copy {
 /**
  * A follower drawn from a skinned `model` handle (a `?swap=` fixture today, authored art later): one instance per drawn
  * animal, made on first need up to `cap` and hidden when unused, each posed by `poseQuadruped` from the same
- * `LimbPose` the batch path reads. The copy is scaled so its height is the motion spec's `top` (animal units). A tier
- * swap (`retarget`) drops the pool; the next frame's pushes grow it again from the new handle.
+ * `LimbPose` the batch path reads. An authored copy is scaled so its height is the motion spec's `top` (animal units);
+ * a procedural rig is already in those units. A tier swap (`retarget`) drops the pool; the next frame's pushes grow it
+ * again from the new handle.
  */
 export class SkinnedFollowers implements FollowerDraw {
   readonly meshes: Mesh[] = [];
   private readonly pool: Copy[] = [];
-  private readonly fit: number;
+  private fit: number;
   private n = 0;
 
   constructor(
@@ -66,9 +68,15 @@ export class SkinnedFollowers implements FollowerDraw {
     private readonly spec: FollowerMotionSpec,
     private readonly cap: number,
     private readonly parent: Object3D,
-    heightM: number,
+    private readonly heightM: number,
+    private readonly rig: FollowerRig = {},
   ) {
-    this.fit = spec.top / heightM;
+    this.fit = this.fitOf(handle);
+  }
+
+  /** A procedural rig is built in the animal's own units (fit 1); an authored one is scaled so its height is `top`. */
+  private fitOf(h: ModelHandle): number {
+    return h.kind === 'procedural' ? 1 : this.spec.top / this.heightM;
   }
 
   get count(): number {
@@ -94,7 +102,7 @@ export class SkinnedFollowers implements FollowerDraw {
     world.decompose(r.position, r.quaternion, r.scale);
     r.scale.multiplyScalar(this.fit);
     r.visible = true;
-    poseQuadruped(pose, this.spec, copy.joints);
+    poseQuadruped(pose, this.spec, copy.joints, this.rig);
     return true;
   }
 
@@ -118,7 +126,7 @@ export class SkinnedFollowers implements FollowerDraw {
     });
   }
 
-  /** Draw from `next` (the same entry at a new tier, so the same fit) from the next frame on (M9 decision 31). */
+  /** Draw from `next` (the same entry at a new tier) from the next frame on (M9 decision 31). */
   retarget(next: ModelHandle): void {
     this.dispose();
     this.pool.length = 0;
@@ -126,6 +134,7 @@ export class SkinnedFollowers implements FollowerDraw {
     // The swap lands between frames: until the next `begin`, nothing is drawn, so a diagnostics read sees no copies.
     this.n = 0;
     this.handle = next;
+    this.fit = this.fitOf(next);
   }
 
   dispose(): void {

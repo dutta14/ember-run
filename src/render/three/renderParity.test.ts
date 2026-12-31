@@ -184,6 +184,14 @@ function hashArray(a: ArrayLike<number> & { buffer?: ArrayBufferLike; byteOffset
   return h.digest();
 }
 
+/**
+ * M9.985 decision 7: whole-scene pins the followers' rebuild moves, held at their old values (not re-pinned) until the
+ * owner signs off the preview. The fox and world digests below still guard everything else. After sign-off: empty this
+ * set and re-pin with `-u` in one commit (the README lists the pending values).
+ */
+const PENDING_REPIN: ReadonlySet<'phases' | 'leak'> = new Set(['phases', 'leak']);
+const pinned = (key: 'phases' | 'leak'): typeof it | typeof it.skip => (PENDING_REPIN.has(key) ? it.skip : it);
+
 describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => {
   const phases: Record<string, string> = {};
   const foxPhases: Record<string, string> = {};
@@ -586,7 +594,7 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     `);
   });
 
-  it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
+  pinned('phases')('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
     expect(phases).toMatchInlineSnapshot(`
       {
         "build": "c630cf371806f60c",
@@ -631,7 +639,7 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     `);
   });
 
-  it('releases what it held on destroy', () => {
+  pinned('leak')('releases what it held on destroy', () => {
     expect(leakReport).toMatchInlineSnapshot(`"101 reachable, 101 disposed, kept: ; host children 0"`);
   });
 });

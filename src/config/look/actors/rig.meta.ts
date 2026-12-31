@@ -9,4 +9,7 @@ export const POSE_QUADRUPED_3D_META = defineMeta<typeof POSE_QUADRUPED_3D>('pose
   'FOLD.hind': { label: 'Hind upper leg when lying down', unit: 'rad', range: [0.625, 2.5] },
   'FOLD.foreLo': { label: 'Front lower leg when lying down', unit: 'rad', range: [-5, -1.25] },
   'FOLD.hindLo': { label: 'Hind lower leg when lying down', unit: 'rad', range: [1.25, 5] },
+  'STEP.fore': { label: 'Front knee bend in a step', unit: 'rad', range: [-2.2, -0.55] },
+  'STEP.hind': { label: 'Hind hock bend in a step', unit: 'rad', range: [0.4, 1.6] },
+  EAR_FLICK: { label: 'Ear twitch distance', note: 'How far an ear twitches out to the side.', unit: 'rad', range: [0.25, 1] },
 });

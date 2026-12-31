@@ -7,4 +7,8 @@ export const POSE_QUADRUPED_3D = {
   REACH: { fore: -0.6, hind: 0.6 } as const,
   /** Lying down: forearms fold back under the chest, thighs swing forward under the belly; the lower legs fold flat. */
   FOLD: { fore: -0.25, hind: 1.25, foreLo: -2.5, hindLo: 2.5 } as const,
+  /** The lower leg's bend at the top of a swing: the fore knee flexes back, the hind hock closes. */
+  STEP: { fore: -1.1, hind: 0.8 } as const,
+  /** How far an ear twitches out to the side in a flick (rad). */
+  EAR_FLICK: 0.5,
 };

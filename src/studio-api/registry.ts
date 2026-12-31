@@ -121,6 +121,12 @@ export const RULES: readonly Rule[] = [
   ['owletPose', 'owlet', 'pose', 'head'],
   ['owletPose.wings', 'owlet', 'pose', 'wings'],
   ['owletPose.wings.lower', 'parentOwl', 'pose', 'wings'],
+  // M9.985: the rabbit and deer are skinned; the shared quadruped pose drives them (the deer's own leg keys win).
+  ['poseQuadruped', 'rabbit', 'pose', 'legs'],
+  ['poseQuadruped.SWING', 'rabbit deer', 'movement', 'legs'],
+  ['poseQuadruped.REACH', 'rabbit', 'movement', 'legs'],
+  ['poseQuadruped.STEP', 'rabbit', 'movement', 'legs'],
+  ['poseQuadruped.EAR_FLICK', 'deer', 'movement', 'ears'],
   ['rabbitColors', 'rabbit', 'colour', 'head'],
   ['rabbitColors.back', 'rabbit', 'colour', 'body'],
   ['rabbitColors.flank', 'rabbit', 'colour', 'body'],
@@ -238,7 +244,6 @@ const REDUCED = 'the reduced-motion swoop; the stage plays the full motion, so i
 const HALO = 'the legacy halo, drawn only with the debug ?halo=1 flag: off in the game and on the stage';
 const BAKED = 'inlined into the actor shader text once, when the game loads: a live change never reaches a drawn frame';
 const SENSED = 'an input to the contrast sensor, which reads the game\'s own frame; the stage has no game background';
-const AUTHORED = 'the leg pose of authored (model-file) followers; every animal on the stage is built in code';
 const STILL = 'the fox standing still (ear flicks, look-back, breathing, idle tail); every fox state on the stage runs';
 const DASH = 'the fox\'s dash (stretch and streaks); no state on the stage dashes';
 const MOMENT = 'a moment no state on the stage plays (braking, turning round, a slope or stream bank, the fire close by)';
@@ -289,7 +294,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'palette.FIXED.rabbit': SENSED,
   'actorArt.LOOK.backdrop.off': SENSED,
   'actorArt.LOOK.backdrop.outS': SENSED,
-  poseQuadruped: AUTHORED,
   'foxAnim.update.moving': STILL,
   'foxAnim.update.flick': STILL,
   'foxAnim.update.flick2': STILL,

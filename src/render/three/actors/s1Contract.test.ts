@@ -1,4 +1,4 @@
-import { Color, Euler } from 'three';
+import { Color, Euler, MeshBasicMaterial } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CONFIG_MODULES, locate } from '../../../config/registry';
 import type { Rabbit } from '../../../sim/followers';
@@ -7,7 +7,10 @@ import { sunDir } from '../lighting';
 import { C_BED } from '../fire';
 import { DEG } from '../species/kit';
 import { FOLLOWER_MOTION } from '../species/motion';
-import { rabbit } from '../content/generators/procedural/rabbit/body';
+import { rabbitRig } from '../content/generators/procedural/rabbit/body';
+import { rigidInstance } from '../content/rigidSkin';
+import { FOLLOWER_RIG } from '../species/followerRig';
+import { bindJoints, poseQuadruped } from '../content/poseQuadruped';
 import { restPose } from '../species/types';
 import { FollowerStates } from './followerStates';
 import type { ActorParts, FollowerMem, Placement, StateCtx } from './parts';
@@ -40,14 +43,13 @@ afterEach(() => {
   while (saved.length) saved.pop()?.();
 });
 
-/** The rabbit's ear limb rebuilt through `rabbit.limbs()`, posed at rest (`stride` 0) or at a run (`stride` 1). */
+/** The rabbit's ear bone (`ear_r` near, `ear_l` far) on a freshly built rig, posed at rest (`stride` 0) or at a run (`stride` 1). */
 function earZ(i: 0 | 1, stride: number): number {
-  const ears = rabbit.limbs()[0];
-  if (!ears) throw new Error('rabbit has no ear limb');
-  const p = { ...restPose(), stride };
-  const out = new Euler();
-  ears.pose(i, p, out);
-  return out.z;
+  const inst = rigidInstance(rabbitRig(), new MeshBasicMaterial(), []);
+  poseQuadruped({ ...restPose(), stride }, FOLLOWER_MOTION.rabbit, bindJoints(inst), FOLLOWER_RIG.rabbit);
+  const ear = inst.bone(i === 0 ? 'ear_r' : 'ear_l');
+  if (!ear) throw new Error('rabbit has no ear bone');
+  return new Euler().setFromQuaternion(ear.quaternion).z;
 }
 
 /** A rabbit scattering (the hop arc at `tt` s), placed by `FollowerStates` with the per-species motion spec. */
@@ -86,7 +88,7 @@ describe('S1 contract: a runtime tuning change shows after a rebuild (decision 2
   });
 
   it('recolours the rabbit\'s coat when its body is rebuilt', () => {
-    const colours = (): number[] => Array.from(rabbit.body().geo.getAttribute('color').array);
+    const colours = (): number[] => Array.from(rabbitRig().geo.getAttribute('color').array);
     const before = colours();
     set('rabbitColors.back', 0x00ff00);
     expect(colours()).not.toEqual(before);

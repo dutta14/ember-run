@@ -16,6 +16,7 @@ import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
 import { applyMood, createActorLook, type ActorLook, type Ember } from '../look';
 import type { ActorUniforms, FogUniforms } from '../materials';
+import { FOLLOWER_RIG } from '../species/followerRig';
 import { FOLLOWER_MOTION, type FollowerId } from '../species/motion';
 import { restPose } from '../species/types';
 import { RIDE_SEATS } from '../species/owlMotion';
@@ -87,7 +88,7 @@ export class ActorsView {
     this.species = mapSpecies((k): FollowerDraw => {
       const h = sp[k];
       const cap = MAX_RABBITS + (SPECIES[k].carried ? RIDE_SEATS.length : 0);
-      if (h.form === 'model') return new SkinnedFollowers(h, FOLLOWER_MOTION[k], cap, this.group, loader.registry.get(h.id)?.heightM ?? 1);
+      if (h.form === 'model') return new SkinnedFollowers(h, FOLLOWER_MOTION[k], cap, this.group, loader.registry.get(h.id)?.heightM ?? 1, FOLLOWER_RIG[k]);
       const look = this.looks[k];
       return new SpeciesInstances(h.parts, { lit: look.lit, outline: look.contour, halo: halo?.animal ?? null }, cap);
     });
