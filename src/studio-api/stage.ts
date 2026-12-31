@@ -450,14 +450,6 @@ export class Stage {
     this.replay(this.t, false);
   }
 
-  /** Reduced motion on or off, replayed from the start (the game reads it per frame). */
-  applyReducedMotion(on: boolean): void {
-    if (on === this.reducedMotion) return;
-    this.reducedMotion = on;
-    this.f.flags.reducedMotion = on;
-    this.replay(0, false);
-  }
-
   /** A new tier rebuilds the animal at that tier's detail and caps. */
   applyTier(tier: Tier): Promise<void> {
     if (tier === this.tier) return this.queue;
