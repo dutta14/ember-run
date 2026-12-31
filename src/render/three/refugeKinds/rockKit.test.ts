@@ -299,7 +299,7 @@ function suite(kits: Kits, known: { knollLowTall?: boolean } = {}): void {
     }
   });
 
-  it('returns null (the caller draws the procedural rock) when the kit has no core with sockets or no wing reaches an end', () => {
+  it('returns null (the caller draws the code-built stand-in) when the kit has no core with sockets or no wing reaches an end', () => {
     const def = as('pile', 600, 30, 20, 6, 9, 3);
     const { core_low: _l, core_tall: _t, ...wings } = kits.pile.high;
     expect(assembleRock(def, 'high', 1.9, wings)).toBeNull();
