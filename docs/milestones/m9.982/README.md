@@ -165,6 +165,19 @@ R2 rows 8–10, 13 and 14. Commits `6715bc8`, `513546c`, `7ca6126`, plus the rec
 | E2E | None run locally; `m9982-rock-kit.spec.ts` (pm 27 on seeds 6 and 7, pm 28 with sheltering) runs at first push |
 | Bundle (`gzip -9`) | `ThreeRenderer` 290,030 → 290,178 B (+148 B; +659 B over `39ada3e`, decision 58); `index` 96,114 B |
 
+### CI fix pass (game, 2026-12-31)
+
+CI run 52901656827 on PR #29 failed in build, e2e (8) and asset-preview. R2 rows 15–17; decisions 59–61.
+
+| Check | Result |
+| --- | --- |
+| `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip` | Pass |
+| `test:run` | 167 files, 3,617 tests, all pass (+4 `dist-check`; `content.rockKits` asserted in two `rockKits.test.ts` tests) |
+| `build`, `studio:build`, `assets:check`, `dist:check` | Pass; `dist:check`: `16 files, 6 shipped .glb, no fixtures, OK` |
+| Bundle (`gzip -9`) | `ThreeRenderer` 290,178 → 290,217 B (+39 B for `content.rockKits`; +698 B over `39ada3e`, under decision 58's provisional exception) |
+| GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
+| E2E | None run locally. The pm 27 and pm 28 flows were reproduced with a plain Playwright script against the dev server (SwiftShader): seed 6 `kit` (knoll, Low), seed 7 `kit` (pile, Low), aborted `stand-in` with one loader line |
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -183,6 +196,9 @@ R2 rows 8–10, 13 and 14. Commits `6715bc8`, `513546c`, `7ca6126`, plus the rec
 | 12 | M9.982 | Game QA | QA | Minor | Unit coverage | — | **Untested [unit] criteria.** Before QA, these had no unit test:<br>• the stand-in's ≤ 1,200-triangle budget and its determinism (pm 23)<br>• cross-tier sockets and triangle order (7)<br>• texel density (35), texture memory (42) and shadows (36)<br>• validator rules for two materials, a part missing from Medium or Low only, and heightM (2, 4, 5)<br>• half-loaded kits (one formation failed or loading)<br>• a tier file missing a part going through the retry with one line, keeping the loaded tier (25)<br>• the overhang boundary of the upgrade, and the stand-in copy freed on upgrade (24)<br>• 20 kit rocks through `RefugeGround` returning to baseline (19)<br>• the `content.rocks` fact going with its rock (26)<br>• the pm 16 formation share over seeds 1–50 to 6 km | `0575ea3` |
 | 13 | M9.982 | Game QA | QA | Minor | E2E coverage | — | **E2E gaps.** pm 28 (kit `.glb` aborted → stand-in, one loader line) had no E2E; ★`e82` adds it (type-checked; the sheltering half is not asserted). pm 27 is weaker than the spec: `e82` drives seed 6 only and accepts `look: 'stand-in'`, where pm 27 asks for `look: 'kit'` on seeds 6 and 7. Left to the engineer (decision 40 makes `kit` reachable when the kit loads before the rock comes within `OVERHANG_M`) | `0575ea3` (28), `513546c` (27 on seeds 6 and 7 requires `kit`; 28 checks the line shelters) |
 | 14 | M9.982 | Game QA | QA | Observation | Asset pipeline | — | **Gaps in the asset checks.** `assets:check`'s `checkKit` checks each tier alone: pm 7's cross-tier sockets (±0.02 m) and triangle order High ≥ Medium > Low are not checked (QA's ★`rks` test covers the shipped kits only). `parseRockKit` (`gltf.ts:198`) silently takes the first part's material when parts differ; the validator rejects such a file, so only an unvalidated swap fixture reaches it | `7ca6126` |
+| 15 | M9.982 | CI | First push | Major | CI | — | **"No fixtures in dist" failed on the shipped kit `.glb` files** (run 52901656827): the M8 step failed on any `.glb` in `dist/` | the CI fix commit (decision 59: `dist:check` matches `.glb` content against shipped manifests) |
+| 16 | M9.982 | CI | First push | Major | E2E | — | **e2e (8): pm 27 read `stand-in` on seeds 6 and 7; pm 28 timed out in `open`.** The specs' `.glb` regex matched the dev server's `?import&url` module request: the wait resolved at boot and the abort broke the module graph. The fast-forward then carried the rock into view before its kit was first asked for | the CI fix commit (decision 60: `content.rockKits`; specs wait on it) |
+| 17 | M9.982 | CI | First push | Minor | CI (asset preview) | — | **asset-preview: 5 of 12 jobs timed out in `page.screenshot`.** Software GL frames of eight kit rocks at 1280×720 outran 30 s; not a hang | the CI fix commit (decision 61: 640×360 for kits, 120 s) |
 
 ## Exit test
 
@@ -194,7 +210,7 @@ R2 rows 8–10, 13 and 14. Commits `6715bc8`, `513546c`, `7ca6126`, plus the rec
 | Each tier holds the approved per-rock budget and the provisional M9.8 targets on desktop High; phone checked at Low | **Met.** Worst plannable rock: pile 3,597 / 2,236 / 1,076, knoll 2,969 / 1,777 / 888 triangles, inside 4,000 / 2,400 / 1,200 (decision 33; every plannable rock tested since `0575ea3`). p50 frame time within ±0.3 ms of M9.98's procedural rock on every tier (shared machine). Textures about 11.2 / 2.8 / 0.7 MB per formation |
 | GOLDEN, terrain and late-game parity unchanged; render parity re-pinned only for the rock | **Met.** `git diff 39ada3e -- src/sim src/agents` empty; GOLDEN, sim and value pins unchanged; seven render-parity phases re-pinned alone in `6bdfd2c` |
 | The procedural rock code is gone | **Met.** `4fb78f0` deletes `rockOutcrop`, `rockBoulder`, `rockShade`, `rockMaterial`, `rockFit`, the `refuge-rock` generator and entry and the `test-rock` fixture. A code-built stand-in (decision 10) draws while a kit is missing, loading or failed |
-| Bundle (pm 46) | **Met with an exception:** `ThreeRenderer` +659 B `gzip -9` over `39ada3e`, accepted provisionally by the architect while the owner was away (decision 58); the owner confirms in the PR |
+| Bundle (pm 46) | **Met with an exception:** `ThreeRenderer` +698 B (+659 B at the fix pass, +39 B for decision 60's diagnostic) `gzip -9` over `39ada3e`, accepted provisionally by the architect while the owner was away (decision 58); the owner confirms in the PR |
 | E2E | **Pending the first push** (with M9.98, one PR). New specs: `e2e/m9982-rock-kit.spec.ts` (pm 27 on seeds 6 and 7, pm 28) |
 
 ## Effort (R3)
@@ -216,7 +232,7 @@ R2 rows 8–10, 13 and 14. Commits `6715bc8`, `513546c`, `7ca6126`, plus the rec
 - Upper turf is closer to the meadow after decision 51 (ΔE 15.8 → 10.7 High, 10.8 Medium, 14.1 Low) but still a shade darker, most at Low.
 - The rock's missing-frame sensing (M9 criterion 39f) went with the `refuge-rock` claim; `content.rocks` reports each rock's look instead (decision 54).
 - The stand-in is plain grey boxes: correct shelter and dark interior. A rock placed before its kit loaded takes the kit unseen while it is still beyond the 3 m overhang (decision 40); one already in view keeps the grey boxes until it leaves (decision 10).
-- `ThreeRenderer` is 659 B over pm-spec 46's bound (511 B at WP-4, decision 57, plus 148 B from the QA fix pass), accepted provisionally by the architect while the owner was away (decision 58); **the owner confirms in the PR**.
+- `ThreeRenderer` is 698 B over pm-spec 46's bound (511 B at WP-4, decision 57, plus 148 B from the QA fix pass and 39 B for the CI fix's `content.rockKits`, decision 60), accepted provisionally by the architect while the owner was away (decision 58); **the owner confirms in the PR**.
 
 ## Research closeout
 
