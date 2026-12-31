@@ -186,6 +186,8 @@ function hashArray(a: ArrayLike<number> & { buffer?: ArrayBufferLike; byteOffset
 
 describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => {
   const phases: Record<string, string> = {};
+  const foxPhases: Record<string, string> = {};
+  const worldPhases: Record<string, string> = {};
   let sceneNames: string[] = [];
   let leakReport = '';
   const restores: (() => void)[] = [];
@@ -252,16 +254,26 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     };
     const { ThreeRenderer } = await import('./ThreeRenderer');
     let h = new Hasher();
+    let hFox = new Hasher();
+    let hWorld = new Hasher();
     const flush = (): void => {
-      for (const s of rec.log) h.add(s);
+      for (const s of rec.log) {
+        h.add(s);
+        hWorld.add(s);
+      }
       rec.log.length = 0;
     };
     const end = (phase: string): void => {
       flush();
       h.add(tierEvents.join());
+      hWorld.add(tierEvents.join());
       tierEvents.length = 0;
       phases[phase] = h.digest();
+      foxPhases[phase] = hFox.digest();
+      worldPhases[phase] = hWorld.digest();
       h = new Hasher();
+      hFox = new Hasher();
+      hWorld = new Hasher();
     };
 
     // Uniform sets injected by onBeforeCompile (fog, tree, halo) aren't reachable from the material otherwise.
@@ -305,39 +317,61 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
 
     const matIdBase = { v: -1 };
     const objIdBase = { v: -1 };
+    const lineOf = (o: Object3D, full: boolean, oid: number, mid: (m: Material) => number): string => {
+      const pos = o.position.toArray().join();
+      const parts = [oid, o.type, o.name, o.visible, o.renderOrder, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask, pos, o.quaternion.toArray().join(), o.scale.toArray().join()];
+      const L = o as Object3D & { isLight?: boolean; color?: unknown; intensity?: number; groundColor?: unknown; distance?: number; target?: Object3D };
+      if (L.isLight) parts.push(val(L.color), L.intensity ?? '', val(L.groundColor), L.distance ?? '', L.target ? L.target.position.toArray().join() : '');
+      const I = o as Object3D & { count?: number; instanceMatrix?: BufferAttribute; instanceColor?: BufferAttribute | null; geometry?: { attributes: Record<string, BufferAttribute>; drawRange: { start: number; count: number }; instanceCount?: number; index?: BufferAttribute | null } };
+      if (I.count !== undefined) parts.push(`count=${I.count}`);
+      if (full && I.instanceMatrix) parts.push(hashArray(I.instanceMatrix.array));
+      if (full && I.instanceColor) parts.push(hashArray(I.instanceColor.array));
+      if (I.geometry) {
+        const g = I.geometry;
+        parts.push(`dr=${g.drawRange.start},${g.drawRange.count},${g.instanceCount ?? ''}`);
+        if (full) {
+          for (const k of Object.keys(g.attributes).sort()) {
+            const a = g.attributes[k];
+            if (a) parts.push(`${k}:${hashArray(a.array)}`);
+          }
+          if (g.index) parts.push(`idx:${hashArray(g.index.array)}`);
+        }
+      }
+      for (const m of materialsOf(o)) {
+        const mm = m as Material & { color?: unknown; emissive?: unknown; uniforms?: Record<string, unknown>; alphaToCoverage?: boolean };
+        parts.push(`mat${mid(m)}:${m.type}:${m.visible}:${m.transparent}:${m.opacity}:${m.depthWrite}:${m.depthTest}:${m.side}:${m.blending}:${mm.alphaToCoverage}:${val(mm.color)}:${val(mm.emissive)}`);
+        if (mm.uniforms) parts.push(val(mm.uniforms));
+        const hu = hooked.get(m);
+        if (hu) parts.push(val(hu));
+      }
+      return parts.join('|');
+    };
+    /**
+     * M9.985 decision 13: two digests that must hold while the followers' phases are pending a re-pin. `fox` is the fox
+     * root's subtree; `world` is the scene minus the actors group (every follower, rider, shadow and backdrop) plus
+     * the call and GL trace. Ids are numbered in traversal order, so followers built with more objects can't shift them.
+     */
+    const subDigest = (roots: readonly Object3D[], skip: Object3D | null, full: boolean): string => {
+      const mats = new Map<Material, number>();
+      const mid = (m: Material): number => mats.get(m) ?? (mats.set(m, mats.size), mats.size - 1);
+      const out: string[] = [];
+      const walk = (o: Object3D): void => {
+        if (o === skip) return;
+        out.push(lineOf(o, full, out.length, mid));
+        for (const c of o.children) walk(c);
+      };
+      for (const r0 of roots) walk(r0);
+      return out.join('\n');
+    };
     const digestScene = (r: Awaited<ReturnType<typeof ThreeRenderer.create>>, full: boolean): void => {
       const scene = rec.scene;
       const out: string[] = [];
-      scene.traverse((o) => {
-        const pos = o.position.toArray().join();
-        const parts = [o.id - objIdBase.v, o.type, o.name, o.visible, o.renderOrder, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask, pos, o.quaternion.toArray().join(), o.scale.toArray().join()];
-        const L = o as Object3D & { isLight?: boolean; color?: unknown; intensity?: number; groundColor?: unknown; distance?: number; target?: Object3D };
-        if (L.isLight) parts.push(val(L.color), L.intensity ?? '', val(L.groundColor), L.distance ?? '', L.target ? L.target.position.toArray().join() : '');
-        const I = o as Object3D & { count?: number; instanceMatrix?: BufferAttribute; instanceColor?: BufferAttribute | null; geometry?: { attributes: Record<string, BufferAttribute>; drawRange: { start: number; count: number }; instanceCount?: number; index?: BufferAttribute | null } };
-        if (I.count !== undefined) parts.push(`count=${I.count}`);
-        if (full && I.instanceMatrix) parts.push(hashArray(I.instanceMatrix.array));
-        if (full && I.instanceColor) parts.push(hashArray(I.instanceColor.array));
-        if (I.geometry) {
-          const g = I.geometry;
-          parts.push(`dr=${g.drawRange.start},${g.drawRange.count},${g.instanceCount ?? ''}`);
-          if (full) {
-            for (const k of Object.keys(g.attributes).sort()) {
-              const a = g.attributes[k];
-              if (a) parts.push(`${k}:${hashArray(a.array)}`);
-            }
-            if (g.index) parts.push(`idx:${hashArray(g.index.array)}`);
-          }
-        }
-        for (const m of materialsOf(o)) {
-          const mm = m as Material & { color?: unknown; emissive?: unknown; uniforms?: Record<string, unknown>; alphaToCoverage?: boolean };
-          parts.push(`mat${m.id - matIdBase.v}:${m.type}:${m.visible}:${m.transparent}:${m.opacity}:${m.depthWrite}:${m.depthTest}:${m.side}:${m.blending}:${mm.alphaToCoverage}:${val(mm.color)}:${val(mm.emissive)}`);
-          if (mm.uniforms) parts.push(val(mm.uniforms));
-          const hu = hooked.get(m);
-          if (hu) parts.push(val(hu));
-        }
-        out.push(parts.join('|'));
-      });
+      scene.traverse((o) => out.push(lineOf(o, full, o.id - objIdBase.v, (m) => m.id - matIdBase.v)));
       h.add(out.join('\n'));
+      // The renderer's own actors view (a private part; read here only to split the digest).
+      const view = (r as unknown as { p: { actors: { readonly foxRoot: Object3D; readonly group: Object3D } } }).p.actors;
+      hFox.add(subDigest([view.foxRoot], null, full));
+      hWorld.add(subDigest([scene], view.group, full));
       const cam = rec.camera as Camera & { fov: number; aspect: number; zoom: number };
       h.add(`${cam.position.toArray().join()}|${cam.quaternion.toArray().join()}|${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.projectionMatrix.elements.join()}`);
       h.add(host.innerHTML);
@@ -563,6 +597,36 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
         "restart": "b5083e83a7f24c50",
         "tiers": "5e764bd917c12441",
         "title": "93be9d9ba5506bdc",
+      }
+    `);
+  });
+
+  it('keeps the fox subtree digest of every phase unchanged (M9.985 decision 13)', () => {
+    expect(foxPhases).toMatchInlineSnapshot(`
+      {
+        "build": "0910fcf061b0b980",
+        "destroy": "488bdcb81aee8d83",
+        "over": "9eb93c59e72fef8c",
+        "play": "ade0b9c3794ea082",
+        "reduced": "a253cd89fb01dfbe",
+        "restart": "90593b0572b983cb",
+        "tiers": "38e8a2b74d3206e8",
+        "title": "c5f0533814152f91",
+      }
+    `);
+  });
+
+  it('keeps the world digest (scene minus the actors group, plus the call and GL trace) of every phase unchanged', () => {
+    expect(worldPhases).toMatchInlineSnapshot(`
+      {
+        "build": "b45a58be00fea9e5",
+        "destroy": "65f5a89b9dad534c",
+        "over": "be010777ff4e750c",
+        "play": "e697428a8e30fe97",
+        "reduced": "ba232e1965a1fea5",
+        "restart": "eb0cc6cbbb24ca13",
+        "tiers": "0f448ba9b037c211",
+        "title": "20a932b2e21ec8ae",
       }
     `);
   });
