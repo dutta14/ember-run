@@ -12,6 +12,11 @@ export const FOLLOWER_STATES_3D = {
   HOP_IN_S: 0.45,
   CHEER_S: 2.4,
   SCATTER_S: 1.1,
+  /**
+   * How long a follower's pose takes to blend into each state it changes to (s, M9.985 criterion 29, decision 31): its
+   * limb channels ease from the pose it left, so no bone snaps when it shelters, banks, escapes, scatters or rejoins.
+   */
+  BLEND_S: { following: 0.25, sheltered: 0.3, banked: 0.3, escaping: 0.3, scattered: 0.3 },
 };
 
 /** From `render/three/actors/parts.ts` (M9.97). */

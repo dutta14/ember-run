@@ -1,10 +1,11 @@
 import { Euler, Matrix4, Quaternion, Vector3, type MeshLambertMaterial } from 'three';
 import { ACTOR_ART } from '../../../config/look/actors/shared';
-import type { Rabbit } from '../../../sim/followers';
+import type { Rabbit, RabbitState } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { mapSpecies, SPECIES_ORDER, type Species } from '../../../sim/species';
 import { nearness3d } from '../../shared/view3d';
 import { h01, type Frame } from '../frame';
+import { smoothstep } from '../colorMath';
 import { airborneShadow, type ActorLook } from '../look';
 import { FOLLOWER_MOTION } from '../species/motion';
 import type { LimbPose } from '../species/types';
@@ -13,7 +14,7 @@ import type { FollowerDraw } from './followerDraw';
 import { FollowerStates } from './followerStates';
 import { ACTOR_C, type ActorParts, type FollowerMem, type Placement, type StateCtx } from './parts';
 import type { Riders } from './riders';
-import { PARTS_3D } from '../../../config/look/actors/stage';
+import { FOLLOWER_STATES_3D, PARTS_3D } from '../../../config/look/actors/stage';
 import { FOLLOWERS_VIEW_3D } from '../../../config/look/actors/motion';
 import { RENDER3D } from '../../../config/look/camera';
 
@@ -64,7 +65,7 @@ export class FollowerMotion {
   private memFor(id: number, x: number, y: number): FollowerMem {
     let m = this.mem.get(id);
     if (!m) {
-      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9, gaitFast: false, gaitMode: Number.NaN, gaitWade: Number.NaN };
+      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9, gaitFast: false, gaitMode: Number.NaN, gaitWade: Number.NaN, group: '', blendT: 0, blendS: 0, from: POSE_CHANNELS.map(() => 0), last: POSE_CHANNELS.map(() => 0) };
       this.mem.set(id, m);
     }
     return m;
@@ -96,6 +97,7 @@ export class FollowerMotion {
       const m = this.memFor(r.id, x, y);
       const st = r.state;
       if (st === 'carried') {
+        m.group = '';
         this.riders.drawRider(f, r, rider++);
         m.lastX = x;
         m.lastY = y;
@@ -103,6 +105,7 @@ export class FollowerMotion {
         continue;
       }
       if (st === 'fetched') {
+        m.group = '';
         this.riders.drawSwoop(f, r, m, Sa);
         continue;
       }
@@ -114,6 +117,7 @@ export class FollowerMotion {
         if (!states.shelter(c, o, refuges)) continue;
       } else if (st === 'following' || st === 'committed') states.follow(c, o);
       else states.idle(c, o);
+      blendState(m, o, st, dt);
       if (st !== 'scattered' && st !== 'fled') {
         m.lastX = o.x;
         m.lastY = o.y;
@@ -187,6 +191,60 @@ export class FollowerMotion {
     const ST = ACTOR_ART.LOOK.stage;
     const sw = Math.max(FOLLOWERS_VIEW_3D.draw.swMaxValues, look.spec.length * FOLLOWERS_VIEW_3D.draw.swMaxValues2) * scale;
     shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY2, z, ST.w * sw * 0.5, ST.h * sw * 0.5, ACTOR_C.shadow, ST.a, 0, 1, 0, 0);
+  }
+}
+
+/** The limb channels a state change eases (criterion 29): the ones the skeleton is posed from. */
+const POSE_CHANNELS = ['ear', 'stride', 'airK', 'jumpK', 'fold', 'headPitch', 'headYaw', 'beak', 'speed', 'mode', 'top', 'wade'] as const satisfies readonly (keyof Placement)[];
+
+const STRIDE = POSE_CHANNELS.indexOf('stride');
+const MODE = POSE_CHANNELS.indexOf('mode');
+const TOP = POSE_CHANNELS.indexOf('top');
+
+/** The pose a sim state draws: committed follows, fled scatters; idle (waiting to be recruited) has no blend. */
+function poseGroup(st: RabbitState): keyof typeof FOLLOWER_STATES_3D.BLEND_S | null {
+  switch (st) {
+    case 'following':
+    case 'committed':
+      return 'following';
+    case 'scattered':
+    case 'fled':
+      return 'scattered';
+    case 'sheltered':
+    case 'banked':
+    case 'escaping':
+      return st;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Eases `o`'s limb channels from the pose the animal last drew when its state changes (M9.985 criterion 29, decision
+ * 31), over the new state's `BLEND_S`, so no bone snaps; a steady state is untouched. From a carried or swooped
+ * animal (a rider's pose) or a first frame there is nothing drawn to blend from.
+ */
+function blendState(m: FollowerMem, o: Placement, st: RabbitState, dt: number): void {
+  const g = poseGroup(st);
+  if (g && m.group && g !== m.group) {
+    for (let i = 0; i < POSE_CHANNELS.length; i++) m.from[i] = m.last[i] ?? 0;
+    m.blendT = 0;
+    m.blendS = FOLLOWER_STATES_3D.BLEND_S[g];
+  } else m.blendT += dt;
+  m.group = g ?? '';
+  const w = m.blendS > 0 ? smoothstep(0, 1, m.blendT / m.blendS) : 1;
+  // The gait's shape (slow/fast and flat-out blends) means nothing standing still: it holds across a start or a stop.
+  const moved = (m.from[STRIDE] ?? 0) > 0;
+  for (let i = 0; i < POSE_CHANNELS.length; i++) {
+    const k = POSE_CHANNELS[i] as (typeof POSE_CHANNELS)[number];
+    if (w < 1) {
+      const from = m.from[i] ?? 0;
+      const shape = i === MODE || i === TOP;
+      const a = shape && !moved ? o[k] : from;
+      const b = shape && o.stride === 0 ? from : o[k];
+      o[k] = a + (b - a) * w;
+    }
+    m.last[i] = o[k];
   }
 }
 

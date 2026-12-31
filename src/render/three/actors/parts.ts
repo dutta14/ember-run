@@ -72,6 +72,12 @@ export interface FollowerMem extends AirState, GaitMem {
   hasFrom: boolean;
   splashed: boolean;
   seen: boolean;
+  /** The state blend (criterion 29): the pose group last drawn ('' before any), seconds into the blend and its length, and the limb channels it eases from and last drew (`POSE_CHANNELS` order). */
+  group: string;
+  blendT: number;
+  blendS: number;
+  from: number[];
+  last: number[];
 }
 
 /** One animal's placement this frame: where it stands and the pose channels its state sets (reset per animal). */

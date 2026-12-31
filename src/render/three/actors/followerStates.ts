@@ -8,7 +8,7 @@ import { SPECIES, type Species } from '../../../sim/species';
 import { h01 } from '../frame';
 import { viewOf } from '../refugeKinds';
 import { airKey, followerHz, followerStride, landDrop, stepAir } from '../species/gait';
-import { gaitHz, gaitTop, stepGaitMode, type GaitProfile } from '../species/followerGait';
+import { blendKeys, gaitHz, gaitKeys, gaitTop, stepGaitMode, type GaitProfile } from '../species/followerGait';
 import { FOLLOWER_RIG } from '../species/followerRig';
 import { DEG } from '../species/kit';
 import { lookYaw } from '../species/owlMotion';
@@ -20,6 +20,7 @@ import { FOLLOWER_STATES_3D, FOLLOWER_POSES_3D } from '../../../config/look/acto
 
 /** M4.9 airborne pose tuning. */
 const AIR = ACTOR_ART.MOTION.air;
+const KEYS = gaitKeys();
 
 /**
  * The follower states (architecture §3.5, `FollowerMotion`): each writes a `Placement` from the sim state and the
@@ -167,11 +168,15 @@ export class FollowerStates {
     // M4.9 owner bug: off the ground (a breadcrumb jump) the gait clock holds and an airborne pose takes over.
     const vy = (r.y - r.prevY) / SIM.DT;
     const airborne = o.y - f.world.terrain.heightAt(o.x) > AIR.airH;
+    const jump = m.jump;
     const air = stepAir(m, airborne, vy, dt);
+    // Criterion 29: on the ground the airborne keys hold their landing phase while they blend out (not swing back
+    // through the apex as the vertical speed settles), then rest at the apex for the next take-off.
+    if (!airborne) m.jump = m.air > 0 ? jump : 0.5;
     const g = FOLLOWER_RIG[r.kind]?.gait;
     if (g) {
       // M9.985: a planted-feet gait. The legs carry the body, so no whole-body hop, squash or lean on the ground.
-      this.gait(c, o, g, r.vx, water.inStream(o.x) ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, movingR && !airborne);
+      this.gait(c, o, g, r.vx, water.inStream(o.x) ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, movingR, airborne, b.air.legs ? air : 0);
       o.lean = airKey(b.air.pitch, m.jump) * calm * air;
       o.ear = AIR.earBack * air;
       o.sq = 1;
@@ -219,17 +224,22 @@ export class FollowerStates {
   /**
    * A planted-feet gait at world speed `v` (M9.985 WP-3): the cycle runs at the profile's rate for the animal's own
    * speed (so stride × cadence is the ground speed), the slow/fast switch steps with hysteresis, and wading eases in.
+   * Off the ground (criterion 29, decision 31) the cycle and the slow/fast blend hold at their take-off values, so the
+   * legs land on the stride they left; `air` (0 for a species with no airborne leg keys) is how fully the keys cover
+   * the legs, and once they do the cycle is set to the first forefoot's touchdown, so the landing blends into the plant.
    */
-  private gait(c: StateCtx, o: Placement, g: GaitProfile, v: number, depth: number, moving: boolean): void {
+  private gait(c: StateCtx, o: Placement, g: GaitProfile, v: number, depth: number, moving: boolean, airborne = false, air = 0): void {
     const { m, Sa, dt } = c;
     m.gaitWade = Number.isNaN(m.gaitWade) ? depth : m.gaitWade + (depth - m.gaitWade) * Math.min(1, dt / g.blendS);
     o.speed = moving ? Math.abs(v) / Sa : 0;
-    o.mode = stepGaitMode(m, g, moving ? v : 0, dt);
+    o.mode = airborne && !Number.isNaN(m.gaitMode) ? m.gaitMode : stepGaitMode(m, g, moving ? v : 0, dt);
     o.top = gaitTop(g, v);
     o.wade = m.gaitWade;
     o.stride = moving ? followerStride(v, 1, undefined, Sa) : 0;
     o.hop = 0;
-    if (moving) m.phase += dt * 2 * Math.PI * gaitHz(g, o.speed, o.wade);
+    if (airborne) {
+      if (air >= 1) m.phase = 2 * Math.PI * (Math.floor(m.phase / (2 * Math.PI)) + (blendKeys(g, o.mode, o.top, KEYS).touch[0] ?? 0));
+    } else if (moving) m.phase += dt * 2 * Math.PI * gaitHz(g, o.speed, o.wade);
   }
 
   /** Waiting to be recruited: ear flicks, and a calling species' call pose and look-abouts. */

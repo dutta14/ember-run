@@ -160,7 +160,20 @@ The re-pin (criterion 60) came after sign-off, in one commit (WP-7 below).
   - at least one bone is ≥ 5° off following (Run) at the same time;
   - Picked up is unreachable for both, not a default pose.
 
-  The per-frame limit is in Still weak.
+  The per-frame limit is checked next.
+- **Per-frame limit (criteria 28, 29; [decision 31](decisions.md)):** `followerTurns.test.ts` steps every rabbit and deer studio state, and every state change the sim makes (Run to Huddle, Fear, Wade and Walk; Wade and Walk to Run; Huddle to Cheer and Fear; Cheer to Climb out), at 60 Hz through the real `ActorsView`, and checks the largest bone turn between frames. The limit is 30°; a rabbit frame on the fast bound is held to that bound's own worst at the same speed, solved off the stage (75.3° at run speed). The test fails on the old code.
+
+  | Largest turn per frame | Before | After |
+  | --- | --- | --- |
+  | Rabbit Jump | 118.7° | 67.4° (Run itself: 62.5°) |
+  | Rabbit Huddle → Cheer | 145.0° | 12.3° |
+  | Rabbit Huddle → Fear | 175.0° | 70.2° (Fear itself: 70.2°) |
+  | Deer Jump | 45.5° | 28.6° |
+  | Deer Huddle → Cheer | 171.1° | 28.6° |
+  | Deer Huddle → Fear | 147.9° | 28.6° |
+  | Every other deer state and change | ≤ 28.6° | ≤ 28.6° (the ear flick) |
+
+  No render or rider pin moved, so there is no re-pin. `ThreeRenderer` is 302.58 kB gzip (+0.53).
 
 ## Criteria ledger
 
@@ -180,8 +193,8 @@ The engineer's ledger at sign-off; QA re-checks it. ★ means a test added in th
 | 25 | Partly | ★`bindBird.test` seat check (criterion 38); there is no owlet head-steady test (Still weak) |
 | 26, 36, 37 | Done | Review: `steadyHead` adds to each state's head pose; the parent owl's batch path; riders on `socket_back` (WP-4) |
 | 27 | Done | ★`stage.test` "follower state poses"; Picked up unreachable for the rabbit and deer. The studio has no Joining state; Run covers following |
-| 28 | Partly | ★`stage.test`: ≥ 5° off following and finite. The per-frame limit fails (Still weak) |
-| 29 | Open | Measured, not met (Still weak); for QA |
+| 28 | Done | ★`stage.test`: ≥ 5° off following and finite; ★`followerTurns.test`: the per-frame limit in every state ([decision 31](decisions.md)) |
+| 29 | Done for every change | ★`followerTurns.test`: every sim state change and the jump, within 30° (the deer) or the rabbit's own fast bound; that bound itself passes 30° (Still weak, [decision 31](decisions.md)) |
 | 33, 34, 42, 44 | Done | ★`bindBird.test` (missing bone, `beak_lower` optional, look-around, call, flap, perch, P12 plate and `discR`, P18) |
 | 38 | Done | ★`bindBird.test` (lowest foot within 0.015 m × S, at S 1, 1.9 and 2.2) |
 | 41, 60 | Done | Re-pin commit `2d992c3` after the owner's sign-off (WP-7) |
@@ -225,13 +238,7 @@ None found yet; QA and code review are still to come.
 - **Rabbit:**
   - The foreleg passes the ±20 % check, but only at the limit at top speed.
   - Feet slip for one 0.25–0.3 s gait blend (rabbit and deer). Fixing it needs plant memory per leg in the pooled pose layer ([decision 29](decisions.md)).
-- **State poses (criteria 28, 29):** largest bone turn between 60 Hz frames, measured by stepping each studio state (`stage.test` harness).
-  - Rabbit: run 62°, wade 42°, fear 70°, jump 119°.
-  - Deer: jump 45°; every other deer state is ≤ 30°.
-  - Part of this is the hop's fast leg swing: the rabbit's own Run passes 30° on 4 frames.
-  - The landing after a jump thrashes the legs for about 0.3 s. While a follower is airborne, `FollowerStates.gait` steps the slow/fast blend with speed 0. It lands in the slow gait at run speed, and the slow keys' stride overreaches the IK.
-  - Holding the blend in the air (`stepGaitMode` with `r.vx` while airborne) cuts the rabbit's 119° to 76°. It isn't shipped: it moves follower motion after the owner's sign-off and would move the fresh re-pin. For QA and the architect.
-  - Criterion 29 also wants every sim-producible transition; the studio covers only each state's own script.
+- **The rabbit's fast bound passes 30° per frame (criterion 29, [decision 31](decisions.md)):** its fore paw turns about 62° between frames at run speed (75° at the worst phase), and 70° in Fear. It's the gait itself, not a change: the short paw's two-bone reach is near full extension while the foot stays planted. Meeting 30° needs a gait retune or a looser plant (criterion 18): an owner and architect call.
 - **Leg-body gap (criterion 14):** no sampled test. **Owlet head steadying (25):** no test. **Reduced-motion gait (62):** no test of its own.
 - **Criterion 61:** reduced motion and reduced flash aren't shot; the studio stage fixes both flags off.
 - **Riders:**

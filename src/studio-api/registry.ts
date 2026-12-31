@@ -263,6 +263,7 @@ const MOMENT = 'a moment no state on the stage plays (braking, turning round, a 
 const START = 'a start value the first drawn frame already replaces';
 const CALL = 'the owlet\'s call; no state on the stage calls';
 /** M9.985 decision 19: the old swing-and-hop gait's values, still pinned and read by the swing path, no longer drawn for the rabbit or deer. */
+const GAIT_BLEND = 'the slow and fast gaits\' blend, seen only when a follower crosses the switch speed mid-state, which no studio state does (a jump holds it, decision 31)';
 const PLANTED = 'the swing-and-hop gait the rabbit and deer had before M9.985; their legs now follow the planted-feet gait (followerGait), decision 19';
 const ON_FOOT = 'the owlet on its own feet; on the stage it rides, huddles, cheers or is picked up, never walks or jumps alone';
 const LANES = 'where the second and later followers walk; the stage draws one animal';
@@ -360,6 +361,8 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'followerMotion.rabbit.hop': PLANTED,
   'followerMotion.deer.hop': PLANTED,
   'owletRide.steady.bob': 'the old seat\'s lift against the fox\'s bob; the seat follows socket_back since P15, so the feet stay on it (decision 22)',
+  'followerGait.rabbit.blendS': GAIT_BLEND,
+  'followerGait.deer.blendS': GAIT_BLEND,
   'followerGait.rabbit.wade.sink': 'the rabbit swims in every stream the game has; it never wades on the bed',
   'actorArt.MOTION.air.owlet.pitch': ON_FOOT,
   'followerMotion.owlet.lane': ON_FOOT,
