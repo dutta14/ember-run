@@ -126,6 +126,15 @@ export const ROCK_OUTCROP_3D = {
 export const ROCK_KIT_3D = {
   /** The core's x scale (set by its sockets) may differ from 1 by at most this. */
   CORE_S_TOL: 0.15,
+  /**
+   * Decision 64: a rock whose unlifted mass is at most `LOW_MASS_M` tall takes `core_low` when that core, scaled up to
+   * `ASPECT_MAX` of its x scale, reaches the lifted target within `LOW_REACH_TOL` of it (a share); such a rock draws at
+   * most that share under the lift's floor. Both this and the nearest-core pick read each core's height to
+   * `CORE_H_STEP` (m), so a rock takes the same core on every tier (the tiers' heights differ by centimetres).
+   */
+  LOW_MASS_M: 6,
+  LOW_REACH_TOL: 0.05,
+  CORE_H_STEP: 0.5,
   /** A wing's x scale range (design-spec §2.4). */
   WING_S_MIN: 0.85,
   WING_S_MAX: 1.15,

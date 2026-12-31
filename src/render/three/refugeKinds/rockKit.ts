@@ -78,6 +78,11 @@ interface Wing {
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const width = (p: KitPartShape): number => p.max[0] - p.min[0];
 const height = (p: KitPartShape): number => p.max[1] - p.min[1];
+/**
+ * A core's height as the choice between cores reads it (decision 64): to `CORE_H_STEP`, so each rock picks the same
+ * core on every tier, whose authored heights differ by a few centimetres (knoll `core_low` 6.45 / 6.38 / 6.33 m).
+ */
+const nominal = (p: KitPartShape): number => Math.round(height(p) / ROCK_KIT_3D.CORE_H_STEP) * ROCK_KIT_3D.CORE_H_STEP;
 
 /** Column-major scale (mirrored in x when `m` is −1) then translate. */
 function matrixOf(m: number, sx: number, sy: number, sz: number, tx: number, ty: number, tz: number): number[] {
@@ -211,7 +216,16 @@ export function assembleRock(
     const s = shapes[c];
     if (!s?.sockets) continue;
     const best = core ? (shapes[core] as KitPartShape) : null;
-    if (!best || Math.abs(Math.log(target / height(s))) < Math.abs(Math.log(target / height(best)))) core = c;
+    if (!best || Math.abs(Math.log(target / nominal(s))) < Math.abs(Math.log(target / nominal(best)))) core = c;
+  }
+  // Decision 64: the lift (decision 66) floors every rock's target at a few fox heights, so at the game's scales the
+  // nearest core is always `core_tall`. A rock the planner made low (unlifted) takes `core_low` whenever its y scale
+  // (within `ASPECT_MAX` of x, under the ceiling) still reaches the lifted target.
+  const low = shapes.core_low;
+  if (core && core !== 'core_low' && low?.sockets && def.mass.height <= K.LOW_MASS_M) {
+    const lsx = clamp((def.shelter.x1 - def.shelter.x0) / (low.sockets.r[0] - low.sockets.l[0]), 1 - K.CORE_S_TOL, 1 + K.CORE_S_TOL);
+    const reach = nominal(low) * Math.min(K.ASPECT_MAX * lsx, (ceiling - floor) / (low.max[1] - low.sockets.l[1]));
+    if (reach >= target * (1 - K.LOW_REACH_TOL)) core = 'core_low';
   }
   if (!core) return null;
   const cs = shapes[core] as KitPartShape;

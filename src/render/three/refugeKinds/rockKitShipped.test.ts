@@ -500,6 +500,8 @@ function topIn(f: RockFormation, pl: KitPlacement, a: number, b: number): number
 /**
  * The most a wing's inner end may stand over the staircase on the shipped round-2 pile (decision 42), metres: off the
  * core's end, and off another trail's outer end. Measured, all scales and plannable rocks: 0.13 and 0.53.
+ * Asset round 3 (decision 65) re-authors the staircase: when it merges, both go to 0 and the test is strict (any rise
+ * over `STAIR_RISE` fails).
  */
 const STAIR_OVER = { core: 0.15, trail: 0.55 } as const;
 
@@ -571,6 +573,14 @@ describe('the knoll’s shoulders meet its core’s end (decision 43, asset requ
 const place0 = (f: RockFormation, t: (typeof TIERS)[number], d: RefugeDefOf<'rock'>, base: number): KitPlacement | undefined =>
   assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d))?.placements[0];
 
+/**
+ * Decision 65: the cores whose shell is known open behind the mouth on a shipped tier (`formation tier core`). The
+ * round-2 knoll's Low `core_low` is a hollow shell (its interior is measured only from 1.5 m in, its back open), so a
+ * sight line through its mouth reaches the ground 7–9 m in, unveiled. Cores here must still show it (the pin can't go
+ * stale); asset round 3 rebuilds the knoll's Low tier, and this empties.
+ */
+const SHELL_OPEN = new Set(['knoll low core_low']);
+
 describe('no background through the opening at 0 and ±35° yaw (design-spec §1.2 and checklist 3, asset request j)', () => {
   // The camera's rise, swung about y; a sight line in through the mouth must end on rock, never on what lies behind.
   const look = (deg: number): Vector3 => {
@@ -580,6 +590,7 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
   for (const f of FORMATIONS)
     it(`ends every sight line through the ${f}’s mouth on rock, every tier, ×1.9 and ×2.2`, () => {
       const through: string[] = [];
+      const shown = new Set<string>();
       let rays = 0;
       for (const t of TIERS)
         for (const base of [1.9, 2.2])
@@ -589,6 +600,7 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
             const floor = crackFloor(d, flat(d));
             const core = KITS[f][t].rockKit.shapes[p.inst.mouth ? (place0(f, t, d, base) as KitPlacement).part : 'core_tall'];
             const c0 = place0(f, t, d, base) as KitPlacement;
+            const open = SHELL_OPEN.has(`${f} ${t} ${c0.part}`);
             const back = O.FACE_Z - ((c0.matrix[14] ?? 0) + c0.sz * (core?.min[2] ?? 0));
             for (const deg of [-35, 0, 35]) {
               const v = look(deg);
@@ -605,14 +617,20 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
                   rc.set(from, toward);
                   rc.far = 60;
                   const veiled = rc.intersectObject(p.veil, false).length > 0;
-                  if (dg > back || !veiled)
+                  if (dg > back || !veiled) {
+                    if (open) {
+                      shown.add(`${f} ${t} ${c0.part}`);
+                      continue;
+                    }
                     through.push(`${t} ×${base} rock ${d.id} ${deg}° (${x.toFixed(1)}, ${(y - floor).toFixed(1)}): ground ${dg.toFixed(1)} m in${veiled ? '' : ', unveiled'}`);
+                  }
                 }
             }
             p.inst.dispose();
           }
       expect(rays).toBeGreaterThan(100);
       expect(through.slice(0, 12)).toEqual([]);
+      expect([...shown].sort()).toEqual([...SHELL_OPEN].filter((k) => k.startsWith(`${f} `)).sort());
     }, 300_000);
 });
 
@@ -748,5 +766,48 @@ describe('M9.982 QA: texture memory and texel density (pm 42, 35)', () => {
       p.inst.dispose();
     }
     expect(off.slice(0, 12)).toEqual([]);
+  });
+});
+
+describe('M9.982 decision 64: core_low at the game’s actor scales', () => {
+  /** The rocks the sim plans over seeds 1–50 to 6 km, as the architect's target counts them. */
+  const PLAN50: RefugeDefOf<'rock'>[] = Array.from({ length: 50 }, (_, i) => {
+    const w = new World({ seed: i + 1 });
+    w.terrain.ensure(6000);
+    return w.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
+  }).flat();
+  const coreOf = (d: RefugeDefOf<'rock'>, t: (typeof TIERS)[number], base: number): string | undefined => {
+    const f = rockFormation(d);
+    return assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d))?.placements.find((p) => p.part.startsWith('core_'))?.part;
+  };
+  const share = (defs: RefugeDefOf<'rock'>[], base: number): number => defs.filter((d) => coreOf(d, 'high', base) === 'core_low').length / defs.length;
+
+  it('gives core_low to 30–60 % of the rocks seeds 1–50 plan to 6 km at desktop scale (×1.9), and to a fifth or more of each formation', () => {
+    expect(share(PLAN50, 1.9)).toBeGreaterThanOrEqual(0.3);
+    expect(share(PLAN50, 1.9)).toBeLessThanOrEqual(0.6);
+    for (const f of FORMATIONS) expect(share(PLAN50.filter((d) => rockFormation(d) === f), 1.9), f).toBeGreaterThanOrEqual(0.2);
+  }, 60_000);
+
+  it('picks each rock’s core the same on every tier, at every actor scale', () => {
+    const differ: string[] = [];
+    for (const base of BASES)
+      for (const d of [...PLAN50, ...DEFS.pile, ...DEFS.knoll]) {
+        const cores = TIERS.map((t) => coreOf(d, t, base));
+        if (new Set(cores).size > 1) differ.push(`×${base} ${rockFormation(d)} ${d.mass.height.toFixed(2)} m seed ${d.mass.seed}: ${cores.join('/')}`);
+      }
+    expect(differ.slice(0, 8)).toEqual([]);
+  }, 60_000);
+
+  it('gives core_low only to a rock the planner made low (mass at most LOW_MASS_M)', () => {
+    for (const d of PLAN50) {
+      const f = rockFormation(d);
+      const a = assembleRock(d, 'high', 1.9, KITS[f].high.rockKit.shapes, flat(d));
+      if (a?.placements.find((p) => p.part.startsWith('core_'))?.part !== 'core_low') continue;
+      expect(d.mass.height).toBeLessThanOrEqual(ROCK_KIT_3D.LOW_MASS_M);
+    }
+  }, 60_000);
+
+  it('has core_low rocks of both formations at ×1.9 among the shelter grid, so the pm 10 rays, the veils and the ±35° see-through cover them', () => {
+    for (const f of FORMATIONS) expect(DEFS[f].some((d) => coreOf(d, 'high', 1.9) === 'core_low'), f).toBe(true);
   });
 });
