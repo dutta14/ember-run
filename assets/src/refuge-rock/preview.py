@@ -49,7 +49,7 @@ def lin(h):
     return out
 
 
-def setup_scene(light, cam_x):
+def setup_scene(light, cam_x, yaw=0.0):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
@@ -135,8 +135,10 @@ def setup_scene(light, cam_x):
     dist = (W / PX_PER_M) / (2 * math.tan(hfov / 2))
     below = math.degrees(math.atan((GROUND_FRAC - 0.5) * 2 * math.tan(math.radians(VFOV) / 2)))
     h = dist * math.tan(math.radians(-PITCH + below))
-    cam.location = (cam_x, h, dist)
-    cam.rotation_euler = (math.radians(PITCH), 0, 0)
+    # --yaw orbits the camera about the vertical through (cam_x, 0): the game's ±35° see-through check.
+    y = math.radians(yaw)
+    cam.location = (cam_x + dist * math.sin(y), h, dist * math.cos(y))
+    cam.rotation_euler = (math.radians(PITCH), y, 0)
     return s
 
 
@@ -208,11 +210,12 @@ def main():
     ap.add_argument('--cam-x', type=float, default=None)
     ap.add_argument('--samples', type=int, default=48)
     ap.add_argument('--out', default='')
+    ap.add_argument('--yaw', type=float, default=0.0)
     a = ap.parse_args(argv)
     out = a.out or os.path.join(HERE, 'preview', f'{a.formation}-{a.layout}-{a.tier}-{a.light}.png')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     cam_x = a.cam_x if a.cam_x is not None else 2.0
-    s = setup_scene(a.light, cam_x)
+    s = setup_scene(a.light, cam_x, a.yaw)
     s.cycles.samples = a.samples
     parts = load_parts(os.path.join(KITS, f'refuge-rock-{a.formation}', f'{a.tier}.glb'))
     with open(os.path.join(HERE, f'layout-{a.formation}.json')) as fh:
