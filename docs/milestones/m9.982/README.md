@@ -228,6 +228,36 @@ The asset lane's round 3 (`asset/a3-refuge-rock-r3`, `83adb05` and `7cf8942`; it
 | GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
 | E2E | None run locally. CI run 52936245015 (`f863451`): build, `e2e-studio` and the rock E2E (`m9982-rock-kit` seeds 6 and 7 `kit`, the stand-in on aborted files, `m998-rock-shelter`) pass. e2e (5) and (8) fail on the M9.985 lane's WP-2 (`392a48b`: the rabbit and deer are now models, so `m45-fidelity` legacy rabbit halo and `m9-registry` `form: 'batch'` / `?asset=rabbit`), not on this work |
 
+### Asset round 3.1: merged (game, 2026-12-31)
+
+Round 3.1 (`d4ad48d`, `9d7a29a`; report: [`asset-report.md` § Round 3.1](asset-report.md#round-31-decisions-6770)), merged in `19e5d4f`; decisions 71 and 72.
+
+- **Wall gap closed (decision 71):** `WALL_GAP` is removed and the ±35° see-through test is fully strict. pm 10, pm 18, the staircase and the decision 64 block pass on every tier.
+- **Turf ΔE (decision 72)**, ×1.9, 1×, ours against the asset lane's (High / Medium / Low; target ≤ 8). Rock indices here are 0-based, as in `ROCKS` (`3:1`, `3:2`); the round-3 rows above call `3:1` "rock 2":
+
+| Rock | Ours | Asset lane |
+| --- | --- | --- |
+| Seed 6, knoll `core_tall` | 5.9 / 5.6 / 4.0 | 5.8 / 5.6 / 4.0 |
+| Seed 4, knoll `core_low` | 1.3 / 3.0 / 3.1 | 1.4 / 3.0 / 3.3 |
+| Seed 3 rock 1, knoll `core_low` | 1.4 / 2.9 / 3.2 | 1.4 / 2.9 / 3.4 |
+| Seed 3 rock 2, knoll `core_low` | 6.9 / **9.2 / 8.4** (accepted: a bright meadow patch; the hue matches) | 6.8 / 9.2 / 8.4 |
+| Seed 6, phone ×2.2 | 1.4 / 2.3 / 5.4 | — |
+
+- **Close-ups:**
+  - `scripts/out/m998/close/r3.1/`: seeds 4, 3 rock 1 and 6 (knoll) and seeds 5 and 7 (pile); calm, fire and apron; every tier; 1× and 2×.
+  - `r3.1-seed3-rock2/`: calm only.
+  - `r3.1-phone/`: knoll and pile `core_tall`, phone.
+  - Every calm row has every follower inside.
+- **Comparison page:** `scripts/out/m998-side-by-side/` (:4983), where `compare/` is round 3.1.
+
+| Check | Result |
+| --- | --- |
+| `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip` | Pass |
+| `test:run` | 169 files, 3,650 tests pass, 4 skipped. In the full run, `src/agents/env.test.ts` timed out once while the close-ups were rendering; it passes alone (25 of 25) |
+| `build`, `studio:build`, `assets:check`, `dist:check` | Pass |
+| Bundle | This round adds 0 B to `ThreeRenderer` (a test change only); the tree's 297,016 B is the M9.985 lane's work |
+| GOLDEN, sim pins, `renderParity` | Unchanged |
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -275,8 +305,7 @@ The asset lane's round 3 (`asset/a3-refuge-rock-r3`, `83adb05` and `7cf8942`; it
 
 ## Still weak
 
-- The knoll's Low (and Medium) `core_low` has a hole in its left inner wall (decision 68, pinned in `WALL_GAP`): a round 3.1 ask to the asset lane.
-- The knoll's `core_tall` upper turf is ΔE 9.5 (High) and 8.9 (Medium) from the meadow on hue, yellow-olive against a bluer green; Low and every `core_low` are ≤ 8 (decision 69). A round 3.1 ask.
+- Turf ΔE is ≤ 8 everywhere but seed 3 rock 2 (9.2 Medium, 8.4 Low), which sits before a bright meadow patch; its hue matches, and it's accepted (decision 72).
 - `core_low` is used by 48 % of rocks at desktop scale (decision 64) but by none at phone scale (×2.2): the lift's floor there is out of its reach.
 - Texel density is below the spec's close-up target (decision 47); judged acceptable at the gameplay camera.
 - The rock's missing-frame sensing (M9 criterion 39f) went with the `refuge-rock` claim; `content.rocks` reports each rock's look instead (decision 54).
