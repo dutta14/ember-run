@@ -144,7 +144,7 @@ const tap = { sx: 1, sy: 1 };
 
 /**
  * The opening's `side` edge at depth `d` in from the face and height `y` over the crack floor, exactly as the
- * interior's ring of `RING_N` + 1 points per side draws it (`rockOutcrop`'s tunnel), or NaN above its apex.
+ * interior's ring of `RING_N` + 1 points per side draws it (M9.98's tunnel, the dressing's veils), or NaN above its apex.
  */
 export function openingEdgeAt(o: RockOpening, side: -1 | 1, d: number, y: number): number {
   const O = ROCK_OUTCROP_3D;

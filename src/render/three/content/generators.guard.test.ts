@@ -24,7 +24,6 @@ const BUILDERS = [
   'render/three/flora/conifer.ts',
   'render/three/flora/aspen.ts',
   'render/three/treeKit.ts',
-  'render/three/refugeKinds/rockOutcrop.ts',
   'render/three/refugeKinds/rockDressing.ts',
   'render/three/refugeKinds/rockKit.ts',
   'render/three/propGeometry.ts',

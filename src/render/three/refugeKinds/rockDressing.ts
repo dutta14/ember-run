@@ -8,8 +8,8 @@ import { buildShrubGeometry, buildTuftGeometry } from '../terrain/understoreyGeo
 
 /**
  * The rock's code-owned dressing (M9.98, kept by M9.982 architecture §3): the dark veils inside the opening, the worn
- * dirt patch at the mouth, and the plants' sizes. Shared by the procedural outcrop (`rockOutcrop.ts`) and the authored
- * kit rock (`rockKit.ts`, `refugeGround.ts`), so both dress the same opening the same way.
+ * dirt patch at the mouth, and the plants' sizes. Every kit rock and its code-built stand-in (`kitRock.ts`,
+ * `rockStandIn.ts`) dress the same opening the same way.
  */
 
 /** A plant on the rock: the forest's tuft or shrub kit (`s` its height scale). */
@@ -37,7 +37,7 @@ let rises: { tuft: number; shrub: number } | null = null;
 
 /**
  * A plant's top over its foot per unit of its scale: the forest's tuft, or a shrub's tallest leaf mass (the core,
- * lifted 0.1 and scaled 0.7 × 1.1 up, as `content/generators/rock.ts` places it).
+ * lifted 0.1 and scaled 0.7 × 1.1 up, as M9.98's procedural rock placed it).
  */
 export function plantRise(kind: RockPlant['kind']): number {
   if (!rises) {

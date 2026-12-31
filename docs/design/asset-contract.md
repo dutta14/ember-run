@@ -216,7 +216,7 @@ Every key, with the committed `test-quadruped` fixture as the example:
 | `clips` | with `clips` | Non-empty list of animation names |
 | `proceduralMotion` | no | `true` when the game drives the rig |
 | `critical` | yes | `true` loads it before the first frame; keep it `false` unless a run can't start without it |
-| `source` | yes | `{ "kind": "authored", "tiers": { "high", "medium", "low" } }` or `{ "kind": "procedural", "generator": "<name>", "params": {} }` (generators are code: `fox`, `rabbit`, `deer`, `owlet`, `parent-owl`, `pine`, `fir`, `aspen`, `boulder`, `log`, `stump`, `refuge-rock`, `shrub`, `tuft` and `trunk` for models; `sfx` for audio) |
+| `source` | yes | `{ "kind": "authored", "tiers": { "high", "medium", "low" } }` or `{ "kind": "procedural", "generator": "<name>", "params": {} }` (generators are code: `fox`, `rabbit`, `deer`, `owlet`, `parent-owl`, `pine`, `fir`, `aspen`, `boulder`, `log`, `stump`, `shrub`, `tuft` and `trunk` for models; `sfx` for audio) |
 | `licence` | yes | §14 |
 
 Audio entries are procedural only in v1; authored audio needs a milestone decision first. An audio entry is `sfx-<SoundId>` with generator `sfx` and empty `params`: the id names the sound bank's recipe (v1.1).

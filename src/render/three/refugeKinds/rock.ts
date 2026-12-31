@@ -19,7 +19,7 @@ const scratch: RockAnchor = blankAnchor();
 const anchorOut = blankAnchor();
 
 /**
- * Rocks (M9.98 design-spec §5): the granite tor (the `refuge-rock` content, `RefugeGround`; no ground ring: audit W2),
+ * Rocks (M9.98 design-spec §5): the granite tor (its formation's rock kit or stand-in, `RefugeGround`; no ground ring: audit W2),
  * heat shimmer at the crack mouth that is strong and hot exactly while the rule takes open exposure (a crawl window
  * with fire near), and a grey dust ring on the worn patch in front of the mouth on landing. Bank and fail effects play at the
  * mouth (`anchor`).

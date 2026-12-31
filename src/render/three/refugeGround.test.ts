@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Group, InstancedMesh, Mesh, type BufferAttribute, type EventDispatcher, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, type EventDispatcher, type Object3D } from 'three';
 import { World } from '../../sim/world';
 import type { RefugeDefOf } from '../../sim/terrain';
 import { QUALITY } from '../../config/look/quality';
 import { createFogUniforms } from './materials';
-import { rockModel } from './content/generators/rock';
-import type { HandleOf } from './content/kit';
 import type { Frame } from './frame';
 import { RefugeGround } from './refugeGround';
 import { rockFormation, type RockFormation } from '../shared/rockShelter';
@@ -26,31 +24,48 @@ function rockBeyondEdge(): { early: World; late: World; def: RefugeDefOf<'rock'>
   throw new Error('no rock planned beyond the generated edge in seeds 1–200');
 }
 
-function positions(w: World, def: RefugeDefOf<'rock'>): Float32Array {
-  const handle = rockModel({ fog: createFogUniforms() } as never) as unknown as HandleOf<'model'>;
-  const g = new RefugeGround(createFogUniforms(), handle);
+/** The rock's pieces (the stand-in's, no loader) as placed: every instance's matrix, and their world bounds. */
+function placed(w: World, def: RefugeDefOf<'rock'>): { matrices: number[]; box: Box3 } {
+  const g = new RefugeGround(createFogUniforms());
   g.update({ world: w, caps: QUALITY.low } as unknown as Frame, [def], def.x0 - 10, def.x1 + 10);
-  let out: Float32Array | null = null;
-  g.group.traverse((o) => {
-    if (o instanceof Mesh && !(o instanceof Group)) out = (o.geometry.getAttribute('position') as BufferAttribute).array as Float32Array;
-  });
-  if (!out) throw new Error('no outcrop placed');
+  const out = piecesOf(g.group);
+  g.dispose();
   return out;
+}
+
+function piecesOf(root: Object3D): { matrices: number[]; box: Box3 } {
+  const matrices: number[] = [];
+  const box = new Box3();
+  const m = new Matrix4();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!(o instanceof InstancedMesh) || !o.name.startsWith('rock-')) return;
+    o.geometry.computeBoundingBox();
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, m);
+      matrices.push(...m.elements);
+      box.union((o.geometry.boundingBox as Box3).clone().applyMatrix4(m.premultiply(o.matrixWorld)));
+    }
+  });
+  if (!matrices.length) throw new Error('no rock placed');
+  return { matrices, box };
+}
+
+/** Same pieces at the same matrices, and the foot at or under the base height across the span (buried, never floating). */
+function expectSeated(early: World, late: World, def: RefugeDefOf<'rock'>): void {
+  const a = placed(early, def);
+  const b = placed(late, def);
+  expect(a.matrices.length).toBe(b.matrices.length);
+  let worst = 0;
+  for (let i = 0; i < a.matrices.length; i++) worst = Math.max(worst, Math.abs((a.matrices[i] ?? 0) - (b.matrices[i] ?? 0)));
+  expect(worst).toBeLessThan(1e-6);
+  expect(a.box.min.y).toBeLessThanOrEqual(Math.min(...[def.x0, (def.x0 + def.x1) / 2, def.x1].map((x) => early.terrain.baseHeight(x))));
 }
 
 describe('RefugeGround (M9.98 review: an outcrop is built once, maybe before its terrain is generated)', () => {
   it('seats the outcrop on the base height, the same whether or not its columns are generated yet', () => {
     const { early, late, def } = rockBeyondEdge();
-    const a = positions(early, def);
-    const b = positions(late, def);
-    expect(a.length).toBe(b.length);
-    let worst = 0;
-    for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs((a[i] ?? 0) - (b[i] ?? 0)));
-    expect(worst).toBeLessThan(1e-6);
-    // The lowest vertex sits at or under the base height across the span (the foot is buried, never floating).
-    let lo = Infinity;
-    for (let i = 1; i < a.length; i += 3) lo = Math.min(lo, a[i] ?? 0);
-    expect(lo).toBeLessThanOrEqual(Math.min(...[def.x0, (def.x0 + def.x1) / 2, def.x1].map((x) => early.terrain.baseHeight(x))));
+    expectSeated(early, late, def);
   });
 });
 
@@ -92,21 +107,18 @@ class Tracker {
   }
 }
 
-function rig(): { g: RefugeGround; handle: HandleOf<'model'> } {
-  const handle = rockModel({ fog: createFogUniforms() } as never) as unknown as HandleOf<'model'>;
-  return { g: new RefugeGround(createFogUniforms(), handle), handle };
+function rig(): { g: RefugeGround } {
+  return { g: new RefugeGround(createFogUniforms()) };
 }
 
-function outcrop(g: RefugeGround): Mesh {
-  const m = g.group.children.find((o): o is Mesh => o instanceof Mesh);
+/** The placed rock's slot. */
+function outcrop(g: RefugeGround): Group {
+  const m = g.group.children.find((o): o is Group => o instanceof Group);
   if (!m) throw new Error('no outcrop placed');
   return m;
 }
 
-function top(m: Mesh): number {
-  m.geometry.computeBoundingBox();
-  return m.geometry.boundingBox?.max.y ?? 0;
-}
+const top = (slot: Group): number => piecesOf(slot).box.max.y;
 
 describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-30)', () => {
   const world = new World({ seed: 7 });
@@ -116,20 +128,12 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
 
   it.each(['pile', 'knoll'] as const)('seats a %s on the base height, the same before and after its columns are generated', (formation) => {
     const { early, late, def } = formationBeyondEdge(formation);
-    const a = positions(early, def);
-    const b = positions(late, def);
-    expect(a.length).toBe(b.length);
-    let worst = 0;
-    for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs((a[i] ?? 0) - (b[i] ?? 0)));
-    expect(worst).toBeLessThan(1e-6);
-    let lo = Infinity;
-    for (let i = 1; i < a.length; i += 3) lo = Math.min(lo, a[i] ?? 0);
-    expect(lo).toBeLessThanOrEqual(Math.min(...[def.x0, (def.x0 + def.x1) / 2, def.x1].map((x) => early.terrain.baseHeight(x))));
+    expectSeated(early, late, def);
   });
 
   it('frees each rock’s geometry, veils and instanced plants when it scrolls away, so many rocks leave nothing behind', () => {
     expect(new Set(rocks.map(rockFormation)).size).toBe(2);
-    const { g, handle } = rig();
+    const { g } = rig();
     const t = new Tracker();
     let shared = -1;
     for (let lap = 0; lap < 6; lap++)
@@ -139,13 +143,12 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
         t.scan(g.group);
         g.update(frame(caps), [], 1e6, 1e6);
         expect(g.group.children).toHaveLength(0);
-        // Only the shared kit stays: the rock materials, the tuft and shrub geometry and the plant, worn and veil materials.
-        if (shared < 0) shared = t.live.size;
-        expect(t.live.size, `lap ${lap} rock ${d.id}`).toBeLessThanOrEqual(shared + 1);
+        // Only the shared kits stay (each formation's stand-in boxes, mirrored copies and material; the tuft and shrub
+        // geometry; the plant, worn and veil materials), all made in the first lap.
+        if (lap === 0) shared = Math.max(shared, t.live.size);
+        else expect(t.live.size, `lap ${lap} rock ${d.id}`).toBeLessThanOrEqual(shared);
       }
-    expect(t.live.size).toBeLessThanOrEqual(7);
     g.dispose();
-    handle.dispose?.();
     expect(t.live.size).toBe(0);
   });
 
@@ -154,14 +157,13 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
     const d = rocks[0] as RefugeDefOf<'rock'>;
     g.update(frame(), [d], d.x0 - 10, d.x1 + 10, 1.9);
     const first = outcrop(g);
-    const geo = first.geometry;
+    const mesh = first.children.find((o): o is InstancedMesh => o instanceof InstancedMesh) as InstancedMesh;
     let freed = false;
-    geo.addEventListener('dispose', () => (freed = true));
+    mesh.addEventListener('dispose', () => (freed = true));
     for (let i = 0; i < 30; i++) g.update(frame(), [d], d.x0 - 10, d.x1 + 10, 1.9);
     // The title screen passes no scale: the last one holds.
     g.update(frame(), [d], d.x0 - 10, d.x1 + 10);
     expect(outcrop(g)).toBe(first);
-    expect(outcrop(g).geometry).toBe(geo);
     const before = top(first);
     g.update(frame(), [d], d.x0 - 10, d.x1 + 10, 2.2);
     const resized = outcrop(g);
@@ -173,7 +175,7 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
     g.dispose();
   });
 
-  it('rebuilds once on a tier change, onto the plain material on Low and back to the shader-patched one', () => {
+  it('rebuilds once on a tier change, never on frames at the same tier', () => {
     const { g } = rig();
     const d = rocks[0] as RefugeDefOf<'rock'>;
     g.update(frame(QUALITY.high), [d], d.x0 - 10, d.x1 + 10, 1.9);
@@ -181,11 +183,8 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
     g.update(frame(QUALITY.low), [d], d.x0 - 10, d.x1 + 10, 1.9);
     const lo = outcrop(g);
     expect(lo).not.toBe(hi);
-    expect(lo.material).not.toBe(hi.material);
     g.update(frame(QUALITY.low), [d], d.x0 - 10, d.x1 + 10, 1.9);
     expect(outcrop(g)).toBe(lo);
-    g.update(frame(QUALITY.high), [d], d.x0 - 10, d.x1 + 10, 1.9);
-    expect(outcrop(g).material).toBe(hi.material);
     g.dispose();
   });
 });

@@ -114,14 +114,14 @@ describe('validateEntry: conditional keys', () => {
       `${path}: missing required key "source.params"`,
     ]);
     expect(validateEntry(with_(FOX, { source: { kind: 'procedural', generator: 'wolf', params: [] } }), path)).toEqual([
-      `${path}: "source.generator" must be one of fox, rabbit, deer, owlet, parent-owl, pine, fir, aspen, boulder, log, stump, refuge-rock, shrub, tuft, trunk (got "wolf")`,
+      `${path}: "source.generator" must be one of fox, rabbit, deer, owlet, parent-owl, pine, fir, aspen, boulder, log, stump, shrub, tuft, trunk (got "wolf")`,
       `${path}: "source.params" must be an object (got [])`,
     ]);
   });
 
   it('takes the sfx generator for audio only, and only the sfx generator for audio (contract v1.1)', () => {
     expect(validateEntry(with_(FOX, { source: { kind: 'procedural', generator: 'sfx', params: {} } }), 'content/species/fox.json')).toEqual([
-      'content/species/fox.json: "source.generator" must be one of fox, rabbit, deer, owlet, parent-owl, pine, fir, aspen, boulder, log, stump, refuge-rock, shrub, tuft, trunk (got "sfx")',
+      'content/species/fox.json: "source.generator" must be one of fox, rabbit, deer, owlet, parent-owl, pine, fir, aspen, boulder, log, stump, shrub, tuft, trunk (got "sfx")',
     ]);
     const audio = { contract: 1, id: 'sfx-jump', type: 'audio', critical: false, source: FOX.source, licence: FOX.licence };
     expect(validateEntry(audio, 'content/audio/sfx-jump.json')).toEqual(['content/audio/sfx-jump.json: "source.generator" must be one of sfx (got "fox")']);

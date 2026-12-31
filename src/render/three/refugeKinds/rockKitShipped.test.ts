@@ -34,7 +34,7 @@ function rock(x0: number, span: number, inset: number, height: number, depth: nu
   return { id: seed, kind: 'rock', x0, x1: x0 + span, bedY: 2, waterY: 2, shelter: { x0: x0 + inset, x1: x0 + inset + 4 }, mass: { height, depth, seed } };
 }
 
-/** Every shape the sim can plan (as `rockOutcrop.test.ts`), the seed moved on until the rock draws as `f`. */
+/** Every shape the sim can plan (as `rockKit.test.ts`), the seed moved on until the rock draws as `f`. */
 function defsOf(f: RockFormation): RefugeDefOf<'rock'>[] {
   const out: RefugeDefOf<'rock'>[] = [];
   for (const span of [20, 25, 30])

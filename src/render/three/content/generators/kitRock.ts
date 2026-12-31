@@ -15,24 +15,28 @@ import {
 import type { KitPartName } from '../../../../content/contract';
 import { lambert } from '../../materials';
 import { veil, veilOf, worn, type RockPlant, type VeilRing } from '../../refugeKinds/rockDressing';
-import { crackStart, interiorVeil } from '../../refugeKinds/rockInterior';
-import { C_TUFT } from '../../refugeKinds/rockOutcrop';
+import { crackStart, interiorVeil, measureInterior } from '../../refugeKinds/rockInterior';
 import { openingShare, type RockOpening } from '../../../shared/rockShelter';
-import { assembleRock, type KitPlacement, type KitShapes, type RockAssembly } from '../../refugeKinds/rockKit';
+import { assembleRock, type KitPartShape, type KitPlacement, type KitShapes, type RockAssembly } from '../../refugeKinds/rockKit';
 import { buildShrubGeometry, buildTuftGeometry } from '../../terrain/understoreyGeometry';
 import type { LookContext, RockKitPlacer } from '../types';
 import { GROUND_ART } from '../../../../config/look/ground';
-import { ROCK_KIT_3D, ROCK_OUTCROP_3D } from '../../../../config/look/three/refuges';
+import { ROCK_KIT_3D, ROCK_OUTCROP_3D, ROCK_OUTCROP_COLORS_3D } from '../../../../config/look/three/refuges';
 import { liveColor } from '../../liveColor';
 
 /**
- * The rock refuge's code-owned parts (M9.98, kept by M9.982 architecture §3): the plant kit and its instancing, shared by
- * the procedural rock (`rock.ts`) and the rock assembled from a refuge kit (`rockKitPlacer`).
+ * The rock refuge's code-owned parts (M9.98, kept by M9.982 architecture §3): the plant kit and its instancing, the
+ * dressing and the assembly of a rock from a refuge kit (`rockKitPlacer`), authored or the code-built stand-in.
  */
 
 const none = (): undefined => undefined;
 const C_SHRUB = liveColor(() => ROCK_OUTCROP_3D.C_SHRUB);
 const C_GRASS_TIP = liveColor(() => GROUND_ART.GRASS.tip);
+/** The rock's own grass tufts: olive and straw tints over the forest's tuft kit. */
+export const C_TUFT = [liveColor(() => ROCK_OUTCROP_COLORS_3D.tuft.olive), liveColor(() => ROCK_OUTCROP_COLORS_3D.tuft.straw)] as const;
+
+/** What the rock's own materials need of the look context: its fog. */
+export type KitContext = Pick<LookContext, 'fog'>;
 
 /** The rock's shared plant kit: the forest's tuft and shrub geometry and their materials. */
 export interface Kit {
@@ -45,7 +49,7 @@ export interface Kit {
   veilSoft: MeshLambertMaterial;
 }
 
-export function kitOf(ctx: LookContext): Kit {
+export function kitOf(ctx: KitContext): Kit {
   return {
     tuft: buildTuftGeometry(),
     shrub: buildShrubGeometry(),
@@ -125,6 +129,29 @@ export interface RockKitSource {
   readonly geos: Partial<Record<KitPartName, BufferGeometry>>;
   readonly shapes: KitShapes;
   readonly material: Material;
+}
+
+/**
+ * A kit part's measured shape (`rockKit.ts`): its box, triangles and the heights of its two ends (`END_M`), and for a
+ * core its mouth sockets `l`, `r` (its own frame) and the crack between them (`measureInterior`).
+ */
+export function kitPartShape(g: BufferGeometry, sockets: { l: [number, number, number]; r: [number, number, number] } | null): KitPartShape {
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  const box = g.boundingBox;
+  if (!box) throw new Error('a kit part with no geometry');
+  const tris = (g.index?.count ?? g.getAttribute('position').count) / 3;
+  const ends: [number, number] = [-Infinity, -Infinity];
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    if (x <= box.min.x + ROCK_KIT_3D.END_M) ends[0] = Math.max(ends[0], y);
+    if (x >= box.max.x - ROCK_KIT_3D.END_M) ends[1] = Math.max(ends[1], y);
+  }
+  const shape: KitPartShape = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], triangles: tris, ends };
+  return sockets ? { ...shape, sockets, interior: measureInterior(g, sockets) } : shape;
 }
 
 /**
@@ -252,7 +279,7 @@ export function pointedRing(r: VeilRing, o: RockOpening): VeilRing {
  * and the dressing (worn patch, veils, plants) is M9.98's, fitted to the same opening. Null when the kit can't build
  * the rock.
  */
-export function rockKitPlacer(ctx: LookContext, src: RockKitSource): RockKitPlacer & { dispose(): void } {
+export function rockKitPlacer(ctx: KitContext, src: RockKitSource): RockKitPlacer & { dispose(): void } {
   let kit: Kit | null = null;
   const mirrors = new Map<KitPartName, BufferGeometry>();
   const geoOf = (part: KitPartName, mirrored: boolean): BufferGeometry => {

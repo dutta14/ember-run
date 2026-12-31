@@ -6,6 +6,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TIERS, type Tier } from '../../src/content/contract.ts';
+import { rockKitBlocks, type BlockSpan } from '../../src/render/shared/rockKitBlocks.ts';
+import type { RockFormation } from '../../src/render/shared/rockShelter.ts';
 import { buildModel, type Piece } from './models.ts';
 import { isMain, ROOT } from './repo.ts';
 
@@ -68,69 +70,25 @@ const crown = (n: number): Piece[] =>
   });
 
 const GREY: V3 = [0.46, 0.45, 0.42];
-/** Boulders of a rock outcrop along x, each `[x, half-height, half-width]`; the tallest sets the height (2 m). */
-const outcrop = (rocks: readonly V3[]): Piece[] => rocks.map(([x, hy, hw]) => ({ at: [x, hy, 0] as V3, half: [hw, hy, 1] as V3, rgb: GREY }));
 
 /**
  * Refuge kit fixtures (contract 2, M9.982 WP-0): boxes standing in for each kit piece, at the design spec's sizes
- * (design-spec §2), in each part's own frame (+Y up, front +Z, origin at the bottom centre; wings authored for the
- * right-hand side, inner end at −x). A box is `[x0, x1, y0, y1, z0, z1]`.
+ * (`rockKitBlocks`, which the game's code-built stand-in shares, decision 10), each part's boxes as pieces.
  */
-type Span = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number];
-const block = ([x0, x1, y0, y1, z0, z1]: Span): Piece => ({ at: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], rgb: GREY });
-/** A wing: steps of `[x-end, height]` from `x0`, each the part's full depth `d`. */
-const steps = (x0: number, d: number, s: readonly (readonly [number, number])[]): Span[] => s.map(([x1, h], i) => [i === 0 ? x0 : (s[i - 1]?.[0] ?? x0), x1, 0, h, -d / 2, d / 2]);
-/** Pile core: lower boulder L left of the mouth, tall R right of it, T as the lintel, both ends tapered to 0.3 H. */
-const pileCore = (h: number, stones: number): Span[] => [
-  [-8, -5, 0, 0.3 * h, -4, 4],
-  [-5, -2.25, 0, 0.75 * h, -4, 4],
-  [1.75, 5, 0, h, -4, 4],
-  [5, 8, 0, 0.3 * h, -4, 4],
-  [-2.25, 1.75, 0.55 * h, 0.9 * h, -4, 4],
-  [-2.25, 1.75, 0, 0.55 * h, -4, -1],
-  ...Array.from({ length: stones }, (_, k): Span => [-7.5 + k, -7 + k, 0, 0.4, 3.6, 4]),
-];
-/** Knoll core: the rock frame either side of a centred mouth, the crown over it and the hill behind. */
-const knollCore = (w: number, h: number, d: number, stones: number): Span[] => [
-  [-w / 2, -2, 0, 0.85 * h, -d / 2, d / 2],
-  [2, w / 2, 0, 0.85 * h, -d / 2, d / 2],
-  [-2, 2, 0.5 * h, h, -d / 2, d / 2],
-  [-2, 2, 0, 0.5 * h, -d / 2, 0],
-  ...Array.from({ length: stones }, (_, k): Span => [w / 2 - 1 - k, w / 2 - 0.5 - k, 0, 0.4, d / 2 - 0.4, d / 2]),
-];
-const kitParts = (parts: Record<string, Span[]>): { name: string; pieces: Piece[] }[] => Object.entries(parts).map(([name, b]) => ({ name, pieces: b.map(block) }));
-const mouth = (core: string, l: number, z: number): { parent: string; name: string; at: V3 }[] => [
-  { parent: core, name: 'socket_mouth_l', at: [l, 0, z] },
-  { parent: core, name: 'socket_mouth_r', at: [l + 4, 0, z] },
-];
+const block = ([x0, x1, y0, y1, z0, z1]: BlockSpan): Piece => ({ at: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], rgb: GREY });
 const KIT_TEX: Record<Tier, number> = { high: 1024, medium: 512, low: 256 };
-const pileKit = (t: Tier, stones: number): Model => ({
-  kit: {
-    tex: KIT_TEX[t],
-    parts: kitParts({
-      core_low: pileCore(5, stones),
-      core_tall: pileCore(8, stones),
-      trail_l: steps(-2.75, 4.5, [[0, 2.8], [2.75, 1.4]]),
-      trail_m: steps(-2.25, 3.5, [[0, 1.8], [2.25, 0.9]]),
-      trail_s: steps(-1.75, 2.5, [[0, 1], [1.75, 0.4]]),
-    }),
-    sockets: [...mouth('core_low', -2.25, 3.8), ...mouth('core_tall', -2.25, 3.8)],
-  },
-});
-const knollKit = (t: Tier, stones: number): Model => ({
-  kit: {
-    tex: KIT_TEX[t],
-    parts: kitParts({
-      core_low: knollCore(12, 5.6, 9, stones),
-      core_tall: knollCore(13.5, 8.4, 10, stones),
-      shoulder_l: steps(-2.25, 8, [[-0.5, 6.7], [2.25, 3.4]]),
-      shoulder_r: steps(-3.25, 9, [[-1.1, 6.7], [1.1, 4.6], [3.25, 2.8]]),
-      cap_l: steps(-2.75, 5.5, [[-0.9, 3], [0.9, 1.6], [2.75, 0.7]]),
-      cap_r: steps(-2.75, 6, [[-0.9, 3.3], [0.9, 1.8], [2.75, 0.8]]),
-    }),
-    sockets: [...mouth('core_low', -2, 4.3), ...mouth('core_tall', -2, 4.8)],
-  },
-});
+const blockKit = (formation: RockFormation, t: Tier, stones: number): Model => {
+  const k = rockKitBlocks(formation, stones);
+  return {
+    kit: {
+      tex: KIT_TEX[t],
+      parts: Object.entries(k.parts).map(([name, b]) => ({ name, pieces: b.map(block) })),
+      sockets: k.sockets.map((s) => ({ parent: s.parent, name: s.name, at: [...s.at] as V3 })),
+    },
+  };
+};
+const pileKit = (t: Tier, stones: number): Model => blockKit('pile', t, stones);
+const knollKit = (t: Tier, stones: number): Model => blockKit('knoll', t, stones);
 const kitEntry = (id: string, parts: string[]): Record<string, unknown> => ({
   contract: 2,
   id,
@@ -207,25 +165,6 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
       high: { pieces: [trunk, ...crown(4)] },
       medium: { pieces: [trunk, ...crown(3)] },
       low: { pieces: [trunk, ...crown(2)] },
-    },
-  },
-  'test-rock': {
-    type: 'refuges',
-    entry: {
-      contract: 1,
-      id: 'test-rock',
-      type: 'refuges',
-      sizeClass: 'refuge',
-      heightM: 2,
-      motion: 'static',
-      critical: false,
-      source: { kind: 'authored', tiers: tiersOf('test-rock') },
-      licence,
-    },
-    tiers: {
-      high: { pieces: outcrop([[-1.6, 0.6, 0.7], [-0.5, 1, 0.8], [0.6, 0.8, 0.7], [1.6, 0.5, 0.6]]) },
-      medium: { pieces: outcrop([[-1.2, 0.7, 0.9], [0.3, 1, 1], [1.5, 0.5, 0.6]]) },
-      low: { pieces: outcrop([[-0.9, 0.8, 1.2], [0.9, 1, 1.2]]) },
     },
   },
   'test-rock-kit': {

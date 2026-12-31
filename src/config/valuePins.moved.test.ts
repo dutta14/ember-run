@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Color } from 'three';
 import * as audio_soundBank from '../audio/soundBank';
 import * as game_hints from '../game/hints';
 import * as render_three_actorsFx from '../render/three/actorsFx';
@@ -11,7 +12,7 @@ import * as render_three_props from '../render/three/props';
 import * as render_three_refuge from '../render/three/refuge';
 import * as render_three_refugeKinds_meadow from '../render/three/refugeKinds/meadow';
 import * as render_three_refugeKinds_rock from '../render/three/refugeKinds/rock';
-import * as render_three_refugeKinds_rockOutcrop from '../render/three/refugeKinds/rockOutcrop';
+import * as render_three_content_generators_kitRock from '../render/three/content/generators/kitRock';
 import * as render_three_refugeKinds_stream from '../render/three/refugeKinds/stream';
 import * as render_three_smoke from '../render/three/smoke';
 import * as render_three_species_deer from '../render/three/species/deer';
@@ -189,16 +190,9 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/refugeKinds/meadow.ts:DRAW_ON', MEADOW_3D.DRAW_ON, '5380b33f'],
   ['render/three/refugeKinds/meadow.ts:DASH_M', MEADOW_3D.DASH_M, '340ca71c'],
   ['render/three/refugeKinds/rock.ts:C_DUST', render_three_refugeKinds_rock.C_DUST(), 'c7ea7753'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_TOP', render_three_refugeKinds_rockOutcrop.C_TOP(), 'c7ea7753'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SHOULDER', render_three_refugeKinds_rockOutcrop.C_SHOULDER(), 'aba6056f'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SIDE', render_three_refugeKinds_rockOutcrop.C_SIDE(), 'eaadae2f'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_FOOT', render_three_refugeKinds_rockOutcrop.C_FOOT(), '84f4a078'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SOIL', render_three_refugeKinds_rockOutcrop.C_SOIL(), '09cac56d'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_MOSS', render_three_refugeKinds_rockOutcrop.C_MOSS(), '0f81a5f2'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_CRACK', render_three_refugeKinds_rockOutcrop.C_CRACK(), '1ec1eb68'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_TOP', ROCK_OUTCROP_3D.GLOW_TOP, 'ed8ffbb2'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_SIDE', ROCK_OUTCROP_3D.GLOW_SIDE, '6d9303c9'],
-  ['render/three/refugeKinds/rockOutcrop.ts:BURY', ROCK_OUTCROP_3D.BURY, '5380b33f'],
+  // M9.982 WP-4 (decision 55): rockOutcrop.ts was deleted with the procedural rock; its C_SOIL lives on as the worn
+  // patch (rockDressing.ts) and its C_TUFT in kitRock.ts, pinned to the same values. Its other rows went with it.
+  ['render/three/refugeKinds/rockDressing.ts:C_SOIL', new Color(ROCK_OUTCROP_3D.C_SOIL), '09cac56d'],
   ['render/three/refugeKinds/stream.ts:C_SPARK', render_three_refugeKinds_stream.C_SPARK(), '25050494'],
   ['render/three/refugeKinds/stream.ts:HUDDLE_Z', STREAM_3D.HUDDLE_Z, 'dab2ed8f'],
   ['render/three/ridges.ts:H_SCALE', RIDGES_3D.H_SCALE, 'c50b472a'],
@@ -285,8 +279,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/species/fox.ts:C', dataOf(render_three_species_fox.foxColors()), '5f0d84cf'],
   ['render/three/species/owlet.ts:C', dataOf(render_three_species_owlet.owletColors()), '5af46b02'],
   ['render/three/species/rabbit.ts:C', dataOf(render_three_species_rabbit.rabbitColors()), '5dc6329d'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_LICHEN', dataOf(render_three_refugeKinds_rockOutcrop.C_LICHEN.map((c) => c())), 'b7c01748'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_TUFT', dataOf(render_three_refugeKinds_rockOutcrop.C_TUFT.map((c) => c())), '1410a5a7'],
+  ['render/three/content/generators/kitRock.ts:C_TUFT', dataOf(render_three_content_generators_kitRock.C_TUFT.map((c) => c())), '1410a5a7'],
   ['render/three/terrain/ground.ts:C_ASH_WARM', dataOf(render_three_terrain_ground.C_ASH_WARM()), '8001874c'],
   ['render/three/species/motion.ts:FOLLOWER_MOTION', dataOf(render_three_species_motion.FOLLOWER_MOTION), 'cedbe1b8'],
   ['render/three/species/motion.ts:owlet', dataOf(render_three_species_motion.owlet), '51165110'],

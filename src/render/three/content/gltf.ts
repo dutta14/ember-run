@@ -8,9 +8,8 @@ import { createActorLook } from '../look';
 import { MaterialAdapter } from './adaptMaterial';
 import { applyDepthFog } from '../materials';
 import { parseTree } from './treeConform';
-import { rockKitPlacer } from './generators/kitRock';
-import type { KitPartShape, KitShapes } from '../refugeKinds/rockKit';
-import { measureInterior } from '../refugeKinds/rockInterior';
+import { kitPartShape, rockKitPlacer } from './generators/kitRock';
+import type { KitShapes } from '../refugeKinds/rockKit';
 import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
 import { MATERIALS_3D } from '../../../config/look/three/scene';
 import { ROCK_KIT_3D } from '../../../config/look/three/refuges';
@@ -194,16 +193,9 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
     const node = gltf.scene.getObjectByName(name);
     if (!(node instanceof Mesh)) throw new Error(`kit part "${name}" is not one mesh`);
     const g = node.geometry as BufferGeometry;
-    if (!g.getAttribute('normal')) g.computeVertexNormals();
-    g.computeBoundingBox();
-    g.computeBoundingSphere();
     const src = node.material as Material;
     sources.add(src);
     material ??= kitMaterial(src, ctx, entry.parts?.includes('shoulder_l') ?? false);
-    const tris = (g.index?.count ?? g.getAttribute('position').count) / 3;
-    triangles += tris;
-    const box = g.boundingBox;
-    if (!box) throw new Error(`kit part "${name}" has no geometry`);
     // Both cores carry sockets of the same names and three.js renames the second (`socket_mouth_l_1`): find each
     // core's own by the file's node name, among its descendants.
     const socket = (s: string): [number, number, number] | null => {
@@ -216,16 +208,9 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
       return [at.x, at.y, at.z];
     };
     const [l, r] = KIT_SOCKETS.map(socket);
-    const ends: [number, number] = [-Infinity, -Infinity];
-    const pos = g.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      if (x <= box.min.x + ROCK_KIT_3D.END_M) ends[0] = Math.max(ends[0], y);
-      if (x >= box.max.x - ROCK_KIT_3D.END_M) ends[1] = Math.max(ends[1], y);
-    }
-    const shape: KitPartShape = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], triangles: tris, ends };
-    shapes[name] = l && r ? { ...shape, sockets: { l, r }, interior: measureInterior(g, { l, r }) } : shape;
+    const shape = kitPartShape(g, l && r ? { l, r } : null);
+    triangles += shape.triangles;
+    shapes[name] = shape;
     geos[name] = g;
   }
   if (!material) throw new Error('a rock kit with no parts');
@@ -238,12 +223,9 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
     stats: { triangles, bones: 0, bytes: bytes.byteLength },
     look,
     rockKit: placer,
-    instantiate(slot?: Object3D, placement?): ContentInstance {
+    instantiate(slot?: Object3D): ContentInstance {
       const none = (): undefined => undefined;
       const root = slot ?? new Group();
-      const placed = placement ? placer.place(root, placement) : null;
-      if (placed) return placed;
-      if (placement) throw new Error(`${entry.id}: the kit can't build rock ${placement.def.id}`);
       for (const name of entry.parts ?? []) {
         const g = geos[name];
         if (g) root.add(new Mesh(g, material));

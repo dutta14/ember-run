@@ -13,9 +13,7 @@ import { World } from '../../sim/world';
 import type { RefugeDefOf } from '../../sim/terrain';
 import { rockFormation, type RockFormation } from '../shared/rockShelter';
 import { contentFacts, type ContentStage } from './content/debugPlace';
-import { rockModel } from './content/generators/rock';
 import { parseRockKit } from './content/gltf';
-import type { HandleOf } from './content/kit';
 import { ContentLoader } from './content/loader';
 import type { ContentModel } from './content/types';
 import type { Frame } from './frame';
@@ -59,10 +57,15 @@ const of = (formation: RockFormation): RefugeDefOf<'rock'> => {
 type Caps = (typeof QUALITY)[keyof typeof QUALITY];
 const frame = (caps: Caps = QUALITY.high): Frame => ({ world, caps, n: 0, title: false, weather: { smoke: 0 }, dt: 1 / 60 }) as unknown as Frame;
 
-function groundWith(loader?: ContentLoader): { g: RefugeGround; handle: HandleOf<'model'> } {
-  const handle = rockModel(ctx) as unknown as HandleOf<'model'>;
-  return { g: new RefugeGround(createFogUniforms(), handle, loader), handle };
+function groundWith(loader?: ContentLoader): { g: RefugeGround } {
+  return { g: new RefugeGround(createFogUniforms(), loader) };
 }
+
+/** Loaded content that is not a rock kit (a scenery kit with no pieces). */
+const notAKit = async (): Promise<ContentModel> => ({ form: 'kit', kind: 'procedural', stats: { triangles: 0, bones: 0, bytes: 0 }, pieces: [], dispose: () => undefined });
+
+/** `d`'s fact while it draws the stand-in: its sockets on the shelter. */
+const standIn = (d: RefugeDefOf<'rock'>): object => ({ id: d.id, formation: rockFormation(d), look: 'stand-in', sockets: [expect.closeTo(d.shelter.x0, 1), expect.closeTo(d.shelter.x1, 1)] });
 
 /** Show rock `d` (placing it), or with `away` scroll everything off. */
 const show = (g: RefugeGround, d: RefugeDefOf<'rock'>, caps: Caps = QUALITY.high, base?: number): void => g.update(frame(caps), [d], d.x0 - 10, d.x1 + 10, base);
@@ -175,7 +178,7 @@ describe('parseRockKit + rockKitPlacer (M9.982 WP-0: a refuge kit file builds a 
   });
 });
 
-describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until a kit is ready)', () => {
+describe('RefugeGround + RockKits (M9.982 decision 10: the code-built stand-in until a kit is ready)', () => {
   /** A loader whose kit builds wait for `gate` (resolved by the test), counting builds per id. */
   function rigged(opts: { fail?: boolean; entries?: ContentEntry[] } = {}): { loader: ContentLoader; built: string[]; open: () => void } {
     let release = (): void => undefined;
@@ -191,17 +194,17 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     return { loader, built, open: release };
   }
 
-  it('draws the procedural rock and requests nothing while the manifest has no kit', async () => {
+  it('draws the stand-in and requests nothing while the manifest has no kit', async () => {
     const { loader, built } = rigged({ entries: [] });
     const { g } = groundWith(loader);
     show(g, of('pile'));
     await settle();
     expect(built).toEqual([]);
-    expect(g.facts()).toEqual([{ id: of('pile').id, formation: 'pile', look: 'procedural', sockets: null }]);
+    expect(g.facts()).toEqual([standIn(of('pile'))]);
     g.dispose();
   });
 
-  it('requests each formation’s kit once from the rocks ahead, keeps a rock placed while loading procedural, and builds the next one from the kit', async () => {
+  it('requests each formation’s kit once from the rocks ahead, keeps a rock placed while loading on the stand-in, and builds the next one from the kit', async () => {
     const { loader, built, open } = rigged();
     const { g } = groundWith(loader);
     const pile = of('pile');
@@ -209,14 +212,14 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     for (let i = 0; i < 5; i++) g.update(frame(), rocks, pile.x0 - 10, pile.x1 + 10);
     await settle();
     expect(built.sort()).toEqual([`${ROCK_KIT_IDS.knoll}/high`, `${ROCK_KIT_IDS.pile}/high`]);
-    expect(g.facts().find((f) => f.id === pile.id)?.look).toBe('procedural');
+    expect(g.facts().find((f) => f.id === pile.id)?.look).toBe('stand-in');
     open();
     await settle();
     await new Promise((r) => setTimeout(r, 0));
     await settle();
     show(g, pile);
     // Decision 10: a rock keeps the look it was placed with until it leaves.
-    expect(g.facts()).toEqual([expect.objectContaining({ id: pile.id, look: 'procedural' })]);
+    expect(g.facts()).toEqual([expect.objectContaining({ id: pile.id, look: 'stand-in' })]);
     away(g);
     for (const formation of ['pile', 'knoll'] as const) {
       const d = of(formation);
@@ -239,7 +242,7 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     const right = pile.x0 - ROCK_KIT_3D.OVERHANG_M - 1;
     g.update(frame(), [pile], right - 60, right);
     await settle();
-    expect(g.facts().find((f) => f.id === pile.id)?.look).toBe('procedural');
+    expect(g.facts().find((f) => f.id === pile.id)?.look).toBe('stand-in');
     open();
     await settle();
     await new Promise((r) => setTimeout(r, 0));
@@ -249,7 +252,7 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     g.dispose();
   });
 
-  it('falls back to the procedural rock for good when a kit fails, with one loader error per tier', async () => {
+  it('falls back to the stand-in for good when a kit fails, with one loader error per tier', async () => {
     const { loader, open } = rigged({ fail: true });
     const { g } = groundWith(loader);
     const d = of('knoll');
@@ -259,7 +262,7 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     await settle();
     away(g);
     show(g, d);
-    expect(g.facts()).toEqual([expect.objectContaining({ look: 'procedural', sockets: null })]);
+    expect(g.facts()).toEqual([standIn(d)]);
     expect(loader.errors.filter((e) => e.startsWith(ROCK_KIT_IDS.knoll))).toEqual([`${ROCK_KIT_IDS.knoll} High: HTTP 404`]);
     g.dispose();
   });
@@ -309,8 +312,8 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     g.dispose();
   });
 
-  it('records one error and draws the procedural rock when a formation’s kit is not a rock kit', async () => {
-    const loader = new ContentLoader(registryOf(entryOf('pile')), async () => rockModel(ctx));
+  it('records one error and draws the stand-in when a formation’s kit is not a rock kit', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile')), notAKit);
     const { g } = groundWith(loader);
     const d = of('pile');
     show(g, d);
@@ -320,19 +323,24 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
       away(g);
       show(g, d);
     }
-    expect(g.facts()[0]?.look).toBe('procedural');
+    expect(g.facts()[0]?.look).toBe('stand-in');
     expect(loader.errors.filter((e) => e.includes('rock kit'))).toHaveLength(1);
     g.dispose();
   });
 
   it('frees every kit and rock resource on dispose', async () => {
     const { loader, open } = rigged();
-    const { g, handle } = groundWith(loader);
-    g.update(frame(), rocks, rocks[0]?.x0 ?? 0, rocks[0]?.x1 ?? 0);
+    const { g } = groundWith(loader);
+    const t = new Tracker();
+    // Stand-ins first (both formations), then the kits.
+    for (const formation of ['pile', 'knoll'] as const) {
+      away(g);
+      show(g, of(formation));
+      t.scan(g.group);
+    }
     open();
     await new Promise((r) => setTimeout(r, 0));
     await settle();
-    const t = new Tracker();
     for (const formation of ['pile', 'knoll'] as const) {
       away(g);
       show(g, of(formation));
@@ -340,20 +348,19 @@ describe('RefugeGround + RockKits (M9.982 decision 10: the procedural rock until
     }
     expect(t.live.size).toBeGreaterThan(0);
     g.dispose();
-    handle.dispose();
     expect(t.live.size).toBe(0);
   });
 });
 
 describe('content.rocks (M9.982 pm-spec 26)', () => {
   it('reports every placed rock’s formation, look and sockets with diagnostics({ content: true }) only', () => {
-    const loader = new ContentLoader(registryOf(), async () => rockModel(ctx));
+    const loader = new ContentLoader(registryOf(), notAKit);
     const { g } = groundWith(loader);
     show(g, of('knoll'));
     const stage = { content: loader, place: null, actors: { drawnOf: () => ({ instances: 0, missingFrames: 0 }) }, refuge: { rockFacts: () => g.facts() } } as ContentStage;
     const scenery = { drawnOf: () => undefined };
     expect(contentFacts(stage, false, scenery)).toBeUndefined();
-    expect(contentFacts(stage, true, scenery)?.rocks).toEqual([{ id: of('knoll').id, formation: 'knoll', look: 'procedural', sockets: null }]);
+    expect(contentFacts(stage, true, scenery)?.rocks).toEqual([standIn(of('knoll'))]);
     g.dispose();
   });
 });

@@ -32,36 +32,18 @@ export const ROCK_REFUGE_3D = {
   C_DUST: 0x9a968c,
 };
 
-/** From `render/three/refugeKinds/rockOutcrop.ts` (M9.97; M9.98 the granite tor, design-spec §2–3). */
+/** The rock refuge's shape and dressing (M9.97; M9.98 the granite tor, design-spec §2–3; M9.982 the kits' dressing and limits). */
 export const ROCK_OUTCROP_3D = {
-  /** Lit tops and upper faces: the ground props' stone (`GROUND_ART.PROPS.colors`), so the rock and boulders are one geology. */
-  C_TOP: 0x9a968c,
-  /** Mid value on the rock's flanks, between the lit top and the side. */
-  C_SHOULDER: 0x6a6760,
-  C_SIDE: 0x6a6862,
-  /** Where the rock meets the ground and the deepest baked occlusion lean to this. */
-  C_FOOT: 0x3a3834,
-  /** Damp dark soil at the rock's foot and the worn patch at the mouth; a crevice tint for the baked occlusion. */
+  /** Damp dark soil: the worn patch at the mouth. */
   C_SOIL: 0x2e2a22,
-  C_MOSS: 0x4f5a2a,
-  C_CRACK: 0x26241f,
-  /** The crack's interior beyond `MOUTH_DARK_AT`: the darkest value on the rock (≥ 3:1 against the face). */
-  C_MOUTH: 0x15130f,
-  /** Self-light per band, so the granite holds its value under the fire-near grade; the interior has none. */
-  GLOW_TOP: 0.25,
-  GLOW_SIDE: 0.15,
-  GLOW_BASE: 0.05,
-  /** Every piece runs this far below the trail, so a sloping trail never shows its underside. */
-  BURY: 0.6,
   /** The near face line: the front of the rock at trail level (just outside the props run band). */
   FACE_Z: -1.7,
   /** The crawl height the effects use (shimmer, anchor): clamp(MOUTH_H_K · mass.height, MOUTH_H_MIN, MOUTH_H_MAX). */
   MOUTH_H_K: 0.3,
   MOUTH_H_MIN: 1.9,
   MOUTH_H_MAX: 2.5,
-  /** The interior runs this deep from `FACE_Z`, dark (`C_MOUTH`) from `MOUTH_DARK_AT` in. */
+  /** The interior runs this deep from `FACE_Z`. */
   CRACK_DEPTH: 3.2,
-  MOUTH_DARK_AT: 0.8,
   /** Floor steps: ledge B and ledge C (depth from `FACE_Z`, rise above the trail; render only). */
   LEDGE_B_AT: 1.3,
   LEDGE_B_Y: 0.25,
@@ -69,9 +51,6 @@ export const ROCK_OUTCROP_3D = {
   LEDGE_C_Y: 0.5,
   /** The owlets' side ledge at each side of the opening. */
   SIDE_LEDGE_Y: 0.6,
-  SIDE_LEDGE_W: 0.45,
-  /** Rock over the mouth may project this far beyond the face (above the run band). */
-  LIP_OUT: 0.65,
   /** Along a rock's span, the understorey's tufts stay this far in front of the face. */
   TUFT_CLEAR: 0.3,
   /** The worn dirt patch at the mouth: this deep in front of the face, this much wider than the mouth each side. */
@@ -123,55 +102,9 @@ export const ROCK_OUTCROP_3D = {
   VEIL_OPACITY: 0.8,
   /** Decision 71: the pile drops this many front veils, so the front row reads as a dim silhouette in the gap. */
   PILE_VEIL_SKIP: 1,
-  /** Moss (pile) and turf (knoll rock tops) where the smooth normal's y passes from `MOSS_NY0` to `MOSS_NY1`. */
-  MOSS_NY0: 0.45,
-  MOSS_NY1: 0.8,
-  /** Low-frequency noise per metre: rock value, moss patches, turf patches. */
-  VALUE_FREQ: 0.35,
-  MOSS_FREQ: 0.45,
-  TURF_FREQ: 0.18,
-  /** Radial noise of a boulder (share of its radius) and its frequency on the unit sphere: low, never spiky. */
-  ROUGH: 0.12,
-  ROUGH_FREQ: 1.4,
-  /** Baked occlusion: probe distances along the normal (m), the darkest it gets, the ground contact band (m). */
-  AO_NEAR: 0.5,
-  AO_FAR: 1.3,
-  AO_MIN: 0.35,
-  AO_GROUND: 1.1,
-  /** Shader detail (High and Medium): grain and speckle per metre and strength, lichen patches, the bump's strength. */
-  GRAIN_FREQ: 3.2,
-  GRAIN_K: 0.2,
-  SPECK_K: 0.1,
-  LICHEN_FREQ: 0.8,
-  LICHEN_K: 0.4,
-  BUMP_FREQ: 2.2,
-  BUMP_K: 0.35,
-  /** The face normal's share in the rock's shading (a facet hint over the smooth normal; 0 fully smooth). */
-  FACET_K: 0.18,
-  /** Every rock face takes at least this share of `C_TOP` (light granite flanks), more as it faces up. */
-  TOP_LIFT: 0.3,
-  /**
-   * Icosphere subdivisions per tier (D13: Low simplifies, never redesigns): the hero boulders and the rest. Decision 71:
-   * High's hero 3 → 2 (smooth normals carry the round silhouette).
-   */
-  HERO_SUB_HIGH: 2,
-  HERO_SUB_MEDIUM: 2,
-  HERO_SUB_LOW: 2,
-  REST_SUB_HIGH: 2,
-  REST_SUB_MEDIUM: 2,
-  REST_SUB_LOW: 1,
   /** M9.98 decision 57: the share of rocks drawn as the boulder pile (A); the rest are the cave knoll (D). */
   PILE_SHARE: 0.5,
   PICK_SALT: 57,
-  /** The pile's boulders trailing off at each end. */
-  TRAIL_MAX: 4,
-  /** The knoll's grid cell along the trail and its rows back from the face per tier. */
-  KNOLL_CELL: 1.1,
-  /** Rocks breaking through the knoll's turf up the slope, alternating sides. */
-  SLOPE_ROCKS: 6,
-  KNOLL_ROWS_HIGH: 8,
-  KNOLL_ROWS_MEDIUM: 6,
-  KNOLL_ROWS_LOW: 5,
   /** Plants per rock per tier (the forest's instanced tuft and shrub kits). Decision 71: shrubs 7/5/4 → 3/2/2. */
   TUFTS_HIGH: 36,
   TUFTS_MEDIUM: 26,
@@ -181,12 +114,8 @@ export const ROCK_OUTCROP_3D = {
   SHRUBS_HIGH: 3,
   SHRUBS_MEDIUM: 2,
   SHRUBS_LOW: 2,
-  /** The knoll's turf and its dry patches, and the plants' leaves. */
-  C_GRASS: 0x4e6a36,
-  C_GRASS_DRY: 0x7a7a3e,
+  /** The plants' leaves. */
   C_SHRUB: 0x56783c,
-  /** Decision 71: the knoll's turf is pulled this share toward the biome's meadow ground colour (no putting green). */
-  TURF_MEADOW_K: 0.5,
 };
 
 /**
@@ -273,6 +202,8 @@ export const ROCK_KIT_3D = {
   TURF_FILL: 2,
   /** The knoll's veils are dark to M9.98's pointed opening, `ARCH_INSET` m in from the crack's walls, and fade out to the walls (decision 50). */
   ARCH_INSET: 0.4,
+  /** Decision 10: the code-built stand-in's plain stone, while a formation's kit is missing, loading or failed. */
+  C_STAND_IN: 0x77736b,
   /** The veil fan's centre stands at this share of the crack's height, as M9.98's veils. */
   VEIL_CY: 0.35,
 };
@@ -345,12 +276,8 @@ export const STREAM_3D = {
   HUDDLE_Z: [-0.8, -0.3, 0.3, 0.8] as const,
 };
 
-/** Rock outcrop lichen and tuft colours (3D). */
+/** The rock's tuft colours (3D). */
 export const ROCK_OUTCROP_COLORS_3D = {
-  lichen: {
-    yellow: 0xa4a868,
-    ochre: 0xb89a52,
-  },
   tuft: {
     olive: 0x7a8a3a,
     straw: 0xa09050,

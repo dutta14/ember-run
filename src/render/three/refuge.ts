@@ -3,7 +3,6 @@ import { REFUGE } from '../../config/rules/animals';
 import { refugeDanger, type Refuge } from '../../sim/refuges';
 import { lerp3 } from '../shared/palette';
 import { Batch } from './batch';
-import type { HandleOf } from './content/kit';
 import type { ContentLoader } from './content/loader';
 import type { RockFact } from '../diagnostics';
 import { h01, tierOfCaps, type Frame } from './frame';
@@ -39,11 +38,11 @@ export class RefugeLayer {
   private readonly c = new Color();
   private time = 0;
 
-  /** `rock`: the `refuge-rock` content the rock refuges draw; `loader`: where their rock kits load from (M9.982). */
-  constructor(fog: FogUniforms, time: { value: number }, rock: HandleOf<'model'>, loader?: ContentLoader) {
+  /** `loader`: where the rock refuges' kits load from (M9.982; none: every rock is the code-built stand-in). */
+  constructor(fog: FogUniforms, time: { value: number }, loader?: ContentLoader) {
     this.rings = new Batch({ cap: 40, facing: 'flat', shape: 'ring', additive: true, fog, time, renderOrder: 26 });
     this.glows = new Batch({ cap: 120, facing: 'sph', shape: 'soft', additive: true, fog, time, renderOrder: 27 });
-    this.ground = new RefugeGround(fog, rock, loader);
+    this.ground = new RefugeGround(fog, loader);
     this.group.add(this.rings.mesh, this.glows.mesh, this.ground.group);
   }
 
@@ -83,7 +82,7 @@ export class RefugeLayer {
     return this.danger.get(id) ?? 0;
   }
 
-  /** `actorBase`: the actors' base scale (the procedural rocks' height follows it, M9.98 decision 66). */
+  /** `actorBase`: the actors' base scale (the rocks' height follows it, M9.98 decision 66). */
   update(f: Frame, refuges: readonly Refuge[], left: number, right: number, actorBase?: number): void {
     this.time = f.time;
     const fl = f.flags;
@@ -194,11 +193,6 @@ export class RefugeLayer {
   /** Every placed rock: formation, look and mouth sockets (debug `content.rocks`). */
   rockFacts(): RockFact[] {
     return this.ground.facts();
-  }
-
-  /** An authored rock's tier swap (`RefugeGround.redraw`). */
-  redraw(rock: HandleOf<'model'>): void {
-    this.ground.redraw(rock);
   }
 
   dispose(): void {

@@ -157,11 +157,11 @@ export interface RockFact {
   /** The refuge's id. */
   id: number;
   formation: 'pile' | 'knoll';
-  /** `kit`: assembled from its formation's rock kit; `procedural`: the `refuge-rock` content (M9.98's rock, or a swap). */
-  look: 'kit' | 'procedural';
-  /** World x of `socket_mouth_l` and `socket_mouth_r`; null for a rock not built from a kit. */
-  sockets: [number, number] | null;
-  /** A kit rock's tier and how its pieces' material binds its maps (M9.982 decision 46); absent for a procedural rock. */
+  /** `kit`: assembled from its formation's rock kit; `stand-in`: the code-built stand-in while the kit loads or failed. */
+  look: 'kit' | 'stand-in';
+  /** World x of `socket_mouth_l` and `socket_mouth_r`. */
+  sockets: [number, number];
+  /** A kit rock's tier and how its pieces' material binds its maps (M9.982 decision 46); absent for a stand-in. */
   kit?: RockKitFact;
 }
 

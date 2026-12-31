@@ -194,7 +194,6 @@ const ACCEPTS: Readonly<Record<string, readonly ['skinned' | 'static', 'model' |
   boulder: ['static', 'model'],
   log: ['static', 'model'],
   stump: ['static', 'model'],
-  'refuge-rock': ['static', 'model'],
 };
 
 /** Why `id` can't draw `fixture` (pm-spec §4 message after the prefix), or null when it can. A static tree conforms to a kit. */

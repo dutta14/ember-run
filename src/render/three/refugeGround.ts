@@ -1,15 +1,13 @@
 import { Group, InstancedMesh, Mesh, type MeshLambertMaterial, type Object3D, type Texture } from 'three';
 import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
-import type { HandleOf } from './content/kit';
 import type { ContentLoader } from './content/loader';
 import { onScreen } from './content/onScreen';
-import type { ContentHandle, ContentInstance, RockPlacement } from './content/types';
+import type { ContentHandle, ContentInstance, RockKitPlacer, RockPlacement } from './content/types';
 import { tierOfCaps, type Frame } from './frame';
 import { applyMood } from './look';
 import type { LookMood } from './look/types';
 import type { FogUniforms } from './materials';
-import { fitRock } from './refugeKinds/rockFit';
-import { rockMaterial } from './refugeKinds/rockMaterial';
+import { rockStandIn } from './refugeKinds/rockStandIn';
 import { REFUGE_GROUND_3D, ROCK_KIT_3D } from '../../config/look/three/refuges';
 import { RENDER3D } from '../../config/look/camera';
 import type { RockFact, RockKitFact } from '../diagnostics';
@@ -52,33 +50,29 @@ interface Placed {
   readonly node: Object3D;
   readonly inst: ContentInstance;
   readonly formation: RockFormation;
-  /** The rock kit it was built from (M9.982), or null for the `refuge-rock` content (procedural or a swap). */
+  /** The rock kit it was built from (M9.982), or null for the code-built stand-in (decision 10). */
   readonly kit: ContentHandle | null;
-  /** A kit rock's mouth sockets (world x). */
-  readonly mouth: readonly [number, number] | null;
+  /** The rock's mouth sockets (world x). */
+  readonly mouth: readonly [number, number];
 }
 
 
 /**
  * The rock refuge's outcrop: one copy per rock refuge, placed when it comes into view and dropped when far behind.
- * With its formation's rock kit loaded (M9.982, `RockKits`), a rock is assembled from the kit's pieces; otherwise it is
- * the `refuge-rock` content: the procedural rock, built for each refuge into a mesh carrying this layer's material, or
- * an authored rock (a `?swap=` fixture) fitted to it (`fitRock`) with its own look. A rock keeps the look it was placed
- * with until it leaves (decision 10), a tier or scale rebuild, or its kit's tier swap; one placed while its kit loaded takes
- * the kit when it arrives if the rock is still out of sight (decision 40).
+ * With its formation's rock kit loaded (M9.982, `RockKits`), a rock is assembled from the kit's pieces; while the kit is
+ * missing, loading or failed it is the code-built stand-in (decision 10, `rockStandIn`): the same assembly from plain
+ * boxes, with the full dressing. A rock keeps the look it was placed with until it leaves, a tier or scale rebuild, or
+ * its kit's tier swap; one placed while its kit loaded takes the kit when it arrives if the rock is still out of sight
+ * (decision 40).
  */
 export class RefugeGround {
   readonly group = new Group();
-  /**
-   * The rock material with its shader detail (High, Medium), decision 67; the plain one (Low) is made on first use, so
-   * construction keeps the material order render parity pins.
-   */
-  private readonly mat: MeshLambertMaterial;
-  private plain: MeshLambertMaterial | null = null;
+  /** Each formation's stand-in, made on first use. */
+  private readonly standIns: Partial<Record<RockFormation, RockKitPlacer & { dispose(): void }>> = {};
   private readonly placed = new Map<number, Placed>();
   private readonly mood: LookMood = { n: 0, s: 0, soak: 0, bgL: null, dt: 0 };
   private nShown = 0;
-  /** The tier the procedural rocks are built at (from `f.caps`); a change rebuilds them (M9.98, D13). */
+  /** The tier the rocks are built at (from `f.caps`); a change rebuilds them (M9.98, D13). */
   private detail: QualityTier = 'high';
   /** The actors' base scale the rocks are built for (decision 66); a change rebuilds them. */
   private actorBase: number = RENDER3D.ACTOR_SCALE;
@@ -91,13 +85,11 @@ export class RefugeGround {
 
   private readonly kits: RockKits | null;
 
-  /** `loader`: where the rock kits load from (none: every rock is the `refuge-rock` content). */
+  /** `loader`: where the rock kits load from (none: every rock is the stand-in). */
   constructor(
     private readonly fog: FogUniforms,
-    private rock: HandleOf<'model'>,
     loader?: ContentLoader,
   ) {
-    this.mat = rockMaterial(fog, true);
     this.group.name = 'refuge-ground';
     this.kits = loader ? new RockKits(loader, (_f, prev) => this.dropBuiltFrom(prev)) : null;
   }
@@ -105,7 +97,7 @@ export class RefugeGround {
   update(f: Frame | null, defs: Iterable<RefugeDef>, left: number, right: number, actorBase = this.actorBase): void {
     if (f) {
       const tier = tierOfCaps(f.caps);
-      if ((tier !== this.detail || actorBase !== this.actorBase) && (this.rock.kind === 'procedural' || this.kits)) this.reset();
+      if (tier !== this.detail || actorBase !== this.actorBase) this.reset();
       this.detail = tier;
       this.actorBase = actorBase;
       this.ground = f.world.terrain;
@@ -129,12 +121,10 @@ export class RefugeGround {
     if (!f) return;
     const pile = this.kits?.ready('pile');
     const knoll = this.kits?.ready('knoll');
-    const authored = this.rock.kind !== 'procedural';
-    if (!authored && !pile && !knoll) return;
+    if (!pile && !knoll) return;
     this.mood.n = f.n;
     this.mood.s = f.title ? 0 : f.weather.smoke;
     this.mood.dt = f.dt;
-    if (authored) applyMood(this.rock.look, this.mood);
     if (pile) applyMood(pile.look, this.mood);
     if (knoll) applyMood(knoll.look, this.mood);
   }
@@ -144,8 +134,8 @@ export class RefugeGround {
     return [...this.placed].map(([id, p]) => ({
       id,
       formation: p.formation,
-      look: p.kit ? 'kit' : 'procedural',
-      sockets: p.mouth ? [p.mouth[0], p.mouth[1]] : null,
+      look: p.kit ? 'kit' : 'stand-in',
+      sockets: [p.mouth[0], p.mouth[1]],
       ...(p.kit ? { kit: kitFact(p.kit.tier, p.node) } : {}),
     }));
   }
@@ -162,12 +152,6 @@ export class RefugeGround {
     return this.nShown;
   }
 
-  /** An authored rock's tier swap: every copy is dropped and the next update places the new tier's. */
-  redraw(h: HandleOf<'model'>): void {
-    this.reset();
-    this.rock = h;
-  }
-
   reset(): void {
     this.update(null, [], 0, 0);
   }
@@ -175,8 +159,7 @@ export class RefugeGround {
   dispose(): void {
     this.reset();
     this.kits?.dispose();
-    this.mat.dispose();
-    this.plain?.dispose();
+    for (const s of Object.values(this.standIns)) s.dispose();
   }
 
   private drop(id: number, p: Placed): void {
@@ -199,12 +182,11 @@ export class RefugeGround {
       const inst = kit.rockKit.place(node, at);
       if (inst) return this.seat({ node, inst, formation, kit, mouth: inst.mouth });
     }
-    const procedural = this.rock.kind === 'procedural';
-    const mat = this.detail === 'low' ? (this.plain ??= rockMaterial(this.fog, false)) : this.mat;
-    const node = procedural ? new Mesh(undefined, mat) : new Group();
-    const inst = this.rock.instantiate(node, at);
-    if (!procedural) fitRock(node, d);
-    return this.seat({ node, inst, formation, kit: null, mouth: null });
+    const node = new Group();
+    const inst = (this.standIns[formation] ??= rockStandIn({ fog: this.fog }, formation)).place(node, at);
+    // The stand-in's boxes are sized to build every plannable rock (`rockStandIn.test.ts`).
+    if (!inst) throw new Error(`the ${formation} stand-in can't build rock ${d.id}`);
+    return this.seat({ node, inst, formation, kit: null, mouth: inst.mouth });
   }
 
   private seat(p: Placed): Placed {
