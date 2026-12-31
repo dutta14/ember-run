@@ -23,6 +23,7 @@ export class Riders {
   private readonly call: CallPose = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
   private readonly seat = new Vector3();
   private readonly m4 = new Matrix4();
+  private readonly frame = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
   private readonly v = new Vector3();
@@ -54,15 +55,16 @@ export class Riders {
     const pitch = B.rotation.z;
     const run = this.fox.run;
     const bodyPitch = -pitch * RIDE_STEADY.body - RIDE_STEADY.lean * run;
-    const { backAt: at, backRest: rest } = this.fox;
-    this.seat.set(seat.x - rest.x + at.x, seat.y - rest.y + at.y, seat.z * cam - rest.z + at.z);
+    // The seat is in the body's rest frame; back.matrixWorld · seatFrame puts that frame on the socket (decision 34).
+    this.frame.multiplyMatrices(back.matrixWorld, this.fox.seatFrame);
+    this.seat.set(seat.x, seat.y, seat.z * cam);
     this.e.set(0, seat.yaw * cam, bodyPitch);
     this.q.setFromEuler(this.e);
-    // Undo the fox's squash (and an authored model's fit) so the chick keeps its own shape at the fox's scale.
-    this.v.setFromMatrixScale(back.matrixWorld);
+    // Undo the fox's squash (seatFrame already undid an authored model's fit) so the chick keeps its own shape.
+    this.v.setFromMatrixScale(this.frame);
     const S = this.fox.root.scale;
     this.s.set((seat.scale * S.x) / this.v.x, (seat.scale * S.y) / this.v.y, (seat.scale * S.z) / this.v.z);
-    this.m4.compose(this.seat, this.q, this.s).premultiply(back.matrixWorld);
+    this.m4.compose(this.seat, this.q, this.s).premultiply(this.frame);
     const lp = this.limbPose;
     lp.ear = 0;
     lp.stride = 0;

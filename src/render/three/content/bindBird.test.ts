@@ -132,7 +132,7 @@ describe('riders on socket_back (P15, criterion 38)', () => {
     bone.position.set(FOX_3D.BODY[0], FOX_3D.BODY[1], 0);
     const backAt = new Vector3(0, 0.12, 0);
     const backRest = bone.position.clone().add(backAt);
-    const fox = { root, body, back: bone, backAt, backRest, run: 0 } as unknown as FoxActor;
+    const fox = { root, body, back: bone, backAt, seatFrame: new Matrix4().makeTranslation(bone.position.clone().negate()), run: 0 } as unknown as FoxActor;
     // The seat point: the socket plus the seat's offset from where the socket rests, in the socket's frame.
     const seatAt = (i: number): Vector3 => {
       const s = RIDE_SEATS[i];

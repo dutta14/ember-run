@@ -60,13 +60,15 @@ export class FoxActor {
   /** The procedural fox's instance (built into `body`); null for an authored swap. */
   private readonly inst: ContentInstance | null = null;
   /**
-   * Where riders sit (P15): `socket_back` is the point `backAt` in `back`'s frame, and rests at `backRest` in `body`.
+   * Where riders sit (P15): `socket_back` is the point `backAt` in `back`'s frame. `seatFrame` is T(backAt) · M_rest⁻¹,
+   * M_rest being that point's full rest frame (rotation and scale too) in an unposed `body`; so `back.matrixWorld ·
+   * seatFrame` carries a seat given in the body's rest frame onto the socket however the rig is fitted (M9.985 decision 34).
    * The procedural fox's socket is read from its bone, not made as a node, so the fox's scene graph is unchanged
    * (decision 4); an authored model's is its own socket node (or `body` without one).
    */
   back: Object3D = this.body;
   readonly backAt = new Vector3();
-  readonly backRest = new Vector3();
+  readonly seatFrame = new Matrix4();
   private readonly trail: FoxTrail;
 
   constructor(
@@ -93,7 +95,10 @@ export class FoxActor {
     for (let i = 0; i < FOX_TAIL_N; i++) this.tailSprings.push({ value: 0, vel: 0 });
   }
 
-  /** Finds `socket_back` and where it rests in the `body` frame, read while the rig is still at rest. */
+  /**
+   * Finds `socket_back` and its rest frame in `body`. The rig is at rest here (built, or just swapped in), but `body`
+   * may carry this frame's pitch and squash on a tier swap, so it is neutralised while the frame is read.
+   */
   private bindBack(): void {
     const [bone, x, y, z] = FOX_SOCKETS.socket_back;
     const b = this.inst ? this.bones[bone] : undefined;
@@ -104,8 +109,18 @@ export class FoxActor {
       this.back = this.authored?.socket('socket_back') ?? this.body;
       this.backAt.set(0, 0, 0);
     }
+    const B = this.body;
+    const [p, q, s] = [B.position.clone(), B.quaternion.clone(), B.scale.clone()];
+    B.position.set(0, 0, 0);
+    B.quaternion.identity();
+    B.scale.set(1, 1, 1);
     this.root.updateMatrixWorld(true);
-    this.body.worldToLocal(this.backRest.copy(this.backAt).applyMatrix4(this.back.matrixWorld));
+    // T(backAt) · M_rest⁻¹ with M_rest = body⁻¹ · back · T(backAt): the translations cancel, leaving back⁻¹ · body.
+    this.seatFrame.copy(this.back.matrixWorld).invert().multiply(B.matrixWorld);
+    B.position.copy(p);
+    B.quaternion.copy(q);
+    B.scale.copy(s);
+    this.root.updateMatrixWorld(true);
   }
 
   reset(): void {
