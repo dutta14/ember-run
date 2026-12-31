@@ -278,22 +278,21 @@ describe('the leg–body gap on the gait (M9.985 QA, criteria 14, 32)', () => {
     for (const S of [1, 1.9]) expect(worstGap(procedural('deer'), 'deer', S).gap, `S ${S}`).toBeLessThanOrEqual(0.002 * S);
   });
 
-  // R2 defect D1: the rabbit's near knee (the top of `hind_upper_r`, the shank) stands up to ~7 mm × S out of its
-  // haunch through the hop and the bound; the far knee stays in. The rest pose is clean.
-  it.fails('keeps the top of each of the rabbit\'s upper legs inside or touching its body through its gait (criterion 14; D1)', () => {
+  // R2 D1 (fixed, decision 35): the near knee (the top of `hind_upper_r`) stood ~7 mm × S out of the haunch mid-gait.
+  it('keeps the top of each of the rabbit\'s upper legs inside or touching its body through its gait (criterion 14)', () => {
     for (const S of [1, 1.9]) expect(worstGap(procedural('rabbit'), 'rabbit', S).gap, `S ${S}`).toBeLessThanOrEqual(0.002 * S);
   });
 
-  it('measures the rabbit\'s gap at rest as 0 and its worst on the near hind knee mid-gait (D1 is a gait defect)', () => {
-    const inst = procedural('rabbit');
-    bindJoints(inst);
-    inst.root.scale.setScalar(1.5 * FOLLOWER_MOTION.rabbit.scale);
-    inst.root.updateMatrixWorld(true);
-    expect(legGap(inst.root)).toBeLessThanOrEqual(0.002);
-    const w = worstGap(procedural('rabbit'), 'rabbit', 1);
-    expect(w.leg).toBe('hind_upper_r');
-    expect(w.pose.speed ?? 0).toBeGreaterThan(0);
-    expect(w.gap).toBeLessThan(0.01);
+  it('keeps the deer\'s thighs inside its haunch at every depth of the lying-down fold (criterion 14; D2, decision 33)', () => {
+    const inst = procedural('deer');
+    const joints = bindJoints(inst);
+    const bind = bindGait(inst, joints);
+    inst.root.scale.setScalar(1.5 * FOLLOWER_MOTION.deer.scale);
+    for (const fold of [0, 0.25, 0.5, 0.75, 1]) {
+      poseQuadruped({ ...restPose(), fold }, FOLLOWER_MOTION.deer, joints, FOLLOWER_RIG.deer, bind);
+      inst.root.updateMatrixWorld(true);
+      expect(legGap(inst.root), `fold ${fold}`).toBeLessThanOrEqual(0.002);
+    }
   });
 
   /** The shipped `test-quadruped` (`assets/fixtures/species`): a box per bone, so its legs are pieces of their own. */

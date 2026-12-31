@@ -225,28 +225,15 @@ describe('the leg–body gap in every sim state, through the view (M9.985 QA, cr
     return out;
   }
 
-  // R2 D1: the rabbit's near hind knee (the shank's top, on hind_upper_r) leaves the hull by ~3.9 mm per unit of
-  // scale while it runs (following, committed, scattered, fled): 7.6–11 mm in the world against a 4–5.7 mm bound.
-  it.fails('keeps every upper-leg top of the rabbit inside the body hull in every sim state', async () => {
+  // R2 D1 (fixed, decision 35): the rabbit's shank top used to swing out of the haunch at a run.
+  it('keeps every upper-leg top of the rabbit inside the body hull in every sim state', async () => {
     for (const [st, w] of await gaps('rabbit')) expect(w.gap, `rabbit ${st}`).toBeLessThanOrEqual(w.bound);
   }, 120_000);
 
-  // R2 D2: the sheltered deer folds its legs (`RIG.FOLD`, hind 1.25 rad) and both thigh tops swing out behind the
-  // haunch: 76 mm per unit of scale, 0.145 m in the world at S = 1 against a 3.8 mm bound.
-  it.fails('keeps every upper-leg top of the deer inside the body hull in every sim state, sheltered (folded) included', async () => {
+  // R2 D2 (fixed, decision 33): the sheltered deer's folded thighs used to swing out behind the haunch (0.145 m at S 1).
+  it('keeps every upper-leg top of the deer inside the body hull in every sim state, sheltered (folded) included', async () => {
     for (const [st, w] of await gaps('deer')) expect(w.gap, `deer ${st}`).toBeLessThanOrEqual(w.bound);
   }, 120_000);
-
-  it('keeps the deer inside the bound in every state but sheltered, and the rabbit in every state it stands still in (the defects are only where pinned)', async () => {
-    const deer = await gaps('deer');
-    for (const [st, w] of deer) if (st !== 'sheltered') expect(w.gap, `deer ${st}`).toBeLessThanOrEqual(w.bound);
-    expect(deer.get('sheltered')?.gap ?? 0).toBeGreaterThan(0.1);
-    const rabbit = await gaps('rabbit');
-    for (const st of ['idle', 'sheltered', 'banked', 'escaping'] as const) {
-      const w = rabbit.get(st);
-      expect(w?.gap ?? 1, `rabbit ${st}`).toBeLessThanOrEqual(w?.bound ?? 0);
-    }
-  }, 240_000);
 });
 
 describe('the owlet through the bird skeleton (M9.985 QA, criteria 25, 33)', () => {

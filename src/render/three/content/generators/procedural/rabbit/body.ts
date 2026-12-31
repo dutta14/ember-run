@@ -164,10 +164,14 @@ function haunch(z: number): RigShape {
   return rigShape([loft(rings, 7, coat, 0.05)]);
 }
 
-/** Shank (`hind_upper`): knee (inside the haunch) → hock, with the hock knob 0.008 behind the line. */
+/**
+ * Shank (`hind_upper`): knee (inside the haunch) → hock, with the hock knob 0.008 behind the line. Its top reaches only
+ * `top` above the knee: any further and the top ring swings out of the haunch as the knee flexes at a run (M9.985 decision 35).
+ */
 function shank(knee: Vec3, hock: Vec3): RigShape {
-  const len = RABBIT_LEGS.shank + 0.012;
-  const g = part(new CylinderGeometry(0.017, 0.011, len, 5, 1, true), 1, 1, 0.7, 0, -len / 2 + 0.012, 0, coatPart);
+  const top = 0.006;
+  const len = RABBIT_LEGS.shank + top;
+  const g = part(new CylinderGeometry(0.017, 0.011, len, 5, 1, true), 1, 1, 0.7, 0, -len / 2 + top, 0, coatPart);
   g.applyMatrix4(new Matrix4().makeRotationZ(-(90 - RABBIT_LEGS.shankDeg) * DEG).setPosition(knee[0], knee[1], knee[2]));
   return rigShape([g, part(ico(0), 0.016, 0.016, 0.016, hock[0] - 0.008, hock[1] + 0.004, hock[2], C.foot)]);
 }

@@ -34,7 +34,7 @@ export const DEER_COLORS_3D_META = defineMeta<typeof DEER_COLORS_3D>('deerColors
 
 export const DEER_POSE_3D_META = defineMeta<typeof DEER_POSE_3D>('deerPose', {
   'legs.fold': { label: 'Front upper leg when lying down', unit: 'rad', range: [-0.5, -0.125] },
-  'legs.fold2': { label: 'Hind upper leg when lying down', unit: 'rad', range: [0.625, 2.5] },
+  'legs.fold2': { label: 'Hind upper leg when lying down', note: 'Past about 0.5 the top of the thigh shows behind the haunch.', unit: 'rad', range: [0, 0.9] },
   'legs.lower.pose.step': { label: 'Front knee bend when stepping', note: 'Below zero tucks the hoof back.', unit: 'rad', range: [-2.2, -0.55] },
   'legs.lower.pose.step2': { label: 'Hind hock bend when stepping', note: 'Lifts the hoof up under the body.', unit: 'rad', range: [0.4, 1.6] },
   'legs.lower.pose.fold': { label: 'Front lower leg when lying down', unit: 'rad', range: [-5, -1.25] },
