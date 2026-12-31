@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { World } from '../src/sim/world';
-import { ConsoleWatch, STAY, fastForwardUntil, open, sampleLeavers, startRun, type LeaverRow } from './helpers';
+import { ConsoleWatch, STAY, fastForwardUntil, nextFrames, open, sampleLeavers, startRun, type LeaverRow } from './helpers';
 
 /**
  * M9.99 "Saved animals leave over the burnt ground" (pm-spec criterion 67): at the rock (seed 6) and the backburned
@@ -12,8 +12,14 @@ import { ConsoleWatch, STAY, fastForwardUntil, open, sampleLeavers, startRun, ty
 const EVERY_S = 0.3;
 const SPAN_S = 9.2;
 
-/** Fast-forward to the step the sim escapes the first animal at a refuge of `kind`, playing on from it. */
+/**
+ * Fast-forward to the step the sim escapes the first animal at a refuge of `kind`, playing on from it. A leaver starts
+ * only from an animal drawn sheltered or banked (fast-forward draws nothing), so it first stops once the group shelters
+ * there and lets two frames draw it.
+ */
 async function toEscape(page: Page, kind: string): Promise<void> {
+  await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => (r.state === 'sheltered' || r.state === 'banked') && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} shelter` });
+  await nextFrames(page, 2);
   await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => r.state === 'escaping' && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} escape` });
 }
 
