@@ -98,6 +98,56 @@ export async function checkGlb(g: GlbInput): Promise<string[]> {
   return out;
 }
 
+/**
+ * Contract 2 refuge kit across its tier files (pm-spec 7): the same design, lighter. Each core's mouth sockets sit within
+ * ± `KIT.tierSocket` of High's, and triangles fall High ≥ Medium > Low. Lines name the lighter tier's file.
+ */
+export async function checkKitTiers(files: readonly GlbInput[]): Promise<string[]> {
+  const out: string[] = [];
+  const read = await Promise.all(
+    files.map(async (g) => {
+      try {
+        return { g, doc: await new WebIO().readBinary(g.bytes) };
+      } catch {
+        return null; // checkGlb already named it
+      }
+    }),
+  );
+  const tiers = read.filter((r): r is { g: GlbInput; doc: Document } => r !== null);
+  const sockets = (doc: Document): Map<string, readonly number[]> => {
+    const at = new Map<string, readonly number[]>();
+    for (const core of KIT_CORES) {
+      const c = byName(doc, core);
+      for (const s of KIT_SOCKETS) {
+        const t = c?.listChildren().find((k) => k.getName() === s)?.getTranslation();
+        if (t) at.set(`${s}" under "${core}`, t);
+      }
+    }
+    return at;
+  };
+  const [first, ...rest] = tiers;
+  if (!first) return out;
+  const ref = sockets(first.doc);
+  for (const { g, doc } of rest) {
+    for (const [key, t] of sockets(doc)) {
+      const r = ref.get(key);
+      if (!r) continue;
+      const d = Math.max(...t.map((v, i) => Math.abs(v - (r[i] ?? 0))));
+      if (d > KIT.tierSocket) out.push(`${g.path}: "${key}" is ${m2(d)} m from ${CAP[first.g.tier]}'s; tiers keep the sockets within ± ${m2(KIT.tierSocket)} m`);
+    }
+  }
+  for (let i = 1; i < tiers.length; i++) {
+    const a = tiers[i - 1] as { g: GlbInput; doc: Document };
+    const b = tiers[i] as { g: GlbInput; doc: Document };
+    const ta = triangles(a.doc);
+    const tb = triangles(b.doc);
+    // High may equal Medium; Low must be lighter than Medium.
+    const ok = b.g.tier === 'low' ? tb < ta : tb <= ta;
+    if (!ok) out.push(`${b.g.path}: ${num(tb)} triangles at ${CAP[b.g.tier]}, ${b.g.tier === 'low' ? 'not under' : 'over'} ${CAP[a.g.tier]}'s ${num(ta)}; a kit's tiers run High ≥ Medium > Low`);
+  }
+  return out;
+}
+
 type Say = (m: string) => number;
 const nodes = (doc: Document): Node[] => doc.getRoot().listNodes();
 const byName = (doc: Document, name: string): Node | undefined => nodes(doc).find((n) => n.getName() === name);

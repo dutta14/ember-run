@@ -42,7 +42,7 @@ export const KIT_MATERIAL = 'rock';
  * horizontal extent); sockets at y = 0 ± `socketY`, their z within `socketZ` of each other, `mouthW` ± `mouthTol`
  * apart along x; `images` per file (base colour and normal map), each at the tier's texture cap.
  */
-export const KIT = { footY: 0.02, centreFrac: 0.1, socketY: 0.05, socketZ: 0.1, mouthW: 4, mouthTol: 0.1, images: 2 } as const;
+export const KIT = { footY: 0.02, centreFrac: 0.1, socketY: 0.05, socketZ: 0.1, mouthW: 4, mouthTol: 0.1, images: 2, tierSocket: 0.02 } as const;
 
 /** [bone, parent]; the first bone is the root. `_l` / `_r` are the animal's own sides (`_l` at +X in glTF space). */
 type BoneTable = readonly (readonly [name: string, parent: string | null])[];

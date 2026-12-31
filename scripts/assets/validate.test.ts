@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { ContentEntry } from '../../src/content/schema';
-import { checkGlb } from './checks';
+import { checkGlb, checkKitTiers } from './checks';
 import { FIXTURES } from './make-fixtures';
 import { buildModel as build, patch, type Kit } from './models';
 import { validateRepo } from './validate';
@@ -270,6 +270,45 @@ describe('M9.982 QA: assets:check rejects malformed kits at every tier (pm 2, 5)
       for (const p of mesh.primitives) p.material = 1;
     });
     expect(await check(two, kit)).toEqual(line('a kit has one material "rock" (found "rock", "rock")'));
+  });
+});
+
+describe('assets:check: a kit across its tiers (pm 7, QA R2 row 14)', () => {
+  const pile = FIXTURES['test-rock-kit'];
+  const kit = entry(pile?.entry as Partial<ContentEntry>);
+  const P = (t: string): string => `assets/fixtures/refuges/test-rock-kit/${t}.glb`;
+  const tiersOf = async (edit: (t: 'high' | 'medium' | 'low', k: Kit) => void = () => {}) =>
+    Promise.all(
+      (['high', 'medium', 'low'] as const).map(async (tier) => {
+        const k = structuredClone(pile?.tiers[tier].kit as Kit);
+        edit(tier, k);
+        return { path: P(tier), bytes: await build({ kit: k }), entry: kit, tier };
+      }),
+    );
+
+  it('passes the fixture kit’s three tiers', async () => {
+    expect(await checkKitTiers(await tiersOf())).toEqual([]);
+  });
+
+  it('names a socket that moves more than 0.02 m between tiers', async () => {
+    const lines = await checkKitTiers(
+      await tiersOf((t, k) => {
+        const s = k.sockets.find((x) => x.parent === 'core_tall' && x.name === 'socket_mouth_l');
+        if (t === 'medium' && s) s.at[2] += 0.05;
+      }),
+    );
+    expect(lines).toEqual([`${P('medium')}: "socket_mouth_l" under "core_tall" is 0.05 m from High's; tiers keep the sockets within ± 0.02 m`]);
+  });
+
+  it('names a Low tier no lighter than Medium, and a Medium heavier than High', async () => {
+    const heavier = (k: Kit, n: number): void => {
+      const s = k.parts.find((p) => p.name === 'trail_s');
+      s?.pieces.push(...Array.from({ length: n }, () => ({ at: [0, 0.2, 0] as [number, number, number], half: [0.2, 0.2, 0.2] as [number, number, number] })));
+    };
+    const lines = await checkKitTiers(await tiersOf((t, k) => (t === 'low' ? heavier(k, 80) : t === 'medium' ? heavier(k, 60) : undefined)));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/medium\.glb: [\d,]+ triangles at Medium, over High's [\d,]+; a kit's tiers run High ≥ Medium > Low$/);
+    expect(lines[1]).toMatch(/low\.glb: [\d,]+ triangles at Low, not under Medium's [\d,]+; a kit's tiers run High ≥ Medium > Low$/);
   });
 });
 

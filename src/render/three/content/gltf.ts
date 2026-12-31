@@ -1,7 +1,7 @@
 import { type Bone, type BufferGeometry, Group, Mesh, type Material, MeshLambertMaterial, MeshStandardMaterial, type Object3D, type Skeleton, SkinnedMesh, type Texture, Vector3 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { KIT_SOCKETS, type KitPartName } from '../../../content/contract';
+import { KIT_MATERIAL, KIT_SOCKETS, type KitPartName } from '../../../content/contract';
 import type { ContentEntry } from '../../../content/schema';
 import { withOutlineNormals } from '../geometry';
 import { createActorLook } from '../look';
@@ -187,13 +187,25 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
   const shapes: KitShapes = {};
   const sources = new Set<Material>();
   let material: MeshLambertMaterial | null = null;
+  // The file's material index (three.js clones a material per attribute variant; the association names its source).
+  let kitMat: number | Material | undefined;
   let triangles = 0;
   gltf.scene.updateMatrixWorld(true);
   for (const name of entry.parts ?? []) {
     const node = gltf.scene.getObjectByName(name);
     if (!(node instanceof Mesh)) throw new Error(`kit part "${name}" is not one mesh`);
     const g = node.geometry as BufferGeometry;
+    // One material `rock` across every part (contract 2 §11, QA R2 row 14): never silently the first of several.
+    if (Array.isArray(node.material)) throw new Error(`kit part "${name}" has ${node.material.length} materials; a kit has one material "${KIT_MATERIAL}"`);
     const src = node.material as Material;
+    const srcName = (() => {
+      const i = gltf.parser.associations.get(src)?.materials;
+      return (i === undefined ? undefined : gltf.parser.json.materials?.[i]?.name) ?? src.name;
+    })();
+    if (srcName !== KIT_MATERIAL) throw new Error(`kit part "${name}" uses material "${srcName}"; a kit has one material "${KIT_MATERIAL}"`);
+    const id = gltf.parser.associations.get(src)?.materials ?? src;
+    if (kitMat !== undefined && id !== kitMat) throw new Error(`kit part "${name}" uses a second material "${KIT_MATERIAL}"; a kit has one`);
+    kitMat = id;
     sources.add(src);
     material ??= kitMaterial(src, ctx, entry.parts?.includes('shoulder_l') ?? false);
     // Both cores carry sockets of the same names and three.js renames the second (`socket_mouth_l_1`): find each

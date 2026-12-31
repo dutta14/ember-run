@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Box3, Color, Group, type EventDispatcher, InstancedMesh, Matrix4, Mesh, type Object3D, Vector4 } from 'three';
 import { WebIO } from '@gltf-transform/core';
 import { FIXTURES } from '../../../scripts/assets/make-fixtures';
-import { buildModel, type Kit } from '../../../scripts/assets/models';
+import { buildModel, patch, type Kit } from '../../../scripts/assets/models';
 import { QUALITY } from '../../config/look/quality';
 import { REFUGE_GROUND_3D, ROCK_KIT_3D } from '../../config/look/three/refuges';
 import type { Tier } from '../../content/contract';
@@ -175,6 +175,31 @@ describe('parseRockKit + rockKitPlacer (M9.982 WP-0: a refuge kit file builds a 
     };
     expect(read()).toEqual(read());
     kit.dispose();
+  });
+});
+
+describe('parseRockKit takes one material "rock" (QA R2 row 14)', () => {
+  const noTextures = async (bytes: Uint8Array): Promise<ArrayBuffer> => {
+    const io = new WebIO();
+    const doc = await io.readBinary(bytes);
+    for (const t of doc.getRoot().listTextures()) t.dispose();
+    const b = await io.writeBinary(doc);
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+  };
+  const pile = (): Kit => structuredClone(FIXTURES[FIXTURE.pile]?.tiers.high.kit as Kit);
+
+  it('rejects a part whose material is not named "rock"', async () => {
+    const bytes = await noTextures(await buildModel({ kit: { ...pile(), material: 'granite' } }));
+    await expect(parseRockKit(bytes, entryOf('pile'), ctx)).rejects.toThrow(/^kit part "core_low" uses material "granite"; a kit has one material "rock"$/);
+  });
+
+  it('rejects parts using a second material, even one also named "rock"', async () => {
+    const two = patch(await buildModel({ kit: pile() }), (json) => {
+      json.materials?.push(structuredClone(json.materials[0]));
+      const mesh = json.meshes?.[1] as { primitives: { material?: number }[] };
+      for (const p of mesh.primitives) p.material = 1;
+    });
+    await expect(parseRockKit(await noTextures(two), entryOf('pile'), ctx)).rejects.toThrow(/uses a second material "rock"; a kit has one$/);
   });
 });
 
