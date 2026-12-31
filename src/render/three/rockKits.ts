@@ -15,7 +15,7 @@ const FORMATIONS = Object.keys(ROCK_KIT_IDS) as RockFormation[];
 /**
  * The refuge rock kits (M9.982 decision 10): one slot per formation, loaded the first time the world holds a rock of
  * that formation, at the display's tier. A kit the manifest lacks (or a debug swap's fixture, `loader.source`) is never
- * requested; while one is missing, loading or failed, `ready` is null and the procedural rock draws. A tier change
+ * requested; while one is missing, loading or failed, `ready` is null and the code-built stand-in draws (decision 10). A tier change
  * keeps the loaded kit drawing until the new one lands; `onSwap` then drops the rocks built from the old one before
  * it is released.
  */
@@ -48,6 +48,13 @@ export class RockKits {
       this.loader.note(`${h.id}: the ${formation} rock accepts a refuge rock kit (contract 2 "parts"), got a ${h.form}`);
     }
     return null;
+  }
+
+  /** `kit` loaded but couldn't build a `formation` rock: one loader line per kit and tier (pm-spec 25, QA R2 row 9). */
+  refused(formation: RockFormation, kit: ContentHandle): void {
+    // Named as the loader's own lines name a tier ("High"); `loader.ts` imports this module, so not its map.
+    const tier = kit.tier.charAt(0).toUpperCase() + kit.tier.slice(1);
+    this.loader.note(`${kit.id} ${tier}: the kit can't build a ${formation} rock; the stand-in draws it`);
   }
 
   dispose(): void {

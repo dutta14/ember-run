@@ -489,9 +489,9 @@ describe('M9.982 QA: rock kits that fail, are missing, half-loaded or malformed'
     g.dispose();
   });
 
-  // DEFECT (QA R2 row 9): a ready kit that can't build a rock (`rockKit.place` → null) leaves the rock on the stand-in
-  // with `kit: null`, so the decision-40 upgrade fires on every update while it is ahead: dropped and rebuilt each frame.
-  it.fails('keeps the same stand-in node across frames for an unseen rock whose ready kit can’t build it', async () => {
+  // QA R2 row 8: a ready kit that can't build a rock (`rockKit.place` → null) is remembered per rock, so the decision-40
+  // upgrade doesn't drop and rebuild its stand-in every frame while it is ahead.
+  it('keeps the same stand-in node across frames for an unseen rock whose ready kit can’t build it', async () => {
     const broken: Kit = { ...fixtureKit('pile', 'high'), sockets: [] };
     const loader = new ContentLoader(registryOf(entryOf('pile')), async (e) => parseRockKit(await bytesOfKit(broken), e, ctx));
     const { g } = groundWith(loader);
@@ -506,8 +506,8 @@ describe('M9.982 QA: rock kits that fail, are missing, half-loaded or malformed'
     g.dispose();
   });
 
-  // DEFECT (QA R2 row 10): the fallback is silent; pm-spec 25 asks for one loader line per kit that can't draw.
-  it.fails('records one loader error when a ready kit can’t build its rocks', async () => {
+  // QA R2 row 9: pm-spec 25 asks for one loader line per kit that can't draw.
+  it('records one loader error when a ready kit can’t build its rocks', async () => {
     const broken: Kit = { ...fixtureKit('pile', 'high'), sockets: [] };
     const loader = new ContentLoader(registryOf(entryOf('pile')), async (e) => parseRockKit(await bytesOfKit(broken), e, ctx));
     const { g } = groundWith(loader);

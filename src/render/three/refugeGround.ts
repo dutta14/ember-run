@@ -52,6 +52,8 @@ interface Placed {
   readonly formation: RockFormation;
   /** The rock kit it was built from (M9.982), or null for the code-built stand-in (decision 10). */
   readonly kit: ContentHandle | null;
+  /** A loaded kit that couldn't build this rock (QA R2 row 8): the rock keeps its stand-in until that kit is replaced. */
+  readonly refused: ContentHandle | null;
   /** The rock's mouth sockets (world x). */
   readonly mouth: readonly [number, number];
 }
@@ -112,9 +114,12 @@ export class RefugeGround {
       const p = this.placed.get(d.id);
       if (!p) this.placed.set(d.id, this.place(d));
       // Placed while its kit loaded and still out of sight (wings and all): it takes the kit now, unseen (decision 40).
-      else if (!p.kit && d.x0 - ROCK_KIT_3D.OVERHANG_M > right && this.kits?.ready(rockFormation(d))) {
-        this.drop(d.id, p);
-        this.placed.set(d.id, this.place(d));
+      else if (!p.kit && d.x0 - ROCK_KIT_3D.OVERHANG_M > right) {
+        const kit = this.kits?.ready(rockFormation(d));
+        if (kit && kit !== p.refused) {
+          this.drop(d.id, p);
+          this.placed.set(d.id, this.place(d));
+        }
       }
     }
     for (const [id, p] of this.placed) if (!keep.has(id)) this.drop(id, p);
@@ -180,13 +185,14 @@ export class RefugeGround {
     if (kit) {
       const node = new Group();
       const inst = kit.rockKit.place(node, at);
-      if (inst) return this.seat({ node, inst, formation, kit, mouth: inst.mouth });
+      if (inst) return this.seat({ node, inst, formation, kit, refused: null, mouth: inst.mouth });
+      this.kits?.refused(formation, kit);
     }
     const node = new Group();
     const inst = (this.standIns[formation] ??= rockStandIn({ fog: this.fog }, formation)).place(node, at);
     // The stand-in's boxes are sized to build every plannable rock (`rockStandIn.test.ts`).
     if (!inst) throw new Error(`the ${formation} stand-in can't build rock ${d.id}`);
-    return this.seat({ node, inst, formation, kit: null, mouth: inst.mouth });
+    return this.seat({ node, inst, formation, kit: null, refused: kit, mouth: inst.mouth });
   }
 
   private seat(p: Placed): Placed {
