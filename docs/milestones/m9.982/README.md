@@ -71,6 +71,21 @@ Evidence images (all regenerated after the round-2 merge and the look fix, decis
 
 Asset requests (g)–(j): (g) the shoulders sink 19–23 % on `core_low` (decision 43, tested, close-up above); (h) the lead veil and floor veil hide the knoll's lit strip (decisions 44, 48); (i) texel density accepted (decision 47); (j) flip and scale: mirrored wings light as their unmirrored twins (decision 34, tested); silhouette against the backdrop and distance: the calm High 1× shots; ±35° see-through: tested at every tier (decision 48); meadow colour: above.
 
+### WP-4: swap and delete (game, 2026-12-30)
+
+The owner approved the preview (decision 52). Commits `4fb78f0` (swap, stand-in, deletions, tests and guards), `6bdfd2c` (render parity re-pin, alone), plus the records commit. Decisions [53–57](decisions.md).
+
+| Check | Result |
+| --- | --- |
+| `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip` | Pass |
+| `test:run` | 166 files, 3,579 tests, all pass (new: `rockStandIn.test.ts` 3; deleted: `rockOutcrop.test.ts`, `rockFit.test.ts`) |
+| `build`, `studio:build` | Pass |
+| `assets:check` | `62 entries, 21 files, contract v2, OK` (`refuge-rock` and `test-rock` gone) |
+| GOLDEN, sim pins, `valuePins` | Unchanged; `git diff 39ada3e -- src/sim src/agents` is empty; value pins re-pointed with unchanged hashes (decision 55) |
+| `renderParity` | Re-pinned in `6bdfd2c` only: `build`, `over`, `play`, `reduced`, `restart`, `tiers`, `title` moved; `destroy`, the scene-graph snapshot and the leak report unchanged (decision 56) |
+| E2E | None run locally (owner rule); `e2e/m9982-rock-kit.spec.ts` added and `m9-registry.spec.ts` updated: runs at first push |
+| Bundle (pm-spec 46, `gzip -9`) | `ThreeRenderer` 289,519 B at `39ada3e` → 290,030 B (**+511 B**, owner exception, decision 57); Vite gzip 301.18 kB (WP-3) → 294.71 kB. `index` 96,115 → 96,116 B. No `.glb` in any JS chunk |
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -83,10 +98,13 @@ Asset requests (g)–(j): (g) the shoulders sink 19–23 % on `core_low` (decisi
 | 6 | M9.982 | Game engineer | Integration | Major | Render | — | At Low, rays at −35° (pile) and 0° (knoll's hollow) passed under the rock to lit ground | `6ead86b` |
 | 7 | M9.982 | Architect | Owner preview prep | Major | Render (look) | — | The kit read smooth, pale grey and untextured; white shards at seams; turf off the meadow: the kit wore the actor look (rim, lift, 35 % fog), not the scenery's | `2315fc7` |
 
-## Still weak (for the owner preview)
+## Still weak
 
 - The staircase: 16 joints rise more than 10 % (worst 0.13 m off a core; 0.53 m trail after trail on the pile); trail outer ends could fall lower. An asset ask for round 3, pinned by `STAIR_OVER`.
 - At the game's actor scales (1.9 desktop, 2.2 phone) every plannable rock picks `core_tall`; `core_low` and its shoulder sink are only seen at scale 1–1.25.
 - The knoll's Low tier is coarse: jagged turf edges and a visible hollow shell from close angles (the veils hide it from the gameplay camera).
 - Texel density is below the spec's close-up target (decision 47); judged acceptable at the gameplay camera.
-- Upper turf in shade reads darker than the meadow (ΔE 15–20 on the shaded flanks); the foot matches.
+- Upper turf is closer to the meadow after decision 51 (ΔE 15.8 → 10.7 High, 10.8 Medium, 14.1 Low) but still a shade darker, most at Low.
+- The rock's missing-frame sensing (M9 criterion 39f) went with the `refuge-rock` claim; `content.rocks` reports each rock's look instead (decision 54).
+- The stand-in is plain grey boxes: correct shelter and dark interior, but a rock placed before its kit loaded stays grey boxes until it leaves (decision 10).
+- `ThreeRenderer` is 511 B over pm-spec 46's bound (decision 57, owner exception).
