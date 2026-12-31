@@ -1,45 +1,71 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { RockFact } from '../src/render/diagnostics';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun } from './helpers';
 
+interface Rock {
+  id: number;
+  mouth: { x0: number; x1: number };
+}
+
+/** The seed's first rock refuge (its mouth from the sim's def). */
+async function firstRock(page: Page): Promise<Rock | null> {
+  return page.evaluate(() => {
+    const w = window.__ember!.world;
+    w.terrain.ensure(1200);
+    w.refuges.sync(w.terrain);
+    const d = w.refuges.all().find((r) => r.def.kind === 'rock')?.def;
+    return d && d.kind === 'rock' ? { id: d.id, mouth: { x0: d.shelter.x0, x1: d.shelter.x1 } } : null;
+  });
+}
+
+/** Frames until the rock is placed; its `content.rocks` fact. */
+async function placedFact(page: Page, rock: Rock): Promise<RockFact | undefined> {
+  let fact: RockFact | undefined;
+  for (let i = 0; i < 60 && !fact; i++) {
+    await nextFrames(page, 2);
+    fact = (await diag3(page, { content: true })).content?.rocks?.find((f) => f.id === rock.id);
+  }
+  return fact;
+}
+
 /**
- * M9.982 WP-4 (decision 53): after the swap the rock refuge draws only from its formation's kit, or the code-built
- * stand-in while the kit loads. Read through `diagnostics({ content: true }).content.rocks` (pm-spec 26). Seed 6, Low,
- * no screenshots. Runs at first push (never run locally).
+ * M9.982 (decisions 40, 53): after the swap the rock refuge draws from its formation's kit, or the code-built stand-in
+ * while the kit is missing, loading or failed. Read through `diagnostics({ content: true }).content.rocks` (pm-spec 26).
+ * Low, no screenshots. Runs at first push (never run locally).
  */
 test.describe('M9.982 the rock, authored', () => {
-  test('a rock in view draws from its kit or the stand-in, its mouth sockets on the shelter, with no content or console error', async ({ page }) => {
-    test.setTimeout(180_000);
-    const watch = new ConsoleWatch(page);
-    await open(page, { seed: 6 });
-    const rock = await page.evaluate(() => {
-      const w = window.__ember!.world;
-      w.terrain.ensure(1200);
-      w.refuges.sync(w.terrain);
-      const d = w.refuges.all().find((r) => r.def.kind === 'rock')?.def;
-      return d && d.kind === 'rock' ? { id: d.id, mouth: { x0: d.shelter.x0, x1: d.shelter.x1 } } : null;
+  // pm-spec 27: seed 6's first rock is a knoll, seed 7's a pile.
+  for (const [seed, formation] of [
+    [6, 'knoll'],
+    [7, 'pile'],
+  ] as const) {
+    test(`seed ${seed}: the first rock draws from the ${formation} kit, its mouth sockets on the shelter, with a clean console`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const watch = new ConsoleWatch(page);
+      // The kit is asked for as soon as the world holds the rock (the title already does); wait for its file.
+      const glb = page.waitForResponse(new RegExp(`refuge-rock-${formation}/(high|medium|low)\\.glb`), { timeout: 60_000 });
+      await open(page, { seed });
+      const rock = await firstRock(page);
+      expect(rock, `seed ${seed} has a rock before 1200 m`).not.toBeNull();
+      if (!rock) return;
+      expect((await glb).ok(), `the ${formation} kit's file loaded`).toBe(true);
+      // Parsed a frame or two later; a rock still beyond the 3 m overhang then takes the kit unseen (decision 40).
+      await nextFrames(page, 10);
+      await startRun(page, { refuge: rock.id, backburnOffset: null, mode: 'stay', holdS: 1 });
+      await fastForwardUntil(page, (w, r) => w.fox.x >= r.mouth.x0 - 25, { max: 120, args: rock, label: 'the fox 25 m before the mouth' });
+      const fact = await placedFact(page, rock);
+      expect(fact, 'the rock is placed').toBeDefined();
+      expect(fact?.formation).toBe(formation);
+      expect(fact?.look).toBe('kit');
+      expect(fact?.kit?.tier, 'the kit reports its tier').toBeTruthy();
+      expect(Math.abs((fact?.sockets[0] ?? 0) - rock.mouth.x0)).toBeLessThan(0.05);
+      expect(Math.abs((fact?.sockets[1] ?? 0) - rock.mouth.x1)).toBeLessThan(0.05);
+      expect((await diag3(page, { content: true })).content?.errors).toEqual([]);
+      watch.expectClean();
     });
-    expect(rock, 'seed 6 has a rock before 1200 m').not.toBeNull();
-    if (!rock) return;
-    await startRun(page, { refuge: rock.id, backburnOffset: null, mode: 'stay', holdS: 1 });
-    await fastForwardUntil(page, (w, r) => w.fox.x >= r.mouth.x0 - 25, { max: 120, args: rock, label: 'the fox 25 m before the mouth' });
-    let fact: RockFact | undefined;
-    for (let i = 0; i < 60 && !fact; i++) {
-      await nextFrames(page, 2);
-      fact = (await diag3(page, { content: true })).content?.rocks?.find((f) => f.id === rock.id);
-    }
-    expect(fact, 'the rock is placed').toBeDefined();
-    // Placed before its kit loaded, a rock keeps the stand-in until it leaves (decision 10); either way its mouth
-    // sockets land on the shelter.
-    expect(['kit', 'stand-in']).toContain(fact?.look);
-    expect(Math.abs((fact?.sockets[0] ?? 0) - rock.mouth.x0)).toBeLessThan(0.05);
-    expect(Math.abs((fact?.sockets[1] ?? 0) - rock.mouth.x1)).toBeLessThan(0.05);
-    // The kits load with the run's first rocks: by now every rock placed reports its tier and maps, or is the stand-in.
-    const rocks = (await diag3(page, { content: true })).content?.rocks ?? [];
-    for (const f of rocks) expect(f.look === 'kit' ? f.kit?.tier : 'stand-in', String(f.id)).toBeTruthy();
-    expect((await diag3(page, { content: true })).content?.errors).toEqual([]);
-    watch.expectClean();
-  });
+  }
+
   // M9.982 QA (pm-spec 28): with the kits' files aborted, the rock still draws (the stand-in), its mouth on the
   // shelter, and the only errors are the loader's one line per kit tier asked for.
   test('with the kit files aborted, the first rock draws the stand-in on the shelter and the loader records one line per kit', async ({ page }) => {
@@ -51,22 +77,12 @@ test.describe('M9.982 the rock, authored', () => {
       return r.abort();
     });
     await open(page, { seed: 6 });
-    const rock = await page.evaluate(() => {
-      const w = window.__ember!.world;
-      w.terrain.ensure(1200);
-      w.refuges.sync(w.terrain);
-      const d = w.refuges.all().find((r) => r.def.kind === 'rock')?.def;
-      return d && d.kind === 'rock' ? { id: d.id, mouth: { x0: d.shelter.x0, x1: d.shelter.x1 } } : null;
-    });
+    const rock = await firstRock(page);
     expect(rock, 'seed 6 has a rock before 1200 m').not.toBeNull();
     if (!rock) return;
     await startRun(page, { refuge: rock.id, backburnOffset: null, mode: 'stay', holdS: 1 });
     await fastForwardUntil(page, (w, r) => w.fox.x >= r.mouth.x0 - 25, { max: 120, args: rock, label: 'the fox 25 m before the mouth' });
-    let fact: RockFact | undefined;
-    for (let i = 0; i < 60 && !fact; i++) {
-      await nextFrames(page, 2);
-      fact = (await diag3(page, { content: true })).content?.rocks?.find((f) => f.id === rock.id);
-    }
+    const fact = await placedFact(page, rock);
     expect(aborted, 'the kit requests were caught').toBeGreaterThan(0);
     expect(fact?.look).toBe('stand-in');
     expect(Math.abs((fact?.sockets[0] ?? 0) - rock.mouth.x0)).toBeLessThan(0.05);
@@ -75,6 +91,32 @@ test.describe('M9.982 the rock, authored', () => {
     expect(errors.length).toBeGreaterThan(0);
     for (const e of errors) expect(e).toMatch(/^refuge-rock-(pile|knoll) (High|Medium|Low): /);
     expect(new Set(errors.map((e) => e.split(':')[0])).size, 'one line per kit tier').toBe(errors.length);
+
+    // The line still shelters in the stand-in: pause once it has and the crawl (1.75 s) is done (as m998-rock-shelter).
+    await page.evaluate((r) => {
+      const e = window.__ember!;
+      let settledAt = -1;
+      e.onStep((w) => {
+        const mine = w.followers.rabbits.filter((a) => a.refugeId === r.id);
+        const settled = w.followers.line.length === 0 && mine.length > 0 && mine.every((a) => a.state === 'sheltered');
+        if (settled && settledAt < 0) settledAt = w.time;
+        if (settledAt < 0 || w.time < settledAt + 2.5) return;
+        e.onStep(null);
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      });
+    }, rock);
+    await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible({ timeout: 120_000 });
+    await page.evaluate(() => window.__ember!.onStep(null));
+    const sheltered = await page.evaluate(
+      (id) => window.__ember!.world.followers.rabbits.filter((a) => a.refugeId === id && a.state === 'sheltered').length,
+      rock.id,
+    );
+    expect(sheltered, 'the line sheltered').toBeGreaterThan(0);
+    await nextFrames(page, 2);
+    const shelter = (await diag3(page, { shelter: true })).shelters?.find((s) => s.id === rock.id);
+    expect(shelter?.sheltered).toBe(sheltered);
+    expect(shelter?.drawnInShelter, 'every sheltered follower drawn inside the stand-in').toBe(sheltered);
+    expect((await diag3(page, { content: true })).content?.rocks?.find((f) => f.id === rock.id)?.look).toBe('stand-in');
     watch.expectClean();
   });
 });
