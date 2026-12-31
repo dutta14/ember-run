@@ -2,6 +2,7 @@ import { Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentDrawn, SkinnedCopy } from '../../diagnostics';
 import { onScreen } from '../content/onScreen';
+import { bindGait, type GaitBind } from '../content/legSolver';
 import { bindJoints, poseQuadruped, type QuadrupedJoints } from '../content/poseQuadruped';
 import type { FollowerRig } from '../species/followerRig';
 import type { ContentHandle, ContentInstance } from '../content/types';
@@ -42,6 +43,8 @@ export function drawnUse(draw: FollowerDraw | undefined): { count: () => number;
 interface Copy {
   readonly inst: ContentInstance;
   readonly joints: QuadrupedJoints;
+  /** The copy's leg geometry for the planted-feet gait, when the species has one. */
+  readonly gait: GaitBind | null;
   /** The rig's `body` bone (its root when the rig has none): what the copy's drawn position is read from. */
   readonly body: Object3D;
   /** `body`'s rest point in the copy's own frame, read once at bind, before any placement. */
@@ -102,7 +105,7 @@ export class SkinnedFollowers implements FollowerDraw {
     world.decompose(r.position, r.quaternion, r.scale);
     r.scale.multiplyScalar(this.fit);
     r.visible = true;
-    poseQuadruped(pose, this.spec, copy.joints, this.rig);
+    poseQuadruped(pose, this.spec, copy.joints, this.rig, copy.gait);
     return true;
   }
 
@@ -153,8 +156,9 @@ export class SkinnedFollowers implements FollowerDraw {
       this.meshes.push(o);
     });
     const joints = bindJoints(inst);
+    const gait = this.rig.gait ? bindGait(inst, joints) : null;
     const body = inst.bone('body') ?? inst.root;
-    const copy = { inst, joints, body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4() };
+    const copy = { inst, joints, gait, body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4() };
     this.pool.push(copy);
     return copy;
   }

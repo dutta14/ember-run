@@ -28,9 +28,9 @@ describe('Row', () => {
   });
 
   it('shows radians as degrees', () => {
-    const { row } = setup('deerFrame.SWING');
-    // 0.42 rad is 24.064°: between 0.1° steps, so one more decimal shows (S1 decision 29).
-    expect(within(row).getByRole('textbox')).toHaveValue('24.06');
+    const { row } = setup('poseQuadruped.FOLD.hind');
+    // 1.25 rad is 71.6197°: between 0.1° steps, so one more decimal shows (S1 decision 29).
+    expect(within(row).getByRole('textbox')).toHaveValue('71.62');
     expect(row.querySelector('.st-row__unit')).toHaveTextContent('°');
   });
 

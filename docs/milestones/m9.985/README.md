@@ -76,3 +76,11 @@ Each body moved with `git mv` (no code change) to `src/render/three/content/gene
 These values are recorded at WP-2; later WPs move them again. The re-pin takes whatever the tree gives after sign-off.
 
 `scripts/m9985-shots.mjs` takes studio close-ups (`node scripts/m9985-shots.mjs http://localhost:5191/ <label>`; `ANIMALS`, `STATES`, `TIMES`, `VIEWS`, `TIER`) into `scripts/out/m9985/<label>/`.
+
+### WP-3: the shared planted-feet gait
+
+- **Solver:** `content/legSolver.ts` (`bindGait`, `solveGait`, `steadyHead`) reads each leg's hip, sole and two lengths from the bones of the copy it poses, and drives every follower with a `FOLLOWER_RIG` gait through `poseQuadruped` (no species branch). It uses the fox's own `legIK` and `pawPath`; the fox's code is untouched ([decisions 13, 18](decisions.md)).
+- **Gaits:** `FOLLOWER_GAIT_3D` (`config/look/actors/rig.ts`, meta in `rig.meta.ts`, studio prefix `followerGait`) holds the slow, fast-at-the-switch and flat-out keys per species: the rabbit hops, then half-bounds; the deer walks (lateral sequence, LH → LF → RH → RF), then trots. `species/followerGait.ts` switches with hysteresis and blends the keys. Speeds are in the animal's units, so stride × cadence is the ground speed.
+- **States:** `followerStates.ts` runs following, joining, wading and fear through the gait for the gait species; the jump keys and the lying fold blend over the solved legs; wading lowers the body and shortens the stride; the head steadies against the body's pitch, with the deer's walk nod ([decision 17](decisions.md)).
+- **Studio:** a **Walk** state at 1.5 m/s for the rabbit and deer; the gait values under Movement; the superseded swing values excluded ([decision 19](decisions.md)).
+- **Tests:** `legSolver.test.ts`: planted feet for the rabbit, deer and `test-quadruped` at 0, 8 and 16 m/s and S = 1, 1.9, 2.2 (criterion 18); ±20 % leg bones (19); the rabbit's bound order, flight and spine (20); the deer's walk, trot pairs and switch without flicker (21); stride × cadence within 2 % (22); the head within ±3° (24); wading (30). Fox and world digests hold.

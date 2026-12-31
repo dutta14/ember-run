@@ -4,12 +4,13 @@ import type { FollowerMotionSpec } from '../species/motion';
 import type { EarSet, FollowerRig } from '../species/followerRig';
 import type { LimbPose } from '../species/types';
 import type { ContentInstance } from './types';
+import { solveGait, steadyHead, type GaitBind } from './legSolver';
 import { POSE_QUADRUPED_3D } from '../../../config/look/actors/rig';
 
 /** The bones a follower's pose drives; the body's lean and fold ride on the instance transform, the tail rests. */
 const LEGS = ['fore_upper_r', 'fore_upper_l', 'hind_upper_r', 'hind_upper_l'] as const;
 const SHINS = ['fore_lower_r', 'fore_lower_l', 'hind_lower_r', 'hind_lower_l'] as const;
-const POSED = ['head', 'ear_r', 'ear_l', ...LEGS, ...SHINS] as const;
+const POSED = ['body', 'hind', 'head', 'ear_r', 'ear_l', ...LEGS, ...SHINS] as const;
 type PosedBone = (typeof POSED)[number];
 
 /** Leg phase offsets (rad, LEGS order): a walker trots on diagonal pairs, a hopper bounds with each pair together. */
@@ -18,7 +19,7 @@ const BOUND = [0, 0, Math.PI, Math.PI] as const;
 /** The lower legs' swing bend where the rig has no leg keys. */
 const STEP = POSE_QUADRUPED_3D.STEP;
 
-interface Joint {
+export interface Joint {
   readonly bone: Bone;
   readonly rest: Quaternion;
   /** The animal's lateral (+Z), up (+Y) and forward (+X) axes in the bone's own rest frame. */
@@ -64,7 +65,14 @@ function setEar(j: Joint | undefined, pitch: number, roll: number): void {
  * trot, hoppers bound), the air blend takes the spec's airborne keys, the fold tucks the legs, and the head and ears
  * take the pose's look and ear channels (on the rig's ear set, where it has one). Allocates nothing.
  */
-export function poseQuadruped(p: LimbPose, spec: FollowerMotionSpec, joints: QuadrupedJoints, rig: FollowerRig = {}): void {
+export function poseQuadruped(p: LimbPose, spec: FollowerMotionSpec, joints: QuadrupedJoints, rig: FollowerRig = {}, gait: GaitBind | null = null): void {
+  if (rig.gait && gait) {
+    const body = solveGait(p, rig.gait, gait, spec.air.legs, rig.legs?.fold ?? POSE_QUADRUPED_3D.FOLD, rig.legs?.hock ?? 0, set);
+    const h = rig.head;
+    set(joints.head, steadyHead(rig.gait, body, p) + p.headPitch + (h ? h.alert * p.ear - h.fold * p.fold : 0), p.headYaw);
+    poseEars(p, joints, rig);
+    return;
+  }
   const phases = spec.strideM === undefined ? BOUND : TROT;
   const keys = spec.air.legs;
   const legs = rig.legs;
@@ -87,6 +95,11 @@ export function poseQuadruped(p: LimbPose, spec: FollowerMotionSpec, joints: Qua
   }
   const h = rig.head;
   set(joints.head, p.headPitch + (h ? h.bob * Math.sin(2 * p.phase) * p.stride + h.alert * p.ear - h.fold * p.fold : 0), p.headYaw);
+  poseEars(p, joints, rig);
+}
+
+/** The ears on the rig's ear set (or the pose's ear channel where it has none), with their twitch. */
+function poseEars(p: LimbPose, joints: QuadrupedJoints, rig: FollowerRig): void {
   const e = rig.ears;
   if (!e) {
     set(joints.ear_r, p.ear);

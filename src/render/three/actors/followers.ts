@@ -31,7 +31,7 @@ export class FollowerMotion {
   nearRaw = 0;
   readonly states: FollowerStates;
   private readonly mem = new Map<number, FollowerMem>();
-  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5 };
+  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0 };
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
@@ -61,7 +61,7 @@ export class FollowerMotion {
   private memFor(id: number, x: number, y: number): FollowerMem {
     let m = this.mem.get(id);
     if (!m) {
-      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9 };
+      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9, gaitFast: false, gaitMode: Number.NaN, gaitWade: Number.NaN };
       this.mem.set(id, m);
     }
     return m;
@@ -163,6 +163,10 @@ export class FollowerMotion {
     lp.headYaw = o.headYaw;
     lp.call = o.beak;
     lp.flap = 0;
+    lp.speed = o.speed;
+    lp.mode = o.mode;
+    lp.top = o.top;
+    lp.wade = o.wade;
     if (!this.species[r.kind].push(this.m4, lp)) return;
     const { x, y, z, hop } = o;
     this.pts.push(x, y, z, y + hop + b.top * scale);
@@ -202,5 +206,9 @@ function place(o: Placement, x: number, y: number): Placement {
   o.beak = 0;
   o.airK = 0;
   o.jumpK = 0.5;
+  o.speed = 0;
+  o.mode = 0;
+  o.top = 0;
+  o.wade = 0;
   return o;
 }

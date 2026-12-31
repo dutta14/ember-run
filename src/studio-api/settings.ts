@@ -11,6 +11,8 @@ export const STUDIO_STAGE = {
   landHold: 0.45,
   /** Huddle: length of the settled loop (s), and how long before t = 0 the animal hopped in, so the loop starts settled. */
   huddleLoop: 2.4,
+  /** Walk: the follower's speed (m/s), below the deer's walk-to-trot switch (M9.985 decision 12). */
+  walkSpeed: 1.5,
   huddleSettled: 4,
   /** Cheer: time after the game's own length, so the last frame shows the animal at rest (s). */
   tail: 0.4,

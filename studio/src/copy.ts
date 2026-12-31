@@ -83,6 +83,7 @@ export const COPY = {
   "studio.state.shakeDry": "Shake dry",
   "studio.state.swoop": "Swoop",
   "studio.state.pickedUp": "Picked up",
+  "studio.state.walk": "Walk",
   "studio.state.mark.loop": "Loops",
   "studio.state.mark.once": "Plays once",
   "studio.state.item.sr": "{state}, {kind}",

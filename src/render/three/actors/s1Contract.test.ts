@@ -52,16 +52,16 @@ function earZ(i: 0 | 1, stride: number): number {
   return new Euler().setFromQuaternion(ear.quaternion).z;
 }
 
-/** A rabbit scattering (the hop arc at `tt` s), placed by `FollowerStates` with the per-species motion spec. */
-function scatterHop(tt: number): number {
+/** A rabbit scattering, placed by `FollowerStates`: its gait cycle after `tt` s of fleeing (M9.985 WP-3: the bound). */
+function scatterPhase(tt: number): number {
   const states = new FollowerStates({} as ActorParts, {} as Riders, { rabbit: 0, deer: 0, owlet: 0 });
   const f = { world: { time: tt, terrain: { heightAt: () => 0 } } } as unknown as Frame;
   const r = { kind: 'rabbit', id: 0, stateT: 0 } as unknown as Rabbit;
-  const m = { lastX: 0, lastZ: 0, lastY: 0, phase: 0 } as unknown as FollowerMem;
+  const m = { lastX: 0, lastZ: 0, lastY: 0, phase: 0, gaitFast: false, gaitMode: 0, gaitWade: 0 } as unknown as FollowerMem;
   const c: StateCtx = { f, r, m, b: FOLLOWER_MOTION.rabbit, Sr: 1, Sa: 1, calm: 1, dt: 1 / 60 };
   const o = { hop: 0 } as Placement;
   states.scatter(c, o);
-  return o.hop;
+  return m.phase;
 }
 
 describe('S1 contract: a runtime tuning change shows after a rebuild (decision 28)', () => {
@@ -80,11 +80,11 @@ describe('S1 contract: a runtime tuning change shows after a rebuild (decision 2
     expect(earZ(0, 1)).toBeCloseTo(run - 12 * DEG, 9);
   });
 
-  it('raises the rabbit\'s hop with its hop height', () => {
-    const h = scatterHop(0.4);
-    expect(h).toBeGreaterThan(0);
-    set('followerMotion.rabbit.hop', get('followerMotion.rabbit.hop') * 2);
-    expect(scatterHop(0.4)).toBeCloseTo(2 * h, 12);
+  it('quickens the rabbit\'s fleeing bound with its base cadence', () => {
+    const ph = scatterPhase(0.4);
+    expect(ph).toBeGreaterThan(0);
+    set('followerGait.rabbit.hz0', get('followerGait.rabbit.hz0') + 1);
+    expect(scatterPhase(0.4)).toBeGreaterThan(ph);
   });
 
   it('recolours the rabbit\'s coat when its body is rebuilt', () => {

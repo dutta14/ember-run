@@ -243,14 +243,14 @@ describe('save', () => {
       {
         changes: [
           { key: 'palette.FIXED.fox', from: valueOf('palette.FIXED.fox'), to: 0x123456 },
-          { key: 'followerMotion.rabbit.hop', from: valueOf('followerMotion.rabbit.hop'), to: 0.31 },
+          { key: 'followerMotion.rabbit.scale', from: valueOf('followerMotion.rabbit.scale'), to: 1.25 },
         ],
       },
       { root },
     );
     const motion = (await import(/* @vite-ignore */ join(root, 'src/render/three/species/motion.ts'))) as typeof import('../render/three/species/motion');
     expect(motion.FOX_LOOK.coat).toBe(0x123456);
-    expect(motion.FOLLOWER_MOTION.rabbit.hop).toBe(0.31);
+    expect(motion.FOLLOWER_MOTION.rabbit.scale).toBe(1.25);
   });
 
   it("round-trips a parent owl value: the game's swoop code reads the saved size, and the saved file previews no conflict", async () => {

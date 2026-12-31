@@ -40,7 +40,6 @@ export const RULES: readonly Rule[] = [
   ['deerLook.coat', 'deer', 'colour', 'body'],
   ['deerFrame', 'deer', 'pose', 'neck'],
   ['deerFrame.FORE_Y', 'deer', 'pose', 'legs'],
-  ['deerFrame.SWING', 'deer', 'movement', 'legs'],
   ['deerColors', 'deer', 'colour', 'body'],
   ['deerColors.earIn', 'deer', 'colour', 'ears'],
   ['deerColors.earRim', 'deer', 'colour', 'ears'],
@@ -122,10 +121,14 @@ export const RULES: readonly Rule[] = [
   ['owletPose.wings', 'owlet', 'pose', 'wings'],
   ['owletPose.wings.lower', 'parentOwl', 'pose', 'wings'],
   // M9.985: the rabbit and deer are skinned; the shared quadruped pose drives them (the deer's own leg keys win).
+  ['followerGait.rabbit', 'rabbit', 'movement', 'legs'],
+  ['followerGait.rabbit.head', 'rabbit', 'movement', 'head'],
+  ['followerGait.rabbit.slow.spine', 'rabbit', 'movement', 'body'],
+  ['followerGait.rabbit.fast.spine', 'rabbit', 'movement', 'body'],
+  ['followerGait.rabbit.top.spine', 'rabbit', 'movement', 'body'],
+  ['followerGait.deer', 'deer', 'movement', 'legs'],
+  ['followerGait.deer.head', 'deer', 'movement', 'head'],
   ['poseQuadruped', 'rabbit', 'pose', 'legs'],
-  ['poseQuadruped.SWING', 'rabbit deer', 'movement', 'legs'],
-  ['poseQuadruped.REACH', 'rabbit', 'movement', 'legs'],
-  ['poseQuadruped.STEP', 'rabbit', 'movement', 'legs'],
   ['poseQuadruped.EAR_FLICK', 'deer', 'movement', 'ears'],
   ['rabbitColors', 'rabbit', 'colour', 'head'],
   ['rabbitColors.back', 'rabbit', 'colour', 'body'],
@@ -178,8 +181,6 @@ export const RULES: readonly Rule[] = [
   ['actorArt.MOTION.fox.flexU', 'fox', 'movement', 'wholeAnimal'],
   ['actorArt.MOTION.fox.kneeFlip', 'fox', 'movement', 'head'],
   ['actorArt.MOTION.cadence', 'rabbit', 'movement', 'legs'],
-  ['actorArt.MOTION.cadence.deer', 'deer', 'movement', 'legs'],
-  ['actorArt.MOTION.strideMax', 'deer', 'movement', 'legs'],
   ['actorArt.MOTION.air', 'fox', 'movement', 'legs'],
   ['actorArt.MOTION.air.blendS', 'fox', 'movement', 'wholeAnimal'],
   ['actorArt.MOTION.air.airH', 'rabbit deer', 'movement', 'wholeAnimal'],
@@ -249,6 +250,8 @@ const DASH = 'the fox\'s dash (stretch and streaks); no state on the stage dashe
 const MOMENT = 'a moment no state on the stage plays (braking, turning round, a slope or stream bank, the fire close by)';
 const START = 'a start value the first drawn frame already replaces';
 const CALL = 'the owlet\'s call; no state on the stage calls';
+/** M9.985 decision 19: the old swing-and-hop gait's values, still pinned and read by the swing path, no longer drawn for the rabbit or deer. */
+const PLANTED = 'the swing-and-hop gait the rabbit and deer had before M9.985; their legs now follow the planted-feet gait (followerGait), decision 19';
 const ON_FOOT = 'the owlet on its own feet; on the stage it rides, huddles, cheers or is picked up, never walks or jumps alone';
 const LANES = 'where the second and later followers walk; the stage draws one animal';
 const UNREAD = 'no 3D code reads it';
@@ -258,6 +261,7 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   actorArt: 'covered key by key by the rules above; anything else under it is left out',
   'actorArt.LOOK.sensor': 'reads the game\'s own frame behind the animal; the stage has no game background',
   kit: 'the eye catchlight baked into every species\' geometry; not in S0\'s approved Characters set',
+  legSolve: 'the leg solver\'s numerics (straightness, sole tie, reach, sampling), not looks (M9.985 decision 18)',
   followersView: 'draw bookkeeping (scale, visibility, push offsets), not a look',
   actorStage: 'title screen placement',
   directorLook: 'title screen and camera timing',
@@ -335,6 +339,19 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'owletPose.headLimb.lower.pose.setZ': CALL,
   'owletRide.seats.back': 'the second rider\'s seat; the stage carries one animal',
   'actorArt.MOTION.cadence.owlet': ON_FOOT,
+  'actorArt.MOTION.cadence.rabbit': PLANTED,
+  'actorArt.MOTION.cadence.deer': PLANTED,
+  'actorArt.MOTION.strideMax': PLANTED,
+  'poseQuadruped.SWING': PLANTED,
+  'poseQuadruped.REACH': PLANTED,
+  'poseQuadruped.STEP': PLANTED,
+  'deerFrame.SWING': PLANTED,
+  'deerPose.legs.lower.pose.step': PLANTED,
+  'deerPose.legs.lower.pose.step2': PLANTED,
+  'deerPose.neck.setZ': 'the old run\'s neck bob; the planted-feet gait steadies the head instead (followerGait.deer.head), decision 19',
+  'followerMotion.rabbit.hop': PLANTED,
+  'followerMotion.deer.hop': PLANTED,
+  'followerGait.rabbit.wade.sink': 'the rabbit swims in every stream the game has; it never wades on the bed',
   'actorArt.MOTION.air.owlet.pitch': ON_FOOT,
   'followerMotion.owlet.lane': ON_FOOT,
   'followerMotion.rabbit.lanes.1': LANES,

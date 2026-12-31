@@ -1,6 +1,7 @@
 import { DEER_POSE_3D } from '../../../config/look/actors/deer';
 import { RABBIT_POSE_3D } from '../../../config/look/actors/rabbit';
-import { POSE_QUADRUPED_3D } from '../../../config/look/actors/rig';
+import { FOLLOWER_GAIT_3D, POSE_QUADRUPED_3D } from '../../../config/look/actors/rig';
+import type { GaitProfile } from './followerGait';
 import { DEG } from './kit';
 import type { FollowerId } from './motion';
 
@@ -41,11 +42,14 @@ export interface FollowerRig {
   readonly ears?: EarSet;
   readonly legs?: LegKeys;
   readonly head?: HeadKeys;
+  /** The planted-feet gait (M9.985 WP-3); without one the legs swing on the pose's sine. */
+  readonly gait?: GaitProfile;
 }
 
 /** The pose data per follower; values read live from each species' pose config (the studio keys keep their names). */
 export const FOLLOWER_RIG: Readonly<Partial<Record<FollowerId, FollowerRig>>> = {
   rabbit: {
+    gait: FOLLOWER_GAIT_3D.rabbit,
     // Upright and a little back at rest; laid back along the spine at a run, the far ear trailing more.
     ears: {
       get pitch(): readonly [number, number] {
@@ -60,6 +64,7 @@ export const FOLLOWER_RIG: Readonly<Partial<Record<FollowerId, FollowerRig>>> = 
     },
   },
   deer: {
+    gait: FOLLOWER_GAIT_3D.deer,
     // Large ears set out to each side and tipped back; alert (the ear channel) lifts them by a fraction.
     ears: {
       get pitch(): readonly [number, number] {

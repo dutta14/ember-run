@@ -8,6 +8,7 @@ import type { Batch } from '../batch';
 import type { Frame } from '../frame';
 import type { Ember } from '../look';
 import type { ActorUniforms } from '../materials';
+import type { GaitMem } from '../species/followerGait';
 import type { AirState } from '../species/gait';
 import type { FollowerMotionSpec } from '../species/motion';
 import { PALETTE } from '../../../config/look/palette';
@@ -60,7 +61,7 @@ export interface ActorInput {
 }
 
 /** Per-animal render memory (hop phase, last drawn position, hop-in start). */
-export interface FollowerMem extends AirState {
+export interface FollowerMem extends AirState, GaitMem {
   phase: number;
   lastX: number;
   lastY: number;
@@ -92,6 +93,11 @@ export interface Placement {
   beak: number;
   airK: number;
   jumpK: number;
+  /** M9.985 planted-feet gaits: ground speed (the animal's units per second), the slow/fast and flat-out blends, wading depth 0..1. */
+  speed: number;
+  mode: number;
+  top: number;
+  wade: number;
 }
 
 /** What every state reads: the frame, the animal, its memory and motion spec, and its scales. */

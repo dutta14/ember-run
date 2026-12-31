@@ -6,6 +6,9 @@ import { FOLLOWERS_VIEW_3D } from '../config/look/actors/motion';
 import { FOLLOWER_POSES_3D, FOLLOWER_STATES_3D } from '../config/look/actors/stage';
 import { followerHz, foxGaitHz } from '../render/three/species/gait';
 import { FOLLOWER_MOTION } from '../render/three/species/motion';
+import { FOLLOWER_RIG } from '../render/three/species/followerRig';
+import { gaitHz } from '../render/three/species/followerGait';
+import { RENDER3D } from '../config/look/camera';
 import type { FoxPose } from '../render/shared/view3d';
 import type { Rabbit, RabbitState } from '../sim/followers';
 import type { Species } from '../sim/model';
@@ -19,8 +22,8 @@ import { STUDIO_STAGE as S } from './settings';
  * game, its `fetched` swoop, seen from each of the two animals in it.
  */
 
-export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer' | 'pickedUp' | 'swoop';
-export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop'];
+export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer' | 'pickedUp' | 'swoop' | 'walk';
+export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop', 'walk'];
 
 export interface StateInfo {
   id: StateId;
@@ -51,7 +54,9 @@ const FOX_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade']);
 /** The seven S1 states every follower species has in the game. */
 const FOLLOWER_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer']);
 const SWOOP_STATES: ReadonlySet<StateId> = new Set(['pickedUp', 'swoop']);
-const LOOPS: ReadonlySet<StateId> = new Set(['run', 'wade', 'huddle']);
+const LOOPS: ReadonlySet<StateId> = new Set(['run', 'wade', 'huddle', 'walk']);
+/** M9.985 decision 12: the slow gait, for the species with a planted-feet gait (a deer walking, a rabbit hopping). */
+const hasWalk = (a: Animal): boolean => a !== 'fox' && a !== 'parentOwl' && FOLLOWER_RIG[a]?.gait !== undefined;
 
 /** Which game sim state plays the row state for a follower; the owlet rides the fox while it runs, jumps and wades. */
 function simState(animal: Species, state: StateId): RabbitState {
@@ -63,6 +68,7 @@ function simState(animal: Species, state: StateId): RabbitState {
     case 'run':
     case 'jump':
     case 'wade':
+    case 'walk':
       return 'following';
     case 'huddle':
       return 'sheltered';
@@ -80,9 +86,13 @@ const isFox = (a: Animal): a is 'fox' => a === 'fox';
 /** The follower the stage puts on the ground: the parent owl has no record of its own, it fetches an owlet. */
 const speciesOf = (a: Exclude<Animal, 'fox'>): Species => (a === 'parentOwl' ? 'owlet' : a);
 
-/** Gallop or hop cycle length at speed `v` (s). */
-function cycle(animal: Animal, v: number): number {
-  const hz = isFox(animal) || animal === 'owlet' || animal === 'parentOwl' ? foxGaitHz(v) : followerHz(FOLLOWER_MOTION[animal].cadence, v);
+/** Gallop or hop cycle length at speed `v` (s); a planted-feet gait's at the stage's scale and, in water, the game's wading depth. */
+function cycle(animal: Animal, v: number, water = false): number {
+  const g = isFox(animal) || animal === 'parentOwl' ? undefined : FOLLOWER_RIG[animal]?.gait;
+  const b = isFox(animal) || animal === 'parentOwl' ? undefined : FOLLOWER_MOTION[animal];
+  const Sa = RENDER3D.ACTOR_SCALE * FOLLOWERS_VIEW_3D.update.sr * (b?.scale ?? 1);
+  const wade = water && b ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0;
+  const hz = g ? gaitHz(g, v / Sa, wade) : isFox(animal) || animal === 'owlet' || animal === 'parentOwl' ? foxGaitHz(v) : followerHz(FOLLOWER_MOTION[animal].cadence, v);
   return hz > 0 ? 1 / hz : 1;
 }
 
@@ -100,7 +110,9 @@ function duration(animal: Animal, state: StateId): number {
     case 'run':
       return cycle(animal, FOX.RUN_SPEED);
     case 'wade':
-      return cycle(animal, wadeSpeed());
+      return cycle(animal, wadeSpeed(), true);
+    case 'walk':
+      return cycle(animal, S.walkSpeed);
     case 'jump':
       return airTime() + S.landHold;
     case 'huddle':
@@ -132,7 +144,7 @@ export function isAvailable(animal: Animal, state: StateId): boolean {
     case 'owlet':
       return FOLLOWER_STATES.has(state) || state === 'pickedUp';
     default:
-      return FOLLOWER_STATES.has(state);
+      return FOLLOWER_STATES.has(state) || (state === 'walk' && hasWalk(animal));
   }
 }
 
@@ -193,7 +205,7 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
   const [y, vy] = state === 'jump' ? arc(t) : [0, 0];
   const [yPrev] = state === 'jump' ? arc(t - SIM.DT) : [0];
   const g = groundAt(stream, 0);
-  const vx = state === 'wade' ? wadeSpeed() : st === 'following' ? FOX.RUN_SPEED : 0;
+  const vx = state === 'wade' ? wadeSpeed() : state === 'walk' ? S.walkSpeed : st === 'following' ? FOX.RUN_SPEED : 0;
   const r: Rabbit = {
     id: S.followerId,
     kind,

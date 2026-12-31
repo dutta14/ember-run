@@ -51,7 +51,12 @@ interface Allowed {
  * within its slider, so it stays listed (S1.1 decision 12).
  */
 const CLIMB: Allowed = { why: 'the climb-out beat, due after the swoop ends at the saved timing (S1.1 decision 12)', given: { 'owlMotion.PICK_S': 0.3 } };
+/** The gait switch margin shows only near the switch speed: with the switch just under Walk's speed (M9.985 decision 19). */
+const MARGIN = (a: 'rabbit' | 'deer'): Allowed => ({ why: 'the gait switch margin, seen only near the switch speed (M9.985 decision 19)', given: { [`followerGait.${a}.switchV`]: 1.2 } });
 const ALLOWED: Readonly<Record<string, Allowed>> = {
+  'followerGait.rabbit.hysteresis': MARGIN('rabbit'),
+  'followerGait.deer.hysteresis': MARGIN('deer'),
+  'followerGait.rabbit.head.nodU': { why: 'when the rabbit\'s head nods; its nod is zero at the saved settings (M9.985 decision 19)', given: { 'followerGait.rabbit.head.nod': -0.05 } },
   'owletIdle.swoopFlap.ret5': CLIMB,
   'owletIdle.swoopFlap.ret6': CLIMB,
   'owletIdle.swoopFlap.cosX': CLIMB,

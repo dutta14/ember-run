@@ -103,14 +103,14 @@ describe('undo and redo', () => {
 
   it('undoes an edit to another animal after the picked animal changed', () => {
     const { s } = studio();
-    const RABBIT = 'followerMotion.rabbit.hop';
+    const RABBIT = 'followerMotion.rabbit.scale';
     s.commit(KEY, 0.042, 0.06);
     s.pickAnimal('rabbit');
-    const hop = s.values.live[RABBIT] ?? 0;
-    s.commit(RABBIT, hop, hop * 2);
+    const size = s.values.live[RABBIT] ?? 0;
+    s.commit(RABBIT, size, size * 1.5);
     s.undo();
     s.undo();
-    expect(s.values.live[RABBIT]).toBe(hop);
+    expect(s.values.live[RABBIT]).toBe(size);
     expect(s.values.live[KEY]).toBe(0.042);
   });
 

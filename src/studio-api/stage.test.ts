@@ -267,7 +267,8 @@ describe('stage poses (S1 exit check 2)', () => {
     disposeStage(stage);
   });
 
-  it("lifts the running rabbit higher when its hop height goes up", async () => {
+  // M9.985 WP-3: the rabbit's legs carry it on planted feet, so its root no longer hops, whatever the old hop height.
+  it("keeps the running rabbit's root level: its legs, not a whole-body hop, carry it", async () => {
     const key = 'followerMotion.rabbit.hop';
     const stage = await createStage(document.createElement('canvas'), { animal: 'rabbit', state: 'run' });
     const lift = (): number => {
@@ -279,11 +280,10 @@ describe('stage poses (S1 exit check 2)', () => {
       return Math.max(...ys) - Math.min(...ys);
     };
     const was = valueOf(key);
-    const low = lift();
+    expect(lift()).toBeLessThan(1e-6);
     await setValue(key, was * 3);
-    const high = lift();
+    expect(lift()).toBeLessThan(1e-6);
     await setValue(key, was);
-    expect(high).toBeGreaterThan(low * 1.5);
     disposeStage(stage);
   });
 
