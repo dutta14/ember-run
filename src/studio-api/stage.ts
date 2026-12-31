@@ -63,6 +63,8 @@ export interface StageOptions {
   light?: LightId;
   tier?: Tier;
   pixelRatio?: number;
+  /** The game's reduced-motion setting: the bank shake becomes a still pause (M9.99). */
+  reducedMotion?: boolean;
 }
 
 /** The camera a stage starts with. */
@@ -215,6 +217,7 @@ export class Stage {
   state: StateId;
   light: LightId;
   tier: Tier;
+  reducedMotion: boolean;
 
   private constructor(canvas: HTMLCanvasElement, o: StageOptions) {
     this.mode = o.mode ?? 'live';
@@ -222,6 +225,7 @@ export class Stage {
     this.state = o.state ?? firstState(this.animal);
     this.light = o.light ?? 'calm';
     this.tier = o.tier ?? 'high';
+    this.reducedMotion = o.reducedMotion ?? false;
     const gl = (this.gl = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false }));
     gl.outputColorSpace = SRGBColorSpace;
     gl.toneMapping = NeutralToneMapping;
@@ -240,7 +244,7 @@ export class Stage {
   }
 
   private newFrame(): Frame {
-    const f = createFrame(this.tier, { reducedMotion: false, reducedFlash: false });
+    const f = createFrame(this.tier, { reducedMotion: this.reducedMotion, reducedFlash: false });
     f.world = this.world as unknown as World;
     f.title = false;
     f.alpha = 1;
@@ -444,6 +448,14 @@ export class Stage {
   applyLight(id: LightId): void {
     this.light = id;
     this.replay(this.t, false);
+  }
+
+  /** Reduced motion on or off, replayed from the start (the game reads it per frame). */
+  applyReducedMotion(on: boolean): void {
+    if (on === this.reducedMotion) return;
+    this.reducedMotion = on;
+    this.f.flags.reducedMotion = on;
+    this.replay(0, false);
   }
 
   /** A new tier rebuilds the animal at that tier's detail and caps. */

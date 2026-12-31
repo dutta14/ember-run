@@ -81,6 +81,8 @@ export const COPY = {
   "studio.state.climbOut": "Climb out",
   "studio.state.cheer": "Cheer",
   "studio.state.shakeDry": "Shake dry",
+  "studio.state.shakeRun": "Shake on the run",
+  "studio.state.walkOff": "Walk off",
   "studio.state.swoop": "Swoop",
   "studio.state.pickedUp": "Picked up",
   "studio.state.walk": "Walk",

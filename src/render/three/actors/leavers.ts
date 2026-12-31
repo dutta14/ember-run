@@ -1,5 +1,6 @@
 import { LAYER } from '../../../config/rules/engine';
 import { EXIT_3D } from '../../../config/look/actors/exit';
+import { SHAKE_3D } from '../../../config/look/actors/shake';
 import { ROCK_OUTCROP_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import { CELL_BURNT, type FireGrid } from '../../../sim/fire';
 import type { Species } from '../../../sim/species';
@@ -31,6 +32,9 @@ export interface Leaver {
   /** Comes out of water (wet fur), and shakes or pauses on the bank (stream rabbits and deer). */
   wet: boolean;
   shakeS: number;
+  /** Reduced motion was on during its bank shake: a still pause for the rest of it (criterion 42), the rolls easing out by `shakeK`. */
+  still: boolean;
+  shakeK: number;
   /** Start delay, the climb's length, and the end of each phase (seconds from `t0`). */
   delay: number;
   climbS: number;
@@ -146,7 +150,7 @@ export function createLeaver(id: number, kind: Species, refuge: RefugeKind, refu
   const p = new Float64Array(Slot.N);
   p[P0] = x - meander(z);
   p[P0 + 1] = z;
-  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, walkV: 0, fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
+  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, walkV: 0, fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
 }
 
 /** Lay out `l`'s route at its refuge and its phase times (`shakeS`: the bank shake or pause, 0 for none). */
@@ -185,9 +189,24 @@ export function leaverAlpha(l: Leaver, age: number): number {
 
 export function leaverPhase(l: Leaver, age: number, reduced: boolean): LeaverPhase {
   if (age < l.climbEnd) return 'climbOut';
-  if (age < l.shakeEnd) return reduced ? 'pause' : 'shake';
+  if (age < l.shakeEnd) return reduced || l.still ? 'pause' : 'shake';
   if (age < l.walkEnd && Number.isNaN(l.fastAt)) return 'walkOff';
   return 'fade';
+}
+
+/**
+ * Fur soak at `age` (pm-spec criteria 38, 39): soaked through the climb, falling to `DAMP` through the shake or pause,
+ * then dry over `DRY_S` of the walk (a stream owlet, which doesn't shake, from soaked over its whole walk off), dry by
+ * the fade. 0 when it never was in water.
+ */
+export function leaverSoak(l: Leaver, age: number): number {
+  if (!l.wet || age < l.climbEnd) return l.wet ? 1 : 0;
+  const W = SHAKE_3D.wet;
+  if (age < l.shakeEnd) return 1 - (1 - W.DAMP) * ((age - l.climbEnd) / l.shakeS);
+  // A species with no shake (the owlet) dries over its whole walk off (criterion 39).
+  const walk = l.walkEnd - l.shakeEnd;
+  const shook = l.shakeS > 0;
+  return (shook ? W.DAMP : 1) * (1 - clamp((age - l.shakeEnd) / (shook ? Math.min(W.DRY_S, walk) : walk), 0, 1));
 }
 
 /** Seconds into the leaver's current phase. */

@@ -1,12 +1,14 @@
-import { Vector3 } from 'three';
+import { Mesh, Quaternion, type Bone, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT_3D } from '../../../config/look/actors/exit';
+import { SHAKE_3D } from '../../../config/look/actors/shake';
 import { FOLLOWER } from '../../../config/rules/animals';
 import { FOX } from '../../../config/rules/fox';
 import { SIM } from '../../../config/rules/engine';
 import { RENDER3D } from '../../../config/look/camera';
 import type { Rabbit } from '../../../sim/followers';
 import { FOLLOWER_MOTION } from '../species/motion';
+import { setValue, valueOf } from '../../../studio-api/registry';
 import { MAX_RABBITS } from './parts';
 import { animal, copies, disposeRigs, REFUGE, rig, snapshot, step, type Rig } from './view.fixture';
 
@@ -23,7 +25,7 @@ afterEach(() => {
 
 const S = RENDER3D.ACTOR_SCALE * FOLLOWER_MOTION.rabbit.scale;
 const removeAt = Math.round(FOLLOWER.ESCAPE_S / SIM.DT);
-const goneBy = Math.ceil((EXIT_3D.CLIMB_MAX_S + EXIT_3D.WALK_S + EXIT_3D.FADE_S) / SIM.DT) + 2;
+const goneBy = Math.ceil((EXIT_3D.CLIMB_MAX_S + SHAKE_3D.rabbit.S + EXIT_3D.WALK_S + EXIT_3D.FADE_S) / SIM.DT) + 2;
 
 function banked(r: Rig, n: number): Rabbit[] {
   r.stream.on = true;
@@ -130,5 +132,104 @@ describe('leavers in the actor view (M9.99 WP-1)', () => {
     run(r, banked(r, 3), 0, 60);
     expect(r.view.leavers().length).toBeGreaterThan(0);
     expect(() => disposeRigs()).not.toThrow();
+  });
+});
+
+/** The first drawn rabbit copy's bones' local rotations, by name. */
+function bones(r: Rig): Map<string, Quaternion> {
+  const out = new Map<string, Quaternion>();
+  copies(r, 'rabbit')[0]?.traverse((o) => {
+    if ((o as Bone).isBone) out.set(o.name, o.quaternion.clone());
+  });
+  return out;
+}
+const deg = (a: Quaternion, b: Quaternion): number => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * (180 / Math.PI);
+const worst = (a: Map<string, Quaternion>, b: Map<string, Quaternion>): number => Math.max(0, ...[...a].map(([n, q]) => (b.has(n) ? deg(q, b.get(n) as Quaternion) : 0)));
+const phaseOf = (r: Rig): string | undefined => r.view.leavers()[0]?.phase;
+/** The rabbit shake's angles (deg): zeroed, the bank shake draws the stand it rolls on top of. */
+const ANGLES = ['BODY', 'HIND', 'HEAD', 'EAR', 'EARS_BACK', 'SNIFF'].map((k) => `shake.rabbit.${k}`);
+
+/** Every pause (or shake) frame's bones of one rabbit leaver run start to end; `each` may flip reduced motion. */
+async function bankFrames(reduced: boolean, each?: (r: Rig, n: number) => void): Promise<{ frames: Map<string, Quaternion>[]; soaks: number[]; phases: Set<string> }> {
+  const r = await rig('high', reduced);
+  const frames: Map<string, Quaternion>[] = [];
+  const soaks: number[] = [];
+  const phases = new Set<string>();
+  run(r, banked(r, 1), 0, goneBy, () => {
+    const ph = phaseOf(r);
+    if (ph) phases.add(ph);
+    if (ph !== 'pause' && ph !== 'shake') return;
+    frames.push(bones(r));
+    soaks.push(r.view.leavers()[0]?.soak ?? 1);
+    each?.(r, frames.length);
+  });
+  return { frames, soaks, phases };
+}
+
+/** The standing rest pose under the shake: the same leaver with the shake's angles at 0 (the gait's own settle included). */
+async function standFrames(): Promise<Map<string, Quaternion>[]> {
+  const was = ANGLES.map((k) => valueOf(k));
+  for (const k of ANGLES) setValue(k, 0);
+  try {
+    return (await bankFrames(false)).frames;
+  } finally {
+    ANGLES.forEach((k, i) => setValue(k, was[i] ?? 0));
+  }
+}
+const furthest = (a: readonly Map<string, Quaternion>[], b: readonly Map<string, Quaternion>[]): number =>
+  Math.max(...a.map((f, i) => worst(f, b[i] as Map<string, Quaternion>)));
+
+describe('the bank shake in the actor view (M9.99 WP-2)', () => {
+  it('holds still through the pause under reduced motion, every bone within 1° of its stand, drying as it waits (criterion 41)', async () => {
+    const stand = await standFrames();
+    const { frames, soaks, phases } = await bankFrames(true);
+    expect(phases.has('shake')).toBe(false);
+    expect(frames).toHaveLength(stand.length);
+    expect(frames.length).toBeGreaterThan(SHAKE_3D.rabbit.S / SIM.DT - 2);
+    expect(furthest(frames, stand)).toBeLessThanOrEqual(1);
+    expect(soaks[0]).toBeGreaterThan(0.9);
+    expect(soaks[soaks.length - 1]).toBeLessThanOrEqual(0.35);
+  });
+
+  it('turns a shake into the pause when reduced motion comes on mid-shake, never over 30° a frame (criterion 42)', async () => {
+    const half = Math.round(SHAKE_3D.rabbit.S / 2 / SIM.DT);
+    const { frames, phases } = await bankFrames(false, (r, n) => {
+      if (n === half) r.f.flags.reducedMotion = true;
+    });
+    expect(phases).toContain('shake');
+    expect(phases).toContain('pause');
+    const turns = frames.slice(1).map((f, i) => worst(frames[i] as Map<string, Quaternion>, f));
+    expect(Math.max(...turns)).toBeLessThanOrEqual(30);
+    // Once the blend is out, the rest of the pause is the stand.
+    const stand = await standFrames();
+    const after = half + Math.ceil(SHAKE_3D.BLEND_S / SIM.DT) + 1;
+    expect(furthest(frames.slice(after), stand.slice(after))).toBeLessThanOrEqual(1);
+  });
+
+  it('never shakes late when reduced motion goes off mid-pause (criterion 42)', async () => {
+    const stand = await standFrames();
+    const { frames, phases } = await bankFrames(true, (r, n) => {
+      if (n === Math.round(SHAKE_3D.rabbit.S / 3 / SIM.DT)) r.f.flags.reducedMotion = false;
+    });
+    expect(phases.has('shake')).toBe(false);
+    expect(furthest(frames, stand)).toBeLessThanOrEqual(1);
+  });
+
+  it('darkens only the wet leaver: a dry follower of its species keeps the family look (criterion 37)', async () => {
+    const r = await rig();
+    const leaver = banked(r, 1);
+    const dry = animal(50, 'rabbit', 'following', -20, 0);
+    const all = [...leaver, dry];
+    for (let i = 0; i < 10; i++) step(r, i, all, 0);
+    expect(r.view.leavers()[0]?.soak).toBeGreaterThan(0.9);
+    const materials = copies(r, 'rabbit').map((c) => {
+      const ms = new Set<unknown>();
+      c.traverse((o) => o instanceof Mesh && ms.add(o.material));
+      return ms;
+    });
+    expect(materials).toHaveLength(2);
+    const [x, y] = materials;
+    // The two copies share no material: the leaver draws its own soaked clone.
+    expect([...(x ?? [])].some((m) => y?.has(m))).toBe(false);
   });
 });

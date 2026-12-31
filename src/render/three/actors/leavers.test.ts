@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_3D } from '../../../config/look/actors/exit';
+import { SHAKE_3D } from '../../../config/look/actors/shake';
 import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 import { REFUGE_KINDS } from '../../../config/rules/animals';
 import { FOX } from '../../../config/rules/fox';
@@ -9,7 +10,7 @@ import type { Species } from '../../../sim/species';
 import type { RefugeDef, Terrain } from '../../../sim/terrain';
 import type { LeaverPhase } from '../../diagnostics';
 import { meander } from '../terrain';
-import { createLeaver, EXITS, leaverAlpha, leaverEnd, leaverPhase, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import { createLeaver, EXITS, leaverAlpha, leaverEnd, leaverPhase, leaverSoak, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
 import type { FollowerMem } from './parts';
 
 /** M9.99 WP-1 (pm-spec §3.A–3.C): each refuge kind's exit route and phases, on a synthetic strip of ground. */
@@ -188,6 +189,28 @@ describe('the exit per refuge kind (M9.99 WP-1)', () => {
     expect(leaverPhase(l, l.climbEnd + 0.1, true)).toBe('pause');
     const m = leaver(meadow, ground({ burnt: [55, 80] }), 66, 0.5, 0, 'rabbit', 0.7);
     expect(m.shakeEnd).toBe(m.climbEnd);
+  });
+
+  it('keeps a stream leaver soaked to the bank, dries it through the shake to the damp level, and dry by the fade (criterion 38)', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    const l = leaver(stream, g, 23, -0.3, 0, 'rabbit', SHAKE_3D.rabbit.S);
+    const at = samples(l).map((x) => ({ ...x, soak: leaverSoak(l, x.age) }));
+    for (const x of at.filter((y) => y.phase === 'climbOut')) expect(x.soak).toBeGreaterThanOrEqual(0.9);
+    const shake = at.filter((y) => y.phase === 'shake').map((y) => y.soak);
+    for (let i = 1; i < shake.length; i++) expect(shake[i]).toBeLessThanOrEqual(shake[i - 1] ?? 1);
+    expect(leaverSoak(l, l.shakeEnd)).toBeLessThanOrEqual(0.35);
+    for (const x of at.filter((y) => y.phase === 'fade')) expect(x.soak).toBe(0);
+  });
+
+  it('never wets a rock or meadow leaver, and dries a stream owlet over its walk off (criterion 39)', () => {
+    const r = leaver(rock, ground({ burnt: [30, 60] }), 44, 0.5);
+    const m = leaver(meadow, ground({ burnt: [55, 80] }), 66, 0.5);
+    for (const l of [r, m]) for (const x of samples(l)) expect(leaverSoak(l, x.age)).toBe(0);
+    const o = leaver(stream, ground({ water: [20, 26], burnt: [0, 20] }), 23, -0.3, 0, 'owlet', 0);
+    const walk = samples(o).filter((x) => x.phase === 'walkOff').map((x) => leaverSoak(o, x.age));
+    expect(walk[0]).toBeGreaterThan(0.9);
+    for (let i = 1; i < walk.length; i++) expect(walk[i]).toBeLessThan(walk[i - 1] ?? 1);
+    expect(leaverSoak(o, o.walkEnd)).toBe(0);
   });
 
   it('lays out the same route for the same animal every time (no randomness)', () => {

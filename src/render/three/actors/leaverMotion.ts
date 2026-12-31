@@ -1,4 +1,5 @@
 import { EXIT_3D } from '../../../config/look/actors/exit';
+import { SHAKE_3D } from '../../../config/look/actors/shake';
 import { TERRAIN } from '../../../config/rules/world';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
@@ -7,11 +8,12 @@ import type { LeaverFact } from '../../diagnostics';
 import { tierOfCaps, type Frame } from '../frame';
 import { followerHz, followerStride } from '../species/gait';
 import { FOLLOWER_RIG } from '../species/followerRig';
+import { scaleShake, shakeAt, shakeSeconds } from '../species/followerShake';
 import { FOLLOWER_MOTION } from '../species/motion';
 import { floorY, meander } from '../terrain';
 import type { CopyTint } from './followerDraw';
 import { stepGait } from './followerStates';
-import { createLeaver, leaverAlpha, leaverEnd, leaverFact, leaverPhase, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import { createLeaver, leaverAlpha, leaverEnd, leaverFact, leaverPhase, leaverSoak, phaseAge, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
 import type { ActorParts, FollowerMem, Placement } from './parts';
 
 /** Draws one placed animal (`FollowerMotion.draw`); false when its species' pool is full. */
@@ -25,7 +27,7 @@ export interface PlaceKit {
 
 /**
  * M9.99 (D17): every leaver's frame. A banked animal the sim marks `escaping` becomes a leaver on its first escaping
- * frame, from where it was drawn the frame before; it climbs out, (WP-2: shakes,) walks off over the burnt ground and
+ * frame, from where it was drawn the frame before; it climbs out, shakes dry (stream rabbits and deer), walks off over the burnt ground and
  * fades, on the sim clock, and outlives the sim's removal. Capped per tier (the oldest fast-fade), drawn after the live
  * followers so they always win the species pools, and cleared on `reset` (P19).
  */
@@ -68,7 +70,7 @@ export class LeaverMotion {
     let lane = 0;
     for (const l of this.all.values()) if (l.refugeId === r.refugeId && l.t0 === r.stateT) lane++;
     const l = createLeaver(r.id, r.kind, ref.def.kind, r.refugeId, r.stateT, lane, m, m.lastX, m.lastY, m.lastZ, m.lastYaw);
-    planLeaver(l, ref.def, this.groundOf(f, S), 0);
+    planLeaver(l, ref.def, this.groundOf(f, S), shakeSeconds(r.kind));
     this.all.set(r.id, l);
     this.capTo(f);
   }
@@ -93,6 +95,12 @@ export class LeaverMotion {
       const x = this.at[0] ?? 0;
       const z = this.at[1] ?? 0;
       const ground = floorY(t, x, z);
+      // Reduced motion during the shake makes it a still pause for good (criterion 42: never a late shake); on before the
+      // shake starts, the pause is still from its first frame (criterion 41), with no rolls to ease out.
+      if (this.reduced && age >= l.climbEnd && age < l.shakeEnd && !l.still) {
+        if (l.age < l.climbEnd) l.shakeK = 0;
+        l.still = true;
+      }
       const phase = leaverPhase(l, age, this.reduced);
       // Criterion 14: never into fire; a burning column under the walk starts the fade at once.
       if ((phase === 'walkOff' || phase === 'fade') && Number.isNaN(l.fastAt) && f.world.fire.isBurning(Math.floor(x - meander(z)))) l.fastAt = age;
@@ -118,6 +126,10 @@ export class LeaverMotion {
         o.stride = moving ? followerStride(v, hz, b.strideM, Sa) * calm : 0;
       }
       this.kit.blend(m, o, dt);
+      if (l.shakeS > 0 && (phase === 'shake' || phase === 'pause')) {
+        l.shakeK = l.still ? Math.max(0, l.shakeK - dt / SHAKE_3D.BLEND_S) : 1;
+        if (l.shakeK > 0) scaleShake(shakeAt(l.kind, phaseAge(l, age, phase), o.shake), l.shakeK);
+      }
       m.lastX = l.x = o.x;
       m.lastY = l.y = o.y;
       m.lastZ = l.z = o.z;
@@ -126,7 +138,7 @@ export class LeaverMotion {
       l.ground = ground;
       if (o.x < f.c0 - 2 || o.x > f.c1 + 2) continue;
       this.tint.alpha = leaverAlpha(l, age);
-      this.tint.soak = l.wet ? 1 : 0;
+      this.tint.soak = leaverSoak(l, age);
       l.soak = this.tint.soak;
       // Criterion 24: live followers come first; a leaver the full pool can't take fades out instead of popping back.
       if (!draw(f, l.kind, l.id, m, Sa, o, this.tint) && Number.isNaN(l.fastAt)) l.fastAt = age;

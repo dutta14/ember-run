@@ -1,4 +1,5 @@
 import type { Euler } from 'three';
+import { restShake, type ShakeRolls } from './followerShake';
 import type { Shape } from './kit';
 
 /** Per-frame facts the shared follower motion (actors/followers.ts) hands to a species' limbs. */
@@ -32,10 +33,12 @@ export interface LimbPose {
   top: number;
   /** M9.985: 0 dry … 1 wading at full depth. */
   wade: number;
+  /** M9.99: a leaver's shake-dry on the bank (all 0 otherwise). */
+  shake: ShakeRolls;
 }
 
 /** A pose with every channel at rest. */
-export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5, speed: 0, mode: 0, top: 0, wade: 0 });
+export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake() });
 
 /** A segment chained to every instance of its parent limb (a cannon below a forearm, ears on a head). */
 export interface LimbSegment {
