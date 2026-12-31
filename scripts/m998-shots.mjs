@@ -8,6 +8,7 @@
  *   node scripts/m998-shots.mjs side  <base-url> <label>   # owner moments (i)-(iii) → scripts/out/m998-side-by-side/<label>/
  *   node scripts/m998-shots.mjs perf  <base-url> <label>   # overlay + timeRender readings, scenes (a) and (b), High/Medium/Low
  *   node scripts/m998-shots.mjs close <base-url> <label>   # art-direction close-ups at the rock, every tier, 1× and 2×, calm, fire and apron
+ *   node scripts/m998-shots.mjs compare                     # M9.982: the authored close-ups beside the mockups → close/authored/compare-*.png (run before page)
  *   node scripts/m998-shots.mjs page                        # writes scripts/out/m998-side-by-side/index.html from before/, after/ and (M9.982) authored/
  *
  * Env: ROCKS (comma list of name:seed:nth, default R1:6:0; nth = the nth rock on that seed), ONLY (comma list of
@@ -21,9 +22,9 @@
  */
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const [mode, base, label] = process.argv.slice(2);
 const SIDE = resolve(process.env.SIDE_OUT ?? 'scripts/out/m998-side-by-side');
@@ -40,6 +41,10 @@ const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 
 if (mode === 'page') {
   writePage();
+  process.exit(0);
+}
+if (mode === 'compare') {
+  await composeAuthored();
   process.exit(0);
 }
 if (!base || !label) {
@@ -421,13 +426,15 @@ function writePage() {
   // The close-ups beside the owner's mockups (scripts/out/m998/close/form/compare-*.png), copied under the served root.
   const FORM = 'scripts/out/m998/close/form';
   const compares = existsSync(FORM) ? readdirSync(FORM).filter((f) => f.startsWith('compare-') && f.endsWith('.png')).sort() : [];
-  if (compares.length) mkdirSync(join(SIDE, 'compare'), { recursive: true });
-  for (const f of compares) copyFileSync(join(FORM, f), join(SIDE, 'compare', f));
+  // M9.982: compare/ is the authored set (current); M9.98's procedural set moves to compare-procedural/.
+  for (const d of ['compare', 'compare-authored', 'compare-procedural']) rmSync(join(SIDE, d), { recursive: true, force: true });
+  if (compares.length) mkdirSync(join(SIDE, 'compare-procedural'), { recursive: true });
+  for (const f of compares) copyFileSync(join(FORM, f), join(SIDE, 'compare-procedural', f));
   // M9.982: the authored close-ups beside the same mockups (scripts/out/m998/close/authored/compare-*.png).
   const AUTH = 'scripts/out/m998/close/authored';
   const authCompares = existsSync(AUTH) ? readdirSync(AUTH).filter((f) => f.startsWith('compare-') && f.endsWith('.png')).sort() : [];
-  if (authCompares.length) mkdirSync(join(SIDE, 'compare-authored'), { recursive: true });
-  for (const f of authCompares) copyFileSync(join(AUTH, f), join(SIDE, 'compare-authored', f));
+  if (authCompares.length) mkdirSync(join(SIDE, 'compare'), { recursive: true });
+  for (const f of authCompares) copyFileSync(join(AUTH, f), join(SIDE, 'compare', f));
   const block = (title, dir, list) => {
     const lead = list.filter((f) => /-calm-high-1x\.png$/.test(f));
     return list.length
@@ -435,8 +442,8 @@ function writePage() {
       : '';
   };
   const compareHtml =
-    block('Authored (M9.982) in game beside the mockups (A pile, D knoll)', 'compare-authored', authCompares) +
-    block('Procedural (M9.98) in game beside the mockups (A pile, D knoll)', 'compare', compares);
+    block('Authored (M9.982) in game beside the mockups (A pile, D knoll)', 'compare', authCompares) +
+    block('Procedural (M9.98) in game beside the mockups (A pile, D knoll)', 'compare-procedural', compares);
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rock refuge: before, after${authored ? ', authored' : ''}</title>
@@ -456,6 +463,50 @@ ${sections.join('\n')}
 `;
   writeFileSync(join(SIDE, 'index.html'), html);
   console.log(`${keys.length} pairs → ${join(SIDE, 'index.html')}`);
+}
+
+/**
+ * M9.982: each authored close-up (close/authored, close/authored-phone) beside its formation's mockup, 720 px tall,
+ * into close/authored/compare-*.png, which `page` copies to the side-by-side's compare/ (M9.98's procedural set going to compare-procedural/). Old composites are
+ * removed first, so a re-capture never leaves a stale one behind.
+ */
+async function composeAuthored() {
+  const OUT = 'scripts/out/m998/close/authored';
+  const MOCK = join(SIDE, 'formations');
+  for (const f of readdirSync(OUT).filter((f) => f.startsWith('compare-'))) rmSync(join(OUT, f));
+  const url = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
+  const b = await chromium.launch();
+  const page = await b.newPage();
+  let n = 0;
+  for (const [name, rock, mock] of [['knoll', 'R1', 'D-cave-hillside.png'], ['pile', 'P1', 'A-boulder-pile.png']])
+    for (const tier of ['high', 'medium', 'low'])
+      for (const moment of ['calm', 'fire', 'apron'])
+        for (const suf of ['1x', '2x', '1x-phone']) {
+          const src = join(suf.endsWith('phone') ? 'scripts/out/m998/close/authored-phone' : OUT, `${moment}-${rock}-${tier}-${suf}.png`);
+          if (!existsSync(src)) continue;
+          const commit = JSON.parse(readFileSync(join(dirname(src), 'meta.json'), 'utf8')).commit ?? '';
+          const data = await page.evaluate(
+            async ([a, m, head, mockLabel]) => {
+              const load = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = u; });
+              const [ia, im] = await Promise.all([load(a), load(m)]);
+              const h = 720, top = 36, gap = 16;
+              const wa = Math.round((ia.width * h) / ia.height), wm = Math.round((im.width * h) / im.height);
+              const c = document.createElement('canvas');
+              c.width = wa + gap + wm; c.height = h + top;
+              const g = c.getContext('2d');
+              g.fillStyle = '#141414'; g.fillRect(0, 0, c.width, c.height);
+              g.drawImage(ia, 0, top, wa, h); g.drawImage(im, wa + gap, top, wm, h);
+              g.fillStyle = '#e6e6e6'; g.font = '16px sans-serif';
+              g.fillText(head, 8, 24); g.fillText(mockLabel, wa + gap + 8, 24);
+              return c.toDataURL('image/png').split(',')[1];
+            },
+            [url(src), url(join(MOCK, mock)), `in game, authored kit (${commit}): ${name} ${rock} ${moment} ${tier} ${suf}`, `mockup: ${mock}`],
+          );
+          writeFileSync(join(OUT, `compare-${name}-${moment}-${tier}-${suf}.png`), Buffer.from(data, 'base64'));
+          n++;
+        }
+  await b.close();
+  console.log(`${n} composites → ${OUT}/compare-*.png`);
 }
 
 try {
