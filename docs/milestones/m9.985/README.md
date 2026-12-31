@@ -109,3 +109,18 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 | `reduced` | a253cd89fb01dfbe | 914445590cd244cb |
 | `restart` | 90593b0572b983cb | eff194296e220a3a |
 | `tiers` | 38e8a2b74d3206e8 | 914756785c7cb800 |
+
+### WP-6: the frame budget at maximum followers
+
+- **Scene (criterion 56):** seed 3, autopilot to the first rock until the line is full (six: rabbit, rabbit, rabbit, deer, rabbit, rabbit; t ≈ 60.8 s, fox x ≈ 707), the line gathered behind the fox so all six are on screen, an owlet riding the fox and a second owlet fetched by its parent beside it (the swoop), then 2.2 s of play, the overlay read and `timeRender` for 2 s. `node scripts/m9985-perf.mjs <url> <label>` with `RIDER=1`; readings in the gitignored `scripts/out/m9985/perf/`.
+- **Machine:** Apple M1, 8 cores, 8 GB; headless Chromium 161, ANGLE Metal; 1280×720 at DPR 2; production builds (`vite preview`) of the baseline `d7b0c72` and of WP-5 `72428af`, run alternately, three pairs per tier.
+
+| Tier | Draws before → after (target) | Triangles before → after (target) | p95 ms before | p95 ms after | Median Δ p95 |
+| --- | --- | --- | --- | --- | --- |
+| High | 70 → 65 (84) | 135.3k → 137.9–140.2k (285.6k) | 35.8, 31.4, 32.9 | 37.0, 28.9, 32.8 | **−0.1** (pairs +1.2, −2.5, −0.1) |
+| Medium | 63 → 59 (71) | 82.2–82.8k → 84.7–85.2k (152.4k) | 28.3, 21.1, 25.9 | 25.8, 20.3, 27.8 | −0.8 (−2.5, −0.8, +1.9) |
+| Low | 44 → 40 (47) | 36.0k → 39.5–39.7k (53.8k) | 17.4, 14.8, 16.4 | 16.1, 16.3, 16.8 | +0.4 (−1.3, +1.5, +0.4) |
+
+- **Criterion 57:** every tier is inside its draw and triangle targets, and the High p95 is within +1.0 ms of the baseline (median −0.1 ms; single pairs on this machine vary by ±2.5 ms). The line-only scene (no riders) gives the same picture: seven High pairs, median +0.3 ms.
+- **Criterion 58, the Low path:** skinned everywhere ([decision 27](decisions.md)); `e2e/m9985-skeletons.spec.ts` pins it. Low on the phone is not yet measured (Q1).
+- **Bundle (criterion 65):** `index` 303.28 / 97.52 kB unchanged; `ThreeRenderer` 980.84 / 295.11 → 999.91 / 301.85 kB (raw / gzip), +6.7 kB gzip on the load path ([decision 28](decisions.md)).
