@@ -184,13 +184,6 @@ function hashArray(a: ArrayLike<number> & { buffer?: ArrayBufferLike; byteOffset
   return h.digest();
 }
 
-/**
- * M9.985 R2 fix (decisions 33, 35): the deer's huddle fold and the rabbit's knee move the whole-scene phases. Held here
- * for one commit; the next commit empties this set and re-pins with the before → after hashes.
- */
-const PENDING_REPIN: ReadonlySet<'phases'> = new Set(['phases']);
-const pinned = (key: 'phases'): typeof it | typeof it.skip => (PENDING_REPIN.has(key) ? it.skip : it);
-
 describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => {
   const phases: Record<string, string> = {};
   const foxPhases: Record<string, string> = {};
@@ -593,17 +586,17 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     `);
   });
 
-  pinned('phases')('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
+  it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
     expect(phases).toMatchInlineSnapshot(`
       {
         "build": "1d5974790ae4a795",
         "destroy": "c6899be6183b9616",
-        "over": "f8ee342745841574",
-        "play": "aaadd57bf6790999",
-        "reduced": "059cac8fd25954d3",
-        "restart": "9dc1ece8d73a14d3",
-        "tiers": "c982040834c2d832",
-        "title": "fec0d251ee8879cf",
+        "over": "bab1188d4ab686f2",
+        "play": "1c7ed83cdbe695d5",
+        "reduced": "ab9d4e21b19bd853",
+        "restart": "0c64faaeddd105a5",
+        "tiers": "0b75b4e19b7d306d",
+        "title": "d0fe07fde569031f",
       }
     `);
   });
