@@ -175,6 +175,23 @@ The re-pin (criterion 60) came after sign-off, in one commit (WP-7 below).
 
   No render or rider pin moved, so there is no re-pin. `ThreeRenderer` is 302.58 kB gzip (+0.53).
 
+### R2 fix pass (code review and QA defects)
+
+- **Riders on an authored fox's `socket_back` ([decision 34](decisions.md), `e9ebc65`):** the seat now goes through the socket's full rest frame, read with the body's pose neutralised, at build and after a tier swap. ★`fox.test` "seats the riders where the procedural fox does on an authored fox fitted to a non-unit scale with a turned socket" and "keeps that seat after a tier swap made while the body is pitched and squashed" match the procedural fox's seat matrices to 1e-4; both fail on the old code (0.13 m off), and the second also fails without the neutralised body. No pin moved.
+- **Leg-body gap (criterion 14; R2 rows 1, 2; `da78d11`):** measured with QA's `legGap.fixture` (bound 2 mm × S).
+
+  | Where | Before | After |
+  | --- | --- | --- |
+  | Deer, lying-down fold (model units, per unit of scale) | 76.4 mm | 0 |
+  | Deer, sheltered in the view, S 1 | 0.145 m | 0 |
+  | Rabbit gait, S 1 / 1.9 | 6.99 / 12.83 mm | 0 / 0 |
+  | Rabbit running in the view (following, committed, scattered, fled) | 7.6–11 mm | 0 |
+
+  Close-ups, before (left) against after (right): `scripts/out/m9985/fix-close/deer-before-after.png` (huddle, side and rear) and `rabbit-before-after.png` (run at four phases); single shots beside them.
+- **Re-pin (`c133a93`, its own commit):** `over` f8ee342745841574 → bab1188d4ab686f2, `play` aaadd57bf6790999 → 1c7ed83cdbe695d5, `reduced` 059cac8fd25954d3 → ab9d4e21b19bd853, `restart` 9dc1ece8d73a14d3 → 0c64faaeddd105a5, `tiers` c982040834c2d832 → 0b75b4e19b7d306d, `title` fec0d251ee8879cf → d0fe07fde569031f. `build`, `destroy`, the fox subtree, the leak, `riders.pin`, GOLDEN and the value pins hold.
+- **Fixture artefact (R2 row 3):** recorded as [decision 36](decisions.md); its relative test is unchanged.
+- `ThreeRenderer` is 302.62 kB gzip (+0.04).
+
 ## Criteria ledger
 
 The engineer's ledger at sign-off; QA re-checks it. ★ means a test added in this milestone.
@@ -185,7 +202,7 @@ The engineer's ledger at sign-off; QA re-checks it. ★ means a test added in th
 | 5–7, 9 | Done | ★`species.test` (skeleton, weight 1 per vertex); `followerDraw` skinned pool; the batch channels are deleted and knip passes; the parent owl stays batched |
 | 8 | Done, by decision | Budgets rabbit 662 and deer 1036 ([decisions 14](decisions.md), [29](decisions.md)); owlet ≤ 240; parent owl ≤ 640 |
 | 10–13 | Done | ★`species.test` (four legs); close-ups (`side/pairs`); owner preview ([decision 30](decisions.md)) |
-| 14 | **Fails (QA)** | ★`legSolver.test` and ★`view.m9985.test` (QA) measure it: the rabbit's near knee (R2 row 1) and the sheltered deer's folded thighs (R2 row 2) leave the hull |
+| 14 | Done (R2 fix pass) | ★`legSolver.test` and ★`view.m9985.test` (QA) measure it; R2 rows 1 and 2 fixed ([decisions 33](decisions.md), [35](decisions.md)), the `it.fails` now pass as `it`; the `test-quadruped` stays relative ([decision 36](decisions.md)) |
 | 15 | Done | Close-ups (deer, every state); preview |
 | 16, 18–22, 24, 30, 32 | Done | ★`legSolver.test` (criteria 18–22, 24, 30, 32) |
 | 17, 59 | Done, by decision | The fox keeps its own solver; its parity moved only with P19's reset ([decision 26](decisions.md), accepted, re-pinned in `2d992c3`); GOLDEN, sim, terrain and value pins hold; `src/sim` and `src/agents` have no diff |
@@ -248,7 +265,7 @@ Scope: `git diff ed097c8..HEAD` (M9.982's asset rounds 3 and 3.1 with `core_low`
 | 8 | `sp` budgets; decisions 14 and 29 |
 | 10, 12, 13, 15 | Evidence (close-ups, preview) |
 | 11 | `sp` four legs |
-| 14 | ★`ls` "keeps the top of each of the deer's upper legs inside or touching its body through its gait", ★`it.fails` the rabbit's (R2 row 1), ★"measures the rabbit's gap at rest as 0 and its worst on the near hind knee mid-gait", ★"opens no more than a swinging corner's worth beyond the shipped test-quadruped's own rest gap …" (R2 row 3), ★can-fail check. ★`v85` `it.fails` "keeps every upper-leg top of the rabbit / deer inside the body hull in every sim state" (R2 rows 1, 2), ★"keeps the deer inside the bound in every state but sheltered, and the rabbit in every state it stands still in" |
+| 14 | ★`ls` "keeps the top of each of the deer's upper legs inside or touching its body through its gait", ★the rabbit's (R2 row 1, fixed), ★the deer's lying-down fold at 0..1 (R2 row 2, fixed), ★"opens no more than a swinging corner's worth beyond the shipped test-quadruped's own rest gap …" (R2 row 3), ★can-fail check. ★`v85` "keeps every upper-leg top of the rabbit / deer inside the body hull in every sim state" (R2 rows 1, 2, fixed) |
 | 16, 18–22, 24, 30 | `ls` (planted feet at every speed and scale, ±20 % bones, bound, walk/trot, stride × cadence, head steady, wading) |
 | 17, 59 | Decision 26; `rp`, GOLDEN and value pins hold; `src/sim` and `src/agents` have no diff |
 | 23, 31, 35, 39, 40, 43, 48, 55 | Evidence (close-ups, game pairs, preview) |
@@ -275,15 +292,15 @@ Scope: `git diff ed097c8..HEAD` (M9.982's asset rounds 3 and 3.1 with `core_low`
 
 **M9.982 follow-up (decisions 63–72, `core_low`).** ★`rks` "picks the same core on every tier for rocks swept finely across the mass and reach thresholds, at every actor scale" (heights 2 m to `LOW_MASS_M` + 0.5 m in 2.5 cm steps, shelters ±10 %, four scales), ★"assembles each rock identically however the tiers are visited". Both pass: the tiers' few-centimetre `core_low` differences never flip the rule.
 
-**Counts.** 66 criteria by the pm-spec's tags: 38 `[unit]`, 14 `[evidence]`-only, 13 `[review]`-only, 1 `[e2e]`-only (64). QA added tests for criteria 3, 14, 25, 27, 28, 32, 38, 45, 49, 56, 58 and 62. One fails its test (14: R2 rows 1, 2); two have evidence gaps (57 phone at Low, 61 reduced motion and reduced flash).
+**Counts.** 66 criteria by the pm-spec's tags: 38 `[unit]`, 14 `[evidence]`-only, 13 `[review]`-only, 1 `[e2e]`-only (64). QA added tests for criteria 3, 14, 25, 27, 28, 32, 38, 45, 49, 56, 58 and 62. One failed its test (14: R2 rows 1, 2; fixed since in `da78d11`); two have evidence gaps (57 phone at Low, 61 reduced motion and reduced flash).
 
 ## Defect ledger (R2)
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | M9.985 | Game QA | QA | Minor | Render (motion) | — | Criterion 14: the rabbit's near hind knee (the top of the shank on `hind_upper_r`, `procedural/rabbit/body.ts:168`) leaves the body/haunch hull while it runs: 3.9 mm per unit of scale, 7.6–11 mm in the world in following, committed, scattered and fled, against 4–5.7 mm. The far knee and every standing state are inside. Pinned: `legSolver.test` and `view.m9985.test` `it.fails` | — |
-| 2 | M9.985 | Game QA | QA | Major | Render (motion) | — | Criterion 14: a sheltered deer folds its legs (`DEER_POSE_3D.legs.fold2` 1.25 rad, `config/look/actors/deer.ts:43`, applied at `legSolver.ts:251`) and both thigh tops swing out of the haunch: 76 mm per unit of scale, about 0.145 m in the world at S 1 against 3.8 mm. Every other deer state passes. Needs an owner look at the huddle close-up. Pinned: `view.m9985.test` `it.fails` | — |
-| 3 | M9.985 | Game QA | QA | Observation | Content (fixture) | — | The shipped `test-quadruped`'s leg boxes (`scripts/assets/make-fixtures.ts:26`) straddle the body box's edge at rest (fore 15.6 mm, hind 7 mm outside), so criterion 14's absolute bound can't hold for it whatever the pose code does. QA checks the pose code's share instead (≤ 6 mm beyond its rest gap) | — |
+| 1 | M9.985 | Game QA | QA | Minor | Render (motion) | — | Criterion 14: the rabbit's near hind knee (the top of the shank on `hind_upper_r`, `procedural/rabbit/body.ts:168`) leaves the body/haunch hull while it runs: 3.9 mm per unit of scale, 7.6–11 mm in the world in following, committed, scattered and fled, against 4–5.7 mm. The far knee and every standing state are inside. Pinned: `legSolver.test` and `view.m9985.test` `it.fails` | `da78d11` (decision 35), re-pin `c133a93` |
+| 2 | M9.985 | Game QA | QA | Major | Render (motion) | — | Criterion 14: a sheltered deer folds its legs (`DEER_POSE_3D.legs.fold2` 1.25 rad, `config/look/actors/deer.ts:43`, applied at `legSolver.ts:251`) and both thigh tops swing out of the haunch: 76 mm per unit of scale, about 0.145 m in the world at S 1 against 3.8 mm. Every other deer state passes. Needs an owner look at the huddle close-up. Pinned: `view.m9985.test` `it.fails` | `da78d11` (decision 33), re-pin `c133a93` |
+| 3 | M9.985 | Game QA | QA | Observation | Content (fixture) | — | The shipped `test-quadruped`'s leg boxes (`scripts/assets/make-fixtures.ts:26`) straddle the body box's edge at rest (fore 15.6 mm, hind 7 mm outside), so criterion 14's absolute bound can't hold for it whatever the pose code does. QA checks the pose code's share instead (≤ 6 mm beyond its rest gap) | Not a defect: kept relative ([decision 36](decisions.md)) |
 
 ## Still weak
 
@@ -291,7 +308,7 @@ Scope: `git diff ed097c8..HEAD` (M9.982's asset rounds 3 and 3.1 with `core_low`
   - The foreleg passes the ±20 % check, but only at the limit at top speed.
   - Feet slip for one 0.25–0.3 s gait blend (rabbit and deer). Fixing it needs plant memory per leg in the pooled pose layer ([decision 29](decisions.md)).
 - **The rabbit's fast bound passes 30° per frame (criterion 29, [decision 31](decisions.md)):** its fore paw turns about 62° between frames at run speed (75° at the worst phase), and 70° in Fear. It's the gait itself, not a change: the short paw's two-bone reach is near full extension while the foot stays planted. Meeting 30° needs a gait retune or a looser plant (criterion 18): an owner and architect call.
-- **Leg-body gap (criterion 14):** fails for the rabbit's near knee while it runs and for the sheltered deer (R2 rows 1 and 2, pinned `it.fails`). The authored `test-quadruped`'s leg boxes straddle its body box at rest, so it is checked against its own rest gap (R2 row 3).
+- **Deer huddle:** the hind thigh now folds 0.45 rad, so the lying deer's hind leg reads as tucked rather than fully folded ([decision 33](decisions.md)); the owner hasn't seen the new close-up. The authored `test-quadruped` is checked against its own rest gap ([decision 36](decisions.md)).
 - **Criterion 61:** reduced motion and reduced flash aren't shot; the studio stage fixes both flags off.
 - **Riders:**
   - They don't absorb the fox's leg bob, and they have no jump response.
