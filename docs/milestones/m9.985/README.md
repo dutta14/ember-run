@@ -124,3 +124,55 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 - **Criterion 57:** every tier is inside its draw and triangle targets, and the High p95 is within +1.0 ms of the baseline (median −0.1 ms; single pairs on this machine vary by ±2.5 ms). The line-only scene (no riders) gives the same picture: seven High pairs, median +0.3 ms.
 - **Criterion 58, the Low path:** skinned everywhere ([decision 27](decisions.md)); `e2e/m9985-skeletons.spec.ts` pins it. Low on the phone is not yet measured (Q1).
 - **Bundle (criterion 65):** `index` 303.28 / 97.52 kB unchanged; `ThreeRenderer` 980.84 / 295.11 → 999.91 / 301.85 kB (raw / gzip), +6.7 kB gzip on the load path ([decision 28](decisions.md)).
+
+### WP-7 prep: the owner's side by side
+
+Images are in the gitignored `scripts/out/m9985/` (never committed):
+
+- **Studio, every animal and state:** `side/index.html` shows 100 pairs, before (`d7b0c72`, the baseline, in a worktree's studio) beside after, side-on and three-quarter, at 35 % and 85 % of each state (`ROOT=<baseline checkout> node scripts/m9985-shots.mjs <studio> <label>`). The rabbit and deer gain a **Walk** state, which has no before.
+- **Game, every tier:** `game/seed3-*.png` and `game/seed20261225-*.png` show the WP-6 scene (a full line and a riding owlet), before beside after, on High, Medium and Low.
+
+**Preview (owner):**
+
+- **Game on :5199 (this checkout):** `http://localhost:5199/?seed=20261225`, `?seed=20261226` and `?seed=20261227`. Add `&debug=1` for the frame budget overlay. Seed 3 is the WP-6 scene.
+- **Studio on :5191:** `http://localhost:5191/`. Pick Rabbit, Deer, Owlet or Parent owl, then each state (Walk, Run, Jump, Wade, Huddle, Fear, Climb out, Cheer; the owlet's Picked up; the parent's Swoop). The gait and pose sliders are under Movement.
+
+The re-pin (criterion 60) comes after sign-off, in one commit: `renderParity.test.ts` `PENDING_REPIN` (`phases`, `leak`, and `foxReset` once decision 26 is confirmed), and `riders.pin.test.ts` (`swoop`, `carried`).
+
+## Decisions taken (criterion 66)
+
+- **Fox solver:** the followers reuse the fox's `legIK` and `pawPath`, and the fox's own code is untouched. Its parity holds until P19's reset ([decision 26](decisions.md)).
+- **P18:** `BEAK_HINGE[2]` is read, not deleted ([decision 22](decisions.md)).
+- **Low path:** skinned everywhere, and the batch branch is retired ([decision 27](decisions.md)).
+- **Records:** every decision is in [decisions.md](decisions.md) (R1), and the pinned-test failures are in its R5 table.
+
+## M16 hand-off
+
+Each authored model replaces one procedural builder. It drops onto the same bones, and nothing else changes.
+
+| Authored model (M16 A2) | Replaces | Binds through |
+| --- | --- | --- |
+| Rabbit | `content/generators/procedural/rabbit/body.ts` (`rabbitRig`) | `bindQuadruped` and `poseQuadruped`, with gaits from `FOLLOWER_GAIT_3D` and leg lengths read from its bones |
+| Deer | `procedural/deer/body.ts` (`deerRig`) | The same |
+| Owlet | `procedural/owlet/body.ts` (`owletRig`) | `bindBird` (`beak_lower` optional, asset contract 2.2) |
+| Parent owl | `procedural/parent-owl/body.ts` (still batched, decision 5) | Its skeleton is M16's |
+| Fox | `procedural/fox/body.ts` | `bindQuadruped`; an authored fox seats the riders on its own `socket_back` node, the procedural one on its `body` bone (P15, decision 22) |
+
+## Defect ledger (R2)
+
+None found yet; QA and code review are still to come.
+
+## Still weak
+
+- **Rabbit:**
+  - Its haunch reads as a large disc side-on in the studio close-ups. The foreleg passes the ±20 % check, but only at the limit at top speed.
+  - Feet slip under the crouch cap while gaits blend.
+- **State poses (criteria 27–29):** checked through the studio replay, with no test of their own.
+- **Riders:**
+  - They don't absorb the fox's leg bob, and they have no jump response.
+  - P17's 5° rule is checked only across the switch.
+  - The authored fox's socket offsets are approximate.
+- **Pinned defaults:** the value pins keep the owlet's `discR` defaults (P12 scales them with `FACE_PLATE`).
+- **Low on the phone (Q1, D21):** not measured. Desktop timings vary by ±2.5 ms per pair, and the deltas are medians of three pairs.
+- **Bundle:** +6.7 kB gzip, with 0.35 kB paid back ([decision 28](decisions.md)).
+- **Fox parity:** waits on decision 26.

@@ -7,7 +7,8 @@
  *
  * Env: ANIMALS (comma list, default rabbit,deer,owlet,parentOwl), STATES (comma list of studio state ids, default
  * every state the animal has), TIMES (comma list of fractions of the state's duration, default 0.1,0.35,0.6,0.85),
- * VIEWS (comma list of yaw:pitch:zoom, default 0:5:0.55 side-on and 35:15:0.7 three-quarter), TIER (default high).
+ * VIEWS (comma list of yaw:pitch:zoom, default 0:5:0.55 side-on and 35:15:0.7 three-quarter), TIER (default high), ROOT
+ * (the checkout the studio serves, default this one; e.g. a baseline worktree for the before shots).
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -35,7 +36,7 @@ const page = await browser.newPage({ viewport: { width: W, height: H } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(base, { waitUntil: 'networkidle' });
-const root = resolve('.');
+const root = resolve(process.env.ROOT ?? '.');
 const ids = await page.evaluate(
   async ([root, W, H, tier]) => {
     const { Stage } = await import(`/@fs${root}/src/studio-api/stage.ts`);
