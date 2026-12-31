@@ -2,7 +2,7 @@ import { Group, Object3D } from 'three';
 import type { SocketName } from '../../../../content/contract';
 import { foxBoneName } from '../bindQuadruped';
 import { createActorLook, type ActorLook } from '../../look';
-import { buildFoxRig, foxGeometry } from '../../species/fox';
+import { buildFoxRig, foxGeometry } from './procedural/fox/body';
 import { FOX_BONE, FOX_TAIL_N } from '../../species/foxSkeleton';
 import { FOX_LOOK } from '../../species/motion';
 import type { ContentInstance, ContentModel, LookContext } from '../types';

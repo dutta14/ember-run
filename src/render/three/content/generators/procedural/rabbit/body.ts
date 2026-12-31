@@ -1,9 +1,9 @@
 import { Color, OctahedronGeometry, type BufferGeometry } from 'three';
-import { mergeOwned } from '../geometry';
-import { DEG, eye, ico, lin, loft, part, shape, smooth, type LoftPainter, type Shape } from './kit';
-import type { FollowerParts, Limb } from './types';
-import { PALETTE } from '../../../config/look/palette';
-import { RABBIT_COLORS_3D, RABBIT_POSE_3D } from '../../../config/look/actors/rabbit';
+import { mergeOwned } from '../../../../geometry';
+import { DEG, eye, ico, lin, loft, part, shape, smooth, type LoftPainter, type Shape } from '../../../../species/kit';
+import type { FollowerParts, Limb } from '../../../../species/types';
+import { PALETTE } from '../../../../../../config/look/palette';
+import { RABBIT_COLORS_3D, RABBIT_POSE_3D } from '../../../../../../config/look/actors/rabbit';
 
 /**
  * M4.5 A7: the cottontail (actor-fidelity-spec §5.2), rabbit-local units (feet y 0, facing +x).

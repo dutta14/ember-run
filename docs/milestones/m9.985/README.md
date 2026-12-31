@@ -25,4 +25,26 @@ Rabbits, deer and the owlet move onto the standard skeletons with real gaits: th
 
 ## Evidence
 
-_Filled by the engineer._
+### Pins (before WP-1)
+
+Commit `56b3a96`: `renderParity.test.ts` gains two digests per phase, pinned against untouched code ([decision 13](decisions.md)). **Fox** hashes the fox root's subtree (transforms, geometry, materials, uniforms); **world** hashes the scene minus the actors group, plus the call and GL trace. Ids are numbered by traversal, so a follower built from more objects can't shift them. The whole-scene phase hashes can't tell the fox from a follower, so these two are what "the fox's parity" and "nothing else moved" are checked against while the follower phases wait for the re-pin.
+
+Baseline: `loop.ts` 239 lines, `ThreeRenderer.ts` 197. Bundles (kB, gzip): `index` 303.28 (97.52), `ThreeRenderer` 980.84 (295.11), `gltf` 53.17 (16.03), `diagnostics` 7.89 (3.70), `budgetProbe` 3.82 (1.80), `perimeter` 3.03 (1.58).
+
+### WP-1: procedural bodies in one place
+
+Each body moved with `git mv` (no code change) to `src/render/three/content/generators/procedural/<species>/body.ts`: `fox`, `rabbit`, `deer`, `owlet` and `parent-owl`. The owls' shared plumage and head (`owletColors`, the down painter, `head`, `lowerBeak`) went to `procedural/owl/head.ts`. Shared motion and skeleton modules (`species/kit`, `gait`, `foxSkeleton`, `deerFrame`, `motion`, `owlMotion`) stay in `species/`. The value pins keep their kickoff keys and re-point only their imports.
+
+**Guard** (`generators.guard.test.ts`, criteria 1–2): every file under `procedural/` is a builder. Outside `generators/`, nothing may import one. Inside `generators/`, only the content entries (`fox.ts`, `followers.ts`) may. A species folder may not import another species' folder, except the shared `owl/` kit. The fixture plants three bad imports (a non-entry generator, an actor module, deer → rabbit) and one allowed import (owlet → `owl/`), and checks the folder list.
+
+**Scratch-copy delete** (criterion 3; a copy outside the checkout, `npx tsc --noEmit`):
+
+| Folder deleted | Production files with errors | Test files with errors (they pin that body) |
+| --- | --- | --- |
+| `procedural/deer/` | `generators/followers.ts` only | `species.test.ts`, `valuePins.moved.test.ts` |
+| `procedural/rabbit/` | `generators/followers.ts` only | `species.test.ts`, `valuePins.moved.test.ts`, `s1Contract.test.ts` |
+| `procedural/fox/` | `generators/fox.ts` only | `species.test.ts`, `valuePins.moved.test.ts`, `contract.test.ts` |
+| `procedural/owlet/` | `generators/followers.ts` only | `species.test.ts` |
+| `procedural/parent-owl/` | `generators/followers.ts` only | `species.test.ts` |
+
+**Parity** (criterion 4): every whole-scene phase hash, the fox digests and the world digests are unchanged in the WP-1 commit. The full suite passes.

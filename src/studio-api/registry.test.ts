@@ -78,11 +78,13 @@ describe('studio registry', () => {
   });
 
   it("places each animal colour under every animal whose species code reads it", () => {
-    for (const a of ['rabbit', 'deer', 'owlet'] as const) {
-      const text = readFileSync(join(__dirname, `../render/three/species/${a}.ts`), 'utf8');
+    // M9.985: each body's procedural folder; the owls' shared head and plumage (`owl/`) is read by both owls.
+    const bodies = { rabbit: ['rabbit/body'], deer: ['deer/body'], owlet: ['owl/head', 'owlet/body', 'parent-owl/body'] } as const;
+    for (const [a, files] of Object.entries(bodies)) {
+      const text = files.map((f) => readFileSync(join(__dirname, `../render/three/content/generators/procedural/${f}.ts`), 'utf8')).join('\n');
       for (const [, name] of text.matchAll(/PALETTE\.FIXED\.(\w+)/g)) {
         const p = placementOf(`palette.FIXED.${name}`);
-        // owlet.ts builds the parent owl too; which of the two draws a colour is the shown-means-drawn check's to say.
+        // The owl files build both owls; which of the two draws a colour is the shown-means-drawn check's to say.
         const readers: readonly string[] = a === 'owlet' ? ['owlet', 'parentOwl'] : [a];
         if (p) expect(p.animals.some((x) => readers.includes(x)), `palette.FIXED.${name} read by ${a}`).toBe(true);
       }

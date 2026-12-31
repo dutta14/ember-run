@@ -1,5 +1,5 @@
 import { Group, MeshBasicMaterial } from 'three';
-import { buildFoxRig, foxGeometry } from '../render/three/species/fox';
+import { buildFoxRig, foxGeometry } from '../render/three/content/generators/procedural/fox/body';
 import doc from '../../docs/design/asset-contract.md?raw';
 import { BIRD_BONES, BUDGETS, GENERATORS, KIT_CORES, KIT_MATERIAL, KIT_SOCKETS, KIT_WINGS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TREE_MATERIALS } from './contract';
 

@@ -1,8 +1,9 @@
 import type { BufferGeometry } from 'three';
-import { deer } from '../../species/deer';
+import { deer } from './procedural/deer/body';
 import type { FollowerId } from '../../species/motion';
-import { owlet, parentOwl } from '../../species/owlet';
-import { rabbit } from '../../species/rabbit';
+import { owlet } from './procedural/owlet/body';
+import { parentOwl } from './procedural/parent-owl/body';
+import { rabbit } from './procedural/rabbit/body';
 import type { FollowerParts } from '../../species/types';
 import type { ContentModel } from '../types';
 

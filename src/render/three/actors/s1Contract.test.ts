@@ -7,7 +7,7 @@ import { sunDir } from '../lighting';
 import { C_BED } from '../fire';
 import { DEG } from '../species/kit';
 import { FOLLOWER_MOTION } from '../species/motion';
-import { rabbit } from '../species/rabbit';
+import { rabbit } from '../content/generators/procedural/rabbit/body';
 import { restPose } from '../species/types';
 import { FollowerStates } from './followerStates';
 import type { ActorParts, FollowerMem, Placement, StateCtx } from './parts';

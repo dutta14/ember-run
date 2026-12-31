@@ -28,7 +28,7 @@ export const OWLET_3D = {
   ARM: 0.17,
 };
 
-/** Owlet plumage colours (3D), linearised at load by `species/owlet.ts`. */
+/** Owlet plumage colours (3D), linearised at load by `procedural/owl/head.ts`. */
 export const OWLET_COLORS_3D = {
   belly: 0x9a8a76,
   buff: 0x7a6a58,

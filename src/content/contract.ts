@@ -47,7 +47,7 @@ export const KIT = { footY: 0.02, centreFrac: 0.1, socketY: 0.05, socketZ: 0.1, 
 /** [bone, parent]; the first bone is the root. `_l` / `_r` are the animal's own sides (`_l` at +X in glTF space). */
 type BoneTable = readonly (readonly [name: string, parent: string | null])[];
 
-/** Today's fox rig (`species/fox.ts` BONES) under contract names; then `tail_0 … tail_n`, n ≥ 1, each parented to the one before. */
+/** Today's fox rig (`procedural/fox/body.ts` BONES) under contract names; then `tail_0 … tail_n`, n ≥ 1, each parented to the one before. */
 export const QUADRUPED_BONES: BoneTable = [
   ['body', null],
   ['hind', 'body'],

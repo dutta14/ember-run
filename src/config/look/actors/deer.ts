@@ -20,7 +20,7 @@ export const DEER_FRAME_3D = {
   NECK_LEN: 0.32,
 };
 
-/** Deer coat colours (3D), linearised at load by `species/deer.ts`. */
+/** Deer coat colours (3D), linearised at load by `procedural/deer/body.ts`. */
 export const DEER_COLORS_3D = {
   back: 0x6e452c,
   belly: 0xe8dcc8,

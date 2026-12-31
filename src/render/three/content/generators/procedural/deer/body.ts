@@ -1,11 +1,11 @@
 import { BoxGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, OctahedronGeometry } from 'three';
-import { ACTOR_ART } from '../../../config/look/actors/shared';
-import { airKey } from './gait';
-import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from './kit';
-import { deerHeadX, deerHeadY, NECK_UP } from './deerFrame';
-import type { FollowerParts, Limb, LimbPose } from './types';
-import { DEER_3D, DEER_FRAME_3D, DEER_COLORS_3D, DEER_POSE_3D } from '../../../config/look/actors/deer';
-import { PALETTE } from '../../../config/look/palette';
+import { ACTOR_ART } from '../../../../../../config/look/actors/shared';
+import { airKey } from '../../../../species/gait';
+import { DEG, ico, lin, loft, smooth, part, shape, type LoftPainter, type Painter, type Shape } from '../../../../species/kit';
+import { deerHeadX, deerHeadY, NECK_UP } from '../../../../species/deerFrame';
+import type { FollowerParts, Limb, LimbPose } from '../../../../species/types';
+import { DEER_3D, DEER_FRAME_3D, DEER_COLORS_3D, DEER_POSE_3D } from '../../../../../../config/look/actors/deer';
+import { PALETTE } from '../../../../../../config/look/palette';
 
 /**
  * Design spec §1: a low-poly doe in fox-local units (the rabbit render scale is 1.5× the fox's, hence `scale`).
