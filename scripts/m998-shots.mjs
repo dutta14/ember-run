@@ -106,7 +106,20 @@ const state = (page, id) =>
     };
   }, id);
 
-const plan = (page, id) => page.evaluate((id) => window.__ember.autopilot({ refuge: id, backburnOffset: null, mode: 'stay', holdS: 120 }), id);
+/**
+ * Autopilot to rock `id`, then wait (frames running) until its formation's kit is ready: the fast-forward draws no frames, so
+ * without this it carries the rock into view before its kit parses and the shot shows decision 10's stand-in (the rock
+ * keeps it while in view, decision 40). In play the rock is minutes away when the kits load (decision 60, decision 70).
+ */
+async function plan(page, id, name = '') {
+  await page.evaluate((id) => window.__ember.autopilot({ refuge: id, backburnOffset: null, mode: 'stay', holdS: 120 }), id);
+  // The rock's formation from its name (`pile-…`, `knoll-…`); other names wait for whichever kit the world asked for.
+  const formation = /^(pile|knoll)/.exec(name)?.[1] ?? null;
+  await page.waitForFunction((f) => {
+    const k = window.__ember.diagnostics({ content: true })?.content?.rockKits;
+    return f ? k?.[f] != null : k?.pile != null || k?.knoll != null;
+  }, formation, { timeout: 120000, polling: 250 });
+}
 
 /**
  * Fast-forward with a predicate over (world, rock), then draw a few real frames (a paused fast-forward leaves the
@@ -172,7 +185,7 @@ async function side() {
         if (want(`i-${tag}`) || want(`iii-${tag}`)) {
           const { page } = await openGame({ seed: R.seed, ...c, view });
           const rock = await findRock(page, R.nth);
-          await plan(page, rock.id);
+          await plan(page, rock.id, R.name);
           const a = await ffUntil(page, rock, `w.fox.x >= rock.x0 - 40`, 300);
           await shoot(page, join(dir, `i-${tag}.png`));
           meta.shots[`i-${tag}`] = { scene: '(i) approach', rock: R.name, seed: R.seed, ...c, view, def: rock, reason: a.reason, at: await state(page, rock.id) };
@@ -187,7 +200,7 @@ async function side() {
         if (want(`ii-${tag}`)) {
           const { page } = await openGame({ seed: R.seed, ...c, view });
           const rock = await findRock(page, R.nth);
-          await plan(page, rock.id);
+          await plan(page, rock.id, R.name);
           await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
           await teleportLine(page, rock);
           if (process.env.DEBUG) console.log('teleported', JSON.stringify(await state(page, rock.id)));
@@ -324,7 +337,7 @@ async function close() {
       if (want('calm')) {
         const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
         await teleportLine(page, rock);
         await page.keyboard.press('Escape');
@@ -344,7 +357,7 @@ async function close() {
       if (want('fire')) {
         const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 4`, 400);
         await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
         await page.waitForTimeout(1200);
@@ -356,7 +369,7 @@ async function close() {
         // The near apron fully alight (the front past x0): the low, broken flames over the thin fuel.
         const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 + 3`, 400);
         await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
         await page.waitForTimeout(1200);
@@ -385,7 +398,7 @@ async function scale() {
       VIEW[vname] = vp;
       const { page } = await openGame({ seed: R.seed, tier: 'high', dpr: 1, view: vname });
       const rock = await findRock(page, R.nth);
-      await plan(page, rock.id);
+      await plan(page, rock.id, R.name);
       await ffUntil(page, rock, `w.followers.line.length >= 3 && w.fox.x >= rock.x0 - 40`, 300);
       const m = await page.evaluate(() => {
         const e = window.__ember;
@@ -429,7 +442,7 @@ async function perf() {
       if (scene === 'a') {
         // Calm: the line staged 55 m before x0 with the director held off (as in moment (ii)); the fox runs on (it
         // never stands still), so the 120-frame window (≈ 2 s at 8.5 m/s) has the rock 55 → 38 m ahead.
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 80`, 300);
         await page.evaluate((x0) => {
           const w = window.__ember.world;
@@ -441,7 +454,7 @@ async function perf() {
           for (const r of w.followers.rabbits) if (r.state === 'following') (r.x = w.fox.x - 2), (r.y = w.terrain.heightAt(r.x));
         }, rock.x0);
       } else {
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 10`, 400);
       }
       const at0 = await state(page, rock.id);
@@ -542,23 +555,28 @@ ${sections.join('\n')}
 }
 
 /**
- * M9.982: each authored close-up (close/authored, close/authored-phone) beside its formation's mockup, 720 px tall,
+ * M9.982: each authored close-up (close/authored, close/authored-phone, or COMPARE_SRC / COMPARE_PHONE) beside its formation's mockup, 720 px tall,
  * into close/authored/compare-*.png, which `page` copies to the side-by-side's compare/ (M9.98's procedural set going to compare-procedural/). Old composites are
  * removed first, so a re-capture never leaves a stale one behind.
  */
 async function composeAuthored() {
   const OUT = 'scripts/out/m998/close/authored';
+  // COMPARE_SRC / COMPARE_PHONE: the close-up sets to compose (default the WP-3 sets); COMPARE_ROCKS: each formation's
+  // rock name in them (`knoll=knoll-tall,pile=pile-tall`; default R1 / P1).
+  const SRC = process.env.COMPARE_SRC ?? OUT;
+  const PHONE = process.env.COMPARE_PHONE ?? 'scripts/out/m998/close/authored-phone';
+  const names = Object.fromEntries((process.env.COMPARE_ROCKS ?? 'knoll=R1,pile=P1').split(',').map((p) => p.split('=')));
   const MOCK = join(SIDE, 'formations');
   for (const f of readdirSync(OUT).filter((f) => f.startsWith('compare-'))) rmSync(join(OUT, f));
   const url = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
   const b = await chromium.launch();
   const page = await b.newPage();
   let n = 0;
-  for (const [name, rock, mock] of [['knoll', 'R1', 'D-cave-hillside.png'], ['pile', 'P1', 'A-boulder-pile.png']])
+  for (const [name, rock, mock] of [['knoll', names.knoll, 'D-cave-hillside.png'], ['pile', names.pile, 'A-boulder-pile.png']])
     for (const tier of ['high', 'medium', 'low'])
       for (const moment of ['calm', 'fire', 'apron'])
         for (const suf of ['1x', '2x', '1x-phone']) {
-          const src = join(suf.endsWith('phone') ? 'scripts/out/m998/close/authored-phone' : OUT, `${moment}-${rock}-${tier}-${suf}.png`);
+          const src = join(suf.endsWith('phone') ? PHONE : SRC, `${moment}-${rock}-${tier}-${suf}.png`);
           if (!existsSync(src)) continue;
           const commit = JSON.parse(readFileSync(join(dirname(src), 'meta.json'), 'utf8')).commit ?? '';
           const data = await page.evaluate(
