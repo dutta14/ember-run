@@ -92,7 +92,9 @@ C = {
     'moss': 0x4f5a2a, 'moss_lo': 0x4a5528, 'moss_tip': 0x74823a, 'moss_dry': 0x6a6638,
     # Round 3: the turf greener (linear green lead ~0.2-0.4), so the game's meadow pull, lift and fill (decision 51)
     # take the upper turf to the meadow's tone (ΔE <= 8); was 0x5e6533 / 0x52633a / 0x726e3c / 0x44502a.
-    'turf': 0x5a6831, 'turf_green': 0x4e6634, 'turf_dry': 0x6c703c, 'turf_hollow': 0x43562a,
+    # Round 3.1: bluer and less yellow at the same lightness (the game's warm light eats blue; core_tall read
+    # yellow-olive against the meadow, decision 70); was 0x5a6831 / 0x4e6634 / 0x6c703c / 0x43562a.
+    'turf': 0x60825c, 'turf_green': 0x56805e, 'turf_dry': 0x6c8462, 'turf_hollow': 0x4a6c50,
 }
 
 
@@ -1342,8 +1344,9 @@ def decimate_parts(src, target, name, kinds):
     """Round 3 (the knoll's Low): decimate each loose part (a block, a boulder, the turf shell, the tunnel) on its own,
     so a collapse never drags one part's vertices across another's (the spikes and slivers of a global collapse) and
     every block stays a clean angular rock. Each part gets a share of `target` by its triangle count, at least
-    PARAMS['part_min'] triangles; parts that would get fewer are dropped (tiny, hidden-ish pebbles), except the
-    tunnel's: they back the game's veils, and stay whole when tiny. The turf shell and the tunnel get a boost
+    PARAMS['part_min'] triangles. Only genuine pebbles (fewer than 2 × part_min faces as authored) may be dropped
+    when their share falls below that; any larger part keeps at least part_min (round 3.1: dropping a frame block
+    opened a hole in core_low's inner wall, decision 68). The tunnel's parts stay as authored. The turf shell and the tunnel get a boost
     (PARAMS['part_boost']): a coarse dome reads jagged, a coarse tunnel bulges into the mouth and hides the followers.
     On a core, parts centred within PARAMS['part_mouth'][0] m of the mouth's middle get a further
     PARAMS['part_mouth'][1]× (the frame's blocks keep the opening's shape)."""
@@ -1380,13 +1383,14 @@ def decimate_parts(src, target, name, kinds):
         if kk == KIND_TUNNEL:
             guard.add(k)
     pmin = PARAMS['part_min']
-    # Guarded fragments too small to decimate cleanly stay as authored.
-    fixed = [k for k in guard if len(parts[k]) <= 2 * pmin]
+    # The tunnel's parts stay as authored (a collapsed wall opens the mouth to the world, decision 68).
+    fixed = sorted(guard)
     fixed_tris = sum(len(parts[k]) for k in fixed)
     keep = [k for k in range(len(parts)) if k not in fixed]
     while True:
         share = (target - fixed_tris) * sizes[keep] / sizes[keep].sum()
-        small = [i for i, s_ in zip(keep, share) if s_ < pmin and i not in guard]
+        # Only pebbles go: a big block (a frame stone) whose share is small keeps pmin (decision 68's hole).
+        small = [i for i, s_ in zip(keep, share) if s_ < pmin and i not in guard and len(parts[i]) < 2 * pmin]
         if not small:
             break
         keep.remove(min(small, key=lambda i: sizes[i]))
@@ -1397,7 +1401,7 @@ def decimate_parts(src, target, name, kinds):
         out = bmesh.new()
         total = 0
         alloc = list(zip(fixed, [len(parts[k]) for k in fixed]))
-        alloc += list(zip(keep, (target * scale - fixed_tris) * sizes[keep] / sizes[keep].sum()))
+        alloc += list(zip(keep, np.maximum((target * scale - fixed_tris) * sizes[keep] / sizes[keep].sum(), pmin)))
         for i, t in alloc:
             t = max(t, 4)
             pb = bm.copy()
