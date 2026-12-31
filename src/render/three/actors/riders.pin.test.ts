@@ -13,18 +13,11 @@ import { Riders } from './riders';
 /**
  * M9.97 QA: the two paths render parity does not reach (decision 19), pinned from the untouched code at `8f6f038`:
  * the owlet look-around (`lookYaw`, also the idle look) and the carried owlets' pose (`Riders.drawRider`, the rest
- * head yaw). The call and swoop curves and the call-arc rings ride along. Never edit the hashes.
+ * head yaw). The call and swoop curves and the call-arc rings ride along. Never edit the hashes; the swoop and carried
+ * pins were re-pinned once, after the owner signed off M9.985 (P15, P17; decision 30).
  */
 /** Rounded to 1e-6: `hash3` multiplies a sine by 43,758, so a last-bit difference in `Math.sin` between CPUs (pinned on ARM, CI on x64) shows. */
 const hash = (xs: readonly number[]): string => createHash('sha256').update(xs.map((x) => (Math.round(x * 1e6) / 1e6 || 0).toString()).join()).digest('hex').slice(0, 16);
-
-/**
- * M9.985 decision 7: pins that P15 (the seat on `socket_back`, without the old bob lift) and P17 (the climb-out beat inside
- * the swoop) move on purpose, held at their old values (not re-pinned) until the owner signs off the preview. After
- * sign-off: empty this set and re-pin with `-u` in the same commit as render parity's (the README lists them).
- */
-const PENDING_REPIN: ReadonlySet<'swoop' | 'carried'> = new Set(['swoop', 'carried']);
-const pinned = (key: 'swoop' | 'carried'): typeof it | typeof it.skip => (PENDING_REPIN.has(key) ? it.skip : it);
 
 describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
   it('keeps the look-around curve', () => {
@@ -33,7 +26,7 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
     expect(hash(out)).toMatchInlineSnapshot(`"5070a2e54055df1c"`);
   });
 
-  pinned('swoop')('keeps the call and swoop curves', () => {
+  it('keeps the call and swoop curves', () => {
     const out: number[] = [];
     const cp: CallPose = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
     for (let a = 0; a < 6; a += 0.021) {
@@ -41,10 +34,10 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
       out.push(cp.stretch, cp.lean, cp.headPitch, cp.call);
     }
     for (const rm of [false, true]) for (let t = 0; t < 4; t += 0.019) out.push(...Object.values(swoopPose(t, 3, rm)).map(Number));
-    expect(hash(out)).toMatchInlineSnapshot(`"99e257ace8513b1d"`);
+    expect(hash(out)).toMatchInlineSnapshot(`"7672b4de620bceef"`);
   });
 
-  pinned('carried')('keeps the carried owlets\' pose (seat, steadying, head yaw)', () => {
+  it('keeps the carried owlets\' pose (seat, steadying, head yaw)', () => {
     const body = new Object3D();
     const root = new Object3D();
     root.add(body);
@@ -65,7 +58,7 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
         for (let i = 0; i < 2; i++) riders.drawRider(f, { kind: 'owlet', id: 3 + i } as unknown as Rabbit, i);
       }
     expect(out.length).toBeGreaterThan(0);
-    expect(hash(out)).toMatchInlineSnapshot(`"d811d9a1c8c727a8"`);
+    expect(hash(out)).toMatchInlineSnapshot(`"eaf2e447905e34f1"`);
   });
 
   it('keeps the call pose and its sound-arc rings', () => {
