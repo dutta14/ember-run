@@ -17,6 +17,7 @@ import { lambert } from '../../materials';
 import { veil, veilOf, worn, type RockPlant, type VeilRing } from '../../refugeKinds/rockDressing';
 import { crackStart, interiorVeil } from '../../refugeKinds/rockInterior';
 import { C_TUFT } from '../../refugeKinds/rockOutcrop';
+import { openingShare, type RockOpening } from '../../../shared/rockShelter';
 import { assembleRock, type KitPlacement, type KitShapes, type RockAssembly } from '../../refugeKinds/rockKit';
 import { buildShrubGeometry, buildTuftGeometry } from '../../terrain/understoreyGeometry';
 import type { LookContext, RockKitPlacer } from '../types';
@@ -40,6 +41,8 @@ export interface Kit {
   plant: MeshLambertMaterial;
   worn: MeshLambertMaterial;
   veil: MeshLambertMaterial;
+  /** The knoll's soft-edged veils (`VeilRing.soft`): the veil's look, faded by the mesh's vertex alpha. */
+  veilSoft: MeshLambertMaterial;
 }
 
 export function kitOf(ctx: LookContext): Kit {
@@ -56,6 +59,11 @@ export function kitOf(ctx: LookContext): Kit {
       ctx.fog,
       { color: 0x000000, transparent: true, opacity: ROCK_OUTCROP_3D.VEIL_OPACITY, depthWrite: false, side: DoubleSide },
       'er-fog-rock-veil',
+    ),
+    veilSoft: lambert(
+      ctx.fog,
+      { color: 0xffffff, vertexColors: true, transparent: true, opacity: ROCK_OUTCROP_3D.VEIL_OPACITY, depthWrite: false, side: DoubleSide },
+      'er-fog-rock-veil-soft',
     ),
   };
 }
@@ -203,7 +211,39 @@ export function fittedVeil(a: RockAssembly, shapes: KitShapes): BufferGeometry |
   const d0 = crackStart(inner, core, sock.l[2]) + ROCK_KIT_3D.START_VEIL_IN;
   const lead = a.formation === 'knoll' && first && ROCK_OUTCROP_3D.FACE_Z - first.z - d0 >= ROCK_KIT_3D.START_VEIL_GAP ? interiorVeil(inner, core, sock.l[2], d0) : null;
   const all = lead ? [lead, ...rings] : rings;
-  return all.length ? veilOf(all, quads) : null;
+  const shaped = a.formation === 'knoll' ? all.map((r) => pointedRing(r, a.opening)) : all;
+  return shaped.length ? veilOf(shaped, quads) : null;
+}
+
+/**
+ * The knoll's veil ring with a pointed dark core (owner preview, decision 50): M9.98's pointed opening (`openingShare`:
+ * its sides' powers and wobble) fitted `ARCH_INSET` m inside the ring's walls, its apex over the crack's middle, every
+ * point inside the walls. The ring keeps its measured outline (where the rock hides it); the veil is dark to the arch and
+ * fades out to the walls, so the authored crack, a flattened arch, no longer reads as a black doorway, and its own rock
+ * shows dimly round the dark, as in the mockup.
+ */
+export function pointedRing(r: VeilRing, o: RockOpening): VeilRing {
+  const N = ROCK_KIT_3D.INTERIOR_N;
+  const pts = r.ring;
+  // The ring: left foot, the left wall's N + 1 heights, the cap, the right wall's down, the right foot.
+  if (pts.length !== 2 * N + 5) return r;
+  const footL = pts[0] as readonly [number, number];
+  const cap = pts[N + 2] as readonly [number, number];
+  const floor = footL[1] + ROCK_OUTCROP_3D.RING_DROP;
+  const top = cap[1];
+  const bl = (pts[1] as readonly [number, number])[0] + ROCK_KIT_3D.ARCH_INSET;
+  const br = (pts[pts.length - 2] as readonly [number, number])[0] - ROCK_KIT_3D.ARCH_INSET;
+  if (br - bl < ROCK_KIT_3D.INTERIOR_MIN || !(top > floor)) return r;
+  const apexX = Math.min(br, Math.max(bl, cap[0]));
+  const edge = (side: -1 | 1, t: number): number => apexX + ((side < 0 ? bl : br) - apexX) * openingShare(o, side, t);
+  const core = pts.map(([x, y], i): [number, number] => {
+    if (i === N + 2) return [apexX, top];
+    const side = i < N + 2 ? -1 : 1;
+    const e = edge(side, (y - floor) / (top - floor));
+    // Inside the wall, never past the middle.
+    return [side < 0 ? Math.min(Math.max(x, e), apexX) : Math.max(Math.min(x, e), apexX), y];
+  });
+  return { ...r, core };
 }
 
 /**
@@ -251,7 +291,7 @@ export function rockKitPlacer(ctx: LookContext, src: RockKitSource): RockKitPlac
       const w = worn(x);
       const v = fittedVeil(a, src.shapes) ?? veil(x, a.formation === 'pile' ? ROCK_OUTCROP_3D.PILE_VEIL_SKIP : 0);
       const wm = new Mesh(w, k.worn);
-      const vm = new Mesh(v, k.veil);
+      const vm = new Mesh(v, v.getAttribute('color') ? k.veilSoft : k.veil);
       wm.userData.noShadow = vm.userData.noShadow = true;
       wm.renderOrder = 1;
       vm.renderOrder = 2;
@@ -275,7 +315,7 @@ export function rockKitPlacer(ctx: LookContext, src: RockKitSource): RockKitPlac
       mirrors.clear();
       if (!kit) return;
       for (const g of [kit.tuft, kit.shrub]) g.dispose();
-      for (const m of [kit.plant, kit.worn, kit.veil]) m.dispose();
+      for (const m of [kit.plant, kit.worn, kit.veil, kit.veilSoft]) m.dispose();
       kit = null;
     },
   };

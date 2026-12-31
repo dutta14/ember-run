@@ -133,6 +133,8 @@ function frames(g: BufferGeometry): { n: Vector3; t: Vector3; b: Vector3 }[] {
 }
 const reflect = (v: Vector3): Vector3 => new Vector3(-v.x, v.y, v.z);
 
+const FRAG = 'void main() {\n#include <map_fragment>\n#include <emissivemap_fragment>\nvec3 outgoingLight = vec3(0.0);\n#include <fog_fragment>\n}';
+
 describe('the kit draws in the scenery’s look, as the procedural rock (decision 49)', () => {
   it('takes the scenery’s full depth fog and none of the actor rim or lift', () => {
     for (const f of FORMATIONS) {
@@ -140,10 +142,27 @@ describe('the kit draws in the scenery’s look, as the procedural rock (decisio
       const d = DEFS[f][0] as RefugeDefOf<'rock'>;
       const inst = KITS[f].high.rockKit.place(slot, { def: d, detail: 'high', actorBase: 1.9, footAt: flat(d) });
       const m = slot.children.find((o): o is InstancedMesh => o instanceof InstancedMesh)?.material as MeshLambertMaterial;
-      const shader = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <emissivemap_fragment>\n#include <fog_fragment>' };
+      const shader = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: FRAG };
       m.onBeforeCompile(shader as never, undefined as never);
-      expect(shader.fragmentShader).not.toMatch(/erRim|uLift/);
+      expect(shader.fragmentShader).not.toMatch(/erRim|uLift\b/);
       expect(shader.fragmentShader).toMatch(/float erF = min\(/);
+      inst?.dispose();
+    }
+  });
+
+  it('pulls only the knoll’s turf toward the meadow and fills its shade (decision 51), leaving the pile’s stone and moss as authored', () => {
+    for (const f of FORMATIONS) {
+      const slot = new Group();
+      const d = DEFS[f][0] as RefugeDefOf<'rock'>;
+      const inst = KITS[f].high.rockKit.place(slot, { def: d, detail: 'high', actorBase: 1.9, footAt: flat(d) });
+      const m = slot.children.find((o): o is InstancedMesh => o instanceof InstancedMesh)?.material as MeshLambertMaterial;
+      const shader = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <project_vertex>', fragmentShader: FRAG };
+      m.onBeforeCompile(shader as never, undefined as never);
+      const turf = f === 'knoll';
+      expect('uMeadow' in shader.uniforms).toBe(turf);
+      expect(/mix\(c, uMeadow/.test(shader.fragmentShader)).toBe(turf);
+      expect(/indirectDiffuse \*= 1\.0 \+ \(uTurfFill/.test(shader.fragmentShader)).toBe(turf);
+      expect(m.customProgramCacheKey()).toBe(turf ? 'er-rock-kit-turf' : 'er-rock-kit');
       inst?.dispose();
     }
   });
@@ -290,6 +309,52 @@ describe('the followers fit the authored opening (pm 10)', () => {
 });
 
 describe('the dressing fits the authored interior (pm 18)', () => {
+  it('darkens the knoll’s mouth to a pointed arch inside its walls, fading out to them (decision 50)', () => {
+    const bad: string[] = [];
+    let rings = 0;
+    for (const t of ['high', 'low'] as const)
+      for (const base of [1, 2.2])
+        for (const d of DEFS.knoll) {
+          const p = place('knoll', t, d, base);
+          const g = p.veil.geometry;
+          const pos = g.getAttribute('position');
+          const col = g.getAttribute('color');
+          const cores = (g.userData.cores ?? []) as [number, number][];
+          // No measured crack (a Low tier's coarse shell): M9.98's veil, already pointed, with no floor quads.
+          const fallback = !cores.length && g.userData.flatFrom === pos.count;
+          if (!fallback && (!cores.length || !col)) bad.push(`${t} ×${base} rock ${d.id}: no dark core`);
+          for (const [a, b] of cores) {
+            rings++;
+            const n = b - a;
+            const where = `${t} ×${base} rock ${d.id} z ${pos.getZ(a).toFixed(2)}`;
+            const ys = [...Array(n).keys()].map((i) => pos.getY(a + i));
+            const lo = Math.min(...ys);
+            const hi = Math.max(...ys);
+            let coreW = 0;
+            let ringW = 0;
+            for (let i = 0; i < n; i++) {
+              const [cx, cy, rx, ry] = [pos.getX(a + i), pos.getY(a + i), pos.getX(b + i), pos.getY(b + i)];
+              if (col && (col.getW(a + i) !== 1 || col.getW(b + i) !== 0)) bad.push(`${where}: point ${i} doesn't fade dark → clear`);
+              if (Math.abs(cy - ry) > 1e-6) bad.push(`${where}: point ${i} off its wall's height`);
+              // Left half (before the apex) stays right of its wall, the right half left of it.
+              const left = i < (n - 1) / 2;
+              if (i !== (n - 1) / 2 && (left ? cx < rx - 1e-6 : cx > rx + 1e-6)) bad.push(`${where}: point ${i} past its wall`);
+              // Its width at this height: to the right wall's point at the same height (the ring is symmetric in index).
+              if (left && cy > lo + (2 / 3) * (hi - lo)) {
+                coreW += pos.getX(a + n - 1 - i) - cx;
+                ringW += pos.getX(b + n - 1 - i) - rx;
+              }
+            }
+            // The front ring draws the mouth's shape; deeper ones narrow with the tunnel anyway.
+            const front = Math.max(...cores.map(([c]) => pos.getZ(c)));
+            if (pos.getZ(a) === front && !(coreW < 0.8 * ringW)) bad.push(`${where}: upper third ${coreW.toFixed(2)} m not pointed inside ${ringW.toFixed(2)} m`);
+          }
+          p.inst.dispose();
+        }
+    expect(rings).toBeGreaterThan(0);
+    expect(bad.slice(0, 12)).toEqual([]);
+  }, 120_000);
+
   const view = VIEW;
   const back = new Vector3(0, 0, -1);
   const DOWN = new Vector3(0, -1, 0);
@@ -317,7 +382,10 @@ describe('the dressing fits the authored interior (pm 18)', () => {
               if (!gaps.has(k)) gaps.set(k, gapAt(p, Math.round(y * 50) / 50, (d.shelter.x0 + d.shelter.x1) / 2, VIEW, Math.round(depth * 10) / 10 - 0.1));
               return gaps.get(k) ?? null;
             };
+            const cores = (p.veil.geometry.userData.cores ?? []) as [number, number][];
             for (let i = 0; i < pos.count; i++) {
+              // A dark core lies inside its ring's outline (tested with `pointedRing`): the outline bounds the veil.
+              if (cores.some(([a, b]) => i >= a && i < b)) continue;
               v.fromBufferAttribute(pos, i);
               // Under the trail the ground hides it.
               if (v.y < floor) continue;

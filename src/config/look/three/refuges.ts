@@ -263,6 +263,16 @@ export const ROCK_KIT_3D = {
   START_VEIL_IN: 0.1,
   START_VEIL_GAP: 0.1,
   INTERIOR_WIDE: 0.6,
+  /** Decision 51: the knoll kit's turf texels are pulled this share toward the meadow ground (M9.98's `TURF_MEADOW_K`)… */
+  TURF_MEADOW_K: 0.5,
+  /** …a texel counting as turf from its green's lead over red and blue (share of green) `TURF_GREEN[0]` to fully at `[1]`. */
+  TURF_GREEN: [0.1, 0.35] as const,
+  /** …its albedo lifted by this (full turf)… */
+  TURF_LIFT: 1.25,
+  /** …and its sky (indirect) light by this, so the shade-side shoulders read near the lit meadow, not olive. */
+  TURF_FILL: 2,
+  /** The knoll's veils are dark to M9.98's pointed opening, `ARCH_INSET` m in from the crack's walls, and fade out to the walls (decision 50). */
+  ARCH_INSET: 0.4,
   /** The veil fan's centre stands at this share of the crack's height, as M9.98's veils. */
   VEIL_CY: 0.35,
 };

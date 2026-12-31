@@ -175,6 +175,12 @@ export const ROCK_KIT_3D_META = defineMeta<typeof ROCK_KIT_3D>('rockKit', {
   START_VEIL_IN: { label: 'Start veil in', unit: 'm', range: [0, 0.5] },
   START_VEIL_GAP: { label: 'Start veil gap', unit: 'm', range: [0, 1] },
   INTERIOR_WIDE: { label: 'Interior wide', unit: 'm', range: [0.2, 1.5] },
+  TURF_MEADOW_K: { label: 'Kit turf → meadow', range: [0, 1] },
+  'TURF_GREEN.0': { label: 'Kit turf green from', range: [0, 0.5] },
+  'TURF_GREEN.1': { label: 'Kit turf green full', range: [0.1, 1] },
+  TURF_LIFT: { label: 'Kit turf lift', range: [1, 2] },
+  TURF_FILL: { label: 'Kit turf sky fill', range: [1, 4] },
+  ARCH_INSET: { label: 'Knoll veil arch inset', unit: 'm', range: [0, 0.8] },
   VEIL_CY: { label: 'Veil centre (share of height)', range: [0.1, 0.9] },
 });
 

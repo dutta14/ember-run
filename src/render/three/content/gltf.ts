@@ -14,6 +14,7 @@ import { measureInterior } from '../refugeKinds/rockInterior';
 import type { ContentInstance, KitContent, LookContext, ModelContent } from './types';
 import { MATERIALS_3D } from '../../../config/look/three/scene';
 import { ROCK_KIT_3D } from '../../../config/look/three/refuges';
+import { C_MEADOW } from '../terrain/shared';
 
 /**
  * The authored path (architecture §5), its own lazy chunk with `GLTFLoader` and `SkeletonUtils`: the loader imports
@@ -133,15 +134,43 @@ function fileName(gltf: GLTF, o: Object3D): string {
  * colour and normal map with the scenery's full depth fog. Not the actor look: its sky rim and lift are for animals,
  * and on 20 m of rock they washed the turf pale and lit grazing faces white.
  */
-function kitMaterial(src: Material, ctx: LookContext): MeshLambertMaterial {
+function kitMaterial(src: Material, ctx: LookContext, turf: boolean): MeshLambertMaterial {
   const pbr = src instanceof MeshStandardMaterial ? src : null;
   const m = new MeshLambertMaterial({ map: pbr?.map ?? null, normalMap: pbr?.normalMap ?? null, side: src.side });
   if (pbr) {
     m.color.copy(pbr.color);
     m.normalScale.copy(pbr.normalScale);
   }
-  m.onBeforeCompile = (shader) => applyDepthFog(shader, ctx.fog);
-  m.customProgramCacheKey = () => 'er-rock-kit';
+  const K = ROCK_KIT_3D;
+  m.onBeforeCompile = (shader) => {
+    applyDepthFog(shader, ctx.fog);
+    if (!turf) return;
+    // Decision 51: the knoll's turf texels (green over red and blue) pulled toward the biome's meadow ground, as M9.98's
+    // turf was (decision 71 of M9.98), lifted a little, and its sky fill raised so the shoulders in shade sit near the lit
+    // meadow; the stone (grey) and
+    // the turf's grain (half its own value kept) stay.
+    shader.uniforms.uMeadow = { value: C_MEADOW };
+    shader.uniforms.uTurfK = { value: K.TURF_MEADOW_K };
+    shader.uniforms.uTurfG = { value: K.TURF_GREEN };
+    shader.uniforms.uTurfLift = { value: K.TURF_LIFT };
+    shader.uniforms.uTurfFill = { value: K.TURF_FILL };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform vec3 uMeadow;\nuniform float uTurfK;\nuniform vec2 uTurfG;\nuniform float uTurfLift;\nuniform float uTurfFill;\nfloat erTurf = 0.0;\nvoid main() {')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float green = (c.g - max(c.r, c.b)) / max(c.g, 1e-3);
+          float w = smoothstep(uTurfG.x, uTurfG.y, green) * uTurfK;
+          float v = dot(c, vec3(0.2126, 0.7152, 0.0722)) / max(dot(uMeadow, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+          erTurf = w / max(uTurfK, 1e-3);
+          diffuseColor.rgb = mix(c, uMeadow * mix(1.0, v, 0.5), w) * (1.0 + (uTurfLift - 1.0) * erTurf);
+        }`,
+      )
+      .replace('vec3 outgoingLight =', 'reflectedLight.indirectDiffuse *= 1.0 + (uTurfFill - 1.0) * erTurf;\n\tvec3 outgoingLight =');
+  };
+  m.customProgramCacheKey = () => (turf ? 'er-rock-kit-turf' : 'er-rock-kit');
   return m;
 }
 
@@ -170,7 +199,7 @@ export async function parseRockKit(bytes: ArrayBuffer, entry: ContentEntry, ctx:
     g.computeBoundingSphere();
     const src = node.material as Material;
     sources.add(src);
-    material ??= kitMaterial(src, ctx);
+    material ??= kitMaterial(src, ctx, entry.parts?.includes('shoulder_l') ?? false);
     const tris = (g.index?.count ?? g.getAttribute('position').count) / 3;
     triangles += tris;
     const box = g.boundingBox;

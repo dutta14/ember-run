@@ -54,7 +54,7 @@ export function rockModel(ctx: LookContext): ModelContent {
       look?.dispose();
       if (!kit) return;
       for (const g of [kit.tuft, kit.shrub]) g.dispose();
-      for (const m of [kit.plant, kit.worn, kit.veil]) m.dispose();
+      for (const m of [kit.plant, kit.worn, kit.veil, kit.veilSoft]) m.dispose();
       kit = null;
     },
   };

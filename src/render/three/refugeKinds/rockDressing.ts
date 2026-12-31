@@ -114,6 +114,8 @@ export interface VeilRing {
   cx: number;
   cy: number;
   ring: readonly (readonly [number, number])[];
+  /** When set (as many points as `ring`): the veil is fully dark inside this outline and fades to clear out to `ring` (the knoll's arch, decision 50). */
+  core?: readonly (readonly [number, number])[];
 }
 
 /** Dark veils across the interior at `VEIL_AT` (less the first `skip`): fans of the opening's outline there. */
@@ -129,28 +131,62 @@ export function veil(x: RockDressCtx, skip: number): BufferGeometry {
   );
 }
 
-/** The veils' mesh: each ring a fan from its centre (the authored rock's are measured, `rockInterior.ts`). */
+/**
+ * The veils' mesh: each ring a fan from its centre (the authored rock's are measured, `rockInterior.ts`). A ring with a
+ * `core` is dark to it and fades to clear at its outline: then the mesh carries an RGBA `color` (black, the alpha the
+ * fade) for a vertex-coloured veil material, and `userData.cores` the cores' vertex ranges.
+ */
 export function veilOf(rings: readonly VeilRing[], quads: readonly (readonly (readonly [number, number, number])[])[] = []): BufferGeometry {
   const pos: number[] = [];
+  const alpha: number[] = [];
   const idx: number[] = [];
+  const cores: [number, number][] = [];
   for (const r of rings) {
     const i0 = pos.length / 3;
     pos.push(r.cx, r.cy, r.z);
-    for (const [px, py] of r.ring) pos.push(px, py, r.z);
+    alpha.push(1);
     const n = r.ring.length;
+    if (r.core && r.core.length === n) {
+      cores.push([i0 + 1, i0 + 1 + n]);
+      for (const [px, py] of r.core) {
+        pos.push(px, py, r.z);
+        alpha.push(1);
+      }
+      for (const [px, py] of r.ring) {
+        pos.push(px, py, r.z);
+        alpha.push(0);
+      }
+      for (let i = 1; i <= n; i++) {
+        const j = i === n ? 1 : i + 1;
+        idx.push(i0, i0 + j, i0 + i);
+        idx.push(i0 + i, i0 + j, i0 + n + j, i0 + i, i0 + n + j, i0 + n + i);
+      }
+      continue;
+    }
+    for (const [px, py] of r.ring) {
+      pos.push(px, py, r.z);
+      alpha.push(1);
+    }
     for (let i = 1; i <= n; i++) idx.push(i0, i0 + (i === n ? 1 : i + 1), i0 + i);
   }
   // Extra flat pieces (four corners each), e.g. the kit's floor veil; `userData.flatFrom` is their first vertex.
   const flatFrom = pos.length / 3;
   for (const q of quads) {
     const i0 = pos.length / 3;
-    for (const [px, py, pz] of q) pos.push(px, py, pz);
+    for (const [px, py, pz] of q) {
+      pos.push(px, py, pz);
+      alpha.push(1);
+    }
     idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  if (rings.some((r) => r.core))
+    g.setAttribute('color', new BufferAttribute(Float32Array.from(alpha.flatMap((a) => [0, 0, 0, a])), 4));
   g.setIndex(idx);
   g.computeVertexNormals();
   g.userData.flatFrom = flatFrom;
+  // The dark cores' vertex ranges [from, to): each lies inside its ring's outline.
+  g.userData.cores = cores;
   return g;
 }
