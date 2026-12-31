@@ -1,6 +1,6 @@
 # M9.985: One skeleton for every animal
 
-**Status:** 🚧 in progress · **Branch:** `game/m9.985` (also carries M9.982's rock round 3, [decision 2](decisions.md)) · **Record:** full ([decision 1](decisions.md))
+**Status:** ✅ closed 2026-12-31 · **Branch:** `game/m9.985` (also carries M9.982's rock round 3, [decision 2](decisions.md)) · **Record:** full ([decision 1](decisions.md))
 
 ## Scope
 
@@ -301,6 +301,35 @@ Scope: `git diff ed097c8..HEAD` (M9.982's asset rounds 3 and 3.1 with `core_low`
 | 1 | M9.985 | Game QA | QA | Minor | Render (motion) | — | Criterion 14: the rabbit's near hind knee (the top of the shank on `hind_upper_r`, `procedural/rabbit/body.ts:168`) leaves the body/haunch hull while it runs: 3.9 mm per unit of scale, 7.6–11 mm in the world in following, committed, scattered and fled, against 4–5.7 mm. The far knee and every standing state are inside. Pinned: `legSolver.test` and `view.m9985.test` `it.fails` | `da78d11` (decision 35), re-pin `c133a93` |
 | 2 | M9.985 | Game QA | QA | Major | Render (motion) | — | Criterion 14: a sheltered deer folds its legs (`DEER_POSE_3D.legs.fold2` 1.25 rad, `config/look/actors/deer.ts:43`, applied at `legSolver.ts:251`) and both thigh tops swing out of the haunch: 76 mm per unit of scale, about 0.145 m in the world at S 1 against 3.8 mm. Every other deer state passes. Needs an owner look at the huddle close-up. Pinned: `view.m9985.test` `it.fails` | `da78d11` (decision 33), re-pin `c133a93` |
 | 3 | M9.985 | Game QA | QA | Observation | Content (fixture) | — | The shipped `test-quadruped`'s leg boxes (`scripts/assets/make-fixtures.ts:26`) straddle the body box's edge at rest (fore 15.6 mm, hind 7 mm outside), so criterion 14's absolute bound can't hold for it whatever the pose code does. QA checks the pose code's share instead (≤ 6 mm beyond its rest gap) | Not a defect: kept relative ([decision 36](decisions.md)) |
+| 4 | M9.985 | Architect | Owner preview prep | Minor | Render (anatomy) | — | The rabbit's new haunch read side-on as a large flat disc bolted onto the flank, bigger than the body's side; the deer's hind cap hung below the belly as a pale ball | `d5c6e80` (decision 29: lofted thighs) |
+| 5 | M9.985 | Game engineer | Engineer self-check | Major | Render (motion) | — | Criterion 29: a rabbit's legs thrashed for about 0.3 s after landing a jump (bone turns up to 118.7° between frames): the gait blend drifted to the slow gait while airborne | `941659d` (decision 31) |
+| 6 | M9.985 | Game engineer | Engineer self-check | Major | Render (motion) | — | Criterion 28: leaving Huddle for Cheer or Fear snapped a follower's legs 145–175° in one frame (rabbit and deer); the studio states never covered the sim's state changes | `941659d` (decision 31) |
+| 7 | M9.985 | Code review | Code review | Minor | Render | — | Riders on an authored fox's `socket_back` were placed by translation only (`seat − backRest + backAt`): wrong under the authored fit scale or a rotated socket, and `retarget()` re-read the rest offset from an already posed body after a tier swap | `e9ebc65` (decision 34) |
+
+## Exit test
+
+| Part | Result |
+| --- | --- |
+| The owner, side by side, says the rabbit hops and the deer walks like animals, feet planted; the owls' faces read as an owl's from every angle in the studio | **Met.** 100 studio pairs, game pairs per tier, the game on :5199 and the studio on :5191; the owner: *"yeah looks good"* (2026-12-31, decision 30). The deer huddle fix (decision 33) came after the preview and is shown in `scripts/out/m9985/fix-close/` |
+| P16–P19 meet their done-when | **Met.** P16 live uniforms (tests on all five values, skinned followers included), P17 climb-out beat, P18 beak hinge value read (a test moves it and the hinge follows), P19 `reset()` restores a view as built (replays repeat; the studio's fresh-view workaround removed) |
+| A riding owlet's feet stay on the fox's back through every fox pose over 60 frames | **Met** on the procedural fox and, since `e9ebc65`, an authored fox with a non-unit fit scale and a turned socket |
+| The rabbit shows four legs; no leg-body gap in any pose | **Met** since the fix pass (R2 rows 1–2, decisions 33 and 35); the authored `test-quadruped` is held to its own rest gap (decision 36) |
+| Planted feet within a set distance over 60 frames | **Met** within a gait; feet slip during one 0.25–0.3 s gait blend (Still weak) |
+| `test-quadruped` posed by the same code as the procedural rabbit; the owlet through the bird skeleton with its head steady | **Met** (QA tests on every state) |
+| A guard keeps procedural bodies private; deleting one generator breaks only its entry | **Met** (`generators.guard`, QA's delete-each-folder test) |
+| GOLDEN and every other parity hash unchanged | **Met with the approved re-pins:** GOLDEN, the sim, terrain and value pins are unchanged; the followers' phases and the fox's `foxReset` phases (P19, decision 26) re-pinned in `2d992c3` after the owner's sign-off, and six phases again in `c133a93` for the leg-gap fixes |
+| Each tier holds its frame target at maximum followers | **Met** on desktop: High 65 draws and about 138k triangles, Medium 59 and 85k, Low 40 and 39.5k, all inside the provisional M9.8 targets, p95 within the +1 ms gate. Low draws skinned (decision 27). The phone at Low is not measured (D21; Still weak) |
+| All tests pass; bundles reported | **Met.** 3,696+ unit tests; CI green on [53019781135](https://github.com/dutta14/ember-run/actions/runs/53019781135) with E2E. `ThreeRenderer` 302.62 kB gzip (+6.7 kB, decision 28; approved with decision 30) |
+
+## Effort (R3)
+
+| Item | Record |
+| --- | --- |
+| Dates | Kickoff 2026-12-30 22:59; specs 23:02–23:10; WP-1 to WP-7 prep 23:43–02:36; owner preview and sign-off 2026-12-31 09:21; re-pin and criterion 28–29 fixes to 10:15; QA and code review, fix pass 10:29–10:46; closed 2026-12-31 |
+| Owner hours | About 15 minutes: asked for the rock fixes and M9.985 on one branch with a localhost preview, and signed off the preview |
+| Agent sessions | Orchestrator (Architect, research lane); explore; PM; designer; game engineer (one session: WP-1 to WP-7, fixes); game QA; code review; 2 coder sessions; 1 adjudicator session. The rock's rounds 3 and 3.1 ran on the M9.982 engineer and asset agent sessions |
+| Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
+| Review/fix loops | The architect's image review (haunch, R2 row 4); the landing and state-change glitches found by the engineer's new tests (rows 5–6); code review 1 Minor (row 7); QA 1 Major and 1 Minor (rows 1–2), all fixed |
 
 ## Still weak
 
@@ -318,3 +347,12 @@ Scope: `git diff ed097c8..HEAD` (M9.982's asset rounds 3 and 3.1 with `core_low`
 - **Low on the phone (Q1, D21):** not measured. Desktop timings vary by ±2.5 ms per pair, and the deltas are medians of three pairs.
 - **Bundle:** +6.7 kB gzip, with 0.35 kB paid back ([decision 28](decisions.md)).
 - **Fox parity:** moves on P19's reset (decision 26, accepted); re-pinned with the followers after the preview.
+
+## Research closeout
+
+| Item | Record |
+| --- | --- |
+| Units extracted | 36 `decisions.md` units (M9.985's) plus M9.982's late units (decisions 59–72, from the first CI run and rock rounds 3 and 3.1); no new or changed owner-level units. 10 R2 rows: M9.982 rows 15–17 and M9.985 rows 1–7 |
+| Coded | Batches A28 (50 units) and B12 (10 rows; rows 4–7 coded as an addendum after the ledger was completed), both pinned coders, blind. Decisions κ origin 0.97, trigger 0.82, kind 0.80, authority 0.88, level 0.81, multi 0.78, supersedes 0.86. Defects κ found_by 1.00, area 1.00, severity 0.52, escaped 0.73, fixed 1.00. 31 disputed codes on 22 units were adjudicated blind (RD18, seed 20261245): 20 matched coder 1 and 11 coder 2. None left `abstain` |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2 have M9.985 closeout rows; `full-pass.md` gaps 35–37 |
