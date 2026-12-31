@@ -238,9 +238,9 @@ async function rockClip(page, rock) {
 const TURF_DE_MAX = 8;
 
 /**
- * M9.982 decision 65: the knoll's upper turf against the meadow, measured on the drawn frame. Turf: pixels whose green
- * leads red and blue by over 10 % of their sum (the kit shader's own turf test, `TURF_GREEN`), and not in deep
- * shade (channel sum ≥ 90), in the dome's upper band (70–100 % of 90 % of its drawn top, `kit.top`, the middle 60 % of its span:
+ * M9.982 decisions 65 and 69: the knoll's upper turf against the meadow, measured on the drawn frame. Turf: pixels
+ * whose green leads blue by over 12 % of their sum and is at least 0.9 × red (yellow-green to green; grey stone and
+ * blue fog fail), not in deep shade (channel sum ≥ 90), in the dome's upper band (70–100 % of 90 % of its drawn top, `kit.top`, the middle 60 % of its span:
  * above the mouth's stones). Meadow: the ground strip 3–8 m before the
  * rock, 0.5–3 m in front of the lane. Each side's mean colour to CIELAB (sRGB, D65), then CIE76. Null on a pile.
  */
@@ -281,7 +281,7 @@ async function turfDE(page, rock) {
         for (let i = 0; i < d.length; i += 4) {
           const [r, gg, bb] = [d[i], d[i + 1], d[i + 2]];
           const t = r + gg + bb;
-          if (t < 6 || (turf && (t < 90 || (gg - Math.max(r, bb)) / t <= 0.1))) continue;
+          if (t < 6 || (turf && (t < 90 || gg < 0.9 * r || (gg - bb) / t <= 0.12))) continue;
           sum[0] += r;
           sum[1] += gg;
           sum[2] += bb;

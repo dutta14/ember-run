@@ -205,10 +205,10 @@ export const ROCK_KIT_3D = {
   TURF_MEADOW_K: 0.5,
   /** …a texel counting as turf from its green's lead over red and blue (share of green) `TURF_GREEN[0]` to fully at `[1]`. */
   TURF_GREEN: [0.1, 0.35] as const,
-  /** …its albedo lifted by this (full turf)… */
-  TURF_LIFT: 1.25,
-  /** …and its sky (indirect) light by this, so the shade-side shoulders read near the lit meadow, not olive. */
-  TURF_FILL: 2,
+  /** …its albedo lifted by this (full turf; 1 since round 3's lighter turf, decision 69)… */
+  TURF_LIFT: 1,
+  /** …and its sky (indirect) light by this (1 since round 3, decision 69; round 2's darker turf took 2). */
+  TURF_FILL: 1,
   /** The knoll's veils are dark to M9.98's pointed opening, `ARCH_INSET` m in from the crack's walls, and fade out to the walls (decision 50). */
   ARCH_INSET: 0.4,
   /** Decision 10: the code-built stand-in's plain stone, while a formation's kit is missing, loading or failed. */
