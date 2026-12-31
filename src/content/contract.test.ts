@@ -1,7 +1,7 @@
 import { Group, MeshBasicMaterial } from 'three';
 import { buildFoxRig, foxGeometry } from '../render/three/species/fox';
 import doc from '../../docs/design/asset-contract.md?raw';
-import { BIRD_BONES, BUDGETS, GENERATORS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TREE_MATERIALS } from './contract';
+import { BIRD_BONES, BUDGETS, GENERATORS, KIT_CORES, KIT_MATERIAL, KIT_SOCKETS, KIT_WINGS, LICENCES, QUADRUPED_BONES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TREE_MATERIALS } from './contract';
 
 describe('contract v1 quadruped skeleton', () => {
   const rig = buildFoxRig(new Group(), new MeshBasicMaterial(), [], foxGeometry(false));
@@ -25,13 +25,13 @@ describe('contract v1 quadruped skeleton', () => {
 
 describe('docs/design/asset-contract.md', () => {
   it('says which contract version it is', () => {
-    expect(doc).toContain('**Contract v1.1.**');
+    expect(doc).toContain('**Contract 2.**');
   });
 
-  it('names every bone, socket, size class, tree material, generator and allowed licence in contract.ts', () => {
+  it('names every bone, socket, size class, tree material, generator, kit part and allowed licence in contract.ts', () => {
     const names = [...QUADRUPED_BONES, ...BIRD_BONES]
       .map(([name]) => name)
-      .concat(SOCKETS, SIZE_CLASSES, LICENCES, TREE_MATERIALS, GENERATORS, SOUND_GENERATOR);
+      .concat(SOCKETS, SIZE_CLASSES, LICENCES, TREE_MATERIALS, GENERATORS, SOUND_GENERATOR, KIT_CORES, KIT_WINGS.pile, KIT_WINGS.knoll, KIT_SOCKETS, KIT_MATERIAL);
     expect(names.filter((n) => !doc.includes(`\`${n}\``))).toEqual([]);
   });
 

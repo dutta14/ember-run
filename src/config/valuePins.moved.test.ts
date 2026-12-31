@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Color } from 'three';
 import * as audio_soundBank from '../audio/soundBank';
 import * as game_hints from '../game/hints';
 import * as render_three_actorsFx from '../render/three/actorsFx';
@@ -11,7 +12,7 @@ import * as render_three_props from '../render/three/props';
 import * as render_three_refuge from '../render/three/refuge';
 import * as render_three_refugeKinds_meadow from '../render/three/refugeKinds/meadow';
 import * as render_three_refugeKinds_rock from '../render/three/refugeKinds/rock';
-import * as render_three_refugeKinds_rockOutcrop from '../render/three/refugeKinds/rockOutcrop';
+import * as render_three_content_generators_kitRock from '../render/three/content/generators/kitRock';
 import * as render_three_refugeKinds_stream from '../render/three/refugeKinds/stream';
 import * as render_three_smoke from '../render/three/smoke';
 import * as render_three_species_deer from '../render/three/species/deer';
@@ -34,7 +35,7 @@ import { PERCH, WEATHER_MOTION } from './look/motion';
 import { PALETTE } from './look/palette';
 import { QUALITY } from './look/quality';
 import { FIRE_3D, FLAME_3D, SMOKE_3D } from './look/three/fire';
-import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_FIT_3D, ROCK_OUTCROP_3D, STREAM_3D } from './look/three/refuges';
+import { MEADOW_3D, REFUGE_3D, REFUGE_GROUND_3D, ROCK_OUTCROP_3D, STREAM_3D } from './look/three/refuges';
 import { FRAME_3D, GRADE_3D, LIGHTING_3D, MATERIALS_3D, OVERLAY_3D, PERIMETER_3D, RIG_3D, SHADOWS_3D } from './look/three/scene';
 import { GROUND_3D, RIDGES_3D, TERRAIN_SHARED_3D } from './look/three/terrain';
 import { BACKDROP_ROWS_3D, BUILDER_3D, CONIFER_3D, FG_TRUNK_3D, FG_TRUNK_GEOMETRY_3D, TREES_3D, TREE_MATERIAL_3D, TREE_SPECIES_3D } from './look/three/trees';
@@ -189,26 +190,9 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/refugeKinds/meadow.ts:DRAW_ON', MEADOW_3D.DRAW_ON, '5380b33f'],
   ['render/three/refugeKinds/meadow.ts:DASH_M', MEADOW_3D.DASH_M, '340ca71c'],
   ['render/three/refugeKinds/rock.ts:C_DUST', render_three_refugeKinds_rock.C_DUST(), 'c7ea7753'],
-  ['render/three/refugeKinds/rockFit.ts:Z_MID', ROCK_FIT_3D.Z_MID, '1eaba082'],
-  ['render/three/refugeKinds/rockFit.ts:Z_HALF', ROCK_FIT_3D.Z_HALF, '291e1056'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_TOP', render_three_refugeKinds_rockOutcrop.C_TOP(), '71717e69'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_LIP', render_three_refugeKinds_rockOutcrop.C_LIP(), '73e30486'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SHOULDER', render_three_refugeKinds_rockOutcrop.C_SHOULDER(), 'aba6056f'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SIDE', render_three_refugeKinds_rockOutcrop.C_SIDE(), 'bf7cefbc'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_FOOT', render_three_refugeKinds_rockOutcrop.C_FOOT(), '662e1fc3'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_SOIL', render_three_refugeKinds_rockOutcrop.C_SOIL(), '09cac56d'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_MOSS', render_three_refugeKinds_rockOutcrop.C_MOSS(), '0f81a5f2'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_CRACK', render_three_refugeKinds_rockOutcrop.C_CRACK(), '1ec1eb68'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_TOP', ROCK_OUTCROP_3D.GLOW_TOP, 'e98db6cf'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_LIP', ROCK_OUTCROP_3D.GLOW_LIP, '4e80ab60'],
-  ['render/three/refugeKinds/rockOutcrop.ts:GLOW_SIDE', ROCK_OUTCROP_3D.GLOW_SIDE, 'e88ff3d3'],
-  ['render/three/refugeKinds/rockOutcrop.ts:LIP_DROP', ROCK_OUTCROP_3D.LIP_DROP, '6c930236'],
-  ['render/three/refugeKinds/rockOutcrop.ts:BURY', ROCK_OUTCROP_3D.BURY, 'e98db6cf'],
-  ['render/three/refugeKinds/rockOutcrop.ts:SHOULDER_AT', ROCK_OUTCROP_3D.SHOULDER_AT, 'e99efff0'],
-  ['render/three/refugeKinds/rockOutcrop.ts:SHOULDER_OUT', ROCK_OUTCROP_3D.SHOULDER_OUT, '9f14c0c9'],
-  ['render/three/refugeKinds/rockOutcrop.ts:FOOT_OUT', ROCK_OUTCROP_3D.FOOT_OUT, 'ea421a5f'],
-  ['render/three/refugeKinds/rockOutcrop.ts:BASE_OUT', ROCK_OUTCROP_3D.BASE_OUT, '2b0d4e68'],
-  ['render/three/refugeKinds/rockOutcrop.ts:SKIRT_OUT', ROCK_OUTCROP_3D.SKIRT_OUT, 'ac0a47e4'],
+  // M9.982 WP-4 (decision 55): rockOutcrop.ts was deleted with the procedural rock; its C_SOIL lives on as the worn
+  // patch (rockDressing.ts) and its C_TUFT in kitRock.ts, pinned to the same values. Its other rows went with it.
+  ['render/three/refugeKinds/rockDressing.ts:C_SOIL', new Color(ROCK_OUTCROP_3D.C_SOIL), '09cac56d'],
   ['render/three/refugeKinds/stream.ts:C_SPARK', render_three_refugeKinds_stream.C_SPARK(), '25050494'],
   ['render/three/refugeKinds/stream.ts:HUDDLE_Z', STREAM_3D.HUDDLE_Z, 'dab2ed8f'],
   ['render/three/ridges.ts:H_SCALE', RIDGES_3D.H_SCALE, 'c50b472a'],
@@ -295,8 +279,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/species/fox.ts:C', dataOf(render_three_species_fox.foxColors()), '5f0d84cf'],
   ['render/three/species/owlet.ts:C', dataOf(render_three_species_owlet.owletColors()), '5af46b02'],
   ['render/three/species/rabbit.ts:C', dataOf(render_three_species_rabbit.rabbitColors()), '5dc6329d'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_LICHEN', dataOf(render_three_refugeKinds_rockOutcrop.C_LICHEN.map((c) => c())), 'b7c01748'],
-  ['render/three/refugeKinds/rockOutcrop.ts:C_TUFT', dataOf(render_three_refugeKinds_rockOutcrop.C_TUFT.map((c) => c())), '1410a5a7'],
+  ['render/three/content/generators/kitRock.ts:C_TUFT', dataOf(render_three_content_generators_kitRock.C_TUFT.map((c) => c())), '1410a5a7'],
   ['render/three/terrain/ground.ts:C_ASH_WARM', dataOf(render_three_terrain_ground.C_ASH_WARM()), '8001874c'],
   ['render/three/species/motion.ts:FOLLOWER_MOTION', dataOf(render_three_species_motion.FOLLOWER_MOTION), 'cedbe1b8'],
   ['render/three/species/motion.ts:owlet', dataOf(render_three_species_motion.owlet), '51165110'],
@@ -306,7 +289,7 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['render/three/backdrop.ts:ROWS', dataOf(render_three_backdrop.ROWS), '35be9a0c'],
   ['render/three/flora/aspen.ts:FORKS0', dataOf(render_three_flora_aspen.FORKS0), '72316035'],
   ['render/three/flora/aspen.ts:FORKS1', dataOf(render_three_flora_aspen.FORKS1), 'd692b9e9'],
-  ['game/hints.ts:REFUGE_HINTS', dataOf(game_hints.REFUGE_HINTS), '4b86286f'],
+  ['game/hints.ts:REFUGE_HINTS', dataOf(game_hints.REFUGE_HINTS), '83de6a66'], // M9.98 copy.md §5: rock hint ids renamed (was 4b86286f)
   ['sim/species.ts:SPECIES', dataOf(sim_species.SPECIES), '8120aaa4'],
   ['audio/soundBank.ts:SOUNDS', dataOf(audio_soundBank.SOUNDS), 'f1750dbc'],
 ];

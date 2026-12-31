@@ -1,4 +1,21 @@
-import { CONTRACT_VERSION, GENERATORS, LICENCES, SIZE_CLASSES, SOCKETS, SOUND_GENERATOR, TIERS, type GeneratorName, type SizeClass, type SocketName, type Tier } from './contract.ts';
+import {
+  CONTRACTS,
+  GENERATORS,
+  KIT_CORES,
+  KIT_SOCKETS,
+  KIT_WINGS,
+  LICENCES,
+  SIZE_CLASSES,
+  SOCKETS,
+  SOUND_GENERATOR,
+  TIERS,
+  type GeneratorName,
+  type KitPartName,
+  type KitSocketName,
+  type SizeClass,
+  type SocketName,
+  type Tier,
+} from './contract.ts';
 
 /** Folders under `content/` (and `content/fixtures/`); an entry's `type` is its folder. */
 export const CONTENT_TYPES = ['species', 'trees', 'props', 'refuges', 'scenery', 'audio'] as const;
@@ -34,7 +51,7 @@ interface Licence {
   readonly inputs?: readonly LicenceInput[];
 }
 
-/** Contract v1 entry (architecture §4). Presentation facts only: nothing here ever feeds the sim. */
+/** Contract 2 entry (architecture §4). Presentation facts only: nothing here ever feeds the sim. */
 export interface ContentEntry {
   readonly contract: number;
   readonly id: string;
@@ -44,7 +61,9 @@ export interface ContentEntry {
   readonly heightM?: number;
   readonly motion?: (typeof MOTIONS)[number];
   readonly skeleton?: (typeof SKELETONS)[number];
-  readonly sockets?: readonly SocketName[];
+  readonly sockets?: readonly (SocketName | KitSocketName)[];
+  /** Contract 2: a refuge kit's pieces, named top-level nodes in every tier's file (§7). */
+  readonly parts?: readonly KitPartName[];
   readonly clips?: readonly string[];
   readonly proceduralMotion?: boolean;
   readonly critical: boolean;
@@ -56,7 +75,8 @@ type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const has = (list: readonly string[], v: unknown): boolean => typeof v === 'string' && list.includes(v);
-const TOP = ['contract', 'id', 'type', 'sizeClass', 'heightM', 'motion', 'skeleton', 'sockets', 'clips', 'proceduralMotion', 'critical', 'source', 'licence'];
+const TOP = ['contract', 'id', 'type', 'sizeClass', 'heightM', 'motion', 'skeleton', 'sockets', 'parts', 'clips', 'proceduralMotion', 'critical', 'source', 'licence'];
+const ALL_WINGS: readonly string[] = [...KIT_WINGS.pile, ...KIT_WINGS.knoll];
 
 /** `content/[fixtures/]<folder>/<name>.json` → folder and name; null for any other path. */
 export function entryPath(path: string): { folder: string; name: string; fixture: boolean } | null {
@@ -97,7 +117,7 @@ export function validateEntry(json: unknown, path: string): string[] {
   const p = new Problems(path);
   if (!isObj(json)) return [`${path}: must be a JSON object`];
   p.closed(json, TOP, '');
-  if (p.need(json, 'contract') && json.contract !== CONTRACT_VERSION) p.say(`contract ${JSON.stringify(json.contract)} is not supported (this build accepts ${CONTRACT_VERSION})`);
+  if (p.need(json, 'contract') && !CONTRACTS.includes(json.contract as number)) p.say(`contract ${JSON.stringify(json.contract)} is not supported (this build accepts ${CONTRACTS.join(' or ')})`);
 
   const where = entryPath(path);
   if (!where) p.say('not under content/<type>/ or content/fixtures/<type>/');
@@ -121,7 +141,8 @@ export function validateEntry(json: unknown, path: string): string[] {
   p.pick(json, 'skeleton', SKELETONS);
   if (json.clips !== undefined && !(Array.isArray(json.clips) && json.clips.every(isStr))) p.bad('clips', 'a list of clip names', json.clips);
   else if (json.motion === 'clips' && p.need(json, 'clips') && (json.clips as unknown[]).length === 0) p.bad('clips', 'a non-empty list of clip names', json.clips);
-  if (json.sockets !== undefined && !(Array.isArray(json.sockets) && json.sockets.every((s) => has(SOCKETS, s)) && new Set(json.sockets).size === json.sockets.length)) {
+  if (json.parts !== undefined) validateKit(json, p);
+  else if (json.sockets !== undefined && !(Array.isArray(json.sockets) && json.sockets.every((s) => has(SOCKETS, s)) && new Set(json.sockets).size === json.sockets.length)) {
     p.bad('sockets', `a list of distinct names from ${SOCKETS.join(', ')}`, json.sockets);
   }
   for (const k of ['proceduralMotion', 'critical']) if (json[k] !== undefined && typeof json[k] !== 'boolean') p.bad(k, 'true or false', json[k]);
@@ -134,6 +155,27 @@ export function validateEntry(json: unknown, path: string): string[] {
   }
   if (p.need(json, 'licence')) validateLicence(json.licence, p);
   return p.lines;
+}
+
+/**
+ * Contract 2 refuge kit (§7, §8): `contract` 2, a static authored `refuges` entry, both cores and one wing family
+ * (the knoll's with a cap), and exactly the two mouth sockets.
+ */
+function validateKit(json: Json, p: Problems): void {
+  const parts = json.parts;
+  if (json.contract !== 2) p.say('"parts" needs contract 2');
+  if (json.type !== 'refuges' || json.motion !== 'static' || (isObj(json.source) && json.source.kind !== 'authored')) p.say('"parts" is for authored static refuge kits only');
+  if (!(Array.isArray(parts) && parts.length > 0 && parts.every(isStr) && new Set(parts).size === parts.length)) {
+    return void p.bad('parts', 'a non-empty list of distinct node names', parts);
+  }
+  for (const n of parts) if (!has(KIT_CORES, n) && !ALL_WINGS.includes(n)) p.say(`part "${n}" is not a kit part name (${[...KIT_CORES, ...ALL_WINGS].join(', ')})`);
+  for (const c of KIT_CORES) if (!parts.includes(c)) p.say(`kit is missing part "${c}"`);
+  const wings = parts.filter((n) => ALL_WINGS.includes(n));
+  const family = wings.every((n) => has(KIT_WINGS.pile, n)) ? 'pile' : wings.every((n) => has(KIT_WINGS.knoll, n)) ? 'knoll' : null;
+  if (wings.length === 0 || family === null) p.say('a kit\'s wings are one family: trail_* (pile) or shoulder_* and cap_* (knoll)');
+  else if (family === 'knoll' && !wings.some((n) => n.startsWith('cap_'))) p.say('a knoll kit needs a cap_l or cap_r (the knoll always ends in a cap)');
+  const sockets = json.sockets;
+  if (!(Array.isArray(sockets) && sockets.length === KIT_SOCKETS.length && KIT_SOCKETS.every((s) => sockets.includes(s)))) p.bad('sockets', `${KIT_SOCKETS.join(' and ')} on a kit`, sockets);
 }
 
 function validateSource(src: unknown, audio: boolean, p: Problems): void {

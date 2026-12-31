@@ -6,6 +6,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TIERS, type Tier } from '../../src/content/contract.ts';
+import { rockKitBlocks, type BlockSpan } from '../../src/render/shared/rockKitBlocks.ts';
+import type { RockFormation } from '../../src/render/shared/rockShelter.ts';
 import { buildModel, type Piece } from './models.ts';
 import { isMain, ROOT } from './repo.ts';
 
@@ -68,8 +70,38 @@ const crown = (n: number): Piece[] =>
   });
 
 const GREY: V3 = [0.46, 0.45, 0.42];
-/** Boulders of a rock outcrop along x, each `[x, half-height, half-width]`; the tallest sets the height (2 m). */
-const outcrop = (rocks: readonly V3[]): Piece[] => rocks.map(([x, hy, hw]) => ({ at: [x, hy, 0] as V3, half: [hw, hy, 1] as V3, rgb: GREY }));
+
+/**
+ * Refuge kit fixtures (contract 2, M9.982 WP-0): boxes standing in for each kit piece, at the design spec's sizes
+ * (`rockKitBlocks`, which the game's code-built stand-in shares, decision 10), each part's boxes as pieces.
+ */
+const block = ([x0, x1, y0, y1, z0, z1]: BlockSpan): Piece => ({ at: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], rgb: GREY });
+const KIT_TEX: Record<Tier, number> = { high: 1024, medium: 512, low: 256 };
+const blockKit = (formation: RockFormation, t: Tier, stones: number): Model => {
+  const k = rockKitBlocks(formation, stones);
+  return {
+    kit: {
+      tex: KIT_TEX[t],
+      parts: Object.entries(k.parts).map(([name, b]) => ({ name, pieces: b.map(block) })),
+      sockets: k.sockets.map((s) => ({ parent: s.parent, name: s.name, at: [...s.at] as V3 })),
+    },
+  };
+};
+const pileKit = (t: Tier, stones: number): Model => blockKit('pile', t, stones);
+const knollKit = (t: Tier, stones: number): Model => blockKit('knoll', t, stones);
+const kitEntry = (id: string, parts: string[]): Record<string, unknown> => ({
+  contract: 2,
+  id,
+  type: 'refuges',
+  sizeClass: 'refuge',
+  heightM: 9,
+  motion: 'static',
+  parts,
+  sockets: ['socket_mouth_l', 'socket_mouth_r'],
+  critical: false,
+  source: { kind: 'authored', tiers: tiersOf(id) },
+  licence,
+});
 
 const licence = { origin: 'authored', spdx: 'MIT', author: 'Ember Run (scripts/assets/make-fixtures.ts)' };
 const tiersOf = (id: string): Record<Tier, string> => Object.fromEntries(TIERS.map((t) => [t, `${id}/${t}.glb`])) as Record<Tier, string>;
@@ -135,24 +167,15 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
       low: { pieces: [trunk, ...crown(2)] },
     },
   },
-  'test-rock': {
+  'test-rock-kit': {
     type: 'refuges',
-    entry: {
-      contract: 1,
-      id: 'test-rock',
-      type: 'refuges',
-      sizeClass: 'refuge',
-      heightM: 2,
-      motion: 'static',
-      critical: false,
-      source: { kind: 'authored', tiers: tiersOf('test-rock') },
-      licence,
-    },
-    tiers: {
-      high: { pieces: outcrop([[-1.6, 0.6, 0.7], [-0.5, 1, 0.8], [0.6, 0.8, 0.7], [1.6, 0.5, 0.6]]) },
-      medium: { pieces: outcrop([[-1.2, 0.7, 0.9], [0.3, 1, 1], [1.5, 0.5, 0.6]]) },
-      low: { pieces: outcrop([[-0.9, 0.8, 1.2], [0.9, 1, 1.2]]) },
-    },
+    entry: kitEntry('test-rock-kit', ['core_low', 'core_tall', 'trail_l', 'trail_m', 'trail_s']),
+    tiers: { high: pileKit('high', 3), medium: pileKit('medium', 1), low: pileKit('low', 0) },
+  },
+  'test-rock-kit-knoll': {
+    type: 'refuges',
+    entry: kitEntry('test-rock-kit-knoll', ['core_low', 'core_tall', 'shoulder_l', 'shoulder_r', 'cap_l', 'cap_r']),
+    tiers: { high: knollKit('high', 3), medium: knollKit('medium', 1), low: knollKit('low', 0) },
   },
 };
 

@@ -75,11 +75,26 @@ interface Model {
   /** Identity inverse bind matrices instead of the rest pose's. */
   staleIbm?: boolean;
   parts?: [name: string, parent: string | null][];
+  /** A contract 2 refuge kit (replaces everything above): one top-level node per part, sockets under their parents. */
+  kit?: Kit;
 }
 
-/** A tiny PNG: solid grey, wooden planks, or incompressible noise (stored, not deflated) to make a big file. */
-function png(w: number, h: number, noise = false, planks = false): Uint8Array {
+/** A refuge kit fixture: parts in their own local space (origin at the bottom centre), sockets as empties. */
+export interface Kit {
+  parts: { name: string; pieces: Piece[] }[];
+  sockets: { parent: string; name: string; at: V3 }[];
+  /** Side of both square images (base colour and normal map). */
+  tex: number;
+  /** Material name (default `rock`). */
+  material?: string;
+  /** Add a third image (a fault for the validator cases). */
+  extraImage?: boolean;
+}
+
+/** A tiny PNG: solid grey (or `fill`), wooden planks, or incompressible noise (stored, not deflated) to make a big file. */
+function png(w: number, h: number, noise = false, planks = false, fill?: V3): Uint8Array {
   const raw = Buffer.alloc((w * 3 + 1) * h, 0x80);
+  if (fill) for (let i = 0; i < w * h; i++) raw.set(fill, Math.floor(i / w) * (w * 3 + 1) + 1 + (i % w) * 3);
   let s = 1;
   if (noise) for (let i = 0; i < raw.length; i++) raw[i] = (s = (s * 1103515245 + 12345) >>> 0) >>> 24;
   if (planks)
@@ -164,7 +179,35 @@ function primitive(doc: Document, buf: ReturnType<Document['createBuffer']>, g: 
   return prim;
 }
 
+/** A contract 2 refuge kit: one material with a base colour and a flat normal map, each part its own node and mesh. */
+function buildKit(k: Kit): Promise<Uint8Array> {
+  const doc = new Document();
+  const buf = doc.createBuffer();
+  const scene = doc.createScene();
+  const image = (fill?: V3): ReturnType<Document['createTexture']> => doc.createTexture().setImage(png(k.tex, k.tex, false, false, fill)).setMimeType('image/png');
+  const material = doc
+    .createMaterial(k.material ?? 'rock')
+    .setRoughnessFactor(1)
+    .setMetallicFactor(0)
+    .setBaseColorTexture(image())
+    .setNormalTexture(image([0x80, 0x80, 0xff]));
+  if (k.extraImage) material.setOcclusionTexture(image([0xff, 0xff, 0xff]));
+  const named = new Map<string, Node>();
+  for (const part of k.parts) {
+    const geo = pieceBoxes(part.pieces);
+    const prim = primitive(doc, buf, geo)
+      .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(geo.uv).setBuffer(buf))
+      .setMaterial(material);
+    const n = doc.createNode(part.name).setMesh(doc.createMesh(part.name).addPrimitive(prim));
+    named.set(part.name, n);
+    scene.addChild(n);
+  }
+  for (const s of k.sockets) (named.get(s.parent) ?? scene).addChild(doc.createNode(s.name).setTranslation(s.at));
+  return new WebIO().writeBinary(doc);
+}
+
 export async function buildModel(m: Model = {}): Promise<Uint8Array> {
+  if (m.kit) return buildKit(m.kit);
   const doc = new Document();
   const buf = doc.createBuffer();
   const scene = doc.createScene();

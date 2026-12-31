@@ -128,7 +128,9 @@ function riders(seed: number, steps: number): Run {
     steps,
     () => {
       if (w.steps % 900 === 60) for (const dx of [6, 9, 12]) addAnimal(w.followers, 'owlet', w.fox.x + dx, w.terrain.heightAt(w.fox.x + dx), w.time);
-      if (w.steps % 1000 === 500) for (const r of w.refuges) if (r.state === 'sheltering') r.shelterT = 500;
+      // M9.98: the rock at 809 m is now 20–30 m deep with its mouth inside, so the line shelters there at step 5523, after
+      // the 5500 force; one more force at 5700 (past every rock-caused divergence) keeps the valve branch covered.
+      if (w.steps % 1000 === 500 || w.steps === 5700) for (const r of w.refuges) if (r.state === 'sheltering') r.shelterT = 500;
       if (w.steps % 400 === 200) {
         for (const r of w.refuges) {
           if (r.state === 'idle' || Math.abs(r.def.x0 - w.fox.x) >= 80) continue;
@@ -182,13 +184,20 @@ function record(w: World, steps: number, input: () => Input, after = (): void =>
   return run;
 }
 
+/**
+ * Re-pinned once in M9.98 (rock refuges): drift from checkpoint 14 (step 3750) and riders from checkpoint 8 (step
+ * 2250), where a new rock def enters the refuge registry. With rock defs masked, drift is identical to 610cbe6 for
+ * the whole run and riders until terrain generation covers the first column the new rock changes (step 4000).
+ * Riders checkpoints 15–21 (steps 4000–5500) moved again in M9.98 WP-3 (criterion 51): the snapshot's rock pill counts to the crack's
+ * near edge, which the hash reads through `snapshot()`; the sim state is unchanged.
+ */
 const PINNED = {
   drift: {
     seed: 2,
     steps: 4000,
     hashes: [
       '5451c524', '71624255', '65b56ebd', '2470cde9', 'e0668665', '69abe25c', '66297caa', 'f0cc5d77',
-      'b75be531', '1d722979', 'd94db2cd', '4ef5f451', 'de8145d5', 'e8758573', '08bb4080', '26db8e1d',
+      'b75be531', '1d722979', 'd94db2cd', '4ef5f451', 'de8145d5', 'e8758573', '369512dd', 'b92dc346',
     ],
   },
   riders: {
@@ -196,8 +205,8 @@ const PINNED = {
     steps: 6000,
     hashes: [
       '8b395a7f', 'dc2804df', 'f6eaa17b', '33c2480e', '4d741849', '53f80877', '73cbac33', '878a2e01',
-      'a456bf25', 'b39828a0', 'db93bb6a', 'c180ac9e', '8eba53f5', 'fefa5a7a', '491001a7', '29418b24',
-      '294dd8ce', '912303c3', '6c129fa4', 'd8f8548e', 'a7c63f16', '076f8e63', '9aac8e26', '9cee3483',
+      '13976985', 'f1b51782', 'ab320cca', 'd5ac5b9c', '62254fc5', 'a66f30a8', 'bc038593', 'b0f4aa28',
+      '59dd65e1', '9acde215', '93045fbc', '6ae656bc', 'dc36b3be', 'a706cd51', '9e310cb8', '5efeedc8',
     ],
   },
 };
@@ -230,6 +239,9 @@ describe('M9.5 QA rare-branch parity (hashes from 610cbe6)', () => {
   });
 
   it('the riders run banks stragglers at a banked refuge, scatters them at a failed one and banks by timeout', () => {
-    for (const t of ['refugeFailed', 'straggler:refugeBanked', 'straggler:scattered', 'bankedByValve', 'meadowQualified']) expect(ridersRun.seen).toContain(t);
+    for (const t of ['refugeFailed', 'straggler:refugeBanked', 'straggler:scattered', 'bankedByValve']) expect(ridersRun.seen).toContain(t);
+    // M9.98: the treeless clearing round the deeper rock at 809 m left no meadow to qualify before step 6000 on seed 11;
+    // the drift run (seed 2, no rock reached) still qualifies one at step 1560.
+    expect(driftRun.seen).toContain('meadowQualified');
   });
 });

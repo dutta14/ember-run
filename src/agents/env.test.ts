@@ -1,3 +1,4 @@
+import { REFUGE_KINDS } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { Autopilot } from '../games/forager/autopilot';
@@ -177,6 +178,104 @@ describe('EmberEnv', () => {
     expect(carried).toBe(true);
     expect(env.stats().saved).toBeGreaterThan(0);
     expect(env.stats().refugesProtected).toBeGreaterThan(0);
+  });
+});
+
+describe('EmberEnv at a rock (M9.98 decision 12)', () => {
+  const OBS: EmberObs = {
+    self: { vx: 6, vy: 0, grounded: true, dashing: false, stamina: 1, heat: 0, ember: false, owlets: 0 },
+    ground: { dx: -18, height: [], water: [] },
+    front: null,
+    wind: { band: 1, trend: null },
+    entities: [],
+  };
+  const at = (shelterDx: number): EmberObs => ({
+    ...OBS,
+    entities: [
+      { kind: 'animal', species: 'rabbit', dx: -2, state: 'following' },
+      { kind: 'refuge', refuge: 'rock', dx: -10, dxEnd: 14, state: 'idle', shelterDx, shelterDxEnd: shelterDx + 4 },
+    ],
+  });
+
+  it('carries a rock’s crack mouth relative to the fox, inside its span, and nothing new for other refuges', () => {
+    const env = new EmberEnv(20000);
+    let seen = 0;
+    play(env, ember.autopilot(), 1, (obs) => {
+      for (const e of obs.entities) {
+        if (e.kind !== 'refuge') continue;
+        if (e.refuge !== 'rock') expect(e.shelterDx).toBeUndefined();
+        else if (e.shelterDx !== undefined && e.shelterDxEnd !== undefined) {
+          seen++;
+          expect(e.shelterDxEnd - e.shelterDx).toBeGreaterThan(0);
+          expect(e.shelterDxEnd - e.shelterDx).toBeLessThanOrEqual(4 + 1e-9); // clipped at the window's edges
+          expect(e.shelterDx).toBeGreaterThanOrEqual(e.dx);
+          expect(e.shelterDxEnd).toBeLessThanOrEqual(e.dxEnd);
+        }
+      }
+    });
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('stops the line in the mouth, not anywhere on the rock', () => {
+    const p = ember.autopilot();
+    p.reset(1);
+    expect(p.act(at(4)).left).toBeFalsy();
+    p.reset(1);
+    expect(p.act(at(-1)).left).toBe(true);
+  });
+
+  it('never burns canopy within CLEAR_M of a rock and keeps the apron and span fire low, across seeds (criteria 14–15)', () => {
+    const R = REFUGE_KINDS.rock;
+    let checked = 0;
+    let apronPeak = 0;
+    let bedPeak = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const env = new EmberEnv();
+      play(env, ember.autopilot(), seed, () => {
+        const w = env['world'];
+        if (!w) throw new Error('no world');
+        for (const r of w.terrain.refuges) {
+          if (r.kind !== 'rock') continue;
+          for (let c = r.x0 - R.APRON_M; c < r.x1 + R.APRON_M; c++) apronPeak = Math.max(apronPeak, w.fire.intensityAt(c + 0.5));
+        }
+        if (w.steps % 30 === 0) for (let c = w.fire.minCol; c <= w.fire.maxCol; c++) bedPeak = Math.max(bedPeak, w.fire.intensityAt(c + 0.5));
+      });
+      const canopy = env.rockClearCanopy();
+      expect(canopy.burnt, `seed ${seed}`).toBe(0);
+      checked += canopy.checked;
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(apronPeak).toBeGreaterThan(0);
+    expect(apronPeak).toBeLessThan(0.3);
+    expect(bedPeak).toBeGreaterThan(1);
+  }, 60_000);
+
+  it('loses a line that crawls in with the fire alongside the mouth and banks one that got in ahead of it (seed 1, criterion 28)', () => {
+    const env = new EmberEnv();
+    play(env, ember.autopilot(), 1, () => undefined);
+    const rock = env.refugeOutcomes(REFUGE_KINDS.rock.CRAWL_S).rock;
+    expect(rock.banked).toBeGreaterThanOrEqual(1);
+    expect(rock.failed).toBeGreaterThanOrEqual(1);
+    expect(rock.failedInCrawl).toBe(rock.failed);
+  }, 30_000);
+
+  it('plays the stretch before the first rock exactly as before M9.98, so its stream actions are unchanged', () => {
+    // Action hashes recorded on main c320d8f, up to the first step a rock enters the window.
+    const PINNED: Record<number, string> = { 1: 'acb7ccd3', 2: 'ff31dfe1', 42: 'b7b30ad5' };
+    for (const [seed, pin] of Object.entries(PINNED)) {
+      const env = new EmberEnv(20000);
+      const p = ember.autopilot();
+      p.reset(+seed);
+      let obs = env.reset(+seed);
+      let h = 0x811c9dc5;
+      for (let done = false; !done && !obs.entities.some((e) => e.kind === 'refuge' && e.refuge === 'rock'); ) {
+        const act = p.act(obs);
+        const s = JSON.stringify(act);
+        for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+        ({ obs, done } = env.step(act));
+      }
+      expect(h.toString(16)).toBe(pin);
+    }
   });
 });
 

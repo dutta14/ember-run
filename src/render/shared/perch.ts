@@ -1,5 +1,3 @@
-import { boulderAt } from '../../sim/refugeTerrain';
-import type { RefugeDefOf } from '../../sim/terrain';
 import { PERCH } from '../../config/look/motion';
 
 /**
@@ -17,12 +15,4 @@ export function spreadPerch(x0: number, x1: number, k: number, total: number, fo
   if (free < 0.5) return { x: x0 + ((slot + 0.5) / t) * (x1 - x0), z };
   const u = x0 + ((slot + 0.5) / t) * free;
   return { x: u < g0 ? u : u + (g1 - g0), z };
-}
-
-/** A rock perch: spread over the span, kept on a boulder top (off the 1 m ramps), at that top's height. */
-export function rockPerch(d: RefugeDefOf<'rock'>, k: number, total: number, foxX: number | null): { x: number; y: number | null; z: number } {
-  const p = spreadPerch(d.x0, d.x1 - 1, k, total, foxX);
-  const b = boulderAt(d.boulders, Math.floor(p.x));
-  const x = b ? Math.min(b.x1 - 1.1, Math.max(b.x0 + 0.1, p.x)) : p.x;
-  return { x, y: b ? b.top : null, z: p.z };
 }

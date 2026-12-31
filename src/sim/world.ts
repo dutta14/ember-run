@@ -154,8 +154,10 @@ export class World implements WorldState {
     const refuges: RefugeSnapshot[] = [];
     for (const r of this.refuges) {
       if (r.def.x0 < this.terrain.generatedTo) {
-        if (nearest === null && r.def.x0 > fox.x && REFUGE_RULES[r.def.kind].showsDistance) {
-          nearest = { dist: Math.max(0, Math.round(r.def.x0 - fox.x)), kind: r.def.kind };
+        // M9.98 criterion 51: a rock's pill counts to its crack's near edge, what the player runs to.
+        const to = r.def.kind === 'rock' ? r.def.shelter.x0 : r.def.x0;
+        if (nearest === null && to > fox.x && REFUGE_RULES[r.def.kind].showsDistance) {
+          nearest = { dist: Math.max(0, Math.round(to - fox.x)), kind: r.def.kind };
         }
         refuges.push({
           id: r.def.id,

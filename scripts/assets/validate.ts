@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { CONTRACT_VERSION, TIERS } from '../../src/content/contract.ts';
 import { parseManifest } from '../../src/content/manifest.ts';
 import { entryPath, validateEntry } from '../../src/content/schema.ts';
-import { checkGlb } from './checks.ts';
+import { checkGlb, checkKitTiers, type GlbInput } from './checks.ts';
 import { contentJson, filesUnder, isMain, ROOT } from './repo.ts';
 
 interface RepoReport {
@@ -29,7 +29,8 @@ export async function validateRepo(json: Readonly<Record<string, string>>, glbs:
       problems.push(`${path}: not valid JSON (${(e as Error).message})`);
     }
   }
-  const files = Object.keys(glbs).filter((p) => !p.endsWith('/.gitkeep'));
+  // Generator sources live in `assets/src/<id>/` (AGENTS.md): they make the `.glb`s and are not assets themselves.
+  const files = Object.keys(glbs).filter((p) => !p.endsWith('/.gitkeep') && !p.startsWith('assets/src/'));
   for (const p of files) if (!p.endsWith('.glb')) problems.push(`${p}: not a .glb; every asset is one self-contained .glb`);
   const m = parseManifest(parsed, Object.fromEntries(files.map((p) => [`/${p}`, p])), validateEntry);
   problems.push(...m.errors);
@@ -44,11 +45,16 @@ export async function validateRepo(json: Readonly<Record<string, string>>, glbs:
   for (const p of files) if (p.endsWith('.glb') && !referenced.has(p)) problems.push(`${p}: not referenced by any content entry`);
   for (const entry of m.entries) {
     if (entry.source.kind !== 'authored') continue;
+    const tiers: GlbInput[] = [];
     for (const tier of TIERS) {
       const path = m.urls.get(`${entry.id}/${tier}`);
       const bytes = path === undefined ? undefined : glbs[path];
-      if (path !== undefined && bytes) problems.push(...(await checkGlb({ path, bytes, entry, tier })));
+      if (path !== undefined && bytes) {
+        tiers.push({ path, bytes, entry, tier });
+        problems.push(...(await checkGlb({ path, bytes, entry, tier })));
+      }
     }
+    if (entry.parts) problems.push(...(await checkKitTiers(tiers)));
   }
   const bad = new Set(problems.map((p) => p.slice(0, p.indexOf(': '))));
   const summary =

@@ -1,7 +1,7 @@
 import type { BufferGeometry, Camera, InstancedMesh, Material, Mesh, Object3D } from 'three';
 import type { Species } from '../../sim/model';
 import { SPECIES_ORDER } from '../../sim/species';
-import type { ActorFamily, ActorLayers, ActorProbeResult, DiagnosticsOptions, ForestMeshStat, LayerStat, ShadowMode, ThreeDiagnostics, TreeSpecies } from '../diagnostics';
+import type { ActorFamily, ActorLayers, ActorProbeResult, DiagnosticsOptions, ForestMeshStat, LayerStat, ShadowMode, ShelterFact, ThreeDiagnostics, TreeSpecies } from '../diagnostics';
 import type { QualityTier, RenderMode } from '../types';
 import type { ActorLook } from './look/types';
 import type { probeActors } from './look/probe';
@@ -69,6 +69,7 @@ export interface ThreeDiagSource {
     halo: { fox: Material; animal: Material } | null;
     species: Readonly<Record<Species, { meshes: readonly Mesh[]; count: number }>>;
     rabbitKinds: readonly Species[];
+    shelters(): ShelterFact[];
   };
   fire: { particles: number; activeLights: number; front: { leadX: number | null } };
   backdrop: { fgMinInnerNdc(c: Camera): number; fgFloating(c: Camera): number };
@@ -216,5 +217,6 @@ export function readThreeDiagnostics(src: ThreeDiagSource, opts: DiagnosticsOpti
   if (opts.detail) d.detail = detailFacts(src);
   const content = contentFacts(src.stage, opts.content === true, src.tiers);
   if (content) d.content = content;
+  if (opts.shelter) d.shelters = src.actors.shelters();
   return d;
 }

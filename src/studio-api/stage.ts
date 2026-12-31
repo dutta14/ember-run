@@ -624,7 +624,7 @@ export class Stage {
     applyLight(this.light, f, { hemi: this.hemi, sun: this.sun, fog: this.fog });
     this.props.show(sc.stream);
     if (first && sc.banked) view.refugeBanked(S.refugeId);
-    const input: ActorInput = { pose: sc.pose, foxVisible: sc.foxVisible, carried: -1, scale: RENDER3D.ACTOR_SCALE };
+    const input: ActorInput = { pose: sc.pose, foxVisible: sc.foxVisible, carried: -1, scale: RENDER3D.ACTOR_SCALE, base: RENDER3D.ACTOR_SCALE };
     view.update(f, input, sc.followers, this.refuges, []);
   }
 

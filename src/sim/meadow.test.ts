@@ -90,7 +90,7 @@ describe('findMeadow', () => {
   it('does not count columns that already belong to a refuge', () => {
     const { t, fire, reg } = rig();
     burnt(fire, 250, 270);
-    reg.add({ kind: 'rock', id: 0, x0: 258, x1: 262, bedY: 0, waterY: 0, boulders: [] });
+    reg.add({ kind: 'rock', id: 0, x0: 258, x1: 262, bedY: 0, waterY: 0, shelter: { x0: 259, x1: 261 }, mass: { height: 6, depth: 9, seed: 1 } });
     expect(findMeadow(fire, t, 257, FRONT, reg)).toBeNull();
   });
 });

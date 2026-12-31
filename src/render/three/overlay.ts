@@ -10,6 +10,8 @@ import type { World } from '../../sim/world';
 import type { Display } from './display';
 import type { InsetPass } from './inset';
 import type { RefugeLayer } from './refuge';
+import { viewOf } from './refugeKinds';
+import { ROCK_SHELTER_3D } from '../../config/look/three/refuges';
 import type { CameraRig } from './rig';
 import { OVERLAY_3D } from '../../config/look/three/scene';
 import { PALETTE } from '../../config/look/palette';
@@ -314,7 +316,10 @@ export class WorldLabels {
         const def = r.def;
         if (def.x1 < rig.left - 2 || def.x0 > rig.right + 2) continue;
         const bob = rm ? 0 : 0.1 * Math.sin(clock * Math.PI + def.id);
-        d.project((def.x0 + def.x1 + 1) / 2, def.waterY + 3.2 * rig.actorScale * 0.6 + bob, 0);
+        // M9.98: a rock's marker sits on its face over the mouth (just under the summit, clear of the opening).
+        const an = viewOf(def).anchor?.(def);
+        if (an) d.project(an.x, def.waterY + an.rise + ROCK_SHELTER_3D.MARKER_UP + bob, an.z);
+        else d.project((def.x0 + def.x1 + 1) / 2, def.waterY + 3.2 * rig.actorScale * 0.6 + bob, 0);
         if (d.v.z > 1) continue;
         overlay.marker(mi++, { refuge: r, x: d.v.x, y: d.v.y, danger: refuge.dangerOf(def.id), bankAge: refuge.bankAge(def.id), failAge: refuge.failAge(def.id) }, rig.uiScale);
       }

@@ -3,6 +3,7 @@ import { INSET } from '../../config/look/framing';
 import type { Refuge } from '../../sim/refuges';
 import type { World } from '../../sim/world';
 import { contentWindow, insetCandidates, insetFramed, insetRect, pickInsetRefuge, type ContentWindow, type InsetCandidate, type InsetRect } from '../shared/framing';
+import { viewOf } from './refugeKinds';
 import { nearness3d, type FoxPose } from '../shared/view3d';
 import type { Display } from './display';
 import { halfWidthAt, type Frame } from './frame';
@@ -211,7 +212,7 @@ export class InsetPass {
     const gl = d.gl;
     const tier = d.tier;
     const def = ref.def;
-    const xc = (def.x0 + def.x1 + 1) / 2;
+    const xc = viewOf(def).anchor?.(def).x ?? (def.x0 + def.x1 + 1) / 2;
     const ni = f.frontX === null ? 0 : nearness3d(xc - f.frontX);
     this.n += (ni - this.n) * (1 - Math.exp(-dt / 0.6));
     view.aim(xc, def.waterY, f.dt, f.flags.reducedMotion, rect.w / rect.h);

@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { ConsoleWatch, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
+import { t } from '../src/copy';
 
 /**
- * M4 A5–A9: rock clearings and burnt meadows, end to end.
- * Seeds: on seed 6 the third refuge (id 2, x ≈ 730) is a rock clearing that the autopilot reaches with
- * more than 4 animals, so it also shows `refugeFull`. On seed 3 a backburn 30 m before stream 1 qualifies a
+ * M4 A5–A9: rock shelters and burnt meadows, end to end.
+ * Seeds: on seed 6 the third refuge (id 2, x0 ≈ 730, crack mouth ≈ 738–742 since M9.98) is a rock that the autopilot
+ * reaches with 6 animals in line; since M9.98 a rock has no capacity, so all of them shelter (decision 4). On seed 3 a backburn 30 m before stream 1 qualifies a
  * meadow at ≈ 423–439 m; braking on it commits the line and it banks (checked headless after M4.9).
  */
 test.describe('M4 refuges', () => {
-  test('a rock clearing takes the front of the line, shows its pill and banks', async ({ page }) => {
+  test('a rock shelter takes the whole line, shows its pill and banks', async ({ page }) => {
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 6 });
     const rockId = await page.evaluate(() => {
@@ -17,13 +18,30 @@ test.describe('M4 refuges', () => {
       w.refuges.sync(w.terrain);
       return w.refuges.all().find((r) => r.def.kind === 'rock')?.def.id ?? null;
     });
-    expect(rockId, 'seed 6 has a rock clearing before 1200 m').not.toBeNull();
+    expect(rockId, 'seed 6 has a rock before 1200 m').not.toBeNull();
     await startRun(page, { refuge: rockId ?? -1, backburnOffset: 12, mode: 'stay', holdS: 1 });
 
     // The HUD pill names the nearest refuge ahead; the HUD updates on the step the fast-forward stops on. Paused
     // there: playing on, one CI frame (up to ~3 s of sim) could carry the fox past the rock before the pill is read.
     await fastForwardUntil(page, (w) => w.snapshot().nearestRefugeAhead?.kind === 'rock', { max: 120, pause: true, label: 'the rock to be the next refuge' });
     await expect(page.locator('.hud-refuge[data-kind="rock"]')).toContainText('Rocks');
+    // M9.98 criterion 51: the pill counts to the crack mouth's near edge, and its visible and .sr texts agree.
+    const toMouth = await page.evaluate(() => {
+      const w = window.__ember!.world;
+      const d = w.refuges.all().find((r) => r.def.kind === 'rock')?.def;
+      return d && d.kind === 'rock' ? Math.round(d.shelter.x0 - w.fox.x) : null;
+    });
+    expect(toMouth, 'the rock has a crack mouth ahead').toBeGreaterThan(0);
+    await expect(page.locator('.hud-refuge[data-kind="rock"] > span[aria-hidden="true"]')).toHaveText(t('hud.nextRefuge.rock', { n: toMouth ?? 0 }));
+    await expect(page.locator('.hud-refuge[data-kind="rock"] > .sr-only')).toHaveText(t('hud.nextRefuge.rock.sr', { n: toMouth ?? 0 }));
+    // The longest line on the way in (it is still growing when the pill first names the rock), checked every step.
+    await page.evaluate((id) => {
+      const rec = { line: 0 };
+      (window as unknown as { __rockLine: typeof rec }).__rockLine = rec;
+      window.__ember!.onStep((w) => {
+        if (w.refuges.get(id)?.state === 'idle') rec.line = Math.max(rec.line, w.followers.line.length);
+      });
+    }, rockId ?? -1);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeHidden();
 
@@ -36,15 +54,19 @@ test.describe('M4 refuges', () => {
       { max: 120, label: 'the rock to resolve' },
     );
     expect(await page.evaluate(() => window.__ember!.cues.refugeEntered ?? 0), 'animals entered the rock').toBeGreaterThan(0);
-    // Draw the resolved rock clearing (3D), for the console check.
+    // Draw the resolved rock (3D), for the console check.
     await nextFrames(page, 2);
     const r = await page.evaluate(() => {
       const x = window.__ember!.world.refuges.all().find((y) => y.def.kind === 'rock');
       return x ? { state: x.state, count: x.count } : null;
     });
     expect(r?.state).toBe('banked');
-    expect(r?.count ?? 0, 'a rock holds at most 4 (REFUGE_KINDS.rock.CAPACITY)').toBeLessThanOrEqual(4);
-    expect(r?.count ?? 0).toBeGreaterThan(0);
+    const line = await page.evaluate(() => {
+      window.__ember!.onStep(null);
+      return (window as unknown as { __rockLine: { line: number } }).__rockLine.line;
+    });
+    expect(line, 'the line is longer than 4 when the rock is next').toBeGreaterThan(4);
+    expect(r?.count ?? 0, 'more than 4 sheltered: a rock has no capacity (M9.98 decision 4)').toBeGreaterThan(4);
     watch.expectClean();
   });
 

@@ -82,7 +82,7 @@ describe('critical content at 3D boot (M8 criteria 13, 14)', () => {
     expect(done).toBe(false);
     open();
     const r = await p;
-    expect(r.stage.content.preloaded).toEqual(['deer', 'fox', 'owlet', 'parent-owl', 'rabbit', 'aspen', 'fir', 'pine', 'boulder', 'log', 'stump', 'refuge-rock', 'shrub', 'trunk', 'tuft']);
+    expect(r.stage.content.preloaded).toEqual(['deer', 'fox', 'owlet', 'parent-owl', 'rabbit', 'aspen', 'fir', 'pine', 'boulder', 'log', 'stump', 'shrub', 'trunk', 'tuft']);
     expect(r.stage.content.errors).toEqual([]);
     r.destroy();
     spy.mockRestore();

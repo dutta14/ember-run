@@ -23,20 +23,17 @@ interface RefugeDefBase extends DropZone {
   waterY: number;
 }
 
-/** One granite block of a rock clearing: columns [x0, x1) stand at `top`. Renderers draw the same block. */
-export interface RockBoulder {
-  readonly x0: number;
-  readonly x1: number;
-  readonly top: number;
-  /** Lowest ground under it (render: where its sides end). */
-  readonly foot: number;
-}
-
 /** What each kind's def carries beyond the base (A9: one typed row per kind). */
 interface RefugeDefExtras {
   stream: Record<never, never>;
-  /** `boulders`: the outcrop's flat-topped blocks, left to right, tiling the span (the column heights). */
-  rock: { boulders: readonly RockBoulder[] };
+  /**
+   * `shelter`: the crack's mouth `[x0, x1)` inside the span, where the line commits and shelters. `mass`: the drawn
+   * outcrop (height above the trail and depth back from it, in metres, and a facet seed); render only, the sim never reads it.
+   */
+  rock: {
+    shelter: { readonly x0: number; readonly x1: number };
+    mass: { readonly height: number; readonly depth: number; readonly seed: number };
+  };
   /** `burntAt`: fire time the span's last column finished burning (smoulder age, A8). */
   meadow: { burntAt: number };
 }
@@ -196,18 +193,20 @@ export class Terrain implements Ground {
    * Around the last few terrain refuges: distance to the nearest wet one (0 inside it) and
    * whether a tree may stand here (beyond every kind's `treeClearM`).
    */
-  private nearRefuges(c: number): { dWet: number; treeOk: boolean } {
+  private nearRefuges(c: number): { dWet: number; treeOk: boolean; apronGround: number | null } {
     let dWet = Infinity;
     let treeOk = true;
+    let apronGround: number | null = null;
     for (let i = this.refuges.length - 1; i >= 0 && i >= this.refuges.length - 3; i--) {
       const r = this.refuges[i];
       if (!r) continue;
-      const row = REFUGE_TERRAIN[r.kind];
+      const row = terrainRowOf(r);
       const d = c < r.x0 ? r.x0 - c : c >= r.x1 ? c - r.x1 + 1 : 0;
       if (row.surface === 'water') dWet = Math.min(dWet, d);
       if (d <= row.treeClearM) treeOk = false;
+      if (row.apron && d > 0 && d <= row.apron.m) apronGround = row.apron.ground(r, c);
     }
-    return { dWet, treeOk };
+    return { dWet, treeOk, apronGround };
   }
 
   private generateColumn(c: number): void {
@@ -230,7 +229,7 @@ export class Terrain implements Ground {
       this.water[i] = wet;
       this.refugeKindAt[i] = TERRAIN_REFUGE_KINDS.indexOf(s.kind) + 1;
       this.moisture[i] = wet;
-      this.groundFuel[i] = 0;
+      this.groundFuel[i] = row.spanGround(s, c);
       this.shrubFuel[i] = 0;
       this.canopyFuel[i] = 0;
       this.treeAt[i] = 0;
@@ -242,7 +241,7 @@ export class Terrain implements Ground {
 
     this.height[i] = this.baseHeight(c);
     this.water[i] = 0;
-    const { dWet: dWater, treeOk } = this.nearRefuges(c);
+    const { dWet: dWater, treeOk, apronGround } = this.nearRefuges(c);
     const riparian = dWater <= TERRAIN.RIPARIAN_ZONE;
     this.moisture[i] = riparian ? g.moisture.RIPARIAN_MOISTURE : rng.range(g.moisture.MOISTURE_MIN, g.moisture.MOISTURE_MAX);
     this.groundFuel[i] = rng.range(g.fuel.GRASS_MIN, g.fuel.GRASS_MAX);
@@ -267,6 +266,12 @@ export class Terrain implements Ground {
             : rng.int(g.fuel.TREE_GAP_MIN, g.fuel.TREE_GAP_MAX));
     } else if (c >= this.nextTreeX) {
       this.nextTreeX = c + 1;
+    }
+
+    // A rock's apron: thin fuel written over this column's draws (the main RNG sequence is unchanged by it).
+    if (apronGround !== null) {
+      this.groundFuel[i] = apronGround;
+      this.shrubFuel[i] = 0;
     }
 
     if (c >= this.nextRabbitX) {

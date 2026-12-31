@@ -1,4 +1,5 @@
 import { SIM } from '../../config/rules/engine';
+import { REFUGE_KINDS } from '../../config/rules/animals';
 import { FOX } from '../../config/rules/fox';
 import type { RabbitState, Species, WindTrend } from '../../sim/model';
 import { totalScore } from '../../sim/scoring';
@@ -7,6 +8,7 @@ import { windTrend } from '../../sim/weather';
 import { World } from '../../sim/world';
 import { readAction, type AgentEnv, type EmberStats, type StepResult } from '../contract';
 import { bodyObs, frontObs, groundObs, inWindow, spanObs, type BodyObs, type GroundObs } from '../observation';
+import { RefugeTally, type RefugeOutcomes } from './refugeTally';
 
 /** 5 minutes. Ember Run has no natural end for a player who keeps ahead of the fire. */
 export const EMBER_MAX_STEPS = 18_000;
@@ -17,7 +19,16 @@ export type EmberEntity =
   | { readonly kind: 'animal'; readonly species: Species; readonly dx: number; readonly state: AnimalState }
   /** A drifting ember, falling or smouldering on the ground; `dy` is relative to the fox. */
   | { readonly kind: 'ember'; readonly dx: number; readonly dy: number; readonly landed: boolean }
-  | { readonly kind: 'refuge'; readonly refuge: RefugeKind; readonly dx: number; readonly dxEnd: number; readonly state: RefugeStatus };
+  /** `shelterDx`/`shelterDxEnd` (rocks only): the crack mouth, where the line commits and shelters. */
+  | {
+      readonly kind: 'refuge';
+      readonly refuge: RefugeKind;
+      readonly dx: number;
+      readonly dxEnd: number;
+      readonly state: RefugeStatus;
+      readonly shelterDx?: number;
+      readonly shelterDxEnd?: number;
+    };
 
 export interface EmberObs {
   /** `ember`: one in the mouth. `owlets`: how many ride on the back. */
@@ -51,6 +62,8 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
   private world: World | null = null;
   private heatMax = 0;
   private stepsAbove = 0;
+  private readonly tally = new RefugeTally();
+  private readonly x1Of = (id: number): number => this.world?.refuges.get(id)?.def.x1 ?? Infinity;
 
   constructor(readonly maxSteps: number = EMBER_MAX_STEPS) {}
 
@@ -58,6 +71,7 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
     this.world = new World({ seed });
     this.heatMax = 0;
     this.stepsAbove = 0;
+    this.tally.reset();
     return observe(this.world);
   }
 
@@ -66,7 +80,7 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
     if (this.isDone(w)) throw new Error('step after done: call reset first');
     const before = totalScore(w.score);
     w.step(readAction<Input>(this.actionKeys, act));
-    w.drainEvents();
+    for (const e of w.drainEvents()) this.tally.see(e, w.time, this.x1Of);
     this.heatMax = Math.max(this.heatMax, w.fox.heat);
     if (w.fox.heat >= FOX.HEAT_WARN) this.stepsAbove++;
     return { obs: observe(w), reward: totalScore(w.score) - before, done: this.isDone(w) };
@@ -86,6 +100,32 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
       heatMax: this.heatMax,
       heatAbove: this.stepsAbove * SIM.DT,
     };
+  }
+
+  /** Per-kind refuge outcomes so far (M9.98 decision 8); not part of the row, so batches stay byte for byte. */
+  refugeOutcomes(crawlS: number): RefugeOutcomes {
+    return this.tally.summary(this.running().fox.maxX, crawlS);
+  }
+
+  /**
+   * PM criterion 15: canopy cells within `CLEAR_M` of a generated rock (apron included) that ever ignited, out of how
+   * many were checked. The clear zone holds no canopy fuel, so `burnt` must stay 0.
+   */
+  rockClearCanopy(): { readonly checked: number; readonly burnt: number } {
+    const w = this.running();
+    const t = w.terrain;
+    const clear = REFUGE_KINDS.rock.CLEAR_M;
+    let checked = 0;
+    let burnt = 0;
+    for (const r of t.refuges) {
+      if (r.kind !== 'rock') continue;
+      for (let c = Math.floor(r.x0 - clear); c < Math.ceil(r.x1 + clear); c++) {
+        if (!t.inRange(c) || c > w.fire.maxCol) continue;
+        checked++;
+        if ((w.fire.canopyIgnitedAt[t.idx(c)] ?? -1) >= 0) burnt++;
+      }
+    }
+    return { checked, burnt };
   }
 
   private isDone(w: World): boolean {
@@ -126,7 +166,13 @@ function entitiesOf(w: World, x: number, y: number): EmberEntity[] {
   for (const d of w.embers.drifts) if (inWindow(d.x - x)) out.push({ kind: 'ember', dx: d.x - x, dy: d.y - y, landed: d.landed });
   for (const r of w.refuges) {
     const span = spanObs(r.def.x0, r.def.x1, x);
-    if (span) out.push({ kind: 'refuge', refuge: r.def.kind, ...span, state: r.state });
+    if (!span) continue;
+    const mouth = r.def.kind === 'rock' ? spanObs(r.def.shelter.x0, r.def.shelter.x1, x) : null;
+    out.push(
+      mouth
+        ? { kind: 'refuge', refuge: r.def.kind, ...span, state: r.state, shelterDx: mouth.dx, shelterDxEnd: mouth.dxEnd }
+        : { kind: 'refuge', refuge: r.def.kind, ...span, state: r.state },
+    );
   }
   return out;
 }

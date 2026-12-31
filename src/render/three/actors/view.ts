@@ -1,5 +1,6 @@
 import { Color, Group, Vector4, type MeshLambertMaterial, type Object3D, type Vector3 } from 'three';
 import type { Drift } from '../../../sim/embers';
+import type { ShelterFact } from '../../diagnostics';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { mapSpecies, SPECIES, SPECIES_ORDER, type Species } from '../../../sim/species';
@@ -173,6 +174,11 @@ export class ActorsView {
     return this.followers.kinds;
   }
 
+  /** M9.98 diagnostics: each rock's sheltered followers and how many are drawn inside its mouth. */
+  shelters(): ShelterFact[] {
+    return this.followers.states.rock.facts();
+  }
+
   /** Copies of content id `id` drawn this frame, its missing frames, and each skinned follower copy (debug `content.drawn`). */
   drawnOf(id: string): DrawnOf {
     const d = this.tiers.drawnOf(id);
@@ -204,7 +210,7 @@ export class ActorsView {
     for (const b of this.batches) b.begin();
     this.water.begin(f.world.terrain, f.world.fox.x);
     this.fox.update(f, input, dt, this.parts);
-    this.followers.update(f, rabbits, refuges, input.scale, dt);
+    this.followers.update(f, rabbits, refuges, input.scale, dt, input.base);
     this.water.end(dt);
     // Rabbits can be in the fire while the fox is far ahead (a failing refuge): their line and halo follow the
     // nearest drawn rabbit's own fire gap (smoothed like f.n), never less than the fox's.

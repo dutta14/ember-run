@@ -4,7 +4,6 @@ import type { ContentModel, LookContext } from '../types';
 import { followerBatch } from './followers';
 import { foxModel } from './fox';
 import { boulderKit, logKit, stumpKit } from './props';
-import { rockModel } from './rock';
 import { shrubKit, trunkKit, tuftKit } from './scenery';
 import { treeKit } from './trees';
 
@@ -29,7 +28,6 @@ export const GENERATORS: Readonly<Record<GeneratorName, Generator>> = {
   boulder: boulderKit,
   log: logKit,
   stump: stumpKit,
-  'refuge-rock': rockModel,
   shrub: shrubKit,
   tuft: tuftKit,
   trunk: trunkKit,

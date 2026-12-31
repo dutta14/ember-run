@@ -60,12 +60,10 @@ jobs:
           run --game ember --external "node ../agents/policy_agent.mjs ember random" --seeds 1-24 --max-steps 3600 --out ember-ext.jsonl
           cmp ember-ts.jsonl ember-ext.jsonl
       - run: npm run build
-      # M8 criterion 17: fixtures are dev-only, so the production build carries no fixture file, URL or name.
+      # M8 criterion 17 (amended by M9.982 decision 59): fixtures are dev-only, so the production build carries no
+      # fixture file, URL or name; its only .glb files are the ones shipped manifests reference, matched on content.
       - name: No fixtures in dist
-        run: |
-          if find dist -name '*.glb' | grep . || grep -rlE 'test-crate|test-quadruped|fixtures' dist/; then
-            echo "::error::fixture content reached dist/ (M8 criterion 17)"; exit 1
-          fi
+        run: npm run dist:check
       # Studio S1: the studio builds on its own, and none of it reaches the game's bundle.
       - run: npm run studio:build
       - name: No studio code in dist

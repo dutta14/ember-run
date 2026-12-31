@@ -555,14 +555,14 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
   it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
     expect(phases).toMatchInlineSnapshot(`
       {
-        "build": "b954628964746060",
+        "build": "c630cf371806f60c",
         "destroy": "3d1ffb20e9a75469",
-        "over": "c09d975a905360dd",
-        "play": "5cf50ad39ef16f30",
-        "reduced": "38e63d91148d0739",
-        "restart": "bcaaa74ac3f8caaf",
-        "tiers": "72a28273e89f9edd",
-        "title": "38b98e51e76f0906",
+        "over": "adddbf3b0a5a6460",
+        "play": "79addb293e977e26",
+        "reduced": "dc642d44f7afb429",
+        "restart": "b5083e83a7f24c50",
+        "tiers": "5e764bd917c12441",
+        "title": "93be9d9ba5506bdc",
       }
     `);
   });

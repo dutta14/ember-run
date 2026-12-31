@@ -69,9 +69,24 @@ describe('M4 wind hint', () => {
   it('teaches rocks ahead within 45 m before the generic refuge hint, until animals shelter on them', () => {
     const h = new Hints(new Set(), () => {});
     const seen = { jumped: true, dashed: true };
-    expect(h.update(ctx({ ...seen, refugeAhead: 50, refugeAheadKind: 'rock' }), 0)?.id).not.toBe('rocks');
+    expect(h.update(ctx({ ...seen, refugeAhead: 50, refugeAheadKind: 'rock' }), 0)?.id).not.toBe('rockCrack');
     expect(h.update(ctx({ ...seen, refugeAhead: 40, refugeAheadKind: 'rock' }), 0)?.text).toBe(t('hint.rockAhead'));
-    expect(h.update(ctx({ ...seen, shelteringKind: 'rock', sheltering: true }), 100)?.id).not.toBe('rocks');
+    expect(h.update(ctx({ ...seen, shelteringKind: 'rock', sheltering: true }), 100)?.id).not.toBe('rockCrack');
+  });
+
+  it('shows the renamed rock hints once each to a returning player who saw the old ones (M9.98 copy.md)', () => {
+    const saved: string[] = [];
+    const seen = new Set(['jump', 'dash', 'rocks', 'rockNoWater']);
+    const h = new Hints(seen, (id) => saved.push(id));
+    const basics = { jumped: true, dashed: true };
+    const ahead = h.update(ctx({ ...basics, refugeAhead: 40, refugeAheadKind: 'rock' }), 0);
+    expect([ahead?.id, ahead?.text]).toEqual(['rockCrack', t('hint.rockAhead')]);
+    const shelter = h.update(ctx({ ...basics, shelteringKind: 'rock', sheltering: true }), 100_000);
+    expect([shelter?.id, shelter?.text]).toEqual(['rockShelter', t('hint.rockShelter')]);
+    expect(saved).toEqual(['rockCrack', 'rockShelter']);
+    const again = new Hints(seen, () => {});
+    expect(again.update(ctx({ ...basics, refugeAhead: 40, refugeAheadKind: 'rock' }), 0)?.id).not.toBe('rockCrack');
+    expect(again.update(ctx({ ...basics, shelteringKind: 'rock', sheltering: true }), 100_000)?.id).not.toBe('rockShelter');
   });
 
   it('teaches burnt ground once a meadow is ready and nobody shelters yet', () => {

@@ -13,6 +13,7 @@ import { lookYaw } from '../species/owlMotion';
 import { floorOffset, floorY, meander } from '../terrain';
 import type { ActorParts, Placement, StateCtx } from './parts';
 import type { Riders } from './riders';
+import { RockCrawl } from './rockCrawl';
 import { FOLLOWER_STATES_3D, FOLLOWER_POSES_3D } from '../../../config/look/actors/stage';
 
 /** M4.9 airborne pose tuning. */
@@ -28,6 +29,8 @@ export class FollowerStates {
   readonly slotTotal = new Map<number, number>();
   readonly slotCount = new Map<number, number>();
   readonly lane: Record<Species, number>;
+  /** M9.98: followers in a rock's crack crawl in to slots, not perches. */
+  readonly rock = new RockCrawl();
 
   constructor(
     private readonly parts: ActorParts,
@@ -65,6 +68,7 @@ export class FollowerStates {
     const st = r.state;
     const ref = refuges.get(r.refugeId);
     if (!ref) return false;
+    if (ref.def.kind === 'rock') return this.rock.pose(c, o, ref);
     const d = ref.def;
     const k = this.slotCount.get(r.refugeId) ?? 0;
     this.slotCount.set(r.refugeId, k + 1);

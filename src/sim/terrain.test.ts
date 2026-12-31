@@ -1,8 +1,14 @@
 import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { REFUGE_KINDS } from '../config/rules/animals';
 import { DEER, TERRAIN, WORLD } from '../config/rules/world';
+import { MOVE_M2 } from '../config/rules/fox';
+import { createFox, foxBody, moveFox } from './fox';
+import { NO_INPUT, type GameEvent } from './types';
+import { rockColumnHash } from './refugeTerrain';
 import type { RefugeDefOf } from './terrain';
 import { pineTerrain } from './testHelpers';
+
+const DT = 1 / 60;
 
 describe('Terrain', () => {
   it('generates identical terrain for the same seed', () => {
@@ -108,43 +114,92 @@ describe('Terrain', () => {
       expect(again.refuges).toEqual(runs[6]?.refuges);
     });
 
-    it('raises a dry, fuel-free granite outcrop above the ground with no tree within 6 m', () => {
-      const t = runs.find((x) => x.refuges.some((r) => r.kind === 'rock'));
-      const rock = t?.refuges.find((r) => r.kind === 'rock');
-      if (!t || !rock) throw new Error('no rock in 30 seeds');
-      for (let c = rock.x0; c < rock.x1; c++) {
-        expect(t.refugeSurface(c)).toBe('slab');
-        expect(t.isWater(c)).toBe(false);
-        expect(t.groundFuel[t.idx(c)]).toBe(0);
-        expect(t.shrubFuel[t.idx(c)]).toBe(0);
-        expect(t.canopyFuel[t.idx(c)]).toBe(0);
+    /** Every rock fully generated in the 30 runs, with its terrain. */
+    const rocks = runs.flatMap((t) => t.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock' && d.x1 + R.CLEAR_M <= t.generatedTo).map((r) => ({ t, r })));
+
+    it('finds rocks to check', () => {
+      expect(rocks.length).toBeGreaterThan(20);
+    });
+
+    it('draws a 20–30 m outcrop with a 4 m crack mouth at least 6 m in from either end and a 4–8 m by 6–12 m mass (M9.98)', () => {
+      for (const { r } of rocks) {
+        const span = r.x1 - r.x0;
+        expect(Number.isInteger(span)).toBe(true);
+        expect(span).toBeGreaterThanOrEqual(R.SPAN_MIN);
+        expect(span).toBeLessThanOrEqual(R.SPAN_MAX);
+        expect(r.shelter.x1 - r.shelter.x0).toBe(R.MOUTH_W);
+        expect(r.shelter.x0 - r.x0).toBeGreaterThanOrEqual(R.MOUTH_INSET);
+        expect(r.x1 - r.shelter.x1).toBeGreaterThanOrEqual(R.MOUTH_INSET);
+        expect(r.mass.height).toBeGreaterThanOrEqual(R.MASS_HEIGHT_MIN);
+        expect(r.mass.height).toBeLessThanOrEqual(R.MASS_HEIGHT_MAX);
+        expect(r.mass.depth).toBeGreaterThanOrEqual(R.MASS_DEPTH_MIN);
+        expect(r.mass.depth).toBeLessThanOrEqual(R.MASS_DEPTH_MAX);
       }
-      for (const x of runs) {
-        for (const r of x.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock' && d.x1 <= x.generatedTo)) {
-          // 2–3 boulders tile the span; every column stands at its boulder's top, which the
-          // renderers draw (one surface for sim and visuals).
-          expect(r.boulders.length).toBe(r.x1 - r.x0 >= R.THREE_FROM_W ? 3 : 2);
-          expect(r.boulders[0]?.x0).toBe(r.x0);
-          expect(r.boulders.at(-1)?.x1).toBe(r.x1);
-          for (const [i, b] of r.boulders.entries()) {
-            expect(b.x1 - b.x0).toBeGreaterThanOrEqual(2);
-            if (i > 0) expect(b.x0).toBe(r.boulders[i - 1]?.x1);
-            for (let c = b.x0; c < b.x1; c++) {
-              expect(x.height[x.idx(c)]).toBeCloseTo(b.top, 5);
-              expect(b.top - x.baseHeight(c)).toBeGreaterThanOrEqual(R.RAISE_MIN * 0.75 - 1e-6);
-              expect(b.top - b.foot).toBeLessThanOrEqual(3);
-            }
-            const prev = r.boulders[i - 1];
-            if (prev) expect(Math.abs(b.top - prev.top)).toBeLessThanOrEqual(0.6);
-          }
-          expect(r.waterY).toBe(Math.max(...r.boulders.map((b) => b.top)));
+      const mouths = new Set(rocks.map(({ r }) => r.shelter.x0 - r.x0));
+      expect(mouths.size).toBeGreaterThan(3);
+    });
+
+    it('keeps the trail at its base height across the outcrop and apron, so nothing is raised in the sim', () => {
+      for (const { t, r } of rocks) {
+        for (let c = r.x0 - R.APRON_M; c < r.x1 + R.APRON_M; c++) expect(t.height[t.idx(c)]).toBeCloseTo(t.baseHeight(c), 5);
+        expect(r.waterY).toBeCloseTo(t.baseHeight((r.shelter.x0 + r.shelter.x1) / 2), 5);
+        for (let c = r.x0; c < r.x1; c++) {
+          expect(t.refugeSurface(c)).toBe('slab');
+          expect(t.isWater(c)).toBe(false);
         }
       }
-      for (const x of runs) {
-        for (const r of x.refuges.filter((d) => d.kind === 'rock')) {
-          for (const tree of x.trees) expect(tree.col < r.x0 - R.CLEAR_M || tree.col >= r.x1 + R.CLEAR_M).toBe(true);
+    });
+
+    it('lays thin ground fuel on the span (0.22–0.34) and a thin apron either side (0.25–0.40), never zero, with no shrub or canopy', () => {
+      for (const { t, r } of rocks) {
+        for (let c = r.x0 - R.APRON_M; c < r.x1 + R.APRON_M; c++) {
+          const h = rockColumnHash(r.id, c);
+          const onSpan = c >= r.x0 && c < r.x1;
+          const want = onSpan ? R.SPAN_GROUND_MIN + (R.SPAN_GROUND_MAX - R.SPAN_GROUND_MIN) * h : R.APRON_GROUND_MIN + (R.APRON_GROUND_MAX - R.APRON_GROUND_MIN) * h;
+          const i = t.idx(c);
+          expect(t.groundFuel[i]).toBeCloseTo(want, 5);
+          expect(t.groundFuel[i]).toBeGreaterThan(0);
+          expect(t.shrubFuel[i]).toBe(0);
+          expect(t.canopyFuel[i]).toBe(0);
         }
       }
+    });
+
+    it('clears trees and canopy within 18 m of the outcrop but leaves the biome ground and shrub beyond the apron', () => {
+      let shrubby = 0;
+      for (const { t, r } of rocks) {
+        for (const tree of t.trees) expect(tree.col < r.x0 - R.CLEAR_M || tree.col >= r.x1 + R.CLEAR_M).toBe(true);
+        for (let c = r.x0 - R.CLEAR_M; c < r.x1 + R.CLEAR_M; c++) {
+          const i = t.idx(c);
+          expect(t.canopyFuel[i]).toBe(0);
+          if ((c < r.x0 - R.APRON_M || c >= r.x1 + R.APRON_M) && (t.shrubFuel[i] ?? 0) > 0) shrubby++;
+        }
+      }
+      expect(shrubby).toBeGreaterThan(0);
+    });
+
+    it('lets the fox run the whole outcrop and apron at ground level without leaving the ground', () => {
+      for (const { t, r } of rocks.slice(0, 12)) {
+        const fox = createFox(t, r.x0 - R.APRON_M - 4);
+        const body = foxBody(MOVE_M2);
+        const events: GameEvent[] = [];
+        let lastGround = true;
+        for (let i = 0; i < 600 && fox.x < r.x1 + R.APRON_M; i++) {
+          moveFox(fox, { ...NO_INPUT, right: true }, t, DT, events, body);
+          if (fox.x >= r.x0 - R.APRON_M) lastGround &&= fox.grounded;
+        }
+        expect(fox.x).toBeGreaterThanOrEqual(r.x1 + R.APRON_M);
+        expect(lastGround).toBe(true);
+      }
+    });
+
+    it('reads the rock mass nowhere in the sim except where the terrain creates it', () => {
+      const files = import.meta.glob('./**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+      const readers = Object.entries(files)
+        .filter(([f, src]) => !f.endsWith('.test.ts') && /\.mass\b/.test(src))
+        .map(([f]) => f);
+      expect(Object.keys(files).length).toBeGreaterThan(30);
+      expect(readers).toEqual([]);
     });
 
     it('never puts an animal spawn on the slab', () => {

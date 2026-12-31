@@ -3,6 +3,8 @@ import { FEEL } from '../config/ui/feel';
 import { FRAMING } from '../config/look/framing';
 import { CELL_BURNING, CELL_BURNT, KIND_BACKBURN, KIND_WILD } from '../sim/fire';
 import type { FoxState } from '../sim/fox';
+import type { RefugeDef } from '../sim/terrain';
+import { refugeCenter } from '../sim/refuges';
 import type { GameEvent, RefugeKind } from '../sim/types';
 import { SPECIES, type Species } from '../sim/species';
 
@@ -65,7 +67,7 @@ export interface FeelWorld {
     readonly carried: readonly number[];
   };
   /** Refuges by id (A9: never by array position). */
-  readonly refuges: { get(id: number): { readonly def: { x0: number; x1: number } } | undefined };
+  readonly refuges: { get(id: number): { readonly def: RefugeDef } | undefined };
 }
 
 /** One frame of feel: the discrete cues plus continuous levels. Reused (no per-frame allocation). */
@@ -264,7 +266,8 @@ function rabbitX(world: FeelWorld, id: number): number {
 
 function refugeX(world: FeelWorld, id: number): number {
   const r = world.refuges.get(id);
-  return r ? (r.def.x0 + r.def.x1) / 2 : world.fox.x;
+  // A rock's cues sit at its crack mouth (M9.98), every other refuge's at its span's middle.
+  return r ? refugeCenter(r) : world.fox.x;
 }
 
 // ---------------------------------------------------------------------------

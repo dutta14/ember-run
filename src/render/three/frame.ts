@@ -14,6 +14,10 @@ import type { CameraRig } from './rig';
 import { FRAME_3D } from '../../config/look/three/scene';
 
 export type TierCaps = (typeof QUALITY)['high' | 'medium' | 'low'];
+/** The tier whose caps these are (M9.98: per-placement procedural detail and per-tier effect counts; no allocation). */
+export function tierOfCaps(caps: TierCaps): QualityTier {
+  return caps === QUALITY.low ? 'low' : caps === QUALITY.medium ? 'medium' : 'high';
+}
 export type ArtTier = (typeof SKY_ART.TIER)['high' | 'medium' | 'low'];
 
 /** Everything a scene module needs for one frame. Mutated in place, never reallocated. */

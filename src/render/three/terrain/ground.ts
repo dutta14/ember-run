@@ -14,6 +14,12 @@ import { bankWeight, easeBank } from './water';
 import { GROUND_3D, TERRAIN_SHARED_3D, GROUND_COLORS_3D } from '../../../config/look/three/terrain';
 import { PALETTE } from '../../../config/look/palette';
 import { liveColor } from '../liveColor';
+import { REFUGE_KINDS } from '../../../config/rules/animals';
+import { ROCK_APRON_3D } from '../../../config/look/three/refuges';
+import { rockApronAt, rockNear } from '../../shared/rockShelter';
+
+/** M9.98: the bare grus of a rock's apron. */
+const C_GRUS = liveColor(() => ROCK_APRON_3D.C_GRUS);
 
 /** Ground grid rows (z, m): back floor −70…−3, gameplay strip −3…+3, front apron +3…+24 (W fix3 P1-3: +4 m so no pale clear-colour sliver shows at the frame bottom;
  * denser apron rows so the jittered burn edge bends every ≤4 m instead of running straight for 12 m). */
@@ -379,6 +385,7 @@ export class GroundView {
           let bB = 0;
           const sw = this.surfW;
           sw.fill(0);
+          const rock = rockNear(t.refuges, x - m, REFUGE_KINDS.rock.APRON_M + 1);
           for (let tp = 0; tp < 3; tp++) {
             const tw = tp === 1 ? 0.5 : 0.25;
             const dx = jit + (tp - 1) * GROUND_ART.EDGE.feather * 0.5;
@@ -449,6 +456,11 @@ export class GroundView {
                 const kg = Math.min(1, Math.max(0, (0.38 - dry) / 0.2)) * calm * 0.3;
                 if (kg > 0) c.lerp(C_PATCH, kg);
               }
+              // M9.98: a rock's apron is drawn thin: bare columns go to grus, sparse ones half, the rest dry.
+              const apron = rock ? rockApronAt(rock, col) : 'none';
+              if (apron === 'bare') c.lerp(C_GRUS(), ROCK_APRON_3D.BARE_K);
+              else if (apron === 'sparse') c.lerp(C_GRUS(), ROCK_APRON_3D.BARE_K * 0.5);
+              else if (apron === 'vegetated') c.lerp(C_MEADOW, ROCK_APRON_3D.DRY_K);
               if (back) c.lerp(body, GROUND_ART.FLOOR_FAR.bodyLerp[0] + GROUND_ART.FLOOR_FAR.bodyLerp[1] * depthK);
               else if (z > 3) c.lerp(body, 0.25);
               // W fix2: the per-vertex soil hash and ±3% HSL jitter are gone (long z spikes = fanning stripes);

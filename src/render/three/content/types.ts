@@ -5,6 +5,7 @@ import type { QualityTier } from '../../types';
 import type { FogUniforms } from '../materials';
 import type { ActorLook, Ember } from '../look';
 import type { FollowerGeometry } from '../species/types';
+import type { KitShapes } from '../refugeKinds/rockKit';
 
 /**
  * One drawable copy of a content entry: its own root and (skinned) skeleton (architecture §5). Bones and sockets are
@@ -24,6 +25,17 @@ export interface ContentInstance {
   dispose(): void;
 }
 
+/**
+ * A rock refuge's placement (M9.98): its def, the tier's detail, the trail height at x and the actors' base scale (the
+ * rock's height follows it, M9.98 decision 66).
+ */
+export interface RockPlacement {
+  readonly def: RefugeDefOf<'rock'>;
+  readonly detail: QualityTier;
+  readonly actorBase: number;
+  footAt(x: number): number;
+}
+
 /** The `model` form: whole objects the consumer instantiates (today's fox, authored glTF; architecture §3.2). */
 export interface ModelContent {
   readonly form: 'model';
@@ -34,12 +46,29 @@ export interface ModelContent {
   /**
    * A new copy with its own root, placed by the consumer. With `slot`, a procedural rig is built into `slot`
    * itself (its root, so the fox keeps the node and allocation order it always had; decision 20), an authored copy's
-   * root is added to `slot`. `placement` is the refuge a per-placement shape is built for: the procedural rock builds
-   * that refuge's outcrop into its `Mesh` slot; an authored copy ignores it (its consumer fits it, `rockFit`).
+   * root is added to `slot`. A refuge rock kit's rocks are built by `rockKit` instead.
    */
-  instantiate(slot?: Object3D, placement?: RefugeDefOf<'rock'>): ContentInstance;
+  instantiate(slot?: Object3D): ContentInstance;
+  /** A refuge rock kit (contract 2, M9.982): builds a placement's rock from the kit's parts. */
+  readonly rockKit?: RockKitPlacer;
   /** Frees the shared geometry, materials and textures; instances never free them. */
   dispose(): void;
+}
+
+/**
+ * A refuge rock kit's builder (M9.982 architecture §3): `place` assembles the refuge's rock from the kit's parts into
+ * `slot` (pieces sharing the kit's geometry and material, plus the code-owned dressing), or returns null when the kit
+ * can't build that rock (the consumer draws the code-built stand-in, decision 10).
+ */
+export interface RockKitPlacer {
+  /** The kit's parts as measured from the file (bounds, mouth sockets, triangles). */
+  readonly shapes: KitShapes;
+  place(slot: Object3D, placement: RockPlacement): RockKitInstance | null;
+}
+
+/** A rock assembled from a kit: a copy whose mouth sockets landed at world x `mouth` (`socket_mouth_l`, `_r`). */
+export interface RockKitInstance extends ContentInstance {
+  readonly mouth: readonly [number, number];
 }
 
 /** The `batch` form: follower geometry only (body and limb shapes) for `SpeciesInstances`; motion is `FollowerMotionSpec`. */

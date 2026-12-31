@@ -55,6 +55,8 @@ export interface ActorInput {
   carried: number;
   /** Render scale for the fox (actor scale × wide boost). */
   scale: number;
+  /** The actor base scale (no wide boost) the rock outcrops are built at, so the rock slots fit their opening. */
+  base: number;
 }
 
 /** Per-animal render memory (hop phase, last drawn position, hop-in start). */

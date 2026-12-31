@@ -219,7 +219,7 @@ describe('ContentLoader', () => {
     const reg = new ContentRegistry(
       parseManifest(
         Object.fromEntries([
-          ...(['pine', 'log', 'boulder', 'stump', 'refuge-rock'] as const).map((id) => at(id === 'pine' ? 'trees' : id === 'refuge-rock' ? 'refuges' : 'props', id, true, { kind: 'procedural', generator: id, params: {} })),
+          ...(['pine', 'log', 'boulder', 'stump'] as const).map((id) => at(id === 'pine' ? 'trees' : 'props', id, true, { kind: 'procedural', generator: id, params: {} })),
           at('trees', 't', false, authored('t')),
           at('refuges', 'r', false, authored('r')),
         ]),
@@ -231,11 +231,11 @@ describe('ContentLoader', () => {
     // As the glTF path builds them: a tree's file conforms to a kit, any other static file is a model.
     const build: BuildModel = async (e) => (e.source.kind === 'procedural' ? model() : e.type === 'trees' ? kit() : { ...model(), kind: 'authored' });
 
-    it('draws a static tree as pine, and a static model as log, boulder, stump or refuge-rock', async () => {
+    it('draws a static tree as pine, and a static model as log, boulder or stump', async () => {
       const loader = new ContentLoader(reg, build);
       await loader.preload('low', [
         { id: 'pine', fixture: 't' },
-        ...(['log', 'boulder', 'stump', 'refuge-rock'] as const).map((id) => ({ id, fixture: 'r' })),
+        ...(['log', 'boulder', 'stump'] as const).map((id) => ({ id, fixture: 'r' })),
       ]);
       expect(loader.errors).toEqual([]);
       expect([...loader.drawnHandles()].map(([id, h]) => [id, h.id, h.form])).toEqual([
@@ -243,7 +243,6 @@ describe('ContentLoader', () => {
         ['boulder', 'r', 'model'],
         ['log', 'r', 'model'],
         ['stump', 'r', 'model'],
-        ['refuge-rock', 'r', 'model'],
       ]);
     });
 

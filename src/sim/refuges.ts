@@ -3,7 +3,7 @@ import { wildFrontX } from './burnKind';
 import type { Backburn } from './embers';
 // FireGrid, not Hazard: the approach and held checks read unburnt ground and the active window.
 import type { FireGrid } from './fire';
-import { REFUGE_RULES, rulesOf } from './refugeKinds';
+import { mouthMid, REFUGE_RULES, rulesOf } from './refugeKinds';
 import { bankPoints } from './scoring';
 import type { RefugeDef } from './terrain';
 import type { RefugeStatus } from './types';
@@ -40,8 +40,9 @@ export function createRefuge(def: RefugeDef): Refuge {
   };
 }
 
-export function refugeCenter(r: Refuge): number {
-  return (r.def.x0 + r.def.x1) / 2;
+/** Where a refuge's animals are: a rock's crack mouth, the middle of any other span (markers, audio, the inset). */
+export function refugeCenter(r: { readonly def: RefugeDef }): number {
+  return r.def.kind === 'rock' ? mouthMid(r.def) : (r.def.x0 + r.def.x1) / 2;
 }
 
 export function acceptsCommits(r: Refuge): boolean {
@@ -105,12 +106,13 @@ export function stepRefuge(
   wind: number,
   dt: number,
   wildFront: number = wildFrontX(fire),
+  sinceArrival = Infinity,
 ): RefugeOutcome {
   if (r.state !== 'sheltering') return null;
   const def = r.def;
   const rules = rulesOf(def);
   r.shelterT += dt;
-  r.exposure = rules.exposure(def, fire, wind);
+  r.exposure = rules.exposure(def, fire, wind, sinceArrival);
   if (r.exposure > r.peakExposure) r.peakExposure = r.exposure;
   if (r.exposure > REFUGE.FAIL_EXPOSURE) r.failAccum += dt;
   if (r.failAccum >= REFUGE.FAIL_TIME || rules.extraFail(def, fire, wildFront)) {

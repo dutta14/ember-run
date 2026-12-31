@@ -7,18 +7,19 @@ import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, RUN_ON, startR
  * M9 "Content registry for every visual" (WP-2 species, WP-3 trees, props, rock and scenery; pm-spec §3.F–§3.I,
  * criterion 39). Every gameplay view draws through a content handle, read through
  * `__ember.diagnostics({ content: true }).content.drawn` (decision 21): the procedural entries on a plain seeded run,
- * and the fixtures in place of the fox, the rabbits, pine, log and the rock refuge with `?debug=1&swap=` (dev and test
- * builds only). Low unless the tier is under test, seed 1, no screenshots.
+ * and the fixtures in place of the fox, the rabbits, pine and log with `?debug=1&swap=` (dev and test builds only).
+ * The rock refuge left the registry's drawn ids at M9.982 WP-4: it draws from its formation's kit (or the stand-in),
+ * reported by `content.rocks` (`m9982-rock-kit.spec.ts`). Low unless the tier is under test, seed 1, no screenshots.
  */
 
 const SPECIES = ['deer', 'fox', 'owlet', 'parent-owl', 'rabbit'];
-/** WP-3's ids: trees, props and scenery draw kits; the rock refuge a model fitted per placement. */
-const SCENERY = ['aspen', 'boulder', 'fir', 'log', 'pine', 'refuge-rock', 'shrub', 'stump', 'trunk', 'tuft'];
+/** WP-3's ids: trees, props and scenery draw kits. */
+const SCENERY = ['aspen', 'boulder', 'fir', 'log', 'pine', 'shrub', 'stump', 'trunk', 'tuft'];
 /** Every visual id (criterion 14). */
 const VISUAL = [...SPECIES, ...SCENERY].sort();
 const SWAP = 'swap=fox:test-quadruped,rabbit:test-quadruped';
-/** WP-3's swaps (criterion 33): the static tree as pine, the crate as log, the static rock as the rock refuge. */
-const STATIC_SWAP = 'swap=pine:test-tree,log:test-crate,refuge-rock:test-rock';
+/** WP-3's swaps (criterion 33): the static tree as pine, the crate as log. */
+const STATIC_SWAP = 'swap=pine:test-tree,log:test-crate';
 /** The sim step every outcome is compared at (60 s of sim at the fixed step), and its fast-forward cap. */
 const OUTCOME_STEP = 3600;
 
@@ -98,7 +99,7 @@ test.describe.serial('M9 every visual on a plain seeded run (criteria 19, 39a, 3
     const d = await untilDrawn(page, 'rabbit');
     expect(Object.keys(d).sort()).toEqual(VISUAL);
     for (const id of VISUAL) expect(d[id]?.kind, id).toBe('procedural');
-    for (const id of SCENERY) expect(d[id]?.form, id).toBe(id === 'refuge-rock' ? 'model' : 'kit');
+    for (const id of SCENERY) expect(d[id]?.form, id).toBe('kit');
     for (const id of ['pine', 'fir', 'shrub', 'tuft']) expect(d[id]?.instances, id).toBeGreaterThan(0);
     expect(d.fox?.form).toBe('model');
     expect(d.fox?.instances).toBe(1);
@@ -175,7 +176,7 @@ test.describe.serial('M9 test-quadruped swapped in as the fox and the rabbits (c
   });
 });
 
-test.describe.serial('M9 the static tree, crate and rock swapped in as pine, log and the rock refuge (criteria 33, 39c)', () => {
+test.describe.serial('M9 the static tree and crate swapped in as pine and log (criteria 33, 39c)', () => {
   let page: Page;
   let watch: ConsoleWatch;
 
@@ -195,7 +196,7 @@ test.describe.serial('M9 the static tree, crate and rock swapped in as pine, log
     test.setTimeout(240_000);
     // Each id checked in the snapshot that saw its copies drawn: scenery scrolls in and out of view, so a later
     // read can find an id with none on screen.
-    for (const [id, form] of [['pine', 'kit'], ['log', 'model'], ['refuge-rock', 'model']] as const) {
+    for (const [id, form] of [['pine', 'kit'], ['log', 'model']] as const) {
       const d = await untilDrawn(page, id);
       expect(d[id], id).toMatchObject({ form, kind: 'authored' });
       if (id === 'pine') expect(d.fir?.kind, 'an id without a swap keeps its procedural entry').toBe('procedural');
@@ -333,7 +334,7 @@ test.describe.serial('M9 every visual across a quality change (criterion 39f)', 
 
 test.describe.serial('M9 authored swaps across a quality change (criterion 39f, decision 31)', () => {
   /** Every M9 swap at once: each authored entry rebuilds from its Low file when the tier drops. */
-  const AUTHORED = ['fox', 'rabbit', 'pine', 'log', 'refuge-rock'];
+  const AUTHORED = ['fox', 'rabbit', 'pine', 'log'];
   let page: Page;
   let watch: ConsoleWatch;
 

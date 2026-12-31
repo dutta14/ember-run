@@ -5,7 +5,7 @@ import { GroundView } from './ground';
 import { Understorey, type UnderstoreyKits } from './understorey';
 import { StreamWater, type WaterUniforms } from './water';
 
-export { floorOffset, floorY, GRID_COLS, meander, type HeightSource } from './shared';
+export { floorOffset, floorY, GRID_COLS, meander, type BaseHeightSource, type HeightSource } from './shared';
 export { SURF_ASH, SURF_BANK, SURF_BURN, SURF_GRASS, writeSurf, type SurfKind } from './ground';
 export { bankWeight, easeBank, waterDepthK } from './water';
 

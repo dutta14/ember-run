@@ -23,12 +23,14 @@ const GLBS = {
 };
 
 describe('manifest', () => {
-  it('ships the procedural, critical visual entries: skinned species (quadruped fox, rabbit, deer; bird owls), static trees, props, rock and scenery (M9 WP-2, WP-3)', () => {
+  it('ships the procedural, critical visual entries: skinned species (quadruped fox, rabbit, deer; bird owls), static trees, props and scenery (M9 WP-2, WP-3), and the authored rock kits (M9.982, the procedural rock deleted at WP-4)', () => {
     const m = loadVisualManifest(false);
     expect(m.errors).toEqual([]);
     const ids = m.entries.map((e) => e.id).sort();
-    expect(ids).toEqual(['aspen', 'boulder', 'deer', 'fir', 'fox', 'log', 'owlet', 'parent-owl', 'pine', 'rabbit', 'refuge-rock', 'shrub', 'stump', 'trunk', 'tuft']);
-    for (const e of m.entries) {
+    expect(ids).toEqual(['aspen', 'boulder', 'deer', 'fir', 'fox', 'log', 'owlet', 'parent-owl', 'pine', 'rabbit', 'refuge-rock-knoll', 'refuge-rock-pile', 'shrub', 'stump', 'trunk', 'tuft']);
+    const kits = m.entries.filter((e) => e.id === 'refuge-rock-pile' || e.id === 'refuge-rock-knoll');
+    for (const e of kits) expect(e, e.id).toMatchObject({ contract: 2, critical: false, type: 'refuges', motion: 'static', source: { kind: 'authored' }, licence: { origin: 'authored' } });
+    for (const e of m.entries.filter((x) => !kits.includes(x))) {
       expect(e, e.id).toMatchObject({ critical: true, source: { kind: 'procedural', generator: e.id }, licence: { origin: 'authored' } });
       if (e.type !== 'species') expect(e.motion, e.id).toBe('static');
       else expect(e, e.id).toMatchObject({ motion: 'skinned', skeleton: e.id === 'owlet' || e.id === 'parent-owl' ? 'bird' : 'quadruped' });

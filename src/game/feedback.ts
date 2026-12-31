@@ -122,8 +122,9 @@ const REFUGE_FEEDBACK: Readonly<Record<RefugeKind, RefugeFeedback>> = {
       const text = n === 1 ? t('toast.bankedRock_one') : fb.variant('toast.bankedRock', { n });
       return { text, sr: n === 1 ? text : fmt(COPY['toast.bankedRock'][0], { n }) };
     },
-    failed: () => ({ text: t('toast.failedRock'), sr: t('toast.failedRock') }),
-    full: { text: 'toast.rockFull', sr: 'toast.rockFull.sr' },
+    failed: () => ({ text: t('toast.failedRock'), sr: t('toast.failedRock.sr') }),
+    // M9.98 decision 4: a rock takes the whole line, so it never reports full.
+    full: null,
     closeCall: { text: 'toast.closeCallRock', sr: 'toast.closeCallRock.sr' },
   },
   meadow: {

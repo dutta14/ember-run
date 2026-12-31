@@ -15,6 +15,7 @@ import { ACTOR_C, type ActorParts, type FollowerMem, type Placement, type StateC
 import type { Riders } from './riders';
 import { PARTS_3D } from '../../../config/look/actors/stage';
 import { FOLLOWERS_VIEW_3D } from '../../../config/look/actors/motion';
+import { RENDER3D } from '../../../config/look/camera';
 
 /**
  * Every follower's frame (architecture §3.5): its state's placement (`FollowerStates`), riders and swoops (`Riders`),
@@ -54,6 +55,7 @@ export class FollowerMotion {
   reset(): void {
     this.mem.clear();
     this.states.bankedAt.clear();
+    this.states.rock.reset();
   }
 
   private memFor(id: number, x: number, y: number): FollowerMem {
@@ -65,7 +67,7 @@ export class FollowerMotion {
     return m;
   }
 
-  update(f: Frame, list: readonly Rabbit[], refuges: RefugeLookup, foxScale: number, dt: number): void {
+  update(f: Frame, list: readonly Rabbit[], refuges: RefugeLookup, foxScale: number, dt: number, base: number = RENDER3D.ACTOR_SCALE): void {
     this.nearRaw = 0;
     const Sr = foxScale * FOLLOWERS_VIEW_3D.update.sr;
     const calm = f.flags.reducedMotion ? 0.5 : 1;
@@ -75,6 +77,7 @@ export class FollowerMotion {
     for (const r of list) {
       if (r.state === 'sheltered' || r.state === 'banked' || r.state === 'escaping') states.slotTotal.set(r.refugeId, (states.slotTotal.get(r.refugeId) ?? 0) + 1);
     }
+    states.rock.plan(list, refuges, f.world.terrain, foxScale / RENDER3D.ACTOR_SCALE, base);
     for (const k of SPECIES_ORDER) this.species[k].begin();
     for (const set of this.extras) set.begin();
     this.riders.parentFade = 0;

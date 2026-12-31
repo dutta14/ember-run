@@ -1,0 +1,43 @@
+{
+  "contract": 2,
+  "id": "refuge-rock-knoll",
+  "type": "refuges",
+  "sizeClass": "refuge",
+  "heightM": 9,
+  "motion": "static",
+  "parts": [
+    "core_low",
+    "core_tall",
+    "shoulder_l",
+    "shoulder_r",
+    "cap_l",
+    "cap_r"
+  ],
+  "sockets": [
+    "socket_mouth_l",
+    "socket_mouth_r"
+  ],
+  "critical": false,
+  "source": {
+    "kind": "authored",
+    "tiers": {
+      "high": "refuge-rock-knoll/high.glb",
+      "medium": "refuge-rock-knoll/medium.glb",
+      "low": "refuge-rock-knoll/low.glb"
+    }
+  },
+  "licence": {
+    "origin": "authored",
+    "spdx": "MIT",
+    "author": "Ember Run (assets/src/refuge-rock/build.py)",
+    "tool": "Blender 5.3.1 (headless, --factory-startup)",
+    "plan": "Blender -b --factory-startup --python assets/src/refuge-rock/build.py -- --formation knoll --seed 9820 --samples 16",
+    "inputs": [
+      {
+        "url": "scripts/out/m998-side-by-side/formations/D-cave-hillside.png",
+        "licence": "MIT",
+        "author": "Ember Run (owner-approved style mockup, M9.98; reference only, no pixels used)"
+      }
+    ]
+  }
+}

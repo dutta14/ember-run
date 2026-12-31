@@ -15,6 +15,17 @@ export interface DiagnosticsOptions {
   detail?: boolean;
   /** Opt-in content block (M9 decision 21): the loader's facts and `drawn`, what each content id draws this frame. */
   content?: boolean;
+  /** Opt-in shelter block (M9.98): per rock refuge, its sheltered followers and how many are drawn inside the mouth. */
+  shelter?: boolean;
+}
+
+/** One rock refuge's shelter this frame (M9.98 pm-spec criterion 67). */
+export interface ShelterFact {
+  id: number;
+  /** Followers sheltered or banked there (sim). */
+  sheltered: number;
+  /** Of those, drawn inside the mouth: x in `[shelter.x0, shelter.x1)` and behind the face (z ≤ `FACE_Z`). */
+  drawnInShelter: number;
 }
 
 export type ShadowMode = 'map' | 'blobs' | 'none';
@@ -108,6 +119,8 @@ export interface ThreeDiagnostics {
   };
   /** M8 content pipeline: only with `?asset=<id>` (pm-spec §4), so a plain debug snapshot stays byte-identical. */
   content?: ContentFacts;
+  /** Only with `{ shelter: true }`: every rock refuge with sheltered or banked followers this frame. */
+  shelters?: ShelterFact[];
 }
 
 /** The content loader and the `?asset=` placement, as plain data (pm-spec §4). */
@@ -135,6 +148,39 @@ export interface ContentFacts {
   };
   /** With `diagnostics({ content: true })`: every preloaded id and the handle its gameplay view draws (pm-spec §4). */
   drawn?: Record<string, ContentDrawn>;
+  /** With `diagnostics({ content: true })`: every placed rock refuge (M9.982 pm-spec 26). */
+  rocks?: RockFact[];
+  /**
+   * With `diagnostics({ content: true })`: each formation's rock kit, the tier it's ready at, or null while it's missing,
+   * not yet asked for, loading or failed (M9.982 decision 60). A rock still beyond the 3 m overhang takes a ready kit.
+   */
+  rockKits?: Record<'pile' | 'knoll', string | null>;
+}
+
+/** One placed rock refuge (M9.982 pm-spec 26): how it draws and where its mouth sockets landed. */
+export interface RockFact {
+  /** The refuge's id. */
+  id: number;
+  formation: 'pile' | 'knoll';
+  /** `kit`: assembled from its formation's rock kit; `stand-in`: the code-built stand-in while the kit loads or failed. */
+  look: 'kit' | 'stand-in';
+  /** World x of `socket_mouth_l` and `socket_mouth_r`. */
+  sockets: [number, number];
+  /** A kit rock's tier and how its pieces' material binds its maps (M9.982 decision 46); absent for a stand-in. */
+  kit?: RockKitFact;
+}
+
+/** What a kit rock's pieces draw with: the tier served and each map's size, colour space and the pieces' attributes. */
+export interface RockKitFact {
+  tier: string;
+  /** Base colour map: width in px and colour space; null when the material has none. */
+  map: { px: number; space: string } | null;
+  normalMap: { px: number; space: string; scale: [number, number] } | null;
+  /** Every piece's geometry carries uv (and tangent, when authored). */
+  uv: boolean;
+  tangent: boolean;
+  /** Draw calls the rock's pieces take (one instanced mesh per part and mirror). */
+  pieceDraws: number;
 }
 
 /** One gameplay view's content (pm-spec §4): the handle it draws and how many copies it drew on the last frame. */
