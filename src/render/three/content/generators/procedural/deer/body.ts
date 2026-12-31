@@ -152,7 +152,22 @@ function cannon(): RigShape {
  * bands at bind-pose body coordinates, then by `coatPaint` below the belly line, so the flank colour runs onto the leg.
  */
 function cap(pivot: Vec3, c: Vec3, r: Vec3): BufferGeometry {
-  const g = part(ico(1), r[0], r[1], r[2], pivot[0] + c[0], pivot[1] + c[1], pivot[2] + c[2], C.coat);
+  return bandPaint(part(ico(1), r[0], r[1], r[2], pivot[0] + c[0], pivot[1] + c[1], pivot[2] + c[2], C.coat));
+}
+
+/**
+ * Hind thigh (decision 29): a faceted teardrop lofted along the femur, from a blunt top sunk inside the rump down to
+ * the gaskin, so the leg reads as a thigh rather than a ball hung under the belly. Rings are [t, ry, rz].
+ */
+export const DEER_THIGH = { top: [-0.03, 0.13] as const, bottom: [0.005, -0.1] as const, rings: [[0, 0.035, 0.025], [0.25, 0.07, 0.04], [0.55, 0.06, 0.038], [1, 0.03, 0.03]] as const };
+
+function thigh(pivot: Vec3): BufferGeometry {
+  const { top, bottom, rings } = DEER_THIGH;
+  const r: Ring[] = rings.map(([t, ry, rz]) => [pivot[0] + top[0] + (bottom[0] - top[0]) * t, pivot[1] + top[1] + (bottom[1] - top[1]) * t, pivot[2], ry, rz]);
+  return bandPaint(loft(r, 7, () => C.coat, 0));
+}
+
+function bandPaint(g: BufferGeometry): BufferGeometry {
   const pos = g.getAttribute('position');
   const nor = g.getAttribute('normal');
   const col = g.getAttribute('color');
@@ -214,7 +229,7 @@ export function deerRig(): RigidBody {
   const pieces = [piece('body', t.front), piece('hind', t.rear), piece('head', deerNeck(), at(nb)), piece('ear_r', deerEar(), at(earAt(1))), piece('ear_l', deerEar(), at(earAt(-1)))];
   for (const [k, s, p] of legs) {
     const up = upperLeg();
-    const c = k === 'fore' ? cap(p, [0, 0.03, 0], [0.07, 0.1, 0.035]) : cap(p, [-0.01, 0.04, 0], [0.09, 0.12, 0.04]);
+    const c = k === 'fore' ? cap(p, [0, 0.03, 0], [0.07, 0.1, 0.035]) : thigh(p);
     const g = up.geo.applyMatrix4(at(p));
     const capHull = withOutlineNormals(c.clone());
     const placed = piece(`${k}_upper_${s}`, { geo: mergeOwned([g, c]), hull: up.hull ? mergeOwned([up.hull.applyMatrix4(at(p)), capHull]) : capHull });

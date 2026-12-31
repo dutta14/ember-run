@@ -138,8 +138,31 @@ function foreleg(at: Vec3): RigShape {
 /** Fore paw (`fore_lower`): a flat ico, toe forward, its sole on the ground; under `OUTLINE.minPart`, so no hull. */
 const forePaw = (at: Vec3): { geo: BufferGeometry; hull: null } => ({ geo: part(ico(0), 0.0175, 0.007, 0.01, at[0] + 0.012, Math.max(0.007, at[1] - 0.012), at[2], C.foot), hull: null });
 
-/** Haunch (`hind`): the thigh mass, `ico(1)` flattened in z, painted with the coat so the flank's agouti runs onto it. */
-const haunch = (z: number): RigShape => rigShape([part(ico(1), 0.075, 0.065, 0.03, -0.085, 0.09, 0.07 * z, coatPart)]);
+/**
+ * Haunch (`hind`): the thigh as a faceted teardrop lofted along the femur, blunt at the rump (its upper half inside the
+ * rear torso) and tapering to the shank's radius at the knee, painted with the coat so the flank's agouti runs onto it.
+ * The bind pose's knee sits ahead of the hip, so the femur runs from the rump down and forward. `RABBIT_HAUNCH` rows
+ * are [along the femur 0..1, radius side-on, radius in depth].
+ */
+export const RABBIT_HAUNCH = {
+  rump: [-0.138, 0.168],
+  /** Depth of the near haunch's centre line; its outer face clears the flank by about the depth radius. */
+  z: 0.062,
+  rings: [
+    [0, 0.018, 0.014],
+    [0.2, 0.038, 0.024],
+    [0.45, 0.043, 0.027],
+    [0.72, 0.03, 0.022],
+    [1, 0.016, 0.014],
+  ],
+} as const;
+
+function haunch(z: number): RigShape {
+  const H = RABBIT_HAUNCH;
+  const k = RABBIT_LEGS.knee;
+  const rings: Ring[] = H.rings.map(([t, ry, rz]) => [H.rump[0] + (k[0] - H.rump[0]) * t, H.rump[1] + (k[1] - H.rump[1]) * t, H.z * z, ry, rz]);
+  return rigShape([loft(rings, 7, coat, 0.05)]);
+}
 
 /** Shank (`hind_upper`): knee (inside the haunch) → hock, with the hock knob 0.008 behind the line. */
 function shank(knee: Vec3, hock: Vec3): RigShape {

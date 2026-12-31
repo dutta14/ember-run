@@ -53,10 +53,10 @@ Each body moved with `git mv` (no code change) to `src/render/three/content/gene
 
 `content/rigidSkin.ts` builds a body from pieces, each weighted 1 to one standard bone ([decision 3](decisions.md)), merged into one `SkinnedMesh` plus one hull. `procedural/rabbit/body.ts` (`rabbitRig`) and `procedural/deer/body.ts` (`deerRig`) build on the contract's quadruped bones (with `tail_0..n`), and `generators/followers.ts` `followerModel` hands them to the loader as models, so both go through the skinned pool (`followerDraw.ts`, M9 decision 2). The owlet and parent owl stay batched for now.
 
-- **Rabbit (P14):** four legs. Each foreleg is an upper cylinder and a paw; each hind leg is a haunch on `hind_upper` (an `ico(1)`), a shank on `hind_lower`'s parent span and a long foot ([decision 10](decisions.md)). The fore paw is below the outline's `minPart`, so it has no hull.
-- **Deer (P13):** hip and shoulder caps (`ico(1)`) close the gap where the legs meet the body. The cap paint is the torso's, blended to the coat below the belly line.
+- **Rabbit (P14):** four legs. Each foreleg is an upper cylinder and a paw; each hind leg is a haunch on `hind_upper` (a teardrop lofted along the femur, [decision 29](decisions.md)), a shank on `hind_lower`'s parent span and a long foot ([decision 10](decisions.md)). The fore paw is below the outline's `minPart`, so it has no hull.
+- **Deer (P13):** shoulder caps (`ico(1)`) and hind thighs (a loft, [decision 29](decisions.md)) close the gap where the legs meet the body. The cap paint is the torso's, blended to the coat below the belly line.
 - **Ears:** a spec-level ear set (decision 16). The rabbit's rest and run lay-back keep their S1 contract test, now on the rig's `ear_r`/`ear_l` bones.
-- **Budgets:** rabbit 682 triangles, deer 1084 ([decision 14](decisions.md)).
+- **Budgets:** rabbit 662 triangles, deer 1036 ([decision 14](decisions.md), [29](decisions.md)).
 - **Tests:** `species.test.ts` checks the bone table against `QUADRUPED_BONES`, one weight of 1 per vertex, the rabbit's four two-piece legs, the budgets and the deer's height. `poseQuadruped.test.ts` covers the ear set.
 
 **Parity:** the fox digests and the world digests hold. The whole-scene phases and the leak snapshot move, and wait in `PENDING_REPIN` ([decision 15](decisions.md)).
@@ -100,7 +100,7 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 - **P16:** the ember, soak sheen and contour `maxL` values are inlined when a look is built and join its program key ([decision 25](decisions.md)); the registry lists them under the animals that draw them, no longer `BAKED`. `registry.test.ts` changes each through `setValue` and sees the rebuilt look's shader text and key change, with no reload (criterion 45); `shownDrawn.test.ts` passes with them listed (46).
 - **P18:** done at WP-4 (`BEAK_HINGE[2]` is read; decision 22).
 - **P19:** `ActorsView.reset()` puts the fox, followers, riders, water, effects, looks and uniforms back as built ([decision 26](decisions.md)). The studio replays on the reset view, with no fresh view per replay. `stage.test.ts` plays the fox's jump, then replays every state of every animal 120 steps on the reset view and checks each step's signature (matrices, instance buffers, uniforms) against a freshly built stage (criteria 49, 50); it fails with the old reset.
-- **Pending pins:** the fox's phases after its first reset move with the gait-phase reset and wait in `PENDING_REPIN` as `foxReset` (decision 26, for the owner or architect to confirm). The world digests hold.
+- **Pending pins:** the fox's phases after its first reset move with the gait-phase reset and wait in `PENDING_REPIN` as `foxReset` (decision 26, accepted by the architect; the owner sees it at the preview). The world digests hold.
 
 | Pending fox phase | Pinned (old) | Now (pending) |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 
 Images are in the gitignored `scripts/out/m9985/` (never committed):
 
-- **Studio, every animal and state:** `side/index.html` shows 100 pairs, before (`d7b0c72`, the baseline, in a worktree's studio) beside after, side-on and three-quarter, at 35 % and 85 % of each state (`ROOT=<baseline checkout> node scripts/m9985-shots.mjs <studio> <label>`). The rabbit and deer gain a **Walk** state, which has no before.
+- **Studio, every animal and state:** `side/index.html` shows 100 pairs, before (`d7b0c72`, the baseline, in a worktree's studio) beside after, side-on and three-quarter, at 35 % and 85 % of each state (`ROOT=<baseline checkout> node scripts/m9985-shots.mjs <studio> <label>`). The rabbit and deer gain a **Walk** state, which has no before. The rabbit and deer pairs were re-shot after the thigh change ([decision 29](decisions.md)).
 - **Game, every tier:** `game/seed3-*.png` and `game/seed20261225-*.png` show the WP-6 scene (a full line and a riding owlet), before beside after, on High, Medium and Low.
 
 **Preview (owner):**
@@ -137,7 +137,7 @@ Images are in the gitignored `scripts/out/m9985/` (never committed):
 - **Game on :5199 (this checkout):** `http://localhost:5199/?seed=20261225`, `?seed=20261226` and `?seed=20261227`. Add `&debug=1` for the frame budget overlay. Seed 3 is the WP-6 scene.
 - **Studio on :5191:** `http://localhost:5191/`. Pick Rabbit, Deer, Owlet or Parent owl, then each state (Walk, Run, Jump, Wade, Huddle, Fear, Climb out, Cheer; the owlet's Picked up; the parent's Swoop). The gait and pose sliders are under Movement.
 
-The re-pin (criterion 60) comes after sign-off, in one commit: `renderParity.test.ts` `PENDING_REPIN` (`phases`, `leak`, and `foxReset` once decision 26 is confirmed), and `riders.pin.test.ts` (`swoop`, `carried`).
+The re-pin (criterion 60) comes after sign-off, in one commit: `renderParity.test.ts` `PENDING_REPIN` (`phases`, `leak`, and `foxReset`, accepted in decision 26), and `riders.pin.test.ts` (`swoop`, `carried`).
 
 ## Decisions taken (criterion 66)
 
@@ -165,8 +165,8 @@ None found yet; QA and code review are still to come.
 ## Still weak
 
 - **Rabbit:**
-  - Its haunch reads as a large disc side-on in the studio close-ups. The foreleg passes the ±20 % check, but only at the limit at top speed.
-  - Feet slip under the crouch cap while gaits blend.
+  - The foreleg passes the ±20 % check, but only at the limit at top speed.
+  - Feet slip for one 0.25–0.3 s gait blend (rabbit and deer). Fixing it needs plant memory per leg in the pooled pose layer ([decision 29](decisions.md)).
 - **State poses (criteria 27–29):** checked through the studio replay, with no test of their own.
 - **Riders:**
   - They don't absorb the fox's leg bob, and they have no jump response.
@@ -175,4 +175,4 @@ None found yet; QA and code review are still to come.
 - **Pinned defaults:** the value pins keep the owlet's `discR` defaults (P12 scales them with `FACE_PLATE`).
 - **Low on the phone (Q1, D21):** not measured. Desktop timings vary by ±2.5 ms per pair, and the deltas are medians of three pairs.
 - **Bundle:** +6.7 kB gzip, with 0.35 kB paid back ([decision 28](decisions.md)).
-- **Fox parity:** waits on decision 26.
+- **Fox parity:** moves on P19's reset (decision 26, accepted); re-pinned with the followers after the preview.
