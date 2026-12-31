@@ -41,7 +41,7 @@ export interface ContentStage {
   readonly place: Pick<DebugPlace, 'facts'> | null;
   readonly actors: { drawnOf(id: string): Pick<ContentDrawn, 'instances' | 'missingFrames' | 'copies'> & { tier?: Tier | undefined } };
   /** The rock refuges placed now (M9.982 pm-spec 26). */
-  readonly refuge?: { rockFacts(): RockFact[] };
+  readonly refuge?: { rockFacts(): RockFact[]; rockKitFacts(): Record<'pile' | 'knoll', string | null> };
 }
 
 /** What scenery's consumers drew of an id (`ContentTiers.drawnOf`); undefined for an id scenery doesn't draw. */
@@ -62,7 +62,8 @@ export function contentFacts(s: ContentStage, withDrawn: boolean, scenery: Scene
     drawn[id] = { form: h.form, kind: h.kind, ...d, tier: d.tier ?? h.tier };
   }
   const rocks = s.refuge?.rockFacts();
-  return rocks ? { ...facts, drawn, rocks } : { ...facts, drawn };
+  const rockKits = s.refuge?.rockKitFacts();
+  return rocks && rockKits ? { ...facts, drawn, rocks, rockKits } : { ...facts, drawn };
 }
 
 const drawn = (p: Placed): boolean => onScreen(p.inst.root);

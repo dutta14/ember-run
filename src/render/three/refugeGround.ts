@@ -134,6 +134,11 @@ export class RefugeGround {
     if (knoll) applyMood(knoll.look, this.mood);
   }
 
+  /** Each formation's ready kit tier, or null (debug `content.rockKits`, decision 60). */
+  kitFacts(): Record<RockFormation, string | null> {
+    return { pile: this.kits?.ready('pile')?.tier ?? null, knoll: this.kits?.ready('knoll')?.tier ?? null };
+  }
+
   /** Every placed rock: its formation, look and mouth sockets (debug `content.rocks`, pm-spec 26). */
   facts(): RockFact[] {
     return [...this.placed].map(([id, p]) => ({

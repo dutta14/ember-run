@@ -382,10 +382,11 @@ describe('content.rocks (M9.982 pm-spec 26)', () => {
     const loader = new ContentLoader(registryOf(), notAKit);
     const { g } = groundWith(loader);
     show(g, of('knoll'));
-    const stage = { content: loader, place: null, actors: { drawnOf: () => ({ instances: 0, missingFrames: 0 }) }, refuge: { rockFacts: () => g.facts() } } as ContentStage;
+    const stage = { content: loader, place: null, actors: { drawnOf: () => ({ instances: 0, missingFrames: 0 }) }, refuge: { rockFacts: () => g.facts(), rockKitFacts: () => g.kitFacts() } } as ContentStage;
     const scenery = { drawnOf: () => undefined };
     expect(contentFacts(stage, false, scenery)).toBeUndefined();
     expect(contentFacts(stage, true, scenery)?.rocks).toEqual([standIn(of('knoll'))]);
+    expect(contentFacts(stage, true, scenery)?.rockKits, 'no kit is ready').toEqual({ pile: null, knoll: null });
     g.dispose();
   });
 });
@@ -490,8 +491,10 @@ describe('M9.982 QA: rock kits that fail, are missing, half-loaded or malformed'
     expect(own.length).toBeGreaterThan(0);
     const t = new Tracker();
     t.scan(stand);
+    expect(g.kitFacts(), 'loading: not ready').toEqual({ pile: null, knoll: null });
     open();
     await landed();
+    expect(g.kitFacts(), 'ready at the frame’s tier (decision 60)').toEqual({ pile: 'high', knoll: null });
     g.update(frame(), [pile], right - 60, right);
     expect(g.facts()[0]?.look).toBe('kit');
     expect(drawn(g)).not.toBe(stand);

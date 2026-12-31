@@ -8,6 +8,7 @@ import type { RockFact } from '../diagnostics';
 import { h01, tierOfCaps, type Frame } from './frame';
 import type { FogUniforms } from './materials';
 import { RefugeGround } from './refugeGround';
+import type { RockFormation } from '../shared/rockShelter';
 import { viewOf, type RefugeFx } from './refugeKinds';
 import { REFUGE_3D } from '../../config/look/three/refuges';
 import { PALETTE } from '../../config/look/palette';
@@ -193,6 +194,11 @@ export class RefugeLayer {
   /** Every placed rock: formation, look and mouth sockets (debug `content.rocks`). */
   rockFacts(): RockFact[] {
     return this.ground.facts();
+  }
+
+  /** Each formation's ready kit tier (debug `content.rockKits`). */
+  rockKitFacts(): Record<RockFormation, string | null> {
+    return this.ground.kitFacts();
   }
 
   dispose(): void {

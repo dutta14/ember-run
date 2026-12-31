@@ -19,6 +19,27 @@ async function firstRock(page: Page): Promise<Rock | null> {
   });
 }
 
+/**
+ * A kit file's own fetch. The dev server also serves each `.glb` as a module (`?import&url`) at boot; matching that
+ * resolved the wait before the kit was asked for, and aborting it broke the module graph (CI run 52901656827).
+ */
+const kitFile = (url: string, formation = '(pile|knoll)'): boolean =>
+  new RegExp(`refuge-rock-${formation}/(high|medium|low)\\.glb`).test(url) && !/[?&]import\b/.test(url);
+
+/**
+ * Pause on the first play frame (it asks for the kits of every rock the world holds) and wait for `ready`, so the
+ * fast-forward, which draws no frames, can't carry the rock into view before its kit is ready (decision 60).
+ */
+async function pauseUntil(page: Page, ready: (formation: string) => boolean, formation: string, label: string): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+  await page.waitForFunction(ready, formation, { timeout: 120_000, polling: 250 }).catch((e: Error) => {
+    throw new Error(`timed out waiting for ${label}: ${e.message.split('\n')[0]}`);
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeHidden();
+}
+
 /** Frames until the rock is placed; its `content.rocks` fact. */
 async function placedFact(page: Page, rock: Rock): Promise<RockFact | undefined> {
   let fact: RockFact | undefined;
@@ -43,16 +64,15 @@ test.describe('M9.982 the rock, authored', () => {
     test(`seed ${seed}: the first rock draws from the ${formation} kit, its mouth sockets on the shelter, with a clean console`, async ({ page }) => {
       test.setTimeout(180_000);
       const watch = new ConsoleWatch(page);
-      // The kit is asked for as soon as the world holds the rock (the title already does); wait for its file.
-      const glb = page.waitForResponse(new RegExp(`refuge-rock-${formation}/(high|medium|low)\\.glb`), { timeout: 60_000 });
+      // The first play frame asks for the kit of every rock the world holds (the title draws none).
+      const glb = page.waitForResponse((r) => kitFile(r.url(), formation), { timeout: 150_000 });
       await open(page, { seed });
       const rock = await firstRock(page);
       expect(rock, `seed ${seed} has a rock before 1200 m`).not.toBeNull();
       if (!rock) return;
-      expect((await glb).ok(), `the ${formation} kit's file loaded`).toBe(true);
-      // Parsed a frame or two later; a rock still beyond the 3 m overhang then takes the kit unseen (decision 40).
-      await nextFrames(page, 10);
       await startRun(page, { refuge: rock.id, backburnOffset: null, mode: 'stay', holdS: 1 });
+      await pauseUntil(page, (f) => window.__ember!.diagnostics({ content: true })?.content?.rockKits?.[f as 'pile' | 'knoll'] != null, formation, `the ${formation} kit ready`);
+      expect((await glb).ok(), `the ${formation} kit's file loaded`).toBe(true);
       await fastForwardUntil(page, (w, r) => w.fox.x >= r.mouth.x0 - 25, { max: 120, args: rock, label: 'the fox 25 m before the mouth' });
       const fact = await placedFact(page, rock);
       expect(fact, 'the rock is placed').toBeDefined();
@@ -72,7 +92,7 @@ test.describe('M9.982 the rock, authored', () => {
     test.setTimeout(180_000);
     const watch = new ConsoleWatch(page, [/Failed to load resource|net::ERR_FAILED/i]);
     let aborted = 0;
-    await page.route(/refuge-rock-(pile|knoll)\/(high|medium|low)\.glb/, (r) => {
+    await page.route((u) => kitFile(u.href), (r) => {
       aborted++;
       return r.abort();
     });
@@ -81,6 +101,7 @@ test.describe('M9.982 the rock, authored', () => {
     expect(rock, 'seed 6 has a rock before 1200 m').not.toBeNull();
     if (!rock) return;
     await startRun(page, { refuge: rock.id, backburnOffset: null, mode: 'stay', holdS: 1 });
+    await pauseUntil(page, () => (window.__ember!.diagnostics({ content: true })?.content?.errors.length ?? 0) > 0, 'knoll', 'the loader’s failure line');
     await fastForwardUntil(page, (w, r) => w.fox.x >= r.mouth.x0 - 25, { max: 120, args: rock, label: 'the fox 25 m before the mouth' });
     const fact = await placedFact(page, rock);
     expect(aborted, 'the kit requests were caught').toBeGreaterThan(0);

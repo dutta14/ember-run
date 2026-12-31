@@ -150,6 +150,11 @@ export interface ContentFacts {
   drawn?: Record<string, ContentDrawn>;
   /** With `diagnostics({ content: true })`: every placed rock refuge (M9.982 pm-spec 26). */
   rocks?: RockFact[];
+  /**
+   * With `diagnostics({ content: true })`: each formation's rock kit, the tier it's ready at, or null while it's missing,
+   * not yet asked for, loading or failed (M9.982 decision 60). A rock still beyond the 3 m overhang takes a ready kit.
+   */
+  rockKits?: Record<'pile' | 'knoll', string | null>;
 }
 
 /** One placed rock refuge (M9.982 pm-spec 26): how it draws and where its mouth sockets landed. */
