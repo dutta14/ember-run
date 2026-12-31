@@ -20,6 +20,7 @@
     "e2e": "playwright test",
     "knip": "knip --no-progress",
     "assets:check": "node scripts/assets/validate.ts",
+    "dist:check": "node scripts/assets/dist-check.ts",
     "assets:fixtures": "node scripts/assets/make-fixtures.ts"
   },
   "dependencies": {
