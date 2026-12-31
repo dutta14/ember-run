@@ -76,6 +76,18 @@ export const OWLET_RIDE_3D = {
     bob: 0.7,
     leanDeg: 6,
   },
+  /**
+   * P21 (M9.99 WP-4): the seat follows `socket_back`'s height through a damped spring (k = ω², ζ), so a rider lags the
+   * stride a little and dips on take-off and landing. Offsets and kicks are metres × the fox's scale.
+   */
+  spring: {
+    K: 1400,
+    ZETA: 0.7,
+    MAX: 0.012,
+    TAKEOFF_V: 0.3,
+    LAND_V: 0.6,
+    LAND_REF: 8,
+  },
 };
 
 /** Owlet and parent-owl pose (3D): beak and wing fold. */

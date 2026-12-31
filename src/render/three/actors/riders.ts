@@ -12,6 +12,7 @@ import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
 import { RIDERS_3D, RIDER_POSES_3D } from '../../../config/look/actors/stage';
 import { OWL_MOTION_3D, OWLET_POSE_3D } from '../../../config/look/actors/owlet';
 import { DEG } from '../species/kit';
+import { RiderSpring } from './riderSpring';
 
 /**
  * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's
@@ -28,6 +29,10 @@ export class Riders {
   private readonly e = new Euler();
   private readonly v = new Vector3();
   private readonly s = new Vector3();
+  private readonly springs = RIDE_SEATS.map(() => new RiderSpring());
+  /** The frame each seat was last drawn on (a seat drawn after a gap starts its spring at rest). */
+  private readonly drawnAt = RIDE_SEATS.map(() => -1);
+  private frameNo = 0;
 
   constructor(
     private readonly fox: FoxActor,
@@ -37,11 +42,17 @@ export class Riders {
     private readonly limbPose: LimbPose,
   ) {}
 
+  /** Start a frame: clears the parent's fade and counts the frame for the seat springs. */
+  begin(): void {
+    this.parentFade = 0;
+    this.frameNo++;
+  }
+
   /**
    * Spec O2/O5: carried animal `i` stands upright on the fox's shoulders, facing forward, its feet on the seat: the seat
    * rides the fox's `socket_back` (P15), placed so the rest pose puts it where it always stood. Its body cancels most of
    * the fox's pitch and its head 90% of what is left, so the eyes ride level while the fox gallops underneath; every few
-   * seconds it looks round toward the camera.
+   * seconds it looks round toward the camera. P21: the seat rides a spring on the socket's height (`RiderSpring`).
    */
   drawRider(f: Frame, r: Rabbit, i: number): void {
     const seat = RIDE_SEATS[i];
@@ -65,6 +76,7 @@ export class Riders {
     const S = this.fox.root.scale;
     this.s.set((seat.scale * S.x) / this.v.x, (seat.scale * S.y) / this.v.y, (seat.scale * S.z) / this.v.z);
     this.m4.compose(this.seat, this.q, this.s).premultiply(this.frame);
+    this.m4.elements[13] += this.sway(f, i, S.x);
     const lp = this.limbPose;
     lp.ear = 0;
     lp.stride = 0;
@@ -77,12 +89,24 @@ export class Riders {
     riders.push(this.m4, lp);
     lp.flap = 0;
   }
-  /** As built (P19). */
-  reset(): void {
-    this.parentFade = 0;
-    Object.assign(this.call, { stretch: 1, lean: 0, headPitch: 0, call: 0 });
+  /** Seat `i`'s spring offset this frame: the socket's height above the fox's root, sprung. */
+  private sway(f: Frame, i: number, S: number): number {
+    const spring = this.springs[i];
+    if (!spring) return 0;
+    const cont = this.drawnAt[i] === this.frameNo - 1;
+    this.drawnAt[i] = this.frameNo;
+    this.v.copy(this.fox.backAt).applyMatrix4(this.fox.back.matrixWorld);
+    const rel = this.v.y - this.fox.root.position.y;
+    return spring.step(rel, S, this.fox.grounded, this.fox.landImpact, f.dt, f.flags.reducedMotion, cont);
   }
 
+  /** As built (P19), and every seat spring at rest. */
+  reset(): void {
+    this.parentFade = 0;
+    for (const sp of this.springs) sp.reset();
+    this.drawnAt.fill(-1);
+    Object.assign(this.call, { stretch: 1, lean: 0, headPitch: 0, call: 0 });
+  }
 
   /** A2: the parent owl glides in, picks the owlet and climbs away (neutral, never alarming). */
   drawSwoop(f: Frame, r: Rabbit, m: FollowerMem, Sa: number): void {

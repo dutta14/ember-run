@@ -130,6 +130,7 @@ export const RULES: readonly Rule[] = [
   ['owletRide.steady', 'owlet', 'movement', 'wholeAnimal'],
   ['owletRide.steady.head', 'owlet', 'movement', 'head'],
   ['owletRide.steady.body', 'owlet', 'movement', 'body'],
+  ['owletRide.spring', 'owlet', 'movement', 'wholeAnimal'],
   ['owletPose', 'owlet', 'pose', 'head'],
   ['owletPose.wings', 'owlet', 'pose', 'wings'],
   ['owletPose.wings.lower', 'parentOwl', 'pose', 'wings'],

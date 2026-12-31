@@ -91,7 +91,7 @@ export class FollowerMotion {
     states.rock.plan(list, refuges, f.world.terrain, foxScale / RENDER3D.ACTOR_SCALE, base);
     for (const k of SPECIES_ORDER) this.species[k].begin();
     for (const set of this.extras) set.begin();
-    this.riders.parentFade = 0;
+    this.riders.begin();
     this.pts.length = 0;
     this.kinds.length = 0;
     for (const k of SPECIES_ORDER) states.lane[k] = 0;

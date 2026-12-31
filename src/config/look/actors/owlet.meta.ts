@@ -69,6 +69,12 @@ export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide', 
   'steady.body': { label: 'Body steadying when riding', note: "How much of the fox's tilt the body cancels. 1 cancels all.", range: [0.275, 1.1] },
   'steady.bob': { label: 'Bounce steadying when riding', note: "How much of the fox's bounce it cancels. 1 cancels all.", range: [0.35, 1.4] },
   'steady.leanDeg': { label: 'Forward lean when riding at a run', unit: '°', range: [3, 12] },
+  'spring.K': { label: 'Seat spring stiffness when riding', note: "How tightly the seat follows the fox's back. Higher lags less.", range: [600, 2400], step: 50 },
+  'spring.ZETA': { label: 'Seat spring damping when riding', note: 'Lower overshoots and wobbles more.', range: [0.55, 0.9], step: 0.01 },
+  'spring.MAX': { label: 'Seat spring travel when riding', note: "How far the seat may move off the fox's back; keeps the feet on it.", unit: 'm', range: [0.004, 0.012], step: 0.001 },
+  'spring.TAKEOFF_V': { label: 'Seat dip on take-off', note: 'The downward kick when the fox jumps.', unit: 'm/s', range: [0, 0.6], step: 0.01 },
+  'spring.LAND_V': { label: 'Seat dip on landing', note: 'The downward kick at a full-speed landing.', unit: 'm/s', range: [0, 1.2], step: 0.01 },
+  'spring.LAND_REF': { label: 'Landing speed for the full dip', note: 'Softer landings dip less.', unit: 'm/s', range: [4, 16], step: 0.5 },
 });
 
 export const OWLET_POSE_3D_META = defineMeta<typeof OWLET_POSE_3D>('owletPose', {

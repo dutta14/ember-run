@@ -54,6 +54,8 @@ export class FoxActor {
   private wadeK = 0;
   private yawK = 0;
   private wasGrounded = true;
+  /** The sim's last touchdown speed (m/s), for the riders' landing dip (P21). */
+  landImpact = 0;
   private squashT = FOX_ANIM_3D.squashT.n;
   private stretchT = FOX_ANIM_3D.stretchT.n;
   /** World-space feet and ear tip (for the foxPx measurement). */
@@ -140,10 +142,16 @@ export class FoxActor {
     this.run = 0;
     this.wadeK = 0;
     this.wasGrounded = true;
+    this.landImpact = 0;
     this.squashT = FOX_ANIM_3D.squashT.n;
     this.stretchT = FOX_ANIM_3D.stretchT.n;
     this.trail.reset();
     this.shake.reset();
+  }
+
+  /** On the ground this frame (the riders' take-off and landing, P21). */
+  get grounded(): boolean {
+    return this.wasGrounded;
   }
 
   /** The fox's pose as contract-bone bends (an authored swap). Reads the bones, never `bone()`. */
@@ -189,6 +197,7 @@ export class FoxActor {
     if (this.wasGrounded && !p.grounded) this.stretchT = 0;
     if (!this.wasGrounded && p.grounded) this.squashT = 0;
     this.wasGrounded = p.grounded;
+    this.landImpact = p.landImpact;
     this.squashT += dt;
     this.stretchT += dt;
     // M4.9 (audit §8.3): the landing squash scales with the touchdown's impact speed (held, then eased back).
