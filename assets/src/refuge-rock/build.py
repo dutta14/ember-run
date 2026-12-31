@@ -46,6 +46,12 @@ PARAMS = {
     'ao_rays': 20,
     'ao_dist': 2.6,
     'mouth_half': 2.0,  # sockets at ±2.0 (the sim's 4 m mouth)
+    # Round 3: the knoll's Medium/Low decimate part by part (decimate_parts), the turf and tunnel boosted.
+    'per_part': {'pile': False, 'knoll': True},
+    'part_min': 10,
+    'part_mouth': (3.2, 2.5),
+    'part_exp': 0.75,
+    'part_boost': {0: 1.0, 1: 1.6, 2: 2.5},
     'pile': {
         # core_low drawn >= 0.75 x core_tall (decision 22).
         'H': {'core_low': 6.1, 'core_tall': 8.0},
@@ -61,6 +67,9 @@ PARAMS = {
     'knoll': {
         'H': {'core_low': 6.4, 'core_tall': 8.4},
         'tris': {'core_low': 1000, 'core_tall': 1250, 'shoulder_l': 420, 'shoulder_r': 560, 'cap_l': 370, 'cap_r': 370},
+        # Round 3: the Low tier leans toward the cores (their dome and frame read close up); the file stays <= 1,200.
+        'tris_tier': {'low': {'core_low': 350, 'core_tall': 430, 'shoulder_l': 105, 'shoulder_r': 130, 'cap_l': 90,
+                              'cap_r': 90}},
         # Code opening: 2.15 m half-width at the floor, KNOLL_GAP_K 0.52 × peak; authored 0.2 m outside it, apex 4.6 m
         # at scale 1 (0.55 H), roof of 2-3 straight planes, left jamb leaning in, right one stepping in at a joint.
         'gap_left': [(-2.38, -0.1), (-2.38, 0.9), (-2.15, 1.9), (-1.85, 2.8), (-1.3, 3.55), (-0.55, 4.2), (0.35, 4.6)],
@@ -81,7 +90,9 @@ C = {
     'mouth': 0x15130f, 'deep': 0x100e0b,
     'lichen_y': 0xa4a868, 'lichen_o': 0xb89a52, 'lichen_p': 0xb0ae9f,
     'moss': 0x4f5a2a, 'moss_lo': 0x4a5528, 'moss_tip': 0x74823a, 'moss_dry': 0x6a6638,
-    'turf': 0x5e6533, 'turf_green': 0x52633a, 'turf_dry': 0x726e3c, 'turf_hollow': 0x44502a,
+    # Round 3: the turf greener (linear green lead ~0.2-0.4), so the game's meadow pull, lift and fill (decision 51)
+    # take the upper turf to the meadow's tone (ΔE <= 8); was 0x5e6533 / 0x52633a / 0x726e3c / 0x44502a.
+    'turf': 0x5a6831, 'turf_green': 0x4e6634, 'turf_dry': 0x6c703c, 'turf_hollow': 0x43562a,
 }
 
 
@@ -611,11 +622,14 @@ def pile_trail(rng, name, seedn):
     """Wing clusters, authored for the right side: the inner (tallest) end at -x, shrinking outward to +x."""
     spec = {
         # (centre x, top y, half width, half depth, front z offset)
-        'trail_l': [(-1.55, 2.85, 1.65, 1.65, -0.15), (0.75, 1.85, 1.25, 1.2, 0.25), (2.25, 0.95, 0.68, 0.62, 0.1),
-                    (0.2, 1.2, 0.85, 0.8, -1.9)],
-        'trail_m': [(-1.25, 1.9, 1.2, 1.15, -0.1), (0.55, 1.15, 0.95, 1.0, 0.2), (1.75, 0.6, 0.6, 0.55, 0.0)],
-        'trail_s': [(-1.15, 1.1, 0.72, 0.7, -0.05), (0.05, 0.72, 0.55, 0.5, 0.15), (1.1, 0.45, 0.42, 0.38, 0.05),
-                    (0.55, 0.16, 0.6, 0.45, 0.55), (1.55, 0.12, 0.45, 0.35, -0.6)],
+        # Round 3 (staircase): each piece's inner end sits at or under the previous piece's outer end, ends are
+        # near flat, and the tops fall away outward; trail_s is a genuinely low stone group.
+        'trail_l': [(-1.75, 1.05, 1.35, 1.3, -0.1), (0.2, 0.95, 1.1, 1.0, 0.2), (1.95, 0.68, 0.85, 0.7, 0.05),
+                    (2.75, 0.35, 0.4, 0.35, 0.4), (0.0, 0.8, 0.9, 0.8, -1.8)],
+        'trail_m': [(-1.35, 0.72, 1.05, 1.0, -0.1), (0.3, 0.6, 0.8, 0.85, 0.2), (1.75, 0.5, 0.65, 0.55, 0.0),
+                    (0.2, 0.5, 0.7, 0.6, -1.5)],
+        'trail_s': [(-1.2, 0.5, 0.65, 0.6, -0.05), (0.05, 0.44, 0.6, 0.5, 0.15), (1.2, 0.4, 0.6, 0.4, 0.05),
+                    (0.55, 0.14, 0.5, 0.4, 0.55), (1.5, 0.12, 0.45, 0.35, -0.6)],
     }[name]
     comps = []
     for i, (x, top, hw, hd, fz) in enumerate(spec):
@@ -810,9 +824,19 @@ def knoll_core(rng, H, seedn):
         back = 0.35 + 0.65 * rise((Z + 7.9) / 2.6)
         return h * back
 
+    roof_x = op.xs
+    roof_y = op.roof_dilated(0.9)
+    zm = -(op.depth + 0.6)
+
     def floor(X, Z):
-        # Thin (an overhanging lip) only where the frame stands behind it; solid toward the ends.
-        return rise((5.0 - np.abs(X)) / 0.9) * np.maximum(height(X, Z) - 0.55, 0.0)
+        # Round 3: a closed, solid shell. Thin (a 0.75 m overhanging lip) only along the front where the frame stands
+        # behind it, falling to the ground 1.6 m back; over the mouth it clears the tunnel's roof; elsewhere it sits
+        # on the ground, so no hollow shows at +-35 degrees and decimation can't collapse a thin shell through itself.
+        h = height(X, Z)
+        zl = zfront(X[:, 0])[:, None]
+        lip = rise((5.0 - np.abs(X)) / 0.9) * rise((Z - (zl - 1.6)) / 1.0) * np.maximum(h - 0.75, 0.0)
+        mouth = np.where(Z > zm, np.clip(np.interp(X, roof_x, roof_y), 0.0, None), 0.0)
+        return np.minimum(np.maximum(lip, mouth), np.maximum(h - 0.3, 0.0))
 
     V, F = mound_front(-KNOLL_XE, KNOLL_XE, -7.9, zfront, height, floor)
     V = op.carve(V, 0.25)
@@ -870,17 +894,20 @@ def knoll_shoulder(rng, name, seedn, H=8.4):
 
 
 def knoll_cap(rng, name, seedn, H=8.4):
-    """End boulder group, authored for the right side: inner <= 0.40 H, outer <= 0.10 H; mixed sizes and depths,
-    some half buried; turf creeping on the inner tops. cap_l and cap_r are two arrangements, not mirrors."""
+    """End boulder group, authored for the right side: both ends ~0.1 H (round 3), a bigger boulder mid-group; mixed
+    sizes and depths, some half buried; turf creeping on the big tops. cap_l and cap_r are two arrangements, not
+    mirrors."""
+    # Round 3 (staircase): caps alternate and a repeat is flipped, so all four ends sit near one low height
+    # (~0.85 m) with the group's big boulder in the middle, clear of the 1.5 m end windows.
     if name == 'cap_r':
-        spec = [(-2.0, -1.0, 3.1, 1.35, 0.1), (-0.55, 0.15, 1.7, 1.0, 0.3), (0.85, -0.5, 1.15, 0.85, 0.45),
-                (-1.45, 0.25, 0.75, 0.55, 0.2), (2.25, 0.2, 0.6, 0.5, 0.4), (1.5, -2.0, 0.95, 0.75, 0.5)]
+        spec = [(0.0, -0.9, 1.95, 1.2, 0.15), (-0.75, 0.2, 1.2, 0.55, 0.35), (-2.2, 0.0, 0.85, 0.7, 0.3),
+                (2.25, 0.15, 0.78, 0.65, 0.35), (0.85, 0.2, 0.9, 0.5, 0.45), (1.6, -1.6, 0.7, 0.6, 0.4)]
     else:
-        spec = [(-1.75, -0.5, 2.7, 1.3, 0.25), (-0.15, -1.9, 1.95, 1.1, 0.1), (0.35, 0.2, 0.9, 0.72, 0.45),
-                (1.55, -0.3, 0.8, 0.62, 0.3), (2.45, 0.2, 0.38, 0.36, 0.2), (-2.45, 0.25, 0.85, 0.6, 0.5)]
+        spec = [(0.2, -1.2, 1.75, 1.15, 0.1), (-2.1, 0.1, 0.88, 0.75, 0.3), (-0.7, 0.2, 1.05, 0.6, 0.4),
+                (2.2, -0.2, 0.82, 0.7, 0.3), (1.0, 0.25, 0.6, 0.45, 0.2), (-1.9, -1.7, 0.6, 0.55, 0.5)]
     comps = boulder_cluster(rng, spec, seedn * 37, 'c')
     for c, (x, fz, top, hw, s) in zip(comps, spec):
-        if top > 1.8:
+        if top > 1.6:
             c.attr['drape'] = smoothstep(top - 0.8, top - 0.25, c.V[:, 1]) * 0.9
     return comps
 
@@ -1192,6 +1219,8 @@ def paint_material(formation, seed):
     # --- baked non-directional occlusion (contacts, crevices), toward the crease colour.
     # Turf meeting the meadow takes no contact occlusion (the game's ground continues it).
     ao = g.add(ao, g.mul(g.sub(1.0, ao), g.mul(turf, g.smooth(py, 0.9, 0.2))))
+    # Round 3: the upper turf keeps only half its occlusion (it read darker than the meadow in the game).
+    ao = g.add(ao, g.mul(g.sub(1.0, ao), g.mul(turf, 0.5)))
     occ = g.smooth(ao, 0.95, 0.25)
     col = g.mix(g.mul(occ, 0.85), col, lin(C['crease']))
     col = g.mulc(col, g.add(0.7, g.mul(ao, 0.3)))
@@ -1295,6 +1324,109 @@ def build_low(comps, target, name, kept=None):
     return lo
 
 
+def vertex_kinds(me, src_V, src_kind):
+    """Round 3: each vertex of a piece mesh takes the kind (KIND_*) of its nearest sculpted vertex (in the mesh's
+    frame), so decimate_parts can tell the turf shell and the tunnel from the rocks."""
+    from mathutils.kdtree import KDTree
+    t = KDTree(len(src_V))
+    for i, v in enumerate(src_V):
+        t.insert(Vector(v), i)
+    t.balance()
+    return np.array([src_kind[t.find(v.co)[1]] for v in me.vertices], int)
+
+
+KIND_ROCK, KIND_TURF, KIND_TUNNEL = 0, 1, 2
+
+
+def decimate_parts(src, target, name, kinds):
+    """Round 3 (the knoll's Low): decimate each loose part (a block, a boulder, the turf shell, the tunnel) on its own,
+    so a collapse never drags one part's vertices across another's (the spikes and slivers of a global collapse) and
+    every block stays a clean angular rock. Each part gets a share of `target` by its triangle count, at least
+    PARAMS['part_min'] triangles; parts that would get fewer are dropped (tiny, hidden-ish pebbles), except the
+    tunnel's: they back the game's veils, and stay whole when tiny. The turf shell and the tunnel get a boost
+    (PARAMS['part_boost']): a coarse dome reads jagged, a coarse tunnel bulges into the mouth and hides the followers.
+    On a core, parts centred within PARAMS['part_mouth'][0] m of the mouth's middle get a further
+    PARAMS['part_mouth'][1]× (the frame's blocks keep the opening's shape)."""
+    bm = bmesh.new()
+    bm.from_mesh(src)
+    bm.faces.ensure_lookup_table()
+    part = [-1] * len(bm.faces)
+    parts = []
+    for f in bm.faces:
+        if part[f.index] >= 0:
+            continue
+        k = len(parts)
+        stack, members = [f], []
+        part[f.index] = k
+        while stack:
+            cur = stack.pop()
+            members.append(cur.index)
+            for e in cur.edges:
+                for of in e.link_faces:
+                    if part[of.index] < 0:
+                        part[of.index] = k
+                        stack.append(of)
+        parts.append(members)
+    boost = PARAMS['part_boost']
+    mx, mb = PARAMS['part_mouth']
+    sizes = np.array([len(m) for m in parts], float) ** PARAMS['part_exp']
+    guard = set()
+    for k, m in enumerate(parts):
+        kk = np.bincount([kinds[v.index] for j in m for v in bm.faces[j].verts], minlength=3).argmax()
+        sizes[k] *= boost[int(kk)]
+        if name.startswith('core') and abs(np.mean([v.co.x for j in m for v in bm.faces[j].verts])) < mx:
+            sizes[k] *= mb
+        # The tunnel's pieces back the game's veils: never drop them.
+        if kk == KIND_TUNNEL:
+            guard.add(k)
+    pmin = PARAMS['part_min']
+    # Guarded fragments too small to decimate cleanly stay as authored.
+    fixed = [k for k in guard if len(parts[k]) <= 2 * pmin]
+    fixed_tris = sum(len(parts[k]) for k in fixed)
+    keep = [k for k in range(len(parts)) if k not in fixed]
+    while True:
+        share = (target - fixed_tris) * sizes[keep] / sizes[keep].sum()
+        small = [i for i, s_ in zip(keep, share) if s_ < pmin and i not in guard]
+        if not small:
+            break
+        keep.remove(min(small, key=lambda i: sizes[i]))
+    out = bmesh.new()
+    scale = 1.0
+    for attempt in range(8):
+        out.free()
+        out = bmesh.new()
+        total = 0
+        alloc = list(zip(fixed, [len(parts[k]) for k in fixed]))
+        alloc += list(zip(keep, (target * scale - fixed_tris) * sizes[keep] / sizes[keep].sum()))
+        for i, t in alloc:
+            t = max(t, 4)
+            pb = bm.copy()
+            pb.faces.ensure_lookup_table()
+            drop = set(range(len(pb.faces))) - set(parts[i])
+            bmesh.ops.delete(pb, geom=[pb.faces[j] for j in sorted(drop)], context='FACES')
+            bmesh.ops.delete(pb, geom=[v for v in pb.verts if not v.link_faces], context='VERTS')
+            me = bpy.data.meshes.new(f'{name}_p{i}')
+            pb.to_mesh(me)
+            pb.free()
+            ob = bpy.data.objects.new('tmp_part', me)
+            bpy.context.scene.collection.objects.link(ob)
+            dm = decimate_to(ob, int(t), me.name + '_d') if tri_count(me) > t else me.copy()
+            bpy.data.objects.remove(ob)
+            bpy.data.meshes.remove(me)
+            total += tri_count(dm)
+            out.from_mesh(dm)
+            bpy.data.meshes.remove(dm)
+        if total <= target:
+            break
+        scale *= target / total * 0.995
+    bm.free()
+    res = bpy.data.meshes.new(name)
+    out.to_mesh(res)
+    out.free()
+    res.shade_smooth()
+    return res
+
+
 def decimate_to(ob, target, name):
     """Collapse-decimate to the largest triangle count at or under `target` (searched on the ratio)."""
     mod = ob.modifiers.new('dec', 'DECIMATE')
@@ -1302,7 +1434,7 @@ def decimate_to(ob, target, name):
     mod.use_collapse_triangulate = True
     total = tri_count(ob.data)
     lo, hi = 0.0, min(1.0, target / total * 1.05)
-    best = None
+    best = fewest = None
     ratio = min(1.0, target / total)
     for _ in range(14):
         mod.ratio = ratio
@@ -1319,10 +1451,20 @@ def decimate_to(ob, target, name):
             if got >= target - 2 or ratio >= 1.0:
                 break
         else:
-            bpy.data.meshes.remove(me)
+            if fewest is None or got < fewest[0]:
+                if fewest is not None:
+                    bpy.data.meshes.remove(fewest[1])
+                fewest = (got, me)
+            else:
+                bpy.data.meshes.remove(me)
             hi = ratio
         ratio = (lo + hi) / 2 if hi > lo + 1e-6 else lo * 0.97
     ob.modifiers.remove(mod)
+    # A small closed part may not reach a tiny target: keep its fewest (the caller re-fits the total).
+    if best is None:
+        best, fewest = fewest, None
+    if fewest is not None:
+        bpy.data.meshes.remove(fewest[1])
     me = best[1]
     me.name = name
     me.shade_smooth()
@@ -1611,7 +1753,7 @@ def build_formation(formation, seed, out_dir, samples, log):
     names = piece_list(formation)
     P = PARAMS[formation]
     paint = paint_material(formation, seed)
-    highs, lows, report = {}, {}, {'pieces': {}}
+    highs, lows, report, srcs = {}, {}, {'pieces': {}}, {}
     spacing = 40.0
     for i, nm in enumerate(names):
         comps, op = sculpt_piece(formation, nm, seed)
@@ -1633,6 +1775,11 @@ def build_formation(formation, seed, out_dir, samples, log):
         pa.data.foreach_set('value', [i] * len(lo.data.polygons))
         lows[nm] = lo
         allV = np.vstack([c.V for c in comps])
+        kind = lambda c: KIND_TURF if c.attr['turf'].mean() > 0.5 else \
+            KIND_TUNNEL if c.name in ('tunnel', 'floor') or c.name.startswith('ledge') else KIND_ROCK
+        used = [np.unique(np.asarray(Fk, int)) if len(Fk) else np.zeros(0, int) for Fk in kept]
+        srcs[nm] = (np.vstack([c.V[u] for c, u in zip(comps, used)]),
+                    np.concatenate([np.full(len(u), kind(c)) for c, u in zip(comps, used)]))
         report['pieces'][nm] = {'bbox': [list(map(lambda v: round(float(v), 3), allV.min(0))),
                                          list(map(lambda v: round(float(v), 3), allV.max(0)))]}
         log(f'  {formation}/{nm}: sculpted {sum(len(c.F) for c in comps):,} tris high, low {tri_count(lo.data)}')
@@ -1702,6 +1849,8 @@ def build_formation(formation, seed, out_dir, samples, log):
             ent['sockets'] = {'socket_mouth_l': [round(-h - cx, 3), 0.0, round(-cz, 3)],
                               'socket_mouth_r': [round(h - cx, 3), 0.0, round(-cz, 3)]}
         layout[nm] = ent
+        sv, st = srcs[nm]
+        srcs[nm] = (sv - np.array([cx, 0.0, cz]), st)
     report['layout'] = layout
     # Tiers.
     results = {}
@@ -1722,7 +1871,11 @@ def build_formation(formation, seed, out_dir, samples, log):
             else:
                 tmp = bpy.data.objects.new('tmp', src)
                 bpy.context.scene.collection.objects.link(tmp)
-                me = decimate_to(tmp, int(P['tris'][nm] * share), nm + '_' + tier)
+                tgt = P.get('tris_tier', {}).get(tier, {}).get(nm, int(P['tris'][nm] * share))
+                if PARAMS['per_part'][formation]:
+                    me = decimate_parts(src, tgt, nm + '_' + tier, vertex_kinds(src, *srcs[nm]))
+                else:
+                    me = decimate_to(tmp, tgt, nm + '_' + tier)
                 bpy.data.objects.remove(tmp)
             me.name = nm
             for k in [a.name for a in me.attributes]:
