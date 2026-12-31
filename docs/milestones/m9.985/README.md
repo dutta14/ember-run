@@ -185,12 +185,12 @@ The engineer's ledger at sign-off; QA re-checks it. ★ means a test added in th
 | 5–7, 9 | Done | ★`species.test` (skeleton, weight 1 per vertex); `followerDraw` skinned pool; the batch channels are deleted and knip passes; the parent owl stays batched |
 | 8 | Done, by decision | Budgets rabbit 662 and deer 1036 ([decisions 14](decisions.md), [29](decisions.md)); owlet ≤ 240; parent owl ≤ 640 |
 | 10–13 | Done | ★`species.test` (four legs); close-ups (`side/pairs`); owner preview ([decision 30](decisions.md)) |
-| 14 | Partly | Close-ups and preview only; there is no sampled gap test (Still weak) |
+| 14 | **Fails (QA)** | ★`legSolver.test` and ★`view.m9985.test` (QA) measure it: the rabbit's near knee (R2 row 1) and the sheltered deer's folded thighs (R2 row 2) leave the hull |
 | 15 | Done | Close-ups (deer, every state); preview |
 | 16, 18–22, 24, 30, 32 | Done | ★`legSolver.test` (criteria 18–22, 24, 30, 32) |
 | 17, 59 | Done, by decision | The fox keeps its own solver; its parity moved only with P19's reset ([decision 26](decisions.md), accepted, re-pinned in `2d992c3`); GOLDEN, sim, terrain and value pins hold; `src/sim` and `src/agents` have no diff |
 | 23, 31, 35, 39, 40, 43, 48, 55 | Done | Close-ups, game pairs and the owner's preview ([decision 30](decisions.md)) |
-| 25 | Partly | ★`bindBird.test` seat check (criterion 38); there is no owlet head-steady test (Still weak) |
+| 25 | Done (QA) | ★`view.m9985.test` (QA): riding both ways and the swoop's carried phase, within ±3° |
 | 26, 36, 37 | Done | Review: `steadyHead` adds to each state's head pose; the parent owl's batch path; riders on `socket_back` (WP-4) |
 | 27 | Done | ★`stage.test` "follower state poses"; Picked up unreachable for the rabbit and deer. The studio has no Joining state; Run covers following |
 | 28 | Done | ★`stage.test`: ≥ 5° off following and finite; ★`followerTurns.test`: the per-frame limit in every state ([decision 31](decisions.md)) |
@@ -205,7 +205,7 @@ The engineer's ledger at sign-off; QA re-checks it. ★ means a test added in th
 | 52–54 | Done | Registry tunables with `.meta.ts`; `registry.test`, `shownDrawn.test` |
 | 56–58 | Done | WP-6 measurements; ★`e2e/m9985-skeletons.spec.ts` pins Low's path ([decision 27](decisions.md)) |
 | 61 | Partly | Every tier, 1× and 2×, calm and fire, desktop and phone (WP-7 prep); reduced motion and reduced flash aren't shot |
-| 62 | Partly | Reduced-motion paths are unchanged (riders `reducedMotion` pins); there is no gait-specific test |
+| 62 | Done (QA) | ★`view.m9985.test` (QA): gait legs, body and head bit-equal with and without reduced motion; the idle owlet's look-around is still zero |
 | 63, 64 | Done | Local checks green; CI E2E green (README WP-6, WP-7) |
 | 65 | Done | README WP-6; [decisions 28](decisions.md), [29](decisions.md), [30](decisions.md) |
 | 66 | Done | POLISH_ROADMAP P12–P19; R1–R5; Decisions taken; M16 hand-off |
@@ -229,9 +229,61 @@ Each authored model replaces one procedural builder. It drops onto the same bone
 | Parent owl | `procedural/parent-owl/body.ts` (still batched, decision 5) | Its skeleton is M16's |
 | Fox | `procedural/fox/body.ts` | `bindQuadruped`; an authored fox seats the riders on its own `socket_back` node, the procedural one on its `body` bone (P15, decision 22) |
 
+## QA (Game QA, 2026-12-31, at `76b423a`)
+
+Scope: `git diff ed097c8..HEAD` (M9.982's asset rounds 3 and 3.1 with `core_low`, decisions 63–72, and M9.985) against the pm-spec's 66 criteria. QA added 35 unit tests (3 of them `it.fails`, pinning R2 rows 1 and 2) in one new file and four existing ones, plus a test-only gap helper (`content/legGap.fixture.ts`). Product code is unchanged and no pin moved. After QA, `test:run` has 171 files and 3,696 tests: 3,693 pass and 3 are expected failures (before QA: 170 files, 3,661). `typecheck`, `typecheck:e2e`, `knip` and `build` pass; the repo has no lint script (criterion 63's "lint" has nothing to run). `git diff ed097c8 -- src/sim src/agents` is empty.
+
+**How the gap is measured (criterion 14).** `legGap.fixture.ts` takes the convex hull of every vertex skinned mostly to `body` or `hind`, and the top 15 % (by bind height) of each upper-leg piece's vertices, all in world space after the pose, and reports each leg's largest distance outside the hull. The bound is 0.002 m × S in the world. A check that it can fail (a deer shoulder pulled 0.05 m down and 0.2 m out) runs beside it.
+
+**PM criteria → tests.** `v85` = `render/three/actors/view.m9985.test.ts` (QA's view-level harness: the real `ActorsView`, loader and species manifest), `ls` = `content/legSolver.test.ts`, `pq` = `content/poseQuadruped.test.ts`, `bb` = `content/bindBird.test.ts`, `gg` = `content/generators.guard.test.ts`, `sp` = `species/species.test.ts`, `st` = `studio-api/stage.test.ts`, `ft` = `studio-api/followerTurns.test.ts`, `reg` = `studio-api/registry.test.ts`, `sd` = `studio-api/shownDrawn.test.ts`, `rp` = `renderParity.test.ts`, `rks` = `refugeKinds/rockKitShipped.test.ts`, `e85` = `e2e/m9985-skeletons.spec.ts`. Evidence = the close-ups and the owner's preview (WP-7 prep, [decision 30](decisions.md)). ★ marks a test QA added.
+
+| # | Covered by |
+| --- | --- |
+| 1 | `gg` "finds no forbidden import", "scans every production module and no test" |
+| 2 | `gg` "flags a direct builder import, … a procedural body imported outside its entries or by another species …" (planted bad imports) |
+| 3 | Review: README WP-1 scratch delete. ★`gg` "leaves dangling imports only in the content entries when any one species folder is deleted, and only in the owls when the shared kit is" (every folder, on the real tree) |
+| 4 | Review: parity unchanged at `56b3a96`/`bb74c4e` (WP-1) |
+| 5, 6 | `sp` skeleton and rigid-weight tests; `bb` bird bones |
+| 7, 9 | `pq` skinned pool (one mesh per copy); knip passes; the parent owl stays batched (review) |
+| 8 | `sp` budgets; decisions 14 and 29 |
+| 10, 12, 13, 15 | Evidence (close-ups, preview) |
+| 11 | `sp` four legs |
+| 14 | ★`ls` "keeps the top of each of the deer's upper legs inside or touching its body through its gait", ★`it.fails` the rabbit's (R2 row 1), ★"measures the rabbit's gap at rest as 0 and its worst on the near hind knee mid-gait", ★"opens no more than a swinging corner's worth beyond the shipped test-quadruped's own rest gap …" (R2 row 3), ★can-fail check. ★`v85` `it.fails` "keeps every upper-leg top of the rabbit / deer inside the body hull in every sim state" (R2 rows 1, 2), ★"keeps the deer inside the bound in every state but sheltered, and the rabbit in every state it stands still in" |
+| 16, 18–22, 24, 30 | `ls` (planted feet at every speed and scale, ±20 % bones, bound, walk/trot, stride × cadence, head steady, wading) |
+| 17, 59 | Decision 26; `rp`, GOLDEN and value pins hold; `src/sim` and `src/agents` have no diff |
+| 23, 31, 35, 39, 40, 43, 48, 55 | Evidence (close-ups, game pairs, preview) |
+| 25 | ★`v85` "holds a riding owlet's head pitch and roll within ±3° of their mean while the real fox runs right / left" (measured spread 2.4° pitch, 2.0° roll), ★"holds the carried owlet's head pitch and roll within ±3° through the swoop's carried phase" (0°) |
+| 26, 36, 37 | Review (WP-4) |
+| 27 | `st` "follower state poses". ★`v85` "draws a rabbit / deer in each sim state it can be in with a finite skeleton, and never carries one", ★"poses a committed animal exactly as a following one", ★"draws an owlet in every sim state, carried and fetched included, with a finite bird skeleton" |
+| 28 | `st` (≥ 5° off following, finite); `ft` per-frame limit. ★`v85` "switches the drawn copy from following to sheltered without a bone jumping more than the per-frame limit allows" |
+| 29 | `ft` every sim state change (rabbit's own fast bound: Still weak, decision 31) |
+| 32 | `ls` (test-quadruped through the same pose code, criterion 18). ★`ls` test-quadruped gap (criterion 14 part; R2 row 3) |
+| 33, 34, 42, 44 | `bb` (missing bone, `beak_lower` optional, look-around, call, flap, perch, plate and `discR`, P18) |
+| 38 | `bb` seat check at S 1, 1.9 and 2.2. ★`v85` "keeps both riding owlets' feet on the running fox's back facing right / left: never below the socket, within 0.015 m × S above it, and riding with it" (the real fox's `socket_back`; worst 0.0136·S above, 0.0006·S below) |
+| 41, 60 | Review: `2d992c3` |
+| 45 | `reg` P16 block (`createActorLook`). ★`v85` "draws a changed %s on the skinned rabbit, deer and owlet after a rebuild, with its own program key, while a view built before keeps the old text and key" (all five keys) |
+| 46, 52–54 | `reg`, `sd` |
+| 47 | `sp` P17 |
+| 49, 50 | `st` P19 replay after the jump. ★`v85` "replays bit-identical to a fresh view after a reset mid-swoop / after the swoop, mid-ride" |
+| 51 | `rp` (pinned hashes) |
+| 56, 58 | README WP-6; `e85` pins Low's path (decision 27). ★`v85` "draws at most MAX_RABBITS ground animals per species and never throws past the cap", ★"still seats both riders when the owlet line is full", ★"frees every copy on dispose", ★"keeps drawing every follower through a tier change mid-run, with no missing frame and the same poses" |
+| 57 | Desktop: README WP-6. **Phone at Low not measured** (evidence gap; Q1/D21) |
+| 61 | **Partly:** every tier, 1× and 2×, calm and fire, desktop and phone are shot; **reduced motion and reduced flash are not** (the studio stage fixes both flags off). Evidence gap |
+| 62 | ★`v85` "keeps the rabbit's / deer's gait legs, body and head steadying exactly as without reduced motion while it runs", ★"damps the idle owlet's look-around under reduced motion (none), as before M9.985". Ear flicks and the cheer toss: unchanged paths (review) |
+| 63, 64 | Local checks green; `e85` (type-checked; CI at push) |
+| 65, 66 | Review: README WP-6, decisions 28–30, POLISH_ROADMAP P12–P19 ✅, R1–R5, M16 hand-off |
+
+**M9.982 follow-up (decisions 63–72, `core_low`).** ★`rks` "picks the same core on every tier for rocks swept finely across the mass and reach thresholds, at every actor scale" (heights 2 m to `LOW_MASS_M` + 0.5 m in 2.5 cm steps, shelters ±10 %, four scales), ★"assembles each rock identically however the tiers are visited". Both pass: the tiers' few-centimetre `core_low` differences never flip the rule.
+
+**Counts.** 66 criteria by the pm-spec's tags: 38 `[unit]`, 14 `[evidence]`-only, 13 `[review]`-only, 1 `[e2e]`-only (64). QA added tests for criteria 3, 14, 25, 27, 28, 32, 38, 45, 49, 56, 58 and 62. One fails its test (14: R2 rows 1, 2); two have evidence gaps (57 phone at Low, 61 reduced motion and reduced flash).
+
 ## Defect ledger (R2)
 
-None found yet; QA and code review are still to come.
+| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M9.985 | Game QA | QA | Minor | Render (motion) | — | Criterion 14: the rabbit's near hind knee (the top of the shank on `hind_upper_r`, `procedural/rabbit/body.ts:168`) leaves the body/haunch hull while it runs: 3.9 mm per unit of scale, 7.6–11 mm in the world in following, committed, scattered and fled, against 4–5.7 mm. The far knee and every standing state are inside. Pinned: `legSolver.test` and `view.m9985.test` `it.fails` | — |
+| 2 | M9.985 | Game QA | QA | Major | Render (motion) | — | Criterion 14: a sheltered deer folds its legs (`DEER_POSE_3D.legs.fold2` 1.25 rad, `config/look/actors/deer.ts:43`, applied at `legSolver.ts:251`) and both thigh tops swing out of the haunch: 76 mm per unit of scale, about 0.145 m in the world at S 1 against 3.8 mm. Every other deer state passes. Needs an owner look at the huddle close-up. Pinned: `view.m9985.test` `it.fails` | — |
+| 3 | M9.985 | Game QA | QA | Observation | Content (fixture) | — | The shipped `test-quadruped`'s leg boxes (`scripts/assets/make-fixtures.ts:26`) straddle the body box's edge at rest (fore 15.6 mm, hind 7 mm outside), so criterion 14's absolute bound can't hold for it whatever the pose code does. QA checks the pose code's share instead (≤ 6 mm beyond its rest gap) | — |
 
 ## Still weak
 
@@ -239,7 +291,7 @@ None found yet; QA and code review are still to come.
   - The foreleg passes the ±20 % check, but only at the limit at top speed.
   - Feet slip for one 0.25–0.3 s gait blend (rabbit and deer). Fixing it needs plant memory per leg in the pooled pose layer ([decision 29](decisions.md)).
 - **The rabbit's fast bound passes 30° per frame (criterion 29, [decision 31](decisions.md)):** its fore paw turns about 62° between frames at run speed (75° at the worst phase), and 70° in Fear. It's the gait itself, not a change: the short paw's two-bone reach is near full extension while the foot stays planted. Meeting 30° needs a gait retune or a looser plant (criterion 18): an owner and architect call.
-- **Leg-body gap (criterion 14):** no sampled test. **Owlet head steadying (25):** no test. **Reduced-motion gait (62):** no test of its own.
+- **Leg-body gap (criterion 14):** fails for the rabbit's near knee while it runs and for the sheltered deer (R2 rows 1 and 2, pinned `it.fails`). The authored `test-quadruped`'s leg boxes straddle its body box at rest, so it is checked against its own rest gap (R2 row 3).
 - **Criterion 61:** reduced motion and reduced flash aren't shot; the studio stage fixes both flags off.
 - **Riders:**
   - They don't absorb the fox's leg bob, and they have no jump response.

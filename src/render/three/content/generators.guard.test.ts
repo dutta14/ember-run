@@ -139,6 +139,32 @@ describe('M9 generator guard', () => {
     ]);
   });
 
+  // M9.985 QA (criteria 1–2): the rule above, simulated on the real tree. Deleting a species' folder leaves dangling
+  // imports only in its content entries; deleting the shared owl kit, only in the owls' folders.
+  it('leaves dangling imports only in the content entries when any one species folder is deleted, and only in the owls when the shared kit is', () => {
+    const dangling = (gone: string): string[] => {
+      const left = Object.fromEntries(Object.entries(SOURCES).filter(([f]) => folderOf(f) !== gone));
+      return [
+        ...new Set(
+          Object.entries(left).flatMap(([file, src]) =>
+            [...oneQuote(src).matchAll(IMPORT)].flatMap((m) => {
+              const spec = m[3] ?? m[4] ?? m[5] ?? '';
+              return resolve(file, spec, SOURCES) !== null && resolve(file, spec, left) === null ? [file] : [];
+            }),
+          ),
+        ),
+      ].sort();
+    };
+    const folders = [...new Set(Object.keys(SOURCES).flatMap((f) => folderOf(f) ?? []))].sort();
+    expect(folders).toEqual(expect.arrayContaining(['deer', 'fox', 'owl', 'owlet', 'rabbit']));
+    for (const gone of folders) {
+      const broken = dangling(gone);
+      expect(broken.length, gone).toBeGreaterThan(0);
+      if (SHARED.includes(gone)) for (const f of broken) expect(ENTRIES.includes(f) || (folderOf(f) !== null && folderOf(f) !== gone), `${gone}: ${f}`).toBe(true);
+      else expect(broken.filter((f) => !ENTRIES.includes(f)), gone).toEqual([]);
+    }
+  });
+
   it('has a generator for every production manifest and a production manifest for every generator', () => {
     const named = loadVisualManifest(false).entries.flatMap((e) => (e.source.kind === 'procedural' ? [e.source.generator] : []));
     expect([...new Set(named)].sort()).toEqual(Object.keys(GENERATORS).sort());

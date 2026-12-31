@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { Color, MeshBasicMaterial, Quaternion, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildModel } from '../../../../scripts/assets/models';
@@ -8,10 +9,11 @@ import { blendKeys, gaitHz, gaitKeys, gaitTop, stepGaitMode, type GaitProfile } 
 import { FOLLOWER_RIG } from '../species/followerRig';
 import { followerStride } from '../species/gait';
 import { FOLLOWER_MOTION } from '../species/motion';
-import { restPose } from '../species/types';
+import { restPose, type LimbPose } from '../species/types';
 import { deerRig } from './generators/procedural/deer/body';
 import { rabbitRig } from './generators/procedural/rabbit/body';
 import { parseAuthored } from './gltf';
+import { legGap, legGaps } from './legGap.fixture';
 import { bindGait } from './legSolver';
 import { bindJoints, poseQuadruped } from './poseQuadruped';
 import { rigidInstance } from './rigidSkin';
@@ -238,5 +240,88 @@ describe('the shared planted-feet gait (M9.985 WP-3)', () => {
       expect(r.drift, `v ${v}`).toBeLessThanOrEqual(0.019);
       expect(r.height, `v ${v}`).toBeLessThanOrEqual(0.0095);
     }
+  });
+});
+
+/**
+ * M9.985 QA (criteria 14, 32): the leg–body gap (`legGap.fixture.ts`) on the gait's poses: rest, each gait's phases
+ * 0…1 in 1/16 steps at a walk or hop, at 8 and at 16 m/s, wading, and airborne through a jump. Every follower state's
+ * pose through the game's own view is in `actors/view.m9985.test.ts`.
+ */
+describe('the leg–body gap on the gait (M9.985 QA, criteria 14, 32)', () => {
+  /** Each sampled pose's worst gap at scale S, and the pose it was worst in. */
+  function worstGap(inst: ContentInstance, k: Kind, S: number): { gap: number; leg: string; pose: Partial<LimbPose> } {
+    const g = profile(k);
+    const Sa = S * 1.5 * FOLLOWER_MOTION[k].scale;
+    const joints = bindJoints(inst);
+    const bind = bindGait(inst, joints);
+    inst.root.scale.setScalar(Sa);
+    const poses: Partial<LimbPose>[] = [{}];
+    for (const v of [g.switchV / 2, 8, 16]) {
+      const base = { speed: v / Sa, mode: v > g.switchV ? 1 : 0, top: gaitTop(g, v), stride: followerStride(v, 1, undefined, Sa) };
+      for (let i = 0; i <= 16; i++) {
+        poses.push({ ...base, phase: (TAU * i) / 16 });
+        if (v === 8) poses.push({ ...base, phase: (TAU * i) / 16, wade: 1 });
+      }
+    }
+    for (const jump of [0, 0.25, 0.5, 0.75, 1]) poses.push({ air: 1, jump });
+    let worst = { gap: 0, leg: '', pose: {} as Partial<LimbPose> };
+    for (const over of poses) {
+      poseQuadruped({ ...restPose(), ...over }, FOLLOWER_MOTION[k], joints, FOLLOWER_RIG[k], bind);
+      inst.root.updateMatrixWorld(true);
+      for (const [leg, gap] of legGaps(inst.root)) if (gap > worst.gap) worst = { gap, leg, pose: over };
+    }
+    return worst;
+  }
+
+  it('keeps the top of each of the deer\'s upper legs inside or touching its body through its gait (criterion 14)', () => {
+    for (const S of [1, 1.9]) expect(worstGap(procedural('deer'), 'deer', S).gap, `S ${S}`).toBeLessThanOrEqual(0.002 * S);
+  });
+
+  // R2 defect D1: the rabbit's near knee (the top of `hind_upper_r`, the shank) stands up to ~7 mm × S out of its
+  // haunch through the hop and the bound; the far knee stays in. The rest pose is clean.
+  it.fails('keeps the top of each of the rabbit\'s upper legs inside or touching its body through its gait (criterion 14; D1)', () => {
+    for (const S of [1, 1.9]) expect(worstGap(procedural('rabbit'), 'rabbit', S).gap, `S ${S}`).toBeLessThanOrEqual(0.002 * S);
+  });
+
+  it('measures the rabbit\'s gap at rest as 0 and its worst on the near hind knee mid-gait (D1 is a gait defect)', () => {
+    const inst = procedural('rabbit');
+    bindJoints(inst);
+    inst.root.scale.setScalar(1.5 * FOLLOWER_MOTION.rabbit.scale);
+    inst.root.updateMatrixWorld(true);
+    expect(legGap(inst.root)).toBeLessThanOrEqual(0.002);
+    const w = worstGap(procedural('rabbit'), 'rabbit', 1);
+    expect(w.leg).toBe('hind_upper_r');
+    expect(w.pose.speed ?? 0).toBeGreaterThan(0);
+    expect(w.gap).toBeLessThan(0.01);
+  });
+
+  /** The shipped `test-quadruped` (`assets/fixtures/species`): a box per bone, so its legs are pieces of their own. */
+  async function shipped(): Promise<ContentInstance> {
+    const b = readFileSync(new URL('../../../../assets/fixtures/species/test-quadruped/high.glb', import.meta.url));
+    return (await parseAuthored(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, entry, ctx)).instantiate();
+  }
+
+  // R2 finding D2: the shipped fixture's leg boxes straddle the body box's edge at rest (fore 15.6 mm, hind 7 mm), so
+  // criterion 14's absolute bound can't hold for it whatever the pose code does. The pose code's share is checked:
+  // swinging a straddling box corner adds at most 4.3 mm (fixture units) to its rest gap; 6 mm leaves float room.
+  it('opens no more than a swinging corner\'s worth beyond the shipped test-quadruped\'s own rest gap, swapped in for the rabbit and the deer, through the same pose code (criteria 14, 32)', async () => {
+    const rest = await shipped();
+    bindJoints(rest);
+    rest.root.updateMatrixWorld(true);
+    const at = legGap(rest.root);
+    expect(at).toBeCloseTo(0.0156, 3);
+    for (const k of ['rabbit', 'deer'] as const)
+      for (const S of [1, 1.9]) {
+        const w = worstGap(await shipped(), k, S);
+        // In the animal's own units: the fixture is scaled by Sa like the procedural rigs.
+        expect(w.gap / (S * 1.5 * FOLLOWER_MOTION[k].scale), `${k} S ${S} ${w.leg}`).toBeLessThanOrEqual(at + 0.006);
+      }
+  });
+
+  it('can fail: a shoulder pulled 0.05 m down and 0.2 m out of the deer is measured outside its body', () => {
+    const inst = procedural('deer');
+    inst.bone('fore_upper_r')?.position.add(new Vector3(0, -0.05, 0.2));
+    expect(worstGap(inst, 'deer', 1).gap).toBeGreaterThan(0.02);
   });
 });

@@ -772,6 +772,34 @@ describe('M9.982 decision 64: core_low at the game’s actor scales', () => {
     expect(differ.slice(0, 8)).toEqual([]);
   }, 60_000);
 
+  // M9.985 QA: the rule reads the tier's own core_low shape (sockets and height differ by centimetres), so a rock
+  // right at the reach or mass threshold could flip core between tiers, and a tier change would swap its silhouette.
+  it('picks the same core on every tier for rocks swept finely across the mass and reach thresholds, at every actor scale', () => {
+    const differ: string[] = [];
+    for (const f of FORMATIONS)
+      for (const d0 of DEFS[f].slice(0, 4))
+        for (let h = 2; h <= ROCK_KIT_3D.LOW_MASS_M + 0.5; h += 0.025)
+          for (const wide of [0.9, 1, 1.1]) {
+            const mid = (d0.shelter.x0 + d0.shelter.x1) / 2;
+            const half = ((d0.shelter.x1 - d0.shelter.x0) / 2) * wide;
+            const d: RefugeDefOf<'rock'> = { ...d0, mass: { ...d0.mass, height: h }, shelter: { ...d0.shelter, x0: mid - half, x1: mid + half } };
+            for (const base of BASES) {
+              const cores = TIERS.map((t) => coreOf(d, t, base));
+              if (new Set(cores).size > 1) differ.push(`×${base} ${f} h ${h.toFixed(3)} w ${wide}: ${cores.join('/')}`);
+            }
+          }
+    expect(differ.slice(0, 8)).toEqual([]);
+  }, 120_000);
+
+  it('assembles each rock identically however the tiers are visited (no state carried between assemblies)', () => {
+    const run = (order: readonly (typeof TIERS)[number][]): string[] =>
+      PLAN50.slice(0, 60).flatMap((d) => {
+        const f = rockFormation(d);
+        return order.map((t) => `${t}:${JSON.stringify(assembleRock(d, t, 1.9, KITS[f][t].rockKit.shapes, flat(d))?.placements)}`).sort();
+      });
+    expect(run([...TIERS].reverse())).toEqual(run(TIERS));
+  }, 60_000);
+
   it('gives core_low only to a rock the planner made low (mass at most LOW_MASS_M)', () => {
     for (const d of PLAN50) {
       const f = rockFormation(d);
