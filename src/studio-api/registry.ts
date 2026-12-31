@@ -218,6 +218,11 @@ export const RULES: readonly Rule[] = [
   ['actorArt.LOOK.soak', ALL, 'effects', 'wholeAnimal'],
   // The parent owl is never soaked in its swoop, so its soak colour never shows (S1.1 R2).
   ['actorArt.LOOK.soak.cool', 'fox rabbit deer owlet', 'colour', 'wholeAnimal'],
+  // P16 (M9.985 decision 25): inlined when a look is built, so the stage's rebuild draws them.
+  ['actorArt.LOOK.soak.sheenPow', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.soak.sheenI', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.ember', ALL, 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.contour.maxL', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.liftMax', ALL, 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.fireBgL', ALL, 'effects', 'wholeAnimal'],
   // Under the animals whose states draw them, as the shown-means-drawn check finds (S1.1 decision 6).
@@ -251,7 +256,6 @@ const POSES = 'per-state pose and timing tables the game derives from its sim st
 const REDUCED = 'the reduced-motion swoop; the stage plays the full motion, so it would show no change (S1.1 decision 5)';
 // Left out because no studio state draws them, as the shown-means-drawn check finds (S1.1 decision 7).
 const HALO = 'the legacy halo, drawn only with the debug ?halo=1 flag: off in the game and on the stage';
-const BAKED = 'inlined into the actor shader text once, when the game loads: a live change never reaches a drawn frame';
 const SENSED = 'an input to the contrast sensor, which reads the game\'s own frame; the stage has no game background';
 const STILL = 'the fox standing still (ear flicks, look-back, breathing, idle tail); every fox state on the stage runs';
 const DASH = 'the fox\'s dash (stretch and streaks); no state on the stage dashes';
@@ -292,10 +296,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'owletIdle.swoopPose.owlet': REDUCED,
   'actorArt.HALO': HALO,
   'actorArt.OUTLINE': HALO,
-  'actorArt.LOOK.ember': BAKED,
-  'actorArt.LOOK.soak.sheenPow': BAKED,
-  'actorArt.LOOK.soak.sheenI': BAKED,
-  'actorArt.LOOK.contour.maxL': BAKED,
   'followerMotion.foxLook.senseW': SENSED,
   'followerMotion.rabbit.look.senseW': SENSED,
   'followerMotion.deer.look.senseW': SENSED,

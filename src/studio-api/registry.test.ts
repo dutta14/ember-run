@@ -101,3 +101,37 @@ describe('studio registry', () => {
     expect(notColour.map((t) => t.key)).toEqual([]);
   });
 });
+
+describe('P16: the actor shader values once baked at load (M9.985 decision 25)', () => {
+  const KEYS = ['actorArt.LOOK.ember.r', 'actorArt.LOOK.ember.i', 'actorArt.LOOK.soak.sheenPow', 'actorArt.LOOK.soak.sheenI', 'actorArt.LOOK.contour.maxL'];
+
+  /** The fragment text a look's lit body and contour compile to. */
+  async function compiledText(): Promise<string> {
+    const { Color, Vector4 } = await import('three');
+    const { createActorLook } = await import('../render/three/look');
+    const { createFogUniforms } = await import('../render/three/materials');
+    const l = createActorLook(createFogUniforms(), { contour: 'large', coat: 0xe07a3a, length: 0.8 }, { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } }, 'p16');
+    const text = [l.lit, l.contour].map((m) => {
+      const shader = { uniforms: {}, vertexShader: '#include <project_vertex>', fragmentShader: '#include <emissivemap_fragment>\n#include <color_fragment>', defines: {} };
+      m?.onBeforeCompile(shader as never, null as never);
+      return `${shader.fragmentShader}|${m?.customProgramCacheKey()}`;
+    });
+    l.dispose();
+    return text.join('\n');
+  }
+
+  it.each(KEYS)('%s reaches a rebuilt look with no reload, and is no longer left out as baked', async (key) => {
+    const { setValue } = await import('./registry');
+    const was = valueOf(key);
+    const before = await compiledText();
+    try {
+      setValue(key, was + 0.123);
+      const after = await compiledText();
+      expect(after).not.toBe(before);
+      expect(after).toContain((was + 0.123).toFixed(key.endsWith('sheenPow') ? 2 : 3));
+    } finally {
+      setValue(key, was);
+    }
+    expect(placementOf(key)).not.toBeNull();
+  });
+});

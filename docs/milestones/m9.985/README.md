@@ -94,3 +94,18 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 - **P17:** one power beat, then the climb-out from 0.93 s, continuous across the switch ([decision 21](decisions.md); `species.test.ts`).
 - **P18:** `BEAK_HINGE[2]` is read (a test moves it and the hinge follows; decision 22).
 - **Pending pins:** `riders.pin.test.ts` holds `swoop` (P17) and `carried` (P15) in its own `PENDING_REPIN`, beside render parity's `phases` and `leak`. Fox and world digests hold.
+
+### WP-5: P16, P18, P19
+
+- **P16:** the ember, soak sheen and contour `maxL` values are inlined when a look is built and join its program key ([decision 25](decisions.md)); the registry lists them under the animals that draw them, no longer `BAKED`. `registry.test.ts` changes each through `setValue` and sees the rebuilt look's shader text and key change, with no reload (criterion 45); `shownDrawn.test.ts` passes with them listed (46).
+- **P18:** done at WP-4 (`BEAK_HINGE[2]` is read; decision 22).
+- **P19:** `ActorsView.reset()` puts the fox, followers, riders, water, effects, looks and uniforms back as built ([decision 26](decisions.md)). The studio replays on the reset view, with no fresh view per replay. `stage.test.ts` plays the fox's jump, then replays every state of every animal 120 steps on the reset view and checks each step's signature (matrices, instance buffers, uniforms) against a freshly built stage (criteria 49, 50); it fails with the old reset.
+- **Pending pins:** the fox's phases after its first reset move with the gait-phase reset and wait in `PENDING_REPIN` as `foxReset` (decision 26, for the owner or architect to confirm). The world digests hold.
+
+| Pending fox phase | Pinned (old) | Now (pending) |
+| --- | --- | --- |
+| `over` | 9eb93c59e72fef8c | beac991ef99622dc |
+| `play` | ade0b9c3794ea082 | aa5329a9db3ed363 |
+| `reduced` | a253cd89fb01dfbe | 914445590cd244cb |
+| `restart` | 90593b0572b983cb | eff194296e220a3a |
+| `tiers` | 38e8a2b74d3206e8 | 914756785c7cb800 |

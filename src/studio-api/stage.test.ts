@@ -132,6 +132,35 @@ describe('stage time', () => {
     disposeStage(stage);
   }, 60_000);
 
+  it('after a reset, replays every state step by step bit-identical to a freshly built view, after the fox has jumped (P19)', async () => {
+    const STEPS = 120;
+    const DT = 1 / 60;
+    const frames = (stage: Awaited<ReturnType<typeof createStage>>): number[] => {
+      const out: number[] = [];
+      for (let i = 0; i <= STEPS; i++) {
+        stage.setTime(Math.min(i * DT, stage.duration()));
+        stage.render();
+        out.push(lastDrawn());
+      }
+      return out;
+    };
+    const used = await createStage(document.createElement('canvas'), { animal: 'fox', state: 'jump' });
+    for (const animal of ANIMALS) {
+      for (const s of states(animal).filter((x) => x.available)) {
+        const fresh = await createStage(document.createElement('canvas'), { animal, state: s.id });
+        const want = frames(fresh);
+        disposeStage(fresh);
+        used.setAnimal('fox');
+        used.setState('jump');
+        used.setTime(2);
+        used.setAnimal(animal);
+        used.setState(s.id);
+        expect(frames(used), `${animal} ${s.id}`).toEqual(want);
+      }
+    }
+    disposeStage(used);
+  }, 120_000);
+
   it("draws the same frame in compare's Saved and Now panes when nothing has changed, after the live pane rebuilds", async () => {
     for (const [animal, state] of [['fox', 'run'], ['rabbit', 'cheer'], ['owlet', 'run']] as const) {
       const live = await createStage(document.createElement('canvas'), { animal, state });

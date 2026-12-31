@@ -14,7 +14,7 @@ import { rootUse } from '../content/onScreen';
 import { ContentTiers } from '../content/tiers';
 import type { ContentHandle } from '../content/types';
 import type { Frame } from '../frame';
-import { applyMood, createActorLook, type ActorLook, type Ember } from '../look';
+import { applyMood, createActorLook, lookSnapshot, uniformSnapshot, type ActorLook, type Ember } from '../look';
 import type { ActorUniforms, FogUniforms } from '../materials';
 import { FOLLOWER_RIG } from '../species/followerRig';
 import { FOLLOWER_MOTION, type FollowerId } from '../species/motion';
@@ -68,6 +68,8 @@ export class ActorsView {
   private time = 0;
   /** Smoothed fire nearness of the most exposed drawn follower (drives the follower look and halo). */
   private rabbitN = 0;
+  /** Puts the looks and uniforms back as built (P19). */
+  private readonly restore: () => void;
 
   constructor(fog: FogUniforms, time: { value: number }, haloOn: boolean, loader: ContentLoader, ember: Ember) {
     this.uniforms = uniformsOf(ember);
@@ -75,23 +77,19 @@ export class ActorsView {
     const halo = (this.halo = haloOn ? new LegacyHalo() : null);
     const foxHandle = ofForm(loader.claim('fox'), 'model');
     this.fox = new FoxActor(loader.registry, foxHandle, halo?.fox ?? null, this.uniforms);
-    // One program for every follower family ('animal' key); each family keeps its own uniforms and look row.
-    const sp = mapSpecies((k) => ofForm(loader.claim(k), 'model', 'batch'));
+    // Every follower family is a skinned model (M9.985): its handle owns its look.
+    const sp = mapSpecies((k) => ofForm(loader.claim(k), 'model'));
     const parentHandles: [FollowerId, ContentHandle][] = [];
-    this.looks = mapSpecies((k) => {
-      const h = sp[k];
-      return h.form === 'model' ? h.look : createActorLook(fog, FOLLOWER_MOTION[k].look ?? MATERIALS_3D.DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'animal');
-    });
+    this.looks = mapSpecies((k) => sp[k].look);
     this.parentLook = createActorLook(fog, FOLLOWER_MOTION['parent-owl'].look ?? MATERIALS_3D.DEFAULT_LOOK_SPEC, this.rabbitUniforms, 'parent', false);
     this.group.add(this.fox.root);
     // Carried animals ride in their species' own draw (no extra draws), with its line and halo.
-    this.species = mapSpecies((k): FollowerDraw => {
+    const skinned = mapSpecies((k) => {
       const h = sp[k];
       const cap = MAX_RABBITS + (SPECIES[k].carried ? RIDE_SEATS.length : 0);
-      if (h.form === 'model') return new SkinnedFollowers(h, FOLLOWER_MOTION[k], cap, this.group, loader.registry.get(h.id)?.heightM ?? 1, FOLLOWER_RIG[k], halo?.animal ?? null);
-      const look = this.looks[k];
-      return new SpeciesInstances(h.parts, { lit: look.lit, outline: look.contour, halo: halo?.animal ?? null }, cap);
+      return new SkinnedFollowers(h, FOLLOWER_MOTION[k], cap, this.group, loader.registry.get(h.id)?.heightM ?? 1, FOLLOWER_RIG[k], halo?.animal ?? null);
     });
+    this.species = skinned;
     const parentMat: MeshLambertMaterial = this.parentLook.lit;
     parentMat.alphaHash = true;
     const parents = mapSpecies((k) => {
@@ -134,18 +132,21 @@ export class ActorsView {
       ...rootUse(this.fox.root),
     });
     for (const k of SPECIES_ORDER) {
-      const draw = this.species[k];
-      if (!(draw instanceof SkinnedFollowers) || sp[k].form !== 'model') tiers.add(k, sp[k], drawnUse(draw));
-      else
-        tiers.add(k, sp[k], {
-          ...drawnUse(draw),
-          rebuild: (h) => {
-            draw.retarget(h);
-            clip((this.looks[k] = h.look));
-          },
-        });
+      const draw = skinned[k];
+      tiers.add(k, sp[k], {
+        ...drawnUse(draw),
+        rebuild: (h) => {
+          draw.retarget(h);
+          clip((this.looks[k] = h.look));
+        },
+      });
     }
     for (const [id, h] of parentHandles) tiers.add(id, h, drawnUse(this.draws.get(id)));
+    const looks = new Set([this.fox.look, ...SPECIES_ORDER.map((k) => this.looks[k]), this.parentLook]);
+    const restores = [...[...looks].map(lookSnapshot), uniformSnapshot(this.uniforms), uniformSnapshot(this.rabbitUniforms)];
+    this.restore = () => {
+      for (const r of restores) r();
+    };
   }
 
   get foxRoot(): Object3D {
@@ -191,10 +192,15 @@ export class ActorsView {
     return this.draws.get(id)?.meshes ?? [];
   }
 
+  /** Back to the state the view was built in, so replaying the same inputs draws the same frames (P19, decision 26). */
   reset(): void {
     this.followers.reset();
     this.fxs.clear();
     this.fox.reset();
+    this.water.reset();
+    this.restore();
+    this.time = 0;
+    this.rabbitN = 0;
   }
 
   recruitRing(x: number, y: number): void {
@@ -248,7 +254,6 @@ export class ActorsView {
 
   /** The view's own looks, halo, water and meshes, then its content claims (the handles' shared resources go with the loader). */
   dispose(): void {
-    for (const k of SPECIES_ORDER) if (this.species[k] instanceof SpeciesInstances) this.looks[k].dispose();
     this.parentLook.dispose();
     this.halo?.dispose();
     this.water.dispose();

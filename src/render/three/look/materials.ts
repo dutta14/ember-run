@@ -89,7 +89,17 @@ const LIT_VERT_BODY = /* glsl */ `
 `;
 // R2 warm rim toward the fire, R3 cool rim toward the sky, R5a backlit edge; the rim sum is clamped to
 // luminance 0.85 pre-tone-map so no animal glows or blooms (spec §4).
-const LIT_BODY = /* glsl */ `
+/**
+ * The rim, ember and contour values the actor shaders inline (P16, M9.985 decision 25): read when a material is patched,
+ * not when this module loads, so a rebuilt look draws the live value. They join the program key, so a changed value
+ * compiles its own program instead of reusing one with the old text.
+ */
+function inlined(): { sheenPow: string; sheenI: string; emberR: string; emberI: string; maxL: string } {
+  const L = ACTOR_ART.LOOK;
+  return { sheenPow: L.soak.sheenPow.toFixed(2), sheenI: L.soak.sheenI.toFixed(3), emberR: L.ember.r.toFixed(3), emberI: L.ember.i.toFixed(3), maxL: L.contour.maxL.toFixed(3) };
+}
+
+const litBody = (v: ReturnType<typeof inlined>): string => /* glsl */ `
 #include <emissivemap_fragment>
 {
   vec3 erV = normalize(vViewPosition);
@@ -101,14 +111,14 @@ const LIT_BODY = /* glsl */ `
   float erWarm = pow(erFres, uWarmPow) * clamp(dot(normal, uFireDirV) * 0.7 + 0.3, 0.0, 1.0) * smoothstep(-0.55, 0.05, erNu);
   float erCool = pow(erFres, uCoolPow) * smoothstep(-0.3, 0.6, erNu);
   vec3 erRim = uWarmCol * erWarm * uWarmI + uCoolCol * erCool * uCoolI + uBacklitCol * pow(erFres, 4.0) * uBacklit;
-  erRim += uSoakCol * pow(erFres, ${ACTOR_ART.LOOK.soak.sheenPow.toFixed(2)}) * ${ACTOR_ART.LOOK.soak.sheenI.toFixed(3)} * uSoak;
+  erRim += uSoakCol * pow(erFres, ${v.sheenPow}) * ${v.sheenI} * uSoak;
   // A1-16: a cool rim on the lower legs in fire (legs, not paw soles), so dark legs part from orange ground.
   erRim += uLegCol * pow(erFres, uLegPow) * uLegI * (1.0 - smoothstep(uLegH.x, uLegH.y, vErLeg)) * smoothstep(-0.9, -0.3, erNu);
   erRim *= min(1.0, 0.85 / max(luma(erRim), 1e-4));
   totalEmissiveRadiance += erRim + diffuseColor.rgb * uLift;
   float erD = length(-vViewPosition - (viewMatrix * vec4(uEmber.xyz, 1.0)).xyz);
-  float erE = 1.0 - clamp(erD / ${ACTOR_ART.LOOK.ember.r.toFixed(3)}, 0.0, 1.0);
-  totalEmissiveRadiance += uEmberCol * ${ACTOR_ART.LOOK.ember.i.toFixed(3)} * erE * erE * uEmber.w;
+  float erE = 1.0 - clamp(erD / ${v.emberR}, 0.0, 1.0);
+  totalEmissiveRadiance += uEmberCol * ${v.emberI} * erE * erE * uEmber.w;
 }
 `;
 
@@ -118,6 +128,8 @@ export type Ember = Pick<ActorUniforms, 'uEmber' | 'uEmberCol'>;
 export function patchLit(m: MeshLambertMaterial, fog: FogUniforms, u: LookUniforms, ember: Ember, key: string): MeshLambertMaterial {
   const backlitCol = { value: lin(ACTOR_ART.LOOK.backlit.col) };
   const soakCol = { value: lin(ACTOR_ART.LOOK.soak.cool) };
+  const v = inlined();
+  const body = litBody(v);
   m.onBeforeCompile = (shader) => {
     // Actors take a third of the depth/smoke fog and a quarter of the veil (decision 6, spec §4).
     applyDepthFog(shader, fog, 0.35, 0.25);
@@ -127,10 +139,10 @@ export function patchLit(m: MeshLambertMaterial, fog: FogUniforms, u: LookUnifor
       LUMA_GLSL +
       LIT_DECL +
       shader.fragmentShader
-        .replace('#include <emissivemap_fragment>', LIT_BODY)
+        .replace('#include <emissivemap_fragment>', body)
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - 0.28 * uSoak;');
   };
-  m.customProgramCacheKey = () => `er-actor2-${key}`;
+  m.customProgramCacheKey = () => `er-actor2-${key}|${v.sheenPow},${v.sheenI},${v.emberR},${v.emberI}`;
   return m;
 }
 
@@ -163,26 +175,28 @@ const CONTOUR_VERT_BODY = /* glsl */ `
 }
 `;
 // Coat-tinted, never black: coat × k, its luminance clamped to maxL; calm softens toward the coat's own shade.
-const CONTOUR_FRAG = /* glsl */ `
+const contourFrag = (maxL: string): string => /* glsl */ `
 #include <color_fragment>
 {
   vec3 erC = diffuseColor.rgb * uContourK;
-  erC *= min(1.0, ${ACTOR_ART.LOOK.contour.maxL.toFixed(3)} / max(luma(erC), 1e-4));
+  erC *= min(1.0, ${maxL} / max(luma(erC), 1e-4));
   diffuseColor.rgb = mix(diffuseColor.rgb * 0.42, erC, uContourA);
 }
 `;
 
 /** Give `m` (a back-face basic material) the screen-px contour patch on `u`; also used for adapted authored materials. */
 export function patchContour(m: MeshBasicMaterial, u: LookUniforms, key: string): MeshBasicMaterial {
+  const { maxL } = inlined();
+  const frag = contourFrag(maxL);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uContourPx = u.uContourPx;
     shader.uniforms.uContourA = u.uContourA;
     shader.uniforms.uContourK = u.uContourK;
     shader.uniforms.uPxToClip = LOOK_VIEW.uPxToClip;
     shader.vertexShader = CONTOUR_VERT_DECL + shader.vertexShader.replace('#include <project_vertex>', CONTOUR_VERT_BODY);
-    shader.fragmentShader = LUMA_GLSL + 'uniform float uContourA;\nuniform float uContourK;\n' + shader.fragmentShader.replace('#include <color_fragment>', CONTOUR_FRAG);
+    shader.fragmentShader = LUMA_GLSL + 'uniform float uContourA;\nuniform float uContourK;\n' + shader.fragmentShader.replace('#include <color_fragment>', frag);
   };
-  m.customProgramCacheKey = () => `er-contour-${key}`;
+  m.customProgramCacheKey = () => `er-contour-${key}|${maxL}`;
   return m;
 }
 

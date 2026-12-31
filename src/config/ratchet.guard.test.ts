@@ -235,8 +235,6 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/three/juice.ts:RING': 'particle kind enum',
   'render/three/lighting.ts:HEMI_CAL': 'physical light calibration (π)',
   'render/three/lighting.ts:MAX_LIGHTS': 'light pool size (shader recompiles if it changes)',
-  'render/three/look/materials.ts:CONTOUR_FRAG': 'GLSL source',
-  'render/three/look/materials.ts:LIT_BODY': 'GLSL source',
   'render/three/look/materials.ts:LOOK_VIEW': 'uniform seeded with a placeholder viewport, overwritten on resize',
   'render/three/look/perimeter.ts:DIRS': 'neighbour offsets (maths)',
   'render/three/look/sense.ts:LUT': 'sRGB→linear lookup table',

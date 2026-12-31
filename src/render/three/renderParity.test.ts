@@ -189,8 +189,15 @@ function hashArray(a: ArrayLike<number> & { buffer?: ArrayBufferLike; byteOffset
  * owner signs off the preview. The fox and world digests below still guard everything else. After sign-off: empty this
  * set and re-pin with `-u` in one commit (the README lists the pending values).
  */
-const PENDING_REPIN: ReadonlySet<'phases' | 'leak'> = new Set(['phases', 'leak']);
+const PENDING_REPIN: ReadonlySet<'phases' | 'leak' | 'foxReset'> = new Set(['phases', 'leak', 'foxReset']);
 const pinned = (key: 'phases' | 'leak'): typeof it | typeof it.skip => (PENDING_REPIN.has(key) ? it.skip : it);
+
+/**
+ * M9.985 decision 26 (P19): a reset now clears the fox's gait phase, as a fresh view has it, and the game resets the
+ * actors as a run starts, so the fox's phases from the first reset on move. Its build, title and destroy phases still
+ * hold. Held at the old values with the followers' (decision 7); the README lists the pending values.
+ */
+const FOX_RESET_PHASES: ReadonlySet<string> = new Set(['over', 'play', 'reduced', 'restart', 'tiers']);
 
 describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => {
   const phases: Record<string, string> = {};
@@ -610,18 +617,19 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
   });
 
   it('keeps the fox subtree digest of every phase unchanged (M9.985 decision 13)', () => {
-    expect(foxPhases).toMatchInlineSnapshot(`
-      {
-        "build": "0910fcf061b0b980",
-        "destroy": "488bdcb81aee8d83",
-        "over": "9eb93c59e72fef8c",
-        "play": "ade0b9c3794ea082",
-        "reduced": "a253cd89fb01dfbe",
-        "restart": "90593b0572b983cb",
-        "tiers": "38e8a2b74d3206e8",
-        "title": "c5f0533814152f91",
-      }
-    `);
+    const pins: Record<string, string> = {
+      build: '0910fcf061b0b980',
+      destroy: '488bdcb81aee8d83',
+      over: '9eb93c59e72fef8c',
+      play: 'ade0b9c3794ea082',
+      reduced: 'a253cd89fb01dfbe',
+      restart: '90593b0572b983cb',
+      tiers: '38e8a2b74d3206e8',
+      title: 'c5f0533814152f91',
+    };
+    const held = Object.keys(pins).filter((k) => !(PENDING_REPIN.has('foxReset') && FOX_RESET_PHASES.has(k)));
+    expect(Object.fromEntries(held.map((k) => [k, foxPhases[k]]))).toEqual(Object.fromEntries(held.map((k) => [k, pins[k]])));
+    expect(Object.keys(foxPhases).sort()).toEqual(Object.keys(pins).sort());
   });
 
   it('keeps the world digest (scene minus the actors group, plus the call and GL trace) of every phase unchanged', () => {

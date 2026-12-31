@@ -114,6 +114,16 @@ export class FoxActor {
       s.vel = 0;
     }
     this.yawK = 0;
+    Object.assign(this.air, { air: 0, jump: 0.5, airVy: 0, landT: FOX_ANIM_3D.air.landT });
+    this.stillT = 0;
+    this.lastVx = 0;
+    this.gait = 0;
+    this.run = 0;
+    this.wadeK = 0;
+    this.wasGrounded = true;
+    this.squashT = FOX_ANIM_3D.squashT.n;
+    this.stretchT = FOX_ANIM_3D.stretchT.n;
+    this.trail.reset();
   }
 
   /** The fox's pose as contract-bone bends (an authored swap). Reads the bones, never `bone()`. */

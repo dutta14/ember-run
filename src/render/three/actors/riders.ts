@@ -75,6 +75,12 @@ export class Riders {
     riders.push(this.m4, lp);
     lp.flap = 0;
   }
+  /** As built (P19). */
+  reset(): void {
+    this.parentFade = 0;
+    Object.assign(this.call, { stretch: 1, lean: 0, headPitch: 0, call: 0 });
+  }
+
 
   /** A2: the parent owl glides in, picks the owlet and climbs away (neutral, never alarming). */
   drawSwoop(f: Frame, r: Rabbit, m: FollowerMem, Sa: number): void {

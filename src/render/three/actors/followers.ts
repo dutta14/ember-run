@@ -56,6 +56,9 @@ export class FollowerMotion {
     this.mem.clear();
     this.states.bankedAt.clear();
     this.states.rock.reset();
+    this.riders.reset();
+    this.nearRaw = 0;
+    this.ctx = null;
   }
 
   private memFor(id: number, x: number, y: number): FollowerMem {

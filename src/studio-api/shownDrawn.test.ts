@@ -74,7 +74,7 @@ function signatureOf(stage: Stage, animal: Animal, state: string): number {
 
 /**
  * The animal's signatures at every second step of every state it has, in every light; with `base`, stops at the first
- * that differs. Each state replays on a fresh view, so the same time always draws the same frame (decision 13).
+ * that differs. Each state replays on the reset view, so the same time always draws the same frame (P19, M9.985 decision 26).
  */
 async function sweep(stage: Stage, animal: Animal, base?: readonly number[]): Promise<number[]> {
   await stage.rebuild();
