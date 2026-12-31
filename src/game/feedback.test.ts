@@ -86,7 +86,7 @@ describe('Feedback', () => {
 });
 
 describe('Feedback (M3)', () => {
-  it('holds the saved message back until the rabbits start their escape downstream', () => {
+  it('holds the saved message back until the animals start their climb out (escape start)', () => {
     const { fb, sink } = setup();
     fb.handle({ type: 'refugeBanked', kind: 'stream', refugeId: 0, n: 2, protected: false, points: 10 }, 0);
     expect(sink.list).toHaveLength(0);

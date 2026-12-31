@@ -43,9 +43,8 @@ function wakeGeometry(): BufferGeometry {
  * the wake V instances and the per-species soak.
  *
  * Clipping uses clipIntersection: a fragment is cut only when it is below the surface AND inside the stream
- * span AND in front of z = FLAT_BED_Z, so dry ground elsewhere is never clipped, and animals escaping
- * downstream (where the bed falls away with `floorOffset`) are never cut by the upstream surface height
- * before they fade.
+ * span AND in front of z = FLAT_BED_Z, so dry ground elsewhere is never clipped. (D17: escaping animals climb
+ * out onto the bank; none swims downstream any more.)
  */
 export class ActorWater {
   readonly clip = [new Plane(new Vector3(0, 1, 0), 1e5), new Plane(new Vector3(-1, 0, 0), 0), new Plane(new Vector3(1, 0, 0), 0), new Plane(new Vector3(0, 0, 1), -ACTORS_WATER_3D.FLAT_BED_Z)];

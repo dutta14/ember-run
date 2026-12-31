@@ -1,0 +1,161 @@
+import { EXIT_3D } from '../../../config/look/actors/exit';
+import { TERRAIN } from '../../../config/rules/world';
+import type { Rabbit } from '../../../sim/followers';
+import type { RefugeLookup } from '../../../sim/refugeRegistry';
+import type { Species } from '../../../sim/species';
+import type { LeaverFact } from '../../diagnostics';
+import { tierOfCaps, type Frame } from '../frame';
+import { followerHz, followerStride } from '../species/gait';
+import { FOLLOWER_RIG } from '../species/followerRig';
+import { FOLLOWER_MOTION } from '../species/motion';
+import { floorY, meander } from '../terrain';
+import type { CopyTint } from './followerDraw';
+import { stepGait } from './followerStates';
+import { createLeaver, leaverAlpha, leaverEnd, leaverFact, leaverPhase, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import type { ActorParts, FollowerMem, Placement } from './parts';
+
+/** Draws one placed animal (`FollowerMotion.draw`); false when its species' pool is full. */
+export type DrawPlaced = (f: Frame, kind: Species, id: number, m: FollowerMem, Sa: number, o: Placement, tint: CopyTint) => boolean;
+
+/** The placement reset and the state blend (`FollowerMotion`'s), so a leaver eases out of its banked pose. */
+export interface PlaceKit {
+  place(x: number, y: number): Placement;
+  blend(m: FollowerMem, o: Placement, dt: number): void;
+}
+
+/**
+ * M9.99 (D17): every leaver's frame. A banked animal the sim marks `escaping` becomes a leaver on its first escaping
+ * frame, from where it was drawn the frame before; it climbs out, (WP-2: shakes,) walks off over the burnt ground and
+ * fades, on the sim clock, and outlives the sim's removal. Capped per tier (the oldest fast-fade), drawn after the live
+ * followers so they always win the species pools, and cleared on `reset` (P19).
+ */
+export class LeaverMotion {
+  private readonly all = new Map<number, Leaver>();
+  private readonly at = new Float64Array(3);
+  private readonly tint: CopyTint = { alpha: 1, soak: 0 };
+  private lastTime = Number.NaN;
+  private ground: ExitGround | null = null;
+  private reduced = false;
+
+  constructor(
+    private readonly parts: ActorParts,
+    private readonly kit: PlaceKit,
+  ) {}
+
+  /** A leaver is drawing this animal (the sim's `escaping` entry draws nothing else). */
+  has(id: number): boolean {
+    return this.all.has(id);
+  }
+
+  get count(): number {
+    return this.all.size;
+  }
+
+  reset(): void {
+    this.all.clear();
+    this.lastTime = Number.NaN;
+    this.ground = null;
+  }
+
+  /**
+   * `r` is `escaping` and has no leaver yet: start one if it was drawn at its refuge on the previous frame (criterion 2;
+   * an animal never drawn there, say past a fast-forward, never pops in).
+   */
+  spawn(f: Frame, r: Rabbit, m: FollowerMem, refuges: RefugeLookup, S: number): void {
+    if (this.all.has(r.id) || (m.group !== 'sheltered' && m.group !== 'banked')) return;
+    const ref = refuges.get(r.refugeId);
+    if (!ref) return;
+    let lane = 0;
+    for (const l of this.all.values()) if (l.refugeId === r.refugeId && l.t0 === r.stateT) lane++;
+    const l = createLeaver(r.id, r.kind, ref.def.kind, r.refugeId, r.stateT, lane, m, m.lastX, m.lastY, m.lastZ, m.lastYaw);
+    planLeaver(l, ref.def, this.groundOf(f, S), 0);
+    this.all.set(r.id, l);
+    this.capTo(f);
+  }
+
+  /** Place and draw every leaver (after the live followers). `Sr`: the followers' base render scale. */
+  update(f: Frame, Sr: number, calm: number, draw: DrawPlaced): void {
+    const time = f.world.time;
+    if (time < this.lastTime) this.all.clear();
+    const dt = Number.isNaN(this.lastTime) ? 0 : time - this.lastTime;
+    this.lastTime = time;
+    this.reduced = f.flags.reducedMotion;
+    this.capTo(f);
+    const t = f.world.terrain;
+    const { water } = this.parts;
+    for (const l of this.all.values()) {
+      const age = time - l.t0;
+      if (age >= leaverEnd(l)) {
+        this.all.delete(l.id);
+        continue;
+      }
+      const settle = routeAt(l, age, this.at);
+      const x = this.at[0] ?? 0;
+      const z = this.at[1] ?? 0;
+      const ground = floorY(t, x, z);
+      const phase = leaverPhase(l, age, this.reduced);
+      // Criterion 14: never into fire; a burning column under the walk starts the fade at once.
+      if ((phase === 'walkOff' || phase === 'fade') && Number.isNaN(l.fastAt) && f.world.fire.isBurning(Math.floor(x - meander(z)))) l.fastAt = age;
+      const b = FOLLOWER_MOTION[l.kind];
+      const Sa = Sr * b.scale;
+      const m = l.mem;
+      const o = this.kit.place(x, ground + (l.y0 - ground) * (1 - settle));
+      o.z = z;
+      o.yaw = this.at[2] ?? 0;
+      // A paused frame (no sim time) keeps the last pace, so the pose holds still rather than dropping to a stand.
+      const v = dt > 0 ? Math.hypot(x - l.x, z - l.z) / dt : l.v;
+      l.v = v;
+      const moving = v > 0;
+      const wet = water.inStream(x);
+      o.sink = wet && phase === 'climbOut' ? 1 : 0;
+      const g = FOLLOWER_RIG[l.kind]?.gait;
+      if (g) stepGait(m, Sa, dt, o, g, v, wet ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, moving);
+      else {
+        // A bird (the owlet) bobs along on its hop, like its scatter.
+        const hz = followerHz(b.cadence, v);
+        if (moving) m.phase += dt * 2 * Math.PI * hz;
+        o.hop = b.hop * Sa * Math.abs(Math.sin(m.phase)) * calm;
+        o.stride = moving ? followerStride(v, hz, b.strideM, Sa) * calm : 0;
+      }
+      this.kit.blend(m, o, dt);
+      m.lastX = l.x = o.x;
+      m.lastY = l.y = o.y;
+      m.lastZ = l.z = o.z;
+      m.lastYaw = o.yaw;
+      l.age = age;
+      l.ground = ground;
+      if (o.x < f.c0 - 2 || o.x > f.c1 + 2) continue;
+      this.tint.alpha = leaverAlpha(l, age);
+      this.tint.soak = l.wet ? 1 : 0;
+      l.soak = this.tint.soak;
+      // Criterion 24: live followers come first; a leaver the full pool can't take fades out instead of popping back.
+      if (!draw(f, l.kind, l.id, m, Sa, o, this.tint) && Number.isNaN(l.fastAt)) l.fastAt = age;
+    }
+  }
+
+  /** Every leaver's facts (`diagnostics({ leavers: true })`). */
+  facts(): LeaverFact[] {
+    const g = this.ground;
+    if (!g) return [];
+    return [...this.all.values()].map((l) => leaverFact(l, g, this.reduced));
+  }
+
+  /** The tier's cap: past it, the oldest leavers not yet fading start a fast fade (criteria 23, 28). */
+  private capTo(f: Frame): void {
+    const cap = EXIT_3D.CAP[tierOfCaps(f.caps)];
+    let live = 0;
+    for (const l of this.all.values()) if (Number.isNaN(l.fastAt)) live++;
+    for (const l of this.all.values()) {
+      if (live <= cap) break;
+      if (!Number.isNaN(l.fastAt)) continue;
+      l.fastAt = Math.max(0, f.world.time - l.t0);
+      live--;
+    }
+  }
+
+  private groundOf(f: Frame, S: number): ExitGround {
+    const g = this.ground;
+    if (g && g.terrain === f.world.terrain && g.fire === f.world.fire && g.S === S) return g;
+    return (this.ground = { terrain: f.world.terrain, fire: f.world.fire, S });
+  }
+}

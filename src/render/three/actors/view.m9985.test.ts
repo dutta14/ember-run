@@ -1,8 +1,5 @@
-import { Bone, Color, Euler, Quaternion, Skeleton, SkinnedMesh, Vector3, Vector4, type Object3D } from 'three';
+import { Bone, Euler, Quaternion, Skeleton, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Tier } from '../../../content/contract';
-import { parseManifest } from '../../../content/manifest';
-import { ContentRegistry } from '../../../content/registry';
 import { FOX } from '../../../config/rules/fox';
 import { OWLET } from '../../../config/rules/animals';
 import { SIM } from '../../../config/rules/engine';
@@ -10,18 +7,12 @@ import { TERRAIN } from '../../../config/rules/world';
 import { RENDER3D } from '../../../config/look/camera';
 import type { Rabbit, RabbitState } from '../../../sim/followers';
 import { SPECIES, type Species } from '../../../sim/species';
-import type { World } from '../../../sim/world';
-import { createRefuge, type Refuge } from '../../../sim/refuges';
-import { createFoxPose, type FoxPose } from '../../shared/view3d';
-import { createContentLoader, type ContentLoader } from '../content/loader';
-import { createFrame, type Frame } from '../frame';
-import { createFogUniforms } from '../materials';
 import { RIDE_SEATS } from '../species/owlMotion';
 import { MAX_RABBITS } from './parts';
 import { setValue, valueOf } from '../../../studio-api/registry';
 import { legGaps } from '../content/legGap.fixture';
 import { FOLLOWER_MOTION } from '../species/motion';
-import { ActorsView } from './view';
+import { animal, built, copies, disposeRigs, REFUGE, rig, snapshot, step, type Rig } from './view.fixture';
 
 /**
  * M9.985 QA (R2): the whole actor view built from the shipped species manifest, as the game builds it (the studio
@@ -29,113 +20,13 @@ import { ActorsView } from './view';
  * and a tier change. Reads only what the view draws: each skinned copy's bones and its root.
  */
 
-const REFUGE = 7;
-const HALF = 3;
 /** Every sim follower state (`sim/model.ts` RabbitState). */
 const ALL_STATES: readonly RabbitState[] = ['idle', 'following', 'committed', 'sheltered', 'banked', 'escaping', 'scattered', 'fled', 'carried', 'fetched'];
 
-function speciesManifest(): ContentRegistry {
-  const files = import.meta.glob<unknown>('../../../../content/species/*.json', { eager: true, import: 'default' });
-  const keyed: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(files)) keyed[k.replace(/^(\.\.\/)+/, '/')] = v;
-  return new ContentRegistry(parseManifest(keyed, {}, null));
-}
-
-interface Rig {
-  view: ActorsView;
-  loader: ContentLoader;
-  f: Frame;
-  world: { time: number; terrain: { heightAt(x: number): number; isWater(c: number): boolean }; fox: { x: number }; followers: { carried: number[] } };
-  pose: FoxPose;
-  refuges: { get(id: number): Refuge | undefined };
-  /** Water under [−HALF, HALF) when on. */
-  stream: { on: boolean };
-}
-
-const built: Rig[] = [];
 afterEach(() => {
-  for (const r of built.splice(0)) {
-    r.view.dispose();
-    r.loader.destroy();
-  }
+  disposeRigs();
   vi.restoreAllMocks();
 });
-
-async function rig(tier: Tier = 'high', reducedMotion = false): Promise<Rig> {
-  const fog = createFogUniforms();
-  const ember = { uEmber: { value: new Vector4() }, uEmberCol: { value: new Color() } };
-  const loader = createContentLoader(speciesManifest(), { fog, ember });
-  await loader.preload(tier);
-  const view = new ActorsView(fog, { value: 0 }, false, loader, ember);
-  const stream = { on: false };
-  const inStream = (c: number): boolean => stream.on && c >= -HALF && c < HALF;
-  const world = {
-    time: 0,
-    terrain: { heightAt: (x: number) => (inStream(Math.floor(x)) ? -TERRAIN.WATER_DEPTH : 0), isWater: inStream },
-    fox: { x: 0 },
-    followers: { carried: [] as number[] },
-  };
-  const refuge = createRefuge({ kind: 'stream', id: REFUGE, x0: -HALF, x1: HALF, bedY: -TERRAIN.WATER_DEPTH, waterY: 0 });
-  const f = createFrame(tier, { reducedMotion, reducedFlash: false });
-  f.world = world as unknown as World;
-  f.title = false;
-  f.alpha = 1;
-  f.c0 = -60;
-  f.c1 = 60;
-  f.viewL = -60;
-  f.viewR = 60;
-  const r: Rig = { view, loader, f, world, pose: createFoxPose(), refuges: { get: (id) => (id === REFUGE ? refuge : undefined) }, stream };
-  built.push(r);
-  return r;
-}
-
-function animal(id: number, kind: Species, state: RabbitState, x = 0, vx = 0): Rabbit {
-  const refuge = state === 'sheltered' || state === 'banked' || state === 'escaping';
-  return { id, kind, x, y: refuge ? -TERRAIN.WATER_DEPTH : 0, prevX: x - vx * SIM.DT, prevY: refuge ? -TERRAIN.WATER_DEPTH : 0, vx, state, delaySteps: 0, refugeId: refuge ? REFUGE : -1, scareT: 0, lineFullNotified: false, stateT: 0 };
-}
-
-/** One fixed sim step at step index `i`: the fox runs at `vx` (facing its sign), the animals move by their own vx. */
-function step(r: Rig, i: number, animals: readonly Rabbit[], vx: number = FOX.RUN_SPEED, foxVisible = true): void {
-  const t = i * SIM.DT;
-  r.world.time = t;
-  r.world.followers.carried = animals.filter((a) => a.state === 'carried').map((a) => a.id);
-  r.f.time = t;
-  r.f.dt = SIM.DT;
-  const p = r.pose;
-  p.vx = vx;
-  p.facing = vx < 0 ? -1 : 1;
-  p.grounded = true;
-  p.y = 0;
-  p.vy = 0;
-  for (const a of animals) {
-    a.prevX = a.x;
-    a.x += a.vx * SIM.DT;
-  }
-  r.view.update(r.f, { pose: p, foxVisible, carried: -1, scale: RENDER3D.ACTOR_SCALE, base: RENDER3D.ACTOR_SCALE }, animals, r.refuges, []);
-  r.view.group.updateMatrixWorld(true);
-}
-
-/** Every visible skinned copy root of content id `id`. */
-function copies(r: Rig, id: string): Object3D[] {
-  const roots = new Set<Object3D>();
-  for (const m of r.view.drawMeshes(id)) if (m.parent?.visible) roots.add(m.parent);
-  return [...roots];
-}
-
-/** Every bone's world matrix and every copy root's matrix of every species draw, flattened (bit-level comparison). */
-function snapshot(r: Rig): number[] {
-  const out: number[] = [];
-  for (const id of ['rabbit', 'deer', 'owlet']) {
-    for (const m of r.view.drawMeshes(id)) {
-      const root = m.parent;
-      if (!root) continue;
-      out.push(root.visible ? 1 : 0, ...root.matrixWorld.elements);
-      if (m instanceof SkinnedMesh) for (const b of m.skeleton.bones) out.push(...b.matrixWorld.elements);
-    }
-  }
-  out.push(...r.view.fox.root.matrixWorld.elements);
-  return out;
-}
 
 const finite = (xs: readonly number[]): boolean => xs.every(Number.isFinite);
 
@@ -386,7 +277,7 @@ describe('a full line: pool caps (M9.985 QA, criterion 39)', () => {
     for (let i = 0; i < 3; i++) step(r, i, a);
     const roots = ['rabbit', 'deer', 'owlet'].flatMap((id) => copies(r, id));
     expect(roots).toHaveLength(9);
-    built.splice(built.indexOf(r), 1);
+    built.splice(built.findIndex((b) => b.view === r.view), 1);
     r.view.dispose();
     r.loader.destroy();
     expect(roots.every((o) => o.parent === null)).toBe(true);

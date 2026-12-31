@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { EXIT_3D } from '../../../config/look/actors/exit';
+import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
+import { REFUGE_KINDS } from '../../../config/rules/animals';
+import { FOX } from '../../../config/rules/fox';
+import { TERRAIN } from '../../../config/rules/world';
+import { CELL_BURNT, type FireGrid } from '../../../sim/fire';
+import type { Species } from '../../../sim/species';
+import type { RefugeDef, Terrain } from '../../../sim/terrain';
+import type { LeaverPhase } from '../../diagnostics';
+import { meander } from '../terrain';
+import { createLeaver, EXITS, leaverAlpha, leaverEnd, leaverPhase, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import type { FollowerMem } from './parts';
+
+/** M9.99 WP-1 (pm-spec §3.A–3.C): each refuge kind's exit route and phases, on a synthetic strip of ground. */
+
+const S = 1.9;
+const STEP = 1 / 60;
+
+interface Strip {
+  water?: readonly [number, number];
+  burnt?: readonly [number, number];
+  burning?: readonly [number, number];
+}
+
+const inside = (c: number, r?: readonly [number, number]): boolean => !!r && c >= r[0] && c < r[1];
+
+function ground(s: Strip): ExitGround {
+  const terrain = { isWater: (c: number) => inside(c, s.water), heightAt: (x: number) => (inside(Math.floor(x), s.water) ? -TERRAIN.WATER_DEPTH : 0) } as unknown as Terrain;
+  const fire = { isBurning: (c: number) => inside(c, s.burning), cellState: (c: number) => (inside(c, s.burnt) && !inside(c, s.burning) ? CELL_BURNT : 0) } as unknown as FireGrid;
+  return { terrain, fire, S };
+}
+
+const mem = {} as FollowerMem;
+const stream: RefugeDef = { kind: 'stream', id: 1, x0: 20, x1: 26, bedY: -TERRAIN.WATER_DEPTH, waterY: 0 };
+const rock: RefugeDef = { kind: 'rock', id: 2, x0: 40, x1: 48, bedY: 0, waterY: 0, shelter: { x0: 42, x1: 46 }, mass: { height: 2, depth: 2, seed: 1 } };
+const meadow: RefugeDef = { kind: 'meadow', id: 3, x0: 60, x1: 74, bedY: 0, waterY: 0, burntAt: 0 };
+
+function leaver(def: RefugeDef, g: ExitGround, x: number, z: number, lane = 0, kind: Species = 'rabbit', shakeS = 0): Leaver {
+  const l = createLeaver(100 + lane, kind, def.kind, def.id, 0, lane, mem, x, 0, z, Math.PI);
+  planLeaver(l, def, g, shakeS);
+  return l;
+}
+
+interface Sample {
+  age: number;
+  phase: LeaverPhase;
+  x: number;
+  z: number;
+  col: number;
+}
+
+/** The route every 60 Hz frame from escape start until the leaver is gone. */
+function samples(l: Leaver, reduced = false): Sample[] {
+  const out: Sample[] = [];
+  const at = new Float64Array(3);
+  for (let age = 0; age < leaverEnd(l); age += STEP) {
+    routeAt(l, age, at);
+    const x = at[0] ?? 0;
+    const z = at[1] ?? 0;
+    out.push({ age, phase: leaverPhase(l, age, reduced), x, z, col: Math.floor(x - meander(z)) });
+  }
+  return out;
+}
+
+const ORDER: Record<LeaverPhase, number> = { climbOut: 0, shake: 1, pause: 1, walkOff: 2, fade: 3 };
+
+describe('the exit per refuge kind (M9.99 WP-1)', () => {
+  it('has an exit row for every refuge kind', () => {
+    expect(Object.keys(EXITS).sort()).toEqual(Object.keys(REFUGE_KINDS).sort());
+  });
+
+  it('passes through climb out, walk off and fade in order, within the timing bounds', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    for (let lane = 0; lane < EXIT_3D.CAP.high; lane++) {
+      const l = leaver(stream, g, 23, -0.3, lane);
+      const s = samples(l);
+      for (let i = 1; i < s.length; i++) expect(ORDER[s[i]?.phase ?? 'fade']).toBeGreaterThanOrEqual(ORDER[s[i - 1]?.phase ?? 'climbOut']);
+      expect([...new Set(s.map((x) => x.phase))]).toEqual(['climbOut', 'walkOff', 'fade']);
+      expect(l.climbEnd).toBeGreaterThanOrEqual(0.4);
+      expect(l.climbEnd).toBeLessThanOrEqual(1);
+      expect(l.walkEnd - l.shakeEnd).toBeGreaterThanOrEqual(2.5);
+      expect(l.walkEnd - l.shakeEnd).toBeLessThanOrEqual(4);
+      expect(leaverEnd(l) - l.walkEnd).toBeGreaterThanOrEqual(0.4);
+      expect(leaverEnd(l) - l.walkEnd).toBeLessThanOrEqual(0.8);
+      expect(leaverEnd(l)).toBeGreaterThanOrEqual(4);
+      expect(leaverEnd(l)).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it('fades monotonically to zero while it keeps walking', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    const l = leaver(stream, g, 23, -0.3);
+    const s = samples(l).filter((x) => x.phase === 'fade');
+    for (let i = 1; i < s.length; i++) {
+      expect(leaverAlpha(l, s[i]?.age ?? 0)).toBeLessThanOrEqual(leaverAlpha(l, s[i - 1]?.age ?? 0));
+      expect(s[i]?.z ?? 0).toBeLessThan(s[i - 1]?.z ?? 0);
+    }
+    expect(leaverAlpha(l, leaverEnd(l))).toBeCloseTo(0, 9);
+  });
+
+  it('climbs out of a stream on the burnt x0 bank, then walks off over burnt ground away from the trail', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    for (let lane = 0; lane < EXIT_3D.CAP.high; lane++) {
+      const l = leaver(stream, g, 23 + 0.3 * (lane - 4), -0.3, lane);
+      const s = samples(l);
+      const out = s.filter((x) => x.age >= l.climbEnd);
+      for (const x of out) {
+        expect(x.col, `lane ${lane} at ${x.age.toFixed(2)} s`).toBeLessThan(20);
+        expect(20 - (x.x - meander(x.z))).toBeGreaterThanOrEqual(0.1 * S);
+      }
+      const walk = s.filter((x) => x.phase === 'walkOff');
+      for (let i = 1; i < walk.length; i++) expect(walk[i]?.z ?? 0).toBeLessThanOrEqual(walk[i - 1]?.z ?? 0);
+      for (const x of walk) expect(g.fire.cellState(x.col, 0)).toBe(CELL_BURNT);
+      const net = (walk[0]?.z ?? 0) - (walk.at(-1)?.z ?? 0);
+      expect(net).toBeGreaterThanOrEqual(2 * S);
+      expect(Math.max(...s.map((x) => x.z))).toBeLessThanOrEqual(-0.3);
+    }
+  });
+
+  it('climbs out on the far bank when only the far bank is burnt', () => {
+    const g = ground({ water: [20, 26], burnt: [26, 60] });
+    const l = leaver(stream, g, 23, -0.3);
+    const walk = samples(l).filter((x) => x.phase === 'walkOff');
+    expect(walk.every((x) => x.col >= 26 && g.fire.cellState(x.col, 0) === CELL_BURNT)).toBe(true);
+  });
+
+  it('crosses the widest stream from its huddle no faster than the run (followerTurns holds the climb to the run bound)', () => {
+    const wide: RefugeDef = { ...stream, x1: 27 };
+    const g = ground({ water: [20, 27], burnt: [0, 20] });
+    const at = new Float64Array(3);
+    for (let lane = 0; lane < EXIT_3D.CAP.high; lane++) {
+      const x0 = 23.5 + 0.8;
+      const l = leaver(wide, g, x0, -0.3, lane);
+      let [px, pz] = [x0, -0.3];
+      let top = 0;
+      for (let age = 0; age < l.climbEnd; age += STEP) {
+        routeAt(l, age, at);
+        top = Math.max(top, Math.hypot((at[0] ?? 0) - px, (at[1] ?? 0) - pz) / STEP);
+        [px, pz] = [at[0] ?? 0, at[1] ?? 0];
+      }
+      expect(top, `lane ${lane}`).toBeLessThanOrEqual(FOX.RUN_SPEED);
+    }
+  });
+
+  it('keeps the walk within non-burning columns', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20], burning: [0, 17] });
+    const l = leaver(stream, g, 23, -0.3);
+    for (const x of samples(l).filter((s) => s.phase === 'walkOff')) expect(g.fire.isBurning(x.col)).toBe(false);
+  });
+
+  it('falls back to dry ground, flagged, when no burnt ground is within reach', () => {
+    const g = ground({ water: [20, 26] });
+    const l = leaver(stream, g, 23, -0.3);
+    expect(l.fallback).toBe(true);
+    for (const x of samples(l).filter((s) => s.age >= l.climbEnd)) expect(g.terrain.isWater(x.col)).toBe(false);
+  });
+
+  // Still weak (criteria 16, 17): the walk along the face to the outcrop's end takes most of the walk-off, so a rock
+  // leaver usually fades before it turns away from the trail.
+  it('leaves a rock straight out of its mouth, then along the face toward the nearer end, never back toward the trail', () => {
+    const g = ground({ burnt: [0, 40] });
+    const l = leaver(rock, g, 43, -2.4);
+    const s = samples(l);
+    const climb = s.filter((x) => x.phase === 'climbOut');
+    for (let i = 1; i < climb.length; i++) expect(climb[i]?.x).toBeCloseTo(climb[0]?.x ?? 0, 6);
+    const walk = s.filter((x) => x.phase === 'walkOff');
+    for (let i = 1; i < walk.length; i++) {
+      expect(walk[i]?.x ?? 0).toBeLessThan(walk[i - 1]?.x ?? 0);
+      expect(walk[i]?.z ?? 0).toBeLessThanOrEqual(walk[i - 1]?.z ?? 0);
+    }
+    expect(Math.max(...s.map((x) => x.z))).toBeLessThanOrEqual(ROCK_OUTCROP_3D.FACE_Z + EXIT_3D.FACE_M * S + 1e-9);
+  });
+
+  it('rises from a meadow huddle and walks off across the burnt strip', () => {
+    const g = ground({ burnt: [55, 80] });
+    const l = leaver(meadow, g, 66, 0.5);
+    const walk = samples(l).filter((x) => x.phase === 'walkOff');
+    expect(l.fallback).toBe(false);
+    for (const x of walk) expect(g.fire.cellState(x.col, 0)).toBe(CELL_BURNT);
+    for (let i = 1; i < walk.length; i++) expect(walk[i]?.z ?? 0).toBeLessThanOrEqual(walk[i - 1]?.z ?? 0);
+  });
+
+  it('gives a stream leaver its bank shake (the still pause under reduced motion), and no dry refuge one', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    const l = leaver(stream, g, 23, -0.3, 0, 'rabbit', 0.7);
+    expect(leaverPhase(l, l.climbEnd + 0.1, false)).toBe('shake');
+    expect(leaverPhase(l, l.climbEnd + 0.1, true)).toBe('pause');
+    const m = leaver(meadow, ground({ burnt: [55, 80] }), 66, 0.5, 0, 'rabbit', 0.7);
+    expect(m.shakeEnd).toBe(m.climbEnd);
+  });
+
+  it('lays out the same route for the same animal every time (no randomness)', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    expect(samples(leaver(stream, g, 23, -0.3, 2))).toEqual(samples(leaver(stream, g, 23, -0.3, 2)));
+  });
+});

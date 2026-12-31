@@ -23,7 +23,7 @@ export interface Placement {
 }
 
 /** The config modules the Characters workspace draws from; every look key in them is placed or excluded with a reason. */
-export const CHARACTER_MODULES: readonly string[] = ['look/actors/deer', 'look/actors/fox', 'look/actors/kit', 'look/actors/motion', 'look/actors/owlet', 'look/actors/rabbit', 'look/actors/rig', 'look/actors/shared', 'look/actors/stage', 'look/palette'];
+export const CHARACTER_MODULES: readonly string[] = ['look/actors/deer', 'look/actors/exit', 'look/actors/fox', 'look/actors/kit', 'look/actors/motion', 'look/actors/owlet', 'look/actors/rabbit', 'look/actors/rig', 'look/actors/shared', 'look/actors/stage', 'look/palette'];
 
 type Rule = readonly [prefix: string, animals: string, section: Section, part: Part];
 
@@ -76,6 +76,7 @@ export const RULES: readonly Rule[] = [
   ['foxAnim.update.back', 'fox', 'movement', 'body'],
   ['foxAnim.update.back2', 'fox', 'movement', 'body'],
   ['foxTrailFx', 'fox', 'effects', 'wholeAnimal'],
+  ['exit', 'rabbit deer owlet', 'movement', 'wholeAnimal'],
   ['followerMotion', 'rabbit', 'movement', 'wholeAnimal'],
   ['followerMotion.owlet', 'owlet', 'movement', 'wholeAnimal'],
   ['followerMotion.owlet.top', 'owlet', 'other', 'wholeAnimal'],
@@ -277,6 +278,23 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   legSolve: 'the leg solver\'s numerics (straightness, sole tie, reach, sampling), not looks (M9.985 decision 18)',
   followersView: 'draw bookkeeping (scale, visibility, push offsets), not a look',
   actorStage: 'title screen placement',
+  'exit.DELAY_S': 'the stagger between animals leaving one refuge; the stage shows one animal',
+  'exit.DELAY_LANES': 'the stagger between animals leaving one refuge; the stage shows one animal',
+  'exit.BANK_ROWS': 'where a group lines up on the bank; the stage shows one animal',
+  'exit.ROW_M': 'where a group lines up on the bank; the stage shows one animal',
+  'exit.COL_M': 'where a group lines up on the bank; the stage shows one animal',
+  'exit.MAX_HEADING': 'caps a group\'s fan; one animal on the stage never reaches it',
+  'exit.EDGE_M': 'keeps the walk inside a run of burnt ground; the stage\'s ground is all burnt',
+  'exit.FACE_M': 'the rock\'s exit; the stage plays the stream',
+  'exit.END_M': 'the rock\'s exit; the stage plays the stream',
+  'exit.STAND_M': 'the meadow\'s exit; the stage plays the stream',
+  'exit.CAP': 'how many leavers the game draws at once per quality tier; the stage shows one animal',
+  'exit.FAST_FADE_S': 'the fade when a leaver is replaced or blocked, which the stage never does',
+  'exit.REACH_M': 'how far the game looks for burnt ground; the stage\'s ground is all burnt',
+  'exit.AWAY_M': 'the rock\'s exit; the stage plays the stream',
+  'exit.WALK_MAX_S': 'the rock\'s exit; the stage plays the stream',
+  'exit.WALK_V_MAX': 'the rock\'s exit; the stage plays the stream',
+  'exit.CLIMB_MAX_S': 'caps only a climb longer than the stage\'s narrow stream allows; the stage animal is out well before it',
   directorLook: 'title screen and camera timing',
   parts: 'the fox\'s draw depth and how fast fire nearness is smoothed; stage plumbing',
   followerStates: POSES,

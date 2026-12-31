@@ -32,6 +32,7 @@ import { createContentLoader, type ContentLoader } from '../render/three/content
 import { createFrame, type Frame } from '../render/three/frame';
 import { setLookViewport } from '../render/three/look';
 import { createFogUniforms, type FogUniforms } from '../render/three/materials';
+import { CELL_BURNT } from '../sim/fire';
 import { createRefuge, type Refuge } from '../sim/refuges';
 import type { World } from '../sim/world';
 import { applyLight, lightInputs, type LightId, type Tier } from './lights';
@@ -127,6 +128,8 @@ class Props {
 interface StageWorld {
   time: number;
   terrain: { heightAt(x: number): number; isWater(col: number): boolean };
+  /** No fire on the stage; every dry column is burnt ground, so a leaver walks off (M9.99). */
+  fire: { isBurning(col: number): boolean; cellState(col: number, layer: number): number };
   fox: { x: number };
   followers: { carried: number[] };
 }
@@ -176,6 +179,7 @@ export class Stage {
   private readonly world: StageWorld = {
     time: 0,
     terrain: { heightAt: (x) => groundAt(this.cur?.stream ?? false, x), isWater: (c) => (this.cur?.stream ?? false) && inStream(c) },
+    fire: { isBurning: () => false, cellState: () => CELL_BURNT },
     fox: { x: 0 },
     followers: { carried: [] },
   };

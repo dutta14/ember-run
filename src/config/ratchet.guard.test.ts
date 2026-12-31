@@ -172,6 +172,8 @@ const ALLOW: Readonly<Record<string, string>> = {
   'render/shared/view3d.ts:DEG': 'unit conversion',
   'render/three/actors/parts.ts:MAX_RABBITS': 'pool size',
   'render/three/actors/rockCrawl.ts:HALF_PI': 'unit conversion (a quarter turn)',
+  'render/three/actors/view.fixture.ts:HALF': 'test-only fixture: the flat world\'s stream half-width (M9.99), never in the bundle',
+  'render/three/actors/view.fixture.ts:REFUGE': 'test-only fixture: a refuge id (M9.99), never in the bundle',
   'render/three/actorsFx.ts:MAX_FX': 'pool size',
   'render/three/backdrop.ts:FG_CAP': 'pool size',
   'render/three/backdrop.ts:ROWS': 'live row readers (getters over config); the literals are row indices',

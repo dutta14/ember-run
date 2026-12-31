@@ -1,7 +1,8 @@
-import { FOLLOWER, OWLET } from '../config/rules/animals';
+import { OWLET } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { TERRAIN } from '../config/rules/world';
+import { EXIT_3D } from '../config/look/actors/exit';
 import { FOLLOWERS_VIEW_3D } from '../config/look/actors/motion';
 import { FOLLOWER_POSES_3D, FOLLOWER_STATES_3D } from '../config/look/actors/stage';
 import { followerHz, foxGaitHz } from '../render/three/species/gait';
@@ -120,7 +121,8 @@ function duration(animal: Animal, state: StateId): number {
     case 'fear':
       return goneAt(FOLLOWER_POSES_3D.scatter.shrink + S.scatterFade * (1 - FOLLOWERS_VIEW_3D.update.n));
     case 'climbOut':
-      return goneAt(FOLLOWER.ESCAPE_S - FOLLOWERS_VIEW_3D.update.n * FOLLOWER_POSES_3D.shelter.shrinkMinValues);
+      // M9.99: the game's leaver, from the escape's first frame (one step in) to its fade.
+      return goneAt(SIM.DT + EXIT_3D.CLIMB_S + EXIT_3D.WALK_S + EXIT_3D.FADE_S);
     case 'cheer':
       return FOLLOWER_STATES_3D.CHEER_S + S.tail;
     case 'pickedUp':
@@ -198,7 +200,8 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
     return { pose: foxPoseAt(state, t, pose), foxVisible: true, followers: [], carried: [], stream: state === 'wade', refuge: false, banked: false };
   }
   const kind = speciesOf(animal);
-  const st = simState(kind, state);
+  // M9.99: a climb out starts from the animal sheltered (the game draws a leaver only from where it was drawn).
+  const st = state === 'climbOut' && t <= 0 ? 'sheltered' : simState(kind, state);
   const refuge = st === 'sheltered' || st === 'banked' || st === 'escaping';
   const stream = refuge || state === 'wade';
   foxPoseAt(state === 'fear' || refuge ? 'run' : state, t, pose);
@@ -219,7 +222,7 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
     refugeId: refuge ? S.refugeId : -1,
     scareT: 0,
     lineFullNotified: false,
-    stateT: state === 'huddle' ? -S.huddleSettled : 0,
+    stateT: st === 'sheltered' ? -S.huddleSettled : state === 'climbOut' ? SIM.DT : 0,
   };
   const carried = st === 'carried' ? [r.id] : [];
   return { pose, foxVisible: st === 'carried', followers: [r], carried, stream, refuge, banked: st === 'banked' };

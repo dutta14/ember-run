@@ -1,0 +1,142 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { Autopilot, type AutopilotPlan } from '../../../game/autopilot';
+import { EXIT_3D } from '../../../config/look/actors/exit';
+import { SIM } from '../../../config/rules/engine';
+import { RENDER3D } from '../../../config/look/camera';
+import { NO_INPUT, type Input, type RefugeKind } from '../../../sim/types';
+import { World } from '../../../sim/world';
+import type { LeaverFact } from '../../diagnostics';
+import { createFoxPose } from '../../shared/view3d';
+import { meander } from '../terrain/shared';
+import { buildView, disposeRigs } from './view.fixture';
+
+/**
+ * M9.99 pm-spec criterion 11 (and 13, 14, 16, 17, 20): each fixed seed's refuge kind, headless. The real sim runs
+ * the autopilot to the bank (on, at the rock: staying, the fox is run over before the walk ends); the actor view draws every step at 60 Hz from the first shelter until the last leaver
+ * has faded, at S = 1.9 and 2.2; every leaver fact is checked on every frame after its climb out.
+ */
+
+afterEach(disposeRigs);
+
+interface Run {
+  /** Every frame's leaver facts after escape start, with the sim time since then. */
+  frames: { t: number; leavers: LeaverFact[]; burning: (x: number, z: number) => boolean; water: (c: number) => boolean }[];
+  /** Animals the sim escaped. */
+  escaped: number;
+}
+
+/** Hover the fox over the first meadow once its backburn is down (the e2e's seed-3 takeover, `m4-refuges.spec.ts`). */
+function meadowPilot(plan: AutopilotPlan): { next(w: World): Input } {
+  const auto = new Autopilot(plan);
+  let hover = Number.NaN;
+  return {
+    next(w) {
+      if (Number.isNaN(hover)) {
+        if (w.embers.backburns.length === 0) return auto.next(w);
+        hover = w.fox.x + 6;
+      }
+      const meadow = w.refuges.all().find((r) => r.def.kind === 'meadow');
+      if (meadow) hover = (meadow.def.x0 + meadow.def.x1) / 2;
+      return { ...NO_INPUT, left: w.fox.x > hover };
+    },
+  };
+}
+
+async function play(seed: number, kind: RefugeKind, S: number): Promise<Run> {
+  const world = new World({ seed, completedObjectives: [], feel: true });
+  world.terrain.ensure(1200);
+  world.refuges.sync(world.terrain);
+  // A meadow only exists once a backburn qualifies it.
+  const first = world.refuges.all().find((r) => r.def.kind === kind);
+  if (kind !== 'meadow') expect(first, `seed ${seed} has a ${kind}`).toBeDefined();
+  const pilot =
+    kind === 'meadow'
+      ? meadowPilot({ refuge: 1, backburnOffset: 30, mode: 'stay', holdS: 1 })
+      : new Autopilot(kind === 'stream' ? { refuge: 1, backburnOffset: 12, mode: 'stay', holdS: 1 } : { refuge: first?.def.id ?? 0, backburnOffset: null, mode: 'runOn', holdS: 1 });
+  const { view, f } = await buildView('high');
+  f.world = world;
+  const pose = createFoxPose();
+  const out: Run = { frames: [], escaped: 0 };
+  let escapeAt = Number.NaN;
+  let drawing = false;
+  const maxSteps = Math.round(150 / SIM.DT);
+  for (let i = 0; i < maxSteps; i++) {
+    world.step(pilot.next(world));
+    for (const e of world.drainEvents()) {
+      if (e.type === 'refugeBanked' && world.refuges.get(e.refugeId)?.def.kind === kind) view.refugeBanked(e.refugeId);
+      if (e.type === 'rabbitsEscaping' && Number.isNaN(escapeAt) && world.refuges.get(e.refugeId)?.def.kind === kind) {
+        escapeAt = world.time;
+        out.escaped = e.n;
+      }
+    }
+    drawing ||= world.followers.rabbits.some((r) => r.state === 'sheltered' && world.refuges.get(r.refugeId)?.def.kind === kind);
+    if (!drawing) continue;
+    const fox = world.fox;
+    Object.assign(pose, { x: fox.x, y: fox.y, vx: fox.vx, vy: fox.vy, grounded: fox.grounded, facing: fox.vx < 0 ? -1 : 1 });
+    f.time = world.time;
+    f.dt = SIM.DT;
+    f.c0 = f.viewL = fox.x - 60;
+    f.c1 = f.viewR = fox.x + 60;
+    view.update(f, { pose, foxVisible: true, carried: -1, scale: S, base: S }, world.followers.rabbits, world.refuges, []);
+    if (Number.isNaN(escapeAt)) continue;
+    const t = world.time - escapeAt;
+    out.frames.push({ t, leavers: view.leavers(), burning: (x, z) => world.fire.isBurning(Math.floor(x - meander(z))), water: (c) => world.terrain.isWater(c) });
+    if (t > 9 || world.over) break;
+  }
+  expect(Number.isNaN(escapeAt), `seed ${seed}'s ${kind} banks and escapes`).toBe(false);
+  return out;
+}
+
+/** Horizontal distance (meander-adjusted x) from the root to the nearest water column's edge; Infinity when none near. */
+function waterGap(x: number, z: number, water: (c: number) => boolean): number {
+  const xp = x - meander(z);
+  const c0 = Math.floor(xp);
+  let best = Infinity;
+  for (let c = c0 - 3; c <= c0 + 3; c++) if (water(c)) best = Math.min(best, xp < c ? c - xp : xp >= c + 1 ? xp - (c + 1) : 0);
+  return best;
+}
+
+const SEEDS: readonly [RefugeKind, number][] = [
+  ['stream', 1],
+  ['rock', 6],
+  ['meadow', 3],
+];
+
+describe('leavers on the fixed seeds, headless (M9.99 criterion 11)', () => {
+  for (const [kind, seed] of SEEDS) {
+    for (const S of [RENDER3D.ACTOR_SCALE, RENDER3D.ACTOR_SCALE_SMALL]) {
+      it(`seed ${seed}'s ${kind}, S ${S}: out of the water after the climb, on burnt ground, never into fire, away from the trail and gone by 9 s`, async () => {
+        const run = await play(seed, kind, S);
+        expect(run.escaped).toBeGreaterThan(0);
+        const seen = new Set<number>();
+        const lastZ = new Map<number, number>();
+        const walkStart = new Map<number, number>();
+        const walked = new Map<number, number>();
+        for (const fr of run.frames) {
+          for (const l of fr.leavers) {
+            seen.add(l.id);
+            if (l.phase === 'climbOut') continue;
+            const at = `${l.species} ${l.id} ${l.phase} t ${fr.t.toFixed(3)} x ${l.x.toFixed(2)} z ${l.z.toFixed(2)}`;
+            expect(l.inWater, at).toBe(false);
+            expect(waterGap(l.x, l.z, fr.water), at).toBeGreaterThanOrEqual(0.1 * S);
+            expect(Math.abs(l.y - l.ground), at).toBeLessThanOrEqual(0.005 * S);
+            if (l.phase !== 'walkOff') continue;
+            expect(l.onBurnt || l.fallback, at).toBe(true);
+            expect(fr.burning(l.x, l.z), at).toBe(false);
+            const z0 = lastZ.get(l.id);
+            if (z0 !== undefined) expect(l.z, at).toBeLessThanOrEqual(z0 + 1e-9);
+            lastZ.set(l.id, l.z);
+            if (!walkStart.has(l.id)) walkStart.set(l.id, l.z);
+            walked.set(l.id, (walkStart.get(l.id) ?? l.z) - l.z);
+          }
+        }
+        expect(seen.size, 'every escaped animal became a leaver').toBe(Math.min(run.escaped, EXIT_3D.CAP.high));
+        expect(run.frames.at(-1)?.leavers ?? [], 'gone by 9 s after escape start').toEqual([]);
+        // Criterion 17 (≥ 2 m × S of −z before the fade) holds at the stream and the meadow. Seed 6's mouth is ≈ 10 m from
+        // the outcrop's nearer end, so its animals walk the face and fade at or just round the end (design-spec §1.3's
+        // QA flag; decision 14).
+        if (kind !== 'rock') for (const [id, dz] of walked) expect(dz, `leaver ${id} walked −z`).toBeGreaterThanOrEqual(2 * S);
+      }, 60_000);
+    }
+  }
+});

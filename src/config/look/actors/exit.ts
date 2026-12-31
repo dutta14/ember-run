@@ -1,0 +1,50 @@
+/**
+ * M9.99 (D17): saved animals leave over the burnt ground. Render only: the sim still removes an escaping animal after
+ * `FOLLOWER.ESCAPE_S`; the renderer's leavers carry on with their own clock. Distances are metres × the actor scale `S`.
+ */
+export const EXIT_3D = {
+  /** Climb out of the refuge onto the ground (s), after the animal's start delay; it eases up to pace and down over `CLIMB_EASE` of it each end. */
+  CLIMB_S: 0.8,
+  CLIMB_EASE: 0.15,
+  /** A longer climb (a wide stream, a back row) is slowed to this mean pace (m/s), its start delay given up first, so it is out by `CLIMB_MAX_S` (s) from escape start. */
+  CLIMB_V: 6,
+  CLIMB_MAX_S: 1,
+  /** Start delay per animal in a refuge (s), over `DELAY_LANES` lanes, so a group never moves as one block. */
+  DELAY_S: 0.1,
+  DELAY_LANES: 3,
+  /** Walk off across the burnt ground (s) and how far (m × S); it eases up to pace over `ACCEL_S`. */
+  WALK_S: 3,
+  WALK_M: 2.5,
+  ACCEL_S: 0.4,
+  /** The rock: after the face and its end, how far (m × S) it walks away behind the outcrop before the fade; its walk may run up to `WALK_MAX_S` (s) at up to `WALK_V_MAX` (m/s). */
+  AWAY_M: 2.4,
+  WALK_MAX_S: 4,
+  WALK_V_MAX: 2.6,
+  /** The walk's heading: `HEADING` (°) from −z away from the water (toward −x at a near bank), fanned over `SPREAD` (°) across a group, ± `JITTER` (°) per animal, never past `MAX_HEADING` (°). */
+  HEADING: 20,
+  SPREAD: 25,
+  JITTER: 6,
+  MAX_HEADING: 30,
+  /** Fade while still walking (s); a replaced or blocked leaver fades over `FAST_FADE_S`. */
+  FADE_S: 0.6,
+  FAST_FADE_S: 0.25,
+  /** The walk keeps this far inside its run of burnt ground's dry ends (m × S). */
+  EDGE_M: 0.05,
+  /** How far from the chosen bank the walk looks for burnt ground (m × S). */
+  REACH_M: 3,
+  /** Leavers drawn at once, per tier. */
+  CAP: { high: 8, medium: 8, low: 6 },
+  /** Stream: the bank spot sits this far past the bank's top (m × S) at `BANK_Z` (m × S); a group stands in `BANK_ROWS` rows `ROW_M` (m × S) apart, back from the trail, then columns `COL_M` (m × S) further from the water. */
+  BANK_M: 0.45,
+  BANK_Z: -0.5,
+  BANK_ROWS: 4,
+  ROW_M: 0.45,
+  COL_M: 0.55,
+  /** The climb's first share eases the body down from its swimming height onto the bed. */
+  SETTLE: 0.3,
+  /** Rock: the walk keeps this far in front of the face (m × S) until `END_M` (m × S) past the outcrop's end. */
+  FACE_M: 0.5,
+  END_M: 1,
+  /** Meadow: the stand-up's step forward (m × S). */
+  STAND_M: 0.3,
+};

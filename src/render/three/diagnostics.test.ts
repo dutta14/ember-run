@@ -94,6 +94,7 @@ function makeSource() {
       species,
       rabbitKinds: ['rabbit'] as Species[],
       shelters: () => [{ id: 4, sheltered: 3, drawnInShelter: 2 }],
+      leavers: () => [],
     },
     fire: { particles: 0, activeLights: 0, front: { leadX: null } },
     backdrop: { fgMinInnerNdc: () => 0, fgFloating: () => 0 },

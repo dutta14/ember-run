@@ -176,8 +176,6 @@ export const ROCK_SHELTER_3D_META = defineMeta<typeof ROCK_SHELTER_3D>('rockShel
   CRAWL_SQ: { label: 'Crawl squash', range: [0.7, 1] },
   IDLE_K: { label: 'Idle k', range: [0.3, 1] },
   CHEER_MAX: { label: 'Cheer max', range: [0.02, 0.08] },
-  DEEPER: { label: 'Deeper', unit: 'm', range: [0.3, 0.9] },
-  FADE_S: { label: 'Fade s', unit: 's', range: [0.3, 1] },
   STEP_W: { label: 'Step ease', unit: 'm', range: [0.05, 0.25] },
   MARKER_UP: { label: 'Marker above mouth', unit: 'm', range: [0.3, 1.5] },
 });

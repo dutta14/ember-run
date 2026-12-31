@@ -123,6 +123,9 @@ function limitOf(k: Kind, st: StateId): number {
       return Math.max(LIMIT, ...[0, 0.25, 0.5, 0.75, 1].map((d) => steadyBound(FOX.RUN_SPEED * FOX.WATER_SPEED_MULT, d)));
     case 'fear':
       return Math.max(LIMIT, steadyBound(Math.hypot(FOLLOWER_POSES_3D.scatter.x, FOLLOWER_POSES_3D.scatter.z), 0));
+    case 'climbOut':
+      // M9.99: the climb out crosses the stream at up to the run's pace (leavers.test.ts), wading then on the bank.
+      return Math.max(LIMIT, ...[0, 0.25, 0.5, 0.75, 1].map((d) => steadyBound(FOX.RUN_SPEED, d)));
     default:
       return LIMIT;
   }

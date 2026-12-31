@@ -8,6 +8,7 @@ import {
   nextFrames,
   open,
   recordAnnouncements,
+  recordLeavers,
   risingEdges,
   simAdvance,
   startRecorder,
@@ -15,6 +16,7 @@ import {
   toasts,
   until,
   type FrameRow,
+  type LeaverRow,
   type TimelineRow,
 } from './helpers';
 
@@ -169,6 +171,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
   let label: LabelRow[] = [];
   /** Rabbits saved (banked) by the time of the snapshot: the refuge banks once, so this is that bank's count. */
   let banked = 0;
+  let leavers: LeaverRow[] = [];
 
   test.beforeAll(async ({ browser }) => {
     // Real frames only around the drawn beats (the Firebreak label, the held front and the bank); the rest is
@@ -200,6 +203,8 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     // Seed 1 STAY: the fire stops at the firebreak at ≈ 49.3 s. Draw from a few seconds before it (if the label's
     // frames haven't already got there), through the bank.
     await fastForwardUntil(page, (w) => w.time >= 45, { max: 60, label: 'just before the fire stops' });
+    // M9.99: the leavers on every drawn frame from here (passive; m999-exit samples them densely).
+    await recordLeavers(page);
     await until(page, () => (window.__ember!.cues.refugeBanked ?? 0) > 0, 90_000, 'the refuge to bank');
     // Let the escape (ESCAPE_S 3.5 s) and the 8 s Firebreak pill play out.
     await until(page, () => !window.__ember!.world.followers.rabbits.some((r) => r.state === 'escaping' || r.state === 'banked'), 30_000, 'the escape to finish');
@@ -211,7 +216,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     await until(page, () => ((window as unknown as { __announced: string[] }).__announced ?? []).some((s) => /The fire stopped at your firebreak\.$/.test(s)), 30_000, 'the fire-stopped announcement').catch(() => undefined);
     // Every record in one page snapshot: the run plays on between reads, so separate reads could pair a cue count
     // or the saved total with histories from a different moment.
-    ({ rows, label, frames, said, shown, remounted, cues, banked } = await page.evaluate(() => {
+    ({ rows, label, frames, said, shown, remounted, cues, banked, leavers } = await page.evaluate(() => {
       const g = window as unknown as {
         __tl?: TimelineRow[];
         __fbRows?: LabelRow[];
@@ -219,6 +224,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
         __announced?: string[];
         __toasts?: string[];
         __toastRemounts?: string[];
+        __leaverRows?: LeaverRow[];
       };
       return {
         rows: g.__tl ?? [],
@@ -229,6 +235,7 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
         remounted: g.__toastRemounts ?? [],
         cues: { ...window.__ember!.cues } as Record<string, number>,
         banked: window.__ember!.world.score.saved,
+        leavers: g.__leaverRows ?? [],
       };
     }));
     await walkIntoFireFast(page);
@@ -275,12 +282,14 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     expect(shown.filter((s) => /The fire stopped at your firebreak$/.test(s))).toHaveLength(1);
   });
 
-  test('banked rabbits escape downstream: they are seen escaping, then removed', () => {
+  // D17 (M9.99): stale since the swim downstream was removed, rewritten rather than weakened. The sim assertions hold
+  // unchanged (the sim is unchanged); the drawn ones read the leavers recorded on every drawn frame.
+  test('banked animals climb out and walk off over the burnt ground', () => {
     expect(cues.rabbitsEscaping).toBeGreaterThanOrEqual(1);
     const firstEsc = rows.findIndex((r) => r.esc !== '');
     expect(firstEsc, 'an escaping phase is visible in state').toBeGreaterThan(-1);
     const ids = rows[firstEsc]!.esc.split(',');
-    // Every rabbit the refuge banked escapes together (seed 1 banks 4 followers: 3 rabbits and a deer).
+    // Every animal the refuge banked escapes together (seed 1 banks 4 followers: 3 rabbits and a deer).
     expect(cues.refugeBanked, 'the refuge banked once').toBe(1);
     expect(banked, 'rabbits were banked').toBeGreaterThan(0);
     expect(ids.length, 'the escaping group is every banked rabbit').toBe(banked);
@@ -288,9 +297,27 @@ test.describe.serial('M3 story beats on a backburned refuge (seed 1)', () => {
     const gone = rows.slice(firstEsc).find((r) => r.esc === '');
     expect(gone, 'the escaping rabbits are later removed').toBeTruthy();
     expect(gone!.rabbits).toBeLessThanOrEqual(before - ids.length + 1); // a new idle rabbit may spawn meanwhile
-    const lasted = gone!.t - rows[firstEsc]!.t;
+    const escAt = rows[firstEsc]!.t;
+    const lasted = gone!.t - escAt;
     expect(lasted).toBeGreaterThan(2.5);
     expect(lasted).toBeLessThan(4.5);
+    // Drawn: leavers were seen; none in the water once out of the climb; each walks off with z never rising; none left
+    // by 9 s after escape start (the recorder runs on to ≥ 6.5 s after it; a CI frame can carry up to 4 s of sim).
+    const trace = leavers.map((r) => `${r.t.toFixed(2)}:${r.leavers.map((l) => `${l.id}/${l.phase}/${l.z.toFixed(2)}`).join(',')}`).join(' ');
+    expect(leavers.some((r) => r.leavers.length > 0), `leavers drawn: ${trace}`).toBe(true);
+    const lastZ = new Map<number, number>();
+    for (const r of leavers) {
+      for (const l of r.leavers) {
+        if (l.phase !== 'climbOut') expect(l.inWater, `out of the water: ${trace}`).toBe(false);
+        if (l.phase !== 'walkOff') continue;
+        expect(l.onBurnt || l.fallback, `on burnt ground: ${trace}`).toBe(true);
+        expect(l.z, `z never rises: ${trace}`).toBeLessThanOrEqual((lastZ.get(l.id) ?? Infinity) + 1e-6);
+        lastZ.set(l.id, l.z);
+      }
+    }
+    const late = leavers.filter((r) => r.t >= escAt + 9);
+    for (const r of late) expect(r.leavers, `gone by 9 s: ${trace}`).toEqual([]);
+    expect(leavers.at(-1)?.leavers, `none left at the snapshot: ${trace}`).toEqual([]);
   });
 
   test('the HUD reads "Fire stopped N m behind" while the front is held at the firebreak', () => {

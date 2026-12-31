@@ -66,6 +66,8 @@ export interface FollowerMem extends AirState, GaitMem {
   lastX: number;
   lastY: number;
   lastZ: number;
+  /** Yaw last drawn (M9.99: a leaver starts from it). */
+  lastYaw: number;
   fromX: number;
   fromY: number;
   fromZ: number;

@@ -293,7 +293,7 @@ export class Feedback {
         break;
       }
       case 'refugeBanked':
-        // D6: the "saved" message waits for the escape downstream (rabbitsEscaping), the visible payoff.
+        // D6, D17: the "saved" message waits for the escape (rabbitsEscaping), the climb out: the visible payoff.
         break;
       case 'rabbitsEscaping': {
         const { text, sr } = REFUGE_FEEDBACK[e.kind].banked(this, e.n, e.protected);
