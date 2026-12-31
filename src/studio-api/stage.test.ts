@@ -3,7 +3,7 @@
  * recording fake `WebGLRenderer` (as `renderParity.test.ts` does) and renders the animal without error.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Color, Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D, type Scene } from 'three';
+import { Color, Quaternion, Vector3, type Bone, type Camera, type InstancedMesh, type Mesh, type Object3D, type Scene } from 'three';
 
 const rec = vi.hoisted(() => ({ renders: [] as { scene: Scene; camera: Camera; exposure: number }[], onRender: null as (() => void) | null }));
 
@@ -499,4 +499,50 @@ describe('water ring colour', () => {
     expect([...(placementOf('palette.FIXED.rabbitTail')?.animals ?? [])].sort()).toEqual([...leaves].sort());
     expect(placementOf('palette.FIXED.rabbitTail')?.section).toBe('effects');
   });
+});
+
+describe('follower state poses (M9.985 criteria 27, 28)', () => {
+  type Bones = Map<string, Quaternion>;
+  /** The first drawn skinned copy's bones (local rotations, by name). */
+  const bonesOf = (stage: Awaited<ReturnType<typeof createStage>>, id: string): Bones => {
+    const view = (stage as unknown as { view: { drawMeshes(id: string): readonly Mesh[] } | null }).view;
+    const root = view?.drawMeshes(id).find((m) => m.parent?.visible)?.parent;
+    const out: Bones = new Map();
+    root?.traverse((o) => {
+      if ((o as Bone).isBone) out.set(o.name, o.quaternion.clone());
+    });
+    return out;
+  };
+  const angle = (a: Quaternion, b: Quaternion): number => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * (180 / Math.PI);
+  const maxTurn = (a: Bones, b: Bones): number => Math.max(0, ...[...a].map(([n, q]) => (b.has(n) ? angle(q, b.get(n) as Quaternion) : 0)));
+  const STEP = 1 / 60;
+
+  for (const animal of ['rabbit', 'deer'] as const) {
+    it(`gives every ${animal} state a finite skeleton pose at least 5° off following, and records Picked up as unreachable`, async () => {
+      // The rabbit and deer are never carried in the sim: Picked up is unreachable for them, not a default pose.
+      expect(states(animal).find((s) => s.id === 'pickedUp')?.available).toBe(false);
+      const ref = await createStage(document.createElement('canvas'), { animal, state: 'run' });
+      const stage = await createStage(document.createElement('canvas'), { animal });
+      for (const s of states(animal).filter((x) => x.available && x.id !== 'run')) {
+        stage.setState(s.id);
+        let apart = 0;
+        let seen = 0;
+        for (let t = STEP; t <= s.duration; t += STEP) {
+          stage.setTime(t);
+          stage.render();
+          const now = bonesOf(stage, animal);
+          if (!now.size) continue;
+          seen++;
+          for (const q of now.values()) expect(q.toArray().every(Number.isFinite), `${animal} ${s.id} t=${t.toFixed(2)}`).toBe(true);
+          ref.setTime(t % ref.duration());
+          ref.render();
+          apart = Math.max(apart, maxTurn(now, bonesOf(ref, animal)));
+        }
+        expect(seen, `${animal} ${s.id} draws a skinned copy`).toBeGreaterThan(0);
+        expect(apart, `${animal} ${s.id} differs from following`).toBeGreaterThanOrEqual(5);
+      }
+      disposeStage(ref);
+      disposeStage(stage);
+    }, 120_000);
+  }
 });

@@ -8,7 +8,9 @@
  * Env: ANIMALS (comma list, default rabbit,deer,owlet,parentOwl), STATES (comma list of studio state ids, default
  * every state the animal has), TIMES (comma list of fractions of the state's duration, default 0.1,0.35,0.6,0.85),
  * VIEWS (comma list of yaw:pitch:zoom, default 0:5:0.55 side-on and 35:15:0.7 three-quarter), TIER (default high), ROOT
- * (the checkout the studio serves, default this one; e.g. a baseline worktree for the before shots).
+ * (the checkout the studio serves, default this one; e.g. a baseline worktree for the before shots), LIGHT (calm, fire,
+ * rain or night; default calm), DPR (1 or 2, default 1: the stage's pixel ratio and the page's scale) and SIZE (WxH CSS
+ * px, default 960x640; 390x844 for the phone).
  */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -27,30 +29,31 @@ const states = process.env.STATES ? list('STATES', '') : null;
 const times = list('TIMES', '0.1,0.35,0.6,0.85').map(Number);
 const views = list('VIEWS', '0:5:0.55,35:15:0.7').map((v) => v.split(':').map(Number));
 const tier = process.env.TIER ?? 'high';
-const W = 960;
-const H = 640;
+const [W, H] = (process.env.SIZE ?? '960x640').split('x').map(Number);
+const light = process.env.LIGHT ?? 'calm';
+const dpr = Number(process.env.DPR ?? 1);
 const glArgs = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', ...glArgs] });
-const page = await browser.newPage({ viewport: { width: W, height: H } });
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: dpr });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(base, { waitUntil: 'networkidle' });
 const root = resolve(process.env.ROOT ?? '.');
 const ids = await page.evaluate(
-  async ([root, W, H, tier]) => {
+  async ([root, W, H, tier, dpr]) => {
     const { Stage } = await import(`/@fs${root}/src/studio-api/stage.ts`);
     const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
+    c.width = W * dpr;
+    c.height = H * dpr;
     Object.assign(c.style, { position: 'fixed', inset: '0', zIndex: '99999', width: `${W}px`, height: `${H}px` });
     document.body.append(c);
-    const st = await Stage.create(c, { animal: 'rabbit', tier });
+    const st = await Stage.create(c, { animal: 'rabbit', tier, pixelRatio: dpr });
     st.resize(W, H);
     window.__m9985 = { st };
     return true;
   },
-  [root, W, H, tier],
+  [root, W, H, tier, dpr],
 );
 console.log(`stage ready: ${ids}`);
 
@@ -63,18 +66,19 @@ for (const a of animals) {
     }, [root, a]));
   for (const s of ss) {
     const ok = await page.evaluate(
-      async ([a, s]) => {
+      async ([a, s, light]) => {
         const { st } = window.__m9985;
         try {
           st.setAnimal(a);
           st.setState(s);
+          st.applyLight(light);
           await st.rebuild();
           return true;
         } catch (e) {
           return String(e);
         }
       },
-      [a, s],
+      [a, s, light],
     );
     if (ok !== true) {
       console.log(`${a}/${s}: ${ok}`);

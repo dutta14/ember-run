@@ -39,6 +39,6 @@
 
 | WP | Test | Triggering change | Regression or expected | Fix |
 | --- | --- | --- | --- | --- |
-| WP-2 | `renderParity.test.ts` whole-scene phases (all eight) and the leak snapshot | The rabbit and deer drawn as rigid-skinned models | Expected: every follower looks different (decision 7) | Held in `PENDING_REPIN` (`phases`, `leak`); re-pinned in one commit after the owner's sign-off (criterion 60) |
-| WP-4 | `riders.pin.test.ts` `swoop`, `carried` | P17's climb-out beat; P15's seat on `socket_back` | Expected | Held in that file's `PENDING_REPIN`; re-pinned with the above |
+| WP-2 | `renderParity.test.ts` whole-scene phases (all eight) and the leak snapshot | The rabbit and deer drawn as rigid-skinned models | Expected: every follower looks different (decision 7) | Held in `PENDING_REPIN` (`phases`, `leak`); re-pinned in one commit after the owner's sign-off (criterion 60): `2d992c3` |
+| WP-4 | `riders.pin.test.ts` `swoop`, `carried` | P17's climb-out beat; P15's seat on `socket_back` | Expected | Held in that file's `PENDING_REPIN`; re-pinned with the above (`2d992c3`) |
 | WP-5 | `renderParity.test.ts` fox `over`, `play`, `reduced`, `restart`, `tiers` | P19: the fox's gait phase resets with the view | Expected, but it moves a fox pin (decision 4) | Held as `foxReset`; (b) accepted by the architect (decision 26), re-pinned with the followers after the owner's preview |

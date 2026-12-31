@@ -59,9 +59,9 @@ Each body moved with `git mv` (no code change) to `src/render/three/content/gene
 - **Budgets:** rabbit 662 triangles, deer 1036 ([decision 14](decisions.md), [29](decisions.md)).
 - **Tests:** `species.test.ts` checks the bone table against `QUADRUPED_BONES`, one weight of 1 per vertex, the rabbit's four two-piece legs, the budgets and the deer's height. `poseQuadruped.test.ts` covers the ear set.
 
-**Parity:** the fox digests and the world digests hold. The whole-scene phases and the leak snapshot move, and wait in `PENDING_REPIN` ([decision 15](decisions.md)).
+**Parity:** the fox digests and the world digests hold. The whole-scene phases and the leak snapshot move. They waited in `PENDING_REPIN` ([decision 15](decisions.md)) and were re-pinned at `2d992c3` after sign-off.
 
-| Pending pin | Pinned (old) | Now (pending) |
+| Pin (re-pinned at `2d992c3`) | Pinned (old) | At WP-2 |
 | --- | --- | --- |
 | `build` | c630cf371806f60c | ee7462ffb7cbee38 |
 | `destroy` | 3d1ffb20e9a75469 | e84e653365b6ca2b |
@@ -93,16 +93,16 @@ These values are recorded at WP-2; later WPs move them again. The re-pin takes w
 - **P15:** riders sit on `socket_back`; the feet stay within 0.015 m × S of the seat through run, jump, land and wade at S 1, 1.9 and 2.2 (`bindBird.test.ts`); riding wings open `rideWing`, carried ones echo the parent's beat × `carryFlap` ([decision 22](decisions.md)).
 - **P17:** one power beat, then the climb-out from 0.93 s, continuous across the switch ([decision 21](decisions.md); `species.test.ts`).
 - **P18:** `BEAK_HINGE[2]` is read (a test moves it and the hinge follows; decision 22).
-- **Pending pins:** `riders.pin.test.ts` holds `swoop` (P17) and `carried` (P15) in its own `PENDING_REPIN`, beside render parity's `phases` and `leak`. Fox and world digests hold.
+- **Pins (re-pinned at `2d992c3`):** `riders.pin.test.ts` held `swoop` (P17) and `carried` (P15) in its own `PENDING_REPIN`, beside render parity's `phases` and `leak`. Fox and world digests hold.
 
 ### WP-5: P16, P18, P19
 
 - **P16:** the ember, soak sheen and contour `maxL` values are inlined when a look is built and join its program key ([decision 25](decisions.md)); the registry lists them under the animals that draw them, no longer `BAKED`. `registry.test.ts` changes each through `setValue` and sees the rebuilt look's shader text and key change, with no reload (criterion 45); `shownDrawn.test.ts` passes with them listed (46).
 - **P18:** done at WP-4 (`BEAK_HINGE[2]` is read; decision 22).
 - **P19:** `ActorsView.reset()` puts the fox, followers, riders, water, effects, looks and uniforms back as built ([decision 26](decisions.md)). The studio replays on the reset view, with no fresh view per replay. `stage.test.ts` plays the fox's jump, then replays every state of every animal 120 steps on the reset view and checks each step's signature (matrices, instance buffers, uniforms) against a freshly built stage (criteria 49, 50); it fails with the old reset.
-- **Pending pins:** the fox's phases after its first reset move with the gait-phase reset and wait in `PENDING_REPIN` as `foxReset` (decision 26, accepted by the architect; the owner sees it at the preview). The world digests hold.
+- **Pins (re-pinned at `2d992c3`):** the fox's phases after its first reset move with the gait-phase reset. They waited in `PENDING_REPIN` as `foxReset` (decision 26, accepted by the architect; the owner sees it at the preview). The world digests hold.
 
-| Pending fox phase | Pinned (old) | Now (pending) |
+| Fox phase (re-pinned at `2d992c3`) | Pinned (old) | Now |
 | --- | --- | --- |
 | `over` | 9eb93c59e72fef8c | beac991ef99622dc |
 | `play` | ade0b9c3794ea082 | aa5329a9db3ed363 |
@@ -137,7 +137,65 @@ Images are in the gitignored `scripts/out/m9985/` (never committed):
 - **Game on :5199 (this checkout):** `http://localhost:5199/?seed=20261225`, `?seed=20261226` and `?seed=20261227`. Add `&debug=1` for the frame budget overlay. Seed 3 is the WP-6 scene.
 - **Studio on :5191:** `http://localhost:5191/`. Pick Rabbit, Deer, Owlet or Parent owl, then each state (Walk, Run, Jump, Wade, Huddle, Fear, Climb out, Cheer; the owlet's Picked up; the parent's Swoop). The gait and pose sliders are under Movement.
 
-The re-pin (criterion 60) comes after sign-off, in one commit: `renderParity.test.ts` `PENDING_REPIN` (`phases`, `leak`, and `foxReset`, accepted in decision 26), and `riders.pin.test.ts` (`swoop`, `carried`).
+The re-pin (criterion 60) came after sign-off, in one commit (WP-7 below).
+
+**Criterion 61, the extra conditions:** `scripts/out/m9985/c61/index.html` shows 12 more pairs (before `d7b0c72` | after), with each animal in Run (the parent owl in Swoop), side-on at 35 %:
+- the fire light (`LIGHT=fire`);
+- 2× (`DPR=2`; the 100 studio pairs are 1×);
+- the phone, 390 × 844 at Low (`SIZE=390x844 TIER=low`).
+
+`scripts/m9985-shots.mjs` gained `LIGHT`, `DPR` and `SIZE` for these. The game pairs on every tier are under `game/`. Reduced motion and reduced flash aren't shot: the studio stage fixes both flags off (Still weak).
+
+### WP-7: owner sign-off and re-pin
+
+- **Sign-off:** the owner approved the preview on 2026-12-31 (*"yeah looks good"*). [Decision 30](decisions.md) records it, covering the look and motion, the re-pin, the bundle and the defaults.
+- **Re-pin (criteria 41, 60):** commit `2d992c3` changes only `renderParity.test.ts` and `riders.pin.test.ts`. It clears both `PENDING_REPIN` sets and re-pins to the tree's current values. Its message gives the reason, the sign-off date and every hash before → after.
+  - Render-parity phases: `build` 1d5974790ae4a795, `destroy` c6899be6183b9616, `over` f8ee342745841574, `play` aaadd57bf6790999, `reduced` 059cac8fd25954d3, `restart` 9dc1ece8d73a14d3, `tiers` c982040834c2d832, `title` fec0d251ee8879cf.
+  - Leak: 89 reachable, 89 disposed.
+  - The fox's `foxReset` phases ([decision 26](decisions.md)) take the values in the WP-5 table.
+  - `riders.pin` `swoop` 7672b4de620bceef and `carried` eaf2e447905e34f1.
+  - The world digests, GOLDEN, the sim and terrain pins and the value pins don't move.
+- **State poses (criteria 27, 28):** `stage.test.ts` "follower state poses" drives every studio state of the rabbit and the deer at 60 Hz through the real `ActorsView`. For each state it reads the skinned copy's bones and checks:
+  - every bone is finite;
+  - at least one bone is ≥ 5° off following (Run) at the same time;
+  - Picked up is unreachable for both, not a default pose.
+
+  The per-frame limit is in Still weak.
+
+## Criteria ledger
+
+The engineer's ledger at sign-off; QA re-checks it. ★ means a test added in this milestone.
+
+| # | Status | Where |
+| --- | --- | --- |
+| 1–4 | Done | ★`generators.guard.test` (planted imports); WP-1 (scratch delete, parity unchanged at `56b3a96`/`bb74c4e`) |
+| 5–7, 9 | Done | ★`species.test` (skeleton, weight 1 per vertex); `followerDraw` skinned pool; the batch channels are deleted and knip passes; the parent owl stays batched |
+| 8 | Done, by decision | Budgets rabbit 662 and deer 1036 ([decisions 14](decisions.md), [29](decisions.md)); owlet ≤ 240; parent owl ≤ 640 |
+| 10–13 | Done | ★`species.test` (four legs); close-ups (`side/pairs`); owner preview ([decision 30](decisions.md)) |
+| 14 | Partly | Close-ups and preview only; there is no sampled gap test (Still weak) |
+| 15 | Done | Close-ups (deer, every state); preview |
+| 16, 18–22, 24, 30, 32 | Done | ★`legSolver.test` (criteria 18–22, 24, 30, 32) |
+| 17, 59 | Done, by decision | The fox keeps its own solver; its parity moved only with P19's reset ([decision 26](decisions.md), accepted, re-pinned in `2d992c3`); GOLDEN, sim, terrain and value pins hold; `src/sim` and `src/agents` have no diff |
+| 23, 31, 35, 39, 40, 43, 48, 55 | Done | Close-ups, game pairs and the owner's preview ([decision 30](decisions.md)) |
+| 25 | Partly | ★`bindBird.test` seat check (criterion 38); there is no owlet head-steady test (Still weak) |
+| 26, 36, 37 | Done | Review: `steadyHead` adds to each state's head pose; the parent owl's batch path; riders on `socket_back` (WP-4) |
+| 27 | Done | ★`stage.test` "follower state poses"; Picked up unreachable for the rabbit and deer. The studio has no Joining state; Run covers following |
+| 28 | Partly | ★`stage.test`: ≥ 5° off following and finite. The per-frame limit fails (Still weak) |
+| 29 | Open | Measured, not met (Still weak); for QA |
+| 33, 34, 42, 44 | Done | ★`bindBird.test` (missing bone, `beak_lower` optional, look-around, call, flap, perch, P12 plate and `discR`, P18) |
+| 38 | Done | ★`bindBird.test` (lowest foot within 0.015 m × S, at S 1, 1.9 and 2.2) |
+| 41, 60 | Done | Re-pin commit `2d992c3` after the owner's sign-off (WP-7) |
+| 45, 46 | Done | `registry.test`, `shownDrawn.test` ([decision 25](decisions.md)) |
+| 47 | Done | ★`species.test` P17 (no step over 5° per 60 Hz frame across the switch) |
+| 49, 50 | Done | ★`stage.test` P19 replay against a fresh view; the studio workaround is gone |
+| 51 | Done | Render parity is deterministic across runs (pinned hashes) |
+| 52–54 | Done | Registry tunables with `.meta.ts`; `registry.test`, `shownDrawn.test` |
+| 56–58 | Done | WP-6 measurements; ★`e2e/m9985-skeletons.spec.ts` pins Low's path ([decision 27](decisions.md)) |
+| 61 | Partly | Every tier, 1× and 2×, calm and fire, desktop and phone (WP-7 prep); reduced motion and reduced flash aren't shot |
+| 62 | Partly | Reduced-motion paths are unchanged (riders `reducedMotion` pins); there is no gait-specific test |
+| 63, 64 | Done | Local checks green; CI E2E green (README WP-6, WP-7) |
+| 65 | Done | README WP-6; [decisions 28](decisions.md), [29](decisions.md), [30](decisions.md) |
+| 66 | Done | POLISH_ROADMAP P12–P19; R1–R5; Decisions taken; M16 hand-off |
 
 ## Decisions taken (criterion 66)
 
@@ -167,7 +225,15 @@ None found yet; QA and code review are still to come.
 - **Rabbit:**
   - The foreleg passes the ±20 % check, but only at the limit at top speed.
   - Feet slip for one 0.25–0.3 s gait blend (rabbit and deer). Fixing it needs plant memory per leg in the pooled pose layer ([decision 29](decisions.md)).
-- **State poses (criteria 27–29):** checked through the studio replay, with no test of their own.
+- **State poses (criteria 28, 29):** largest bone turn between 60 Hz frames, measured by stepping each studio state (`stage.test` harness).
+  - Rabbit: run 62°, wade 42°, fear 70°, jump 119°.
+  - Deer: jump 45°; every other deer state is ≤ 30°.
+  - Part of this is the hop's fast leg swing: the rabbit's own Run passes 30° on 4 frames.
+  - The landing after a jump thrashes the legs for about 0.3 s. While a follower is airborne, `FollowerStates.gait` steps the slow/fast blend with speed 0. It lands in the slow gait at run speed, and the slow keys' stride overreaches the IK.
+  - Holding the blend in the air (`stepGaitMode` with `r.vx` while airborne) cuts the rabbit's 119° to 76°. It isn't shipped: it moves follower motion after the owner's sign-off and would move the fresh re-pin. For QA and the architect.
+  - Criterion 29 also wants every sim-producible transition; the studio covers only each state's own script.
+- **Leg-body gap (criterion 14):** no sampled test. **Owlet head steadying (25):** no test. **Reduced-motion gait (62):** no test of its own.
+- **Criterion 61:** reduced motion and reduced flash aren't shot; the studio stage fixes both flags off.
 - **Riders:**
   - They don't absorb the fox's leg bob, and they have no jump response.
   - P17's 5° rule is checked only across the switch.
