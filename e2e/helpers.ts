@@ -530,7 +530,8 @@ export const leaverRows = (page: Page): Promise<LeaverRow[]> => page.evaluate(()
  * Sample the leavers every `everyS` of sim time for `forS` from now, each on a drawn frame. The step tap pauses the
  * run once `everyS` has passed (calling `window.__drive`, a per-step driver the test installed, first); two frames
  * later the row is read and the run resumes (the Resume button). With catch-up CI draws a frame every 1–4 s of sim,
- * too coarse for a 0.8 s climb; this is dense in sim time at any frame rate. Occupies the step tap until it's done.
+ * too coarse for a 0.8 s climb; this is dense in sim time at any frame rate. Called on a paused run, the first row is
+ * read there (two frames on) before resuming. Occupies the step tap until it's done.
  */
 export async function sampleLeavers(page: Page, everyS: number, forS: number, timeout = 240_000): Promise<LeaverRow[]> {
   await page.evaluate(
@@ -541,7 +542,8 @@ export async function sampleLeavers(page: Page, everyS: number, forS: number, ti
       g.__leaverDone = false;
       const t0 = e.world.time;
       let next = t0;
-      let held = false;
+      const resume = (): void => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Resume')?.click();
+      let held = [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Resume');
       let k = 0;
       e.onStep((w) => {
         g.__drive?.(w);
@@ -549,7 +551,6 @@ export async function sampleLeavers(page: Page, everyS: number, forS: number, ti
         held = true;
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
       });
-      const resume = (): void => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Resume')?.click();
       const f = (): void => {
         if (held && ++k >= 2) {
           const t = e.world.time;

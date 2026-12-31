@@ -15,12 +15,13 @@ const SPAN_S = 9.2;
 /**
  * Fast-forward to the step the sim escapes the first animal at a refuge of `kind`, playing on from it. A leaver starts
  * only from an animal drawn sheltered or banked (fast-forward draws nothing), so it first stops once the group shelters
- * there and lets two frames draw it.
+ * there and lets two frames draw it. It pauses on the escape step: CI's slow frames would otherwise play seconds of the
+ * walk before `sampleLeavers` starts (a 0.4 s meadow rise went unseen), so the first row is read at the escape start.
  */
 async function toEscape(page: Page, kind: string): Promise<void> {
   await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => (r.state === 'sheltered' || r.state === 'banked') && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} shelter` });
   await nextFrames(page, 2);
-  await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => r.state === 'escaping' && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} escape` });
+  await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => r.state === 'escaping' && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} escape`, pause: true });
 }
 
 function expectExit(rows: LeaverRow[], kind: string): void {
