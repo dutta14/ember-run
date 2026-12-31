@@ -195,6 +195,39 @@ Decision 63's follow-up on `game/m9.985`; decisions 64–66. The asset lane's ro
 | GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
 | E2E | None run locally |
 
+### Asset round 3: merged (game, 2026-12-31)
+
+The asset lane's round 3 (`asset/a3-refuge-rock-r3`, `83adb05` and `7cf8942`; its report: [`asset-report.md` § Round 3](asset-report.md#round-3-decision-63-the-remaining-asset-gaps-fixed)), merged in `3a49f95`; decisions 67–70.
+
+- **Staircase (decision 67):** `STAIR_OVER` removed; the test is strict and passes, with 0 joints over 10 % on every tier for both kits.
+- **Knoll Low shell (decisions 67, 68):** `SHELL_OPEN` removed, and the ±35° test is strict on the Low `core_low` except one pinned wall gap (`WALL_GAP`, decision 68). It's a real hole in the left inner wall: core-local y 1.50–1.89, z 0.96–1.80, about 0.4 × 0.85 m at Low and 0.2 × 0.2 m at Medium. It is a round 3.1 ask to the asset lane.
+- **Shelter tests:** pm 10 (slot rays), pm 18 (veils), ±35° and the decision 64 block pass on every tier with the round-3 parts. The `core_low` share is unchanged: 48 % at ×1.9, 0 % at ×2.2.
+- **Turf ΔE (decision 69)** at ×1.9, 1×; 2× is within 0.2. The measurement's turf mask was fixed (round 2's numbers in decision 65 were biased), and the in-game turf lift is off (`TURF_LIFT`, `TURF_FILL` 1). Target ≤ 8.
+
+| Rock (ours: `m998-shots.mjs close`) | High | Medium | Low |
+| --- | ---: | ---: | ---: |
+| Seed 4, knoll `core_low` | 4.8 | 5.4 | 6.0 |
+| Seed 3 rock 2, knoll `core_low` | 4.9 | 5.1 | 5.5 |
+| Seed 6, knoll `core_tall` | **9.5** | **8.9** | 7.3 |
+| Asset lane's crown box (its R1 render) | 4.1 | 4.2 | 2.8 |
+| Asset lane's crest box | 6.4 | 6.3 | 4.3 |
+
+  `core_tall` misses at High and Medium on hue, not lightness: its turf is yellow-olive against a bluer meadow. That's a round 3.1 ask.
+- **Close-ups (decision 70; the tool now waits for the rock's kit):**
+  - `scripts/out/m998/close/r3-final/`: knoll `core_low` (`knoll-low`, seed 4; `knoll-low-b`, seed 3 rock 2), knoll `core_tall` (`knoll-tall`, seed 6), pile `core_low` (`pile-low`, seed 5) and pile `core_tall` (`pile-tall`, seed 7); calm, fire and apron; every tier; 1× and 2× (90 shots, `meta.json` with core, shelters and turf ΔE).
+  - Phone 844 × 390: `scripts/out/m998/close/r3-final-phone/` (knoll and pile `core_tall`, every tier).
+  - Every calm row has every follower inside. Fire and apron on `core_low` knolls catch the last arrivals mid-crawl.
+- **Comparison page:** `scripts/out/m998-side-by-side/` (:4983), where `compare/` is round 3 in game beside the mockups.
+
+| Check | Result |
+| --- | --- |
+| `typecheck`, `typecheck:e2e`, `typecheck:studio`, `knip` | Pass |
+| `test:run` | 168 files, 3,635 tests pass, 2 skipped (with the M9.985 lane's uncommitted work in the tree) |
+| `build`, `studio:build`, `assets:check` (62 entries, contract v2), `dist:check` (6 shipped `.glb`, no fixtures) | Pass |
+| Bundle (`gzip -9`, `ThreeRenderer`) | This round's commits change it by −3 B (292,824 → 292,821 B, built clean at each commit). The rest since 290,428 B is the M9.985 lane's: +40 B in the merge base, +2,356 B in `392a48b` and +2,901 B uncommitted, so 295,722 B in the working tree |
+| GOLDEN, sim pins, `renderParity`, `valuePins` | Unchanged |
+| E2E | None run locally; CI: RUN_ID |
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -242,14 +275,13 @@ Decision 63's follow-up on `game/m9.985`; decisions 64–66. The asset lane's ro
 
 ## Still weak
 
-- The staircase: 16 joints rise more than 10 % (worst 0.13 m off a core; 0.53 m trail after trail on the pile); trail outer ends could fall lower. An asset ask for round 3, pinned by `STAIR_OVER`.
+- The knoll's Low (and Medium) `core_low` has a hole in its left inner wall (decision 68, pinned in `WALL_GAP`): a round 3.1 ask to the asset lane.
+- The knoll's `core_tall` upper turf is ΔE 9.5 (High) and 8.9 (Medium) from the meadow on hue, yellow-olive against a bluer green; Low and every `core_low` are ≤ 8 (decision 69). A round 3.1 ask.
 - `core_low` is used by 48 % of rocks at desktop scale (decision 64) but by none at phone scale (×2.2): the lift's floor there is out of its reach.
-- The knoll's Low tier is coarse: jagged turf edges and a hollow shell, which `core_low` at ×1.9 now exposes to the see-through rays (pinned, `SHELL_OPEN`; the mouth still reads dark in game). Round 3.
 - Texel density is below the spec's close-up target (decision 47); judged acceptable at the gameplay camera.
-- Upper turf is closer to the meadow after decision 51 (ΔE 15.8 → 10.7 High, 10.8 Medium, 14.1 Low) but still a shade darker, most at Low.
 - The rock's missing-frame sensing (M9 criterion 39f) went with the `refuge-rock` claim; `content.rocks` reports each rock's look instead (decision 54).
 - The stand-in is plain grey boxes: correct shelter and dark interior. A rock placed before its kit loaded takes the kit unseen while it is still beyond the 3 m overhang (decision 40); one already in view keeps the grey boxes until it leaves (decision 10).
-- `ThreeRenderer` is 698 B over pm-spec 46's bound (511 B at WP-4, decision 57, plus 148 B from the QA fix pass and 39 B for the CI fix's `content.rockKits`, decision 60), accepted provisionally by the architect while the owner was away (decision 58); **the owner confirms in the PR**.
+- `ThreeRenderer` is 698 B over pm-spec 46's bound (511 B at WP-4, decision 57, plus 148 B from the QA fix pass and 39 B for the CI fix's `content.rockKits`, decision 60), confirmed by the owner (decision 62); decision 64's rule adds 211 B more (decision 66), **for the owner to confirm**.
 
 ## Research closeout
 
