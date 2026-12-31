@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { Color, Group, Matrix4, Quaternion, Scene, Vector3, Vector4 } from 'three';
+import { Color, Group, Matrix4, MeshBasicMaterial, Quaternion, Scene, Vector3, Vector4 } from 'three';
 import { buildModel } from '../../../../scripts/assets/models';
 import type { ContentEntry } from '../../../content/schema';
 import { SkinnedFollowers } from '../actors/followerDraw';
 import { createFogUniforms } from '../materials';
 import { airKey } from '../species/gait';
 import { FOLLOWER_MOTION, type FollowerMotionSpec } from '../species/motion';
+import { FOLLOWER_RIG } from '../species/followerRig';
 import { restPose, type LimbPose } from '../species/types';
 import { GENERATORS } from './generators';
 import { parseAuthored } from './gltf';
@@ -83,12 +84,24 @@ describe('poseQuadruped: a follower LimbPose on a skinned quadruped', () => {
   ];
 
   describe.each(rigs)('on %s', (_, make) => {
-    it('leaves every bone at its rest rotation for the rest pose', async () => {
+    it('leaves every bone at its rest rotation for the rest pose (ears too, with no ear set)', async () => {
       const inst = await make();
       const names = [...LEGS, 'fore_lower_r', 'hind_lower_l', 'head', 'ear_r'];
       const before = names.map((n) => inst.bone(n)?.quaternion.clone());
       for (const spec of [FOLLOWER_MOTION.rabbit, FOLLOWER_MOTION.deer]) poseQuadruped(restPose(), spec, bindJoints(inst));
       names.forEach((n, i) => expect(inst.bone(n)?.quaternion.angleTo(before[i] ?? new Quaternion()), n).toBeCloseTo(0, 6));
+    });
+
+    it("sets the ears from the rig's ear set: the rabbit's near ear tipped back at rest, further back at a run", async () => {
+      const inst = await make();
+      const j = bindJoints(inst);
+      const rest = inst.bone('ear_r')?.quaternion.clone() ?? new Quaternion();
+      poseQuadruped(restPose(), FOLLOWER_MOTION.rabbit, j, FOLLOWER_RIG.rabbit);
+      const still = inst.bone('ear_r')?.quaternion.angleTo(rest) ?? 0;
+      poseQuadruped({ ...restPose(), stride: 1 }, FOLLOWER_MOTION.rabbit, j, FOLLOWER_RIG.rabbit);
+      const run = inst.bone('ear_r')?.quaternion.angleTo(rest) ?? 0;
+      expect(still).toBeGreaterThan(0.1);
+      expect(run).toBeGreaterThan(still + 0.4);
     });
 
     it('gait: the deer trots on diagonal pairs, the rabbit bounds with each pair together, about the lateral axis', async () => {
@@ -169,6 +182,22 @@ describe('SkinnedFollowers: a follower species drawn from a skinned model', () =
     expect(parent.children.map((c) => c.visible)).toEqual([true, false]);
     draw.dispose();
     expect(parent.children).toHaveLength(0);
+  });
+
+  it('draws the legacy animal halo (?halo=1) on every copy\'s hull, and none without it', () => {
+    const h = GENERATORS.owlet(ctx, 'high', {});
+    if (h.form !== 'model') throw new Error('the owlet is a model');
+    const halo = new MeshBasicMaterial();
+    const on = new SkinnedFollowers(Object.assign(h, { id: 'owlet', tier: 'high' as const }), FOLLOWER_MOTION.owlet, 2, new Group(), 1, FOLLOWER_RIG.owlet, halo);
+    const off = new SkinnedFollowers(Object.assign(h, { id: 'owlet', tier: 'high' as const }), FOLLOWER_MOTION.owlet, 2, new Group(), 1, FOLLOWER_RIG.owlet);
+    for (const d of [on, off]) {
+      d.begin();
+      d.push(world(1, 1), restPose());
+      d.push(world(2, 1), restPose());
+      d.end();
+    }
+    expect(on.meshes.filter((m) => m.material === halo)).toHaveLength(2);
+    expect(off.meshes.some((m) => m.material === halo)).toBe(false);
   });
 
   it('a tier swap drops the old copies at once and draws the next frame from the new handle', async () => {

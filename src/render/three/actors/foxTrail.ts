@@ -23,6 +23,12 @@ export class FoxTrail {
     private readonly snout: Object3D,
   ) {}
 
+  /** As built: dry (P19). */
+  reset(): void {
+    this.soak = 0;
+    this.dripClock = 0;
+  }
+
   update(f: Frame, input: ActorInput, dt: number, parts: ActorParts, speed: number, facingSign: number): void {
     const p = input.pose;
     const S = input.scale;

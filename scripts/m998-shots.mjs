@@ -106,7 +106,20 @@ const state = (page, id) =>
     };
   }, id);
 
-const plan = (page, id) => page.evaluate((id) => window.__ember.autopilot({ refuge: id, backburnOffset: null, mode: 'stay', holdS: 120 }), id);
+/**
+ * Autopilot to rock `id`, then wait (frames running) until its formation's kit is ready: the fast-forward draws no frames, so
+ * without this it carries the rock into view before its kit parses and the shot shows decision 10's stand-in (the rock
+ * keeps it while in view, decision 40). In play the rock is minutes away when the kits load (decision 60, decision 70).
+ */
+async function plan(page, id, name = '') {
+  await page.evaluate((id) => window.__ember.autopilot({ refuge: id, backburnOffset: null, mode: 'stay', holdS: 120 }), id);
+  // The rock's formation from its name (`pile-…`, `knoll-…`); other names wait for whichever kit the world asked for.
+  const formation = /^(pile|knoll)/.exec(name)?.[1] ?? null;
+  await page.waitForFunction((f) => {
+    const k = window.__ember.diagnostics({ content: true })?.content?.rockKits;
+    return f ? k?.[f] != null : k?.pile != null || k?.knoll != null;
+  }, formation, { timeout: 120000, polling: 250 });
+}
 
 /**
  * Fast-forward with a predicate over (world, rock), then draw a few real frames (a paused fast-forward leaves the
@@ -172,7 +185,7 @@ async function side() {
         if (want(`i-${tag}`) || want(`iii-${tag}`)) {
           const { page } = await openGame({ seed: R.seed, ...c, view });
           const rock = await findRock(page, R.nth);
-          await plan(page, rock.id);
+          await plan(page, rock.id, R.name);
           const a = await ffUntil(page, rock, `w.fox.x >= rock.x0 - 40`, 300);
           await shoot(page, join(dir, `i-${tag}.png`));
           meta.shots[`i-${tag}`] = { scene: '(i) approach', rock: R.name, seed: R.seed, ...c, view, def: rock, reason: a.reason, at: await state(page, rock.id) };
@@ -187,7 +200,7 @@ async function side() {
         if (want(`ii-${tag}`)) {
           const { page } = await openGame({ seed: R.seed, ...c, view });
           const rock = await findRock(page, R.nth);
-          await plan(page, rock.id);
+          await plan(page, rock.id, R.name);
           await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
           await teleportLine(page, rock);
           if (process.env.DEBUG) console.log('teleported', JSON.stringify(await state(page, rock.id)));
@@ -234,6 +247,81 @@ async function rockClip(page, rock) {
   return { x, y, width: Math.max(10, Math.min(vp.width, Math.max(...xs)) - x), height: Math.max(10, Math.min(vp.height, Math.max(...ys)) - y) };
 }
 
+/** Turf ΔE target (M9.982 decision 63, round 3): upper turf against the meadow, CIE76, every tier. */
+const TURF_DE_MAX = 8;
+
+/**
+ * M9.982 decisions 65 and 69: the knoll's upper turf against the meadow, measured on the drawn frame. Turf: pixels
+ * whose green leads blue by over 12 % of their sum and is at least 0.9 × red (yellow-green to green; grey stone and
+ * blue fog fail), not in deep shade (channel sum ≥ 90), in the dome's upper band (70–100 % of 90 % of its drawn top, `kit.top`, the middle 60 % of its span:
+ * above the mouth's stones). Meadow: the ground strip 3–8 m before the
+ * rock, 0.5–3 m in front of the lane. Each side's mean colour to CIELAB (sRGB, D65), then CIE76. Null on a pile.
+ */
+async function turfDE(page, rock) {
+  const facts = await page.evaluate(() => window.__ember.diagnostics({ content: true }).content?.rocks ?? []);
+  const fact = facts.find((f) => f.id === rock.id);
+  if (fact?.formation !== 'knoll' || !fact.kit) return null;
+  const png = (await page.screenshot()).toString('base64');
+  return page.evaluate(
+    async ([png, rock, drawnTop]) => {
+      const w = window.__ember.world;
+      const gy = w.terrain.heightAt((rock.x0 + rock.x1) / 2);
+      const top = (drawnTop - gy) * 0.9;
+      const box = (pts) => {
+        const s = window.__ember.projectToScreen(pts);
+        const xs = s.map((p) => p.x);
+        const ys = s.map((p) => p.y);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      };
+      const mid = (rock.x0 + rock.x1) / 2;
+      const half = (rock.x1 - rock.x0) * 0.3;
+      const face = box([[mid - half, gy + top * 0.7, 0], [mid + half, gy + top, 0]]);
+      const ground = box([[rock.x0 - 8, gy, 3], [rock.x0 - 3, gy, 0.5]]);
+      const img = new Image();
+      img.src = `data:image/png;base64,${png}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const k = img.width / window.innerWidth;
+      const mean = ([x0, y0, x1, y1], turf) => {
+        const [a, b] = [Math.max(0, Math.round(x0 * k)), Math.max(0, Math.round(y0 * k))];
+        const d = g.getImageData(a, b, Math.max(1, Math.round((x1 - x0) * k)), Math.max(1, Math.round((y1 - y0) * k))).data;
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const [r, gg, bb] = [d[i], d[i + 1], d[i + 2]];
+          const t = r + gg + bb;
+          if (t < 6 || (turf && (t < 90 || gg < 0.9 * r || (gg - bb) / t <= 0.12))) continue;
+          sum[0] += r;
+          sum[1] += gg;
+          sum[2] += bb;
+          n++;
+        }
+        return n ? { rgb: sum.map((v) => v / n), n } : null;
+      };
+      const lab = ([r, g2, b]) => {
+        const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const [R, G, B] = [lin(r), lin(g2), lin(b)];
+        const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+        const X = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
+        const Y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
+        const Z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+        return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+      };
+      const t = mean(face, true);
+      const m = mean(ground, false);
+      if (!t || !m) return { de: null, turfPx: t?.n ?? 0, meadowPx: m?.n ?? 0 };
+      const [L1, A1, B1] = lab(t.rgb);
+      const [L2, A2, B2] = lab(m.rgb);
+      return { de: +Math.hypot(L1 - L2, A1 - A2, B1 - B2).toFixed(1), turf: t.rgb.map(Math.round), meadow: m.rgb.map(Math.round), turfPx: t.n };
+    },
+    [png, rock, fact.kit.top],
+  ).then((r) => ({ ...r, core: fact.kit.core, max: TURF_DE_MAX, ok: r.de !== null && r.de <= TURF_DE_MAX }));
+}
+
 /** Close-ups: (ii) calm, sheltered, (iii) fire alongside and the near apron alight, cropped to the rock, every tier at 1× and 2×. */
 async function close() {
   const dir = join('scripts/out/m998/close', label);
@@ -249,7 +337,7 @@ async function close() {
       if (want('calm')) {
         const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 60`, 300);
         await teleportLine(page, rock);
         await page.keyboard.press('Escape');
@@ -262,13 +350,14 @@ async function close() {
         await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
         await page.waitForTimeout(1200);
         await page.screenshot({ path: join(dir, `calm-${tag}.png`), clip: await rockClip(page, rock) });
-        rows[`calm-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
+        rows[`calm-${tag}`] = { at: await state(page, rock.id), core: await page.evaluate((id) => window.__ember.diagnostics({ content: true }).content?.rocks?.find((f) => f.id === id)?.kit?.core ?? null, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock, turf: await turfDE(page, rock) };
+        if (rows[`calm-${tag}`].turf) console.log(tag, 'turf', JSON.stringify(rows[`calm-${tag}`].turf));
         await page.close();
       }
       if (want('fire')) {
         const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 4`, 400);
         await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
         await page.waitForTimeout(1200);
@@ -280,7 +369,7 @@ async function close() {
         // The near apron fully alight (the front past x0): the low, broken flames over the thin fuel.
         const { page } = await openGame({ seed: R.seed, tier, dpr, view: CLOSE_VIEW });
         const rock = await findRock(page, R.nth);
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 + 3`, 400);
         await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
         await page.waitForTimeout(1200);
@@ -309,7 +398,7 @@ async function scale() {
       VIEW[vname] = vp;
       const { page } = await openGame({ seed: R.seed, tier: 'high', dpr: 1, view: vname });
       const rock = await findRock(page, R.nth);
-      await plan(page, rock.id);
+      await plan(page, rock.id, R.name);
       await ffUntil(page, rock, `w.followers.line.length >= 3 && w.fox.x >= rock.x0 - 40`, 300);
       const m = await page.evaluate(() => {
         const e = window.__ember;
@@ -353,7 +442,7 @@ async function perf() {
       if (scene === 'a') {
         // Calm: the line staged 55 m before x0 with the director held off (as in moment (ii)); the fox runs on (it
         // never stands still), so the 120-frame window (≈ 2 s at 8.5 m/s) has the rock 55 → 38 m ahead.
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `w.followers.line.length >= 3 || w.fox.x >= rock.x0 - 80`, 300);
         await page.evaluate((x0) => {
           const w = window.__ember.world;
@@ -365,7 +454,7 @@ async function perf() {
           for (const r of w.followers.rabbits) if (r.state === 'following') (r.x = w.fox.x - 2), (r.y = w.terrain.heightAt(r.x));
         }, rock.x0);
       } else {
-        await plan(page, rock.id);
+        await plan(page, rock.id, R.name);
         await ffUntil(page, rock, `${sheltered} && w.fire.frontX >= rock.x0 - 10`, 400);
       }
       const at0 = await state(page, rock.id);
@@ -466,23 +555,28 @@ ${sections.join('\n')}
 }
 
 /**
- * M9.982: each authored close-up (close/authored, close/authored-phone) beside its formation's mockup, 720 px tall,
+ * M9.982: each authored close-up (close/authored, close/authored-phone, or COMPARE_SRC / COMPARE_PHONE) beside its formation's mockup, 720 px tall,
  * into close/authored/compare-*.png, which `page` copies to the side-by-side's compare/ (M9.98's procedural set going to compare-procedural/). Old composites are
  * removed first, so a re-capture never leaves a stale one behind.
  */
 async function composeAuthored() {
   const OUT = 'scripts/out/m998/close/authored';
+  // COMPARE_SRC / COMPARE_PHONE: the close-up sets to compose (default the WP-3 sets); COMPARE_ROCKS: each formation's
+  // rock name in them (`knoll=knoll-tall,pile=pile-tall`; default R1 / P1).
+  const SRC = process.env.COMPARE_SRC ?? OUT;
+  const PHONE = process.env.COMPARE_PHONE ?? 'scripts/out/m998/close/authored-phone';
+  const names = Object.fromEntries((process.env.COMPARE_ROCKS ?? 'knoll=R1,pile=P1').split(',').map((p) => p.split('=')));
   const MOCK = join(SIDE, 'formations');
   for (const f of readdirSync(OUT).filter((f) => f.startsWith('compare-'))) rmSync(join(OUT, f));
   const url = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
   const b = await chromium.launch();
   const page = await b.newPage();
   let n = 0;
-  for (const [name, rock, mock] of [['knoll', 'R1', 'D-cave-hillside.png'], ['pile', 'P1', 'A-boulder-pile.png']])
+  for (const [name, rock, mock] of [['knoll', names.knoll, 'D-cave-hillside.png'], ['pile', names.pile, 'A-boulder-pile.png']])
     for (const tier of ['high', 'medium', 'low'])
       for (const moment of ['calm', 'fire', 'apron'])
         for (const suf of ['1x', '2x', '1x-phone']) {
-          const src = join(suf.endsWith('phone') ? 'scripts/out/m998/close/authored-phone' : OUT, `${moment}-${rock}-${tier}-${suf}.png`);
+          const src = join(suf.endsWith('phone') ? PHONE : SRC, `${moment}-${rock}-${tier}-${suf}.png`);
           if (!existsSync(src)) continue;
           const commit = JSON.parse(readFileSync(join(dirname(src), 'meta.json'), 'utf8')).commit ?? '';
           const data = await page.evaluate(

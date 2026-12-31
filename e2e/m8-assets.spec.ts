@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ContentFacts, ThreeDiagnostics } from '../src/render/diagnostics';
-import { foxGeometry } from '../src/render/three/species/fox';
+import { foxGeometry } from '../src/render/three/content/generators/procedural/fox/body';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 
 /**

@@ -10,7 +10,8 @@ import type { FollowerDraw } from './followerDraw';
 import type { FoxActor } from './fox';
 import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
 import { RIDERS_3D, RIDER_POSES_3D } from '../../../config/look/actors/stage';
-import { OWL_MOTION_3D } from '../../../config/look/actors/owlet';
+import { OWL_MOTION_3D, OWLET_POSE_3D } from '../../../config/look/actors/owlet';
+import { DEG } from '../species/kit';
 
 /**
  * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's
@@ -22,6 +23,7 @@ export class Riders {
   private readonly call: CallPose = { stretch: 1, lean: 0, headPitch: 0, call: 0 };
   private readonly seat = new Vector3();
   private readonly m4 = new Matrix4();
+  private readonly frame = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
   private readonly v = new Vector3();
@@ -36,38 +38,51 @@ export class Riders {
   ) {}
 
   /**
-   * Spec O2/O5: carried animal `i` stands upright on the fox's shoulders, facing forward. Its legs soak up
-   * most of the fox's bob and pitch, and its head cancels 90% of what is left, so the eyes ride level while
-   * the fox gallops underneath; every few seconds it looks round toward the camera.
+   * Spec O2/O5: carried animal `i` stands upright on the fox's shoulders, facing forward, its feet on the seat: the seat
+   * rides the fox's `socket_back` (P15), placed so the rest pose puts it where it always stood. Its body cancels most of
+   * the fox's pitch and its head 90% of what is left, so the eyes ride level while the fox gallops underneath; every few
+   * seconds it looks round toward the camera.
    */
   drawRider(f: Frame, r: Rabbit, i: number): void {
     const seat = RIDE_SEATS[i];
     const riders = this.species[r.kind];
     if (!seat || !this.fox.root.visible) return;
     const B = this.fox.body;
-    B.updateWorldMatrix(true, false);
+    const back = this.fox.back;
+    back.updateWorldMatrix(true, false);
     // Fox-local "toward the camera" flips while the fox faces left.
     const cam = Math.cos(this.fox.root.rotation.y);
     const pitch = B.rotation.z;
     const run = this.fox.run;
     const bodyPitch = -pitch * RIDE_STEADY.body - RIDE_STEADY.lean * run;
-    this.seat.set(seat.x, seat.y - B.position.y * RIDE_STEADY.bob, seat.z * cam);
+    // The seat is in the body's rest frame; back.matrixWorld · seatFrame puts that frame on the socket (decision 34).
+    this.frame.multiplyMatrices(back.matrixWorld, this.fox.seatFrame);
+    this.seat.set(seat.x, seat.y, seat.z * cam);
     this.e.set(0, seat.yaw * cam, bodyPitch);
     this.q.setFromEuler(this.e);
-    // Undo the fox's squash so the chick keeps its own shape.
-    this.s.set(seat.scale / B.scale.x, seat.scale / B.scale.y, seat.scale / B.scale.z);
-    this.m4.compose(this.seat, this.q, this.s).premultiply(B.matrixWorld);
+    // Undo the fox's squash (seatFrame already undid an authored model's fit) so the chick keeps its own shape.
+    this.v.setFromMatrixScale(this.frame);
+    const S = this.fox.root.scale;
+    this.s.set((seat.scale * S.x) / this.v.x, (seat.scale * S.y) / this.v.y, (seat.scale * S.z) / this.v.z);
+    this.m4.compose(this.seat, this.q, this.s).premultiply(this.frame);
     const lp = this.limbPose;
     lp.ear = 0;
     lp.stride = 0;
     lp.fold = 0;
     lp.call = 0;
-    lp.flap = 0;
+    lp.flap = OWLET_POSE_3D.rideWing * DEG;
     lp.headPitch = -(pitch + bodyPitch) * RIDE_STEADY.head;
     // M4.5 N7: the face rests 40° toward the camera so the disc, eyes and tufts read (edge-on it was a beige ball).
     lp.headYaw = (RIDER_POSES_3D.drawRider.headYaw + (f.flags.reducedMotion ? 0 : 0.5 * lookYaw(f.time, r.id, 0))) * cam;
     riders.push(this.m4, lp);
+    lp.flap = 0;
   }
+  /** As built (P19). */
+  reset(): void {
+    this.parentFade = 0;
+    Object.assign(this.call, { stretch: 1, lean: 0, headPitch: 0, call: 0 });
+  }
+
 
   /** A2: the parent owl glides in, picks the owlet and climbs away (neutral, never alarming). */
   drawSwoop(f: Frame, r: Rabbit, m: FollowerMem, Sa: number): void {
@@ -110,7 +125,10 @@ export class Riders {
       this.q.identity();
       this.s.setScalar(os);
       this.m4.compose(this.v, this.q, this.s);
+      // Carried, the owlet's stubs echo the parent's beat a little.
+      lp.flap = sp.flap * OWLET_POSE_3D.carryFlap;
       this.species[r.kind].push(this.m4, lp);
+      lp.flap = 0;
     }
   }
 

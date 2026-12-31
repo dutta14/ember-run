@@ -144,8 +144,7 @@ function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * Gives every material of `view` a program key for build `gen`: a new key per build makes three compile each program
- * again. The rim and ember values the actor shaders inline are baked when look/materials.ts loads, so a rebuild still
- * can't change them (S1.1 R2; the registry excludes them as BAKED).
+ * again, including the rim, ember and contour values the actor shaders inline when a look is built (P16).
  */
 const keyedMats = new WeakSet<Material>();
 function keyed(view: ActorsView, gen: number): ActorsView {
@@ -160,33 +159,6 @@ function keyed(view: ActorsView, gen: number): ActorsView {
     }
   });
   return view;
-}
-
-type Restorable = { value: unknown };
-
-/**
- * A model handle owns its look (the fox's), shared by every view built on the loader, and the game smooths state into
- * it (backlit, backdrop, shadow, smoke weight, rim uniforms). Returns a function putting it back as it is now.
- */
-function lookRestorer(loader: ContentLoader): () => void {
-  const saved: (() => void)[] = [];
-  for (const h of loader.drawnHandles().values()) {
-    if (h.form !== 'model') continue;
-    const look = h.look;
-    const { backdropA, backdropOn, backlit, shadowA, smokeK } = look;
-    saved.push(() => Object.assign(look, { backdropA, backdropOn, backlit, shadowA, smokeK }));
-    for (const u of Object.values(look.uniforms) as Restorable[]) {
-      const v = u.value;
-      if (typeof v === 'number' || typeof v === 'boolean') saved.push(() => (u.value = v));
-      else if (v && typeof v === 'object' && 'clone' in v && 'copy' in v) {
-        const c = (v as { clone(): object }).clone();
-        saved.push(() => (v as { copy(x: object): void }).copy(c));
-      }
-    }
-  }
-  return () => {
-    for (const f of saved) f();
-  };
 }
 
 export class Stage {
@@ -231,8 +203,6 @@ export class Stage {
   private heldHeight: number | null = null;
   /** Set until the camera is framed on the animal and state: the next build frames it (value edits don't reframe). */
   private unframed = true;
-  /** Puts the build's content looks (the fox's) back as built; a fresh view starts them from there. */
-  private restoreLooks: () => void = () => undefined;
   /** Views replaced since the last render: disposed after it, so their shader programs pass to the new view's materials. */
   private retired: ActorsView[] = [];
   private orbit: Orbit = defaultOrbit();
@@ -340,7 +310,6 @@ export class Stage {
       return;
     }
     const oldLoader = this.loader;
-    this.restoreLooks = lookRestorer(loader);
     this.adopt(keyed(view, gen));
     this.loader = loader;
     this.flushRetired();
@@ -366,18 +335,15 @@ export class Stage {
   }
 
   /**
-   * A new view from the built content, as the build made it: the game's actors keep memory a reset doesn't clear
-   * (gait phase, stillness, wade and squash, smoothed mood: S1.1 R2), so every replay starts from a fresh one and the
-   * same time always draws the same frame (S1.1 decision 13). Same program keys as the build's, so no shader recompiles.
+   * The built view, put back as the build made it: its reset clears every actor's memory (gait phase, stillness, wade
+   * and squash, smoothed mood), so the same time always draws the same frame (P19, M9.985 decision 26; this replaces
+   * S1.1 decision 13's fresh view per replay).
    */
-  private freshView(): ActorsView | null {
-    const loader = this.loader;
-    if (!loader) return null;
-    this.restoreLooks();
-    return keyed(
-      this.withValues(() => new ActorsView(this.fog, this.clock, false, loader, this.ember)),
-      this.generation,
-    );
+  private resetView(): ActorsView | null {
+    const view = this.view;
+    if (!view) return null;
+    this.withValues(() => view.reset());
+    return view;
   }
 
   setAnimal(a: Animal): void {
@@ -415,13 +381,22 @@ export class Stage {
    * swoop draws both owls, so what each owl's values change is told apart by these (S1.1 shown-means-drawn check).
    */
   meshesOf(a: Animal): Object3D[] {
-    const h = this.loader?.drawnHandles().get(a === 'parentOwl' ? 'parent-owl' : a);
+    const id = a === 'parentOwl' ? 'parent-owl' : a;
+    const h = this.loader?.drawnHandles().get(id);
     const view = this.view;
     if (!view) return [];
+    if (h?.form === 'model' && a !== 'fox') return this.copyRoots(id);
     if (h?.form !== 'batch') return a === 'fox' ? [view.foxRoot] : [];
     const shapes = [h.parts.body, ...h.parts.limbs.flatMap((l) => (l.lower ? [l, l.lower] : [l]))];
     const geos = new Set(shapes.flatMap((x) => (x.hull ? [x.geo, x.hull] : [x.geo])));
     return view.group.children.filter((o) => o instanceof InstancedMesh && geos.has(o.geometry));
+  }
+
+  /** The root of every skinned copy of follower content `id` drawn now (a model-form follower; the owlet from M9.985). */
+  private copyRoots(id: string): Object3D[] {
+    const roots = new Set<Object3D>();
+    for (const m of this.view?.drawMeshes(id) ?? []) if (m.parent?.visible) roots.add(m.parent);
+    return [...roots];
   }
 
   /** Length of the current state (s). */
@@ -527,6 +502,7 @@ export class Stage {
   private bodyAt(id: string): number[] | null {
     const h = this.loader?.drawnHandles().get(id);
     const view = this.view;
+    if (h?.form === 'model') return this.copyAt(id);
     if (!view || h?.form !== 'batch') return null;
     const geo = h.parts.body.geo;
     const mesh = view.group.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry === geo);
@@ -536,6 +512,16 @@ export class Stage {
     if (!geo.boundingBox) geo.computeBoundingBox();
     this.box.copy(geo.boundingBox ?? this.box.makeEmpty()).applyMatrix4(this.m4);
     const e = this.m4.elements;
+    return [e[12] ?? 0, e[13] ?? 0, e[14] ?? 0, this.box.isEmpty() ? (e[13] ?? 0) + S.minFrameH : this.box.max.y];
+  }
+
+  /** World [x, feetY, z, topY] of the first drawn skinned copy of `id`, posed (its skinned box), or null when none is drawn. */
+  private copyAt(id: string): number[] | null {
+    const root = this.copyRoots(id)[0];
+    if (!root) return null;
+    root.updateMatrixWorld(true);
+    this.box.setFromObject(root, true);
+    const e = root.matrixWorld.elements;
     return [e[12] ?? 0, e[13] ?? 0, e[14] ?? 0, this.box.isEmpty() ? (e[13] ?? 0) + S.minFrameH : this.box.max.y];
   }
 
@@ -552,6 +538,11 @@ export class Stage {
   private extentOf(id: string): Box3 | null {
     const h = this.loader?.drawnHandles().get(id);
     const view = this.view;
+    if (h?.form === 'model') {
+      this.span.makeEmpty();
+      for (const r of this.copyRoots(id)) this.span.union(this.box.setFromObject(r, true));
+      return this.span.isEmpty() ? null : this.span;
+    }
     if (!view || h?.form !== 'batch') return null;
     const geos = new Set([h.parts.body.geo, ...h.parts.limbs.flatMap((l) => (l.lower ? [l.geo, l.lower.geo] : [l.geo]))]);
     this.span.makeEmpty();
@@ -586,14 +577,13 @@ export class Stage {
     else if (b) this.target.set(b[0] ?? 0, ((b[1] ?? 0) + (b[3] ?? 0)) / 2, b[2] ?? 0);
   }
 
-  /** Draws the state from its start to t on a fresh view (`fresh` false: the view was just built). */
+  /** Draws the state from its start to t on the reset view (`fresh` false: the view was just built). */
   private replay(t: number, reframe: boolean, fresh = true): void {
-    const view = fresh ? this.freshView() : this.view;
+    const view = fresh ? this.resetView() : this.view;
     if (!view) {
       this.t = t;
       return;
     }
-    if (view !== this.view) this.adopt(view);
     this.stepped = -1;
     this.t = 0;
     this.stepTo(t);

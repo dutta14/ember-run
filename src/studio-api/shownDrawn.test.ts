@@ -50,11 +50,12 @@ interface Allowed {
  * them draw. The swoop's climb-out beat is due 1.21 s into a 1.2 s swoop, but draws once the pickup moves earlier
  * within its slider, so it stays listed (S1.1 decision 12).
  */
-const CLIMB: Allowed = { why: 'the climb-out beat, due after the swoop ends at the saved timing (S1.1 decision 12)', given: { 'owlMotion.PICK_S': 0.3 } };
+/** The gait switch margin shows only near the switch speed: with the switch just under Walk's speed (M9.985 decision 19). */
+const MARGIN = (a: 'rabbit' | 'deer'): Allowed => ({ why: 'the gait switch margin, seen only near the switch speed (M9.985 decision 19)', given: { [`followerGait.${a}.switchV`]: 1.2 } });
 const ALLOWED: Readonly<Record<string, Allowed>> = {
-  'owletIdle.swoopFlap.ret5': CLIMB,
-  'owletIdle.swoopFlap.ret6': CLIMB,
-  'owletIdle.swoopFlap.cosX': CLIMB,
+  'followerGait.rabbit.hysteresis': MARGIN('rabbit'),
+  'followerGait.deer.hysteresis': MARGIN('deer'),
+  'followerGait.rabbit.head.nodU': { why: 'when the rabbit\'s head nods; its nod is zero at the saved settings (M9.985 decision 19)', given: { 'followerGait.rabbit.head.nod': -0.05 } },
 };
 
 /** Signatures are taken every this many sim steps through each state (every other frame at 60 Hz). */
@@ -73,7 +74,7 @@ function signatureOf(stage: Stage, animal: Animal, state: string): number {
 
 /**
  * The animal's signatures at every second step of every state it has, in every light; with `base`, stops at the first
- * that differs. Each state replays on a fresh view, so the same time always draws the same frame (decision 13).
+ * that differs. Each state replays on the reset view, so the same time always draws the same frame (P19, M9.985 decision 26).
  */
 async function sweep(stage: Stage, animal: Animal, base?: readonly number[]): Promise<number[]> {
   await stage.rebuild();

@@ -40,7 +40,6 @@ export const RULES: readonly Rule[] = [
   ['deerLook.coat', 'deer', 'colour', 'body'],
   ['deerFrame', 'deer', 'pose', 'neck'],
   ['deerFrame.FORE_Y', 'deer', 'pose', 'legs'],
-  ['deerFrame.SWING', 'deer', 'movement', 'legs'],
   ['deerColors', 'deer', 'colour', 'body'],
   ['deerColors.earIn', 'deer', 'colour', 'ears'],
   ['deerColors.earRim', 'deer', 'colour', 'ears'],
@@ -106,6 +105,11 @@ export const RULES: readonly Rule[] = [
   ['owletLook', 'owlet', 'pose', 'head'],
   ['owletLook.NECK', 'owlet', 'pose', 'neck'],
   ['owletLook.ARM', 'parentOwl', 'pose', 'wings'],
+  // M9.985 WP-4: the face plate is on both owls (P12); the owlet's shoulders and hips place its bird-skeleton bones.
+  ['owletLook.FACE_PLATE', SWOOP, 'pose', 'head'],
+  ['owletLook.FACE_DEPTH', SWOOP, 'pose', 'head'],
+  ['owletLook.SHOULDER', 'owlet', 'pose', 'wings'],
+  ['owletLook.HIP', 'owlet', 'pose', 'legs'],
   ['owletColors', 'owlet', 'colour', 'head'],
   ['owletColors.belly', 'owlet', 'colour', 'body'],
   ['owletColors.buff', 'owlet', 'colour', 'body'],
@@ -121,6 +125,19 @@ export const RULES: readonly Rule[] = [
   ['owletPose', 'owlet', 'pose', 'head'],
   ['owletPose.wings', 'owlet', 'pose', 'wings'],
   ['owletPose.wings.lower', 'parentOwl', 'pose', 'wings'],
+  ['owletPose.perch', 'owlet', 'pose', 'legs'],
+  ['owletPose.carryFlap', 'owlet', 'pose', 'wings'],
+  ['owletPose.rideWing', 'owlet', 'pose', 'wings'],
+  // M9.985: the rabbit and deer are skinned; the shared quadruped pose drives them (the deer's own leg keys win).
+  ['followerGait.rabbit', 'rabbit', 'movement', 'legs'],
+  ['followerGait.rabbit.head', 'rabbit', 'movement', 'head'],
+  ['followerGait.rabbit.slow.spine', 'rabbit', 'movement', 'body'],
+  ['followerGait.rabbit.fast.spine', 'rabbit', 'movement', 'body'],
+  ['followerGait.rabbit.top.spine', 'rabbit', 'movement', 'body'],
+  ['followerGait.deer', 'deer', 'movement', 'legs'],
+  ['followerGait.deer.head', 'deer', 'movement', 'head'],
+  ['poseQuadruped', 'rabbit', 'pose', 'legs'],
+  ['poseQuadruped.EAR_FLICK', 'deer', 'movement', 'ears'],
   ['rabbitColors', 'rabbit', 'colour', 'head'],
   ['rabbitColors.back', 'rabbit', 'colour', 'body'],
   ['rabbitColors.flank', 'rabbit', 'colour', 'body'],
@@ -172,8 +189,6 @@ export const RULES: readonly Rule[] = [
   ['actorArt.MOTION.fox.flexU', 'fox', 'movement', 'wholeAnimal'],
   ['actorArt.MOTION.fox.kneeFlip', 'fox', 'movement', 'head'],
   ['actorArt.MOTION.cadence', 'rabbit', 'movement', 'legs'],
-  ['actorArt.MOTION.cadence.deer', 'deer', 'movement', 'legs'],
-  ['actorArt.MOTION.strideMax', 'deer', 'movement', 'legs'],
   ['actorArt.MOTION.air', 'fox', 'movement', 'legs'],
   ['actorArt.MOTION.air.blendS', 'fox', 'movement', 'wholeAnimal'],
   ['actorArt.MOTION.air.airH', 'rabbit deer', 'movement', 'wholeAnimal'],
@@ -203,6 +218,11 @@ export const RULES: readonly Rule[] = [
   ['actorArt.LOOK.soak', ALL, 'effects', 'wholeAnimal'],
   // The parent owl is never soaked in its swoop, so its soak colour never shows (S1.1 R2).
   ['actorArt.LOOK.soak.cool', 'fox rabbit deer owlet', 'colour', 'wholeAnimal'],
+  // P16 (M9.985 decision 25): inlined when a look is built, so the stage's rebuild draws them.
+  ['actorArt.LOOK.soak.sheenPow', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.soak.sheenI', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.ember', ALL, 'effects', 'wholeAnimal'],
+  ['actorArt.LOOK.contour.maxL', 'fox rabbit deer owlet', 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.liftMax', ALL, 'effects', 'wholeAnimal'],
   ['actorArt.LOOK.fireBgL', ALL, 'effects', 'wholeAnimal'],
   // Under the animals whose states draw them, as the shown-means-drawn check finds (S1.1 decision 6).
@@ -236,14 +256,15 @@ const POSES = 'per-state pose and timing tables the game derives from its sim st
 const REDUCED = 'the reduced-motion swoop; the stage plays the full motion, so it would show no change (S1.1 decision 5)';
 // Left out because no studio state draws them, as the shown-means-drawn check finds (S1.1 decision 7).
 const HALO = 'the legacy halo, drawn only with the debug ?halo=1 flag: off in the game and on the stage';
-const BAKED = 'inlined into the actor shader text once, when the game loads: a live change never reaches a drawn frame';
 const SENSED = 'an input to the contrast sensor, which reads the game\'s own frame; the stage has no game background';
-const AUTHORED = 'the leg pose of authored (model-file) followers; every animal on the stage is built in code';
 const STILL = 'the fox standing still (ear flicks, look-back, breathing, idle tail); every fox state on the stage runs';
 const DASH = 'the fox\'s dash (stretch and streaks); no state on the stage dashes';
 const MOMENT = 'a moment no state on the stage plays (braking, turning round, a slope or stream bank, the fire close by)';
 const START = 'a start value the first drawn frame already replaces';
 const CALL = 'the owlet\'s call; no state on the stage calls';
+/** M9.985 decision 19: the old swing-and-hop gait's values, still pinned and read by the swing path, no longer drawn for the rabbit or deer. */
+const GAIT_BLEND = 'the slow and fast gaits\' blend, seen only when a follower crosses the switch speed mid-state, which no studio state does (a jump holds it, decision 31)';
+const PLANTED = 'the swing-and-hop gait the rabbit and deer had before M9.985; their legs now follow the planted-feet gait (followerGait), decision 19';
 const ON_FOOT = 'the owlet on its own feet; on the stage it rides, huddles, cheers or is picked up, never walks or jumps alone';
 const LANES = 'where the second and later followers walk; the stage draws one animal';
 const UNREAD = 'no 3D code reads it';
@@ -253,6 +274,7 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   actorArt: 'covered key by key by the rules above; anything else under it is left out',
   'actorArt.LOOK.sensor': 'reads the game\'s own frame behind the animal; the stage has no game background',
   kit: 'the eye catchlight baked into every species\' geometry; not in S0\'s approved Characters set',
+  legSolve: 'the leg solver\'s numerics (straightness, sole tie, reach, sampling), not looks (M9.985 decision 18)',
   followersView: 'draw bookkeeping (scale, visibility, push offsets), not a look',
   actorStage: 'title screen placement',
   directorLook: 'title screen and camera timing',
@@ -275,10 +297,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'owletIdle.swoopPose.owlet': REDUCED,
   'actorArt.HALO': HALO,
   'actorArt.OUTLINE': HALO,
-  'actorArt.LOOK.ember': BAKED,
-  'actorArt.LOOK.soak.sheenPow': BAKED,
-  'actorArt.LOOK.soak.sheenI': BAKED,
-  'actorArt.LOOK.contour.maxL': BAKED,
   'followerMotion.foxLook.senseW': SENSED,
   'followerMotion.rabbit.look.senseW': SENSED,
   'followerMotion.deer.look.senseW': SENSED,
@@ -289,7 +307,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'palette.FIXED.rabbit': SENSED,
   'actorArt.LOOK.backdrop.off': SENSED,
   'actorArt.LOOK.backdrop.outS': SENSED,
-  poseQuadruped: AUTHORED,
   'foxAnim.update.moving': STILL,
   'foxAnim.update.flick': STILL,
   'foxAnim.update.flick2': STILL,
@@ -331,6 +348,22 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'owletPose.headLimb.lower.pose.setZ': CALL,
   'owletRide.seats.back': 'the second rider\'s seat; the stage carries one animal',
   'actorArt.MOTION.cadence.owlet': ON_FOOT,
+  'actorArt.MOTION.cadence.rabbit': PLANTED,
+  'actorArt.MOTION.cadence.deer': PLANTED,
+  'actorArt.MOTION.strideMax': PLANTED,
+  'poseQuadruped.SWING': PLANTED,
+  'poseQuadruped.REACH': PLANTED,
+  'poseQuadruped.STEP': PLANTED,
+  'deerFrame.SWING': PLANTED,
+  'deerPose.legs.lower.pose.step': PLANTED,
+  'deerPose.legs.lower.pose.step2': PLANTED,
+  'deerPose.neck.setZ': 'the old run\'s neck bob; the planted-feet gait steadies the head instead (followerGait.deer.head), decision 19',
+  'followerMotion.rabbit.hop': PLANTED,
+  'followerMotion.deer.hop': PLANTED,
+  'owletRide.steady.bob': 'the old seat\'s lift against the fox\'s bob; the seat follows socket_back since P15, so the feet stay on it (decision 22)',
+  'followerGait.rabbit.blendS': GAIT_BLEND,
+  'followerGait.deer.blendS': GAIT_BLEND,
+  'followerGait.rabbit.wade.sink': 'the rabbit swims in every stream the game has; it never wades on the bed',
   'actorArt.MOTION.air.owlet.pitch': ON_FOOT,
   'followerMotion.owlet.lane': ON_FOOT,
   'followerMotion.rabbit.lanes.1': LANES,
@@ -339,7 +372,6 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'followerMotion.rabbit.lanes.4': LANES,
   'followerMotion.rabbit.lanes.5': LANES,
   'followerMotion.deer.lanes.1': LANES,
-  'owletLook.BEAK_HINGE.2': 'never read: the beak hinges on the head\'s mid-plane',
   'actorArt.MOTION.air.fox.pitch': UNREAD + '; the fox\'s airborne pitch is foxAnim\'s',
 };
 

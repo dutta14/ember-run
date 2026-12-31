@@ -497,12 +497,6 @@ function topIn(f: RockFormation, pl: KitPlacement, a: number, b: number): number
   return top;
 }
 
-/**
- * The most a wing's inner end may stand over the staircase on the shipped round-2 pile (decision 42), metres: off the
- * core's end, and off another trail's outer end. Measured, all scales and plannable rocks: 0.13 and 0.53.
- */
-const STAIR_OVER = { core: 0.15, trail: 0.55 } as const;
-
 describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the real kit)', () => {
   it('descends outward on the drawn silhouette: each wing’s inner end at most 10 % over its neighbour’s outer end', () => {
     const rises: string[] = [];
@@ -521,10 +515,8 @@ describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the
             const nbOut = side < 0 ? topIn('pile', inner, inner.x0, inner.x0 + 1.5) : topIn('pile', inner, inner.x1 - 1.5, inner.x1);
             const base0 = d.waterY;
             const over = wingIn - base0 - (ROCK_KIT_3D.STAIR_RISE * (nbOut - base0) + 0.05);
+            // Strict since asset round 3 (decision 67): no joint rises over `STAIR_RISE`.
             if (over > 0) {
-              // Decision 42: the assembler scales to the aspect floor and sinks 30 %; what the round-2 trails' low
-              // outer ends leave over that is pinned here, so a kit or assembler change that makes it worse fails.
-              if (over <= (inner.part.startsWith('core') ? STAIR_OVER.core : STAIR_OVER.trail)) continue;
               rises.push(`×${base} rock ${d.id} side ${side} ${w.part}: ${(wingIn - base0).toFixed(2)} over ${inner.part} ${(nbOut - base0).toFixed(2)}`);
             }
             if (w.top > inner.top + 0.05) rises.push(`×${base} rock ${d.id} side ${side} ${w.part} stands over ${inner.part}`);
@@ -748,5 +740,76 @@ describe('M9.982 QA: texture memory and texel density (pm 42, 35)', () => {
       p.inst.dispose();
     }
     expect(off.slice(0, 12)).toEqual([]);
+  });
+});
+
+describe('M9.982 decision 64: core_low at the game’s actor scales', () => {
+  /** The rocks the sim plans over seeds 1–50 to 6 km, as the architect's target counts them. */
+  const PLAN50: RefugeDefOf<'rock'>[] = Array.from({ length: 50 }, (_, i) => {
+    const w = new World({ seed: i + 1 });
+    w.terrain.ensure(6000);
+    return w.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
+  }).flat();
+  const coreOf = (d: RefugeDefOf<'rock'>, t: (typeof TIERS)[number], base: number): string | undefined => {
+    const f = rockFormation(d);
+    return assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d))?.placements.find((p) => p.part.startsWith('core_'))?.part;
+  };
+  const share = (defs: RefugeDefOf<'rock'>[], base: number): number => defs.filter((d) => coreOf(d, 'high', base) === 'core_low').length / defs.length;
+
+  it('gives core_low to 30–60 % of the rocks seeds 1–50 plan to 6 km at desktop scale (×1.9), and to a fifth or more of each formation', () => {
+    expect(share(PLAN50, 1.9)).toBeGreaterThanOrEqual(0.3);
+    expect(share(PLAN50, 1.9)).toBeLessThanOrEqual(0.6);
+    for (const f of FORMATIONS) expect(share(PLAN50.filter((d) => rockFormation(d) === f), 1.9), f).toBeGreaterThanOrEqual(0.2);
+  }, 60_000);
+
+  it('picks each rock’s core the same on every tier, at every actor scale', () => {
+    const differ: string[] = [];
+    for (const base of BASES)
+      for (const d of [...PLAN50, ...DEFS.pile, ...DEFS.knoll]) {
+        const cores = TIERS.map((t) => coreOf(d, t, base));
+        if (new Set(cores).size > 1) differ.push(`×${base} ${rockFormation(d)} ${d.mass.height.toFixed(2)} m seed ${d.mass.seed}: ${cores.join('/')}`);
+      }
+    expect(differ.slice(0, 8)).toEqual([]);
+  }, 60_000);
+
+  // M9.985 QA: the rule reads the tier's own core_low shape (sockets and height differ by centimetres), so a rock
+  // right at the reach or mass threshold could flip core between tiers, and a tier change would swap its silhouette.
+  it('picks the same core on every tier for rocks swept finely across the mass and reach thresholds, at every actor scale', () => {
+    const differ: string[] = [];
+    for (const f of FORMATIONS)
+      for (const d0 of DEFS[f].slice(0, 4))
+        for (let h = 2; h <= ROCK_KIT_3D.LOW_MASS_M + 0.5; h += 0.025)
+          for (const wide of [0.9, 1, 1.1]) {
+            const mid = (d0.shelter.x0 + d0.shelter.x1) / 2;
+            const half = ((d0.shelter.x1 - d0.shelter.x0) / 2) * wide;
+            const d: RefugeDefOf<'rock'> = { ...d0, mass: { ...d0.mass, height: h }, shelter: { ...d0.shelter, x0: mid - half, x1: mid + half } };
+            for (const base of BASES) {
+              const cores = TIERS.map((t) => coreOf(d, t, base));
+              if (new Set(cores).size > 1) differ.push(`×${base} ${f} h ${h.toFixed(3)} w ${wide}: ${cores.join('/')}`);
+            }
+          }
+    expect(differ.slice(0, 8)).toEqual([]);
+  }, 120_000);
+
+  it('assembles each rock identically however the tiers are visited (no state carried between assemblies)', () => {
+    const run = (order: readonly (typeof TIERS)[number][]): string[] =>
+      PLAN50.slice(0, 60).flatMap((d) => {
+        const f = rockFormation(d);
+        return order.map((t) => `${t}:${JSON.stringify(assembleRock(d, t, 1.9, KITS[f][t].rockKit.shapes, flat(d))?.placements)}`).sort();
+      });
+    expect(run([...TIERS].reverse())).toEqual(run(TIERS));
+  }, 60_000);
+
+  it('gives core_low only to a rock the planner made low (mass at most LOW_MASS_M)', () => {
+    for (const d of PLAN50) {
+      const f = rockFormation(d);
+      const a = assembleRock(d, 'high', 1.9, KITS[f].high.rockKit.shapes, flat(d));
+      if (a?.placements.find((p) => p.part.startsWith('core_'))?.part !== 'core_low') continue;
+      expect(d.mass.height).toBeLessThanOrEqual(ROCK_KIT_3D.LOW_MASS_M);
+    }
+  }, 60_000);
+
+  it('has core_low rocks of both formations at ×1.9 among the shelter grid, so the pm 10 rays, the veils and the ±35° see-through cover them', () => {
+    for (const f of FORMATIONS) expect(DEFS[f].some((d) => coreOf(d, 'high', 1.9) === 'core_low'), f).toBe(true);
   });
 });

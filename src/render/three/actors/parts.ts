@@ -8,6 +8,7 @@ import type { Batch } from '../batch';
 import type { Frame } from '../frame';
 import type { Ember } from '../look';
 import type { ActorUniforms } from '../materials';
+import type { GaitMem } from '../species/followerGait';
 import type { AirState } from '../species/gait';
 import type { FollowerMotionSpec } from '../species/motion';
 import { PALETTE } from '../../../config/look/palette';
@@ -60,7 +61,7 @@ export interface ActorInput {
 }
 
 /** Per-animal render memory (hop phase, last drawn position, hop-in start). */
-export interface FollowerMem extends AirState {
+export interface FollowerMem extends AirState, GaitMem {
   phase: number;
   lastX: number;
   lastY: number;
@@ -71,6 +72,12 @@ export interface FollowerMem extends AirState {
   hasFrom: boolean;
   splashed: boolean;
   seen: boolean;
+  /** The state blend (criterion 29): the pose group last drawn ('' before any), seconds into the blend and its length, and the limb channels it eases from and last drew (`POSE_CHANNELS` order). */
+  group: string;
+  blendT: number;
+  blendS: number;
+  from: number[];
+  last: number[];
 }
 
 /** One animal's placement this frame: where it stands and the pose channels its state sets (reset per animal). */
@@ -92,6 +99,11 @@ export interface Placement {
   beak: number;
   airK: number;
   jumpK: number;
+  /** M9.985 planted-feet gaits: ground speed (the animal's units per second), the slow/fast and flat-out blends, wading depth 0..1. */
+  speed: number;
+  mode: number;
+  top: number;
+  wade: number;
 }
 
 /** What every state reads: the frame, the animal, its memory and motion spec, and its scales. */

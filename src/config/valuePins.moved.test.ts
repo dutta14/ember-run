@@ -15,12 +15,12 @@ import * as render_three_refugeKinds_rock from '../render/three/refugeKinds/rock
 import * as render_three_content_generators_kitRock from '../render/three/content/generators/kitRock';
 import * as render_three_refugeKinds_stream from '../render/three/refugeKinds/stream';
 import * as render_three_smoke from '../render/three/smoke';
-import * as render_three_species_deer from '../render/three/species/deer';
-import * as render_three_species_fox from '../render/three/species/fox';
+import * as render_three_species_deer from '../render/three/content/generators/procedural/deer/body';
+import * as render_three_species_fox from '../render/three/content/generators/procedural/fox/body';
 import * as render_three_species_motion from '../render/three/species/motion';
 import * as render_three_species_owlMotion from '../render/three/species/owlMotion';
-import * as render_three_species_owlet from '../render/three/species/owlet';
-import * as render_three_species_rabbit from '../render/three/species/rabbit';
+import * as render_three_species_owlet from '../render/three/content/generators/procedural/owl/head';
+import * as render_three_species_rabbit from '../render/three/content/generators/procedural/rabbit/body';
 import * as render_three_terrain_ground from '../render/three/terrain/ground';
 import * as render_three_terrain_shared from '../render/three/terrain/shared';
 import * as render_three_trees from '../render/three/trees';

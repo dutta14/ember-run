@@ -10,6 +10,11 @@ export const FOLLOWER_STATES_3D_META = defineMeta<typeof FOLLOWER_STATES_3D>('fo
   HOP_IN_S: { label: 'Hop in s', unit: 's', range: [0.225, 0.9] },
   CHEER_S: { label: 'Cheer s', unit: 's', range: [1.2, 4.8] },
   SCATTER_S: { label: 'Scatter s', unit: 's', range: [0.55, 2.2] },
+  'BLEND_S.following': { label: 'Blend into following', note: 'How long the limbs take to ease from the pose the animal left into this state.', unit: 's', range: [0.1, 0.6], step: 0.05 },
+  'BLEND_S.sheltered': { label: 'Blend into sheltering', note: 'How long the limbs take to ease from the pose the animal left into this state.', unit: 's', range: [0.1, 0.6], step: 0.05 },
+  'BLEND_S.banked': { label: 'Blend into banked', note: 'How long the limbs take to ease from the pose the animal left into this state.', unit: 's', range: [0.1, 0.6], step: 0.05 },
+  'BLEND_S.escaping': { label: 'Blend into escaping', note: 'How long the limbs take to ease from the pose the animal left into this state.', unit: 's', range: [0.1, 0.6], step: 0.05 },
+  'BLEND_S.scattered': { label: 'Blend into scattering', note: 'How long the limbs take to ease from the pose the animal left into this state.', unit: 's', range: [0.1, 0.6], step: 0.05 },
 });
 
 export const PARTS_3D_META = defineMeta<typeof PARTS_3D>('parts', {

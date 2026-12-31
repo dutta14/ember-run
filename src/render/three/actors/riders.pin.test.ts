@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Object3D } from 'three';
+import { Matrix4, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Rabbit } from '../../../sim/followers';
 import type { Frame } from '../frame';
@@ -13,7 +13,8 @@ import { Riders } from './riders';
 /**
  * M9.97 QA: the two paths render parity does not reach (decision 19), pinned from the untouched code at `8f6f038`:
  * the owlet look-around (`lookYaw`, also the idle look) and the carried owlets' pose (`Riders.drawRider`, the rest
- * head yaw). The call and swoop curves and the call-arc rings ride along. Never edit the hashes.
+ * head yaw). The call and swoop curves and the call-arc rings ride along. Never edit the hashes; the swoop and carried
+ * pins were re-pinned once, after the owner signed off M9.985 (P15, P17; decision 30).
  */
 /** Rounded to 1e-6: `hash3` multiplies a sine by 43,758, so a last-bit difference in `Math.sin` between CPUs (pinned on ARM, CI on x64) shows. */
 const hash = (xs: readonly number[]): string => createHash('sha256').update(xs.map((x) => (Math.round(x * 1e6) / 1e6 || 0).toString()).join()).digest('hex').slice(0, 16);
@@ -33,14 +34,14 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
       out.push(cp.stretch, cp.lean, cp.headPitch, cp.call);
     }
     for (const rm of [false, true]) for (let t = 0; t < 4; t += 0.019) out.push(...Object.values(swoopPose(t, 3, rm)).map(Number));
-    expect(hash(out)).toMatchInlineSnapshot(`"99e257ace8513b1d"`);
+    expect(hash(out)).toMatchInlineSnapshot(`"7672b4de620bceef"`);
   });
 
   it('keeps the carried owlets\' pose (seat, steadying, head yaw)', () => {
     const body = new Object3D();
     const root = new Object3D();
     root.add(body);
-    const fox = { root, body, run: 0 } as unknown as FoxActor & { run: number };
+    const fox = { root, body, back: body, backAt: new Vector3(), seatFrame: new Matrix4(), run: 0 } as unknown as FoxActor & { run: number };
     const out: number[] = [];
     const draw = { push: (m: { elements: number[] }, lp: { headYaw: number; headPitch: number }) => out.push(...m.elements, lp.headYaw, lp.headPitch) };
     const species = { rabbit: draw, deer: draw, owlet: draw } as unknown as Record<'rabbit' | 'deer' | 'owlet', FollowerDraw>;
@@ -57,7 +58,7 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
         for (let i = 0; i < 2; i++) riders.drawRider(f, { kind: 'owlet', id: 3 + i } as unknown as Rabbit, i);
       }
     expect(out.length).toBeGreaterThan(0);
-    expect(hash(out)).toMatchInlineSnapshot(`"d811d9a1c8c727a8"`);
+    expect(hash(out)).toMatchInlineSnapshot(`"eaf2e447905e34f1"`);
   });
 
   it('keeps the call pose and its sound-arc rings', () => {

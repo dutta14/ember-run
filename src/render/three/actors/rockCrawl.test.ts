@@ -19,7 +19,7 @@ function rockWorld(): World {
   throw new Error('no rock in seeds 1–60');
 }
 
-const placement = (): Placement => ({ x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0 });
+const placement = (): Placement => ({ x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0, speed: 0, mode: 0, top: 0, wade: 0 });
 
 describe('RockCrawl', () => {
   it('reports a sheltered follower drawn inside the mouth only once its crawl is done (diagnostics)', () => {

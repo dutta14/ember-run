@@ -6,6 +6,8 @@ import { ANIMALS } from './registry';
 import { OWLET } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { STATE_IDS, firstState, groundAt, isAvailable, sceneAt, states } from './states';
+import { FOLLOWER_GAIT_3D } from '../config/look/actors/rig';
+import { STUDIO_STAGE } from './settings';
 
 describe('states', () => {
   it('lists the row states for every animal, in order', () => {
@@ -13,10 +15,10 @@ describe('states', () => {
   });
 
   it('lists the fox states the game never plays as unavailable, never faked', () => {
-    expect(states('fox').filter((s) => !s.available).map((s) => s.id)).toEqual(['huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop']);
+    expect(states('fox').filter((s) => !s.available).map((s) => s.id)).toEqual(['huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop', 'walk']);
     expect(isAvailable('fox', 'huddle')).toBe(false);
     const seven = STATE_IDS.slice(0, 7);
-    for (const a of ['rabbit', 'deer'] as const) expect(states(a).filter((s) => s.available).map((s) => s.id)).toEqual(seven);
+    for (const a of ['rabbit', 'deer'] as const) expect(states(a).filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'walk']);
     expect(states('owlet').filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'pickedUp']);
     expect(states('parentOwl').filter((s) => s.available).map((s) => s.id)).toEqual(['swoop']);
   });
@@ -32,11 +34,18 @@ describe('states', () => {
     }
   });
 
-  it('loops run, wade and huddle and gives every state a positive length', () => {
+  it('walks the rabbit and deer (M9.985 decision 12) at the walk speed, below the trot switch', () => {
+    const r = sceneAt('deer', 'walk', 0.1, createFoxPose()).followers[0];
+    expect(r).toMatchObject({ state: 'following', vx: STUDIO_STAGE.walkSpeed });
+    expect(STUDIO_STAGE.walkSpeed).toBeLessThan(FOLLOWER_GAIT_3D.deer.switchV - FOLLOWER_GAIT_3D.deer.hysteresis);
+    expect(isAvailable('owlet', 'walk')).toBe(false);
+  });
+
+  it('loops run, wade, huddle and walk and gives every state a positive length', () => {
     for (const a of ANIMALS)
       for (const s of states(a)) {
         expect(s.duration).toBeGreaterThan(0);
-        expect(s.loop).toBe(['run', 'wade', 'huddle'].includes(s.id));
+        expect(s.loop).toBe(['run', 'wade', 'huddle', 'walk'].includes(s.id));
       }
   });
 

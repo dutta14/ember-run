@@ -29,6 +29,15 @@ export const OWLET_3D_META = defineMeta<typeof OWLET_3D>('owletLook', {
   'BEAK_HINGE.1': { label: 'Beak hinge position, up', range: [0.015, 0.06] },
   'BEAK_HINGE.2': { label: 'Beak hinge position, sideways', range: [0, 0.08] },
   ARM: { label: 'Wing arm length', note: 'From shoulder to where the long feathers start.', range: [0.085, 0.34] },
+  'FACE_PLATE.0': { label: 'Face plate height', note: 'A fraction of the face disc size, up.', range: [0.45, 0.75], step: 0.005 },
+  'FACE_PLATE.1': { label: 'Face plate width', note: 'A fraction of the face disc size, sideways.', range: [0.65, 0.95], step: 0.005 },
+  FACE_DEPTH: { label: 'Face plate depth', note: 'How far the face plate stands out from the head.', range: [0.018, 0.034], step: 0.001 },
+  'SHOULDER.0': { label: 'Wing shoulder, forward', note: 'Where each wing stub hangs from, front to back.', range: [-0.04, 0.03], step: 0.001 },
+  'SHOULDER.1': { label: 'Wing shoulder height', note: 'Where each wing stub hangs from, up.', range: [0.1, 0.2], step: 0.001 },
+  'SHOULDER.2': { label: 'Wing shoulder width', note: 'How far out each wing stub hangs from the body\'s middle.', range: [0.05, 0.1], step: 0.001 },
+  'HIP.0': { label: 'Hip, forward', note: 'Where each leg joins the body, front to back.', range: [-0.01, 0.05], step: 0.001 },
+  'HIP.1': { label: 'Hip height', note: 'How high each leg joins the body.', range: [0.03, 0.08], step: 0.001 },
+  'HIP.2': { label: 'Hip width', note: 'How far apart the legs stand.', range: [0.015, 0.05], step: 0.001 },
 });
 
 export const OWLET_COLORS_3D_META = defineMeta<typeof OWLET_COLORS_3D>('owletColors', {
@@ -65,4 +74,9 @@ export const OWLET_RIDE_3D_META = defineMeta<typeof OWLET_RIDE_3D>('owletRide', 
 export const OWLET_POSE_3D_META = defineMeta<typeof OWLET_POSE_3D>('owletPose', {
   'headLimb.lower.pose.setZ': { label: 'Beak open angle in a call', unit: '°', range: [-50, -12.5] },
   'wings.lower.pose.setX': { label: 'Wing hand fold with each beat', note: 'How far the long feathers fold as the wings beat.', unit: 'rad', range: [0.275, 1.1] },
+  'perch.legFold': { label: 'Perching: legs folded', note: 'How far the legs tuck under the body when it perches.', unit: '°', range: [0, 90], step: 1 },
+  'perch.wingIn': { label: 'Perching: wings drawn in', note: 'How far the wing stubs close against the body.', unit: '°', range: [0, 20], step: 0.5 },
+  'perch.sink': { label: 'Perching: body sunk', note: 'How far the body settles over its folded legs.', range: [0, 0.03], step: 0.001 },
+  carryFlap: { label: 'Carried: wing flutter', note: "The stubs flutter at this fraction of the parent's wingbeat.", range: [0, 1], step: 0.05 },
+  rideWing: { label: 'Riding: wings held open', note: 'How far the stubs open for balance on the fox.', unit: '°', range: [0, 25], step: 0.5 },
 });

@@ -26,9 +26,18 @@ export const OWLET_3D = {
   BEAK_HINGE: [0.08, 0.03, 0] as const,
   /** Wing: arm card from the shoulder (along +z), the hand segment carries 5 separate primaries. */
   ARM: 0.17,
+  /**
+   * M9.985 P12: the owls' face plate, height and width as fractions of `OWLET_LOOK.discR` (the pinned M96-10 radii,
+   * set while the axes were swapped; decision 20), and its depth (× head scale).
+   */
+  FACE_PLATE: [0.625, 0.833] as const,
+  FACE_DEPTH: 0.026,
+  /** Where a wing stub hangs from (its shoulder) and a leg from (its hip) on the bird skeleton, near side (+z); the far side mirrors z. */
+  SHOULDER: [-0.005, 0.15, 0.072] as const,
+  HIP: [0.02, 0.05, 0.032] as const,
 };
 
-/** Owlet plumage colours (3D), linearised at load by `species/owlet.ts`. */
+/** Owlet plumage colours (3D), linearised at load by `procedural/owl/head.ts`. */
 export const OWLET_COLORS_3D = {
   belly: 0x9a8a76,
   buff: 0x7a6a58,
@@ -85,4 +94,10 @@ export const OWLET_POSE_3D = {
       },
     },
   },
+  /** M9.985 WP-4: the owlet on the bird skeleton. Perching: legs folded (°), wing stubs drawn in (°), body sunk (owlet units). */
+  perch: { legFold: 55, wingIn: 6, sink: 0.012 },
+  /** Carried in the parent's talons, the stubs flutter at this fraction of the parent's stroke. */
+  carryFlap: 0.4,
+  /** Riding the fox, the stubs are held this far open for balance (°). */
+  rideWing: 8,
 };

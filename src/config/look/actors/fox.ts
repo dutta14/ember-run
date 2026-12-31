@@ -22,7 +22,7 @@ export const FOX_SKELETON_3D = {
   FOX_FOOTFALL: [0.45, 0.55, 0, 0.1] as const,
 };
 
-/** Fox coat colours (3D), linearised at load by `species/fox.ts`. */
+/** Fox coat colours (3D), linearised at load by `procedural/fox/body.ts`. */
 export const FOX_COLORS_3D = {
   dorsal: 0xc4602a,
   flank: 0xec8a48,

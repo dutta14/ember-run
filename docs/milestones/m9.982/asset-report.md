@@ -289,3 +289,219 @@ The interface is unchanged: the same nodes, sockets, the one `rock` material wit
 - **Knoll turf colour:** a little darker and more olive than the mockup's sunlit turf; check it in game against the meadow (±8%).
 - **Knoll lit-face CV:** high where crops cross block edges.
 - **Not yet checked in game:** ±35° yaw see-through, flip and 0.85/1.15 scale, and 60 m distance shimmer.
+
+## Round 3 (decision 63: the remaining asset gaps fixed)
+
+Branch `asset/a3-refuge-rock-r3` (from `origin/main` `ed097c8`). The interface is unchanged: the same nodes, sockets 4.00 m apart, one `rock` material with two images at 1024/512/256 px, and the same per-file budgets. Core heights are unchanged in `PARAMS`. The knoll's `core_tall` measures 8.40 m against 8.42 m before; its solid shell trims 2 cm.
+
+### Changes
+
+1. **Staircase (pile trails, knoll caps)**
+   - **Pile trails** are re-authored as low, flat stone runs that fall away outward. Each piece's inner end sits at or under its neighbour's outer end.
+
+     | Piece | Height before | Height now | Ends (inner, outer) |
+     |---|---:|---:|---|
+     | `trail_l` | 2.67 m | 1.02 m | 1.02 / 0.61 m |
+     | `trail_m` | 1.74 m | 0.65 m | 0.65 / 0.43 m |
+     | `trail_s` | 0.99 m | 0.42 m | 0.42 / 0.32 m (a genuinely low stone, safe to repeat) |
+
+   - **Knoll caps:**
+     - Both ends of each cap sit near 0.7–0.8 m, with one bigger boulder mid-group, so the alternation `cap_l`/`cap_r` (and a flipped repeat) never steps up.
+     - `cap_l` 2.39 → 1.63 m, ends 0.78 / 0.74 m; `cap_r` 2.66 → 1.70 m, ends 0.69 / 0.70 m.
+     - Turf now drapes only boulders taller than 1.6 m.
+2. **The knoll's Low tier**
+   - **Closed shell:** the turf shell is solid, with no back or underside to see through.
+     - It is thin only along the front of the frame, as a 0.75 m overhanging lip.
+     - It falls to the ground 1.6 m back.
+     - It clears the cave roof over the mouth.
+     - Nothing hollow shows from ±35° (previews below).
+   - **Per-part decimation** (`decimate_parts`, knoll Medium and Low): each loose part (a block, a boulder, the turf shell, the tunnel) is collapsed on its own, so no vertex is dragged across parts. That removes the spikes, slivers and jagged turf edges of the old global collapse.
+     - Each part's share of the target is ∝ tris^0.75 × a kind boost: rock 1.0, turf 1.6, tunnel 2.5.
+     - Core parts centred within 3.2 m of the mouth get a further ×2.5, so the frame keeps the opening's shape.
+     - Parts that would get fewer than 10 triangles are dropped, except the tunnel's: they back the game's veils and stay whole.
+   - A vertex-group-weighted decimate was tried first. It collapsed the dome, so it was dropped.
+   - The Low budget now leans toward the cores (`tris_tier.low`).
+3. **The knoll's upper turf**
+   - The turf base colours are greener and lighter: `turf` #5a6831, `turf_green` #4e6634, `turf_dry` #6c703c, `turf_hollow` #43562a.
+   - The upper turf keeps only half its baked occlusion.
+   - The aim is a linear green lead of about 0.2–0.4, so the game's meadow pull, lift and sky fill (decision 51) land near the meadow without turning chartreuse.
+4. **Preview tool:** `preview.py --yaw DEG` orbits the camera for the ±35° checks.
+
+### Triangles per part (build report)
+
+| Pile | High | Medium | Low |
+|---|---:|---:|---:|
+| core_low | 999 | 599 | 300 |
+| core_tall | 1,249 | 749 | 374 |
+| trail_l | 730 | 438 | 218 |
+| trail_m | 580 | 348 | 174 |
+| trail_s | 430 | 258 | 128 |
+| **file** | **3,988** | **2,392** | **1,194** |
+
+| Knoll | High | Medium | Low |
+|---|---:|---:|---:|
+| core_low | 999 | 543 | 333 |
+| core_tall | 1,249 | 679 | 408 |
+| shoulder_l | 419 | 251 | 103 |
+| shoulder_r | 560 | 334 | 128 |
+| cap_l | 370 | 214 | 84 |
+| cap_r | 370 | 218 | 86 |
+| **file** | **3,967** | **2,239** | **1,142** |
+
+The game's assembled-budget test (every plannable rock, every actor scale, ≤ 4,000 / 2,400 / 1,200) passes.
+
+### Files, build time, determinism
+
+| File | Bytes | sha256 (prefix) |
+|---|---:|---|
+| pile/high.glb | 2,065,064 | 33ac9396655cdebb |
+| pile/medium.glb | 650,772 | 35caffbeb5b8ff26 |
+| pile/low.glb | 221,980 | a3f90a43e9ab9fb1 |
+| knoll/high.glb | 2,270,980 | 654d02be32f9539c |
+| knoll/medium.glb | 718,812 | 9a103d944a19de06 |
+| knoll/low.glb | 245,960 | 31d2634288966fec |
+
+- **Byte caps:** every file is under contract 2's caps. GPU memory is unchanged (same texture sizes).
+- **Build time:** 213 s for both formations and all tiers (pile 82 s, knoll 127 s).
+- **Determinism:** two runs with seed 9820 into separate directories gave byte-identical files (all six sha256s match).
+- **`npm run assets:check`:** 62 entries, 21 files, contract v2, OK.
+- **`npx vitest run src/render/three/`:** 43 files, 551 tests pass. That includes `rockKitShipped.test.ts`: sockets, staircase, heads visible, veils backed, ±35° sight lines and the assembled budget.
+
+### Staircase: joints over 10 %
+
+Measured with a probe that applies the `STAIR_OVER` rule to the test file's grid of every plannable rock, at every tier. The game's own test checks the pile at High.
+
+| Formation | Before (High / Medium / Low) | Now |
+|---|---|---|
+| Pile | 25 / 32 / 47 | **0 / 0 / 0** (worst 0.00 m) |
+| Knoll | 48 / 46 / 51 | **0 / 0 / 0** (worst 0.00 m) |
+
+### Upper turf against the meadow (in game)
+
+**Method:**
+- `scripts/m998-shots.mjs close`, calm, R1 close-up (knoll), 1280 × 515, DPR 1.
+- CIE76 ΔE of the mean of the turf-masked pixels (G − max(R, B) > 2), against the mean of the meadow foot box (250, 455, 950, 505).
+- The crown box is (260, 145, 720, 300) and the crest box (330, 150, 700, 215).
+
+| Tier | Crown before | Crown now | Crest before | Crest now |
+|---|---:|---:|---:|---:|
+| High | 9.0 | **4.1** | 5.9 | **6.4** |
+| Medium | 8.8 | **4.2** | 6.0 | **6.3** |
+| Low | 9.0 | **2.8** | 5.2 | **4.3** |
+
+- All regions are ≤ 8 on every tier.
+- The upper turf now sits at or slightly above the meadow's lightness (L 29–36 against 30–31) instead of under it (23–30).
+- My boxes are not necessarily the game lane's: they measured 10.7 / 10.8 / 14.1 before. **Please re-measure with your tool.**
+
+### §6.4 checklist, round 3
+
+| # | Item | Pile | Knoll | Change since round 2 |
+|---|---|---|---|---|
+| 1 | Silhouette | Pass | Pass, with the noted deviation | The pile trails are lower, so the pile steps down cleanly to the ground. |
+| 2 | Massing | Pass | Pass | Unchanged. |
+| 3 | Opening | Pass | Pass | ±35° is now checked in game tests: every sight line ends on rock or veil, every tier. |
+| 4 | Scale | Pass | Pass | Unchanged. |
+| 5 | Surface | Pass | Partial | Unchanged (texel density). |
+| 6 | Moss and turf | Pass | **Pass** | The meadow match is now measured: ΔE ≤ 8 in game. |
+| 7 | Seams | Pass | **Pass** | Zero staircase joints on every plannable rock. |
+| 8 | Flip and scale | Pass (game tests) | Pass (game tests) | Mirrored lighting and all actor scales are covered by `rockKitShipped`. |
+| 9 | Interior | Pass | Pass | Veils are backed by rock at High and Low. |
+| 10 | Calm | Pass | Pass | |
+| 11 | Fire | Pass | Pass | Orange previews. |
+| 12 | Distance | Not checked | Not checked | In-game only. |
+| 13 | Low and phone | Pass | **Pass** | The knoll's Low is a closed shell, with clean blocks and no hollow at ±35°. |
+| 14 | Next to the mockup | Pass | Pass | Previews below. |
+| 15 | Contract | Pass | Pass | `assets:check` passes. |
+
+### Previews (gitignored, `assets/src/refuge-rock/preview/r3-final/`)
+
+- **High, beside the mockup:** `pile-assembled-high-neutral.png`, `pile-assembled-high-orange.png`, `knoll-assembled-high-neutral.png`, `knoll-assembled-high-orange.png`. Each has a `.render.png` (the render alone).
+- **Low:** `pile-assembled-low-neutral.png`, `knoll-assembled-low-neutral.png`.
+- **Knoll Low `core_tall` at ±35°:** `knoll-core_tall-low-yaw-35.png`, `knoll-core_tall-low-yaw0.png`, `knoll-core_tall-low-yaw35.png`.
+- **In game (gitignored):** `scripts/out/m998/close/a3-r3final/calm-R1-{high,medium,low}-1x.png`.
+
+### Still weak (round 3)
+
+- **Knoll Low, close up:**
+  - one lit tunnel-wall triangle shows inside the mouth's right edge;
+  - a thin sliver remains on the left base boulder;
+  - the blocks are coarse (they're 1,142 triangles for the whole kit).
+- **Knoll turf at High:** it reads slightly yellow-green (chartreuse) in the crest after the game's lift. ΔE is within target, but the hue sits on the warm side of the meadow.
+- **Knoll per-part decimation:** it's sensitive. The mouth boost (×2.5) and tunnel boost (2.5) were tuned against the game's heads, veils and ±35° tests: ×3.2 failed ±35°, and 1.5 hid a back-row owlet. Re-run those tests after any knoll change.
+- **Texel density:** still below the spec (a contract texture-size limit).
+
+## Round 3.1 (decisions 67–70)
+
+### 1. The hole in the knoll's `core_low` left inner wall
+
+**Root cause.** It wasn't the tunnel. At Low (and partly at Medium), `decimate_parts` gave each part a share of the tier budget by its triangle count and dropped any part whose share fell under `part_min` (10). The 46-face left lower frame block (core-local x −5.52 to −2.02, y 0 to 2.94, z 0.84 to 3.99) fell under that and was dropped. The block backs the tunnel wall, so its loss left the 0.4 × 0.85 m opening that the game's +35° rays went through.
+
+**Fix** (`build.py`, `decimate_parts`):
+- Only genuine pebbles (fewer than 2 × `part_min` faces as authored) may be dropped.
+- Every other part keeps at least `part_min` triangles.
+- All of the tunnel's parts stay as authored.
+
+**Result.** Through-rays: none. The narrow diagonal slit in the tunnel wall, which existed on every tier including High in round 3, is now backed by rock about 1.5 m behind it. In the game's test, `gapRays` is 0, so the `WALL_GAP` pin (`expect(gapRays).toBeGreaterThan(0)`) now fails, as intended; the game lane should remove it. With the pin disabled, `rockKitShipped.test.ts` passes 31/31.
+
+### 2. The turf hue on the knoll's `core_tall`
+
+The miss was hue: the game's warm light suppresses blue (screen/base about r 0.69, g 0.61, b 0.33), so the round-3 turf landed yellow-olive on screen.
+
+I shifted all four shared turf colours bluer and slightly brighter:
+
+| Colour | Round 3 | Round 3.1 |
+|---|---|---|
+| `turf` | 0x5a6831 | 0x60825c |
+| `turf_green` | 0x4e6634 | 0x56805e |
+| `turf_dry` | 0x6c703c | 0x6c8462 |
+| `turf_hollow` | 0x43562a | 0x4a6c50 |
+
+The `turf_dry` crest is no longer yellow, which removes the lime read at High. The baked occlusion is unchanged.
+
+**ΔE against the meadow**, measured with the game's own method: `scripts/m998-shots.mjs close`, `turfDE`, `ACTOR_SCALE=1.9`, calm moment, dev server, CIE76. Values are High / Medium / Low.
+
+| Rock (`ROCKS`) | Core | Before (round 3) | After (round 3.1) |
+|---|---|---|---|
+| R6 `6:0` | `core_tall` | 9.0 / 8.7 / 6.7 | **5.8 / 5.6 / 4.0** |
+| R4 `4:0` | `core_low` | 3.3 / 4.0 / 4.7 | 1.4 / 3.0 / 3.3 |
+| R3b `3:1` | `core_low` | 3.3 / 3.8 / 4.3 | 1.4 / 2.9 / 3.4 |
+| R3 `3:2` | `core_low` | 7.3 / 9.5 / 9.0 | 6.8 / 9.2 / 8.4 |
+
+My before-values for R6 read about 0.5 under the game lane's (9.5 / 8.9 / 7.3), so the after-values have that much margin to spare.
+
+I tried five palettes:
+- **Bluer only:** R6 6.9 / 6.7 / 5.8.
+- **Brighter only:** R6 7.5 / 7.5 / 5.8.
+- **Bluer and brighter:** the best for every rock (the table above).
+
+### Outputs
+
+The pile is byte-identical to round 3. The knoll:
+
+| Tier | File triangles | Bytes | sha256 (first 16 characters) |
+|---|---:|---:|---|
+| High | 3,967 | 2,288,948 | 1323c1b8f2d570e3 |
+| Medium | 2,330 | 729,636 | 806ddf7d79545f05 |
+| Low | 1,178 | 251,400 | 801b01dbed6875ef |
+
+Medium went from 2,239 to 2,330 and Low from 1,142 to 1,178 because no blocks are dropped now. Both are still within the 2,400 and 1,200 budgets.
+
+- **Determinism:** two full builds with seed 9820 produced six of six identical files (sha256). A full build takes about 5.5 min.
+- **Tests:**
+  - `npm run assets:check`: 62 entries, 21 files, contract v2, OK.
+  - `npx vitest run src/render/three/refugeKinds`: 68 passed, 1 failed. The failure is the `WALL_GAP` pin only (`gapRays` is 0).
+  - `npx vitest run src/render/three/`: 567 passed, 1 failed (the same pin), 2 skipped.
+
+### Previews
+
+These are gitignored, in `assets/src/refuge-rock/preview/r3.1/`:
+- `knoll-assembled-high-{neutral,orange}.png`, beside the mockup;
+- `knoll-assembled-low-neutral.png`;
+- `knoll-core_tall-high-neutral.png`;
+- `knoll-core_low-low-yaw{-35,0,35}.png`.
+
+### Still weak
+
+- **R3 `3:2` (`core_low`):** it still misses (Medium 9.2, Low 8.4). This rock was already outside the target before this round; it is not one of the rocks named in decision 70. The gap there is mostly lightness against an unusually bright, green patch of meadow (g 74–76), not hue.
+- **The turf in Blender's neutral light:** it now reads slightly cool, blue-green, against the mockup. It is tuned for the game's warm light, where it matches the meadow.
+- **The knoll Low tier:** still coarse up close (the 1,200-triangle budget).

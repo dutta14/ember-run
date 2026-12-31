@@ -83,6 +83,18 @@ export class ActorWater {
     }
   }
 
+  /** As built: dry, no wake (P19). */
+  reset(): void {
+    for (const k of SPECIES_ORDER) {
+      this.soakBy[k] = 0;
+      this.wetNow[k] = false;
+    }
+    this.n = 0;
+    this.clock = 0;
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+  }
+
   /** Find the stream within 16 m of `foxX` and set the clip planes to its surface and span. */
   begin(t: Terrain, foxX: number): void {
     this.n = 0;

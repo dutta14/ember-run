@@ -1,4 +1,5 @@
 import type { Object3D } from 'three';
+import type { SocketName } from '../../../content/contract';
 import type { ContentRegistry } from '../../../content/registry';
 import { createPose, QuadrupedBinding, type QuadrupedPose } from '../content/bindQuadruped';
 import type { ContentHandle, ContentInstance } from '../content/types';
@@ -21,6 +22,11 @@ export class AuthoredFox {
     const rig = new QuadrupedBinding(inst);
     this.rig = rig.ok ? rig : null;
     (inst.socket('socket_mouth') ?? inst.bone('head') ?? inst.root).add(snout);
+  }
+
+  /** The model's socket `name`, if it has one (riders sit on `socket_back`, P15). */
+  socket(name: SocketName): Object3D | undefined {
+    return this.inst.socket(name);
   }
 
   /** Pose the model from the fox's contract-bone bends (`sample` fills them). */

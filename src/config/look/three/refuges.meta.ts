@@ -88,6 +88,9 @@ export const ROCK_OUTCROP_3D_META = defineMeta<typeof ROCK_OUTCROP_3D>('rockOutc
 
 export const ROCK_KIT_3D_META = defineMeta<typeof ROCK_KIT_3D>('rockKit', {
   CORE_S_TOL: { label: 'Core scale tolerance', range: [0.05, 0.2] },
+  LOW_MASS_M: { label: 'core_low: max unlifted height (m)', range: [4, 8] },
+  LOW_REACH_TOL: { label: 'core_low: reach tolerance (share)', range: [0, 0.1] },
+  CORE_H_STEP: { label: 'Core height step (m)', range: [0.1, 1] },
   WING_S_MIN: { label: 'Wing scale min', range: [0.8, 1] },
   WING_S_MAX: { label: 'Wing scale max', range: [1, 1.2] },
   ASPECT_MIN: { label: 'Aspect min', range: [0.7, 1] },

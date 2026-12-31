@@ -20,7 +20,7 @@ export const DEER_FRAME_3D = {
   NECK_LEN: 0.32,
 };
 
-/** Deer coat colours (3D), linearised at load by `species/deer.ts`. */
+/** Deer coat colours (3D), linearised at load by `procedural/deer/body.ts`. */
 export const DEER_COLORS_3D = {
   back: 0x6e452c,
   belly: 0xe8dcc8,
@@ -40,13 +40,14 @@ export const DEER_COLORS_3D = {
 export const DEER_POSE_3D = {
   legs: {
     fold: -0.25,
-    fold2: 1.25,
+    /** Lying down, the thigh turns only this far forward (M9.985 decision 33): past ~0.5 rad its top leaves the haunch. */
+    fold2: 0.45,
     lower: {
       pose: {
         step: -1.1,
         step2: 0.8,
         fold: -2.5,
-        fold2: -2.6,
+        fold2: -2.2,
       },
     },
   },

@@ -25,10 +25,17 @@ export interface LimbPose {
   air: number;
   /** M4.9 jump phase 0 take-off … 0.5 apex … 1 landing. */
   jump: number;
+  /** M9.985: ground speed in the animal's own units per second (planted-feet gaits). */
+  speed: number;
+  /** M9.985: 0 the slow gait (hop, walk) … 1 the fast one (bound, trot), and 0 at the switch … 1 flat out. */
+  mode: number;
+  top: number;
+  /** M9.985: 0 dry … 1 wading at full depth. */
+  wade: number;
 }
 
 /** A pose with every channel at rest. */
-export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5 });
+export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5, speed: 0, mode: 0, top: 0, wade: 0 });
 
 /** A segment chained to every instance of its parent limb (a cannon below a forearm, ears on a head). */
 export interface LimbSegment {

@@ -1,7 +1,7 @@
 import type { GeneratorName, Tier } from '../../../../content/contract';
 import type { ProceduralSource } from '../../../../content/schema';
 import type { ContentModel, LookContext } from '../types';
-import { followerBatch } from './followers';
+import { followerBatch, followerModel } from './followers';
 import { foxModel } from './fox';
 import { boulderKit, logKit, stumpKit } from './props';
 import { shrubKit, trunkKit, tuftKit } from './scenery';
@@ -18,9 +18,9 @@ type Generator = (ctx: LookContext, tier: Tier, params: ProceduralSource['params
  */
 export const GENERATORS: Readonly<Record<GeneratorName, Generator>> = {
   fox: foxModel,
-  rabbit: () => followerBatch('rabbit'),
-  deer: () => followerBatch('deer'),
-  owlet: () => followerBatch('owlet'),
+  rabbit: (ctx) => followerModel('rabbit', ctx),
+  deer: (ctx) => followerModel('deer', ctx),
+  owlet: (ctx) => followerModel('owlet', ctx),
   'parent-owl': () => followerBatch('parent-owl'),
   pine: () => treeKit('pine'),
   fir: () => treeKit('fir'),

@@ -93,13 +93,13 @@ describe('DebugPlace (?debug=1&asset=)', () => {
   });
 
   it('a batch id places nothing and reports it is not placeable', async () => {
-    const reg = new ContentRegistry(parseManifest({ '/content/species/rabbit.json': { ...json('rabbit'), heightM: 0.45, sockets: undefined, source: { kind: 'procedural', generator: 'rabbit', params: {} } } }, {}, validateEntry));
+    const reg = new ContentRegistry(parseManifest({ '/content/species/parent-owl.json': { ...json('parent-owl'), heightM: 0.3, sockets: undefined, source: { kind: 'procedural', generator: 'parent-owl', params: {} } } }, {}, validateEntry));
     const scene = new Scene();
-    const place = new DebugPlace(createContentLoader(reg, ctx), { id: 'rabbit' }, scene, ctx);
+    const place = new DebugPlace(createContentLoader(reg, ctx), { id: 'parent-owl' }, scene, ctx);
     const c = await run(place, 3);
     expect(c.placed).toBeNull();
     expect(scene.children).toHaveLength(0);
-    expect(c.errors).toEqual(['Content id "rabbit" is a batch; only models and kits can be placed']);
+    expect(c.errors).toEqual(['Content id "parent-owl" is a batch; only models and kits can be placed']);
   });
 
   it('a kit id (a tree) places lit LOD0 copies at its manifest height, with no rig or sockets (decision 60)', async () => {

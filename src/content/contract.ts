@@ -47,7 +47,7 @@ export const KIT = { footY: 0.02, centreFrac: 0.1, socketY: 0.05, socketZ: 0.1, 
 /** [bone, parent]; the first bone is the root. `_l` / `_r` are the animal's own sides (`_l` at +X in glTF space). */
 type BoneTable = readonly (readonly [name: string, parent: string | null])[];
 
-/** Today's fox rig (`species/fox.ts` BONES) under contract names; then `tail_0 … tail_n`, n ≥ 1, each parented to the one before. */
+/** Today's fox rig (`procedural/fox/body.ts` BONES) under contract names; then `tail_0 … tail_n`, n ≥ 1, each parented to the one before. */
 export const QUADRUPED_BONES: BoneTable = [
   ['body', null],
   ['hind', 'body'],
@@ -67,7 +67,7 @@ export const QUADRUPED_BONES: BoneTable = [
 /** Fewest tail bones a quadruped rig may have (`tail_0`, `tail_1`). */
 export const QUADRUPED_MIN_TAIL = 2;
 
-/** Validated in v1; its runtime binding comes with its first consumer, the owlet (M16 A2, decision 3). */
+/** Validated in v1; bound at runtime by `content/bindBird.ts`, first for the procedural owlet (M9.985). */
 export const BIRD_BONES: BoneTable = [
   ['body', null],
   ['head', 'body'],
@@ -79,6 +79,8 @@ export const BIRD_BONES: BoneTable = [
   ['leg_l', 'body'],
   ['tail', 'body'],
 ];
+/** Contract 2.2 (M9.985 decision 11): bones a bird rig may have; when present each must sit under its parent. */
+export const BIRD_OPTIONAL_BONES: BoneTable = [['beak_lower', 'head']];
 
 /** `parts` motion (decision 2): `body`, then `limb_<group>_<i>` with an optional `limb_<group>_<i>_lower` child; node origins are the pivots. */
 export const PART_NAME = /^(body|limb_[a-z]+_\d+(_lower)?)$/;

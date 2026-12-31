@@ -1,5 +1,6 @@
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { DEG, hash3 } from './kit';
+import { smooth01 } from '../colorMath';
 import { OWL_MOTION_3D, OWLET_RIDE_3D } from '../../../config/look/actors/owlet';
 import { OWLET_IDLE_3D } from '../../../config/look/actors/motion';
 
@@ -141,17 +142,26 @@ const bez = (u: number, i: 0 | 1 | 2): number => {
   return v * v * v * OWL_MOTION_3D.P[0][i] + 3 * v * v * u * OWL_MOTION_3D.P[1][i] + 3 * v * u * u * OWL_MOTION_3D.P[2][i] + u * u * u * OWL_MOTION_3D.P[3][i];
 };
 
-/** Wing stroke at swoop time `t`: glide at a 5° dihedral, two full beats, then a shallow climb-out beat. */
+/**
+ * Wing stroke at swoop time `t`: glide at a 5° dihedral, spread through the pickup, one power beat, then the climb-out
+ * beat (P17, design spec §3.5). The power beat ends at the top of its stroke, where the climb starts at the same angle
+ * and at rest, its mean and amplitude easing to the climb's over `HOLD_EASE_S`, so it plays inside `OWLET.SWOOP_S`.
+ */
 function swoopFlap(t: number): number {
   const holdS = ACTOR_ART.OWL_WING.holdS;
+  const F = OWLET_IDLE_3D.swoopFlap;
   const b = t - (OWL_MOTION_3D.PICK_S + holdS);
   // M96-10: wings fully spread (flap 0) through the pickup, so the dark leading edge and the fingers read.
   const hold = Math.abs(t - OWL_MOTION_3D.PICK_S);
   if (hold <= holdS) return 0;
-  if (b < 0) return OWLET_IDLE_3D.swoopFlap.ret * DEG * Math.min(1, (hold - holdS) / OWL_MOTION_3D.HOLD_EASE_S);
-  if (b < 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret * DEG * Math.min(1, b / OWL_MOTION_3D.HOLD_EASE_S) + OWLET_IDLE_3D.swoopFlap.ret3 * DEG * Math.cos((b / OWL_MOTION_3D.BEAT_S) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * OWL_MOTION_3D.BEAT_S))) ** OWLET_IDLE_3D.swoopFlap.ret4;
-  if (b >= 2 * OWL_MOTION_3D.BEAT_S) return OWLET_IDLE_3D.swoopFlap.ret5 * DEG + OWLET_IDLE_3D.swoopFlap.ret6 * DEG * Math.cos(((b - 2 * OWL_MOTION_3D.BEAT_S) / OWLET_IDLE_3D.swoopFlap.cosX) * Math.PI * 2);
-  return OWLET_IDLE_3D.swoopFlap.ret * DEG;
+  if (b < 0) return F.ret * DEG * Math.min(1, (hold - holdS) / OWL_MOTION_3D.HOLD_EASE_S);
+  const beat = OWL_MOTION_3D.BEAT_S;
+  if (b < beat) return F.ret * DEG * Math.min(1, b / OWL_MOTION_3D.HOLD_EASE_S) + F.ret3 * DEG * Math.cos((b / beat) * Math.PI * 2) * Math.sin(Math.PI * Math.min(1, b / (2 * beat))) ** F.ret4;
+  const c = b - beat;
+  const w = smooth01(c / OWL_MOTION_3D.HOLD_EASE_S);
+  const mean = F.ret + (F.ret5 - F.ret) * w;
+  const amp = F.ret3 + (F.ret6 - F.ret3) * w;
+  return (mean + amp * Math.cos((c / F.cosX) * Math.PI * 2)) * DEG;
 }
 
 /**

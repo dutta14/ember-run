@@ -1,11 +1,15 @@
-import { Matrix4, Mesh, Vector3, type Object3D } from 'three';
+import { Matrix4, Mesh, SkinnedMesh, Vector3, type Material, type Object3D } from 'three';
 import type { Tier } from '../../../content/contract';
 import type { ContentDrawn, SkinnedCopy } from '../../diagnostics';
 import { onScreen } from '../content/onScreen';
-import { bindJoints, poseQuadruped, type QuadrupedJoints } from '../content/poseQuadruped';
+import { BirdBinding, poseBird } from '../content/bindBird';
+import { bindGait } from '../content/legSolver';
+import { bindJoints, poseQuadruped } from '../content/poseQuadruped';
+import type { FollowerRig } from '../species/followerRig';
 import type { ContentHandle, ContentInstance } from '../content/types';
 import type { FollowerMotionSpec } from '../species/motion';
 import type { LimbPose } from '../species/types';
+import { addHalo } from './fox';
 
 type ModelHandle = Extract<ContentHandle, { form: 'model' }>;
 
@@ -38,9 +42,15 @@ export function drawnUse(draw: FollowerDraw | undefined): { count: () => number;
   return draw && { count: () => draw.shown, wanted: () => draw.count };
 }
 
+/** How a copy is posed on its skeleton, and the bone the diagnostics sample (its turn from rest, rad; null without it). */
+interface Poser {
+  pose(p: LimbPose): void;
+  sample(): number | null;
+}
+
 interface Copy {
   readonly inst: ContentInstance;
-  readonly joints: QuadrupedJoints;
+  readonly poser: Poser;
   /** The rig's `body` bone (its root when the rig has none): what the copy's drawn position is read from. */
   readonly body: Object3D;
   /** `body`'s rest point in the copy's own frame, read once at bind, before any placement. */
@@ -51,14 +61,15 @@ interface Copy {
 
 /**
  * A follower drawn from a skinned `model` handle (a `?swap=` fixture today, authored art later): one instance per drawn
- * animal, made on first need up to `cap` and hidden when unused, each posed by `poseQuadruped` from the same
- * `LimbPose` the batch path reads. The copy is scaled so its height is the motion spec's `top` (animal units). A tier
- * swap (`retarget`) drops the pool; the next frame's pushes grow it again from the new handle.
+ * animal, made on first need up to `cap` and hidden when unused, each posed by `poseQuadruped` (or `poseBird` on a bird
+ * rig) from the same `LimbPose` the batch path reads. An authored copy is scaled so its height is the motion spec's `top` (animal units);
+ * a procedural rig is already in those units. A tier swap (`retarget`) drops the pool; the next frame's pushes grow it
+ * again from the new handle.
  */
 export class SkinnedFollowers implements FollowerDraw {
   readonly meshes: Mesh[] = [];
   private readonly pool: Copy[] = [];
-  private readonly fit: number;
+  private fit: number;
   private n = 0;
 
   constructor(
@@ -66,9 +77,17 @@ export class SkinnedFollowers implements FollowerDraw {
     private readonly spec: FollowerMotionSpec,
     private readonly cap: number,
     private readonly parent: Object3D,
-    heightM: number,
+    private readonly heightM: number,
+    private readonly rig: FollowerRig = {},
+    /** The legacy animal halo (`?halo=1`), drawn on each copy's hull; null otherwise. */
+    private readonly halo: Material | null = null,
   ) {
-    this.fit = spec.top / heightM;
+    this.fit = this.fitOf(handle);
+  }
+
+  /** A procedural rig is built in the animal's own units (fit 1); an authored one is scaled so its height is `top`. */
+  private fitOf(h: ModelHandle): number {
+    return h.kind === 'procedural' ? 1 : this.spec.top / this.heightM;
   }
 
   get count(): number {
@@ -94,7 +113,7 @@ export class SkinnedFollowers implements FollowerDraw {
     world.decompose(r.position, r.quaternion, r.scale);
     r.scale.multiplyScalar(this.fit);
     r.visible = true;
-    poseQuadruped(pose, this.spec, copy.joints);
+    copy.poser.pose(pose);
     return true;
   }
 
@@ -111,14 +130,13 @@ export class SkinnedFollowers implements FollowerDraw {
    * the copy's own transform.
    */
   copies(): SkinnedCopy[] {
-    return this.pool.slice(0, this.n).map(({ joints, body, rest, at }) => {
-      const leg = joints.fore_upper_r;
+    return this.pool.slice(0, this.n).map(({ poser, body, rest, at }) => {
       const twinX = this.parent.localToWorld(rest.clone().multiplyScalar(this.fit).applyMatrix4(at)).x;
-      return { x: body.getWorldPosition(new Vector3()).x, twinX, sampleBone: leg ? leg.bone.quaternion.angleTo(leg.rest) : null };
+      return { x: body.getWorldPosition(new Vector3()).x, twinX, sampleBone: poser.sample() };
     });
   }
 
-  /** Draw from `next` (the same entry at a new tier, so the same fit) from the next frame on (M9 decision 31). */
+  /** Draw from `next` (the same entry at a new tier) from the next frame on (M9 decision 31). */
   retarget(next: ModelHandle): void {
     this.dispose();
     this.pool.length = 0;
@@ -126,6 +144,7 @@ export class SkinnedFollowers implements FollowerDraw {
     // The swap lands between frames: until the next `begin`, nothing is drawn, so a diagnostics read sees no copies.
     this.n = 0;
     this.handle = next;
+    this.fit = this.fitOf(next);
   }
 
   dispose(): void {
@@ -138,15 +157,29 @@ export class SkinnedFollowers implements FollowerDraw {
   private grow(): Copy {
     const inst = this.handle.instantiate();
     this.parent.add(inst.root);
+    const hull = inst.root.children.filter((c): c is SkinnedMesh => c instanceof SkinnedMesh)[1];
+    if (this.halo && hull) addHalo(inst.root, hull, this.halo);
     inst.root.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.frustumCulled = false;
       this.meshes.push(o);
     });
-    const joints = bindJoints(inst);
     const body = inst.bone('body') ?? inst.root;
-    const copy = { inst, joints, body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4() };
+    const copy = { inst, poser: this.bind(inst), body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4() };
     this.pool.push(copy);
     return copy;
+  }
+
+  /** A bird rig (the owlet, decision 11) or a quadruped one, with its planted-feet gait when the species has one. */
+  private bind(inst: ContentInstance): Poser {
+    if (this.rig.skeleton === 'bird') {
+      const b = new BirdBinding(inst);
+      const { head } = b;
+      return { pose: (p) => poseBird(p, b), sample: () => head.bone.quaternion.angleTo(head.rest) };
+    }
+    const joints = bindJoints(inst);
+    const gait = this.rig.gait ? bindGait(inst, joints) : null;
+    const leg = joints.fore_upper_r;
+    return { pose: (p) => poseQuadruped(p, this.spec, joints, this.rig, gait), sample: () => (leg ? leg.bone.quaternion.angleTo(leg.rest) : null) };
   }
 }

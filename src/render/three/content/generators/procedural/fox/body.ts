@@ -1,9 +1,9 @@
 import { Bone, BufferAttribute, Color, ConeGeometry, IcosahedronGeometry, Matrix4, OctahedronGeometry, Skeleton, SkinnedMesh, type BufferGeometry, type Material, type Object3D } from 'three';
-import { mergeOwned, withOutlineNormals } from '../geometry';
-import { DEG, eye, lin, loft, part, smooth, type LoftPainter, type Ring } from './kit';
-import { FOX_BONE, FOX_TAIL_N } from './foxSkeleton';
-import { FOX_3D, FOX_SKELETON_3D, FOX_COLORS_3D } from '../../../config/look/actors/fox';
-import { PALETTE } from '../../../config/look/palette';
+import { mergeOwned, withOutlineNormals } from '../../../../geometry';
+import { DEG, eye, lin, loft, part, smooth, type LoftPainter, type Ring } from '../../../../species/kit';
+import { FOX_BONE, FOX_TAIL_N } from '../../../../species/foxSkeleton';
+import { FOX_3D, FOX_SKELETON_3D, FOX_COLORS_3D } from '../../../../../../config/look/actors/fox';
+import { PALETTE } from '../../../../../../config/look/palette';
 
 /**
  * M4.5 A6: the red fox (actor-fidelity-spec §5.1), in fox-local units (feet at y 0, facing +x, torso centre y 0.42).

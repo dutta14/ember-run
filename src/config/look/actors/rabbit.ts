@@ -1,6 +1,6 @@
 /** Rabbit (3D): coat colours. */
 
-/** Rabbit coat colours (3D), linearised at load by `species/rabbit.ts`. */
+/** Rabbit coat colours (3D), linearised at load by `procedural/rabbit/body.ts`. */
 export const RABBIT_COLORS_3D = {
   back: 0x8a725a,
   flank: 0xa08a70,

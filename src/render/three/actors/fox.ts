@@ -12,6 +12,7 @@ import { foxGait, foxGaitHz, foxLegTarget, landEnvelope, landSquash, ramp01, ste
 import { FOX_BONE, FOX_LEGS, FOX_TAIL_N } from '../species/foxSkeleton';
 import { DEG } from '../species/kit';
 import { RIDE_SEATS } from '../species/owlMotion';
+import { FOX_SOCKETS } from '../content/generators/fox';
 import { AuthoredFox } from './foxSwap';
 import { FoxTrail } from './foxTrail';
 import { type ActorInput, type ActorParts } from './parts';
@@ -58,6 +59,16 @@ export class FoxActor {
   readonly top = new Vector3();
   /** The procedural fox's instance (built into `body`); null for an authored swap. */
   private readonly inst: ContentInstance | null = null;
+  /**
+   * Where riders sit (P15): `socket_back` is the point `backAt` in `back`'s frame. `seatFrame` is T(backAt) · M_rest⁻¹,
+   * M_rest being that point's full rest frame (rotation and scale too) in an unposed `body`; so `back.matrixWorld ·
+   * seatFrame` carries a seat given in the body's rest frame onto the socket however the rig is fitted (M9.985 decision 34).
+   * The procedural fox's socket is read from its bone, not made as a node, so the fox's scene graph is unchanged
+   * (decision 4); an authored model's is its own socket node (or `body` without one).
+   */
+  back: Object3D = this.body;
+  readonly backAt = new Vector3();
+  readonly seatFrame = new Matrix4();
   private readonly trail: FoxTrail;
 
   constructor(
@@ -80,7 +91,36 @@ export class FoxActor {
       this.bones = Array.from({ length: N_BONES }, () => new Bone());
       this.authored = new AuthoredFox(registry, handle, this.root, this.snout);
     }
+    this.bindBack();
     for (let i = 0; i < FOX_TAIL_N; i++) this.tailSprings.push({ value: 0, vel: 0 });
+  }
+
+  /**
+   * Finds `socket_back` and its rest frame in `body`. The rig is at rest here (built, or just swapped in), but `body`
+   * may carry this frame's pitch and squash on a tier swap, so it is neutralised while the frame is read.
+   */
+  private bindBack(): void {
+    const [bone, x, y, z] = FOX_SOCKETS.socket_back;
+    const b = this.inst ? this.bones[bone] : undefined;
+    if (b) {
+      this.back = b;
+      this.backAt.set(x, y, z);
+    } else {
+      this.back = this.authored?.socket('socket_back') ?? this.body;
+      this.backAt.set(0, 0, 0);
+    }
+    const B = this.body;
+    const [p, q, s] = [B.position.clone(), B.quaternion.clone(), B.scale.clone()];
+    B.position.set(0, 0, 0);
+    B.quaternion.identity();
+    B.scale.set(1, 1, 1);
+    this.root.updateMatrixWorld(true);
+    // T(backAt) · M_rest⁻¹ with M_rest = body⁻¹ · back · T(backAt): the translations cancel, leaving back⁻¹ · body.
+    this.seatFrame.copy(this.back.matrixWorld).invert().multiply(B.matrixWorld);
+    B.position.copy(p);
+    B.quaternion.copy(q);
+    B.scale.copy(s);
+    this.root.updateMatrixWorld(true);
   }
 
   reset(): void {
@@ -89,6 +129,16 @@ export class FoxActor {
       s.vel = 0;
     }
     this.yawK = 0;
+    Object.assign(this.air, { air: 0, jump: 0.5, airVy: 0, landT: FOX_ANIM_3D.air.landT });
+    this.stillT = 0;
+    this.lastVx = 0;
+    this.gait = 0;
+    this.run = 0;
+    this.wadeK = 0;
+    this.wasGrounded = true;
+    this.squashT = FOX_ANIM_3D.squashT.n;
+    this.stretchT = FOX_ANIM_3D.stretchT.n;
+    this.trail.reset();
   }
 
   /** The fox's pose as contract-bone bends (an authored swap). Reads the bones, never `bone()`. */
@@ -231,6 +281,7 @@ export class FoxActor {
     this.authored = new AuthoredFox(this.registry, next, this.root, this.snout);
     this.look = next.look;
     prev.dispose();
+    this.bindBack();
   }
 
   /** Frees this fox's instance; its claim and the handle (geometry, look) go with the view and the loader. */
@@ -241,7 +292,7 @@ export class FoxActor {
 }
 
 /** The legacy halo layer (`?halo=1`): one more skinned mesh on the contour hull, bound to the same skeleton. */
-function addHalo(parent: Object3D, hull: SkinnedMesh, mat: Material): void {
+export function addHalo(parent: Object3D, hull: SkinnedMesh, mat: Material): void {
   const s = new SkinnedMesh(hull.geometry, mat);
   s.frustumCulled = false;
   parent.add(s);
