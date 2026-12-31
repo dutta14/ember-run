@@ -334,8 +334,8 @@ describe('stage poses (S1 exit check 2)', () => {
     disposeStage(stage);
   });
 
-  it('lists only run, jump and wade for the fox, and puts the owlet on the fox in those three', async () => {
-    expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade']);
+  it('lists only run, jump, wade and the two shakes for the fox, and puts the owlet on the fox in those three', async () => {
+    expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade', 'shakeDry', 'shakeRun']);
     const stage = await createStage(document.createElement('canvas'), { animal: 'owlet' });
     for (const s of states('owlet').filter((x) => x.available)) {
       stage.setState(s.id);

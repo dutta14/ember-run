@@ -3,6 +3,7 @@ import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { TERRAIN } from '../config/rules/world';
 import { EXIT_3D } from '../config/look/actors/exit';
+import { SHAKE_3D } from '../config/look/actors/shake';
 import { FOLLOWERS_VIEW_3D } from '../config/look/actors/motion';
 import { FOLLOWER_POSES_3D, FOLLOWER_STATES_3D } from '../config/look/actors/stage';
 import { followerHz, foxGaitHz } from '../render/three/species/gait';
@@ -132,11 +133,13 @@ function duration(animal: Animal, state: StateId): number {
     case 'climbOut':
       return SIM.DT + EXIT_3D.CLIMB_S;
     case 'shakeDry':
-      return SIM.DT + EXIT_3D.CLIMB_S + shakeOf(animal);
+      // The fox: out of the water at 0, standing; its shake starts once it has stood `STAND_HOLD` (a step to spare).
+      return isFox(animal) ? 2 * SIM.DT + SHAKE_3D.fox.STAND_HOLD + SHAKE_3D.fox.S : SIM.DT + EXIT_3D.CLIMB_S + shakeOf(animal);
     case 'walkOff':
       return goneAt(SIM.DT + EXIT_3D.CLIMB_S + shakeOf(animal) + EXIT_3D.WALK_S + EXIT_3D.FADE_S);
     case 'shakeRun':
-      return cycle(animal, FOX.RUN_SPEED);
+      // The fox runs out of the water at 0; its shiver starts `DELAY_S` later.
+      return 2 * SIM.DT + SHAKE_3D.fox.run.DELAY_S + SHAKE_3D.fox.run.S;
     case 'cheer':
       return FOLLOWER_STATES_3D.CHEER_S + S.tail;
     case 'pickedUp':
@@ -157,7 +160,7 @@ export function states(animal: Animal): StateInfo[] {
 export function isAvailable(animal: Animal, state: StateId): boolean {
   switch (animal) {
     case 'fox':
-      return FOX_STATES.has(state);
+      return FOX_STATES.has(state) || state === 'shakeDry' || state === 'shakeRun';
     case 'parentOwl':
       return state === 'swoop';
     case 'owlet':
@@ -191,15 +194,17 @@ function arc(t: number): [y: number, vy: number] {
 
 function foxPoseAt(state: StateId, t: number, out: FoxPose): FoxPose {
   const stream = state === 'wade';
+  // M9.99: the fox's shakes start in the water at 0 and step out of it, wet (the sim's soak clock running down).
+  const wet = state === 'shakeDry' || state === 'shakeRun';
   out.x = 0;
   out.facing = 1;
   out.slope = 0;
   out.dashing = false;
   out.leaveT = -1;
-  out.inWater = stream;
-  out.soakT = 0;
+  out.inWater = stream || (wet && t <= 0);
+  out.soakT = wet ? Math.max(0, FOX.SOAK_TIME - Math.max(0, t)) : 0;
   out.landImpact = 0;
-  out.vx = stream ? wadeSpeed() : FOX.RUN_SPEED;
+  out.vx = stream ? wadeSpeed() : state === 'shakeDry' ? 0 : FOX.RUN_SPEED;
   const [y, vy] = state === 'jump' ? arc(t) : [0, 0];
   out.y = groundAt(stream, 0) + y;
   out.vy = vy;

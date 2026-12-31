@@ -14,6 +14,7 @@ import { DEG } from '../species/kit';
 import { RIDE_SEATS } from '../species/owlMotion';
 import { FOX_SOCKETS } from '../content/generators/fox';
 import { AuthoredFox } from './foxSwap';
+import { FoxShake } from './foxShake';
 import { FoxTrail } from './foxTrail';
 import { type ActorInput, type ActorParts } from './parts';
 import { PARTS_3D } from '../../../config/look/actors/stage';
@@ -35,7 +36,8 @@ export class FoxActor {
   private readonly snout = new Object3D();
   /** The drawn handle's look (the view's mood drives it); a tier swap of an authored fox replaces it. */
   look: ActorLook;
-  private readonly bones: Bone[];
+  /** The rig's bones by `FOX_BONE` index (stand-ins for an authored swap). */
+  readonly bones: Bone[];
   /** An authored swap, driven from the stand-in bones each frame; null for the procedural fox. */
   private authored: AuthoredFox | null = null;
   private readonly tailSprings: SpringState[] = [];
@@ -70,6 +72,8 @@ export class FoxActor {
   readonly backAt = new Vector3();
   readonly seatFrame = new Matrix4();
   private readonly trail: FoxTrail;
+  /** M9.99: the shake-dry overlay (bones only, after the gait pose). */
+  readonly shake = new FoxShake();
 
   constructor(
     private readonly registry: ContentRegistry,
@@ -139,6 +143,7 @@ export class FoxActor {
     this.squashT = FOX_ANIM_3D.squashT.n;
     this.stretchT = FOX_ANIM_3D.stretchT.n;
     this.trail.reset();
+    this.shake.reset();
   }
 
   /** The fox's pose as contract-bone bends (an authored swap). Reads the bones, never `bone()`. */
@@ -266,12 +271,15 @@ export class FoxActor {
       const val = reduced ? (s.value = target) : springStep(s, target, FOX_ANIM_3D.update.valSpringStepK, FOX_ANIM_3D.update.valSpringStepZeta2, dt);
       this.bone(j === 0 ? FOX_BONE.earN : FOX_BONE.earF).rotation.set((j === 0 ? 1 : -1) * FOX_ANIM_3D.update.setX, 0, val);
     }
+    this.shake.step(p, dt, reduced);
+    this.shake.apply(this.bones);
     this.authored?.apply((out) => this.sample(out));
 
     // Feet / ear tip for the on-screen size check.
     this.feet.set(p.x, p.y, PARTS_3D.FOX_Z);
     this.top.set(p.x, p.y + FOX_ANIM_3D.update.setY3 * S, PARTS_3D.FOX_Z);
     this.trail.update(f, input, dt, parts, speed, facingSign);
+    this.uniforms.uSoak.value *= 1 - this.shake.dry;
   }
 
   /** An authored fox moves to a new tier's handle: the new instance is built, then the old one disposed (M9 decision 31). */

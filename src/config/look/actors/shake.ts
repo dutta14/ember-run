@@ -47,6 +47,47 @@ export const SHAKE_3D = {
     EAR_LAG_S: 0.1,
     FLAG: 25,
   },
+  /**
+   * The fox (§3, pm-spec 44–50): an overlay on its drawn bones after the gait pose, off the sim's `inWater` and `soakT`.
+   * Standing: once out of the water and still wet, at or below `STAND_SPEED` (m/s) and grounded for `STAND_HOLD` s, one
+   * head-to-tail shake of `S` s; any move or jump fades it out over `CANCEL_S`.
+   */
+  fox: {
+    STAND_SPEED: 0.3,
+    STAND_HOLD: 0.25,
+    S: 0.95,
+    /** The wave runs `ON` → `OFF` (s), rising over `RISE_S` and dying over `DECAY_S`; each region `LAG_S` behind the one in front. */
+    ON: 0.1,
+    OFF: 0.8,
+    RISE_S: 0.1,
+    DECAY_S: 0.15,
+    HZ: 4.5,
+    LAG_S: 0.05,
+    /** Peak rolls (°) about the long axis: head, body (the spine root) and hind; the tail's lateral swing, shared down its bones, each `TAIL_STEP_S` later. */
+    HEAD: 28,
+    BODY: 16,
+    HIND: 12,
+    TAIL: 35,
+    TAIL_STEP_S: 0.015,
+    /** Through the set the head lowers and the ears go back (°); the ears flap `EAR` (°) with the wave; the tail flicks up `FLAG` (°) at the end. */
+    HEAD_DOWN: 8,
+    EARS_BACK: 15,
+    EAR: 20,
+    FLAG: 20,
+    CANCEL_S: 0.1,
+    /** The drawn soak is cut by this share over the wave (a render-side multiplier; the sim's `soakT` is untouched). */
+    DRY: 0.7,
+    /** Running out of the water (§3.2): one shiver `DELAY_S` after the exit (once grounded), body and tail only. */
+    run: {
+      DELAY_S: 0.25,
+      S: 0.4,
+      HZ: 7,
+      BODY: 6,
+      TAIL: 12,
+      EAR: 15,
+      DRY: 0.35,
+    },
+  },
   /** Wet fur (§2.4, pm-spec criterion 38): soaked through the climb, `DAMP` left after the shake, dry over `DRY_S` of the walk. */
   wet: {
     DAMP: 0.3,
