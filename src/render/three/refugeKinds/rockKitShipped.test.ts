@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, type MeshLambertMaterial, Raycaster, Vector2, Vector3 } from 'three';
-import { WebIO } from '@gltf-transform/core';
+import { type BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, type MeshLambertMaterial, Raycaster, Vector2, Vector3 } from 'three';
+import { ImageUtils, WebIO } from '@gltf-transform/core';
 import { readFileSync } from 'node:fs';
 import { KIT_CORES } from '../../../content/contract';
 import type { RefugeDefOf } from '../../../sim/terrain';
+import { World } from '../../../sim/world';
 import type { Species } from '../../../sim/species';
 import { ROCK_KIT_3D, ROCK_OUTCROP_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import { RENDER3D } from '../../../config/look/camera';
@@ -625,5 +626,127 @@ describe('the assembled refuge budget (decision 33, asset fix e)', () => {
             const a = assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d));
             if (a) expect(a.triangles, `${f} ${t} ×${base} rock ${d.id}`).toBeLessThanOrEqual(budget[t]);
           }
+  });
+});
+
+/** Every integer span and mouth inset the sim can plan, heights 4–8 and depths 6–12, the seed moved on until the rock draws as `f`. */
+function gridOf(f: RockFormation): RefugeDefOf<'rock'>[] {
+  const out: RefugeDefOf<'rock'>[] = [];
+  for (let span = 20; span <= 30; span++)
+    for (let inset = 6; inset <= span - 10; inset++)
+      for (const h of [4, 5.5, 7, 8])
+        for (const depth of [6, 9, 12]) {
+          let seed = span * 131 + inset * 17 + h * 7 + depth;
+          while (rockFormation(rock(0, span, inset, h, depth, seed)) !== f) seed++;
+          out.push(rock(600, span, inset, h, depth, seed));
+        }
+  return out;
+}
+
+/** The rocks the sim actually plans over seeds 1–30 to 6 km (continuous heights and depths). */
+const SIM_ROCKS: RefugeDefOf<'rock'>[] = Array.from({ length: 30 }, (_, i) => {
+  const w = new World({ seed: i + 1 });
+  w.terrain.ensure(6000);
+  return w.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
+}).flat();
+
+describe('M9.982 QA: the assembled budget over every plannable rock (pm 15)', () => {
+  it.each(FORMATIONS)('builds every integer span × mouth inset × mass of the %s, and every rock seeds 1–30 plan, within 4,000 / 2,400 / 1,200 at every scale', (f) => {
+    const budget = { high: 4000, medium: 2400, low: 1200 };
+    const defs = [...gridOf(f), ...SIM_ROCKS.filter((d) => rockFormation(d) === f)];
+    expect(defs.length).toBeGreaterThan(1000);
+    const bad: string[] = [];
+    for (const t of TIERS)
+      for (const base of BASES)
+        for (const d of defs) {
+          const a = assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d));
+          const at = `${t} ×${base} span ${d.x1 - d.x0} inset ${d.shelter.x0 - d.x0} ${d.mass.height}×${d.mass.depth} seed ${d.mass.seed}`;
+          if (!a) bad.push(`${at}: not built`);
+          else if (a.triangles > budget[t]) bad.push(`${at}: ${a.triangles}`);
+        }
+    expect(bad.slice(0, 12)).toEqual([]);
+  }, 120_000);
+});
+
+describe('M9.982 QA: the shipped tiers are the same design, lighter (pm 7)', () => {
+  it.each(FORMATIONS)('keeps the %s’s parts and mouth sockets within ±0.02 m across tiers, triangles High ≥ Medium > Low', (f) => {
+    const shapes = TIERS.map((t) => KITS[f][t].rockKit.shapes);
+    const names = Object.keys(shapes[0] ?? {}).sort();
+    for (const s of shapes) expect(Object.keys(s).sort()).toEqual(names);
+    for (const name of names) {
+      const hi = shapes[0]?.[name as keyof (typeof shapes)[0]]?.sockets;
+      for (const s of shapes.slice(1)) {
+        const lo = s[name as keyof typeof s]?.sockets;
+        expect(!!lo, `${f} ${name}`).toBe(!!hi);
+        if (!hi || !lo) continue;
+        for (const k of ['l', 'r'] as const) for (let i = 0; i < 3; i++) expect(Math.abs((lo[k][i] ?? 0) - (hi[k][i] ?? 0)), `${f} ${name} ${k}[${i}]`).toBeLessThanOrEqual(0.02);
+      }
+    }
+    const tris = TIERS.map((t) => KITS[f][t].stats.triangles);
+    expect(tris[0]).toBeGreaterThanOrEqual(tris[1] ?? 0);
+    expect(tris[1]).toBeGreaterThan(tris[2] ?? 0);
+  });
+});
+
+describe('M9.982 QA: texture memory and texel density (pm 42, 35)', () => {
+  it('keeps each formation’s two maps within 11.2 / 2.8 / 0.7 MB (side² × 4 B × 4/3 for mips) at High / Medium / Low', async () => {
+    const cap = { high: 11.2e6, medium: 2.8e6, low: 0.7e6 };
+    for (const f of FORMATIONS)
+      for (const t of TIERS) {
+        const doc = await new WebIO().readBinary(new Uint8Array(readFileSync(new URL(`../../../../assets/refuges/${AUTHORED_IDS[f]}/${t}.glb`, import.meta.url))));
+        const sizes = doc
+          .getRoot()
+          .listTextures()
+          .map((x): [number, number] => {
+            const wh = ImageUtils.getSize(x.getImage() as Uint8Array, x.getMimeType());
+            return wh ? [wh[0], wh[1]] : [0, 0];
+          });
+        expect(sizes, `${f} ${t}`).toHaveLength(2);
+        const bytes = sizes.reduce((a, [w, h]) => a + ((w * h * 4 * 4) / 3), 0);
+        expect(bytes, `${f} ${t}`).toBeLessThanOrEqual(cap[t]);
+      }
+  });
+
+  /** √(uv area ÷ world area) over an instance's triangles: texels per metre, up to the texture side. */
+  function density(mesh: InstancedMesh, i: number): number {
+    const g = mesh.geometry;
+    const pos = g.getAttribute('position') as BufferAttribute;
+    const uv = g.getAttribute('uv') as BufferAttribute;
+    const idx = g.index;
+    const m = new Matrix4();
+    mesh.getMatrixAt(i, m);
+    const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+    const [ua, ub, uc] = [new Vector2(), new Vector2(), new Vector2()];
+    let world = 0;
+    let tex = 0;
+    const n = idx ? idx.count : pos.count;
+    for (let k = 0; k < n; k += 3) {
+      const [i0, i1, i2] = [0, 1, 2].map((o) => (idx ? idx.getX(k + o) : k + o)) as [number, number, number];
+      a.fromBufferAttribute(pos, i0).applyMatrix4(m);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(m);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(m);
+      world += b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+      ua.fromBufferAttribute(uv, i0);
+      ub.fromBufferAttribute(uv, i1);
+      uc.fromBufferAttribute(uv, i2);
+      tex += Math.abs((ub.x - ua.x) * (uc.y - ua.y) - (uc.x - ua.x) * (ub.y - ua.y)) / 2;
+    }
+    return Math.sqrt(tex / world);
+  }
+
+  it.each(FORMATIONS)('keeps every placed piece of the %s within ±25 % of its core’s texel density (High, ×1.9)', (f) => {
+    const off: string[] = [];
+    for (const d of DEFS[f]) {
+      const p = place(f, 'high', d, 1.9);
+      const all = p.rock.flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => ({ name: mesh.name, at: density(mesh, i) })));
+      const core = all.find((x) => /core/.test(x.name));
+      expect(core, `${f} rock ${d.id}: a core`).toBeDefined();
+      for (const x of all) {
+        const r = x.at / (core?.at ?? 1);
+        if (r < 0.75 || r > 1.25) off.push(`rock ${d.id} ${x.name}: ${r.toFixed(2)}× the core`);
+      }
+      p.inst.dispose();
+    }
+    expect(off.slice(0, 12)).toEqual([]);
   });
 });

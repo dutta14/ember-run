@@ -246,6 +246,33 @@ describe('assets:check: refuge kits (contract 2, M9.982 criteria 2, 3)', () => {
   });
 });
 
+describe('M9.982 QA: assets:check rejects malformed kits at every tier (pm 2, 5)', () => {
+  const pile = FIXTURES['test-rock-kit'];
+  const kit = entry(pile?.entry as Partial<ContentEntry>);
+
+  it.each(['medium', 'low'] as const)('names a part missing from the %s tier file only', async (tier) => {
+    const k = structuredClone(pile?.tiers[tier].kit as Kit);
+    k.parts = k.parts.filter((p) => p.name !== 'trail_l');
+    expect(await checkGlb({ path: PATH, bytes: await build({ kit: k }), entry: kit, tier })).toEqual(line('missing part "trail_l"'));
+  });
+
+  it('names every part taller than the entry’s heightM', async () => {
+    const lines = await check(build(pile?.tiers.high), { ...kit, heightM: 1 });
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l).toMatch(/: part "[a-z_]+" is \d+\.\d{2} m tall, over heightM 1$/);
+    expect(lines.some((l) => l.includes('part "core_tall"'))).toBe(true);
+  });
+
+  it('rejects a kit whose parts use two materials, even both named "rock"', async () => {
+    const two = patch(await build({ kit: structuredClone(pile?.tiers.high.kit as Kit) }), (json) => {
+      json.materials?.push(structuredClone(json.materials[0]));
+      const mesh = json.meshes?.[1] as { primitives: { material?: number }[] };
+      for (const p of mesh.primitives) p.material = 1;
+    });
+    expect(await check(two, kit)).toEqual(line('a kit has one material "rock" (found "rock", "rock")'));
+  });
+});
+
 describe('assets:check: manifests and files', () => {
   const J = 'content/fixtures/species/test-quadruped.json';
   const glbs = async (): Promise<Record<string, Uint8Array>> => {

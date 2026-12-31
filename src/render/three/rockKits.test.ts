@@ -5,7 +5,7 @@ import { WebIO } from '@gltf-transform/core';
 import { FIXTURES } from '../../../scripts/assets/make-fixtures';
 import { buildModel, type Kit } from '../../../scripts/assets/models';
 import { QUALITY } from '../../config/look/quality';
-import { ROCK_KIT_3D } from '../../config/look/three/refuges';
+import { REFUGE_GROUND_3D, ROCK_KIT_3D } from '../../config/look/three/refuges';
 import type { Tier } from '../../content/contract';
 import type { ContentRegistry } from '../../content/registry';
 import type { ContentEntry } from '../../content/schema';
@@ -361,6 +361,268 @@ describe('content.rocks (M9.982 pm-spec 26)', () => {
     const scenery = { drawnOf: () => undefined };
     expect(contentFacts(stage, false, scenery)).toBeUndefined();
     expect(contentFacts(stage, true, scenery)?.rocks).toEqual([standIn(of('knoll'))]);
+    g.dispose();
+  });
+});
+
+/** Kit file bytes from a fixture `Kit` (textures dropped, as `bytesOf`). */
+async function bytesOfKit(kit: Kit): Promise<ArrayBuffer> {
+  const io = new WebIO();
+  const doc = await io.readBinary(await buildModel({ kit }));
+  for (const t of doc.getRoot().listTextures()) t.dispose();
+  const b = await io.writeBinary(doc);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+}
+const fixtureKit = (formation: RockFormation, tier: Tier): Kit => FIXTURES[FIXTURE[formation]]?.tiers[tier].kit as Kit;
+const landed = async (): Promise<void> => {
+  await settle();
+  await new Promise((r) => setTimeout(r, 0));
+  await settle();
+};
+const drawn = (g: RefugeGround): Object3D | undefined => g.group.children[0];
+
+describe('M9.982 QA: rock kits that fail, are missing, half-loaded or malformed', () => {
+  it('draws the loaded formation’s kit beside the other formation’s stand-in while that kit has failed', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile'), entryOf('knoll')), async (e, tier) => {
+      if (e.id === ROCK_KIT_IDS.knoll) throw new Error('HTTP 503');
+      return kitOf('pile', tier);
+    });
+    const { g } = groundWith(loader);
+    const [pile, knoll] = [of('pile'), of('knoll')];
+    g.update(frame(), [pile, knoll], -100, -99);
+    await landed();
+    g.update(frame(), [pile, knoll], Math.min(pile.x0, knoll.x0) - 10, Math.max(pile.x1, knoll.x1) + 10);
+    const looks = Object.fromEntries(g.facts().map((f) => [f.formation, f.look]));
+    expect(looks).toEqual({ pile: 'kit', knoll: 'stand-in' });
+    expect(loader.errors).toEqual([`${ROCK_KIT_IDS.knoll} High: HTTP 503`]);
+    g.dispose();
+  });
+
+  it('draws the loaded formation’s kit beside the other formation’s stand-in while that kit is still loading', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile'), entryOf('knoll')), async (e, tier) => {
+      if (e.id === ROCK_KIT_IDS.knoll) await new Promise(() => undefined);
+      return kitOf('pile', tier);
+    });
+    const { g } = groundWith(loader);
+    const [pile, knoll] = [of('pile'), of('knoll')];
+    g.update(frame(), [pile, knoll], -100, -99);
+    await landed();
+    g.update(frame(), [pile, knoll], Math.min(pile.x0, knoll.x0) - 10, Math.max(pile.x1, knoll.x1) + 10);
+    expect(Object.fromEntries(g.facts().map((f) => [f.formation, f.look]))).toEqual({ pile: 'kit', knoll: 'stand-in' });
+    expect(loader.errors).toEqual([]);
+    g.dispose();
+  });
+
+  it('keeps a stand-in rock that is off screen but within the wings’ overhang when the kit arrives, and swaps it only after it leaves', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile')), async (_e, tier) => kitOf('pile', tier));
+    const { g } = groundWith(loader);
+    const pile = of('pile');
+    // Not yet on screen, but its wings could be: x0 − OVERHANG_M ≤ right < x0.
+    const right = pile.x0 - ROCK_KIT_3D.OVERHANG_M + 0.5;
+    g.update(null, [pile], right - 60, right);
+    const node = drawn(g);
+    expect(g.facts()[0]?.look).toBe('stand-in');
+    g.update(frame(), [pile], right - 60, right);
+    await landed();
+    for (let i = 0; i < 3; i++) g.update(frame(), [pile], right - 60, right);
+    expect(drawn(g)).toBe(node);
+    expect(g.facts()[0]?.look).toBe('stand-in');
+    away(g);
+    show(g, pile);
+    expect(g.facts()[0]?.look).toBe('kit');
+    g.dispose();
+  });
+
+  it('keeps the same node for an on-screen stand-in rock across frames after its kit arrives', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('knoll')), async (_e, tier) => kitOf('knoll', tier));
+    const { g } = groundWith(loader);
+    const d = of('knoll');
+    g.update(null, [d], d.x0 - 10, d.x1 + 10);
+    const node = drawn(g);
+    show(g, d);
+    await landed();
+    for (let i = 0; i < 5; i++) show(g, d);
+    expect(drawn(g)).toBe(node);
+    expect(g.facts()).toEqual([standIn(d)]);
+    g.dispose();
+  });
+
+  it('frees the stand-in copy’s own instanced meshes when an unseen rock upgrades to the kit (decision 40)', async () => {
+    const { loader, open } = (() => {
+      let release = (): void => undefined;
+      const gate = new Promise<void>((r) => (release = r));
+      return { loader: new ContentLoader(registryOf(entryOf('pile')), async (_e, tier) => (await gate, kitOf('pile', tier))), open: () => release() };
+    })();
+    const { g } = groundWith(loader);
+    const pile = of('pile');
+    const right = pile.x0 - ROCK_KIT_3D.OVERHANG_M - 1;
+    g.update(frame(), [pile], right - 60, right);
+    const stand = drawn(g) as Object3D;
+    const own: InstancedMesh[] = [];
+    stand.traverse((o) => {
+      if (o instanceof InstancedMesh) own.push(o);
+    });
+    expect(own.length).toBeGreaterThan(0);
+    const t = new Tracker();
+    t.scan(stand);
+    open();
+    await landed();
+    g.update(frame(), [pile], right - 60, right);
+    expect(g.facts()[0]?.look).toBe('kit');
+    expect(drawn(g)).not.toBe(stand);
+    expect(g.group.children).toHaveLength(1);
+    for (const m of own) expect(t.live.has(m)).toBe(false);
+    g.dispose();
+  });
+
+  it('draws the stand-in for every rock when the kit parses but its cores have no mouth sockets', async () => {
+    const broken: Kit = { ...fixtureKit('pile', 'high'), sockets: [] };
+    const loader = new ContentLoader(registryOf(entryOf('pile')), async (e) => parseRockKit(await bytesOfKit(broken), e, ctx));
+    const { g } = groundWith(loader);
+    show(g, of('pile'));
+    await landed();
+    for (const d of rocks.filter((r) => rockFormation(r) === 'pile').slice(0, 4)) {
+      away(g);
+      show(g, d);
+      expect(g.facts()).toEqual([standIn(d)]);
+    }
+    g.dispose();
+  });
+
+  // DEFECT (QA R2 row 9): a ready kit that can't build a rock (`rockKit.place` → null) leaves the rock on the stand-in
+  // with `kit: null`, so the decision-40 upgrade fires on every update while it is ahead: dropped and rebuilt each frame.
+  it.fails('keeps the same stand-in node across frames for an unseen rock whose ready kit can’t build it', async () => {
+    const broken: Kit = { ...fixtureKit('pile', 'high'), sockets: [] };
+    const loader = new ContentLoader(registryOf(entryOf('pile')), async (e) => parseRockKit(await bytesOfKit(broken), e, ctx));
+    const { g } = groundWith(loader);
+    const pile = of('pile');
+    const right = pile.x0 - ROCK_KIT_3D.OVERHANG_M - 1;
+    g.update(frame(), [pile], right - 60, right);
+    await landed();
+    g.update(frame(), [pile], right - 60, right);
+    const node = drawn(g);
+    for (let i = 0; i < 3; i++) g.update(frame(), [pile], right - 60, right);
+    expect(drawn(g)).toBe(node);
+    g.dispose();
+  });
+
+  // DEFECT (QA R2 row 10): the fallback is silent; pm-spec 25 asks for one loader line per kit that can't draw.
+  it.fails('records one loader error when a ready kit can’t build its rocks', async () => {
+    const broken: Kit = { ...fixtureKit('pile', 'high'), sockets: [] };
+    const loader = new ContentLoader(registryOf(entryOf('pile')), async (e) => parseRockKit(await bytesOfKit(broken), e, ctx));
+    const { g } = groundWith(loader);
+    show(g, of('pile'));
+    await landed();
+    away(g);
+    show(g, of('pile'));
+    expect(loader.errors.filter((e) => e.startsWith(ROCK_KIT_IDS.pile))).toHaveLength(1);
+    g.dispose();
+  });
+
+  it('rejects a tier file missing a part after one retry with one error line, and keeps drawing the loaded tier’s kit', async () => {
+    const built: string[] = [];
+    const lowNoTrail: Kit = { ...fixtureKit('pile', 'low'), parts: fixtureKit('pile', 'low').parts.filter((p) => p.name !== 'trail_s') };
+    const loader = new ContentLoader(registryOf(entryOf('pile')), async (e, tier) => {
+      built.push(tier);
+      return parseRockKit(tier === 'low' ? await bytesOfKit(lowNoTrail) : await bytesOf('pile', tier), e, ctx);
+    });
+    const { g } = groundWith(loader);
+    const d = of('pile');
+    show(g, d);
+    await landed();
+    away(g);
+    show(g, d);
+    expect(g.facts()[0]?.kit?.tier).toBe('high');
+    show(g, d, QUALITY.low);
+    await landed();
+    show(g, d, QUALITY.low);
+    expect(built.filter((t) => t === 'low')).toHaveLength(2);
+    expect(loader.errors).toEqual([`${ROCK_KIT_IDS.pile} Low: kit part "trail_s" is not one mesh`]);
+    // The Low display keeps the High kit it already had (ContentSlot keeps what it draws on a failure).
+    expect(g.facts()[0]).toMatchObject({ look: 'kit', kit: { tier: 'high' } });
+    g.dispose();
+  });
+});
+
+describe('M9.982 QA: kit rocks entering and leaving the scene', () => {
+  it('returns live resources to the same level after 20 kit rocks are placed and dropped (pm-spec 19)', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile'), entryOf('knoll')), async (e, tier) => kitOf(e.id.endsWith('knoll') ? 'knoll' : 'pile', tier));
+    const { g } = groundWith(loader);
+    g.update(frame(), rocks, -100, -99);
+    await landed();
+    const t = new Tracker();
+    const cycle = (d: RefugeDefOf<'rock'>): void => {
+      show(g, d);
+      expect(g.facts()[0]?.look).toBe('kit');
+      t.scan(g.group);
+      away(g);
+    };
+    // Warm-up: every rock once, so the kit's lazily cached mirrored parts exist before the count.
+    for (const d of rocks) cycle(d);
+    const base = t.live.size;
+    const twenty = Array.from({ length: 20 }, (_, i) => rocks[i % rocks.length] as RefugeDefOf<'rock'>);
+    for (const d of twenty) cycle(d);
+    expect(g.group.children).toHaveLength(0);
+    expect(t.live.size).toBe(base);
+    g.dispose();
+    expect(t.live.size).toBe(0);
+  });
+
+  it('never mutates the kit’s own part geometry when it builds mirrored rocks', async () => {
+    const kit = await kitOf('pile');
+    if (kit.form !== 'model' || !kit.rockKit) throw new Error('a kit');
+    const src = kit.instantiate().root.children.map((m) => (m as Mesh).geometry);
+    const before = src.map((g) => [...(g.getAttribute('position').array as Float32Array)]);
+    for (const d of rocks.filter((r) => rockFormation(r) === 'pile')) kit.rockKit.place(new Group(), { def: d, detail: 'high', actorBase: 1.9, footAt: () => d.waterY })?.dispose();
+    expect(src.map((g) => [...(g.getAttribute('position').array as Float32Array)])).toEqual(before);
+    kit.dispose();
+  });
+
+  it('places a rock at the same instance matrices whichever order the rocks enter the view', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile'), entryOf('knoll')), async (e, tier) => kitOf(e.id.endsWith('knoll') ? 'knoll' : 'pile', tier));
+    const { g } = groundWith(loader);
+    g.update(frame(), rocks, -100, -99);
+    await landed();
+    const [a, b] = [of('pile'), of('knoll')];
+    const matricesOf = (first: RefugeDefOf<'rock'>, then: RefugeDefOf<'rock'>): number[] => {
+      away(g);
+      show(g, first);
+      g.update(frame(), [first, then], Math.min(first.x0, then.x0) - 10, Math.max(first.x1, then.x1) + 10);
+      const idx = [...g.facts()].findIndex((f) => f.id === a.id);
+      return pieces(g.group.children[idx] as Object3D).flatMap((m) => [...m.instanceMatrix.array]);
+    };
+    expect(matricesOf(a, b)).toEqual(matricesOf(b, a));
+    g.dispose();
+  });
+
+  it('casts and receives shadows on every kit piece and stand-in box (pm-spec 36)', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('pile')), async (_e, tier) => kitOf('pile', tier));
+    const { g } = groundWith(loader);
+    const [pile, knoll] = [of('pile'), of('knoll')];
+    g.update(frame(), [pile], -100, -99);
+    await landed();
+    for (const d of [pile, knoll]) {
+      away(g);
+      show(g, d);
+      const rock = pieces(g.group);
+      expect(rock.length, `${rockFormation(d)}`).toBeGreaterThan(0);
+      for (const m of rock) expect([m.castShadow, m.receiveShadow], `${rockFormation(d)} ${m.name}`).toEqual([true, true]);
+    }
+    expect(g.facts()[0]?.look).toBe('stand-in');
+    g.dispose();
+  });
+
+  it('drops a rock’s content.rocks fact when it leaves, and counts its piece draws as its rock-* meshes', async () => {
+    const loader = new ContentLoader(registryOf(entryOf('knoll')), async (_e, tier) => kitOf('knoll', tier));
+    const { g } = groundWith(loader);
+    const d = of('knoll');
+    show(g, d);
+    await landed();
+    away(g);
+    show(g, d);
+    expect(g.facts()[0]?.kit?.pieceDraws).toBe(pieces(g.group).length);
+    g.update(frame(), [d], d.x1 + REFUGE_GROUND_3D.BEHIND + 50, d.x1 + REFUGE_GROUND_3D.BEHIND + 60);
+    expect(g.facts()).toEqual([]);
     g.dispose();
   });
 });

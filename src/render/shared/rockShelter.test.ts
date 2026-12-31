@@ -119,6 +119,19 @@ describe('rockFormation over the sim’s own rocks (M9.98 decision 57, QA 2026-1
     expect(piles / forms.length).toBeLessThan(0.65);
   });
 
+  it('M9.982 QA (pm 16): uses both formations over seeds 1–50 to 6 km, each within 40–60 %', () => {
+    const forms = Array.from({ length: 50 }, (_, i) => {
+      const w = new World({ seed: i + 1 });
+      w.terrain.ensure(6000);
+      return w.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
+    })
+      .flat()
+      .map(rockFormation);
+    const share = forms.filter((f) => f === 'pile').length / forms.length;
+    expect(share).toBeGreaterThanOrEqual(0.4);
+    expect(share).toBeLessThanOrEqual(0.6);
+  });
+
   it('gives the same rock the same formation in a fresh world with the same seed', () => {
     for (const seed of [3, 6, 7, 11, 42]) expect(plannedRocks(seed).map(rockFormation)).toEqual(plannedRocks(seed).map(rockFormation));
   });

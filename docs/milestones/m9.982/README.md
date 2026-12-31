@@ -86,6 +86,71 @@ The owner approved the preview (decision 52). Commits `4fb78f0` (swap, stand-in,
 | E2E | None run locally (owner rule); `e2e/m9982-rock-kit.spec.ts` added and `m9-registry.spec.ts` updated: runs at first push |
 | Bundle (pm-spec 46, `gzip -9`) | `ThreeRenderer` 289,519 B at `39ada3e` → 290,030 B (**+511 B**, owner exception, decision 57); Vite gzip 301.18 kB (WP-3) → 294.71 kB. `index` 96,115 → 96,116 B. No `.glb` in any JS chunk |
 
+## QA (Game QA, 2026-12-30, at `c9c593d`)
+
+Scope: `git diff 8fe5295..HEAD` against the pm-spec's 64 criteria. QA added 29 unit tests (2 of them `it.fails`, pinning R2 rows 8 and 9) and one E2E test (type-checked only; it runs at first push). Product code is unchanged. After QA, `test:run` has 166 files and 3,608 tests: 3,606 pass and 2 are expected failures (before QA: 3,579). `typecheck`, `typecheck:e2e`, `knip` and `build` pass. `git diff 39ada3e -- src/sim src/agents` is empty, and `git ls-files` holds no image now or at `39ada3e`.
+
+**What the code does with a rock placed before its kit loaded (decision 40).** `RefugeGround.update` (`refugeGround.ts:115`) drops a stand-in rock and re-places it from the kit once that formation's kit is ready, but only while `x0 − OVERHANG_M > right`, i.e. its wings can't be in view yet. A rock already on screen, or within the 3 m overhang of the right edge, keeps the stand-in (same node, every frame) until it leaves, then takes the kit. The README's "Still weak" line, decision 53 and the E2E comment say every such rock "stays grey boxes until it leaves". They are wrong for rocks still ahead (R2 row 10). The ★ tests in `rkl` pin both behaviours.
+
+**PM criteria → tests.** `rk` = `refugeKinds/rockKit.test.ts`, `rks` = `refugeKinds/rockKitShipped.test.ts`, `si` = `refugeKinds/rockStandIn.test.ts`, `rkl` = `render/three/rockKits.test.ts`, `rg` = `refugeGround.test.ts`, `rs` = `render/shared/rockShelter.test.ts`, `va` = `scripts/assets/validate.test.ts`, `sc` = `content/schema.test.ts`, `ct` = `content/contract.test.ts`, `ld` = `content/loader.test.ts`, `e82` = `e2e/m9982-rock-kit.spec.ts`, `e9` = `e2e/m9-registry.spec.ts`. Close-ups: `scripts/out/m998/close/authored/` (desktop ×1.9, 1× and 2×, every tier, calm/fire/apron, `compare-*` side by side), `authored-phone/` (844 × 390, Low), `authored-x1/` (×1). ★ marks a test QA added.
+
+| # | Covered by |
+| --- | --- |
+| 1 | `ct` "says which contract version it is", "names every bone, socket, … kit part …". `sc` "rejects an unsupported contract version, and still accepts contract 1 beside contract 2". Fixtures: `npm run assets:fixtures` (WP-0) |
+| 2 | `sc` "names a part outside the kit names, a missing core and mixed wing families". `va` "names a missing part", "names an undeclared mesh node". ★`va` "names a part missing from the medium / low tier file only" |
+| 3 | `sc` "requires exactly the two mouth sockets…". `va` "names a missing socket under a core", "rejects sockets 4.4 m apart, and a socket off trail level". `rks` "finds both cores’ own sockets in every tier…" |
+| 4 | `va` "rejects a part whose origin is not at its foot". ★`va` "names every part taller than the entry’s heightM" |
+| 5 | `va` "rejects a third image, a second-name material and a texture under the tier cap". ★`va` "rejects a kit whose parts use two materials, even both named "rock"" |
+| 6 | `va` "rejects triangles over the refuge budget (4,000 at High)". `ct` "lists every budget number…". File-byte ceilings: `assets:check` (README WP-4) |
+| 7 | ★`rks` "keeps the pile’s / knoll’s parts and mouth sockets within ±0.02 m across tiers, triangles High ≥ Medium > Low" (shipped kits). Not in `checkKit` (R2 row 14) |
+| 8 | `va` "passes the pile fixture at every tier, and the knoll fixture" plus the negative cases above. `rkl` WP-0 block |
+| 9 | `rk` "lands the mouth sockets on shelter.x0 and shelter.x1…". `rkl` "lands the %s kit’s mouth sockets on the shelter…" |
+| 10 | `rks` "lets the camera see every sheltered head in the pile / knoll…", "opens the pile’s gap at least PILE_GAP_FOX…" |
+| 11 | `rk` "covers [x0, x1] at ground level…", "thins the pile toward its ends and ends the knoll on a cap…" |
+| 12 | `rk` "overlaps every pair of neighbouring pieces…", "seats the sockets on the crack floor and every wing on or into the drawn ground on a slope" |
+| 13 | `rk` "keeps the scale limits…", "mirrors the left wings…", "repeats only trail_s on the pile…". `rks` mirrored-wing frames (3 tests). ★`rkl` "never mutates the kit’s own part geometry when it builds mirrored rocks" |
+| 14 | `rk` "stands at most heightM (9 m) over the base with plants included…", "keeps the front out of the run band…" |
+| 15 | `rk` "counts each placed copy within the refuge budget". `rks` "assembles every plannable rock of both kits…" (vacuous on a null assembly, R2 row 11). ★`rks` "builds every integer span × mouth inset × mass of the pile / knoll, and every rock seeds 1–30 plan, within 4,000 / 2,400 / 1,200 at every scale" (1,650+ shapes each, none null). README table: review |
+| 16 | `rk` "is deterministic…", "varies the wings by seed…". `rkl` "is deterministic: the same rock places the same pieces at the same matrices". ★`rkl` "places a rock at the same instance matrices whichever order the rocks enter the view". ★`rs` "uses both formations over seeds 1–50 to 6 km, each within 40–60 %" |
+| 17 | `rk` "puts plants at the pieces’ feet, never in the mouth…". Close-ups `authored/calm-*` |
+| 18 | `rks` dressing block (arch veil, veils inside the opening, a veil in front of every deeper row, the worn patch over the mouth). Close-ups |
+| 19 | `rg` "frees each rock’s geometry, veils and instanced plants when it scrolls away…". `rkl` "shares the kit’s geometry and material across rocks…", "frees every kit and rock resource on dispose". ★`rkl` "returns live resources to the same level after 20 kit rocks are placed and dropped". ★`rkl` `it.fails` "keeps the same stand-in node across frames for an unseen rock whose ready kit can’t build it" (R2 row 8) |
+| 20 | `rg` "rebuilds once on a tier change…", "rebuilds a placed rock once when the actor scale changes…". `rkl` "moves kit rocks to a new tier only once it has loaded, then frees the old tier’s kit" |
+| 21 | `criticalBoot.test` (no rock in the critical preload). `rkl` "requests each formation’s kit once from the rocks ahead…". `PREFETCH_M` superseded by decision 26 |
+| 22 | Superseded at WP-4: the procedural rock is deleted (decisions 53, 54). Was covered at WP-0–3 |
+| 23 | `si` "builds every plannable pile / knoll on every tier…", "draws one untextured, unmirrored box set…". `rkl` "draws the stand-in and requests nothing while the manifest has no kit", "falls back to the stand-in for good when a kit fails…". ★`si` "assembles every integer span × mouth inset × mass of the pile / knoll within the Low budget (1,200 triangles)…", ★`si` "places the same stand-in rock at the same matrices every time…". ★`rkl` "draws the loaded formation’s kit beside the other formation’s stand-in while that kit has failed / is still loading", ★"draws the stand-in for every rock when the kit parses but its cores have no mouth sockets" |
+| 24 | `rkl` "requests each formation’s kit once… keeps a rock placed while loading on the stand-in…", "gives a rock placed while its kit loaded the kit once it arrives, if the rock is still out of sight (decision 40)". ★`rkl` "keeps a stand-in rock that is off screen but within the wings’ overhang…", ★"keeps the same node for an on-screen stand-in rock across frames after its kit arrives", ★"frees the stand-in copy’s own instanced meshes when an unseen rock upgrades to the kit" |
+| 25 | `ld` "retries a failing non-critical entry once…", "keeps the last good handle when a later tier fails". `rkl` "falls back to the stand-in for good when a kit fails, with one loader error per tier". ★`rkl` "rejects a tier file missing a part after one retry with one error line, and keeps drawing the loaded tier’s kit". ★`rkl` `it.fails` "records one loader error when a ready kit can’t build its rocks" (R2 row 9) |
+| 26 | `rkl` "reports every placed rock’s formation, look and sockets with diagnostics({ content: true }) only". ★`rkl` "drops a rock’s content.rocks fact when it leaves, and counts its piece draws as its rock-* meshes". tech.md §5.9: review |
+| 27 | `e82` first test (pending first push). Seed 6 only, and it accepts `stand-in` (R2 row 13) |
+| 28 | ★`e82` "with the kit files aborted, the first rock draws the stand-in on the shelter and the loader records one line per kit" (type-checked, pending first push; sheltering and `drawnInShelter` are not asserted) |
+| 29–34 | Evidence-only: close-ups `authored/calm-*`, `fire-*`, `apron-*`, `compare-{pile,knoll}-*` (all tiers, 1× and 2×) and `authored-phone/`. Ratios and ΔE: README WP-3. Owner preview: decision 52 |
+| 35 | ★`rks` "keeps every placed piece of the pile / knoll within ±25 % of its core’s texel density (High, ×1.9)" (measured 0.90–1.07×). Seams at 2×: close-ups `authored/*-high-2x.png` |
+| 36 | `rks` "takes the scenery’s full depth fog…", "pulls only the knoll’s turf toward the meadow…". ★`rkl` "casts and receives shadows on every kit piece and stand-in box". Fire warming: close-ups `authored/fire-*` |
+| 37, 38 | Evidence-only: close-ups (`authored-phone/`, `authored/compare-*`). Inset and landmark distance not re-shot by QA |
+| 39, 40 | Owner preview: decision 52 (2026-12-30) |
+| 41 | `rk` and ★`rks` budget tests (above). Scene triangles: README WP-3 (manual) |
+| 42 | ★`rks` "keeps each formation’s two maps within 11.2 / 2.8 / 0.7 MB…". Download bytes: README WP-3 |
+| 43–46 | Evidence-only: README WP-3/WP-4 measurements (draws, frame deltas, phone, bundle +511 B, decision 57). Not re-measured by QA |
+| 47 | `e2e/m98-frame-budget.spec.ts` (pending first push) |
+| 48–51 | `assets:check` (`62 entries, 21 files, contract v2, OK`) and `asset-report.md`: asset-check and review |
+| 52 | `generators.guard.test` "has a generator for every production manifest…". `knip` passes. Review of the deletions (decision 54) |
+| 53 | Full suite green; the kept modules' tests pass |
+| 54 | GOLDEN and the sim pins pass; `git diff 39ada3e -- src/sim src/agents` empty (QA re-ran it) |
+| 55 | `renderParity` (`6bdfd2c`, decision 56), `valuePins.moved` (decision 55): review |
+| 56 | `e9` updated (the rock left the registry, decision 54; pending first push). `m4-refuges` and `m998-rock-shelter` unchanged |
+| 57–63 | Review: decisions.md, R5, this ledger, R3, the live docs, README Evidence |
+| 64 | `git ls-files` images: 0 at `39ada3e` and at HEAD; no image added in `39ada3e..HEAD` (QA checked) |
+
+**Counts.** Of 64 criteria:
+- **Tested by a unit test (33):** 1–21, 23–26, 35, 36, 41, 42 and 52–55. Some also carry shots.
+- **E2E, pending first push (4):** 27, 28, 47 and 56.
+- **Evidence-only, close-ups or owner preview (14):** 29–34, 37–40 and 43–46.
+- **Asset-check or review only (12):** 48–51 and 57–64.
+- **Superseded (1):** 22.
+
+No [unit] criterion is untested. Before QA, 7, 35 and 42 had no test, and 15 and 23 were only partly covered.
+
 ## R2 defect ledger
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -97,6 +162,13 @@ The owner approved the preview (decision 52). Commits `4fb78f0` (swap, stand-in,
 | 5 | M9.982 | Asset agent | Integration | Minor | Render (art) | — | A lit strip of tunnel wall inside the right edge of the knoll's mouth | `6ead86b` |
 | 6 | M9.982 | Game engineer | Integration | Major | Render | — | At Low, rays at −35° (pile) and 0° (knoll's hollow) passed under the rock to lit ground | `6ead86b` |
 | 7 | M9.982 | Architect | Owner preview prep | Major | Render (look) | — | The kit read smooth, pale grey and untextured; white shards at seams; turf off the meadow: the kit wore the actor look (rim, lift, 35 % fog), not the scenery's | `2315fc7` |
+| 8 | M9.982 | Game QA | QA | Minor | Render (performance) | — | **The stand-in is rebuilt every frame.** A kit can load and parse but still fail to build a rock: `rockKit.place` returns null, e.g. when its cores lack mouth sockets. `place()` (`refugeGround.ts:180–189`) then draws the stand-in with `kit: null`, so decision 40's upgrade test (`refugeGround.ts:115`) passes again on every update. A rock still ahead is dropped and rebuilt every frame, each time allocating the worn patch, veils, plants and instanced meshes (against pm 19). Shipped kits build every plannable rock (★grid), so this needs a bad kit. Repro: ★`rkl` `it.fails` "keeps the same stand-in node across frames for an unseen rock whose ready kit can’t build it" | — |
+| 9 | M9.982 | Game QA | QA | Minor | Diagnostics | — | **The fallback is silent.** When a ready kit can't build a rock, the rock falls back to the stand-in with no loader line (pm 25: one line per failure). `content.rocks` shows `stand-in` with no reason. Repro: ★`rkl` `it.fails` "records one loader error when a ready kit can’t build its rocks" | — |
+| 10 | M9.982 | Game QA | QA | Minor | Records | — | **Six places misdescribe the code.** Each conflicts with decision 40's code (a rock placed before its kit loaded takes the kit unseen while `x0 − OVERHANG_M > right`; only rocks in or near view keep the stand-in until they leave) or with the swap (the stand-in replaced the procedural rock):<br>• README "Still weak" bullet 7: "stays grey boxes until it leaves"<br>• decisions.md row 53: "keeps it until it leaves"<br>• `e2e/m9982-rock-kit.spec.ts:32` comment<br>• `rockKits.ts:18`: "the procedural rock draws"<br>• the `rockKit.test.ts:302` title: "the caller draws the procedural rock"<br>• decisions.md row 28: "(or the procedural rock)" | — |
+| 11 | M9.982 | Game QA | QA | Minor | Unit coverage | — | **A budget test could not fail on a missing rock.** `rockKitShipped.test.ts` "assembles every plannable rock of both kits within 4,000 / 2,400 / 1,200…" guards with `if (a)`, so a rock that fails to assemble (null) passes silently. It also sampled only 27 shapes. ★`rks` grid: every integer span × inset, 4 heights × 3 depths, plus seeds 1–30's real rocks, all tiers and scales; none null, none over | QA commit |
+| 12 | M9.982 | Game QA | QA | Minor | Unit coverage | — | **Untested [unit] criteria.** Before QA, these had no unit test:<br>• the stand-in's ≤ 1,200-triangle budget and its determinism (pm 23)<br>• cross-tier sockets and triangle order (7)<br>• texel density (35), texture memory (42) and shadows (36)<br>• validator rules for two materials, a part missing from Medium or Low only, and heightM (2, 4, 5)<br>• half-loaded kits (one formation failed or loading)<br>• a tier file missing a part going through the retry with one line, keeping the loaded tier (25)<br>• the overhang boundary of the upgrade, and the stand-in copy freed on upgrade (24)<br>• 20 kit rocks through `RefugeGround` returning to baseline (19)<br>• the `content.rocks` fact going with its rock (26)<br>• the pm 16 formation share over seeds 1–50 to 6 km | QA commit |
+| 13 | M9.982 | Game QA | QA | Minor | E2E coverage | — | **E2E gaps.** pm 28 (kit `.glb` aborted → stand-in, one loader line) had no E2E; ★`e82` adds it (type-checked; the sheltering half is not asserted). pm 27 is weaker than the spec: `e82` drives seed 6 only and accepts `look: 'stand-in'`, where pm 27 asks for `look: 'kit'` on seeds 6 and 7. Left to the engineer (decision 40 makes `kit` reachable when the kit loads before the rock comes within `OVERHANG_M`) | Partly: QA commit (28) |
+| 14 | M9.982 | Game QA | QA | Observation | Asset pipeline | — | **Gaps in the asset checks.** `assets:check`'s `checkKit` checks each tier alone: pm 7's cross-tier sockets (±0.02 m) and triangle order High ≥ Medium > Low are not checked (QA's ★`rks` test covers the shipped kits only). `parseRockKit` (`gltf.ts:198`) silently takes the first part's material when parts differ; the validator rejects such a file, so only an unvalidated swap fixture reaches it | — |
 
 ## Still weak
 

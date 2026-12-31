@@ -5,6 +5,7 @@ import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 import type { RefugeDefOf } from '../../../sim/terrain';
 import { rockFormation, type RockFormation } from '../../shared/rockShelter';
 import { createFogUniforms } from '../materials';
+import { assembleRock } from './rockKit';
 import { blocksGeometry, rockStandIn } from './rockStandIn';
 
 function rock(x0: number, span: number, inset: number, height: number, depth: number, seed: number): RefugeDefOf<'rock'> {
@@ -95,5 +96,44 @@ describe('rockStandIn (M9.982 decision 10 after the swap: the code-built rock wh
     for (const o of slot.children) if (o instanceof InstancedMesh) o.dispose();
     for (const o of slot.children) if (o instanceof Mesh && !(o instanceof InstancedMesh)) o.geometry.dispose();
     expect(live.size).toBe(0);
+  });
+});
+
+describe('M9.982 QA: the stand-in’s budget and determinism (pm 23, 16)', () => {
+  it.each(['pile', 'knoll'] as const)('assembles every integer span × mouth inset × mass of the %s within the Low budget (1,200 triangles) on every tier and scale', (formation) => {
+    const s = rockStandIn({ fog: createFogUniforms() }, formation);
+    const bad: string[] = [];
+    let n = 0;
+    for (let span = 20; span <= 30; span++)
+      for (let inset = 6; inset <= span - 10; inset++)
+        for (const h of [4, 6, 8])
+          for (const depth of [6, 12]) {
+            const d = as(formation, 600, span, inset, h, depth, span * 131 + inset * 17 + h + depth);
+            for (const detail of ['high', 'medium', 'low'] as const)
+              for (const actorBase of [1, 1.25, 1.9, 2.2]) {
+                n++;
+                const a = assembleRock(d, detail, actorBase, s.shapes, () => d.waterY);
+                if (!a || a.triangles > 1200) bad.push(`${detail} ×${actorBase} span ${span} inset ${inset} ${h}×${depth}: ${a ? a.triangles : 'not built'}`);
+              }
+          }
+    expect(n).toBeGreaterThan(5000);
+    expect(bad.slice(0, 12)).toEqual([]);
+    s.dispose();
+  });
+
+  it('places the same stand-in rock at the same matrices every time, whatever was placed before it', () => {
+    const s = rockStandIn({ fog: createFogUniforms() }, 'pile');
+    const [d, other] = defsOf('pile') as [RefugeDefOf<'rock'>, RefugeDefOf<'rock'>];
+    const read = (): number[] => {
+      const slot = new Group();
+      const inst = s.place(slot, { def: d, detail: 'medium', actorBase: 1.9, footAt: () => d.waterY });
+      const out = slot.children.flatMap((o) => (o instanceof InstancedMesh ? [...o.instanceMatrix.array] : []));
+      inst?.dispose();
+      return out;
+    };
+    const first = read();
+    s.place(new Group(), { def: other, detail: 'high', actorBase: 1, footAt: () => other.waterY })?.dispose();
+    expect(read()).toEqual(first);
+    s.dispose();
   });
 });
