@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Mesh, type MeshLambertMaterial, type Object3D, type Texture } from 'three';
+import { Box3, Group, InstancedMesh, Mesh, type MeshLambertMaterial, type Object3D, type Texture } from 'three';
 import type { RefugeDef, RefugeDefOf } from '../../sim/terrain';
 import type { ContentLoader } from './content/loader';
 import { onScreen } from './content/onScreen';
@@ -27,9 +27,11 @@ function kitFact(tier: string, node: Object3D): RockKitFact {
   let uv = true;
   let tangent = true;
   let pieceDraws = 0;
+  let core: string | null = null;
   node.traverse((o) => {
     if (!(o instanceof InstancedMesh) || !o.name.startsWith('rock-')) return;
     pieceDraws++;
+    if (o.name.startsWith('rock-core_')) core = o.name.slice(5);
     m ??= o.material as MeshLambertMaterial;
     uv &&= !!o.geometry.getAttribute('uv');
     tangent &&= !!o.geometry.getAttribute('tangent');
@@ -43,6 +45,8 @@ function kitFact(tier: string, node: Object3D): RockKitFact {
     uv: pieceDraws > 0 && uv,
     tangent: pieceDraws > 0 && tangent,
     pieceDraws,
+    core,
+    top: +new Box3().setFromObject(node).max.y.toFixed(2),
   };
 }
 

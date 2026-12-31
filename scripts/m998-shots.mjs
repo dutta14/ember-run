@@ -234,6 +234,81 @@ async function rockClip(page, rock) {
   return { x, y, width: Math.max(10, Math.min(vp.width, Math.max(...xs)) - x), height: Math.max(10, Math.min(vp.height, Math.max(...ys)) - y) };
 }
 
+/** Turf ΔE target (M9.982 decision 63, round 3): upper turf against the meadow, CIE76, every tier. */
+const TURF_DE_MAX = 8;
+
+/**
+ * M9.982 decision 65: the knoll's upper turf against the meadow, measured on the drawn frame. Turf: pixels whose green
+ * leads red and blue by over 10 % of their sum (the kit shader's own turf test, `TURF_GREEN`), and not in deep
+ * shade (channel sum ≥ 90), in the dome's upper band (70–100 % of 90 % of its drawn top, `kit.top`, the middle 60 % of its span:
+ * above the mouth's stones). Meadow: the ground strip 3–8 m before the
+ * rock, 0.5–3 m in front of the lane. Each side's mean colour to CIELAB (sRGB, D65), then CIE76. Null on a pile.
+ */
+async function turfDE(page, rock) {
+  const facts = await page.evaluate(() => window.__ember.diagnostics({ content: true }).content?.rocks ?? []);
+  const fact = facts.find((f) => f.id === rock.id);
+  if (fact?.formation !== 'knoll' || !fact.kit) return null;
+  const png = (await page.screenshot()).toString('base64');
+  return page.evaluate(
+    async ([png, rock, drawnTop]) => {
+      const w = window.__ember.world;
+      const gy = w.terrain.heightAt((rock.x0 + rock.x1) / 2);
+      const top = (drawnTop - gy) * 0.9;
+      const box = (pts) => {
+        const s = window.__ember.projectToScreen(pts);
+        const xs = s.map((p) => p.x);
+        const ys = s.map((p) => p.y);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      };
+      const mid = (rock.x0 + rock.x1) / 2;
+      const half = (rock.x1 - rock.x0) * 0.3;
+      const face = box([[mid - half, gy + top * 0.7, 0], [mid + half, gy + top, 0]]);
+      const ground = box([[rock.x0 - 8, gy, 3], [rock.x0 - 3, gy, 0.5]]);
+      const img = new Image();
+      img.src = `data:image/png;base64,${png}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const k = img.width / window.innerWidth;
+      const mean = ([x0, y0, x1, y1], turf) => {
+        const [a, b] = [Math.max(0, Math.round(x0 * k)), Math.max(0, Math.round(y0 * k))];
+        const d = g.getImageData(a, b, Math.max(1, Math.round((x1 - x0) * k)), Math.max(1, Math.round((y1 - y0) * k))).data;
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const [r, gg, bb] = [d[i], d[i + 1], d[i + 2]];
+          const t = r + gg + bb;
+          if (t < 6 || (turf && (t < 90 || (gg - Math.max(r, bb)) / t <= 0.1))) continue;
+          sum[0] += r;
+          sum[1] += gg;
+          sum[2] += bb;
+          n++;
+        }
+        return n ? { rgb: sum.map((v) => v / n), n } : null;
+      };
+      const lab = ([r, g2, b]) => {
+        const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const [R, G, B] = [lin(r), lin(g2), lin(b)];
+        const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+        const X = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
+        const Y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
+        const Z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+        return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+      };
+      const t = mean(face, true);
+      const m = mean(ground, false);
+      if (!t || !m) return { de: null, turfPx: t?.n ?? 0, meadowPx: m?.n ?? 0 };
+      const [L1, A1, B1] = lab(t.rgb);
+      const [L2, A2, B2] = lab(m.rgb);
+      return { de: +Math.hypot(L1 - L2, A1 - A2, B1 - B2).toFixed(1), turf: t.rgb.map(Math.round), meadow: m.rgb.map(Math.round), turfPx: t.n };
+    },
+    [png, rock, fact.kit.top],
+  ).then((r) => ({ ...r, core: fact.kit.core, max: TURF_DE_MAX, ok: r.de !== null && r.de <= TURF_DE_MAX }));
+}
+
 /** Close-ups: (ii) calm, sheltered, (iii) fire alongside and the near apron alight, cropped to the rock, every tier at 1× and 2×. */
 async function close() {
   const dir = join('scripts/out/m998/close', label);
@@ -262,7 +337,8 @@ async function close() {
         await page.addStyleTag({ content: '.pause,.app-debug{visibility:hidden !important}' });
         await page.waitForTimeout(1200);
         await page.screenshot({ path: join(dir, `calm-${tag}.png`), clip: await rockClip(page, rock) });
-        rows[`calm-${tag}`] = { at: await state(page, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock };
+        rows[`calm-${tag}`] = { at: await state(page, rock.id), core: await page.evaluate((id) => window.__ember.diagnostics({ content: true }).content?.rocks?.find((f) => f.id === id)?.kit?.core ?? null, rock.id), shelters: await page.evaluate(() => window.__ember.diagnostics({ shelter: true }).shelters ?? null), def: rock, turf: await turfDE(page, rock) };
+        if (rows[`calm-${tag}`].turf) console.log(tag, 'turf', JSON.stringify(rows[`calm-${tag}`].turf));
         await page.close();
       }
       if (want('fire')) {

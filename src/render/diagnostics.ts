@@ -181,6 +181,10 @@ export interface RockKitFact {
   tangent: boolean;
   /** Draw calls the rock's pieces take (one instanced mesh per part and mirror). */
   pieceDraws: number;
+  /** The core the assembler chose (`core_low` or `core_tall`; M9.982 decision 64). */
+  core: string | null;
+  /** World y of the drawn rock's top (m), from its pieces' bounds. */
+  top: number;
 }
 
 /** One gameplay view's content (pm-spec §4): the handle it draws and how many copies it drew on the last frame. */
