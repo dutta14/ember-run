@@ -211,7 +211,7 @@ CI run 52901656827 on PR #29 failed in build, e2e (8) and asset-preview. R2 rows
 | GOLDEN, terrain and late-game parity unchanged; render parity re-pinned only for the rock | **Met.** `git diff 39ada3e -- src/sim src/agents` empty; GOLDEN, sim and value pins unchanged; seven render-parity phases re-pinned alone in `6bdfd2c` |
 | The procedural rock code is gone | **Met.** `4fb78f0` deletes `rockOutcrop`, `rockBoulder`, `rockShade`, `rockMaterial`, `rockFit`, the `refuge-rock` generator and entry and the `test-rock` fixture. A code-built stand-in (decision 10) draws while a kit is missing, loading or failed |
 | Bundle (pm 46) | **Met with an exception:** `ThreeRenderer` +698 B (+659 B at the fix pass, +39 B for decision 60's diagnostic) `gzip -9` over `39ada3e`, accepted provisionally by the architect while the owner was away (decision 58); the owner confirms in the PR |
-| E2E | **Pending the first push** (with M9.98, one PR). New specs: `e2e/m9982-rock-kit.spec.ts` (pm 27 on seeds 6 and 7, pm 28) |
+| E2E | **Met.** First push: run 52901656827 failed on the dist guard, the seed-6 kit spec and five preview timeouts (R2 rows 15–17), fixed in decisions 59–61. [52906746578](https://github.com/dutta14/ember-run/actions/runs/52906746578) at `3f56be5` is green: all 24 jobs, including `e2e/m9982-rock-kit.spec.ts` with the strict `kit` check |
 
 ## Effort (R3)
 
@@ -221,7 +221,7 @@ CI run 52901656827 on PR #29 failed in build, e2e (8) and asset-preview. R2 rows
 | Owner hours | About 20 minutes: chose the authored rock over more procedural passes, allowed the Blender install, looked at the kits in Blender and in game, and said to prepare the PR |
 | Agent sessions | Orchestrator (Architect, art direction, research lane); PM; designer; game engineer (one session: WP-0, WP-3, WP-4, fix pass); asset agent (one session, two rounds, headless Blender); game QA; code review; 2 coder sessions; 1 adjudicator session |
 | Models | Coders pinned (`claude-opus-5.6`, `gpt-6.1-sol`); adjudicator `gemini-4-neon` (RD18). The orchestrator ran in Auto mode and the other agents on the harness default; their models weren't recorded |
-| Review/fix loops | Two asset rounds (the knoll reworked after the art review); one look fix found while preparing the owner preview (row 7); code review clean; QA 5 Minor and 1 Observation, fixed |
+| Review/fix loops | Two asset rounds (the knoll reworked after the art review); one look fix found while preparing the owner preview (row 7); code review clean; QA 5 Minor and 1 Observation, fixed; the first CI run failed 7 of 24 jobs (3 causes), fixed |
 
 ## Still weak
 
@@ -238,7 +238,7 @@ CI run 52901656827 on PR #29 failed in build, e2e (8) and asset-preview. R2 rows
 
 | Item | Record |
 | --- | --- |
-| Units extracted | 58 `decisions.md` units (M9.982's); no new or changed owner-level units (the M9.982 row was extracted at M9.98's closeout). 14 R2 rows |
+| Units extracted | 58 `decisions.md` units (M9.982's); no new or changed owner-level units (the M9.982 row was extracted at M9.98's closeout). 14 R2 rows. Decisions 59–61 and R2 rows 15–17 (the first CI run's fixes) came after the coding pass and are coded at M9.985's closeout |
 | Coded | Batches A27 (58 units) and B11 (14 rows), both pinned coders, blind. Decisions κ origin 1.00, trigger 0.73, kind 0.79, authority 1.00, level 0.62, multi 0.68, supersedes 0.87. Defects κ found_by 0.65, area 1.00, severity 1.00, escaped 0.57, fixed 0.00 (13 of 14 agree; PABAK 0.90). 39 disputed codes on 32 units were adjudicated blind (RD18, seed 20261244): 19 matched coder 1 and 20 coder 2. None left `abstain` |
 | Roadmap research work | None for this row |
 | Paper data status | Papers 1 and 2 have M9.982 closeout rows; `full-pass.md` gaps 32–34 |
