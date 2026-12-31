@@ -497,14 +497,6 @@ function topIn(f: RockFormation, pl: KitPlacement, a: number, b: number): number
   return top;
 }
 
-/**
- * The most a wing's inner end may stand over the staircase on the shipped round-2 pile (decision 42), metres: off the
- * core's end, and off another trail's outer end. Measured, all scales and plannable rocks: 0.13 and 0.53.
- * Asset round 3 (decision 65) re-authors the staircase: when it merges, both go to 0 and the test is strict (any rise
- * over `STAIR_RISE` fails).
- */
-const STAIR_OVER = { core: 0.15, trail: 0.55 } as const;
-
 describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the real kit)', () => {
   it('descends outward on the drawn silhouette: each wing’s inner end at most 10 % over its neighbour’s outer end', () => {
     const rises: string[] = [];
@@ -523,10 +515,8 @@ describe('the pile’s staircase (design-spec §2.1, decision 25 deferred to the
             const nbOut = side < 0 ? topIn('pile', inner, inner.x0, inner.x0 + 1.5) : topIn('pile', inner, inner.x1 - 1.5, inner.x1);
             const base0 = d.waterY;
             const over = wingIn - base0 - (ROCK_KIT_3D.STAIR_RISE * (nbOut - base0) + 0.05);
+            // Strict since asset round 3 (decision 67): no joint rises over `STAIR_RISE`.
             if (over > 0) {
-              // Decision 42: the assembler scales to the aspect floor and sinks 30 %; what the round-2 trails' low
-              // outer ends leave over that is pinned here, so a kit or assembler change that makes it worse fails.
-              if (over <= (inner.part.startsWith('core') ? STAIR_OVER.core : STAIR_OVER.trail)) continue;
               rises.push(`×${base} rock ${d.id} side ${side} ${w.part}: ${(wingIn - base0).toFixed(2)} over ${inner.part} ${(nbOut - base0).toFixed(2)}`);
             }
             if (w.top > inner.top + 0.05) rises.push(`×${base} rock ${d.id} side ${side} ${w.part} stands over ${inner.part}`);
@@ -574,12 +564,12 @@ const place0 = (f: RockFormation, t: (typeof TIERS)[number], d: RefugeDefOf<'roc
   assembleRock(d, t, base, KITS[f][t].rockKit.shapes, flat(d))?.placements[0];
 
 /**
- * Decision 65: the cores whose shell is known open behind the mouth on a shipped tier (`formation tier core`). The
- * round-2 knoll's Low `core_low` is a hollow shell (its interior is measured only from 1.5 m in, its back open), so a
- * sight line through its mouth reaches the ground 7–9 m in, unveiled. Cores here must still show it (the pin can't go
- * stale); asset round 3 rebuilds the knoll's Low tier, and this empties.
+ * Decision 68: the one gap asset round 3 left: a hole in the knoll's Low `core_low` left inner wall (core-local y 1.5–1.9 m,
+ * z 0.96–1.80 m, 2.0–2.85 m behind the sockets; 0.2 × 0.2 m on Medium, which no sight line here meets). Only a +35° line
+ * entering 1.6–2.0 m over the floor may pass through it, and one must (the pin can't go stale). Round 3.1 closes it and
+ * this goes.
  */
-const SHELL_OPEN = new Set(['knoll low core_low']);
+const WALL_GAP = { key: 'knoll low core_low', deg: 35, y: [1.6, 2.0] } as const;
 
 describe('no background through the opening at 0 and ±35° yaw (design-spec §1.2 and checklist 3, asset request j)', () => {
   // The camera's rise, swung about y; a sight line in through the mouth must end on rock, never on what lies behind.
@@ -590,8 +580,8 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
   for (const f of FORMATIONS)
     it(`ends every sight line through the ${f}’s mouth on rock, every tier, ×1.9 and ×2.2`, () => {
       const through: string[] = [];
-      const shown = new Set<string>();
       let rays = 0;
+      let gapRays = 0;
       for (const t of TIERS)
         for (const base of [1.9, 2.2])
           for (const d of DEFS[f]) {
@@ -600,7 +590,7 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
             const floor = crackFloor(d, flat(d));
             const core = KITS[f][t].rockKit.shapes[p.inst.mouth ? (place0(f, t, d, base) as KitPlacement).part : 'core_tall'];
             const c0 = place0(f, t, d, base) as KitPlacement;
-            const open = SHELL_OPEN.has(`${f} ${t} ${c0.part}`);
+            const gap = `${f} ${t} ${c0.part}` === WALL_GAP.key;
             const back = O.FACE_Z - ((c0.matrix[14] ?? 0) + c0.sz * (core?.min[2] ?? 0));
             for (const deg of [-35, 0, 35]) {
               const v = look(deg);
@@ -618,8 +608,8 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
                   rc.far = 60;
                   const veiled = rc.intersectObject(p.veil, false).length > 0;
                   if (dg > back || !veiled) {
-                    if (open) {
-                      shown.add(`${f} ${t} ${c0.part}`);
+                    if (gap && deg === WALL_GAP.deg && y - floor >= WALL_GAP.y[0] && y - floor <= WALL_GAP.y[1]) {
+                      gapRays++;
                       continue;
                     }
                     through.push(`${t} ×${base} rock ${d.id} ${deg}° (${x.toFixed(1)}, ${(y - floor).toFixed(1)}): ground ${dg.toFixed(1)} m in${veiled ? '' : ', unveiled'}`);
@@ -630,7 +620,7 @@ describe('no background through the opening at 0 and ±35° yaw (design-spec §1
           }
       expect(rays).toBeGreaterThan(100);
       expect(through.slice(0, 12)).toEqual([]);
-      expect([...shown].sort()).toEqual([...SHELL_OPEN].filter((k) => k.startsWith(`${f} `)).sort());
+      if (WALL_GAP.key.startsWith(`${f} `)) expect(gapRays).toBeGreaterThan(0);
     }, 300_000);
 });
 
