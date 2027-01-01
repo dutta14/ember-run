@@ -112,6 +112,15 @@ Heat deaths are sudden for every policy: the fox is cool for most of its last 10
 
 **Personas (seeds 1–200).** Alive at 300 s: autopilot 46.0 %, cautious 40.5 %, greedy 15.5 %, fast 13.0 %; none reaches 600 s. Fast covers the most ground (median 3,332 m) but saves the fewest (11 animals, 0 refuges protected); greedy loses most by waiting for animals. Play style moves survival far more than it moves the fire: spread per stage varies by at most 1.4 m/s across personas.
 
+## Exit test
+
+| Part | Result |
+| --- | --- |
+| The curve is written down with measurable targets per stage | **Met:** [systems.md §3.11](../../design/systems.md#311-difficulty-curve) has target ranges for the four stages (fire spread and chase, heat incl. end-of-run warning, decisions and gaps, refuge spacing, survival) plus first-minute rows, provisional until the owner approves them (decision 46a) |
+| Including decision variety | **Met:** modal opening share, distinct share, normalised entropy and edit distance, with targets |
+| The seed sweep reports where the build sits | **Met:** `scripts/m13-sweep.mjs` (200 seeds × 6 policies; 1,000 seeds for variety), report on localhost; 22 within, 11 above, 16 below, 11 no data. Read-only proven (run rows, world digest, bundle byte-identical) |
+| CI | Green: run 53117505794 on `ea638a8` |
+
 ## Defect ledger (R2)
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
@@ -128,12 +137,20 @@ Heat deaths are sudden for every policy: the fox is cool for most of its last 10
 
 | Item | Record |
 | --- | --- |
-| Dates | 2026-12-31 kickoff → |
+| Dates | 2026-12-31 kickoff → 2027-01-01 closeout |
+| Commits | 20 on `game/m13` from `d150aac` (4 research-only) |
+| Agents | Orchestrator and Architect: Auto mode (harness-selected). Kickoff, PM, engineer, fix pass, QA and Principal Researcher: general-purpose agents (Auto). Code review: the code-review agent. Research coders `claude-opus-5.6` (principal) and `gpt-6.1-sol` (coder), adjudicator `gemini-4-neon`, all pinned (RD18) |
+| Recode load | 1,315 decision units and 209 defect rows in 18 batches, six coder sessions, one adjudicator session |
+| Owner time | Not measured; one report preview |
 
 ## Research closeout
 
 | Item | Record |
 | --- | --- |
+| Units extracted | 55 decision units (m13#1–55, all milestone; no owner-level change: the owner-decision pool is unchanged) and 7 R2 rows (m13:r2#1–7). Re-extracted with the three extractors; 39/39 research checks pass |
+| Coded | First closeout coded natively on codebook v1.5: A30 (55 units, every Part A dimension incl. v1.5 `supersedes`) and B14 (7 rows incl. `duplicate` and `defect`), both pinned coders blind. κ origin 0.97, trigger 1.00, kind 0.67, authority 1.00, level 0.90, multi 0.82, supersedes 1.00 (6 yes); B14 1.00 on every dimension. D19 (seed 20261265): 18 codes on 15 units adjudicated blind by gemini-4-neon, 10 matched coder 1 / 8 coder 2; no abstain left. Data: `research/data/*.v1.5-m13.jsonl` |
+| Roadmap research work | Codebook v1.5 (decisions 17, 18; RD19, RD20): gaps 1–39 answered (`supersedes` defined, `researcher` origin, joint attributions, duplicate tie-break, B2 `tools`, B-r `defect` flag, etc.). Recode of 1,315 units in 18 batches: `supersedes` κ 0.52 → 0.78 (reliable; `yes` 366 → 245, 27.8 % → 18.6 %); Part B `duplicate` κ 0.95 and `defect` 1.00 (21 duplicates, 3 not defects: 209 → 185 defects; QA's share of finds 49.8 % → 45.4 %); owner `duplicate` re-pointed by script (93 of 209). 85 codes adjudicated blind. Process deviations (context and batch order) recorded and judged low threat. v1.6 gaps 40–54 logged ([plan](../../research/v1.5-recode-plan.md)) |
+| Paper data status | Paper 1: `supersedes` now reliable (κ 0.78 recode, 1.00 on M13); analyses use v1.5 `supersedes`. Paper 2: 192 defects on v1.5 (185 + M13's 7); v1.4 tallies double-counted duplicates. Both papers' data current through M13 |
 
 ## Still weak
 
@@ -143,4 +160,4 @@ Heat deaths are sudden for every policy: the fox is cool for most of its last 10
 - **Heat deaths give almost no warning** (decision 46b). The end-of-run view shows the median heat death has 0.3 s at or above `HEAT_WARN` (target ≥ 3 s, provisional) for every policy: the fox goes from cool to dead once the fire head reaches it. The view measures it; making the warning readable (fire-contact heat, the warning threshold, or pressure that builds heat before contact) is tuning for M17–M20 and the owner.
 - **Autopilot is the reference and isn't a human.** It decides on the observation only, but it never hesitates; `idle60` and the personas bracket it, nothing more.
 - **Times were taken on a shared, busy machine** (load 30–45), so sweep times are upper bounds; the outputs are byte-identical regardless.
-- **Targets are provisional** until the owner previews the report (WP-4).
+- **Targets are provisional** until the owner approves them at the report preview (decision 46a; report shown 2027-01-01).
