@@ -31,8 +31,9 @@ for (const tier of TIERS) {
     const seats = await page.evaluate(async () => {
       const e = window.__ember!;
       const w = e.world;
-      // At (or just before) a refuge the sim drops a carried animal in to shelter, so the owlet goes up clear of them all.
-      const clear = (w: typeof e.world): boolean => w.refuges.all().every((r) => w.fox.x < r.def.x0 - 10 || w.fox.x > r.def.x1 + 2);
+      // At a refuge the sim drops a carried animal in to shelter, so the owlet goes up clear of them all, with room ahead
+      // for CI's slow frames (30 drawn frames can play a few seconds of the run); a frame after a drop isn't read.
+      const clear = (w: typeof e.world): boolean => w.refuges.all().every((r) => w.fox.x < r.def.x0 - 30 || w.fox.x > r.def.x1 + 2);
       if (!clear(w)) e.advance(30, { until: clear, settle: true });
       const y = w.terrain.heightAt(w.fox.x);
       const id = w.followers.nextId++;
@@ -42,6 +43,7 @@ for (const tier of TIERS) {
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => requestAnimationFrame(r));
         const c = (e.diagnostics({ content: true }) as ThreeDiagnostics | null)?.content?.drawn?.owlet?.copies ?? [];
+        if (!w.followers.carried.includes(id)) break;
         out.push({ fox: w.fox.x, owlet: c.map((s) => s.x) });
       }
       return out;
