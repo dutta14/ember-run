@@ -13,7 +13,7 @@ import { FOLLOWER_MOTION } from '../species/motion';
 import { floorY, meander } from '../terrain';
 import type { CopyTint } from './followerDraw';
 import { stepGait } from './followerStates';
-import { createLeaver, leaverAlpha, leaverEnd, leaverFact, leaverPhase, leaverSoak, phaseAge, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import { createLeaver, groupLeavers, leaverAlpha, leaverEnd, leaverFact, leaverPhase, leaverSoak, phaseAge, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
 import type { ActorParts, FollowerMem, Placement } from './parts';
 
 /** Draws one placed animal (`FollowerMotion.draw`); false when its species' pool is full. */
@@ -72,6 +72,7 @@ export class LeaverMotion {
     const l = createLeaver(r.id, r.kind, ref.def.kind, r.refugeId, r.stateT, lane, m, m.lastX, m.lastY, m.lastZ, m.lastYaw);
     planLeaver(l, ref.def, this.groundOf(f, S), shakeSeconds(r.kind));
     this.all.set(r.id, l);
+    groupLeavers(this.all.values(), r.refugeId, f.world.time, S);
     this.capTo(f);
   }
 

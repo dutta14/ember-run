@@ -41,8 +41,14 @@ export interface Leaver {
   climbEnd: number;
   shakeEnd: number;
   walkEnd: number;
+  /** Seconds it stands on the bank after its shake before it walks (its group gathers, `groupLeavers`), and the walk's own length. */
+  holdS: number;
+  walkS: number;
   /** Steady walk pace (m/s): the default walk's, or the rock's, which must clear the face and get away behind it. */
   walkV: number;
+  /** The ground its walk must cover (m): `WALK_M` × S, or at the rock the face to W1 plus `AWAY_M` × S; and (the rock) how far past W1 it turns onto its heading. */
+  need: number;
+  turn: number;
   /** Seconds from `t0` a fast fade started (replaced, blocked or out of the pool); NaN while it hasn't. */
   fastAt: number;
   /** The climb: P0 (drawn start) → P1 → P2 in (xp, z); the walk: P2 → W1, then along `dir` kept in `[lo, hi]`. */
@@ -150,7 +156,7 @@ export function createLeaver(id: number, kind: Species, refuge: RefugeKind, refu
   const p = new Float64Array(Slot.N);
   p[P0] = x - meander(z);
   p[P0 + 1] = z;
-  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, walkV: 0, fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
+  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, holdS: 0, walkS: 0, walkV: 0, need: 0, turn: 0, fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
 }
 
 /** Lay out `l`'s route at its refuge and its phase times (`shakeS`: the bank shake or pause, 0 for none). */
@@ -164,14 +170,56 @@ export function planLeaver<K extends RefugeKind>(l: Leaver, def: RefugeDefOf<K>,
   l.delay = Math.min(E.DELAY_S * (l.lane % E.DELAY_LANES), E.CLIMB_MAX_S - l.climbS);
   l.climbEnd = l.delay + l.climbS;
   l.shakeEnd = l.climbEnd + l.shakeS;
+  l.need = def.kind === 'rock' ? dist(l.p, P2, W1) + E.AWAY_M * g.S : E.WALK_M * g.S;
+  l.turn = E.TURN_M * g.S;
+  l.holdS = 0;
+  pace(l, baseV(g.S), longest(l));
+}
+
+/** The default walk's steady pace (m/s): `WALK_M` × S over `WALK_S`, less half the ease up. */
+const baseV = (S: number): number => (EXIT_3D.WALK_M * S) / (EXIT_3D.WALK_S - EXIT_3D.ACCEL_S / 2);
+
+/** The longest walk-off, hold included (s): criterion 20's bound, or the rock's, whose face leg is exempt (decision 36). */
+const longest = (l: Leaver): number => (l.refuge === 'rock' ? EXIT_3D.ROCK_WALK_MAX_S : EXIT_3D.WALK_MAX_S);
+
+/** Walk `l.need` at pace `v` after its hold, at least `WALK_S`; the walk-off ends by `max` after the shake. */
+function pace(l: Leaver, v: number, max: number): void {
+  const a = EXIT_3D.ACCEL_S / 2;
+  l.walkV = v;
+  l.walkS = Math.min(Math.max(l.need / v + a, EXIT_3D.WALK_S), max - l.holdS);
+  l.walkEnd = l.shakeEnd + l.holdS + l.walkS;
+}
+
+/** Seconds from `t0` the walk itself starts (after the shake and the hold). */
+export const walkStart = (l: Leaver): number => l.shakeEnd + l.holdS;
+
+/**
+ * Decision 37 (finish pass): one refuge's leavers leave as a loose group. Every leaver of it not yet walking at sim time
+ * `now` (and not fast-fading) waits on its bank spot until the last of them has finished its climb and shake, or
+ * `GROUP_S` at most, then starts `STAGGER_S` × its lane after that, so the group never moves in lockstep. At the rock
+ * they also file along the face nearest-the-end first, `FILE_S` apart, at one shared pace so no one closes on the one
+ * ahead. Render only: the sim escapes them all on one step; called on every spawn, in spawn order (replays repeat).
+ */
+export function groupLeavers(all: Iterable<Leaver>, refugeId: number, now: number, S: number): void {
+  const E = EXIT_3D;
+  const group: Leaver[] = [];
+  for (const l of all) if (l.refugeId === refugeId && Number.isNaN(l.fastAt) && now - l.t0 < walkStart(l)) group.push(l);
+  if (group.length === 0) return;
+  let last = -Infinity;
+  for (const l of group) last = Math.max(last, l.t0 + l.shakeEnd);
+  const rock = group[0]?.refuge === 'rock';
+  if (rock) group.sort((a, b) => dist(a.p, P2, W1) - dist(b.p, P2, W1) || a.id - b.id);
   const a = E.ACCEL_S / 2;
-  const v = (E.WALK_M * g.S) / (E.WALK_S - a);
-  // The rock's walk runs the face to W1 first, then must get AWAY_M × S behind the outcrop before the fade: a longer
-  // walk, then a quicker one, up to WALK_V_MAX (past it the leaver fades short of the turn; QA flags such a rock).
-  const need = def.kind === 'rock' ? dist(l.p, P2, W1) + E.AWAY_M * g.S : E.WALK_M * g.S;
-  const walkS = clamp(need / v + a, E.WALK_S, E.WALK_MAX_S);
-  l.walkV = Math.min(Math.max(v, E.WALK_V_MAX), need / (walkS - a));
-  l.walkEnd = l.shakeEnd + walkS;
+  let v = baseV(S);
+  group.forEach((l, i) => {
+    const gather = Math.min(last - (l.t0 + l.shakeEnd), E.GROUP_S);
+    const file = rock ? i * E.FILE_S : 0;
+    l.holdS = Math.min(Math.max(0, gather, file) + E.STAGGER_S * (l.lane % E.DELAY_LANES), longest(l) - E.WALK_S);
+    v = Math.max(v, l.need / Math.max(1e-6, longest(l) - l.holdS - a));
+  });
+  // Past the rock's fastest pace a leaver fades short of its turn (QA flags such a rock).
+  v = Math.min(v, Math.max(baseV(S), E.WALK_V_MAX));
+  for (const l of group) pace(l, rock ? v : baseV(S), longest(l));
 }
 
 /** Seconds from `t0` the leaver is gone (its fade, or its fast fade, finished). */
@@ -245,19 +293,21 @@ export function routeAt(l: Leaver, age: number, out: Float64Array): number {
     yaw = lerpAngle(l.yaw0, want, smoothstep(0, EXIT_3D.SETTLE, u));
     settle = smoothstep(0, EXIT_3D.SETTLE, u);
   } else {
-    const s = walked(age - l.shakeEnd, l.walkV);
+    const tau = age - walkStart(l);
+    const s = walked(tau, l.walkV);
     const a = dist(p, P2, W1);
     const climbYaw = climbEndYaw(l);
     if (s < a) {
       const k = s / a;
       xp = lerp(p[P2] ?? 0, p[W1] ?? 0, k);
       z = lerp(p[P2 + 1] ?? 0, p[W1 + 1] ?? 0, k);
-      yaw = lerpAngle(climbYaw, Math.atan2(-((p[W1 + 1] ?? 0) - (p[P2 + 1] ?? 0)), (p[W1] ?? 0) - (p[P2] ?? 0)), smoothstep(0, EXIT_3D.ACCEL_S, age - l.shakeEnd));
+      yaw = lerpAngle(climbYaw, Math.atan2(-((p[W1 + 1] ?? 0) - (p[P2 + 1] ?? 0)), (p[W1] ?? 0) - (p[P2] ?? 0)), smoothstep(0, EXIT_3D.ACCEL_S, tau));
     } else {
       const r = s - a;
       xp = clamp((p[W1] ?? 0) + l.dirX * r, l.lo, l.hi);
       z = (p[W1 + 1] ?? 0) + l.dirZ * r;
-      yaw = a > 0 ? walkYaw(l) : lerpAngle(climbYaw, walkYaw(l), smoothstep(0, EXIT_3D.ACCEL_S, age - l.shakeEnd));
+      const faceYaw = Math.atan2(-((p[W1 + 1] ?? 0) - (p[P2 + 1] ?? 0)), (p[W1] ?? 0) - (p[P2] ?? 0));
+      yaw = a > 0 ? lerpAngle(faceYaw, walkYaw(l), smoothstep(0, l.turn, r)) : lerpAngle(climbYaw, walkYaw(l), smoothstep(0, EXIT_3D.ACCEL_S, tau));
     }
   }
   out[0] = xp + meander(z);

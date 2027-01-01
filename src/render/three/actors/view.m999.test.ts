@@ -25,7 +25,8 @@ afterEach(() => {
 
 const S = RENDER3D.ACTOR_SCALE * FOLLOWER_MOTION.rabbit.scale;
 const removeAt = Math.round(FOLLOWER.ESCAPE_S / SIM.DT);
-const goneBy = Math.ceil((EXIT_3D.CLIMB_MAX_S + SHAKE_3D.rabbit.S + EXIT_3D.WALK_S + EXIT_3D.FADE_S) / SIM.DT) + 2;
+// The walk-off may hold for its group (decision 37), so it is bounded by WALK_MAX_S, not WALK_S.
+const goneBy = Math.ceil((EXIT_3D.CLIMB_MAX_S + SHAKE_3D.rabbit.S + EXIT_3D.WALK_MAX_S + EXIT_3D.FADE_S) / SIM.DT) + 2;
 
 function banked(r: Rig, n: number): Rabbit[] {
   r.stream.on = true;

@@ -16,10 +16,24 @@ export const EXIT_3D = {
   WALK_S: 3,
   WALK_M: 2.5,
   ACCEL_S: 0.4,
-  /** The rock: after the face and its end, how far (m × S) it walks away behind the outcrop before the fade; its walk may run up to `WALK_MAX_S` (s) at up to `WALK_V_MAX` (m/s). */
-  AWAY_M: 2.4,
+  /** A walk-off, its group's hold included, lasts at most `WALK_MAX_S` (s; criterion 20). */
   WALK_MAX_S: 4,
-  WALK_V_MAX: 2.6,
+  /**
+   * The rock (decision 36): after the face and its end, how far (m × S) it walks away behind the outcrop before the fade;
+   * the face leg is exempt from criterion 20's walk bound, so its walk-off may run up to `ROCK_WALK_MAX_S` (s) at up to
+   * `WALK_V_MAX` (m/s), still gone by 8 s from escape start. It turns onto its heading over `TURN_M` (m × S) past the end.
+   */
+  AWAY_M: 2.8,
+  ROCK_WALK_MAX_S: 6.3,
+  WALK_V_MAX: 4,
+  TURN_M: 0.5,
+  /**
+   * Decision 37: one refuge's leavers leave as a loose group. Each waits on its spot until the last is out and shaken,
+   * `GROUP_S` (s) at most, then starts `STAGGER_S` (s) × its lane later; at the rock they file off `FILE_S` (s) apart.
+   */
+  GROUP_S: 1.5,
+  STAGGER_S: 0.18,
+  FILE_S: 0.25,
   /** The walk's heading: `HEADING` (°) from −z away from the water (toward −x at a near bank), fanned over `SPREAD` (°) across a group, ± `JITTER` (°) per animal, never past `MAX_HEADING` (°). */
   HEADING: 20,
   SPREAD: 25,

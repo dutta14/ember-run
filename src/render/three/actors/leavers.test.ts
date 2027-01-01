@@ -10,7 +10,7 @@ import type { Species } from '../../../sim/species';
 import type { RefugeDef, Terrain } from '../../../sim/terrain';
 import type { LeaverPhase } from '../../diagnostics';
 import { meander } from '../terrain';
-import { createLeaver, EXITS, leaverAlpha, leaverEnd, leaverPhase, leaverSoak, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import { createLeaver, EXITS, groupLeavers, leaverAlpha, leaverEnd, leaverPhase, leaverSoak, planLeaver, routeAt, walkStart, type ExitGround, type Leaver } from './leavers';
 import type { FollowerMem } from './parts';
 
 /** M9.99 WP-1 (pm-spec §3.A–3.C): each refuge kind's exit route and phases, on a synthetic strip of ground. */
@@ -157,8 +157,6 @@ describe('the exit per refuge kind (M9.99 WP-1)', () => {
     for (const x of samples(l).filter((s) => s.age >= l.climbEnd)) expect(g.terrain.isWater(x.col)).toBe(false);
   });
 
-  // Still weak (criteria 16, 17): the walk along the face to the outcrop's end takes most of the walk-off, so a rock
-  // leaver usually fades before it turns away from the trail.
   it('leaves a rock straight out of its mouth, then along the face toward the nearer end, never back toward the trail', () => {
     const g = ground({ burnt: [0, 40] });
     const l = leaver(rock, g, 43, -2.4);
@@ -171,6 +169,34 @@ describe('the exit per refuge kind (M9.99 WP-1)', () => {
       expect(walk[i]?.z ?? 0).toBeLessThanOrEqual(walk[i - 1]?.z ?? 0);
     }
     expect(Math.max(...s.map((x) => x.z))).toBeLessThanOrEqual(ROCK_OUTCROP_3D.FACE_Z + EXIT_3D.FACE_M * S + 1e-9);
+  });
+
+  it('gathers a stream group on the bank and walks it off together: the rabbits wait for the deer, within the gather cap (decision 37)', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    const group = [leaver(stream, g, 23, -0.3, 0, 'rabbit', SHAKE_3D.rabbit.S), leaver(stream, g, 23.5, -0.6, 1, 'deer', SHAKE_3D.deer.S), leaver(stream, g, 22.5, 0, 2, 'rabbit', SHAKE_3D.rabbit.S)];
+    const apart = Math.max(...group.map((l) => l.shakeEnd)) - Math.min(...group.map((l) => l.shakeEnd));
+    expect(apart).toBeGreaterThan(0.5);
+    groupLeavers(group, stream.id, 0, S);
+    const starts = group.map(walkStart);
+    expect(Math.max(...starts) - Math.min(...starts)).toBeLessThanOrEqual(EXIT_3D.STAGGER_S * (EXIT_3D.DELAY_LANES - 1) + 1e-9);
+    for (const l of group) {
+      expect(l.holdS).toBeLessThanOrEqual(EXIT_3D.GROUP_S + EXIT_3D.STAGGER_S * (EXIT_3D.DELAY_LANES - 1));
+      expect(l.walkEnd - l.shakeEnd).toBeLessThanOrEqual(EXIT_3D.WALK_MAX_S + 1e-9);
+      const s = samples(l).filter((x) => x.phase === 'walkOff' && x.age < walkStart(l));
+      for (const x of s) expect(x.z).toBeCloseTo(s[0]?.z ?? 0, 9);
+    }
+  });
+
+  it('files a rock group off nearest-the-end first, never a leaver already walking, at one pace', () => {
+    const g = ground({ burnt: [0, 40] });
+    const group = [43, 44, 45].map((x, i) => leaver(rock, g, x, -2.4, i));
+    groupLeavers(group, rock.id, 0, S);
+    const byStart = [...group].sort((a, b) => walkStart(a) - walkStart(b));
+    expect(byStart.map((l) => l.p[0])).toEqual([43, 44, 45].map((x) => x - meander(-2.4)));
+    expect(new Set(group.map((l) => l.walkV)).size).toBe(1);
+    const held = group.map((l) => l.holdS);
+    groupLeavers(group, rock.id, 10, S);
+    expect(group.map((l) => l.holdS)).toEqual(held);
   });
 
   it('rises from a meadow huddle and walks off across the burnt strip', () => {

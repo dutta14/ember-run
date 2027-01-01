@@ -4,7 +4,9 @@ import { EXIT_3D } from '../../../config/look/actors/exit';
 import { SIM } from '../../../config/rules/engine';
 import { RENDER3D } from '../../../config/look/camera';
 import { NO_INPUT, type Input, type RefugeKind } from '../../../sim/types';
+import type { RefugeDef } from '../../../sim/terrain';
 import { World } from '../../../sim/world';
+import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
 import type { LeaverFact } from '../../diagnostics';
 import { createFoxPose } from '../../shared/view3d';
 import { meander } from '../terrain/shared';
@@ -21,8 +23,9 @@ afterEach(disposeRigs);
 interface Run {
   /** Every frame's leaver facts after escape start, with the sim time since then. */
   frames: { t: number; leavers: LeaverFact[]; burning: (x: number, z: number) => boolean; water: (c: number) => boolean }[];
-  /** Animals the sim escaped. */
+  /** Animals the sim escaped, and the refuge they left. */
   escaped: number;
+  def: RefugeDef | null;
 }
 
 /** Hover the fox over the first meadow once its backburn is down (the e2e's seed-3 takeover, `m4-refuges.spec.ts`). */
@@ -56,7 +59,7 @@ async function play(seed: number, kind: RefugeKind, S: number): Promise<Run> {
   const { view, f } = await buildView('high');
   f.world = world;
   const pose = createFoxPose();
-  const out: Run = { frames: [], escaped: 0 };
+  const out: Run = { frames: [], escaped: 0, def: null };
   let escapeAt = Number.NaN;
   let drawing = false;
   const maxSteps = Math.round(150 / SIM.DT);
@@ -67,6 +70,7 @@ async function play(seed: number, kind: RefugeKind, S: number): Promise<Run> {
       if (e.type === 'rabbitsEscaping' && Number.isNaN(escapeAt) && world.refuges.get(e.refugeId)?.def.kind === kind) {
         escapeAt = world.time;
         out.escaped = e.n;
+        out.def = world.refuges.get(e.refugeId)?.def ?? null;
       }
     }
     drawing ||= world.followers.rabbits.some((r) => r.state === 'sheltered' && world.refuges.get(r.refugeId)?.def.kind === kind);
@@ -102,6 +106,46 @@ const SEEDS: readonly [RefugeKind, number][] = [
   ['meadow', 3],
 ];
 
+/**
+ * Criteria 16 and 17 at the rock (decision 36, amending the pm spec): the face leg stays on the apron (in front of the
+ * face, behind the fox's lane); once a leaver clears the outcrop's end (W1, `END_M` × S past it) every step heads within
+ * ±35° of −z and it makes ≥ 2.0 m × S of −z before its fade starts.
+ */
+function rockRule(run: Run, S: number): void {
+  const d = run.def;
+  expect(d?.kind).toBe('rock');
+  if (!d) return;
+  const left = d.x0 - EXIT_3D.END_M * S;
+  const right = d.x1 + EXIT_3D.END_M * S;
+  const clearAt = new Map<number, number>();
+  const last = new Map<number, LeaverFact>();
+  const away = new Map<number, number>();
+  for (const fr of run.frames) {
+    for (const l of fr.leavers) {
+      const at = `${l.species} ${l.id} ${l.phase} t ${fr.t.toFixed(3)} x ${l.x.toFixed(2)} z ${l.z.toFixed(2)}`;
+      const prev = last.get(l.id);
+      last.set(l.id, l);
+      if (l.phase !== 'walkOff') continue;
+      const xp = l.x - meander(l.z);
+      const z0 = clearAt.get(l.id);
+      if (z0 === undefined) {
+        expect(l.z, `${at}: the face leg stays in front of the face`).toBeGreaterThanOrEqual(ROCK_OUTCROP_3D.FACE_Z);
+        expect(l.z, `${at}: and behind the fox's lane`).toBeLessThan(0);
+        if (xp <= left + 1e-6 || xp >= right - 1e-6) clearAt.set(l.id, l.z);
+        continue;
+      }
+      away.set(l.id, z0 - l.z);
+      if (!prev || prev.phase !== 'walkOff') continue;
+      const dx = l.x - prev.x;
+      const dz = l.z - prev.z;
+      if (Math.hypot(dx, dz) < 1e-9) continue;
+      expect((Math.atan2(Math.abs(dx), -dz) * 180) / Math.PI, `${at}: heading off −z`).toBeLessThanOrEqual(35);
+    }
+  }
+  expect(clearAt.size, 'every rock leaver clears the outcrop end before its fade').toBe(last.size);
+  for (const [id, dz] of away) expect(dz, `rock leaver ${id} walked −z past the end`).toBeGreaterThanOrEqual(2 * S);
+}
+
 describe('leavers on the fixed seeds, headless (M9.99 criterion 11)', () => {
   for (const [kind, seed] of SEEDS) {
     for (const S of [RENDER3D.ACTOR_SCALE, RENDER3D.ACTOR_SCALE_SMALL]) {
@@ -132,10 +176,8 @@ describe('leavers on the fixed seeds, headless (M9.99 criterion 11)', () => {
         }
         expect(seen.size, 'every escaped animal became a leaver').toBe(Math.min(run.escaped, EXIT_3D.CAP.high));
         expect(run.frames.at(-1)?.leavers ?? [], 'gone by 9 s after escape start').toEqual([]);
-        // Criterion 17 (≥ 2 m × S of −z before the fade) holds at the stream and the meadow. Seed 6's mouth is ≈ 10 m from
-        // the outcrop's nearer end, so its animals walk the face and fade at or just round the end (design-spec §1.3's
-        // QA flag; decision 14).
         if (kind !== 'rock') for (const [id, dz] of walked) expect(dz, `leaver ${id} walked −z`).toBeGreaterThanOrEqual(2 * S);
+        else rockRule(run, S);
       }, 60_000);
     }
   }
