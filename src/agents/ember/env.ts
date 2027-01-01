@@ -3,7 +3,7 @@ import { REFUGE_KINDS } from '../../config/rules/animals';
 import { FOX } from '../../config/rules/fox';
 import type { RabbitState, Species, WindTrend } from '../../sim/model';
 import { totalScore } from '../../sim/scoring';
-import type { Input, RefugeKind, RefugeStatus } from '../../sim/types';
+import type { GameEvent, Input, RefugeKind, RefugeStatus } from '../../sim/types';
 import { windTrend } from '../../sim/weather';
 import { World } from '../../sim/world';
 import { readAction, type AgentEnv, type EmberStats, type StepResult } from '../contract';
@@ -14,6 +14,12 @@ import { RefugeTally, type RefugeOutcomes } from './refugeTally';
 export const EMBER_MAX_STEPS = 18_000;
 
 type AnimalState = 'idle' | 'following' | 'sheltered';
+
+/**
+ * Sees the world after every step, with the events that step drained (M13 decision 4). It may only read: the run row
+ * and the world must come out the same with or without it. `events` is reused by the next step.
+ */
+export type StepObserver = (world: World, events: readonly GameEvent[]) => void;
 
 export type EmberEntity =
   | { readonly kind: 'animal'; readonly species: Species; readonly dx: number; readonly state: AnimalState }
@@ -65,7 +71,10 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
   private readonly tally = new RefugeTally();
   private readonly x1Of = (id: number): number => this.world?.refuges.get(id)?.def.x1 ?? Infinity;
 
-  constructor(readonly maxSteps: number = EMBER_MAX_STEPS) {}
+  constructor(
+    readonly maxSteps: number = EMBER_MAX_STEPS,
+    private readonly onStep?: StepObserver,
+  ) {}
 
   reset(seed: number): EmberObs {
     this.world = new World({ seed });
@@ -80,9 +89,11 @@ export class EmberEnv implements AgentEnv<EmberObs, Input> {
     if (this.isDone(w)) throw new Error('step after done: call reset first');
     const before = totalScore(w.score);
     w.step(readAction<Input>(this.actionKeys, act));
-    for (const e of w.drainEvents()) this.tally.see(e, w.time, this.x1Of);
+    const events = w.drainEvents();
+    for (const e of events) this.tally.see(e, w.time, this.x1Of);
     this.heatMax = Math.max(this.heatMax, w.fox.heat);
     if (w.fox.heat >= FOX.HEAT_WARN) this.stepsAbove++;
+    this.onStep?.(w, events);
     return { obs: observe(w), reward: totalScore(w.score) - before, done: this.isDone(w) };
   }
 
