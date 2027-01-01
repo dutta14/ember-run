@@ -5,7 +5,7 @@ import type { World } from '../../../sim/world';
 import type { Token } from './definitions';
 import { ArrivalSampler, decisionStages, firstArrivals, varietyPrefix, type Arrival, type Firsts } from './decisions';
 import { FireSampler, type FireStage } from './fire';
-import { HeatSampler, type HeatStage } from './heat';
+import { EndHeatSampler, HeatSampler, type EndHeat, type HeatStage } from './heat';
 import { terrainSpans, type RefugeSpan } from './spacing';
 import { STAGE_COUNT, stageOfStep, type EndCause } from './stage';
 
@@ -33,8 +33,10 @@ export interface RunMeasure {
   readonly prefix: readonly Token[];
   readonly firsts: Firsts;
   readonly quietTail: number | null;
-  /** The stage the run ended in, where its quiet tail is reported. */
+  /** The stage the run ended in, where its quiet tail and end-of-run heat are reported. */
   readonly endStage: number;
+  /** Heat over the last `END_HEAT_S` and the warning time, for a run that ends in heat only (decision 46b). */
+  readonly endHeat: EndHeat | null;
   /** Terrain refuges generated up to the furthest x this run reached. */
   readonly refuges: readonly RefugeSpan[];
 }
@@ -46,6 +48,7 @@ export interface RunMeasure {
 export class DifficultyRecorder {
   private readonly fire = new FireSampler();
   private readonly heat = new HeatSampler();
+  private readonly endHeat = new EndHeatSampler();
   private readonly decisions = new ArrivalSampler();
   private readonly steps = new Array<number>(STAGE_COUNT).fill(0);
   private readonly entry = new Array<number | null>(STAGE_COUNT).fill(null);
@@ -72,6 +75,7 @@ export class DifficultyRecorder {
 
     this.fire.see(step, front, x, spots, w.director.rubberBands);
     this.heat.see(step, w.fox.heat);
+    this.endHeat.see(step, w.fox.heat);
     this.decisions.see(
       {
         step,
@@ -118,6 +122,7 @@ export class DifficultyRecorder {
       firsts: firstArrivals(arrivals),
       quietTail: d.quietTail,
       endStage: stageOfStep(endSteps),
+      endHeat: cause === 'heat' ? this.endHeat.finish() : null,
       refuges: terrainSpans(w.terrain.refuges, this.maxX),
     };
   }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { definitionsHash, STAGE_TARGETS, targetText, VARIETY_TARGETS, type Target } from './definitions';
+import { definitionsHash, END_HEAT_TARGETS, STAGE_TARGETS, targetText, VARIETY_TARGETS, type Target } from './definitions';
 
 const DOC = readFileSync(join(__dirname, '../../../../docs/design/systems.md'), 'utf8');
 
@@ -24,10 +24,11 @@ function docTables(): { id: string; metric: string; target: string }[][] {
 const codeRow = (t: Target): { id: string; metric: string; target: string } => ({ id: t.id, metric: t.metric, target: targetText(t) });
 
 describe('targets in code agree with systems.md §3.11 (decision 26)', () => {
-  it('has the four stage tables and the variety table, row for row: ID, metric and target', () => {
+  it('has the four stage tables, the heat-death table and the variety table, row for row: ID, metric and target', () => {
     const tables = docTables();
-    expect(tables).toHaveLength(STAGE_TARGETS.length + 1);
+    expect(tables).toHaveLength(STAGE_TARGETS.length + 2);
     expect(tables.slice(0, STAGE_TARGETS.length)).toEqual(STAGE_TARGETS.map((ts) => ts.map(codeRow)));
+    expect(tables.at(-2)).toEqual(END_HEAT_TARGETS.map(codeRow));
     expect(tables.at(-1)).toEqual(VARIETY_TARGETS.map(codeRow));
   });
 

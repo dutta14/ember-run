@@ -1,4 +1,6 @@
+import { FOX } from '../../../config/rules/fox';
 import { DIFFICULTY } from './definitions';
+import { heatBin } from './heat';
 import { mergeShards, partVerdict, summarize, type Shard } from './summary';
 import { measureRun, type SweepRecord } from './sweep';
 
@@ -24,7 +26,7 @@ describe('mergeShards (PM criterion 35)', () => {
     expect(() => mergeShards([])).toThrow(/no shards/);
     expect(() => mergeShards([shard(rs), shard([], { build: 'fff0000' })])).toThrow(/build/);
     expect(() => mergeShards([shard(rs), shard([], { definitions: '00000000' })])).toThrow(/definitions/);
-    expect(() => mergeShards([shard(rs), shard([], { recordVersion: 2 })])).toThrow(/recordVersion/);
+    expect(() => mergeShards([shard(rs), shard([], { recordVersion: DIFFICULTY.RECORD_VERSION + 1 })])).toThrow(/recordVersion/);
     expect(() => mergeShards([shard(rs), shard(rs.slice(0, 1))])).toThrow(/seed 1 under autopilot appears twice/);
   });
 
@@ -66,6 +68,26 @@ describe('summarize', () => {
     const e = summarize([...rs, bad]);
     expect(e.errors).toEqual([{ seed: 4, policy: 'nope', error: expect.stringMatching(/unknown policy "nope"/) }]);
     expect(e.byPolicy.nope?.runs).toBe(0);
+  });
+
+  it('pools end-of-run heat by the stage each heat death happened in, and judges warning time on the reference', () => {
+    const heat = (r: SweepRecord, endStage: number, warnS: number, heats: readonly number[]): SweepRecord => ({
+      ...r,
+      cause: 'heat',
+      endStage,
+      endHeat: { sum: heats.reduce((a, b) => a + b, 0), steps: heats.length, warn: heats.filter((h) => h >= FOX.HEAT_WARN).length, hist: heats.map((h) => [heatBin(h), 1] as const), warnS },
+    });
+    const died = rs.map((r) => (r.policy === 'autopilot' ? heat(r, r.seed % 4 === 0 ? 1 : 0, r.seed % 4 === 0 ? 1 : 4, [0.5, 1]) : r));
+    const e = summarize(died);
+    const end = e.byPolicy.autopilot?.endHeat;
+    expect(end?.all.deaths).toBe(SEEDS.length);
+    expect(end?.stages.map((x) => x.deaths)).toEqual([16, 5, 0, 0]);
+    expect(end?.stages[1]?.values.warnS?.v).toBe(1);
+    expect(end?.all.values).toMatchObject({ heatMean: { v: 0.75, n: 2 * SEEDS.length }, heatWarn: { v: 50 }, warnS: { v: 4, n: SEEDS.length } });
+    expect(end?.all.values.heatP90?.v).toBeCloseTo(1, 9);
+    expect(e.verdicts.endHeat).toEqual([expect.objectContaining({ id: 'warnS', policy: 'autopilot', verdict: 'within' })]);
+    expect(s.byPolicy.autopilot?.endHeat.all.deaths).toBe(0);
+    expect(s.verdicts.endHeat[0]?.verdict).toBe('noData');
   });
 
   it('gives the same summary for the same records', () => {

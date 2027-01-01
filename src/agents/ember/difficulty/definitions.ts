@@ -6,8 +6,8 @@
  */
 
 export const DIFFICULTY = {
-  /** Shard and record schema (PM criterion 33). */
-  RECORD_VERSION: 1,
+  /** Shard and record schema (PM criterion 33); 2 adds the end-of-run heat view (decision 46b). */
+  RECORD_VERSION: 2,
   /** 15 min at `SIM.DT` (decision 8). */
   CAP_STEPS: 54_000,
   /** Stage start times (s); the last stage runs to the cap (decision 9). */
@@ -27,6 +27,8 @@ export const DIFFICULTY = {
   VARIETY_PREFIX: 6,
   /** Heat histogram bin width; pooled p90 is read from the merged histogram. */
   HEAT_BIN: 0.001,
+  /** A heat death's end-of-run view covers its last this many seconds (decision 46b). */
+  END_HEAT_S: 10,
   /** Median, p10 and p90. */
   HALF_Q: 0.5,
   LOW_Q: 0.1,
@@ -63,7 +65,7 @@ export type Token = (typeof TOKENS)[number];
 /** Where a target's measured value comes from, per stage (or over the seeds, for variety). */
 export type ValueKey =
   | 'spread' | 'chase' | 'chaseSpeed' | 'fireGapMedian' | 'fireGapP10' | 'spots' | 'rubberBands' | 'noFire'
-  | 'heatMean' | 'heatP90' | 'heatWarn'
+  | 'heatMean' | 'heatP90' | 'heatWarn' | 'warnS'
   | 'firstAnimal' | 'firstEmber' | 'firstRefuge' | 'allThree' | 'firstRefugeAt'
   | 'gapMedian' | 'gapP90' | 'gapMax' | 'perMin' | 'quietTail'
   | 'spacingMedian' | 'spacingP10' | 'spacingP90'
@@ -168,6 +170,11 @@ export const STAGE_TARGETS: readonly (readonly Target[])[] = [
   ],
 ];
 
+/** §3.11's heat-death table (decision 46b): over every run of the reference player that ends in heat, in any stage. */
+export const END_HEAT_TARGETS: readonly Target[] = [
+  { id: 'warnS', metric: 'Warning time before a heat death, median run (s)', unit: 's', parts: [atLeast('warnS', 3)] },
+];
+
 /** §3.11's decision-variety table (first 300 s, reference player). */
 export const VARIETY_TARGETS: readonly Target[] = [
   { id: 'modal', metric: 'Share of seeds on the most common first-6 sequence', unit: 'pct', parts: [atMost('modal', 10)] },
@@ -186,7 +193,7 @@ export function targetText(t: Target): string {
 
 /** FNV-1a (hex) of everything above: a shard or summary names the definitions it was measured with. */
 export function definitionsHash(): string {
-  const text = JSON.stringify({ DIFFICULTY, TOKENS, STAGE_TARGETS, VARIETY_TARGETS });
+  const text = JSON.stringify({ DIFFICULTY, TOKENS, STAGE_TARGETS, END_HEAT_TARGETS, VARIETY_TARGETS });
   let h = DIFFICULTY.FNV.OFFSET;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), DIFFICULTY.FNV.PRIME) >>> 0;
   return h.toString(16).padStart(8, '0');

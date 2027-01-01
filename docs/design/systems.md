@@ -241,6 +241,14 @@ Why this order: rewards come quickly at first (levels 2 and 3) to hook returning
 | `spacing` | Refuge spacing (m): median · p90 | 300–420 · ≤ 500 | Shelter is scarce, so backburned meadows and the carried ember earn their place; never more than about 50 s at the reference pace | — · — (no data) |
 | `aliveCap` | Autopilot runs alive at the 900 s cap | 5–25 % | The cap is reachable but rare: runs end, and the ones that don't are mastery | 0.0 % (below) |
 
+### End of a run: heat deaths (provisional)
+
+Every run ends in heat, so the last seconds of a run are the moment the curve is felt most ([M13 decision 46](../milestones/m13/decisions.md)). Over every run of the reference player that ends in heat, in any stage: the report also shows heat over the last 10 s (mean, p90, share at or above `HEAT_WARN`) by the stage the run ended in, without targets. Warning time runs from the first step of the last unbroken stretch at or above `HEAT_WARN` to the run's last step. Provisional per decision 46(a): proposed by the architect, not yet approved by the owner.
+
+| ID | Metric | Target | Why | Measured |
+| --- | --- | --- | --- | --- |
+| `warnS` | Warning time before a heat death, median run (s) | ≥ 3 | The player must see it coming: a heat death after at least 3 s of warning is a choice the player made, not a surprise | — |
+
 ### Decision variety (first 300 s)
 
 Two runs on different seeds should ask for different decisions, not just show different scenery (owner, 2026-12-27, from the outside review). Measured on the reference player's ordered decision sequence in its first 300 s, over its first six decisions, with the 11-token alphabet of [M13 decision 27](../milestones/m13/decisions.md) (stream and rock, each tagged *worth* and *pressed* or not; animal; owlet; ember). Seeds 1–200; the one-off 1,000-seed run confirms. M15 seeds only the first-ever run, which the sweep doesn't include.

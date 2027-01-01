@@ -1,7 +1,8 @@
+import { SIM } from '../../../config/rules/engine';
 import { FIRE } from '../../../config/rules/fire';
 import { FOX } from '../../../config/rules/fox';
 import { FireSampler, spreadOf } from './fire';
-import { heatBin, HeatSampler } from './heat';
+import { END_HEAT_STEPS, EndHeatSampler, heatBin, HeatSampler } from './heat';
 import { stepsAt } from './stage';
 
 const PER_S = stepsAt(1);
@@ -97,5 +98,40 @@ describe('HeatSampler (PM criterion 20)', () => {
     expect(a).toEqual({ sum: 0.1004 + FOX.HEAT_WARN, steps: 2, warn: 1, hist: [[heatBin(0.1), 1], [heatBin(FOX.HEAT_WARN), 1]] });
     expect(b?.steps).toBe(1);
     expect(b?.warn).toBe(0);
+  });
+});
+
+describe('EndHeatSampler (decision 46b)', () => {
+  const W = FOX.HEAT_WARN;
+  const run = (heats: readonly number[]): ReturnType<EndHeatSampler['finish']> => {
+    const e = new EndHeatSampler();
+    heats.forEach((h, i) => e.see(i + 1, h));
+    return e.finish();
+  };
+
+  it('keeps only the last 10 s of readings', () => {
+    const e = run([...Array<number>(END_HEAT_STEPS).fill(0.9), ...Array<number>(END_HEAT_STEPS).fill(0.2)]);
+    expect(END_HEAT_STEPS).toBe(Math.round(10 / SIM.DT));
+    expect(e).toMatchObject({ steps: END_HEAT_STEPS, warn: 0, hist: [[heatBin(0.2), END_HEAT_STEPS]] });
+    expect(e?.sum).toBeCloseTo(0.2 * END_HEAT_STEPS, 6);
+  });
+
+  it('keeps every reading of a run shorter than the window', () => {
+    expect(run([0.1, W, 0.9])).toMatchObject({ steps: 3, warn: 2 });
+  });
+
+  it('times the warning from the first step of the last unbroken stretch at or above HEAT_WARN, past the window', () => {
+    const long = END_HEAT_STEPS + PER_S;
+    expect(run([0.1, ...Array<number>(long).fill(W)])?.warnS).toBeCloseTo((long - 1) * SIM.DT, 9);
+    expect(run([W, W, W, 0.1, W, 1])?.warnS).toBeCloseTo(SIM.DT, 9);
+  });
+
+  it('gives no warning time when the last step is below HEAT_WARN or is the first at it', () => {
+    expect(run([0.9, 0.9, 0.2])?.warnS).toBe(0);
+    expect(run([0.2, 0.2, 1])?.warnS).toBe(0);
+  });
+
+  it('gives nothing before any step', () => {
+    expect(new EndHeatSampler().finish()).toBeNull();
   });
 });

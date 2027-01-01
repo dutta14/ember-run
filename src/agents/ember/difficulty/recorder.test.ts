@@ -2,6 +2,7 @@ import type { World } from '../../../sim/world';
 import { runBatch } from '../../runner';
 import { EmberEnv } from '../env';
 import * as policies from '../policies';
+import { END_HEAT_STEPS } from './heat';
 import { DifficultyRecorder } from './recorder';
 import { measureRun, SWEEP_POLICIES } from './sweep';
 
@@ -111,7 +112,7 @@ describe('the difficulty recorder is read-only (M13 decisions 3–4; criteria gr
 describe('measureRun (PM criteria 30, 33)', () => {
   it('records the schema head, the end and its cause, and every stage, with no clock, host or worker', () => {
     const r = measureRun(1, 'autopilot', 'abc1234', 600);
-    expect(r).toMatchObject({ recordVersion: 1, seed: 1, policy: 'autopilot', build: 'abc1234', endSteps: 600, cause: 'cap' });
+    expect(r).toMatchObject({ recordVersion: 2, seed: 1, policy: 'autopilot', build: 'abc1234', endSteps: 600, cause: 'cap', endHeat: null });
     expect(Object.keys(r)).not.toEqual(expect.arrayContaining(['time', 'date', 'host', 'worker', 'duration']));
     expect('stages' in r && r.stages).toHaveLength(4);
   });
@@ -119,6 +120,9 @@ describe('measureRun (PM criteria 30, 33)', () => {
   it('ends a hands-off run in heat, the same way every time', () => {
     const a = measureRun(2, 'baseline', 'abc1234');
     expect(a).toMatchObject({ cause: 'heat' });
+    if (!('endHeat' in a) || !a.endHeat) throw new Error('no end heat');
+    expect(a.endHeat.steps).toBe(END_HEAT_STEPS);
+    expect(a.endHeat.warnS).toBeGreaterThan(0);
     expect(JSON.stringify(measureRun(2, 'baseline', 'abc1234'))).toBe(JSON.stringify(a));
   }, 60_000);
 

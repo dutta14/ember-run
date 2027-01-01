@@ -1,7 +1,7 @@
-import { DIFFICULTY, STAGE_TARGETS, targetText, TOKENS, VARIETY_TARGETS, type Target, type Unit, type ValueKey } from './definitions';
+import { DIFFICULTY, END_HEAT_TARGETS, STAGE_TARGETS, targetText, TOKENS, VARIETY_TARGETS, type Target, type Unit, type ValueKey } from './definitions';
 import { STAGE_COUNT } from './stage';
 import type { Spread3 } from './stats';
-import { varietyValue, type PolicySummary, type RowVerdict, type Stat, type Summary, type Verdict } from './summary';
+import { varietyValue, type EndHeatSummary, type PolicySummary, type RowVerdict, type Stat, type Summary, type Verdict } from './summary';
 
 /**
  * The report as tables of display strings (PM §4), built from `SUMMARY.json` alone. `report.md` and `report.html`
@@ -46,6 +46,7 @@ export interface ReportModel {
   readonly entry: Table;
   readonly stages: readonly { readonly heading: string; readonly table: Table }[];
   readonly bands: Table;
+  readonly endHeat: Table;
   readonly variety: Table;
   readonly openings: readonly Table[];
   readonly legend: readonly { readonly term: string; readonly text: string }[];
@@ -221,6 +222,41 @@ function bandsTable(summary: Summary): Table {
   };
 }
 
+/** Heat deaths by the stage they happened in, then over all of them, per policy (decision 46b). */
+function endHeatTable(summary: Summary): Table {
+  const cells = (e: EndHeatSummary): string[] => {
+    const w = e.values.warnS;
+    return [
+      String(e.deaths),
+      fmt(e.values.heatMean?.v, 'heat'),
+      fmt(e.values.heatP90?.v, 'heat'),
+      fmt(e.values.heatWarn?.v, 'pct'),
+      fmt(w?.v, 's'),
+      `${fmt(w?.p10, 's')}–${fmt(w?.p90, 's')}`,
+    ];
+  };
+  const rows = summary.policies.flatMap((p): Row[] => {
+    const e = summary.byPolicy[p]?.endHeat;
+    if (!e) return [];
+    const byStage = e.stages.flatMap((st, s): Row[] => (st.deaths === 0 ? [] : [{ header: p, cells: [STAGE_SHORT[s] ?? '', ...cells(st)] }]));
+    return [...byStage, { header: p, cells: ['All stages', ...cells(e.all)] }];
+  });
+  const targets = END_HEAT_TARGETS.map((t, i): Row[] => {
+    const v = summary.verdicts.endHeat[i];
+    const text = `${t.id} ${targetText(t)}`;
+    return [
+      { header: 'Target (autopilot)', group: 'Judged', cells: ['All stages', '', '', '', '', text, ''] },
+      { header: 'Verdict (autopilot)', cells: ['All stages', '', '', '', '', v ? VERDICT_TEXT[v.verdict] : '—', ''] },
+    ];
+  });
+  return {
+    caption: `Runs that end in heat: the fox's heat over their last ${DIFFICULTY.END_HEAT_S} s, by the stage they ended in`,
+    textCols: 1,
+    head: ['Policy', 'Ended in', 'Heat deaths', 'Mean heat', 'p90 heat', 'At or above warning', 'Warning time (s), median', 'p10–p90'],
+    rows: [...rows, ...targets.flat()],
+  };
+}
+
 function varietyTable(summary: Summary): Table {
   const ps = VARIETY_POLICIES.filter((p) => summary.byPolicy[p]);
   const target: Row = { header: 'Target (autopilot)', cells: ['—', ...VARIETY_TARGETS.map(targetText), '—'] };
@@ -289,6 +325,7 @@ const DEFINITIONS: readonly { readonly term: string; readonly text: string }[] =
   { term: 'Chase ratio and speed', text: 'The head\'s net advance over the stage ÷ the fox\'s own (ratio), or ÷ the time lived in it (m/s). No value when the run lived under 10 s in the stage, the fox didn\'t advance, or there was no wild fire at either end.' },
   { term: 'Fire gap', text: 'fox.x − wildFrontX per step: median and p10 per run, over steps with wild fire; the target is on the median run.' },
   { term: 'Heat', text: 'fox.heat every step, pooled over every lived step in the stage: mean, p90 (readings rounded to 0.001), and the share of steps at or above FOX.HEAT_WARN.' },
+  { term: 'End-of-run heat', text: `Runs that end in heat only, by the stage they ended in: fox.heat over the last ${DIFFICULTY.END_HEAT_S} s of lived steps (fewer if the run was shorter), pooled like stage heat. Warning time: from the first step of the last unbroken stretch at or above FOX.HEAT_WARN to the last step, per run; 0 if the last step was below it. The target is on the median run over all stages; fewer than ${DIFFICULTY.MIN_ENTRANTS} heat deaths gets no verdict.` },
   { term: 'Decisions', text: 'An option arriving: an entity\'s first step within 35 m ahead of the fox, once per id. Arrivals on one step are one moment; a gap is between consecutive moments, in the later moment\'s stage, pooled. Per minute: arrivals ÷ minutes lived, pooled. The quiet tail is from the last moment to the run\'s end.' },
   { term: 'First arrivals', text: 'Time of the first animal, ember and terrain refuge arrival in the first minute, per run. allThree: the share of seeds with all three.' },
   { term: 'Refuge spacing', text: 'next.x0 − prev.x1 over consecutive stream and rock refuges generated up to the furthest any policy reached on the seed, pooled. A pair is in the stage in which the autopilot fox first reached the earlier refuge.' },
@@ -299,7 +336,8 @@ const DEFINITIONS: readonly { readonly term: string; readonly text: string }[] =
 /** Builds the report from a summary; pure, so md and html can't drift. */
 export function reportModel(summary: Summary): ReportModel {
   const all = summary.verdicts.stages.flatMap((rows, s) => rows.map((r) => ({ r, s: STAGE_SHORT[s] ?? '', t: STAGE_TARGETS[s]?.find((t) => t.id === r.id) })));
-  const withVariety = [...all, ...summary.verdicts.variety.map((r) => ({ r, s: 'Variety', t: VARIETY_TARGETS.find((t) => t.id === r.id) }))];
+  const endHeat = summary.verdicts.endHeat.map((r) => ({ r, s: 'Heat deaths', t: END_HEAT_TARGETS.find((t) => t.id === r.id) }));
+  const withVariety = [...all, ...endHeat, ...summary.verdicts.variety.map((r) => ({ r, s: 'Variety', t: VARIETY_TARGETS.find((t) => t.id === r.id) }))];
   const tally = (v: Verdict): number => withVariety.filter((x) => x.r.verdict === v).length;
   const gaps = withVariety
     .filter((x) => x.r.verdict === 'above' || x.r.verdict === 'below')
@@ -321,6 +359,7 @@ export function reportModel(summary: Summary): ReportModel {
     entry: entryTable(summary),
     stages: Array.from({ length: STAGE_COUNT }, (_, s) => ({ heading: STAGE_HEADINGS[s] ?? '', table: stageTable(summary, s) })),
     bands: bandsTable(summary),
+    endHeat: endHeatTable(summary),
     variety: varietyTable(summary),
     openings: openingTables(summary),
     legend: [...TOKEN_LEGEND, { term: 'Alphabet', text: TOKENS.join(', ') }],
@@ -377,6 +416,9 @@ export function renderMarkdown(m: ReportModel): string {
     '## Refuge spacing by distance',
     '',
     ...mdTable(m.bands),
+    '## Heat at the end of a run',
+    '',
+    ...mdTable(m.endHeat),
     '## Decision variety (first 300 s)',
     '',
     ...mdTable(m.variety),

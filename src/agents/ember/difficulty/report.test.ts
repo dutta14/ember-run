@@ -30,6 +30,13 @@ describe('the report (PM §4, criteria 38–42)', () => {
     expect(htmlRows()).toEqual(rows);
   });
 
+  it('shows end-of-run heat per policy with an All stages row, and its target and verdict, in both formats', () => {
+    expect(model.endHeat.rows.filter((r) => r.cells[0] === 'All stages').map((r) => r.header)).toEqual(['autopilot', 'baseline', 'random', 'Target (autopilot)', 'Verdict (autopilot)']);
+    expect(model.endHeat.rows.at(-2)?.cells).toContain('warnS ≥ 3');
+    expect(md).toContain('## Heat at the end of a run');
+    expect(html).toContain('<h2>Heat at the end of a run</h2>');
+  });
+
   it('names the build, seeds, cap, policies and definitions in one header line, with no date or time', () => {
     expect(model.header).toBe(`Build abc1234 · seeds 1–21 (21) · cap 15 min · policies autopilot, baseline, random · definitions ${summary.definitions}`);
     expect(md).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/);

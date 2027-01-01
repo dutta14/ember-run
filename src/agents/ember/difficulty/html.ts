@@ -139,6 +139,8 @@ export function renderHtml(m: ReportModel): string {
     ...m.stages.flatMap((s) => [`<h2>${esc(s.heading)}</h2>`, table(s.table)]),
     '<h2>Refuge spacing by distance</h2>',
     table(m.bands),
+    '<h2>Heat at the end of a run</h2>',
+    table(m.endHeat),
     '<h2>Decision variety (first 300 s)</h2>',
     table(m.variety),
     '<h3>Most common openings</h3>',

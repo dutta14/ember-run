@@ -1,6 +1,7 @@
 import { SIM } from '../../../config/rules/engine';
-import { DIFFICULTY, STAGE_TARGETS, VARIETY_TARGETS, type Target, type TargetPart, type Unit, type ValueKey } from './definitions';
+import { DIFFICULTY, END_HEAT_TARGETS, STAGE_TARGETS, VARIETY_TARGETS, type Target, type TargetPart, type Unit, type ValueKey } from './definitions';
 import type { FireStage } from './fire';
+import type { HeatStage } from './heat';
 import { spreadOf } from './fire';
 import type { StageRecord } from './recorder';
 import { firstRefugeAt, spacingPairs, type RefugeSpan, type SpacingPair } from './spacing';
@@ -25,6 +26,13 @@ export interface PolicyStage {
   readonly values: Readonly<Partial<Record<ValueKey, Stat>>>;
 }
 
+/** Heat deaths in a group of runs (decision 46b): the last `END_HEAT_S` pooled, and warning time per run. */
+export interface EndHeatSummary {
+  readonly deaths: number;
+  /** heatMean, heatP90 and heatWarn over the window's steps; warnS per run (median, p10, p90). */
+  readonly values: Readonly<Partial<Record<ValueKey, Stat>>>;
+}
+
 export interface PolicySummary {
   readonly policy: string;
   readonly runs: number;
@@ -38,6 +46,8 @@ export interface PolicySummary {
   readonly distance: Spread3;
   readonly saved: Spread3;
   readonly refugesProtected: Spread3;
+  /** By the stage each heat death happened in, and over all of them. */
+  readonly endHeat: { readonly stages: readonly EndHeatSummary[]; readonly all: EndHeatSummary };
 }
 
 export type Verdict = 'within' | 'above' | 'below' | 'tooFew' | 'noData';
@@ -72,7 +82,11 @@ export interface Summary {
     readonly bands: readonly (Spread3 & { readonly fromM: number })[];
     readonly firstRefugeAt: Spread3;
   };
-  readonly verdicts: { readonly stages: readonly (readonly RowVerdict[])[]; readonly variety: readonly RowVerdict[] };
+  readonly verdicts: {
+    readonly stages: readonly (readonly RowVerdict[])[];
+    readonly endHeat: readonly RowVerdict[];
+    readonly variety: readonly RowVerdict[];
+  };
 }
 
 /** A shard: one worker's records, with the head every record must share. */
@@ -120,6 +134,21 @@ const perRun = (values: readonly (number | null)[]): Stat => {
 };
 const minutes = (steps: number): number => (steps * SIM.DT) / DIFFICULTY.MINUTE_S;
 
+/** Heat pooled over every step of every group: mean, p90 from the merged histogram, and the share at or above the warning. */
+function pooledHeat(hs: readonly HeatStage[]): Partial<Record<ValueKey, Stat>> {
+  const steps = hs.reduce((a, x) => a + x.steps, 0);
+  return {
+    heatMean: { v: steps === 0 ? null : hs.reduce((a, x) => a + x.sum, 0) / steps, n: steps },
+    heatP90: { v: histogramQuantile(mergeHistograms(hs.map((x) => x.hist)), DIFFICULTY.HIGH_Q, DIFFICULTY.HEAT_BIN), n: steps },
+    heatWarn: { v: steps === 0 ? null : pct(hs.reduce((a, x) => a + x.warn, 0) / steps), n: steps },
+  };
+}
+
+function endHeatOf(runs: readonly RunRecord[]): EndHeatSummary {
+  const ends = runs.flatMap((r) => (r.endHeat ? [r.endHeat] : []));
+  return { deaths: ends.length, values: { ...pooledHeat(ends), warnS: perRun(ends.map((e) => e.warnS)) } };
+}
+
 function stageValues(runs: readonly RunRecord[], s: number): Partial<Record<ValueKey, Stat>> {
   const st = runs.map((r) => r.stages[s] as StageRecord);
   const fire = st.map((x) => x.fire as FireStage);
@@ -135,9 +164,7 @@ function stageValues(runs: readonly RunRecord[], s: number): Partial<Record<Valu
     spots: perRun(fire.map((f) => f.spots)),
     rubberBands: perRun(fire.map((f) => f.rubberBands)),
     noFire: { v: fire.reduce((a, f) => a + f.noFireSeconds, 0), n: runs.length },
-    heatMean: { v: steps === 0 ? null : st.reduce((a, x) => a + x.heat.sum, 0) / steps, n: steps },
-    heatP90: { v: histogramQuantile(mergeHistograms(st.map((x) => x.heat.hist)), DIFFICULTY.HIGH_Q, DIFFICULTY.HEAT_BIN), n: steps },
-    heatWarn: { v: steps === 0 ? null : pct(st.reduce((a, x) => a + x.heat.warn, 0) / steps), n: steps },
+    ...pooledHeat(st.map((x) => x.heat)),
     gapMedian: { v: quantile(gaps, DIFFICULTY.HALF_Q), n: gaps.length },
     gapP90: { v: quantile(gaps, DIFFICULTY.HIGH_Q), n: gaps.length },
     gapMax: { v: gaps.at(-1) ?? null, n: gaps.length },
@@ -185,6 +212,10 @@ function policySummary(policy: string, runs: readonly RunRecord[]): PolicySummar
     distance: spread3(runs.map((r) => r.distance)),
     saved: spread3(runs.map((r) => r.saved)),
     refugesProtected: spread3(runs.map((r) => r.refugesProtected)),
+    endHeat: {
+      stages: Array.from({ length: STAGE_COUNT }, (_, s) => endHeatOf(runs.filter((r) => r.endStage === s))),
+      all: endHeatOf(runs),
+    },
   };
 }
 
@@ -265,6 +296,8 @@ export function summarize(records: readonly SweepRecord[], reference = 'autopilo
       return rowVerdict(t, policy, lookup, ps?.entrants ?? 0);
     }),
   );
+  const deaths = byPolicy[reference]?.endHeat.all;
+  const endHeatVerdicts = END_HEAT_TARGETS.map((t) => rowVerdict(t, reference, (k) => deaths?.values[k], deaths?.deaths ?? 0));
   const ref = byPolicy[reference]?.variety;
   const varietyStat = (k: ValueKey): Stat | undefined => (ref ? { v: varietyValue(ref, k), n: ref.n } : undefined);
   const varietyVerdicts = VARIETY_TARGETS.map((t) => rowVerdict(t, reference, varietyStat, ref?.n ?? 0));
@@ -279,6 +312,6 @@ export function summarize(records: readonly SweepRecord[], reference = 'autopilo
     errors,
     byPolicy,
     spacing,
-    verdicts: { stages, variety: varietyVerdicts },
+    verdicts: { stages, endHeat: endHeatVerdicts, variety: varietyVerdicts },
   };
 }
