@@ -234,4 +234,9 @@ The pm-spec's 77 criteria. ★ means a test added in this milestone; ★QA means
 
 ## Research closeout
 
-Pending (orchestrator).
+| Item | Record |
+| --- | --- |
+| Units extracted | 56 `decisions.md` units (decisions 1–56); no new or changed owner-level units. 16 R2 rows |
+| Coded | Batches A29 (56 units) and B13 (16 rows), both pinned coders, blind. Decisions κ origin 0.90, trigger 0.72, kind 0.81, authority 0.78, level 0.76, multi 0.72, supersedes 0.96. Defects κ found_by 1.00, area 1.00, severity 0.48, escaped 0.84, fixed 0.80. 43 disputed codes on 35 units were adjudicated blind (RD18, seed 20261246): 28 matched coder 1 and 15 coder 2. One code is left `abstain`: row 5's `found_by`, where both coders abstained because B1 has no code for a defect the Architect finds mid-milestone (v1.5 gap 38) |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2 have M9.99 closeout rows; `full-pass.md` gaps 38–39 |
