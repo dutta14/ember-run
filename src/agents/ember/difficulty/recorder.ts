@@ -33,8 +33,6 @@ export interface RunMeasure {
   readonly prefix: readonly Token[];
   readonly firsts: Firsts;
   readonly quietTail: number | null;
-  /** The stage the run ended in, where its quiet tail and end-of-run heat are reported. */
-  readonly endStage: number;
   /** Heat over the last `END_HEAT_S` and the warning time, for a run that ends in heat only (decision 46b). */
   readonly endHeat: EndHeat | null;
   /** Terrain refuges generated up to the furthest x this run reached. */
@@ -86,9 +84,7 @@ export class DifficultyRecorder {
         drifts: w.embers.drifts,
         carrying: w.embers.carried !== null,
         owletCalls,
-      },
-      step * SIM.DT,
-    );
+      });
   }
 
   /** `cap`: the env's step cap, to tell a capped run from one that stopped for another reason. */
@@ -121,7 +117,6 @@ export class DifficultyRecorder {
       prefix: varietyPrefix(arrivals),
       firsts: firstArrivals(arrivals),
       quietTail: d.quietTail,
-      endStage: stageOfStep(endSteps),
       endHeat: cause === 'heat' ? this.endHeat.finish() : null,
       refuges: terrainSpans(w.terrain.refuges, this.maxX),
     };

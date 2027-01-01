@@ -1,5 +1,5 @@
 import { SIM } from '../../../config/rules/engine';
-import { aliveAt, entered, stageOfStep, stepsAt } from './stage';
+import { aliveAt, endStageOf, entered, stageOfStep, stepsAt } from './stage';
 import { histogramQuantile, mergeHistograms, quantile, spread3 } from './stats';
 
 describe('stages and survival (PM criteria 12–13)', () => {
@@ -27,6 +27,11 @@ describe('stages and survival (PM criteria 12–13)', () => {
     expect(entered(1, 'heat', 0)).toBe(true);
     expect(entered(stepsAt(60), 'heat', 1)).toBe(false);
     expect(entered(stepsAt(60) + 1, 'heat', 1)).toBe(true);
+  });
+
+  it('ends a run in the last stage it entered: a death on a boundary step stays in the earlier stage (decision 51)', () => {
+    expect([stepsAt(60), stepsAt(60) + 1, stepsAt(300), stepsAt(600)].map((n) => endStageOf(n, 'heat'))).toEqual([0, 1, 1, 2]);
+    expect(endStageOf(stepsAt(900), 'cap')).toBe(3);
   });
 });
 

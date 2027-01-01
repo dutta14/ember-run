@@ -8,16 +8,18 @@
  *
  *   --seeds     numbers and inclusive ranges (default 1-200)
  *   --policies  comma-separated (default: autopilot,baseline,random,cautious,greedy,fast)
- *   --workers   worker threads (default: CPU count − 1)
+ *   --workers   worker threads, a positive integer (default: CPU count − 1)
  *   --out       folder for shard-<i>.json, SUMMARY.json, report.md and report.html (default scripts/out/m13)
  *   --summary   only merge the shards in --out into SUMMARY.json, report.md and report.html
  *   --help      this text
  *
  * Each seed runs `EmberEnv` to heat death or the 54,000-step cap (15 min) under each policy, with the read-only
- * difficulty recorder observing every step. A sweep clears the folder's old shards, writes one shard per worker, then
- * merges them. Outputs hold no clock, host, duration or worker id: the same build gives byte-identical files whatever
- * the worker count. Timing goes to stderr. Exits 1 when the summary refuses the shards, or after writing when a seed
- * threw. Preview: python3 -m http.server 8013 --directory scripts/out/m13, then http://localhost:8013/report.html.
+ * difficulty recorder observing every step. A sweep clears the folder's old shards, SUMMARY.json and reports, writes
+ * one shard per worker (each naming every seed and policy the sweep asked for), then merges them. If a worker fails,
+ * the others are stopped, the shards removed and nothing is summarised; the summary refuses a set missing any requested
+ * run. Outputs hold no clock, host, duration or worker id: the same build gives byte-identical files whatever the
+ * worker count. Timing goes to stderr. Exits 1 on a bad argument, a failed worker or shards the summary refuses, or
+ * after writing when a seed threw. Preview: python3 -m http.server 8013 --directory scripts/out/m13, then http://localhost:8013/report.html.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,6 +30,7 @@ import { parseArgs } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const SHARD = /^shard-\d+\.json$/;
+const OUTPUTS = ['SUMMARY.json', 'report.md', 'report.html'];
 const HELP = readFileSync(fileURLToPath(import.meta.url), 'utf8')
   .split('*/')[0]
   .split('\n')
@@ -56,9 +59,10 @@ const shardFiles = (out) =>
     .filter((f) => SHARD.test(f))
     .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
 
-/** Merges the shards in `out` and writes SUMMARY.json, then renders both reports from that JSON alone (criterion 38). */
+/** Merges the shards in `out` and writes SUMMARY.json, then renders both reports from that JSON alone (criterion 38); a refused merge leaves no stale outputs. */
 function summarise(agents, out) {
   mkdirSync(out, { recursive: true });
+  for (const f of OUTPUTS) rmSync(path.join(out, f), { force: true });
   const shards = shardFiles(out).map((f) => JSON.parse(readFileSync(path.join(out, f), 'utf8')));
   const summary = agents.summarize(agents.mergeShards(shards));
   const json = `${JSON.stringify(summary, null, 1)}\n`;
@@ -91,6 +95,11 @@ async function main() {
     console.log(HELP);
     return;
   }
+  if (!/^[1-9]\d*$/.test(o.workers)) {
+    console.error(`m13-sweep: --workers must be a positive integer, got "${o.workers}" (see --help)`);
+    process.exitCode = 1;
+    return;
+  }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const out = path.resolve(o.out);
   const bundleDir = await bundleAgents(root);
@@ -102,22 +111,35 @@ async function main() {
       const policies = o.policies ? o.policies.split(',').map((p) => p.trim()).filter(Boolean) : [...agents.SWEEP_POLICIES];
       const unknown = policies.filter((p) => !agents.SWEEP_POLICIES.includes(p));
       if (unknown.length > 0) throw new Error(`unknown policy ${unknown.join(', ')} (have: ${agents.SWEEP_POLICIES.join(', ')})`);
-      const workers = Math.max(1, Math.min(Number(o.workers) || 1, seeds.length));
+      const workers = Math.min(Number(o.workers), seeds.length);
       const build = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
       mkdirSync(out, { recursive: true });
-      for (const f of shardFiles(out)) rmSync(path.join(out, f));
+      const clear = () => {
+        for (const f of [...shardFiles(out), ...OUTPUTS]) rmSync(path.join(out, f), { force: true });
+      };
+      clear();
       const start = performance.now();
-      await Promise.all(
-        Array.from({ length: workers }, (_, j) => {
-          const file = path.join(out, `shard-${j}.json`);
-          const mine = seeds.filter((_, i) => i % workers === j);
-          return new Promise((resolve, reject) => {
-            const w = new Worker(fileURLToPath(import.meta.url), { workerData: { bundle, seeds: mine, policies, build, file } });
-            w.once('message', resolve);
-            w.once('error', reject);
-          });
-        }),
-      );
+      const requested = { seeds, policies };
+      const pool = [];
+      try {
+        await Promise.all(
+          Array.from({ length: workers }, (_, j) => {
+            const file = path.join(out, `shard-${j}.json`);
+            const mine = seeds.filter((_, i) => i % workers === j);
+            return new Promise((resolve, reject) => {
+              const w = new Worker(fileURLToPath(import.meta.url), { workerData: { bundle, seeds: mine, policies, requested, build, file } });
+              pool.push(w);
+              w.once('message', resolve);
+              w.once('error', (e) => reject(new Error(`worker ${j} failed: ${e instanceof Error ? e.message : String(e)}`)));
+              w.once('exit', (code) => reject(new Error(`worker ${j} exited with code ${code} before writing its shard`)));
+            });
+          }),
+        );
+      } catch (e) {
+        await Promise.all(pool.map((w) => w.terminate()));
+        clear();
+        throw e;
+      }
       const runs = seeds.length * policies.length;
       console.error(`${runs} runs (${seeds.length} seeds × ${policies.length} policies) in ${((performance.now() - start) / 1000).toFixed(1)} s on ${workers} worker${workers === 1 ? '' : 's'}`);
     }
@@ -137,10 +159,10 @@ async function main() {
 
 async function work() {
   const agents = await import(workerData.bundle);
-  const { seeds, policies, build, file } = workerData;
+  const { seeds, policies, requested, build, file } = workerData;
   const records = [];
   for (const seed of seeds) for (const policy of policies) records.push(agents.measureRun(seed, policy, build));
-  const shard = { recordVersion: agents.DIFFICULTY.RECORD_VERSION, build, definitions: agents.definitionsHash(), records };
+  const shard = { recordVersion: agents.DIFFICULTY.RECORD_VERSION, build, definitions: agents.definitionsHash(), requested, records };
   writeFileSync(file, `${JSON.stringify(shard)}\n`);
   parentPort.postMessage(records.length);
 }

@@ -2,7 +2,7 @@ import { FOX } from '../../../config/rules/fox';
 import { WORLD } from '../../../config/rules/world';
 import { DIFFICULTY } from './definitions';
 import { heatBin } from './heat';
-import { stageOfStep, stepsAt } from './stage';
+import { stepsAt } from './stage';
 import { mergeShards, partVerdict, summarize, type Shard } from './summary';
 import { isError, measureRun, type RunRecord, type SweepRecord } from './sweep';
 
@@ -13,10 +13,11 @@ const SEEDS = Array.from({ length: 21 }, (_, i) => i + 1);
 
 const records = (policies: readonly string[], seeds: readonly number[] = SEEDS): SweepRecord[] =>
   seeds.flatMap((seed) => policies.map((p) => measureRun(seed, p, BUILD, CAP)));
-const shard = (rs: readonly SweepRecord[], over: Partial<Shard> = {}): Shard => ({
+const shard = (rs: readonly SweepRecord[], over: Partial<Shard> = {}, requested: readonly SweepRecord[] = rs): Shard => ({
   recordVersion: DIFFICULTY.RECORD_VERSION,
   build: BUILD,
   definitions: rs[0]?.definitions ?? '',
+  requested: { seeds: [...new Set(requested.map((r) => r.seed))], policies: [...new Set(requested.map((r) => r.policy))] },
   records: rs,
   ...over,
 });
@@ -29,13 +30,26 @@ describe('mergeShards (PM criterion 35)', () => {
     expect(() => mergeShards([shard(rs), shard([], { build: 'fff0000' })])).toThrow(/build/);
     expect(() => mergeShards([shard(rs), shard([], { definitions: '00000000' })])).toThrow(/definitions/);
     expect(() => mergeShards([shard(rs), shard([], { recordVersion: DIFFICULTY.RECORD_VERSION + 1 })])).toThrow(/recordVersion/);
-    expect(() => mergeShards([shard(rs), shard(rs.slice(0, 1))])).toThrow(/seed 1 under autopilot appears twice/);
+    expect(() => mergeShards([shard(rs), shard(rs.slice(0, 1), {}, rs)])).toThrow(/seed 1 under autopilot appears twice/);
+  });
+
+  it('refuses a partial set when a worker died before writing its shard, naming the first missing run (decision 49)', () => {
+    const odd = rs.filter((r) => r.seed % 2 === 1);
+    expect(() => mergeShards([shard(odd, {}, rs)])).toThrow('shards hold 4 of 6 requested runs (first missing: seed 2 under autopilot); rerun the sweep into an empty folder');
+    expect(() => mergeShards([shard(odd, {}, rs), shard(rs.filter((r) => r.seed === 2), {}, rs)])).not.toThrow();
+  });
+
+  it('refuses shards from different requests, or a run nobody asked for (decision 49)', () => {
+    const odd = rs.filter((r) => r.seed % 2 === 1);
+    const even = rs.filter((r) => r.seed % 2 === 0);
+    expect(() => mergeShards([shard(odd, {}, rs), shard(even, {}, even)])).toThrow(/disagree on the seeds and policies requested/);
+    expect(() => mergeShards([shard(rs, {}, odd)])).toThrow(/seed 2 under autopilot wasn't requested/);
   });
 
   it('gives seed then policy order whatever the sharding, so the summary is the same for any worker count', () => {
     const odd = rs.filter((r) => r.seed % 2 === 1).reverse();
     const even = rs.filter((r) => r.seed % 2 === 0);
-    const merged = mergeShards([shard(even), shard(odd)]);
+    const merged = mergeShards([shard(even, {}, rs), shard(odd, {}, rs)]);
     expect(merged.map((r) => `${r.seed}:${r.policy}`)).toEqual(['1:autopilot', '1:baseline', '2:autopilot', '2:baseline', '3:autopilot', '3:baseline']);
     expect(JSON.stringify(summarize(merged))).toBe(JSON.stringify(summarize(mergeShards([shard(rs)]))));
   });
@@ -76,7 +90,7 @@ describe('summarize', () => {
     const heat = (r: SweepRecord, endStage: number, warnS: number, heats: readonly number[]): SweepRecord => ({
       ...r,
       cause: 'heat',
-      endStage,
+      endSteps: endStage === 0 ? CAP : stepsAt(100),
       endHeat: { sum: heats.reduce((a, b) => a + b, 0), steps: heats.length, warn: heats.filter((h) => h >= FOX.HEAT_WARN).length, hist: heats.map((h) => [heatBin(h), 1] as const), warnS },
     });
     const died = rs.map((r) => (r.policy === 'autopilot' ? heat(r, r.seed % 4 === 0 ? 1 : 0, r.seed % 4 === 0 ? 1 : 4, [0.5, 1]) : r));
@@ -131,7 +145,6 @@ describe('summarize at the edges (QA, PM §5)', () => {
     endSteps: DIFFICULTY.CAP_STEPS,
     endS: DIFFICULTY.CAP_STEPS / 60,
     cause: 'cap',
-    endStage: stageOfStep(DIFFICULTY.CAP_STEPS),
     stages: r.stages.map(() => r.stages[0] as RunRecord['stages'][number]),
   });
   const verdictOf = (sum: ReturnType<typeof summarize>, s: number, id: string): string | undefined => sum.verdicts.stages[s]?.find((v) => v.id === id)?.verdict;
@@ -178,19 +191,16 @@ describe('summarize at the edges (QA, PM §5)', () => {
   });
 
   /**
-   * BUG (QA): a heat death on a boundary step (endSteps = stepsAt(300)) gets endStage = stageOfStep(endSteps) = 2
-   * (recorder.ts:124), but the run never entered that stage. summary.ts:216 files its end-of-run heat under a stage it
-   * didn't enter, and summary.ts:157 drops its quiet tail from every stage, against decision 35 ("a death on a
-   * boundary step never lands in the next stage"). Flip to `it` once fixed.
+   * QA bug, fixed in decision 51: a heat death on a boundary step (endSteps = stepsAt(300)) was filed under stage 2,
+   * which it never entered, and its quiet tail was dropped from every stage (decision 35).
    */
-  it.fails('files a heat death on a boundary step, and its quiet tail, in the stage the run was in', () => {
+  it('files a heat death on a boundary step, and its quiet tail, in the stage the run was in', () => {
     const endSteps = stepsAt(300);
     const boundary = (r: RunRecord): RunRecord => ({
       ...r,
       endSteps,
       endS: 300,
       cause: 'heat',
-      endStage: stageOfStep(endSteps),
       quietTail: 7,
       endHeat: { sum: 1, steps: 1, warn: 1, hist: [[heatBin(1), 1]], warnS: 4 },
     });

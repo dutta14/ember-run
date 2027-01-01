@@ -28,7 +28,7 @@ function view(step: number, over: Partial<Omit<ArrivalView, 'herd'>> & { animals
 
 const run = (views: ArrivalView[]): Arrival[] => {
   const s = new ArrivalSampler();
-  for (const v of views) s.see(v, v.step * SIM.DT);
+  for (const v of views) s.see(v);
   return s.arrivals();
 };
 
@@ -39,8 +39,9 @@ describe('ArrivalSampler (decision 12; PM criteria 22–24)', () => {
     expect(a.map((x) => [x.step, x.type, x.id])).toEqual([[2, 'stream', 1]]);
   });
 
-  it('stamps the run’s first observed step at t = 0', () => {
-    expect(run([view(1, { refuges: [refuge(1, 'rock', 5)] })])[0]?.t).toBe(0);
+  it('stamps every arrival at step × SIM.DT, the run’s first observed step included (decision 53)', () => {
+    const a = run([view(1, { refuges: [refuge(1, 'rock', 5)] }), view(2, { refuges: [refuge(2, 'rock', 6)] })]);
+    expect(a.map((x) => x.t)).toEqual([SIM.DT, 2 * SIM.DT]);
   });
 
   it('tags a refuge worth a backburn at 2 followers, or 1 plus a carried ember, and pressed when the fire is nearer than the refuge', () => {

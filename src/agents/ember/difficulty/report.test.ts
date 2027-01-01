@@ -1,4 +1,4 @@
-import { STAGE_TARGETS } from './definitions';
+import { DIFFICULTY, STAGE_TARGETS } from './definitions';
 import { renderHtml } from './html';
 import { fmt, renderMarkdown, reportModel, VERDICT_TEXT } from './report';
 import { summarize } from './summary';
@@ -42,6 +42,13 @@ describe('the report (PM §4, criteria 38–42)', () => {
     expect(md).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/);
   });
 
+  it('labels the verdict counts by who they judge, naming the row judged on the baseline (decision 54)', () => {
+    const rows = summary.verdicts.stages.flat().length + summary.verdicts.endHeat.length + summary.verdicts.variety.length;
+    expect(model.sits.counts).toMatch(new RegExp(`^Verdicts on ${rows} target rows, judged on autopilot except idle60 \\(baseline\\): within \\d+ · `));
+    expect(md).toContain(`${model.sits.counts}.`);
+    expect(md).not.toContain('Autopilot verdicts');
+  });
+
   it('formats numbers once at output with a true minus and a dash for no value', () => {
     expect(fmt(-1.25, 'ratio')).toBe('−1.25');
     expect(fmt(12.345, 'pct')).toBe('12.3 %');
@@ -80,7 +87,7 @@ describe('the report (PM §4, criteria 38–42)', () => {
 });
 
 describe('the report at the edges (QA, PM §4–5, criteria 38–42)', () => {
-  const errorRecord = (seed: number, policy: string, error: string): SweepRecord => ({ recordVersion: 2, seed, policy, build: 'abc1234', definitions: summary.definitions, error });
+  const errorRecord = (seed: number, policy: string, error: string): SweepRecord => ({ recordVersion: DIFFICULTY.RECORD_VERSION, seed, policy, build: 'abc1234', definitions: summary.definitions, error });
 
   it('prints the empty last stage with a caption saying no run reached 600 s, no data in every value, and survival judged below', () => {
     const t = model.stages[3]?.table;
@@ -113,8 +120,8 @@ describe('the report at the edges (QA, PM §4–5, criteria 38–42)', () => {
     for (const ls of tables) expect(ls.map(cols)).toEqual(ls.map(() => cols(ls[0] ?? '')));
   });
 
-  /** BUG (QA): report.ts:400 puts the errors on one `>` line; a message with a line break ends the quote mid-message. Flip to `it` once fixed. */
-  it.fails('keeps a multi-line error message inside report.md’s Errors quote', () => {
+  /** QA bug, fixed in decision 52: a line break in an error used to end the quote mid-message. */
+  it('keeps a multi-line error message inside report.md’s Errors quote', () => {
     const page = renderMarkdown(reportModel(summarize([measureRun(1, 'autopilot', 'abc1234', 60), errorRecord(3, 'autopilot2', 'first line\nsecond line')])));
     const start = page.split('\n').findIndex((l) => l.startsWith('> **Errors:**'));
     expect(page.split('\n')[start + 1]?.startsWith('>')).toBe(true);
@@ -145,8 +152,8 @@ describe('the report at the edges (QA, PM §4–5, criteria 38–42)', () => {
     expect(html).toMatch(/\.scroll \{ overflow-x: auto;/);
   });
 
-  /** BUG (QA): html.ts:21 `.banner` (and `p`) has no overflow-wrap, so an unbroken error token (a long path) widens the page at 390 px. */
-  it.fails('wraps a long unbroken error message in the banner rather than widening the page', () => {
+  /** QA bug, fixed in decision 52: an unbroken error token (a long path) used to widen the page at 390 px. */
+  it('wraps a long unbroken error message in the banner rather than widening the page', () => {
     expect(html).toMatch(/\.banner \{[^}]*overflow-wrap: (anywhere|break-word)/);
   });
 

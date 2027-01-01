@@ -1,3 +1,4 @@
+import { SIM } from '../../../config/rules/engine';
 import { FOX, EMBER } from '../../../config/rules/fox';
 import type { RabbitState, Species } from '../../../sim/model';
 import { canJoin, SPECIES, type Herd } from '../../../sim/species';
@@ -23,7 +24,7 @@ export interface ArrivalView {
 
 export type ArrivalType = 'stream' | 'rock' | 'animal' | 'owlet' | 'ember';
 
-/** One decision arriving (decision 12; PM criteria 22–24). `t` is sim time, or 0 on the run's first observed step. */
+/** One decision arriving (decision 12; PM criteria 22–24). `t` is sim time, `step × SIM.DT`, on every step (decision 35 as amended by decision 53). */
 export interface Arrival {
   readonly step: number;
   readonly t: number;
@@ -51,14 +52,12 @@ const isTerrain = (kind: RefugeKind): kind is 'stream' | 'rock' => kind === 'str
 export class ArrivalSampler {
   private readonly seen = { refuge: new Set<number>(), animal: new Set<number>(), drift: new Set<number>() };
   private readonly out: Arrival[] = [];
-  private first = true;
 
-  see(v: ArrivalView, t: number): void {
-    const stamp = this.first ? 0 : t;
-    this.first = false;
+  see(v: ArrivalView): void {
+    const t = v.step * SIM.DT;
     const inView = (x: number): boolean => x > v.foxX && x <= v.foxX + OBS_WINDOW.AHEAD;
     const add = (type: ArrivalType, id: number, token: Token): void => {
-      this.out.push({ step: v.step, t: stamp, type, id, token });
+      this.out.push({ step: v.step, t, type, id, token });
     };
 
     let inLine = 0;

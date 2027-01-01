@@ -2,6 +2,7 @@ import type { World } from '../../../sim/world';
 import { runBatch } from '../../runner';
 import { EmberEnv } from '../env';
 import * as policies from '../policies';
+import { DIFFICULTY } from './definitions';
 import { END_HEAT_STEPS } from './heat';
 import { DifficultyRecorder } from './recorder';
 import { measureRun, SWEEP_POLICIES } from './sweep';
@@ -123,7 +124,7 @@ describe('the difficulty recorder is read-only (M13 decisions 3–4; criteria gr
 describe('measureRun (PM criteria 30, 33)', () => {
   it('records the schema head, the end and its cause, and every stage, with no clock, host or worker', () => {
     const r = measureRun(1, 'autopilot', 'abc1234', 600);
-    expect(r).toMatchObject({ recordVersion: 2, seed: 1, policy: 'autopilot', build: 'abc1234', endSteps: 600, cause: 'cap', endHeat: null });
+    expect(r).toMatchObject({ recordVersion: DIFFICULTY.RECORD_VERSION, seed: 1, policy: 'autopilot', build: 'abc1234', endSteps: 600, cause: 'cap', endHeat: null });
     expect(Object.keys(r)).not.toEqual(expect.arrayContaining(['time', 'date', 'host', 'worker', 'duration']));
     expect('stages' in r && r.stages).toHaveLength(4);
   });

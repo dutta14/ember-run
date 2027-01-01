@@ -28,3 +28,10 @@ export function aliveAt(endSteps: number, cause: EndCause, b: number): boolean {
 /** Every run enters the first stage; a later one only if the run was alive at its start. */
 export const entered = (endSteps: number, cause: EndCause, stage: number): boolean =>
   aliveAt(endSteps, cause, DIFFICULTY.STAGE_STARTS[stage] ?? Infinity);
+
+/** The last stage the run entered, where its quiet tail and end-of-run heat belong: a death on a boundary step stays in the earlier stage (decision 35). */
+export function endStageOf(endSteps: number, cause: EndCause): number {
+  let s = 0;
+  for (let i = 1; i < STAGE_COUNT; i++) if (entered(endSteps, cause, i)) s = i;
+  return s;
+}

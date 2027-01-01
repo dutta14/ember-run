@@ -5,7 +5,7 @@ import type { HeatStage } from './heat';
 import { spreadOf } from './fire';
 import type { StageRecord } from './recorder';
 import { firstRefugeAt, spacingPairs, type RefugeSpan, type SpacingPair } from './spacing';
-import { aliveAt, entered, STAGE_COUNT } from './stage';
+import { aliveAt, endStageOf, entered, STAGE_COUNT } from './stage';
 import { histogramQuantile, mergeHistograms, quantile, sorted, spread3, type Spread3 } from './stats';
 import { isError, SWEEP_POLICIES, type ErrorRecord, type RunRecord, type SweepRecord } from './sweep';
 import { variety, type Variety } from './variety';
@@ -89,36 +89,54 @@ export interface Summary {
   };
 }
 
-/** A shard: one worker's records, with the head every record must share. */
+/** The whole sweep a shard belongs to: every seed and policy asked for, whichever worker ran them (decision 49). */
+export interface ShardRequest {
+  readonly seeds: readonly number[];
+  readonly policies: readonly string[];
+}
+
+/** A shard: one worker's records, with the head every record must share and the sweep's full request. */
 export interface Shard {
   readonly recordVersion: number;
   readonly build: string;
   readonly definitions: string;
+  readonly requested: ShardRequest;
   readonly records: readonly SweepRecord[];
 }
 
+const RERUN = 'rerun the sweep into an empty folder';
+
 /**
  * Merges shards (PM criterion 35): throws a one-line error when there are none, when they disagree on build,
- * definitions or record version, or when a seed and policy pair appears twice. Records come back in seed then
- * policy order, whatever the sharding.
+ * definitions, record version or request, when a seed and policy pair appears twice or wasn't requested, or when a
+ * requested pair is missing (a worker died; decision 49). Records come back in seed then policy order, whatever the
+ * sharding.
  */
 export function mergeShards(shards: readonly Shard[]): SweepRecord[] {
   const head = shards[0];
   if (!head) throw new Error('no shards to summarise: run the sweep first');
   for (const s of shards) {
     for (const k of ['recordVersion', 'build', 'definitions'] as const) {
-      if (s[k] !== head[k]) throw new Error(`shards disagree on ${k}: ${String(head[k])} vs ${String(s[k])}; rerun the sweep into an empty folder`);
+      if (s[k] !== head[k]) throw new Error(`shards disagree on ${k}: ${String(head[k])} vs ${String(s[k])}; ${RERUN}`);
     }
+    if (JSON.stringify(s.requested) !== JSON.stringify(head.requested)) throw new Error(`shards disagree on the seeds and policies requested; ${RERUN}`);
   }
+  const wanted = new Set(head.requested.seeds.flatMap((seed) => head.requested.policies.map((p) => `${seed}:${p}`)));
   const seen = new Set<string>();
   const out: SweepRecord[] = [];
   for (const s of shards) {
     for (const r of s.records) {
       const key = `${r.seed}:${r.policy}`;
-      if (seen.has(key)) throw new Error(`seed ${r.seed} under ${r.policy} appears twice; rerun the sweep into an empty folder`);
+      if (seen.has(key)) throw new Error(`seed ${r.seed} under ${r.policy} appears twice; ${RERUN}`);
+      if (!wanted.has(key)) throw new Error(`seed ${r.seed} under ${r.policy} wasn't requested; ${RERUN}`);
       seen.add(key);
       out.push(r);
     }
+  }
+  const missing = [...wanted].filter((k) => !seen.has(k));
+  if (missing.length > 0) {
+    const [seed, policy] = (missing[0] ?? '').split(':');
+    throw new Error(`shards hold ${seen.size} of ${wanted.size} requested runs (first missing: seed ${seed} under ${policy}); ${RERUN}`);
   }
   const order = (p: string): number => {
     const i = (SWEEP_POLICIES as readonly string[]).indexOf(p);
@@ -154,7 +172,7 @@ function stageValues(runs: readonly RunRecord[], s: number): Partial<Record<Valu
   const fire = st.map((x) => x.fire as FireStage);
   const steps = st.reduce((a, x) => a + x.heat.steps, 0);
   const gaps = sorted(st.flatMap((x) => x.gaps));
-  const tails = runs.filter((r) => r.endStage === s).map((r) => r.quietTail);
+  const tails = runs.filter((r) => endStageOf(r.endSteps, r.cause) === s).map((r) => r.quietTail);
   const out: Partial<Record<ValueKey, Stat>> = {
     spread: perRun(fire.map(spreadOf)),
     chase: perRun(fire.map((f) => f.chaseRatio)),
@@ -213,7 +231,7 @@ function policySummary(policy: string, runs: readonly RunRecord[]): PolicySummar
     saved: spread3(runs.map((r) => r.saved)),
     refugesProtected: spread3(runs.map((r) => r.refugesProtected)),
     endHeat: {
-      stages: Array.from({ length: STAGE_COUNT }, (_, s) => endHeatOf(runs.filter((r) => r.endStage === s))),
+      stages: Array.from({ length: STAGE_COUNT }, (_, s) => endHeatOf(runs.filter((r) => endStageOf(r.endSteps, r.cause) === s))),
       all: endHeatOf(runs),
     },
   };
@@ -270,8 +288,12 @@ function rowVerdict(t: Target, policy: string, lookup: (k: ValueKey) => Stat | u
   return { id: t.id, policy, parts, verdict: off ? off.verdict : 'within' };
 }
 
-/** Summarises merged records (seed then policy order); `reference` is the player the targets judge (decision 22). */
-export function summarize(records: readonly SweepRecord[], reference = 'autopilot'): Summary {
+/** The player the targets judge unless a row names another (decision 22). */
+export const REFERENCE = 'autopilot';
+
+/** Summarises merged records (seed then policy order), judged on `REFERENCE`. */
+export function summarize(records: readonly SweepRecord[]): Summary {
+  const reference = REFERENCE;
   const errors = records.filter(isError).map((e: ErrorRecord) => ({ seed: e.seed, policy: e.policy, error: e.error }));
   const runs = records.filter((r): r is RunRecord => !isError(r));
   const policies = [...new Set(records.map((r) => r.policy))];

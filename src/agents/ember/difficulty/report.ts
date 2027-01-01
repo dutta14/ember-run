@@ -1,7 +1,7 @@
 import { DIFFICULTY, END_HEAT_TARGETS, STAGE_TARGETS, targetText, TOKENS, VARIETY_TARGETS, type Target, type Unit, type ValueKey } from './definitions';
 import { STAGE_COUNT } from './stage';
 import type { Spread3 } from './stats';
-import { varietyValue, type EndHeatSummary, type PolicySummary, type RowVerdict, type Stat, type Summary, type Verdict } from './summary';
+import { REFERENCE, varietyValue, type EndHeatSummary, type PolicySummary, type RowVerdict, type Stat, type Summary, type Verdict } from './summary';
 
 /**
  * The report as tables of display strings (PM §4), built from `SUMMARY.json` alone. `report.md` and `report.html`
@@ -58,7 +58,7 @@ export interface ReportModel {
 export const STAGE_HEADINGS = ['The first minute (0–60 s)', 'Minutes 2–5 (60–300 s)', 'Minutes 5–10 (300–600 s)', 'Minute 10 on (600 s to the cap)'];
 const STAGE_SHORT = ['The first minute', 'Minutes 2–5', 'Minutes 5–10', 'Minute 10 on'];
 const PERSONAS = ['cautious', 'greedy', 'fast'];
-const VARIETY_POLICIES = ['autopilot', 'random', 'baseline'];
+const VARIETY_POLICIES = [REFERENCE, 'random', 'baseline'];
 
 export const VERDICT_TEXT: Readonly<Record<Verdict, string>> = {
   within: '✓ within',
@@ -100,7 +100,7 @@ function policyValue(summary: Summary, p: PolicySummary | undefined, s: number, 
   return valueText(t.parts.map((part) => ({ v: stat(part.value)?.v ?? null })), t.unit);
 }
 
-const others = (summary: Summary): string[] => summary.policies.filter((p) => p !== 'autopilot');
+const others = (summary: Summary): string[] => summary.policies.filter((p) => p !== REFERENCE);
 
 const REPORTED: readonly { readonly key: ValueKey; readonly label: string; readonly unit: Unit; readonly tail?: boolean }[] = [
   { key: 'chaseSpeed', label: 'Chase speed, fire head net advance (m/s, median per run)', unit: 'speed' },
@@ -111,7 +111,7 @@ const REPORTED: readonly { readonly key: ValueKey; readonly label: string; reado
 ];
 
 function stageTable(summary: Summary, s: number): Table {
-  const ref = summary.byPolicy.autopilot;
+  const ref = summary.byPolicy[REFERENCE];
   const rest = others(summary);
   const stage = ref?.stages[s];
   const rows: Row[] = (STAGE_TARGETS[s] ?? []).map((t, i) => {
@@ -146,15 +146,15 @@ function stageTable(summary: Summary, s: number): Table {
   const runs = ref?.runs ?? 0;
   const caption =
     n === 0
-      ? `${STAGE_HEADINGS[s]}: no run reached ${DIFFICULTY.STAGE_STARTS[s]} s (0 of ${runs} autopilot runs)`
-      : `${STAGE_HEADINGS[s]}: ${count(n, runs)} autopilot runs entered; distance at entry ${s3(stage?.entry ?? { median: null, p10: null, p90: null, n: 0 }, 'm')} m`;
-  return { caption, textCols: 2, head: ['ID', 'Metric', 'Target', 'autopilot', 'Verdict', 'n', ...rest], rows: [...rows, ...reported] };
+      ? `${STAGE_HEADINGS[s]}: no run reached ${DIFFICULTY.STAGE_STARTS[s]} s (0 of ${runs} ${REFERENCE} runs)`
+      : `${STAGE_HEADINGS[s]}: ${count(n, runs)} ${REFERENCE} runs entered; distance at entry ${s3(stage?.entry ?? { median: null, p10: null, p90: null, n: 0 }, 'm')} m`;
+  return { caption, textCols: 2, head: ['ID', 'Metric', 'Target', REFERENCE, 'Verdict', 'n', ...rest], rows: [...rows, ...reported] };
 }
 
 function survivalTable(summary: Summary): Table {
   const ends = DIFFICULTY.SURVIVAL_AT;
   const alive = STAGE_TARGETS.map((ts) => ts.find((t) => t.parts[0]?.value === 'alive' && !t.policy));
-  const target: Row = { header: 'Target (autopilot)', cells: [...alive.map((t) => (t ? targetText(t) : '—')), '—', '—'] };
+  const target: Row = { header: `Target (${REFERENCE})`, cells: [...alive.map((t) => (t ? targetText(t) : '—')), '—', '—'] };
   const rows = summary.policies.map((p): Row => {
     const x = summary.byPolicy[p] as PolicySummary;
     return {
@@ -185,7 +185,7 @@ function curveModel(summary: Summary): ReportModel['curve'] {
     const t = ts.find((x) => x.parts[0]?.value === 'alive' && !x.policy)?.parts[0];
     return t ? [{ atS: DIFFICULTY.SURVIVAL_AT[s] ?? 0, min: t.min ?? 0, max: t.max ?? DIFFICULTY.PCT }] : [];
   });
-  const ref = summary.byPolicy.autopilot;
+  const ref = summary.byPolicy[REFERENCE];
   const at = (i: number): string => (ref && ref.runs > 0 ? `${Math.round(((ref.alive[i] ?? 0) / ref.runs) * DIFFICULTY.PCT)} %` : '—');
   const t300 = STAGE_TARGETS[1]?.find((t) => t.id === 'alive300');
   const t600 = STAGE_TARGETS[2]?.find((t) => t.id === 'alive600');
@@ -193,7 +193,7 @@ function curveModel(summary: Summary): ReportModel['curve'] {
     title: 'Share of runs alive over time, by policy',
     summary: `Autopilot: ${at(1)} alive at ${DIFFICULTY.SURVIVAL_AT[1]} s, ${at(2)} at ${DIFFICULTY.SURVIVAL_AT[2]} s; targets ${t300 ? targetText(t300) : '—'} and ${t600 ? targetText(t600) : '—'}.`,
     lines,
-    reference: 'autopilot',
+    reference: REFERENCE,
     targets,
     data: {
       caption: 'Share of runs alive (%), every 60 s',
@@ -245,8 +245,8 @@ function endHeatTable(summary: Summary): Table {
     const v = summary.verdicts.endHeat[i];
     const text = `${t.id} ${targetText(t)}`;
     return [
-      { header: 'Target (autopilot)', group: 'Judged', cells: ['All stages', '', '', '', '', text, ''] },
-      { header: 'Verdict (autopilot)', cells: ['All stages', '', '', '', '', v ? VERDICT_TEXT[v.verdict] : '—', ''] },
+      { header: `Target (${REFERENCE})`, group: 'Judged', cells: ['All stages', '', '', '', '', text, ''] },
+      { header: `Verdict (${REFERENCE})`, cells: ['All stages', '', '', '', '', v ? VERDICT_TEXT[v.verdict] : '—', ''] },
     ];
   });
   return {
@@ -259,9 +259,9 @@ function endHeatTable(summary: Summary): Table {
 
 function varietyTable(summary: Summary): Table {
   const ps = VARIETY_POLICIES.filter((p) => summary.byPolicy[p]);
-  const target: Row = { header: 'Target (autopilot)', cells: ['—', ...VARIETY_TARGETS.map(targetText), '—'] };
+  const target: Row = { header: `Target (${REFERENCE})`, cells: ['—', ...VARIETY_TARGETS.map(targetText), '—'] };
   const verdicts = summary.verdicts.variety;
-  const verdictRow: Row = { header: 'Verdict (autopilot)', cells: ['', ...verdicts.map((v) => VERDICT_TEXT[v.verdict]), ''] };
+  const verdictRow: Row = { header: `Verdict (${REFERENCE})`, cells: ['', ...verdicts.map((v) => VERDICT_TEXT[v.verdict]), ''] };
   const rows = ps.map((p): Row => {
     const v = (summary.byPolicy[p] as PolicySummary).variety;
     return { header: p, cells: [String(v.n), ...VARIETY_TARGETS.map((t) => fmt(varietyValue(v, t.parts[0]?.value ?? 'modal'), t.unit)), String(v.short)] };
@@ -286,7 +286,7 @@ function openingTables(summary: Summary): Table[] {
 }
 
 function personasTable(summary: Summary): Table {
-  const ps = ['autopilot', ...PERSONAS].filter((p) => summary.byPolicy[p]);
+  const ps = [REFERENCE, ...PERSONAS].filter((p) => summary.byPolicy[p]);
   const perStage = (x: PolicySummary, k: ValueKey, unit: Unit): string[] => x.stages.map((s) => fmt(s.values[k]?.v, unit));
   return {
     caption: 'R4 personas against the reference player (medians per run unless noted)',
@@ -333,6 +333,12 @@ const DEFINITIONS: readonly { readonly term: string; readonly text: string }[] =
   { term: 'Verdicts', text: `Bounds are inclusive and compared at display precision. Fewer than ${DIFFICULTY.MIN_ENTRANTS} entrants, or values, gets no verdict, except survival.` },
 ];
 
+/** Names who the verdict counts judge: the reference, except rows that name another policy (idle60: baseline). */
+function verdictsLead(rows: readonly RowVerdict[]): string {
+  const named = rows.filter((r) => r.policy !== REFERENCE).map((r) => `${r.id} (${r.policy})`);
+  return `Verdicts on ${rows.length} target rows, judged on ${REFERENCE}${named.length > 0 ? ` except ${named.join(', ')}` : ''}`;
+}
+
 /** Builds the report from a summary; pure, so md and html can't drift. */
 export function reportModel(summary: Summary): ReportModel {
   const all = summary.verdicts.stages.flatMap((rows, s) => rows.map((r) => ({ r, s: STAGE_SHORT[s] ?? '', t: STAGE_TARGETS[s]?.find((t) => t.id === r.id) })));
@@ -351,7 +357,7 @@ export function reportModel(summary: Summary): ReportModel {
     provisional: 'Targets are provisional until the owner approves them (M13 decision 14).',
     errors: errs.length === 0 ? null : `${errs.length} run${errs.length === 1 ? '' : 's'} threw and ${errs.length === 1 ? 'is' : 'are'} left out: ${errs.map((e) => `seed ${e.seed} (${e.policy}): ${e.error}`).join('; ')}`,
     sits: {
-      counts: (['within', 'above', 'below', 'tooFew', 'noData'] as const).map((v) => `${VERDICT_NAME[v]} ${tally(v)}`).join(' · '),
+      counts: `${verdictsLead(withVariety.map((x) => x.r))}: ${(['within', 'above', 'below', 'tooFew', 'noData'] as const).map((v) => `${VERDICT_NAME[v]} ${tally(v)}`).join(' · ')}`,
       gaps,
     },
     survival: survivalTable(summary),
@@ -398,10 +404,10 @@ export function renderMarkdown(m: ReportModel): string {
     '',
     m.provisional,
     '',
-    ...(m.errors ? [`> **Errors:** ${m.errors}`, ''] : []),
+    ...(m.errors ? [`> **Errors:** ${m.errors.split(/\r?\n/).join('  \n> ')}`, ''] : []),
     '## Where the build sits',
     '',
-    `Autopilot verdicts: ${m.sits.counts}.`,
+    `${m.sits.counts}.`,
     '',
     ...m.sits.gaps.map((g) => `- ${g}`),
     '',

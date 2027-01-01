@@ -6,8 +6,8 @@
  */
 
 export const DIFFICULTY = {
-  /** Shard and record schema (PM criterion 33); 2 adds the end-of-run heat view (decision 46b). */
-  RECORD_VERSION: 2,
+  /** Shard and record schema (PM criterion 33); 2 adds the end-of-run heat view (decision 46b); 3 drops `endStage`, stamps every arrival at `step × SIM.DT` and adds the shard request (decisions 49, 51, 53). */
+  RECORD_VERSION: 3,
   /** 15 min at `SIM.DT` (decision 8). */
   CAP_STEPS: 54_000,
   /** Stage start times (s); the last stage runs to the cap (decision 9). */

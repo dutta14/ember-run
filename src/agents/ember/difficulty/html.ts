@@ -16,7 +16,7 @@ h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .5rem; }
 h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; padding-top: .75rem; border-top: 1px solid var(--rule); }
 p, li, dd { max-width: 70ch; }
 .meta { color: var(--muted); }
-.banner { border: 2px solid var(--accent); padding: .75rem 1rem; }
+.banner { border: 2px solid var(--accent); padding: .75rem 1rem; overflow-wrap: anywhere; white-space: pre-line; }
 .scroll { overflow-x: auto; margin: 0 0 1.5rem; }
 .scroll:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 table { border-collapse: collapse; font-size: .9rem; }
@@ -129,7 +129,7 @@ export function renderHtml(m: ReportModel): string {
     `<p>${esc(m.provisional)}</p>`,
     m.errors ? `<p class="banner" role="alert"><strong>Errors:</strong> ${esc(m.errors)}</p>` : '',
     '<h2>Where the build sits</h2>',
-    `<p>Autopilot verdicts: ${esc(m.sits.counts)}.</p>`,
+    `<p>${esc(m.sits.counts)}.</p>`,
     m.sits.gaps.length ? `<ul>${m.sits.gaps.map((g) => `<li>${esc(g)}</li>`).join('\n')}</ul>` : '',
     '<h2>How long runs last</h2>',
     table(m.survival),
