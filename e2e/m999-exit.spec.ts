@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { World } from '../src/sim/world';
+import type { AdvanceResult } from '../src/game/debugHook';
 import { ConsoleWatch, STAY, fastForwardUntil, nextFrames, open, sampleLeavers, startRun, type LeaverRow } from './helpers';
 
 /**
@@ -13,15 +14,35 @@ const EVERY_S = 0.3;
 const SPAN_S = 9.2;
 
 /**
- * Fast-forward to the step the sim escapes the first animal at a refuge of `kind`, playing on from it. A leaver starts
- * only from an animal drawn sheltered or banked (fast-forward draws nothing), so it first stops once the group shelters
- * there and lets two frames draw it. It pauses on the escape step: CI's slow frames would otherwise play seconds of the
- * walk before `sampleLeavers` starts (a 0.4 s meadow rise went unseen), so the first row is read at the escape start.
+ * Fast-forward to the step the sim escapes the first animal at a refuge of `kind`, paused there. A leaver starts only
+ * from an animal drawn sheltered or banked, and a fast-forward draws nothing, so the animals' hop in (from where they
+ * were last drawn) needs drawn frames to land. It stops paused once the line is in at that kind, then steps on paused,
+ * half a second at a time with two frames drawn each, for up to 3 s, then fast-forwards paused to the escape. Real-time
+ * frames never play: on CI's slow catch-up frames they ran the escape seconds early, so a 0.4 s rise went unseen.
  */
 async function toEscape(page: Page, kind: string): Promise<void> {
-  await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => (r.state === 'sheltered' || r.state === 'banked') && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} shelter` });
+  await fastForwardUntil(page, (w, k) => w.followers.line.length === 0 && w.followers.rabbits.some((r) => (r.state === 'sheltered' || r.state === 'banked') && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} shelter`, pause: true });
   await nextFrames(page, 2);
-  await fastForwardUntil(page, (w, k) => w.followers.rabbits.some((r) => r.state === 'escaping' && w.refuges.get(r.refugeId)?.def.kind === k), { max: 150, args: kind, label: `a ${kind} escape`, pause: true });
+  const escaping = (w: World, k: string): boolean => w.followers.rabbits.some((r) => r.state === 'escaping' && w.refuges.get(r.refugeId)?.def.kind === k);
+  // Resume and advance in one task, so no real frame plays between them (`advance` refuses while paused).
+  const step = (s: number): Promise<AdvanceResult> =>
+    page.evaluate(
+      ({ src, k, s }) => {
+        [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Resume')?.click();
+        // eslint-disable-next-line @typescript-eslint/no-implied-eval
+        const fn = new Function(`return (${src})`)() as (w: World, k: string) => boolean;
+        return window.__ember!.advance(s, { until: (w) => fn(w, k), pause: true });
+      },
+      { src: escaping.toString(), k: kind, s },
+    );
+  for (let i = 0; i < 6; i++) {
+    const r = await step(0.5);
+    await nextFrames(page, 2);
+    if (r.reason === 'until') return;
+  }
+  const r = await step(150);
+  expect(r.reason, `a ${kind} escape`).toBe('until');
+  await nextFrames(page, 2);
 }
 
 function expectExit(rows: LeaverRow[], kind: string): void {
