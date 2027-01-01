@@ -10,6 +10,7 @@ import type { Ember } from '../look';
 import type { ActorUniforms } from '../materials';
 import type { GaitMem } from '../species/followerGait';
 import type { ShakeRolls } from '../species/followerShake';
+import type { FootPlant } from '../species/types';
 import type { AirState } from '../species/gait';
 import type { FollowerMotionSpec } from '../species/motion';
 import { PALETTE } from '../../../config/look/palette';
@@ -107,8 +108,9 @@ export interface Placement {
   mode: number;
   top: number;
   wade: number;
-  /** M9.99: a leaver's shake-dry (`followerShake`), reset to rest per animal. */
+  /** M9.99: a leaver's shake-dry (`followerShake`), reset to rest per animal; and its planted feet (null for the rest). */
   shake: ShakeRolls;
+  plant: FootPlant | null;
 }
 
 /** What every state reads: the frame, the animal, its memory and motion spec, and its scales. */

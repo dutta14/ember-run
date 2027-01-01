@@ -120,6 +120,7 @@ function rockRule(run: Run, S: number): void {
   const clearAt = new Map<number, number>();
   const last = new Map<number, LeaverFact>();
   const away = new Map<number, number>();
+  const turned = new Set<number>();
   for (const fr of run.frames) {
     for (const l of fr.leavers) {
       const at = `${l.species} ${l.id} ${l.phase} t ${fr.t.toFixed(3)} x ${l.x.toFixed(2)} z ${l.z.toFixed(2)}`;
@@ -139,9 +140,18 @@ function rockRule(run: Run, S: number): void {
       const dx = l.x - prev.x;
       const dz = l.z - prev.z;
       if (Math.hypot(dx, dz) < 1e-9) continue;
-      expect((Math.atan2(Math.abs(dx), -dz) * 180) / Math.PI, `${at}: heading off −z`).toBeLessThanOrEqual(35);
+      const off = (Math.atan2(Math.abs(dx), -dz) * 180) / Math.PI;
+      // Past the end it rounds an arc onto its heading (decision 38): outside the face's span, never back toward the lane.
+      if (!turned.has(l.id)) {
+        expect(xp <= left + 1e-6 || xp >= right - 1e-6, `${at}: the turn is past the outcrop's end`).toBe(true);
+        expect(dz, `${at}: the turn never heads back toward the lane`).toBeLessThanOrEqual(1e-9);
+        if (off <= 35) turned.add(l.id);
+        continue;
+      }
+      expect(off, `${at}: heading off −z`).toBeLessThanOrEqual(35);
     }
   }
+  expect(turned.size, 'every rock leaver is on its heading before its fade').toBe(last.size);
   expect(clearAt.size, 'every rock leaver clears the outcrop end before its fade').toBe(last.size);
   for (const [id, dz] of away) expect(dz, `rock leaver ${id} walked −z past the end`).toBeGreaterThanOrEqual(2 * S);
 }

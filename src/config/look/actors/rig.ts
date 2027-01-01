@@ -64,4 +64,4 @@ export const FOLLOWER_GAIT_3D = {
  * at, how many points per stance the crouch is sized from, and the deepest crouch as a share of the mean leg length
  * (a blend between gaits can ask for more; the feet then slip a little rather than the body touching the ground).
  */
-export const LEG_SOLVE_3D = { straight: 0.15, soleTie: 0.002, reach: 0.995, samples: 9, crouchMax: 0.3 };
+export const LEG_SOLVE_3D = { straight: 0.15, soleTie: 0.002, reach: 0.995, samples: 9, crouchMax: 0.3, plantEase: 0.5 };

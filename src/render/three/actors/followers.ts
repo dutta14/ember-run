@@ -36,7 +36,7 @@ export class FollowerMotion {
   /** M9.99: saved animals walking off (an `escaping` animal is drawn only as one). */
   readonly leavers: LeaverMotion;
   private readonly mem = new Map<number, FollowerMem>();
-  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake() };
+  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake(), plant: null };
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
@@ -192,6 +192,7 @@ export class FollowerMotion {
     lp.top = o.top;
     lp.wade = o.wade;
     Object.assign(lp.shake, o.shake);
+    lp.plant = o.plant;
     if (!this.species[kind].push(this.m4, lp, tint === this.opaque ? undefined : tint)) return false;
     const { x, y, z, hop } = o;
     this.pts.push(x, y, z, y + hop + b.top * scale);
@@ -291,5 +292,6 @@ function place(o: Placement, x: number, y: number): Placement {
   o.top = 0;
   o.wade = 0;
   scaleShake(o.shake, 0);
+  o.plant = null;
   return o;
 }

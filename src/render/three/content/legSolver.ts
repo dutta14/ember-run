@@ -2,8 +2,9 @@ import { Matrix3, Matrix4, SkinnedMesh, Vector3, type Bone } from 'three';
 import { LEG_SOLVE_3D } from '../../../config/look/actors/rig';
 import { blendKeys, gaitHz, gaitKeys, wave, type GaitProfile } from '../species/followerGait';
 import { airKey, legIK, pawPath, type AirLegs, type LegAngles, type PawPath } from '../species/gait';
+import { smooth } from '../species/kit';
 import type { LegKeys } from '../species/followerRig';
-import type { LimbPose } from '../species/types';
+import type { FootPlant, LimbPose } from '../species/types';
 import type { Joint, QuadrupedJoints } from './poseQuadruped';
 import type { ContentInstance } from './types';
 
@@ -183,6 +184,34 @@ function hipAt(b: GaitBind, L: LegBind, s: GaitBody): XY {
 /** Where leg `L`'s stance is centred: under its sole at rest, under its hip once moving (`k` 0..1). */
 const centreOf = (L: LegBind, k: number): number => L.sole.x + (L.hip.x - L.sole.x) * k;
 
+/**
+ * Where foot `i` goes along the body (root units), given the gait's `x` for it: with no plant, `x`; while it is down (in
+ * stance, or a swing with no lift, standing still), where it touched down, less what the animal has walked since; once
+ * it lifts, easing from there onto the gait's path over the rest of its swing (at least `plantEase` of one), and it
+ * lands wherever it has got to (M9.99).
+ */
+function planted(f: FootPlant | null, i: number, x: number, down: boolean): number {
+  if (!f) return x;
+  const odo = f.odo / f.unit;
+  let out: number;
+  if (down) {
+    if (f.on[i] !== 1) f.at[i] = f.on[i] === 2 ? (f.was[i] ?? 0) : x + odo;
+    f.on[i] = 1;
+    out = (f.at[i] ?? 0) - odo;
+  } else {
+    if (f.on[i] !== 2) {
+      // Lift off from where it stood (or first appears mid-swing on its path).
+      f.lift[i] = f.on[i] === 1 ? (f.at[i] ?? 0) - odo - x : 0;
+      f.from[i] = PAW.swing;
+      f.on[i] = 2;
+    }
+    const s0 = f.from[i] ?? 0;
+    out = x + (f.lift[i] ?? 0) * (1 - smooth(0, 1, (PAW.swing - s0) / Math.max(LEG_SOLVE_3D.plantEase, 1 - s0)));
+  }
+  f.was[i] = out + odo;
+  return out;
+}
+
 /** The setter for a joint's rest-relative pitch (supplied by the pose layer so the joint maths stays in one place). */
 export type SetPitch = (j: Joint, pitch: number) => void;
 
@@ -241,7 +270,7 @@ export function solveGait(p: LimbPose, g: GaitProfile, b: GaitBind, air: AirLegs
     const parent = OUT.pitch + (L.underHind && b.hind ? OUT.flex : 0);
     const h = hipAt(b, L, OUT);
     const lift = PAW.lift * moveK * (L.fore ? g.lift.fore : g.lift.hind) * (L.l1 + L.l2);
-    legIK(centreOf(L, moveK) + PAW.x - h.x, lift - h.y, L.l1, L.l2, L.bend, IK);
+    legIK(planted(p.plant, i, centreOf(L, moveK) + PAW.x, PAW.stance || lift <= 0) - h.x, lift - h.y, L.l1, L.l2, L.bend, IK);
     let up = IK.a - L.thetaU - parent;
     let lo = IK.k - (L.thetaL - L.thetaU);
     if (air) {

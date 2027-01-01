@@ -111,9 +111,13 @@ export class LeaverMotion {
       const o = this.kit.place(x, ground + (l.y0 - ground) * (1 - settle));
       o.z = z;
       o.yaw = this.at[2] ?? 0;
+      // Feet plant once it stands on the bank (the climb swims and scrambles; its feet latch afresh where they land).
+      if (phase === 'climbOut') l.plant.on.fill(0);
+      o.plant = phase === 'climbOut' ? null : l.plant;
       // A paused frame (no sim time) keeps the last pace, so the pose holds still rather than dropping to a stand.
       const v = dt > 0 ? Math.hypot(x - l.x, z - l.z) / dt : l.v;
       l.v = v;
+      l.plant.odo += v * dt;
       const moving = v > 0;
       const wet = water.inStream(x);
       o.sink = wet && phase === 'climbOut' ? 1 : 0;

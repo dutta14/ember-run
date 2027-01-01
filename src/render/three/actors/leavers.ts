@@ -10,6 +10,7 @@ import type { LeaverFact, LeaverPhase } from '../../diagnostics';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { DEG } from '../species/kit';
+import { footPlant, type FootPlant } from '../species/types';
 import { meander } from '../terrain';
 import type { FollowerMem } from './parts';
 
@@ -46,9 +47,13 @@ export interface Leaver {
   walkS: number;
   /** Steady walk pace (m/s): the default walk's, or the rock's, which must clear the face and get away behind it. */
   walkV: number;
-  /** The ground its walk must cover (m): `WALK_M` × S, or at the rock the face to W1 plus `AWAY_M` × S; and (the rock) how far past W1 it turns onto its heading. */
+  /** The ground its walk must cover (m): `WALK_M` × S, or at the rock the face to W1, the arc round the end and `AWAY_M` × S. */
   need: number;
+  /** Its feet, held where they touched down (criterion 12). */
+  plant: FootPlant;
+  /** The rock: the radius (m) and angle (rad) of the arc from the face onto the heading past W1; angle 0 walks straight on. */
   turn: number;
+  arc: number;
   /** Seconds from `t0` a fast fade started (replaced, blocked or out of the pool); NaN while it hasn't. */
   fastAt: number;
   /** The climb: P0 (drawn start) → P1 → P2 in (xp, z); the walk: P2 → W1, then along `dir` kept in `[lo, hi]`. */
@@ -156,7 +161,7 @@ export function createLeaver(id: number, kind: Species, refuge: RefugeKind, refu
   const p = new Float64Array(Slot.N);
   p[P0] = x - meander(z);
   p[P0 + 1] = z;
-  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, holdS: 0, walkS: 0, walkV: 0, need: 0, turn: 0, fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
+  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, holdS: 0, walkS: 0, walkV: 0, need: 0, turn: 0, arc: 0, plant: footPlant(), fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
 }
 
 /** Lay out `l`'s route at its refuge and its phase times (`shakeS`: the bank shake or pause, 0 for none). */
@@ -170,8 +175,11 @@ export function planLeaver<K extends RefugeKind>(l: Leaver, def: RefugeDefOf<K>,
   l.delay = Math.min(E.DELAY_S * (l.lane % E.DELAY_LANES), E.CLIMB_MAX_S - l.climbS);
   l.climbEnd = l.delay + l.climbS;
   l.shakeEnd = l.climbEnd + l.shakeS;
-  l.need = def.kind === 'rock' ? dist(l.p, P2, W1) + E.AWAY_M * g.S : E.WALK_M * g.S;
+  const face = dist(l.p, P2, W1);
   l.turn = E.TURN_M * g.S;
+  // The arc from the face's heading (±x) onto the walk's: 90° less the heading's angle off −z.
+  l.arc = face > 0 ? Math.PI / 2 - Math.asin(Math.min(1, Math.abs(l.dirX))) : 0;
+  l.need = def.kind === 'rock' ? face + l.turn * l.arc + E.AWAY_M * g.S : E.WALK_M * g.S;
   l.holdS = 0;
   pace(l, baseV(g.S), longest(l));
 }
@@ -284,35 +292,52 @@ export function routeAt(l: Leaver, age: number, out: Float64Array): number {
     const a = dist(p, P0, P1);
     const b = dist(p, P1, P2);
     const s = u * (a + b);
-    const [from, to, k] = s <= a ? [P0, P1, a > 0 ? s / a : 1] : [P1, P2, b > 0 ? (s - a) / b : 1];
+    const first = s <= a;
+    const from = first ? P0 : P1;
+    const to = first ? P1 : P2;
+    const k = first ? (a > 0 ? s / a : 1) : b > 0 ? (s - a) / b : 1;
     xp = lerp(p[from] ?? 0, p[to] ?? 0, k);
     z = lerp(p[from + 1] ?? 0, p[to + 1] ?? 0, k);
     const dx = (p[P2] ?? 0) - (p[P0] ?? 0);
     const dz = (p[P2 + 1] ?? 0) - (p[P0 + 1] ?? 0);
-    const want = Math.hypot(dx, dz) > 0 ? Math.atan2(-dz, dx) : walkYaw(l);
-    yaw = lerpAngle(l.yaw0, want, smoothstep(0, EXIT_3D.SETTLE, u));
+    const want = Math.hypot(dx, dz) > 0 ? Math.atan2(-dz, dx) : goalYaw(l);
+    // It faces its walk before it stands on the ground (a turn on planted feet slips them, criterion 12).
+    yaw = lerpAngle(lerpAngle(l.yaw0, want, smoothstep(0, EXIT_3D.SETTLE, u)), goalYaw(l), smoothstep(EXIT_3D.CLIMB_TURN, 1, u));
     settle = smoothstep(0, EXIT_3D.SETTLE, u);
   } else {
-    const tau = age - walkStart(l);
-    const s = walked(tau, l.walkV);
+    const s = walked(age - walkStart(l), l.walkV);
     const a = dist(p, P2, W1);
-    const climbYaw = climbEndYaw(l);
     if (s < a) {
       const k = s / a;
       xp = lerp(p[P2] ?? 0, p[W1] ?? 0, k);
       z = lerp(p[P2 + 1] ?? 0, p[W1 + 1] ?? 0, k);
-      yaw = lerpAngle(climbYaw, Math.atan2(-((p[W1 + 1] ?? 0) - (p[P2 + 1] ?? 0)), (p[W1] ?? 0) - (p[P2] ?? 0)), smoothstep(0, EXIT_3D.ACCEL_S, tau));
+      yaw = goalYaw(l);
     } else {
+      // Round the end on an arc of radius `turn` (no turn on the spot, criterion 12), then straight on the heading.
       const r = s - a;
-      xp = clamp((p[W1] ?? 0) + l.dirX * r, l.lo, l.hi);
-      z = (p[W1 + 1] ?? 0) + l.dirZ * r;
-      const faceYaw = Math.atan2(-((p[W1 + 1] ?? 0) - (p[P2 + 1] ?? 0)), (p[W1] ?? 0) - (p[P2] ?? 0));
-      yaw = a > 0 ? lerpAngle(faceYaw, walkYaw(l), smoothstep(0, l.turn, r)) : lerpAngle(climbYaw, walkYaw(l), smoothstep(0, EXIT_3D.ACCEL_S, tau));
+      const arc = l.turn * l.arc;
+      const phi = Math.min(r, arc) / Math.max(1e-9, l.turn);
+      const sx = p[W1] ?? 0;
+      const sz = p[W1 + 1] ?? 0;
+      const fx = Math.sign(sx - (p[P2] ?? 0));
+      const cs = Math.cos(phi);
+      const sn = Math.sin(phi);
+      // Face heading (fx, 0) turned by phi toward −z: (fx cos, −sin); its arc from W1 (centre R toward −z).
+      xp = sx + fx * l.turn * sn;
+      z = sz - l.turn * (1 - cs);
+      const rest = Math.max(0, r - arc);
+      const hx = l.arc > 0 ? fx * cs : l.dirX;
+      const hz = l.arc > 0 ? -sn : l.dirZ;
+      if (rest > 0 || l.arc === 0) {
+        xp = clamp(xp + l.dirX * rest, l.lo, l.hi);
+        z += l.dirZ * rest;
+      }
+      yaw = rest > 0 || l.arc === 0 ? walkYaw(l) : Math.atan2(-hz, hx);
     }
   }
   out[0] = xp + meander(z);
   out[1] = z;
-  out[2] = yaw;
+  out[2] = worldYaw(yaw, z);
   return settle;
 }
 
@@ -401,15 +426,23 @@ function heading(l: Leaver, away: number): void {
   l.dirZ = -Math.cos(deg * DEG);
 }
 
+/** A heading in meander-adjusted x turned to the drawn world's (the meander bends the path; feet slip if the body doesn't follow it). */
+function worldYaw(yaw: number, z: number): number {
+  const slope = (meander(z + EXIT_3D.SLOPE_DZ) - meander(z - EXIT_3D.SLOPE_DZ)) / (2 * EXIT_3D.SLOPE_DZ);
+  const hz = -Math.sin(yaw);
+  return Math.atan2(-hz, Math.cos(yaw) + slope * hz);
+}
+
 function walkYaw(l: Leaver): number {
   return Math.atan2(-l.dirZ, l.dirX);
 }
 
-function climbEndYaw(l: Leaver): number {
+/** The yaw the walk-off starts on: along the face to its end at the rock, else the walk's heading. */
+function goalYaw(l: Leaver): number {
   const p = l.p;
-  const dx = (p[P2] ?? 0) - (p[P0] ?? 0);
-  const dz = (p[P2 + 1] ?? 0) - (p[P0 + 1] ?? 0);
-  return Math.hypot(dx, dz) > 0 ? lerpAngle(l.yaw0, Math.atan2(-dz, dx), 1) : walkYaw(l);
+  const dx = (p[W1] ?? 0) - (p[P2] ?? 0);
+  const dz = (p[W1 + 1] ?? 0) - (p[P2 + 1] ?? 0);
+  return Math.hypot(dx, dz) > 0 ? Math.atan2(-dz, dx) : walkYaw(l);
 }
 
 function setP(l: Leaver, at: number, x: number, z: number): void {

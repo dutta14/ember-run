@@ -76,5 +76,6 @@ export const LEG_SOLVE_3D_META = defineMeta<typeof LEG_SOLVE_3D>('legSolve', {
   soleTie: { label: 'Sole tie tolerance', note: 'Vertices this close in height tie when finding the sole.', range: [0.0005, 0.01], tunable: false },
   reach: { label: 'IK reach limit', note: 'The share of full extension the leg stops at.', range: [0.95, 1], tunable: false },
   crouchMax: { label: 'Deepest crouch', note: 'As a share of the leg length; past it the feet slip rather than the belly touching down.', range: [0.1, 0.6], step: 0.05, tunable: false },
+  plantEase: { label: 'Lift-off ease (least swing share)', note: 'M9.99: a planted foot eases back onto its path over at least this share of a swing, so a late lift-off never snaps it.', range: [0.2, 1], step: 0.05 },
   samples: { label: 'Crouch samples per stance', note: 'Points along each stance the body\'s sink is sized from.', kind: 'int', range: [3, 33], step: 1, tunable: false },
 });

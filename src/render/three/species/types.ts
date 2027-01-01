@@ -35,10 +35,36 @@ export interface LimbPose {
   wade: number;
   /** M9.99: a leaver's shake-dry on the bank (all 0 otherwise). */
   shake: ShakeRolls;
+  /** M9.99: a leaver's feet, held where they touched down (null: the stateless gait, every live follower). */
+  plant: FootPlant | null;
 }
 
+/**
+ * M9.99 criterion 12: a leaver's planted feet along its heading. `odo` is how far it has walked (m) and `unit` its drawn
+ * copy's root scale (m per root unit, set by the draw: an authored copy is fitted, so it isn't the animal's scale); each
+ * foot latches its contact (`at`, on the odometer) at touch-down and holds it through its stance, so a start, a stop
+ * or a hold never drags it; it lifts off from where it stood (`lift`, at swing share `from`), easing back onto the gait's
+ * path over the rest of its swing (at least `LEG_SOLVE_3D.plantEase` of one), landing wherever it has got to.
+ */
+export interface FootPlant {
+  odo: number;
+  unit: number;
+  readonly at: Float64Array;
+  /** Per foot: 0 not yet drawn, 1 planted, 2 in its swing. */
+  readonly on: Uint8Array;
+  readonly lift: Float64Array;
+  readonly from: Float64Array;
+  /** Where each foot was last drawn, on the odometer (a foot lands where it is, never where its path says). */
+  readonly was: Float64Array;
+}
+
+/** One slot per foot. */
+const perFoot = (): Float64Array => new Float64Array(4);
+
+export const footPlant = (): FootPlant => ({ odo: 0, unit: 1, at: perFoot(), on: new Uint8Array(perFoot().length), lift: perFoot(), from: perFoot(), was: perFoot() });
+
 /** A pose with every channel at rest. */
-export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake() });
+export const restPose = (): LimbPose => ({ ear: 0, phase: 0, stride: 0, fold: 0, t: 0, headPitch: 0, headYaw: 0, call: 0, flap: 0, air: 0, jump: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake(), plant: null });
 
 /** A segment chained to every instance of its parent limb (a cannon below a forearm, ears on a head). */
 export interface LimbSegment {

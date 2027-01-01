@@ -133,6 +133,7 @@ export class SkinnedFollowers implements FollowerDraw {
     world.decompose(r.position, r.quaternion, r.scale);
     r.scale.multiplyScalar(this.fit);
     r.visible = true;
+    if (pose.plant) pose.plant.unit = r.scale.x;
     copy.poser.pose(pose);
     if (tint) this.tint(copy, tint);
     else if (copy.tintOn) untint(copy);

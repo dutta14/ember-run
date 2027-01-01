@@ -21,12 +21,15 @@ export const EXIT_3D = {
   /**
    * The rock (decision 36): after the face and its end, how far (m × S) it walks away behind the outcrop before the fade;
    * the face leg is exempt from criterion 20's walk bound, so its walk-off may run up to `ROCK_WALK_MAX_S` (s) at up to
-   * `WALK_V_MAX` (m/s), still gone by 8 s from escape start. It turns onto its heading over `TURN_M` (m × S) past the end.
+   * `WALK_V_MAX` (m/s), still gone by 8 s from escape start. Past W1 it rounds the end onto its heading on an arc of
+   * radius `TURN_M` (m × S): a turn on the spot would slip its planted feet (criterion 12).
    */
   AWAY_M: 2.8,
   ROCK_WALK_MAX_S: 6.3,
-  WALK_V_MAX: 4,
-  TURN_M: 0.5,
+  WALK_V_MAX: 4.6,
+  TURN_M: 1.2,
+  /** The body faces the meandering path's own heading, its slope read over ± this (m): feet slip sideways if it doesn't. */
+  SLOPE_DZ: 0.05,
   /**
    * Decision 37: one refuge's leavers leave as a loose group. Each waits on its spot until the last is out and shaken,
    * `GROUP_S` (s) at most, then starts `STAGGER_S` (s) × its lane later; at the rock they file off `FILE_S` (s) apart.
@@ -56,6 +59,8 @@ export const EXIT_3D = {
   COL_M: 0.55,
   /** The climb's first share eases the body down from its swimming height onto the bed. */
   SETTLE: 0.3,
+  /** The climb turns onto the walk's first heading over its share from `CLIMB_TURN` to the end, so the leaver never turns on planted feet (criterion 12). */
+  CLIMB_TURN: 0.4,
   /** Rock: the walk keeps this far in front of the face (m × S) until `END_M` (m × S) past the outcrop's end. */
   FACE_M: 0.5,
   END_M: 1,
