@@ -115,7 +115,7 @@ Bundle (kB raw / gzip) against `69df406`: `index` 303.28 / 97.52 → 303.29 / 97
 - First pass: run 53059598882 on `0e9e229`, green, after four red runs on e2e (8) (R2 rows 1–4).
 - Finish pass: run 53070745215 on `d0f144a` failed two e2e specs: the inset test pinned the old 2.5 s hide, and the skeleton spec's owlet reached the next refuge ([decision 52](decisions.md); R2 rows 8, 9).
 - Run 53072487543 on `f6d947f` is green: unit, build and all e2e shards.
-- CI: pending final run.
+- CI green: run 53089162414 on `7d4c7fc` (build, e2e 1–8, e2e-studio, asset-plan).
 
 ## Criteria ledger
 
@@ -167,7 +167,7 @@ The pm-spec's 77 criteria. ★ means a test added in this milestone; ★QA means
 | 73 | Done | Re-pin `582d027` after the owner's sign-off (WP-6) |
 | 74 | Done | The owner's preview ([decision 53](decisions.md)) |
 | 75 | Done on desktop | WP-5; the phone isn't measured (Still weak) |
-| 76 | Done | `test:run`, `typecheck`, `typecheck:e2e`, `knip` and `build` pass; no lint script exists. `loop.ts` 239 → 239 lines, `ThreeRenderer.ts` 197 → 198. CI: pending final run |
+| 76 | Done | `test:run`, `typecheck`, `typecheck:e2e`, `knip` and `build` pass; no lint script exists. `loop.ts` 239 → 239 lines, `ThreeRenderer.ts` 197 → 198. CI green: run 53089162414 on `7d4c7fc` (build, e2e 1–8, e2e-studio, asset-plan) |
 | 77 | Done | D17 and `refuges.md` name M9.99; `tech.md` reviewed (the `leavers` diagnostics block, `actors/` rows); R1–R5 here and in [decisions.md](decisions.md). The ROADMAP row is ticked at close |
 
 ## Decisions taken (criterion 77)
@@ -210,7 +210,7 @@ The pm-spec's 77 criteria. ★ means a test added in this milestone; ★QA means
 | The fox shakes dry after a stream, standing or running, with the same input-to-movement timing | **Met.** `foxShake.proof.test` replays one input trace with and without the shake: sim, timing, root and camera identical |
 | Each tier holds the frame target from the M9.8 overlay | **Met on desktop** for the line scene (WP-5). The rock scene was over its draw targets before M9.99 (decision 50, → M24.4; approved with decision 53). The phone isn't measured |
 | Pins | **Met with the approved re-pin:** GOLDEN, the sim, terrain and value pins, the world digests and `riders.pin` are unchanged; `over`, `restart` and `tiers` re-pinned in `582d027` after the owner's sign-off |
-| All tests pass; bundles reported | **Met locally:** 182 files, 3,793 tests. `ThreeRenderer` +9.8 kB gzip (decision 51). CI: pending final run |
+| All tests pass; bundles reported | **Met locally:** 182 files, 3,793 tests. `ThreeRenderer` +9.8 kB gzip (decision 51). CI green: run 53089162414 on `7d4c7fc` (build, e2e 1–8, e2e-studio, asset-plan) |
 
 ## Effort (R3)
 
