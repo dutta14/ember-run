@@ -1,0 +1,93 @@
+{"id":"owner:decision-log:18f1719a90","dimension":"duplicate","v14":"owner:owner-rule:4254b650db","v15":"no","set":"dup-060","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:240b6a570a","dimension":"duplicate","v14":"owner:roadmap:0e3b4cd56f","v15":"no","set":"dup-061","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:242f09bb45","dimension":"duplicate","v14":"m3.5#3","v15":"no","set":"dup-005","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:32fce0d3c9","dimension":"duplicate","v14":"m9#7","v15":"owner:kickoff-question:m9.K7","set":"dup-040","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:decision-log:34cd7231a8","dimension":"duplicate","v14":"owner:owner-rule:c202765dcb","v15":"no","set":"dup-065","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:4869e7f6a5","dimension":"duplicate","v14":"owner:roadmap:M4.9","v15":"no","set":"dup-071","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:552c9884a4","dimension":"duplicate","v14":"owner:roadmap:M9.96","v15":"no","set":"dup-072","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:6109118d22","dimension":"duplicate","v14":"owner:roadmap:M9.97","v15":"no","set":"dup-073","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:66c89e926e","dimension":"duplicate","v14":"m9.8#15","v15":"owner:design-table:D13","set":"dup-052","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:decision-log:6fa75293dd","dimension":"duplicate","v14":"owner:design-table:D10","v15":"no","set":"dup-074","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:7960478e65","dimension":"duplicate","v14":"owner:roadmap:M15.5","v15":"no","set":"dup-076","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:80f2c7d7f9","dimension":"duplicate","v14":"owner:roadmap:M4.94","v15":"no","set":"dup-078","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:8257edc5f3","dimension":"duplicate","v14":"m9.8#17","v15":"owner:design-table:D14","set":"dup-053","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:decision-log:859cbe77cf","dimension":"duplicate","v14":"m8#1","v15":"owner:kickoff-question:m8.K1","set":"dup-023","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:decision-log:87a948d533","dimension":"duplicate","v14":"owner:owner-rule:25e20ef5b9","v15":"no","set":"dup-080","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:b7e1daaa13","dimension":"duplicate","v14":"owner:roadmap:M4.5","v15":"no","set":"dup-084","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:c0b1423b45","dimension":"duplicate","v14":"owner:design-table:D9","v15":"no","set":"dup-086","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:d7ffdc84fc","dimension":"duplicate","v14":"owner:owner-rule:f22d813de5","v15":"no","set":"dup-088","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:df15bf2687","dimension":"duplicate","v14":"owner:roadmap:M9.985","v15":"no","set":"dup-090","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:e4c00df3ef","dimension":"duplicate","v14":"owner:roadmap:M9.975","v15":"no","set":"dup-091","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:decision-log:f1997a2222","dimension":"duplicate","v14":"m7#1","v15":"owner:kickoff-question:m7.K2","set":"dup-012","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:design-table:D13","dimension":"duplicate","v14":"m9.8#15","v15":"no","set":"dup-052","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D14","dimension":"duplicate","v14":"m9.8#17","v15":"no","set":"dup-053","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D15","dimension":"duplicate","v14":"m9.95#16","v15":"no","set":"dup-055","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D16","dimension":"duplicate","v14":"owner:decision-log:16f0398175","v15":"no","set":"dup-059","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D17","dimension":"duplicate","v14":"owner:decision-log:2672103da0","v15":"no","set":"dup-062","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D18","dimension":"duplicate","v14":"owner:decision-log:9943f8c39e","v15":"no","set":"dup-083","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D19","dimension":"duplicate","v14":"owner:decision-log:4350e1c25b","v15":"no","set":"dup-069","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D21","dimension":"duplicate","v14":"owner:roadmap:4ff69ecca7","v15":"no","set":"dup-098","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D6","dimension":"duplicate","v14":"owner:decision-log:973a8e8928","v15":"no","set":"dup-082","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D7","dimension":"duplicate","v14":"owner:decision-log:973a8e8928","v15":"no","set":"dup-081","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:design-table:D8","dimension":"duplicate","v14":"m3.5#1","v15":"no","set":"dup-004","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m6.K1","dimension":"duplicate","v14":"m6#6","v15":"no","set":"dup-009","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m6.K2","dimension":"duplicate","v14":"m6#2","v15":"no","set":"dup-006","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m6.K3","dimension":"duplicate","v14":"owner:kickoff-question:m6.Q3","v15":"no","set":"dup-008","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m6.Q1","dimension":"duplicate","v14":"m6#6","v15":"no","set":"dup-010","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m6.Q2","dimension":"duplicate","v14":"m6#2","v15":"owner:kickoff-question:m6.K2","set":"dup-006","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m6.Q3","dimension":"duplicate","v14":"m6#6","v15":"owner:kickoff-question:m6.K3","set":"dup-008","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m6.Q4","dimension":"duplicate","v14":"m6#6","v15":"no","set":"dup-011","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m6.Q5","dimension":"duplicate","v14":"m6#4","v15":"no","set":"dup-007","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K2","dimension":"duplicate","v14":"m7#1","v15":"no","set":"dup-012","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K3","dimension":"duplicate","v14":"m7#2","v15":"no","set":"dup-014","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K4","dimension":"duplicate","v14":"m7#4","v15":"no","set":"dup-017","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K5","dimension":"duplicate","v14":"m7#5","v15":"no","set":"dup-018","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K6","dimension":"duplicate","v14":"m7#6","v15":"no","set":"dup-019","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K8","dimension":"duplicate","v14":"m7#14","v15":"no","set":"dup-013","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.K9","dimension":"duplicate","v14":"m7#14","v15":"owner:kickoff-question:m7.K8","set":"dup-013","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m7.Q1","dimension":"duplicate","v14":"m7#1","v15":"owner:kickoff-question:m7.K2","set":"dup-012","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m7.Q2","dimension":"duplicate","v14":"m7#2","v15":"owner:kickoff-question:m7.K3","set":"dup-014","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m7.Q3","dimension":"duplicate","v14":"m7#3","v15":"no","set":"dup-016","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.Q4","dimension":"duplicate","v14":"m7#4","v15":"owner:kickoff-question:m7.K4","set":"dup-017","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m7.Q5","dimension":"duplicate","v14":"m7#5","v15":"owner:kickoff-question:m7.K5","set":"dup-018","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m7.Q6","dimension":"duplicate","v14":"m7#6","v15":"no","set":"dup-020","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.Q7","dimension":"duplicate","v14":"m7#7","v15":"no","set":"dup-021","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m7.Q8","dimension":"duplicate","v14":"m7#8","v15":"no","set":"dup-022","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K1","dimension":"duplicate","v14":"m8#1","v15":"no","set":"dup-023","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K11","dimension":"duplicate","v14":"m8#9","v15":"no","set":"dup-033","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K2","dimension":"duplicate","v14":"m8#2","v15":"no","set":"dup-025","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K3","dimension":"duplicate","v14":"m8#3","v15":"no","set":"dup-027","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K4","dimension":"duplicate","v14":"m8#4","v15":"no","set":"dup-028","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K5","dimension":"duplicate","v14":"m8#5","v15":"no","set":"dup-029","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K6","dimension":"duplicate","v14":"m8#6","v15":"no","set":"dup-030","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.K8","dimension":"duplicate","v14":"m9#1","v15":"no","set":"dup-034","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.Q1","dimension":"duplicate","v14":"m8#1","v15":"owner:kickoff-question:m8.K1","set":"dup-023","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m8.Q2","dimension":"duplicate","v14":"m8#2","v15":"no","set":"dup-026","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.Q3","dimension":"duplicate","v14":"m8#3","v15":"owner:kickoff-question:m8.K3","set":"dup-027","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m8.Q4","dimension":"duplicate","v14":"m8#4","v15":"owner:kickoff-question:m8.K4","set":"dup-028","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m8.Q5","dimension":"duplicate","v14":"m8#5","v15":"owner:kickoff-question:m8.K5","set":"dup-029","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m8.Q6","dimension":"duplicate","v14":"m8#6","v15":"owner:kickoff-question:m8.K6","set":"dup-030","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m8.Q7","dimension":"duplicate","v14":"m8#7","v15":"no","set":"dup-031","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.Q8","dimension":"duplicate","v14":"m8#8","v15":"no","set":"dup-032","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m8.Q9","dimension":"duplicate","v14":"m8#9","v15":"owner:kickoff-question:m8.K11","set":"dup-033","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m9.5.K1","dimension":"duplicate","v14":"m9.5#2","v15":"no","set":"dup-042","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.5.K2","dimension":"duplicate","v14":"m9.5#3","v15":"no","set":"dup-043","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.5.K3","dimension":"duplicate","v14":"m9.5#4","v15":"no","set":"dup-044","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.5.K4","dimension":"duplicate","v14":"m9.5#5","v15":"no","set":"dup-045","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.5.K5","dimension":"duplicate","v14":"m9.5#6","v15":"no","set":"dup-046","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.5.K6","dimension":"duplicate","v14":"m9.5#7","v15":"no","set":"dup-047","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K1","dimension":"duplicate","v14":"m9#1","v15":"owner:kickoff-question:m8.K8","set":"dup-034","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:kickoff-question:m9.K2","dimension":"duplicate","v14":"m9#2","v15":"no","set":"dup-035","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K3","dimension":"duplicate","v14":"m9#3","v15":"no","set":"dup-036","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K4","dimension":"duplicate","v14":"m9#4","v15":"no","set":"dup-037","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K5","dimension":"duplicate","v14":"m9#5","v15":"no","set":"dup-038","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K6","dimension":"duplicate","v14":"m9#6","v15":"no","set":"dup-039","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K7","dimension":"duplicate","v14":"m9#7","v15":"no","set":"dup-040","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:kickoff-question:m9.K8","dimension":"duplicate","v14":"m9#8","v15":"no","set":"dup-041","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:roadmap:14332ecb90","dimension":"duplicate","v14":"owner:roadmap:a34a975808","v15":"no","set":"dup-101","reason":"every member of its set is retired (R-v)"}
+{"id":"owner:roadmap:22d9be4860","dimension":"duplicate","v14":"owner:decision-log:16f0398175","v15":"owner:design-table:D16","set":"dup-059","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:roadmap:M21","dimension":"duplicate","v14":"owner:design-table:D10","v15":"no","set":"dup-094","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:roadmap:M27","dimension":"duplicate","v14":"owner:design-table:D11","v15":"owner:decision-log:6fa75293dd","set":"dup-075","reason":"points to the set's canonical unit (R-v)"}
+{"id":"owner:roadmap:a34a975808","dimension":"duplicate","v14":"owner:roadmap:14332ecb90","v15":"no","set":"dup-101","reason":"every member of its set is retired (R-v)"}
+{"id":"owner:roadmap:dd28f2a217","dimension":"duplicate","v14":"owner:roadmap:64ad9e34e8","v15":"no","set":"dup-103","reason":"canonical unit of its set (R-v)"}
+{"id":"owner:roadmap:f4cdfb67a6","dimension":"duplicate","v14":"owner:roadmap:14332ecb90","v15":"no","set":"dup-102","reason":"every member of its set is retired (R-v)"}

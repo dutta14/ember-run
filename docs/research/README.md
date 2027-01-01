@@ -18,7 +18,7 @@ The research lane turns both into papers without slowing the game, and gives the
 | [papers.md](papers.md) | The eight papers, their gates, data and venues; 1–4 committed |
 | [papers/](papers/) | Living drafts of papers 1–4 |
 | [codebook.md](codebook.md) | The coding scheme for decisions and defects, committed before any coding; v1.2 after the pilot, v1.4 for the full pass, v1.5 (M13) answering the full pass's 39 gaps |
-| [v1.5-recode-plan.md](v1.5-recode-plan.md) | The v1.5 recode: scope (decision 18), batches, coders, seeds, outputs, and recommendations for the Architect |
+| [v1.5-recode-plan.md](v1.5-recode-plan.md) | The v1.5 recode: scope (decision 18, final after the Architect's RD20 rulings), 18 batches with seeds, coders, outputs, how to run a batch, and the mechanical owner `duplicate` re-pointing |
 | [full-pass.md](full-pass.md) | The full coding pass on codebook v1.4 (M9.8): every unit, κ per dimension and batch before adjudication, blind third-model adjudication, gaps for v1.5 |
 | [pilot.md](pilot.md) | The 30-unit codebook pilot: agreement before adjudication, the disagreements, the rules they produced, and the adjudication bias |
 | [instrumentation.md](instrumentation.md) | Research requests R1–R8, considered at each milestone's kickoff |
