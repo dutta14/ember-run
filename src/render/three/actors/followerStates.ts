@@ -1,4 +1,3 @@
-import { FOLLOWER } from '../../../config/rules/animals';
 import { ACTOR_ART } from '../../../config/look/actors/shared';
 import { SIM } from '../../../config/rules/engine';
 import { TERRAIN } from '../../../config/rules/world';
@@ -12,8 +11,8 @@ import { blendKeys, gaitHz, gaitKeys, gaitTop, stepGaitMode, type GaitProfile } 
 import { FOLLOWER_RIG } from '../species/followerRig';
 import { DEG } from '../species/kit';
 import { lookYaw } from '../species/owlMotion';
-import { floorOffset, floorY, meander } from '../terrain';
-import type { ActorParts, Placement, StateCtx } from './parts';
+import { floorY } from '../terrain';
+import type { ActorParts, FollowerMem, Placement, StateCtx } from './parts';
 import type { Riders } from './riders';
 import { RockCrawl } from './rockCrawl';
 import { FOLLOWER_STATES_3D, FOLLOWER_POSES_3D } from '../../../config/look/actors/stage';
@@ -24,7 +23,7 @@ const KEYS = gaitKeys();
 
 /**
  * The follower states (architecture §3.5, `FollowerMotion`): each writes a `Placement` from the sim state and the
- * animal's memory. Hop-in, perches, cheer and the stream escape; following with lanes, air and swimming; scatter;
+ * animal's memory. Hop-in, perches and cheer (an escaping animal is a leaver's, M9.99); following with lanes, air and swimming; scatter;
  * idle and owlet calls. The arithmetic is the pre-M9 `ActorsView.updateRabbits`, unchanged (render parity).
  */
 export class FollowerStates {
@@ -56,7 +55,7 @@ export class FollowerStates {
     o.yaw = FOLLOWER_POSES_3D.scatter.yaw * Math.min(1, tt / FOLLOWER_POSES_3D.scatter.yawMinValues);
     o.ear = FOLLOWER_POSES_3D.scatter.ear * DEG;
     const g = FOLLOWER_RIG[r.kind]?.gait;
-    if (g) this.gait(c, o, g, Math.hypot(FOLLOWER_POSES_3D.scatter.x, FOLLOWER_POSES_3D.scatter.z), 0, true);
+    if (g) stepGait(m, Sa, c.dt, o, g, Math.hypot(FOLLOWER_POSES_3D.scatter.x, FOLLOWER_POSES_3D.scatter.z), 0, true);
     else {
       const hp = tt * FOLLOWER_POSES_3D.scatter.hopRate + r.id;
       o.hop = FOLLOWER_POSES_3D.scatter.hopHeightBy * b.hop * Sa * Math.abs(Math.sin(hp)) * calm;
@@ -67,7 +66,7 @@ export class FollowerStates {
     return true;
   }
 
-  /** Sheltered, banked or escaping: hop in to a perch on the refuge, settle, cheer, swim off. False without a refuge. */
+  /** Sheltered or banked: hop in to a perch on the refuge, settle, cheer. False without a refuge. */
   shelter(c: StateCtx, o: Placement, refuges: RefugeLookup): boolean {
     const { f, r, m, b, Sr, Sa, calm, dt } = c;
     const t = f.world.terrain;
@@ -141,22 +140,6 @@ export class FollowerStates {
         o.yaw = FOLLOWER_POSES_3D.shelter.yaw2;
       } else if (age >= FOLLOWER_POSES_3D.shelter.n2 && age < FOLLOWER_STATES_3D.CHEER_S) o.yaw = FOLLOWER_POSES_3D.shelter.yaw3;
     }
-    if (st === 'escaping') {
-      // D6: swim off down the stream channel toward the camera (+z), following its meander, then fade out downstream.
-      const tt = Math.max(0, simTime - r.stateT - (k % 4) * FOLLOWER_POSES_3D.shelter.ttMaxValues);
-      const dz = FOLLOWER_POSES_3D.shelter.dz * tt * Math.min(1, FOLLOWER_POSES_3D.shelter.dzMinValues + tt);
-      o.z = sz + dz;
-      const cx0 = (d.x0 + d.x1) / 2;
-      o.x = sx + meander(o.z) - meander(sz);
-      o.y = d.waterY + floorOffset(cx0 + meander(o.z), o.z) - FOLLOWER_POSES_3D.shelter.y2 * FOLLOWER_POSES_3D.shelter.y3 * Sr;
-      o.hop = FOLLOWER_POSES_3D.shelter.hop3 * Sr * Math.abs(Math.sin(tt * FOLLOWER_POSES_3D.shelter.hopSinX2 + r.id)) * calm;
-      o.yaw = -Math.PI / 2 + FOLLOWER_POSES_3D.shelter.yaw4 * Math.sin(tt * FOLLOWER_POSES_3D.shelter.yawSinX + r.id);
-      o.ear = FOLLOWER_POSES_3D.shelter.ear6 * DEG;
-      o.sink = 1;
-      o.fold = 0;
-      const left = FOLLOWER.ESCAPE_S - (simTime - r.stateT);
-      o.shrink = Math.max(0, Math.min(1, left / FOLLOWER_POSES_3D.shelter.shrinkMinValues));
-    }
     return true;
   }
 
@@ -176,7 +159,7 @@ export class FollowerStates {
     const g = FOLLOWER_RIG[r.kind]?.gait;
     if (g) {
       // M9.985: a planted-feet gait. The legs carry the body, so no whole-body hop, squash or lean on the ground.
-      this.gait(c, o, g, r.vx, water.inStream(o.x) ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, movingR, airborne, b.air.legs ? air : 0);
+      stepGait(m, Sa, dt, o, g, r.vx, water.inStream(o.x) ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, movingR, airborne, b.air.legs ? air : 0);
       o.lean = airKey(b.air.pitch, m.jump) * calm * air;
       o.ear = AIR.earBack * air;
       o.sq = 1;
@@ -221,27 +204,6 @@ export class FollowerStates {
     } else if (water.inStream(o.x)) water.markWet(r.kind);
   }
 
-  /**
-   * A planted-feet gait at world speed `v` (M9.985 WP-3): the cycle runs at the profile's rate for the animal's own
-   * speed (so stride × cadence is the ground speed), the slow/fast switch steps with hysteresis, and wading eases in.
-   * Off the ground (criterion 29, decision 31) the cycle and the slow/fast blend hold at their take-off values, so the
-   * legs land on the stride they left; `air` (0 for a species with no airborne leg keys) is how fully the keys cover
-   * the legs, and once they do the cycle is set to the first forefoot's touchdown, so the landing blends into the plant.
-   */
-  private gait(c: StateCtx, o: Placement, g: GaitProfile, v: number, depth: number, moving: boolean, airborne = false, air = 0): void {
-    const { m, Sa, dt } = c;
-    m.gaitWade = Number.isNaN(m.gaitWade) ? depth : m.gaitWade + (depth - m.gaitWade) * Math.min(1, dt / g.blendS);
-    o.speed = moving ? Math.abs(v) / Sa : 0;
-    o.mode = airborne && !Number.isNaN(m.gaitMode) ? m.gaitMode : stepGaitMode(m, g, moving ? v : 0, dt);
-    o.top = gaitTop(g, v);
-    o.wade = m.gaitWade;
-    o.stride = moving ? followerStride(v, 1, undefined, Sa) : 0;
-    o.hop = 0;
-    if (airborne) {
-      if (air >= 1) m.phase = 2 * Math.PI * (Math.floor(m.phase / (2 * Math.PI)) + (blendKeys(g, o.mode, o.top, KEYS).touch[0] ?? 0));
-    } else if (moving) m.phase += dt * 2 * Math.PI * gaitHz(g, o.speed, o.wade);
-  }
-
   /** Waiting to be recruited: ear flicks, and a calling species' call pose and look-abouts. */
   idle(c: StateCtx, o: Placement): void {
     const { f, r, b, Sa } = c;
@@ -260,4 +222,24 @@ export class FollowerStates {
     const look = !f.flags.reducedMotion && cp.call === 0 && cp.stretch === 1 ? FOLLOWER_POSES_3D.idle.look * lookYaw(f.time, r.id, 0) : 0;
     o.headYaw = Math.sign(Math.cos(o.yaw) || 1) * (look - 0.5);
   }
+}
+
+/**
+ * A planted-feet gait at world speed `v` (M9.985 WP-3): the cycle runs at the profile's rate for the animal's own
+ * speed (so stride × cadence is the ground speed), the slow/fast switch steps with hysteresis, and wading eases in.
+ * Off the ground (criterion 29, decision 31) the cycle and the slow/fast blend hold at their take-off values, so the
+ * legs land on the stride they left; `air` (0 for a species with no airborne leg keys) is how fully the keys cover
+ * the legs, and once they do the cycle is set to the first forefoot's touchdown, so the landing blends into the plant.
+ */
+export function stepGait(m: FollowerMem, Sa: number, dt: number, o: Placement, g: GaitProfile, v: number, depth: number, moving: boolean, airborne = false, air = 0): void {
+  m.gaitWade = Number.isNaN(m.gaitWade) ? depth : m.gaitWade + (depth - m.gaitWade) * Math.min(1, dt / g.blendS);
+  o.speed = moving ? Math.abs(v) / Sa : 0;
+  o.mode = airborne && !Number.isNaN(m.gaitMode) ? m.gaitMode : stepGaitMode(m, g, moving ? v : 0, dt);
+  o.top = gaitTop(g, v);
+  o.wade = m.gaitWade;
+  o.stride = moving ? followerStride(v, 1, undefined, Sa) : 0;
+  o.hop = 0;
+  if (airborne) {
+    if (air >= 1) m.phase = 2 * Math.PI * (Math.floor(m.phase / (2 * Math.PI)) + (blendKeys(g, o.mode, o.top, KEYS).touch[0] ?? 0));
+  } else if (moving) m.phase += dt * 2 * Math.PI * gaitHz(g, o.speed, o.wade);
 }

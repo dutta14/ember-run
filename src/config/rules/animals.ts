@@ -11,7 +11,7 @@ export const FOLLOWER = {
   SCARE_EXPOSURE: 0.9,
   SCARE_RADIUS: 4,
   SCARE_TIME: 0.6,
-  /** D6: after a refuge banks, its rabbits huddle this long, then swim downstream (toward the camera) and leave. */
+  /** D6, D17: after a refuge banks, its animals huddle this long, then escape: drawn climbing out and walking off over the burnt ground (M9.99), removed `ESCAPE_S` later. */
   ESCAPE_DELAY: 0.8,
   ESCAPE_S: 3.5,
 } as const;

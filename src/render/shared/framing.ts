@@ -126,6 +126,8 @@ export interface InsetCandidate {
   /** Seconds since it banked/failed, or null while unresolved. */
   resolvedAgo: number | null;
   danger: number;
+  /** M9.99: some of its saved animals are still walking off on screen (the inset may linger on them). */
+  leaving: boolean;
 }
 
 const scratchWin: ContentWindow = { c0: 0, c1: 0, inset: false };
@@ -134,6 +136,8 @@ const scratchWin: ContentWindow = { c0: 0, c1: 0, inset: false };
  * Which refuge (if any) the inset should show: one the player sheltered rabbits in,
  * that is off screen, and is either still sheltering or resolved within LINGER_S.
  * A fresh payoff wins, then the most endangered, then the leftmost (fire reaches it first).
+ * M9.99 (design §1.9): a resolved refuge whose animals are still walking off lingers up to LEAVE_MAX_S, even emptied,
+ * but below every other candidate, so a live refuge takes the inset at once.
  */
 export function pickInsetRefuge(
   list: readonly InsetCandidate[],
@@ -144,20 +148,29 @@ export function pickInsetRefuge(
 ): number | null {
   let best: InsetCandidate | null = null;
   let bestScore = -Infinity;
+  /** The best lingering-while-leaving refuge, taken only when nothing else is. */
+  let after: InsetCandidate | null = null;
   for (const r of list) {
-    if (r.count <= 0) continue;
-    if (room && !contentWindow(room.c0, room.c1, { x0: r.x0, x1: r.x1 - 1 }, room.maxCols, scratchWin).inset) continue;
     if (r.state === 'idle') continue;
-    if (r.state !== 'sheltering' && (r.resolvedAgo === null || r.resolvedAgo > INSET.LINGER_S)) continue;
+    const resolved = r.state !== 'sheltering';
+    const linger = resolved && r.resolvedAgo !== null && r.resolvedAgo <= INSET.LINGER_S && r.count > 0;
+    const leave = resolved && r.leaving && r.resolvedAgo !== null && r.resolvedAgo <= INSET.LEAVE_MAX_S;
+    if (!linger && !leave && (resolved || r.count <= 0)) continue;
+    if (room && !contentWindow(room.c0, room.c1, { x0: r.x0, x1: r.x1 - 1 }, room.maxCols, scratchWin).inset) continue;
     const onScreen = r.x1 > viewLeft && r.x0 < viewRight;
     if (onScreen) continue;
-    const score = (r.state === 'sheltering' ? 0 : 10) + r.danger * 5 - r.x0 * 1e-4;
+    if (!linger && resolved) {
+      if (!after || r.x0 < after.x0) after = r;
+      continue;
+    }
+    const score = (resolved ? 10 : 0) + r.danger * 5 - r.x0 * 1e-4;
     if (score > bestScore) {
       bestScore = score;
       best = r;
     }
   }
-  return best ? best.id : null;
+  const pick = best ?? after;
+  return pick ? pick.id : null;
 }
 
 export interface ContentWindow {
@@ -244,13 +257,13 @@ export function insetRect(viewW: number, viewH: number, uiScale: number, touch: 
  * Fill `out` with inset candidates from the world's refuges, reusing its objects.
  * `resolvedAt` maps refuge id → sim time it banked/failed (from refugeBanked/refugeFailed events).
  */
-export function insetCandidates(refuges: readonly Refuge[], resolvedAt: ReadonlyMap<number, number>, now: number, out: InsetCandidate[]): InsetCandidate[] {
+export function insetCandidates(refuges: readonly Refuge[], resolvedAt: ReadonlyMap<number, number>, now: number, out: InsetCandidate[], leaving: (id: number) => boolean = () => false): InsetCandidate[] {
   let n = 0;
   for (const r of refuges) {
     const at = resolvedAt.get(r.def.id);
     let c = out[n];
     if (!c) {
-      c = { id: 0, x0: 0, x1: 0, state: 'idle', count: 0, resolvedAgo: null, danger: 0 };
+      c = { id: 0, x0: 0, x1: 0, state: 'idle', count: 0, resolvedAgo: null, danger: 0, leaving: false };
       out[n] = c;
     }
     c.id = r.def.id;
@@ -260,6 +273,7 @@ export function insetCandidates(refuges: readonly Refuge[], resolvedAt: Readonly
     c.count = r.count;
     c.resolvedAgo = at === undefined ? null : now - at;
     c.danger = refugeDanger(r);
+    c.leaving = leaving(r.def.id);
     n++;
   }
   out.length = n;

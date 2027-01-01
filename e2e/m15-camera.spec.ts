@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { INSET } from '../src/config/look/framing';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import { fastForwardUntil, nextFrames, open, recordings, startRecorder, startRun, until, type FrameRow, type TimelineRow } from './helpers';
 
@@ -180,7 +181,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     expect(far.some((r) => r.zoom >= ZOOM_CALM - 0.05), 'calm framing is reached with the fire far behind').toBe(true);
   });
 
-  test('the refuge inset appears while a sheltering refuge is off screen and hides about 2.5 s after it resolves', async ({ page }) => {
+  test('the refuge inset appears while a sheltering refuge is off screen and hides 2.5–8 s after it resolves, once its animals have left', async ({ page }) => {
     test.setTimeout(120_000);
     // Low draws about 3× more frames than High on CI's software WebGL, so the hide is bracketed more tightly.
     await open(page, { seed: INSET_SEED, settings: { quality: 'low' } });
@@ -215,6 +216,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     const lastShown = [...after].reverse().find((r) => r.inset === 1 && r.t < hidden.t);
     // sim time: the hold is keyed to the sim's banked time
     expect(hidden.t - resolved.t, 'seconds the inset lingers after the refuge resolves (first frame without it)').toBeGreaterThan(1.8);
-    if (lastShown) expect(lastShown.t - resolved.t, 'last frame still showing it').toBeLessThan(3.4);
+    // M9.99 (decision 47): while its saved animals walk off, the inset lingers past `LINGER_S`, up to `LEAVE_MAX_S`.
+    if (lastShown) expect(lastShown.t - resolved.t, 'last frame still showing it').toBeLessThan(INSET.LEAVE_MAX_S + 0.9);
   });
 });

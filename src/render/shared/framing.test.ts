@@ -86,6 +86,7 @@ const cand = (patch: Partial<InsetCandidate>): InsetCandidate => ({
   count: 2,
   resolvedAgo: null,
   danger: 0,
+  leaving: false,
   ...patch,
 });
 
@@ -100,6 +101,24 @@ describe('pickInsetRefuge', () => {
 
   it('hides refuges nobody sheltered in', () => {
     expect(pickInsetRefuge([cand({ count: 0 }), cand({ id: 1, state: 'idle' })], 150, 200)).toBeNull();
+  });
+
+  it('lingers on a refuge whose saved animals are still walking off, emptied, up to LEAVE_MAX_S', () => {
+    expect(pickInsetRefuge([cand({ state: 'banked', count: 0, leaving: true, resolvedAgo: INSET.LEAVE_MAX_S - 0.1 })], 150, 200)).toBe(0);
+    expect(pickInsetRefuge([cand({ state: 'banked', count: 0, leaving: true, resolvedAgo: INSET.LEAVE_MAX_S + 0.1 })], 150, 200)).toBeNull();
+    expect(pickInsetRefuge([cand({ state: 'banked', count: 0, leaving: false, resolvedAgo: INSET.LINGER_S + 0.1 })], 150, 200)).toBeNull();
+  });
+
+  it('yields a walking-off linger at once to a live refuge', () => {
+    const live = cand({ id: 1, x0: 120, x1: 126 });
+    expect(pickInsetRefuge([cand({ state: 'banked', count: 0, leaving: true, resolvedAgo: 1 }), live], 150, 200)).toBe(1);
+  });
+
+  it('keeps a walking-off linger past LINGER_S only off screen, and never on a refuge that was never saved (M9.99 QA)', () => {
+    const leaving = cand({ state: 'banked', count: 2, leaving: true, resolvedAgo: INSET.LINGER_S + 0.1 });
+    expect(pickInsetRefuge([leaving], 150, 200)).toBe(0);
+    expect(pickInsetRefuge([leaving], 90, 200)).toBeNull();
+    expect(pickInsetRefuge([cand({ state: 'idle', count: 0, leaving: true, resolvedAgo: 1 })], 150, 200)).toBeNull();
   });
 
   it('lingers on a payoff for LINGER_S and then hides', () => {

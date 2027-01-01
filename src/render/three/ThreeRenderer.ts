@@ -63,6 +63,7 @@ export class ThreeRenderer implements GameRenderer {
     this.fx = new FireFx(p.fire, p.smoke, p.juice);
     this.stage = new ActorStage(p.actors, p.refuge, display, director.pose, content.loader, content, opts.asset);
     this.inset = new InsetPass(p, display);
+    this.inset.leaving = (id) => this.p.actors.leaving(id);
     this.light = new LightPass(gl, display, { post: p.post, rig, sky: scenery.sky, smoke: p.smoke, sunShadow: p.sunShadow, treeBlobs: p.treeBlobs });
     this.labels = new WorldLabels(p.overlay, p.refuge, display, rig);
     this.reactions = new Reactions(p, director, this.labels, this.inset.resolvedAt);

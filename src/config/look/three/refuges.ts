@@ -270,9 +270,6 @@ export const ROCK_SHELTER_3D = {
   /** Idle bob under the lip at this share of the open-air one; the cheer hop capped at this × the scale. */
   IDLE_K: 0.5,
   CHEER_MAX: 0.04,
-  /** Escaping at a rock (until M9.99): ease this far deeper and fade over the last FADE_S seconds. */
-  DEEPER: 0.6,
-  FADE_S: 0.6,
   /** Ledge rises ease over this much of the crawl's depth (small steps, never a hop arc). */
   STEP_W: 0.12,
   /** The world marker floats this far above the mouth's top, on the face. */

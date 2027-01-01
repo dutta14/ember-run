@@ -183,6 +183,7 @@ function Pane(props: { mode: 'saved' | 'live'; stages: Set<Stage>; orbit: () => 
         state: s.view.state,
         light: s.view.light,
         tier: s.view.tier,
+        reducedMotion: s.view.gameReduced,
         pixelRatio: Math.min(2, window.devicePixelRatio || 1),
       });
       if (disposed) {
@@ -233,6 +234,7 @@ function Pane(props: { mode: 'saved' | 'live'; stages: Set<Stage>; orbit: () => 
     }),
   );
   createEffect(on(() => s.view.light, (l) => stage()?.applyLight(l)));
+  createEffect(on(() => s.view.gameReduced, (r) => stage()?.applyReducedMotion(r), { defer: true }));
   createEffect(
     on(
       () => s.view.tier,

@@ -18,6 +18,10 @@ import * as lookActorsRig from './look/actors/rig';
 import * as lookActorsRigMeta from './look/actors/rig.meta';
 import * as lookActorsShared from './look/actors/shared';
 import * as lookActorsSharedMeta from './look/actors/shared.meta';
+import * as lookActorsExit from './look/actors/exit';
+import * as lookActorsExitMeta from './look/actors/exit.meta';
+import * as lookActorsShake from './look/actors/shake';
+import * as lookActorsShakeMeta from './look/actors/shake.meta';
 import * as lookActorsStage from './look/actors/stage';
 import * as lookActorsStageMeta from './look/actors/stage.meta';
 import * as lookCamera from './look/camera';
@@ -118,6 +122,8 @@ export const CONFIG_MODULES: readonly ConfigModule[] = [
   { module: 'look/actors/rabbit', group: 'look', tables: lookActorsRabbit, meta: lookActorsRabbitMeta },
   { module: 'look/actors/rig', group: 'look', tables: lookActorsRig, meta: lookActorsRigMeta },
   { module: 'look/actors/shared', group: 'look', tables: lookActorsShared, meta: lookActorsSharedMeta },
+  { module: 'look/actors/exit', group: 'look', tables: lookActorsExit, meta: lookActorsExitMeta },
+  { module: 'look/actors/shake', group: 'look', tables: lookActorsShake, meta: lookActorsShakeMeta },
   { module: 'look/actors/stage', group: 'look', tables: lookActorsStage, meta: lookActorsStageMeta },
   { module: 'look/camera', group: 'look', tables: lookCamera, meta: lookCameraMeta },
   { module: 'look/fire', group: 'look', tables: lookFire, meta: lookFireMeta },

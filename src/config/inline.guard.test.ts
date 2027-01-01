@@ -169,6 +169,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'render/three/content/generators/kitRock.ts': GEOMETRY,
   'render/three/terrain/understoreyGeometry.ts': GEOMETRY,
   'content/contract.ts': 'asset contract facts (budgets, tolerances), each named and allowed in ratchet.guard and held to docs/design/asset-contract.md by contract.test.ts (M9.982 decision 14)',
+  'render/three/actors/view.fixture.ts': 'the actors-view test fixture shared by view.m9985 and view.m999 tests, imported only by tests (M9.99)',
   'studio-api/settings.ts': "the Character Studio's own stage numbers, never in the game's bundle (S1 decision 10)",
 };
 

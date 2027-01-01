@@ -2,7 +2,7 @@ import { expect, type ConsoleMessage, type Page } from '@playwright/test';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import type { AdvanceResult } from '../src/game/debugHook';
 import type { FeelCueType } from '../src/game/feel';
-import type { DiagnosticsOptions, ThreeDiagnostics } from '../src/render/diagnostics';
+import type { DiagnosticsOptions, LeaverFact, ThreeDiagnostics } from '../src/render/diagnostics';
 import type { World } from '../src/sim/world';
 // Type-only: brings in the `window.__ember` global declaration.
 export type { EmberDebugHook } from '../src/game/debugHook';
@@ -496,4 +496,81 @@ export async function walkIntoFire(page: Page, timeout = 90_000): Promise<void> 
     });
   }, timeout / 1000);
   await until(page, () => !!window.__ember!.world.over, timeout, 'run over from heat');
+}
+
+/** M9.99: one drawn frame's leavers (`diagnostics({ leavers: true })`) at its sim time. */
+export interface LeaverRow {
+  t: number;
+  leavers: LeaverFact[];
+}
+
+type LeaverWindow = { __leaverRows?: LeaverRow[]; __leaverDone?: boolean; __drive?: (w: World) => void };
+
+/**
+ * Record the leavers on every drawn frame from now (rAF); read them with `leaverRows`. Passive: the run plays on, so
+ * on CI one row can be seconds of sim after the last.
+ */
+export async function recordLeavers(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const g = window as unknown as LeaverWindow;
+    const rows: LeaverRow[] = (g.__leaverRows = []);
+    const f = (): void => {
+      const e = window.__ember;
+      const leavers = e?.diagnostics({ leavers: true })?.leavers ?? [];
+      if (e && (leavers.length > 0 || (rows.at(-1)?.leavers.length ?? 0) > 0)) rows.push({ t: e.world.time, leavers });
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+}
+
+export const leaverRows = (page: Page): Promise<LeaverRow[]> => page.evaluate(() => (window as unknown as LeaverWindow).__leaverRows ?? []);
+
+/**
+ * Sample the leavers every `everyS` of sim time for `forS` from now, each on a drawn frame. The step tap pauses the
+ * run once `everyS` has passed (calling `window.__drive`, a per-step driver the test installed, first); two frames
+ * later the row is read and the run resumes (the Resume button). With catch-up CI draws a frame every 1–4 s of sim,
+ * too coarse for a 0.8 s climb; this is dense in sim time at any frame rate. Called on a paused run, the first row is
+ * read there (two frames on) before resuming. Occupies the step tap until it's done.
+ */
+export async function sampleLeavers(page: Page, everyS: number, forS: number, timeout = 240_000): Promise<LeaverRow[]> {
+  await page.evaluate(
+    ([every, span]) => {
+      const e = window.__ember!;
+      const g = window as unknown as LeaverWindow;
+      const rows: LeaverRow[] = (g.__leaverRows = []);
+      g.__leaverDone = false;
+      const t0 = e.world.time;
+      let next = t0;
+      const resume = (): void => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Resume')?.click();
+      let held = [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Resume');
+      let k = 0;
+      e.onStep((w) => {
+        g.__drive?.(w);
+        if (held || w.time < next) return;
+        held = true;
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+      });
+      const f = (): void => {
+        if (held && ++k >= 2) {
+          const t = e.world.time;
+          rows.push({ t, leavers: e.diagnostics({ leavers: true })?.leavers ?? [] });
+          held = false;
+          k = 0;
+          next = t + every;
+          if (t >= t0 + span || e.world.over) {
+            e.onStep(g.__drive ?? null);
+            g.__leaverDone = true;
+          }
+          resume();
+          if (g.__leaverDone) return;
+        }
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    },
+    [everyS, forS] as const,
+  );
+  await until(page, () => (window as unknown as LeaverWindow).__leaverDone || null, timeout, 'the leaver samples');
+  return leaverRows(page);
 }

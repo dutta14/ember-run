@@ -32,6 +32,7 @@ import { createContentLoader, type ContentLoader } from '../render/three/content
 import { createFrame, type Frame } from '../render/three/frame';
 import { setLookViewport } from '../render/three/look';
 import { createFogUniforms, type FogUniforms } from '../render/three/materials';
+import { CELL_BURNT } from '../sim/fire';
 import { createRefuge, type Refuge } from '../sim/refuges';
 import type { World } from '../sim/world';
 import { applyLight, lightInputs, type LightId, type Tier } from './lights';
@@ -62,6 +63,8 @@ export interface StageOptions {
   light?: LightId;
   tier?: Tier;
   pixelRatio?: number;
+  /** The game's reduced-motion setting: the bank shake becomes a still pause (M9.99). */
+  reducedMotion?: boolean;
 }
 
 /** The camera a stage starts with. */
@@ -127,6 +130,8 @@ class Props {
 interface StageWorld {
   time: number;
   terrain: { heightAt(x: number): number; isWater(col: number): boolean };
+  /** No fire on the stage; every dry column is burnt ground, so a leaver walks off (M9.99). */
+  fire: { isBurning(col: number): boolean; cellState(col: number, layer: number): number };
   fox: { x: number };
   followers: { carried: number[] };
 }
@@ -176,6 +181,7 @@ export class Stage {
   private readonly world: StageWorld = {
     time: 0,
     terrain: { heightAt: (x) => groundAt(this.cur?.stream ?? false, x), isWater: (c) => (this.cur?.stream ?? false) && inStream(c) },
+    fire: { isBurning: () => false, cellState: () => CELL_BURNT },
     fox: { x: 0 },
     followers: { carried: [] },
   };
@@ -211,6 +217,7 @@ export class Stage {
   state: StateId;
   light: LightId;
   tier: Tier;
+  reducedMotion: boolean;
 
   private constructor(canvas: HTMLCanvasElement, o: StageOptions) {
     this.mode = o.mode ?? 'live';
@@ -218,6 +225,7 @@ export class Stage {
     this.state = o.state ?? firstState(this.animal);
     this.light = o.light ?? 'calm';
     this.tier = o.tier ?? 'high';
+    this.reducedMotion = o.reducedMotion ?? false;
     const gl = (this.gl = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false }));
     gl.outputColorSpace = SRGBColorSpace;
     gl.toneMapping = NeutralToneMapping;
@@ -236,7 +244,7 @@ export class Stage {
   }
 
   private newFrame(): Frame {
-    const f = createFrame(this.tier, { reducedMotion: false, reducedFlash: false });
+    const f = createFrame(this.tier, { reducedMotion: this.reducedMotion, reducedFlash: false });
     f.world = this.world as unknown as World;
     f.title = false;
     f.alpha = 1;
@@ -439,6 +447,14 @@ export class Stage {
 
   applyLight(id: LightId): void {
     this.light = id;
+    this.replay(this.t, false);
+  }
+
+  /** The game's reduced-motion setting on or off, replayed from the start (a shake becomes its still pause, M9.99). */
+  applyReducedMotion(on: boolean): void {
+    if (on === this.reducedMotion) return;
+    this.reducedMotion = on;
+    this.f.flags = { ...this.f.flags, reducedMotion: on };
     this.replay(this.t, false);
   }
 

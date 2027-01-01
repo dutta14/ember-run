@@ -163,6 +163,9 @@ export class InsetPass {
     private readonly display: Display,
   ) {}
 
+  /** M9.99: whether a refuge's saved animals are still walking off (the actors' leavers; wired by the renderer). */
+  leaving: (refugeId: number) => boolean = () => false;
+
   reset(): void {
     this.resolvedAt.clear();
     this.n = 0;
@@ -175,7 +178,7 @@ export class InsetPass {
     const { display: d, room } = this;
     const rig = this.p.rig;
     const active = !f.title && !world.over;
-    if (active) insetCandidates(world.refuges.all(), this.resolvedAt, world.time, this.cands);
+    if (active) insetCandidates(world.refuges.all(), this.resolvedAt, world.time, this.cands, this.leaving);
     else this.cands.length = 0;
     const half = halfWidthAt(f, -70);
     room.c0 = Math.floor(rig.tx - half);

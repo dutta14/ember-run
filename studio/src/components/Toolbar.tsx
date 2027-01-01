@@ -52,6 +52,16 @@ export function Toolbar(): JSX.Element {
       <button
         type="button"
         class="st-toggle"
+        aria-pressed={s.view.gameReduced ? 'true' : 'false'}
+        aria-disabled={off() ? 'true' : undefined}
+        title={off() ? t('studio.presets.disabled.tip') : t('studio.gameReduced.tip')}
+        onClick={() => !off() && s.toggleGameReduced()}
+      >
+        {t('studio.gameReduced.button')}
+      </button>
+      <button
+        type="button"
+        class="st-toggle"
         aria-pressed={s.view.compare ? 'true' : 'false'}
         aria-disabled={off() ? 'true' : undefined}
         title={off() ? t('studio.presets.disabled.tip') : t('studio.compare.tip')}

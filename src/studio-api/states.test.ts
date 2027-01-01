@@ -15,11 +15,11 @@ describe('states', () => {
   });
 
   it('lists the fox states the game never plays as unavailable, never faked', () => {
-    expect(states('fox').filter((s) => !s.available).map((s) => s.id)).toEqual(['huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop', 'walk']);
+    expect(states('fox').filter((s) => !s.available).map((s) => s.id)).toEqual(['huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop', 'walk', 'walkOff']);
     expect(isAvailable('fox', 'huddle')).toBe(false);
     const seven = STATE_IDS.slice(0, 7);
-    for (const a of ['rabbit', 'deer'] as const) expect(states(a).filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'walk']);
-    expect(states('owlet').filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'pickedUp']);
+    for (const a of ['rabbit', 'deer'] as const) expect(states(a).filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'walk', 'shakeDry', 'walkOff']);
+    expect(states('owlet').filter((s) => s.available).map((s) => s.id)).toEqual([...seven, 'pickedUp', 'walkOff']);
     expect(states('parentOwl').filter((s) => s.available).map((s) => s.id)).toEqual(['swoop']);
   });
 

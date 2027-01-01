@@ -1,4 +1,4 @@
-import { FOLLOWER, REFUGE_KINDS } from '../../../config/rules/animals';
+import { REFUGE_KINDS } from '../../../config/rules/animals';
 import { RENDER3D } from '../../../config/look/camera';
 import { ROCK_OUTCROP_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import { FOLLOWER_POSES_3D } from '../../../config/look/actors/stage';
@@ -35,8 +35,8 @@ const OUT_YAW = (): number => FOLLOWER_POSES_3D.shelter.yaw + 2 * Math.PI;
 /**
  * Followers sheltering in a rock (M9.98 design-spec §4): each crawls in over exactly `CRAWL_S` from its own arrival
  * (turn in to the threshold, crawl through the opening, turn and settle), to a slot laid out from the def, then idles
- * under the lip, cheers small when banked and eases deeper out of sight while escaping. No ground shadow anywhere in
- * the crack. Render only: the sim holds the animals in the span.
+ * under the lip and cheers small when banked; an escaping one is a leaver's (M9.99: out of the mouth and away). No
+ * ground shadow anywhere in the crack. Render only: the sim holds the animals in the span.
  */
 export class RockCrawl {
   /** Sim time each animal first sheltered (its `stateT` then; banking resets `stateT`, the crawl must not). */
@@ -105,7 +105,7 @@ export class RockCrawl {
     return out;
   }
 
-  /** Place a follower sheltered, banked or escaping at rock `ref`; false when it has no slot this frame. */
+  /** Place a follower sheltered or banked at rock `ref`; false when it has no slot this frame. */
   pose(c: StateCtx, o: Placement, ref: Refuge): boolean {
     if (!this.place(c, o, ref)) return false;
     const crack = this.cracks.get(ref.def.id);
@@ -189,20 +189,12 @@ export class RockCrawl {
       return true;
     }
     o.fold = 0;
-    if (r.state === 'banked') {
-      // Heads lift, ears up; a small hop under the rock, no spin.
-      const age = simTime - r.stateT - P.age;
-      if (age > 0 && age < P.cheerS) {
-        o.hop = rm ? 0 : Math.min(S.CHEER_MAX * Sr, P.cheerHop * Sr * Math.abs(Math.sin((age / P.cheerHopS) * Math.PI)) * calm);
-        o.ear = P.ear5 * DEG;
-      }
-      return true;
+    // Banked: heads lift, ears up; a small hop under the rock, no spin.
+    const age = simTime - r.stateT - P.age;
+    if (age > 0 && age < P.cheerS) {
+      o.hop = rm ? 0 : Math.min(S.CHEER_MAX * Sr, P.cheerHop * Sr * Math.abs(Math.sin((age / P.cheerHopS) * Math.PI)) * calm);
+      o.ear = P.ear5 * DEG;
     }
-    // Escaping (until M9.99): ease deeper into the dark and fade over the last FADE_S.
-    const tt = simTime - r.stateT;
-    o.z = slot.z - S.DEEPER * smoothstep(0, FOLLOWER.ESCAPE_S, tt);
-    o.shrink = Math.max(0, Math.min(1, (FOLLOWER.ESCAPE_S - tt) / S.FADE_S));
-    o.hop = 0;
     return true;
   }
 }

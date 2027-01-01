@@ -1,6 +1,6 @@
 import { Color, Group, Vector4, type Mesh, type MeshLambertMaterial, type Object3D, type Vector3 } from 'three';
 import type { Drift } from '../../../sim/embers';
-import type { ShelterFact } from '../../diagnostics';
+import type { LeaverFact, ShelterFact } from '../../diagnostics';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
 import { mapSpecies, SPECIES, SPECIES_ORDER, type Species } from '../../../sim/species';
@@ -112,7 +112,7 @@ export class ActorsView {
     this.backdrops = new Batch({ cap: MAX_RABBITS + 4, facing: 'sph', shape: 'soft', additive: false, fog, time, renderOrder: 2 });
     this.batches = [this.glows, this.shadows, this.rings, this.backdrops];
     this.group.add(this.glows.mesh, this.shadows.mesh, this.rings.mesh, this.backdrops.mesh);
-    this.fxs = new ActorFx(this.glows, this.rings);
+    this.fxs = new ActorFx(this.glows, this.rings, this.shadows);
     this.water = new ActorWater(MAX_RABBITS + 1, this.fxs);
     const foxLook = this.fox.look;
     this.water.clipMaterials([foxLook.lit, foxLook.contour, halo?.fox ?? null, halo?.animal ?? null, ...SPECIES_ORDER.flatMap((k) => [this.looks[k].lit, this.looks[k].contour])]);
@@ -179,6 +179,16 @@ export class ActorsView {
   /** M9.98 diagnostics: each rock's sheltered followers and how many are drawn inside its mouth. */
   shelters(): ShelterFact[] {
     return this.followers.states.rock.facts();
+  }
+
+  /** M9.99: some saved animal of refuge `refugeId` is still walking off (the inset lingers on it). */
+  leaving(refugeId: number): boolean {
+    return this.followers.leavers.leaving(refugeId);
+  }
+
+  /** M9.99: every saved animal walking off (`diagnostics({ leavers: true })`). */
+  leavers(): LeaverFact[] {
+    return this.followers.leavers.facts();
   }
 
   /** Copies of content id `id` drawn this frame, its missing frames, and each skinned follower copy (debug `content.drawn`). */

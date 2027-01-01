@@ -67,6 +67,8 @@ interface ViewState {
   loading: boolean;
   viewError: boolean;
   reducedPause: boolean;
+  /** The game's own reduced-motion setting on the stage (a bank shake becomes its still pause, M9.99). */
+  gameReduced: boolean;
 }
 
 export const PANEL = { left: { min: 200, max: 320, def: 240 }, right: { min: 320, max: 480, def: 380 } } as const;
@@ -132,6 +134,7 @@ function defaults(): ViewState {
     loading: false,
     viewError: false,
     reducedPause: false,
+    gameReduced: false,
   };
 }
 
@@ -455,6 +458,11 @@ export function createStudio(deps: Deps) {
     if (next !== undefined) setSpeed(next);
   }
 
+  function toggleGameReduced(): void {
+    setView({ gameReduced: !view.gameReduced });
+    announce(t(view.gameReduced ? 'studio.live.gameReducedOn' : 'studio.live.gameReducedOff'));
+  }
+
   function toggleCompare(): void {
     setViewKept('compare', !view.compare);
     announce(t(view.compare ? 'studio.live.compareOn' : 'studio.live.compareOff'));
@@ -665,6 +673,7 @@ export function createStudio(deps: Deps) {
     setSpeed,
     shiftSpeed,
     toggleCompare,
+    toggleGameReduced,
     show,
     openSave,
     confirmSave,

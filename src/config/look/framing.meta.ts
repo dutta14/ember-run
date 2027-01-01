@@ -29,6 +29,7 @@ export const INSET_META = defineMeta<typeof INSET>('inset', {
   MIN_VIEW_H: { label: 'Min view h', range: [150, 600] },
   FOX_CLEAR: { label: 'Fox clear', range: [18, 72] },
   LINGER_S: { label: 'Linger s', unit: 's', range: [1.25, 5] },
+  LEAVE_MAX_S: { label: 'Leavers linger s', unit: 's', range: [5, 10] },
   FADE_S: { label: 'Fade s', unit: 's', range: [0.125, 0.5] },
   CONTENT_BEHIND: { label: 'Content behind', range: [35, 140] },
   CONTENT_AHEAD: { label: 'Content ahead', range: [6, 24] },

@@ -43,7 +43,7 @@ export type FeelCue =
   | { type: 'nearMiss'; strength: number }
   | { type: 'closeCall' }
   | { type: 'spotFire'; toX: number }
-  /** D6: a banked refuge's rabbits start their escape downstream (the "Rabbits saved" moment). */
+  /** D6, D17: a banked refuge's animals start their escape, climbing out to walk off over the burnt ground (the "Rabbits saved" moment). */
   | { type: 'rabbitsEscaping'; refugeId: number; n: number; protected: boolean; x: number }
   /** §4.1b: the first backburned gap wide enough to stop ground fire (once per run). */
   | { type: 'firebreak'; x0: number; x1: number }

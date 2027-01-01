@@ -7,10 +7,12 @@ import { nearness3d } from '../../shared/view3d';
 import { h01, type Frame } from '../frame';
 import { smoothstep } from '../colorMath';
 import { airborneShadow, type ActorLook } from '../look';
+import { restShake, scaleShake } from '../species/followerShake';
 import { FOLLOWER_MOTION } from '../species/motion';
 import type { LimbPose } from '../species/types';
 import { floorY } from '../terrain';
-import type { FollowerDraw } from './followerDraw';
+import type { CopyTint, FollowerDraw } from './followerDraw';
+import { LeaverMotion, type LeaverPools } from './leaverMotion';
 import { FollowerStates } from './followerStates';
 import { ACTOR_C, type ActorParts, type FollowerMem, type Placement, type StateCtx } from './parts';
 import type { Riders } from './riders';
@@ -31,15 +33,23 @@ export class FollowerMotion {
   /** Fire nearness of the most exposed drawn follower this frame (raw; the view smooths it). */
   nearRaw = 0;
   readonly states: FollowerStates;
+  /** M9.99: saved animals walking off (an `escaping` animal is drawn only as one). */
+  readonly leavers: LeaverMotion;
   private readonly mem = new Map<number, FollowerMem>();
-  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0 };
+  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake(), plant: null, roll: 0, flap: 0 };
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
   private readonly v = new Vector3();
   private readonly s = new Vector3();
   private readonly air = { scale: 1, alpha: 1 };
+  private readonly opaque: CopyTint = { alpha: 1, soak: 0 };
   private ctx: StateCtx | null = null;
+  /** The species pools as the leavers see them: made once, so no closure a frame. */
+  private readonly pools: LeaverPools = {
+    draw: (f, kind, id, m, Sa, o, tint, over) => this.draw(f, kind, id, m, Sa, o, tint, over),
+    room: (kind) => this.species[kind].room,
+  };
 
   constructor(
     private readonly species: Readonly<Record<Species, FollowerDraw>>,
@@ -51,6 +61,7 @@ export class FollowerMotion {
     private readonly limbPose: LimbPose,
   ) {
     this.states = new FollowerStates(parts, riders, mapSpecies(() => 0));
+    this.leavers = new LeaverMotion(parts, { place: (x, y) => place(this.o, x, y), blend: (m, o, dt) => blendState(m, o, 'escaping', dt) });
   }
 
   reset(): void {
@@ -58,6 +69,7 @@ export class FollowerMotion {
     this.states.bankedAt.clear();
     this.states.rock.reset();
     this.riders.reset();
+    this.leavers.reset();
     this.nearRaw = 0;
     this.ctx = null;
   }
@@ -65,7 +77,7 @@ export class FollowerMotion {
   private memFor(id: number, x: number, y: number): FollowerMem {
     let m = this.mem.get(id);
     if (!m) {
-      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9, gaitFast: false, gaitMode: Number.NaN, gaitWade: Number.NaN, group: '', blendT: 0, blendS: 0, from: POSE_CHANNELS.map(() => 0), last: POSE_CHANNELS.map(() => 0) };
+      m = { phase: h01(id, 3) * 6, lastX: x, lastY: y, lastZ: 0, lastYaw: 0, fromX: 0, fromY: 0, fromZ: 0, hasFrom: false, splashed: false, seen: true, air: 0, jump: 0.5, airVy: 0, landT: 9, gaitFast: false, gaitMode: Number.NaN, gaitWade: Number.NaN, group: '', blendT: 0, blendS: 0, from: POSE_CHANNELS.map(() => 0), last: POSE_CHANNELS.map(() => 0) };
       this.mem.set(id, m);
     }
     return m;
@@ -84,7 +96,7 @@ export class FollowerMotion {
     states.rock.plan(list, refuges, f.world.terrain, foxScale / RENDER3D.ACTOR_SCALE, base);
     for (const k of SPECIES_ORDER) this.species[k].begin();
     for (const set of this.extras) set.begin();
-    this.riders.parentFade = 0;
+    this.riders.begin();
     this.pts.length = 0;
     this.kinds.length = 0;
     for (const k of SPECIES_ORDER) states.lane[k] = 0;
@@ -109,11 +121,15 @@ export class FollowerMotion {
         this.riders.drawSwoop(f, r, m, Sa);
         continue;
       }
+      if (st === 'escaping') {
+        this.leavers.spawn(f, r, m, refuges, foxScale);
+        continue;
+      }
       const o = place(this.o, x, y);
       const c = this.ctxFor(f, r, m, Sr, Sa, calm, dt);
       if (st === 'scattered' || st === 'fled') {
         if (!states.scatter(c, o)) continue;
-      } else if (st === 'sheltered' || st === 'banked' || st === 'escaping') {
+      } else if (st === 'sheltered' || st === 'banked') {
         if (!states.shelter(c, o, refuges)) continue;
       } else if (st === 'following' || st === 'committed') states.follow(c, o);
       else states.idle(c, o);
@@ -122,10 +138,13 @@ export class FollowerMotion {
         m.lastX = o.x;
         m.lastY = o.y;
         m.lastZ = o.z;
+        m.lastYaw = o.yaw;
       }
       if (o.x < f.c0 - 2 || o.x > f.c1 + 2 || o.shrink <= FOLLOWERS_VIEW_3D.update.n) continue;
-      this.draw(f, r, m, Sa, o);
+      this.draw(f, r.kind, r.id, m, Sa, o, this.opaque);
     }
+    // Leavers after the live followers, so a full species pool is never taken from a live one (criterion 24).
+    this.leavers.update(f, Sr, calm, this.pools);
     for (const k of SPECIES_ORDER) this.species[k].end();
     for (const set of this.extras) set.end();
     this.parentMat.opacity = this.riders.parentFade;
@@ -147,13 +166,18 @@ export class FollowerMotion {
     return c;
   }
 
-  /** One placed animal: its transform and pose to its species' draw, then its probe quad, nearness, shadow and stage. */
-  private draw(f: Frame, r: Rabbit, m: FollowerMem, Sa: number, o: Placement): void {
-    const b = FOLLOWER_MOTION[r.kind];
+  /**
+   * One placed animal: its transform and pose to its species' draw, then its probe quad, nearness, shadow and stage;
+   * `tint` fades and wets a leaver's own copy; `over` draws a fading leaver past the cap (decision 55). False when its
+   * species' pool is full.
+   */
+  private draw(f: Frame, kind: Species, id: number, m: FollowerMem, Sa: number, o: Placement, tint: CopyTint, over = false): boolean {
+    const b = FOLLOWER_MOTION[kind];
     if (!b.squash) o.sq = 1;
     const kx = 1 / Math.sqrt(o.sq);
     const scale = Sa * o.shrink;
-    this.e.set(0, o.yaw, o.lean);
+    // Yaw, then lean, then the roll about the body's own length (with no roll, the same turn as the plain yaw-lean).
+    this.e.set(o.roll, o.yaw, o.lean, 'YZX');
     this.q.setFromEuler(this.e);
     this.v.set(o.x, o.y + o.hop - b.foldDrop * o.fold * scale, o.z);
     this.s.set(scale * kx, scale * o.sq, scale * kx);
@@ -165,32 +189,35 @@ export class FollowerMotion {
     lp.air = o.airK;
     lp.jump = o.jumpK;
     lp.fold = o.fold;
-    lp.t = f.time + r.id * FOLLOWERS_VIEW_3D.draw.t;
+    lp.t = f.time + id * FOLLOWERS_VIEW_3D.draw.t;
     lp.headPitch = o.headPitch;
     lp.headYaw = o.headYaw;
     lp.call = o.beak;
-    lp.flap = 0;
+    lp.flap = o.flap;
     lp.speed = o.speed;
     lp.mode = o.mode;
     lp.top = o.top;
     lp.wade = o.wade;
-    if (!this.species[r.kind].push(this.m4, lp)) return;
+    Object.assign(lp.shake, o.shake);
+    lp.plant = o.plant;
+    if (!this.species[kind].push(this.m4, lp, tint === this.opaque ? undefined : tint, over)) return false;
     const { x, y, z, hop } = o;
     this.pts.push(x, y, z, y + hop + b.top * scale);
-    this.kinds.push(r.kind);
+    this.kinds.push(kind);
     if (f.frontX !== null) this.nearRaw = Math.max(this.nearRaw, nearness3d(x - f.frontX));
     // Shadow on the ground (not in the water).
-    if (o.sink) return;
+    if (o.sink) return true;
     const { shadows } = this.parts;
     const gy = floorY(f.world.terrain, x, z);
     const air = airborneShadow(Math.max(0, y + hop - gy) / scale, this.air);
     const SH = ACTOR_ART.LOOK.shadow;
-    const look = this.looks[r.kind];
+    const look = this.looks[kind];
     const len = look.spec.length * scale * air.scale;
-    shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY, z, SH.w * len, SH.h * len, ACTOR_C.shadow, look.shadowA * air.alpha, 0, 1, 0, 0);
+    shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY, z, SH.w * len, SH.h * len, ACTOR_C.shadow, look.shadowA * air.alpha * tint.alpha, 0, 1, 0, 0);
     const ST = ACTOR_ART.LOOK.stage;
     const sw = Math.max(FOLLOWERS_VIEW_3D.draw.swMaxValues, look.spec.length * FOLLOWERS_VIEW_3D.draw.swMaxValues2) * scale;
-    shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY2, z, ST.w * sw * 0.5, ST.h * sw * 0.5, ACTOR_C.shadow, ST.a, 0, 1, 0, 0);
+    shadows.pushC(x, gy + FOLLOWERS_VIEW_3D.draw.pushCY2, z, ST.w * sw * 0.5, ST.h * sw * 0.5, ACTOR_C.shadow, ST.a * tint.alpha, 0, 1, 0, 0);
+    return true;
   }
 }
 
@@ -271,5 +298,9 @@ function place(o: Placement, x: number, y: number): Placement {
   o.mode = 0;
   o.top = 0;
   o.wade = 0;
+  scaleShake(o.shake, 0);
+  o.plant = null;
+  o.roll = 0;
+  o.flap = 0;
   return o;
 }

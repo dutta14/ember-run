@@ -1,4 +1,5 @@
 import type { Species } from '../sim/model';
+import type { RefugeKind } from '../sim/types';
 import type { QualityTier, RenderMode } from './types';
 
 /**
@@ -17,6 +18,34 @@ export interface DiagnosticsOptions {
   content?: boolean;
   /** Opt-in shelter block (M9.98): per rock refuge, its sheltered followers and how many are drawn inside the mouth. */
   shelter?: boolean;
+  /** Opt-in leaver block (M9.99 criterion 66): every saved animal walking off, its phase and where it stands. */
+  leavers?: boolean;
+}
+
+/** A saved animal's exit phase (M9.99): out of the refuge, the bank shake (or a still pause), the walk, the fade. */
+export type LeaverPhase = 'climbOut' | 'shake' | 'pause' | 'walkOff' | 'fade';
+
+/** One leaver this frame (M9.99 pm-spec criterion 66). */
+export interface LeaverFact {
+  id: number;
+  species: Species;
+  refuge: RefugeKind;
+  phase: LeaverPhase;
+  /** Seconds into `phase` (sim clock). */
+  phaseAge: number;
+  /** Root (drawn world). */
+  x: number;
+  y: number;
+  z: number;
+  /** Drawn ground height under the root. */
+  ground: number;
+  /** The sim column under the root (meander-adjusted) is water, or burnt ground. */
+  inWater: boolean;
+  onBurnt: boolean;
+  /** No burnt ground within reach: walking off over dry ground instead (criterion 13). */
+  fallback: boolean;
+  soak: number;
+  alpha: number;
 }
 
 /** One rock refuge's shelter this frame (M9.98 pm-spec criterion 67). */
@@ -121,6 +150,8 @@ export interface ThreeDiagnostics {
   content?: ContentFacts;
   /** Only with `{ shelter: true }`: every rock refuge with sheltered or banked followers this frame. */
   shelters?: ShelterFact[];
+  /** Only with `{ leavers: true }`: every leaver drawn or waiting this frame. */
+  leavers?: LeaverFact[];
 }
 
 /** The content loader and the `?asset=` placement, as plain data (pm-spec §4). */

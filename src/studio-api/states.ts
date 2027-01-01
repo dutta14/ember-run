@@ -1,13 +1,16 @@
-import { FOLLOWER, OWLET } from '../config/rules/animals';
+import { OWLET } from '../config/rules/animals';
 import { SIM } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
 import { TERRAIN } from '../config/rules/world';
+import { EXIT_3D } from '../config/look/actors/exit';
+import { SHAKE_3D } from '../config/look/actors/shake';
 import { FOLLOWERS_VIEW_3D } from '../config/look/actors/motion';
 import { FOLLOWER_POSES_3D, FOLLOWER_STATES_3D } from '../config/look/actors/stage';
 import { followerHz, foxGaitHz } from '../render/three/species/gait';
 import { FOLLOWER_MOTION } from '../render/three/species/motion';
 import { FOLLOWER_RIG } from '../render/three/species/followerRig';
 import { gaitHz } from '../render/three/species/followerGait';
+import { shakeSeconds } from '../render/three/species/followerShake';
 import { RENDER3D } from '../config/look/camera';
 import type { FoxPose } from '../render/shared/view3d';
 import type { Rabbit, RabbitState } from '../sim/followers';
@@ -22,8 +25,8 @@ import { STUDIO_STAGE as S } from './settings';
  * game, its `fetched` swoop, seen from each of the two animals in it.
  */
 
-export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer' | 'pickedUp' | 'swoop' | 'walk';
-export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop', 'walk'];
+export type StateId = 'run' | 'jump' | 'wade' | 'huddle' | 'fear' | 'climbOut' | 'cheer' | 'pickedUp' | 'swoop' | 'walk' | 'shakeDry' | 'walkOff' | 'shakeRun';
+export const STATE_IDS: readonly StateId[] = ['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer', 'pickedUp', 'swoop', 'walk', 'shakeDry', 'walkOff', 'shakeRun'];
 
 export interface StateInfo {
   id: StateId;
@@ -54,6 +57,8 @@ const FOX_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade']);
 /** The seven S1 states every follower species has in the game. */
 const FOLLOWER_STATES: ReadonlySet<StateId> = new Set(['run', 'jump', 'wade', 'huddle', 'fear', 'climbOut', 'cheer']);
 const SWOOP_STATES: ReadonlySet<StateId> = new Set(['pickedUp', 'swoop']);
+/** M9.99 (decision 12): a saved animal's exit after the climb out, played by the game's leaver. */
+const EXIT_STATES: ReadonlySet<StateId> = new Set(['climbOut', 'shakeDry', 'walkOff']);
 const LOOPS: ReadonlySet<StateId> = new Set(['run', 'wade', 'huddle', 'walk']);
 /** M9.985 decision 12: the slow gait, for the species with a planted-feet gait (a deer walking, a rabbit hopping). */
 const hasWalk = (a: Animal): boolean => a !== 'fox' && a !== 'parentOwl' && FOLLOWER_RIG[a]?.gait !== undefined;
@@ -75,9 +80,13 @@ function simState(animal: Species, state: StateId): RabbitState {
     case 'fear':
       return 'scattered';
     case 'climbOut':
+    case 'shakeDry':
+    case 'walkOff':
       return 'escaping';
     case 'cheer':
       return 'banked';
+    case 'shakeRun':
+      return 'following';
   }
 }
 
@@ -119,8 +128,18 @@ function duration(animal: Animal, state: StateId): number {
       return S.huddleLoop;
     case 'fear':
       return goneAt(FOLLOWER_POSES_3D.scatter.shrink + S.scatterFade * (1 - FOLLOWERS_VIEW_3D.update.n));
+    // M9.99: the game's leaver from the escape's first frame (one step in): the climb, then its bank shake, then the
+    // walk to the end of its fade.
     case 'climbOut':
-      return goneAt(FOLLOWER.ESCAPE_S - FOLLOWERS_VIEW_3D.update.n * FOLLOWER_POSES_3D.shelter.shrinkMinValues);
+      return SIM.DT + EXIT_3D.CLIMB_S;
+    case 'shakeDry':
+      // The fox: out of the water at 0, standing; its shake starts once it has stood `STAND_HOLD` (a step to spare).
+      return isFox(animal) ? 2 * SIM.DT + SHAKE_3D.fox.STAND_HOLD + SHAKE_3D.fox.S : SIM.DT + EXIT_3D.CLIMB_S + shakeOf(animal);
+    case 'walkOff':
+      return goneAt(SIM.DT + EXIT_3D.CLIMB_S + shakeOf(animal) + EXIT_3D.WALK_S + EXIT_3D.FADE_S);
+    case 'shakeRun':
+      // The fox runs out of the water at 0; its shiver starts `DELAY_S` later.
+      return 2 * SIM.DT + SHAKE_3D.fox.run.DELAY_S + SHAKE_3D.fox.run.S;
     case 'cheer':
       return FOLLOWER_STATES_3D.CHEER_S + S.tail;
     case 'pickedUp':
@@ -130,6 +149,9 @@ function duration(animal: Animal, state: StateId): number {
   }
 }
 
+/** The bank shake a follower plays after a stream climb out (s); none for the fox, the owls or the owlet. */
+const shakeOf = (a: Animal): number => (a === 'rabbit' || a === 'deer' ? shakeSeconds(a) : 0);
+
 /** The row's states for `animal`, each with whether the game plays it for that animal. */
 export function states(animal: Animal): StateInfo[] {
   return STATE_IDS.map((id) => ({ id, available: isAvailable(animal, id), loop: LOOPS.has(id), duration: duration(animal, id) }));
@@ -138,13 +160,13 @@ export function states(animal: Animal): StateInfo[] {
 export function isAvailable(animal: Animal, state: StateId): boolean {
   switch (animal) {
     case 'fox':
-      return FOX_STATES.has(state);
+      return FOX_STATES.has(state) || state === 'shakeDry' || state === 'shakeRun';
     case 'parentOwl':
       return state === 'swoop';
     case 'owlet':
-      return FOLLOWER_STATES.has(state) || state === 'pickedUp';
+      return FOLLOWER_STATES.has(state) || state === 'pickedUp' || state === 'walkOff';
     default:
-      return FOLLOWER_STATES.has(state) || (state === 'walk' && hasWalk(animal));
+      return FOLLOWER_STATES.has(state) || (state === 'walk' && hasWalk(animal)) || state === 'shakeDry' || state === 'walkOff';
   }
 }
 
@@ -172,15 +194,17 @@ function arc(t: number): [y: number, vy: number] {
 
 function foxPoseAt(state: StateId, t: number, out: FoxPose): FoxPose {
   const stream = state === 'wade';
+  // M9.99: the fox's shakes start in the water at 0 and step out of it, wet (the sim's soak clock running down).
+  const wet = state === 'shakeDry' || state === 'shakeRun';
   out.x = 0;
   out.facing = 1;
   out.slope = 0;
   out.dashing = false;
   out.leaveT = -1;
-  out.inWater = stream;
-  out.soakT = 0;
+  out.inWater = stream || (wet && t <= 0);
+  out.soakT = wet ? Math.max(0, FOX.SOAK_TIME - Math.max(0, t)) : 0;
   out.landImpact = 0;
-  out.vx = stream ? wadeSpeed() : FOX.RUN_SPEED;
+  out.vx = stream ? wadeSpeed() : state === 'shakeDry' ? 0 : FOX.RUN_SPEED;
   const [y, vy] = state === 'jump' ? arc(t) : [0, 0];
   out.y = groundAt(stream, 0) + y;
   out.vy = vy;
@@ -198,7 +222,8 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
     return { pose: foxPoseAt(state, t, pose), foxVisible: true, followers: [], carried: [], stream: state === 'wade', refuge: false, banked: false };
   }
   const kind = speciesOf(animal);
-  const st = simState(kind, state);
+  // M9.99: an exit starts from the animal sheltered (the game draws a leaver only from where it was drawn).
+  const st = EXIT_STATES.has(state) && t <= 0 ? 'sheltered' : simState(kind, state);
   const refuge = st === 'sheltered' || st === 'banked' || st === 'escaping';
   const stream = refuge || state === 'wade';
   foxPoseAt(state === 'fear' || refuge ? 'run' : state, t, pose);
@@ -219,7 +244,7 @@ export function sceneAt(animal: Animal, state: StateId, t: number, pose: FoxPose
     refugeId: refuge ? S.refugeId : -1,
     scareT: 0,
     lineFullNotified: false,
-    stateT: state === 'huddle' ? -S.huddleSettled : 0,
+    stateT: st === 'sheltered' ? -S.huddleSettled : EXIT_STATES.has(state) ? SIM.DT : 0,
   };
   const carried = st === 'carried' ? [r.id] : [];
   return { pose, foxVisible: st === 'carried', followers: [r], carried, stream, refuge, banked: st === 'banked' };

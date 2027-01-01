@@ -41,7 +41,7 @@ describe('owlet motion pins (M9.97 QA, from 8f6f038)', () => {
     const body = new Object3D();
     const root = new Object3D();
     root.add(body);
-    const fox = { root, body, back: body, backAt: new Vector3(), seatFrame: new Matrix4(), run: 0 } as unknown as FoxActor & { run: number };
+    const fox = { root, body, back: body, backAt: new Vector3(), seatFrame: new Matrix4(), run: 0, shake: { weight: 0 } } as unknown as FoxActor & { run: number };
     const out: number[] = [];
     const draw = { push: (m: { elements: number[] }, lp: { headYaw: number; headPitch: number }) => out.push(...m.elements, lp.headYaw, lp.headPitch) };
     const species = { rabbit: draw, deer: draw, owlet: draw } as unknown as Record<'rabbit' | 'deer' | 'owlet', FollowerDraw>;

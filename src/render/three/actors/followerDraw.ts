@@ -28,9 +28,15 @@ export interface FollowerDraw {
   readonly count: number;
   /** Of those, the animals the renderer drew (reached from the scene with a visible mesh; debug `content.drawn`). */
   readonly shown: number;
+  /** Animals a plain push can still add this frame: the cap less the plain pushes since `begin`. */
+  readonly room: number;
   begin(): void;
-  /** Add one animal at `world` (its feet; scale and yaw included). False when the species is at its cap. */
-  push(world: Matrix4, pose: LimbPose): boolean;
+  /**
+   * Add one animal at `world` (its feet; scale and yaw included). False when the species is at its cap. `tint` (M9.99
+   * leavers) draws this one copy at its own opacity and soak; without it the copy draws with its family's look. `over`
+   * (a fast-fading leaver, M9.99 decision 55) draws past the cap and takes no room, where the draw can grow.
+   */
+  push(world: Matrix4, pose: LimbPose, tint?: CopyTint, over?: boolean): boolean;
   end(): void;
   dispose(): void;
   /** The copies drawn this frame (skinned draws only; debug `content.drawn`). */
@@ -40,6 +46,19 @@ export interface FollowerDraw {
 /** A follower draw's `content.drawn` counts (`ContentUse`): the animals drawn, of those pushed; none without a draw. */
 export function drawnUse(draw: FollowerDraw | undefined): { count: () => number; wanted: () => number } | undefined {
   return draw && { count: () => draw.shown, wanted: () => draw.count };
+}
+
+/** One copy's own look (M9.99): opacity (dithered, so no sorting) and soak 0..1. */
+export interface CopyTint {
+  alpha: number;
+  soak: number;
+}
+
+/** A mesh of one copy and the per-copy clone of its family material, made on the copy's first tinted draw. */
+interface Tinted {
+  readonly mesh: Mesh;
+  readonly src: Material;
+  readonly own: Material;
 }
 
 /** How a copy is posed on its skeleton, and the bone the diagnostics sample (its turn from rest, rad; null without it). */
@@ -57,6 +76,10 @@ interface Copy {
   readonly rest: Vector3;
   /** This frame's matrix from `FollowerMotion` (parent space): the batch path draws the animal's body at it. */
   readonly at: Matrix4;
+  /** Its tinted materials (empty until first tinted) and the soak they draw. */
+  readonly tinted: Tinted[];
+  readonly soak: { value: number };
+  tintOn: boolean;
 }
 
 /**
@@ -71,6 +94,8 @@ export class SkinnedFollowers implements FollowerDraw {
   private readonly pool: Copy[] = [];
   private fit: number;
   private n = 0;
+  /** Of `n`, the plain pushes (the ones the cap counts). */
+  private within = 0;
 
   constructor(
     private handle: ModelHandle,
@@ -100,12 +125,20 @@ export class SkinnedFollowers implements FollowerDraw {
     return k;
   }
 
-  begin(): void {
-    this.n = 0;
+  get room(): number {
+    return this.cap - this.within;
   }
 
-  push(world: Matrix4, pose: LimbPose): boolean {
-    if (this.n >= this.cap) return false;
+  begin(): void {
+    this.n = 0;
+    this.within = 0;
+  }
+
+  push(world: Matrix4, pose: LimbPose, tint?: CopyTint, over = false): boolean {
+    if (!over) {
+      if (this.within >= this.cap) return false;
+      this.within++;
+    }
     const copy = this.pool[this.n] ?? this.grow();
     this.n++;
     const r = copy.inst.root;
@@ -113,14 +146,35 @@ export class SkinnedFollowers implements FollowerDraw {
     world.decompose(r.position, r.quaternion, r.scale);
     r.scale.multiplyScalar(this.fit);
     r.visible = true;
+    if (pose.plant) pose.plant.unit = r.scale.x;
     copy.poser.pose(pose);
+    if (tint) this.tint(copy, tint);
+    else if (copy.tintOn) untint(copy);
     return true;
+  }
+
+  /** Draw `copy` with its own materials: the family's, cloned once (same program and uniforms), at `tint`. */
+  private tint(copy: Copy, tint: CopyTint): void {
+    if (copy.tinted.length === 0) {
+      copy.inst.root.traverse((o) => {
+        if (o instanceof Mesh && !Array.isArray(o.material)) copy.tinted.push({ mesh: o, src: o.material as Material, own: ownMaterial(o.material as Material, copy.soak) });
+      });
+    }
+    copy.soak.value = tint.soak;
+    for (const t of copy.tinted) {
+      t.own.opacity = tint.alpha;
+      t.mesh.material = t.own;
+    }
+    copy.tintOn = true;
   }
 
   end(): void {
     for (let i = this.n; i < this.pool.length; i++) {
       const c = this.pool[i];
-      if (c) c.inst.root.visible = false;
+      if (c) {
+        c.inst.root.visible = false;
+        if (c.tintOn) untint(c);
+      }
     }
   }
 
@@ -143,12 +197,16 @@ export class SkinnedFollowers implements FollowerDraw {
     this.meshes.length = 0;
     // The swap lands between frames: until the next `begin`, nothing is drawn, so a diagnostics read sees no copies.
     this.n = 0;
+    this.within = 0;
     this.handle = next;
     this.fit = this.fitOf(next);
   }
 
   dispose(): void {
     for (const c of this.pool) {
+      untint(c);
+      for (const t of c.tinted) t.own.dispose();
+      c.tinted.length = 0;
       c.inst.root.removeFromParent();
       c.inst.dispose();
     }
@@ -165,7 +223,7 @@ export class SkinnedFollowers implements FollowerDraw {
       this.meshes.push(o);
     });
     const body = inst.bone('body') ?? inst.root;
-    const copy = { inst, poser: this.bind(inst), body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4() };
+    const copy: Copy = { inst, poser: this.bind(inst), body, rest: inst.root.worldToLocal(body.getWorldPosition(new Vector3())), at: new Matrix4(), tinted: [], soak: { value: 0 }, tintOn: false };
     this.pool.push(copy);
     return copy;
   }
@@ -182,4 +240,28 @@ export class SkinnedFollowers implements FollowerDraw {
     const leg = joints.fore_upper_r;
     return { pose: (p) => poseQuadruped(p, this.spec, joints, this.rig, gait), sample: () => (leg ? leg.bone.quaternion.angleTo(leg.rest) : null) };
   }
+}
+
+/** Back to the family's own materials. */
+function untint(copy: Copy): void {
+  for (const t of copy.tinted) t.mesh.material = t.src;
+  copy.tintOn = false;
+}
+
+/**
+ * A per-copy clone of family material `src`: the same patched program (its `onBeforeCompile` and cache key, which
+ * `clone()` doesn't carry) and the same shared uniforms, but its own `uSoak` and opacity, dithered (`alphaHash`, so a
+ * fading copy needs no sorting) and cut by the same water planes (shared, not copied: the water moves them).
+ */
+function ownMaterial(src: Material, soak: { value: number }): Material {
+  const m = src.clone();
+  m.onBeforeCompile = (shader, renderer) => {
+    src.onBeforeCompile(shader, renderer);
+    if (shader.uniforms.uSoak) shader.uniforms.uSoak = soak;
+  };
+  m.customProgramCacheKey = () => src.customProgramCacheKey();
+  m.clippingPlanes = src.clippingPlanes;
+  m.clipIntersection = src.clipIntersection;
+  m.alphaHash = true;
+  return m;
 }

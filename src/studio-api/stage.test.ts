@@ -323,7 +323,8 @@ describe('stage poses (S1 exit check 2)', () => {
       const seen = new Map<string, string>();
       for (const s of states(animal).filter((x) => x.available)) {
         stage.setState(s.id);
-        stage.setTime(Math.min(0.4, s.duration / 2));
+        // M9.99: the shake and the walk off start with the climb out, so they are drawn in the part each adds.
+        stage.setTime(s.id === 'shakeDry' || s.id === 'walkOff' ? s.duration - 0.2 : Math.min(0.4, s.duration / 2));
         stage.render();
         const p = pose();
         expect(seen.get(p), `${animal} ${s.id} is drawn like ${seen.get(p)}`).toBeUndefined();
@@ -333,8 +334,8 @@ describe('stage poses (S1 exit check 2)', () => {
     disposeStage(stage);
   });
 
-  it('lists only run, jump and wade for the fox, and puts the owlet on the fox in those three', async () => {
-    expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade']);
+  it('lists only run, jump, wade and the two shakes for the fox, and puts the owlet on the fox in those three', async () => {
+    expect(states('fox').filter((x) => x.available).map((x) => x.id)).toEqual(['run', 'jump', 'wade', 'shakeDry', 'shakeRun']);
     const stage = await createStage(document.createElement('canvas'), { animal: 'owlet' });
     for (const s of states('owlet').filter((x) => x.available)) {
       stage.setState(s.id);
@@ -481,7 +482,7 @@ describe('water ring colour', () => {
     const real = ActorFx.prototype.add;
     const spy = vi.spyOn(ActorFx.prototype, 'add').mockImplementation(function (this: InstanceType<typeof ActorFx>, ...a) {
       if (a[0] === 'ring') rings++;
-      real.apply(this, a);
+      return real.apply(this, a);
     });
     const stage = await createStage(document.createElement('canvas'), { state: 'wade' });
     const leaves: string[] = [];
