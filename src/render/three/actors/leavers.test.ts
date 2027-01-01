@@ -221,6 +221,17 @@ describe('the exit per refuge kind (M9.99 WP-1)', () => {
     }
   });
 
+  it('breaks a tie at the middle of the rock toward −x, and just past the middle toward +x (decision 14)', () => {
+    const g = ground({ burnt: [0, 100] });
+    const heading = (x: number): number => {
+      const walk = samples(leaver(rock, g, x, -2.4)).filter((s) => s.phase === 'walkOff');
+      return Math.sign((walk.at(-1)?.x ?? 0) - (walk[0]?.x ?? 0));
+    };
+    const mid = (rock.x0 + rock.x1) / 2;
+    expect(heading(mid)).toBe(-1);
+    expect(heading(mid + 0.01)).toBe(1);
+  });
+
   it('files a rock group off nearest-the-end first, never a leaver already walking, at one pace', () => {
     const g = ground({ burnt: [0, 40] });
     const group = [43, 44, 45].map((x, i) => leaver(rock, g, x, -2.4, i));

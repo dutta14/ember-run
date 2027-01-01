@@ -114,6 +114,13 @@ describe('pickInsetRefuge', () => {
     expect(pickInsetRefuge([cand({ state: 'banked', count: 0, leaving: true, resolvedAgo: 1 }), live], 150, 200)).toBe(1);
   });
 
+  it('keeps a walking-off linger past LINGER_S only off screen, and never on a refuge that was never saved (M9.99 QA)', () => {
+    const leaving = cand({ state: 'banked', count: 2, leaving: true, resolvedAgo: INSET.LINGER_S + 0.1 });
+    expect(pickInsetRefuge([leaving], 150, 200)).toBe(0);
+    expect(pickInsetRefuge([leaving], 90, 200)).toBeNull();
+    expect(pickInsetRefuge([cand({ state: 'idle', count: 0, leaving: true, resolvedAgo: 1 })], 150, 200)).toBeNull();
+  });
+
   it('lingers on a payoff for LINGER_S and then hides', () => {
     expect(pickInsetRefuge([cand({ state: 'banked', resolvedAgo: INSET.LINGER_S - 0.1 })], 150, 200)).toBe(0);
     expect(pickInsetRefuge([cand({ state: 'failed', resolvedAgo: INSET.LINGER_S + 0.1 })], 150, 200)).toBeNull();

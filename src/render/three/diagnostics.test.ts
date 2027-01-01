@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, Mat
 import { describe, expect, it } from 'vitest';
 import type { Species } from '../../sim/model';
 import { SPECIES_ORDER } from '../../sim/species';
-import type { ContentFacts, ThreeDiagnostics } from '../diagnostics';
+import type { ContentFacts, LeaverFact, ThreeDiagnostics } from '../diagnostics';
 import type { ContentHandle } from './content/types';
 import { parseTreeMesh, readThreeDiagnostics, triangleCount, type ThreeDiagSource } from './diagnostics';
 
@@ -94,7 +94,7 @@ function makeSource() {
       species,
       rabbitKinds: ['rabbit'] as Species[],
       shelters: () => [{ id: 4, sheltered: 3, drawnInShelter: 2 }],
-      leavers: () => [],
+      leavers: (): LeaverFact[] => [],
     },
     fire: { particles: 0, activeLights: 0, front: { leadX: null } },
     backdrop: { fgMinInnerNdc: () => 0, fgFloating: () => 0 },
@@ -276,6 +276,16 @@ describe('readThreeDiagnostics', () => {
     const src = makeSource();
     expect('shelters' in readThreeDiagnostics(src)).toBe(false);
     expect(readThreeDiagnostics(src, { shelter: true }).shelters).toEqual([{ id: 4, sheltered: 3, drawnInShelter: 2 }]);
+  });
+
+  it('adds the leavers block only on request, leaving the plain snapshot unchanged (M9.99 criterion 66)', () => {
+    const src = makeSource();
+    const plain = JSON.stringify(readThreeDiagnostics(src));
+    const fact: LeaverFact = { id: 9, species: 'rabbit', refuge: 'stream', phase: 'walkOff', phaseAge: 0.5, x: 1, y: 0, z: -2, ground: 0, inWater: false, onBurnt: true, fallback: false, soak: 0.2, alpha: 1 };
+    src.actors.leavers = () => [fact];
+    expect('leavers' in readThreeDiagnostics(src)).toBe(false);
+    expect(JSON.stringify(readThreeDiagnostics(src))).toBe(plain);
+    expect(readThreeDiagnostics(src, { leavers: true }).leavers).toEqual([fact]);
   });
 
   it('adds the content block only with ?asset= or on request, and what each view draws only on request (decision 21)', () => {
