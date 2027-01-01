@@ -27,16 +27,6 @@ const rec = vi.hoisted(() => ({
   },
 }));
 
-/**
- * M9.99 WP-3: the fox's shake overlay moves the fox subtree (and so the whole-scene hash) of the phases whose autopilot
- * leaves a stream on the run. Held, not re-pinned, until the owner's localhost preview (M9.985 precedent); the world
- * digest below still pins every phase. The finish pass's shake droplets and footfall ash puffs (fx pool calls) move
- * `over` and `restart` too (checked: with the droplets and puffs off, both hashes hold); held the same way.
- */
-const PENDING_REPIN: ReadonlySet<string> = new Set(['tiers', 'over', 'restart']);
-const held = (o: Readonly<Record<string, string>>): Record<string, string> =>
-  Object.fromEntries(Object.entries(o).filter(([k]) => !PENDING_REPIN.has(k)));
-
 vi.mock('three', async (importOriginal) => {
   const t = await importOriginal<typeof import('three')>();
   const summ = (a: unknown): string => {
@@ -596,22 +586,22 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     `);
   });
 
-  it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged, bar the phases pending re-pin', () => {
-    expect(held(phases)).toEqual(
-      held({
-        build: '1d5974790ae4a795',
-        destroy: 'c6899be6183b9616',
-        over: 'bab1188d4ab686f2',
-        play: '1c7ed83cdbe695d5',
-        reduced: 'ab9d4e21b19bd853',
-        restart: '0c64faaeddd105a5',
-        tiers: '0b75b4e19b7d306d',
-        title: 'd0fe07fde569031f',
-      }),
-    );
+  it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
+    expect(phases).toMatchInlineSnapshot(`
+      {
+        "build": "1d5974790ae4a795",
+        "destroy": "c6899be6183b9616",
+        "over": "549d1f738e882e86",
+        "play": "1c7ed83cdbe695d5",
+        "reduced": "ab9d4e21b19bd853",
+        "restart": "96481278d40b748e",
+        "tiers": "fe527024d98329fd",
+        "title": "d0fe07fde569031f",
+      }
+    `);
   });
 
-  it('keeps the fox subtree digest of every phase unchanged (M9.985 decision 13), bar the phases pending re-pin', () => {
+  it('keeps the fox subtree digest of every phase unchanged (M9.985 decision 13)', () => {
     const pins: Record<string, string> = {
       build: '0910fcf061b0b980',
       destroy: '488bdcb81aee8d83',
@@ -619,10 +609,10 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
       play: 'aa5329a9db3ed363',
       reduced: '914445590cd244cb',
       restart: 'eff194296e220a3a',
-      tiers: '914756785c7cb800',
+      tiers: '0ead29e3fc71e768',
       title: 'c5f0533814152f91',
     };
-    expect(held(foxPhases)).toEqual(held(pins));
+    expect(foxPhases).toEqual(pins);
   });
 
   it('keeps the world digest (scene minus the actors group, plus the call and GL trace) of every phase unchanged', () => {
