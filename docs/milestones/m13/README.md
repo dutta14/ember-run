@@ -48,14 +48,15 @@ Machine: macOS, Node, 7 worker threads, shared and busy (load average 30–45), 
 | Check | Result |
 | --- | --- |
 | Default sweep (`node scripts/m13-sweep.mjs`, seeds 1–200 × autopilot, baseline, random, cautious, greedy, fast; `f8d6ab3`) | 1,200 runs, 0 errors, 102–160 s on 7 workers (350 s on 1); `SUMMARY.json` `b1a89c16`, `report.md` `d7ad1b95`, `report.html` `9844cd1c` (sha1) |
+| Default sweep again with the end-of-run heat view (decision 46b; `a6aee48`, record version 2) | 1,200 runs, 0 errors, 118 s on 7 workers; `SUMMARY.json` `4b67cfaf`, `report.md` `3521facb`, `report.html` `19c6120b` (sha1), the same from a `--summary` re-merge and a 3-worker sweep. Every stage and variety value as at `f8d6ab3`; the one new verdict is `warnS` (below) |
 | Determinism (criterion 34; at `61604b7`) | Two 7-worker sweeps, a 1-worker sweep and a `--summary` re-merge: `SUMMARY.json`, `report.md` and `report.html` byte-identical across all four (`d4d9207f`, `79bacc62`, `7bdeb64d`). No clock, host or worker count in any output |
 | Variety run (`--seeds 1-1000 --policies autopilot,random,baseline --out scripts/out/m13-1000`; `f8d6ab3`) | 3,000 runs, 0 errors, 237 s on 7 workers. Table below |
 | Read-only (group B) | Unit tests: run rows byte-identical with and without the recorder (autopilot and baseline); world digest (snapshot, RNG state, fox, score, director) identical to a run with an observer that reads nothing; a recorder handed a deep write-trapping proxy of the world over a seed-1 run never writes. `git diff 9b7a945 -- src/sim src/config/rules src/biomes src/kernel src/render src/audio src/game` is empty; GOLDEN (`src/sim/world.test.ts`) passes unchanged |
-| M9.95 run rows (`node scripts/agents/run.mjs --game ember --policy <autopilot or random> --seeds 1-10`) | sha1 `0d948298` (autopilot) and `21b26a69` (random) before the milestone and at `f8d6ab3` |
-| Bundle (decision 15) | `npm run build`: every `dist/**/*.js` byte-identical (same hashes; `index-CmrGzlmf.js` 303.29 kB, `ThreeRenderer-aC8BKeWt.js` 1,029.06 kB); `dist/` 7,656,079 B before and after: **0 B** |
-| Checks | `npm run typecheck`, `npm run typecheck:e2e`, `npm run knip`, `npm run build` pass; unit suite 191 files, 3,861 tests (M13 adds 9 test files); under load one existing 5 s timeout (`foxShake.proof.test.ts`) can trip and passes alone. There is no lint script. No E2E change (nothing player-facing) |
+| M9.95 run rows (`node scripts/agents/run.mjs --game ember --policy <autopilot or random> --seeds 1-10`) | sha1 `0d948298` (autopilot) and `21b26a69` (random) before the milestone, at `f8d6ab3` and at `a6aee48` |
+| Bundle (decision 15) | `npm run build` (at `f8d6ab3` and again at `a6aee48`): every `dist/**/*.js` byte-identical (same hashes; `index-CmrGzlmf.js` 303.29 kB, `ThreeRenderer-aC8BKeWt.js` 1,029.06 kB); `dist/` 7,656,079 B before and after: **0 B** |
+| Checks | `npm run typecheck`, `npm run typecheck:e2e`, `npm run knip`, `npm run build` pass; unit suite 191 files, 3,861 tests (M13 adds 9 test files); 3,868 at `a6aee48`; under load one existing 5 s timeout (`foxShake.proof.test.ts`) can trip and passes alone. There is no lint script. No E2E change (nothing player-facing) |
 
-**Where the build sits (autopilot, seeds 1–200, `f8d6ab3`).** Verdicts: within 22 · above 11 · below 15 · too few runs 0 · no data 11 (the 10+ stage: no autopilot run reaches 600 s). ✓ within, ▲ above, ▼ below; "—" is no data.
+**Where the build sits (autopilot, seeds 1–200, `f8d6ab3`).** Verdicts: within 22 · above 11 · below 15 · too few runs 0 · no data 11 (the 10+ stage: no autopilot run reaches 600 s); `a6aee48` adds `warnS` (below), so the report reads below 16. ✓ within, ▲ above, ▼ below; "—" is no data.
 
 | Metric | 0–60 s | 60–300 s | 300–600 s | 600 s on |
 | --- | --- | --- | --- | --- |
@@ -88,12 +89,25 @@ Machine: macOS, Node, 7 worker threads, shared and busy (load average 30–45), 
 
 | Seeds | Policy | Modal share (≤ 10 %) | Distinct share (≥ 60 %) | Entropy (≥ 0.80) | Edit distance (≥ 3.0) | Fewer than 6 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 1–200 | autopilot | 55.0 % ▲ | 7.5 % ▼ | 0.29 ▼ | 0.86 ▼ | 0 |
+| 1–200 | autopilot (also at `a6aee48`) | 55.0 % ▲ | 7.5 % ▼ | 0.29 ▼ | 0.86 ▼ | 0 |
 | 1–1,000 | autopilot | 52.2 % ▲ | 2.3 % ▼ | 0.24 ▼ | 0.90 ▼ | 0 |
 | 1–1,000 | random | 56.5 % | 3.1 % | 0.21 | 0.84 | 0 |
 | 1–1,000 | baseline | 54.3 % | 4.4 % | 0.28 | 1.27 | 76 |
 
 The 1,000-seed run confirms the 200: about half of all seeds open *animal → ember → stream → animal → owlet → animal*, and the top five openings cover 90 % of seeds. Survival at 1,000 seeds: autopilot 50.3 % at 300 s, 0.2 % at 600 s; baseline 79.0 % at 60 s.
+
+**Heat at the end of a run (decision 46b; seeds 1–200, `a6aee48`).** Over each heat death's last 10 s, by the stage it happened in. Warning time is from the first step of the last unbroken stretch at or above `HEAT_WARN` (0.75) to the death (decision 47).
+
+| Policy | Ended in | Heat deaths | Mean heat | p90 heat | At or above warning | Warning time (s): median (p10–p90) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| autopilot | Minutes 2–5 | 108 | 0.07 | 0.29 | 3.5 % | 0.3 (0.2–0.3) |
+| autopilot | Minutes 5–10 | 92 | 0.08 | 0.35 | 3.7 % | 0.3 (0.2–0.3) |
+| autopilot | All stages | 200 | 0.08 | 0.32 | 3.6 % | **0.3 vs ≥ 3 ▼** |
+| baseline | All stages (44 in the first minute) | 200 | 0.07 | 0.29 | 3.4 % | 0.3 (0.2–0.3) |
+| random | All stages (3 at 10+) | 200 | 0.09 | 0.45 | 4.4 % | 0.3 (0.3–0.6) |
+| cautious · greedy · fast | All stages | 200 each | 0.07 · 0.08 · 0.08 | 0.29 · 0.32 · 0.37 | 3.2 · 3.2 · 3.4 % | 0.3 each |
+
+Heat deaths are sudden for every policy: the fox is cool for most of its last 10 s (mean 0.08), and the warning shows for a median 0.3 s (18 steps) before the end, a tenth of the provisional 3 s. That is the grounded-in-wildfire term (`FOX.IN_FIRE_BASE.WILD` 0.4/s plus the intensity terms) taking heat from 0.75 to 1 in about a third of a second once the head reaches the fox; exposure alone never builds a long warning. So stage heat near 0 and "every run ends in heat" are one finding: death comes as a cliff. Full table in `report.md` § Heat at the end of a run.
 
 **Personas (seeds 1–200).** Alive at 300 s: autopilot 46.0 %, cautious 40.5 %, greedy 15.5 %, fast 13.0 %; none reaches 600 s. Fast covers the most ground (median 3,332 m) but saves the fewest (11 animals, 0 refuges protected); greedy loses most by waiting for animals. Play style moves survival far more than it moves the fire: spread per stage varies by at most 1.4 m/s across personas.
 
@@ -116,8 +130,9 @@ The 1,000-seed run confirms the 200: about half of all seeds open *animal → em
 ## Still weak
 
 - **Variety is driven by the world, not the player.** The token stream is what arrives within 35 m ahead; arrivals depend on the fox's position, not its choices, so autopilot and random open identically on most seeds (both 55 % on the same modal opening). The metric can't yet tell "different choices" from "different timing", and the alphabet's *worth* and *pressed* tags are the only play-dependent part.
+- **Hand-off to M17–M20: decision variety comes from world generation** (decision 46c). Openings follow what the world puts ahead of the fox: 52.2 % of 1,000 seeds share one opening (*animal → ember → stream → animal → owlet → animal*), the top five cover 90 %, distinct openings are 2.3 %, and autopilot and random open the same way on most seeds. More varied openings need the generator to vary what arrives and in what order in the first 300 s (biome mix, animal, ember and refuge placement); M13 records this and fixes nothing.
 - **The 10+ stage has no data.** No autopilot run reaches 600 s (2 of 1,000 at the variety run), so every 10+ target reads "no data" and its spacing is measured only by distance band. The verdicts there wait for M17–M20 pressure changes.
-- **Heat reads near zero, then runs end in heat.** Pooled heat is dominated by safe steps; death is a short spike. The samplers report it faithfully, but the heat targets may need a "last 10 s before the end" view to be useful for tuning; that's a definition change for the owner's review.
+- **Heat deaths give almost no warning** (decision 46b). The end-of-run view shows the median heat death has 0.3 s at or above `HEAT_WARN` (target ≥ 3 s, provisional) for every policy: the fox goes from cool to dead once the fire head reaches it. The view measures it; making the warning readable (fire-contact heat, the warning threshold, or pressure that builds heat before contact) is tuning for M17–M20 and the owner.
 - **Autopilot is the reference and isn't a human.** It decides on the observation only, but it never hesitates; `idle60` and the personas bracket it, nothing more.
 - **Times were taken on a shared, busy machine** (load 30–45), so sweep times are upper bounds; the outputs are byte-identical regardless.
 - **Targets are provisional** until the owner previews the report (WP-4).

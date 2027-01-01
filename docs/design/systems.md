@@ -164,7 +164,7 @@ Why this order: rewards come quickly at first (levels 2 and 3) to hook returning
 - **Which number a target is compared with** ([M13 decision 25](../milestones/m13/decisions.md)): survival is a share of runs. Heat, decision gaps and refuge spacing are **pooled** over every step, gap or refuge pair in the stage. Fire speeds, the fire gap, spot counts and first-arrival times are computed **per run**, and the target applies to the median across runs. Decisions per minute is all arrivals in the stage ÷ all minutes alive in it. Variety and the `allThree` row are shares of seeds. A stage with fewer than 20 runs alive gets no verdict.
 - **Fox speeds the targets are set against** (`src/config/rules/fox.ts`): cruise 8.5 m/s, pushed 10.5, dash peak 13.5; `FIRE.ROS_CAP` 14 m/s; heat radius 6 m; `FOX.HEAT_WARN` 0.75.
 - **Pressure today stops rising inside pine** (`DIRECTOR`): dryness reaches its floor at 2,400 m and wind its maximum at 3,500 m; only spotting keeps climbing. So at the reference pace the pressure the 5–10 and 10+ stages ask for has to come from biomes (every ~1.5 km, M17–M19) and weather (M20), not from the current ramps.
-- Metric definitions are in [M13 architecture §3](../milestones/m13/architecture.md) and the PM spec §3.C. The **Measured** column is M13's sweep at `f8d6ab3`, seeds 1–200 (`node scripts/m13-sweep.mjs`): the reference player's value and its verdict (within, above, below, or no data when no run entered the stage); `idle60` is the hands-off baseline's. Pairs read median · p10 (or p90) as in the Metric column.
+- Metric definitions are in [M13 architecture §3](../milestones/m13/architecture.md) and the PM spec §3.C. The **Measured** column is M13's sweep at `a6aee48` (every value as at `f8d6ab3`; `a6aee48` adds the heat-death row), seeds 1–200 (`node scripts/m13-sweep.mjs`): the reference player's value and its verdict (within, above, below, or no data when no run entered the stage); `idle60` is the hands-off baseline's. Pairs read median · p10 (or p90) as in the Metric column.
 
 ### Stage 1: the first minute (0–60 s)
 
@@ -247,7 +247,7 @@ Every run ends in heat, so the last seconds of a run are the moment the curve is
 
 | ID | Metric | Target | Why | Measured |
 | --- | --- | --- | --- | --- |
-| `warnS` | Warning time before a heat death, median run (s) | ≥ 3 | The player must see it coming: a heat death after at least 3 s of warning is a choice the player made, not a surprise | — |
+| `warnS` | Warning time before a heat death, median run (s) | ≥ 3 | The player must see it coming: a heat death after at least 3 s of warning is a choice the player made, not a surprise | 0.3 (below) |
 
 ### Decision variety (first 300 s)
 
