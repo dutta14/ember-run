@@ -49,6 +49,8 @@ export const INSET = {
   FOX_CLEAR: 36,
   /** Seconds the inset lingers after the refuge resolves. */
   LINGER_S: 2.5,
+  /** M9.99: while its saved animals still walk off, the inset lingers up to this long after the bank (design §1.9). */
+  LEAVE_MAX_S: 8,
   FADE_S: 0.25,
   /** 3D: scene columns built around an inset refuge (left of x0 / right of the water). */
   CONTENT_BEHIND: 70,
