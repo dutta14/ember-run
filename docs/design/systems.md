@@ -154,4 +154,100 @@ Why this order: rewards come quickly at first (levels 2 and 3) to hook returning
 
 ## 3.11 Difficulty curve
 
-*To be specified in M13 — Difficulty curve.* The intended feel of a run over time, written as targets the seed sweep can measure: fire head speed, the fox's heat, time between meaningful decisions (the next stream, ember or animal), and refuge spacing, for each stage of a run (first minute, minutes 2–5, 5–10, 10+). M14 — Trail obstacles and jump feel and M15 — First-minute onboarding use the first-minute targets; biomes (M17–M19) and weather (M20) are tuned to the same curve.
+**Status: provisional until the owner approves at the M13 report preview ([M13 decision 14](../milestones/m13/decisions.md)).** Every number below is a target for the intended game, drafted in [M13's PM spec](../milestones/m13/pm-spec.md). The M13 seed sweep records where the build sits against each one; it doesn't tune the game. M14 — Trail obstacles and jump feel and M15 — First-minute onboarding use the first-minute targets; biomes (M17–M19) and weather (M20) are tuned to the whole curve, and M15.7 and M20.2 re-run the sweep against it.
+
+**The intended feel.** The first minute is learnable: the fire is smoke and glow behind you, one thing arrives at a time, in teaching order (animal, ember, refuge), and nobody who follows the rules dies there. Minutes 2–5 find the rhythm of the core loop (GAME_DESIGN §2, 30–90 s per refuge): the fire is close enough to matter, and a heat warning is rare enough to teach something. Minutes 5–10 are under pressure: the fire runs at about the fox's cruise, choices come faster and refuges sit further apart. Minute 10 on is a mastery stage: the fire matches a cruising fox, so only pushing, dashing, water and backburns keep you ahead, and about half of rule-following runs should get there. A run lasts 5–15 minutes (GAME_DESIGN §2). Every stage stays winnable by play: no fire outruns a pushing fox (10.5 m/s), and no stretch goes without a choice.
+
+**How to read the tables.**
+
+- **Reference player:** M9.95's fair `autopilot` (it holds → all the time, so its pace is about 10.3 m/s; M9.95's 200 seeds averaged 3,082 m in at most 300 s). Stages are by time, so at that pace they start at about 0, 600, 3,100 and 6,200 m. The report prints the distance at each stage's entry beside it ([M13 decision 10](../milestones/m13/decisions.md)), so a slower or faster player can read the curve by distance.
+- **Which number a target is compared with** ([M13 decision 25](../milestones/m13/decisions.md)): survival is a share of runs. Heat, decision gaps and refuge spacing are **pooled** over every step, gap or refuge pair in the stage. Fire speeds, the fire gap, spot counts and first-arrival times are computed **per run**, and the target applies to the median across runs. Decisions per minute is all arrivals in the stage ÷ all minutes alive in it. Variety and the `allThree` row are shares of seeds. A stage with fewer than 20 runs alive gets no verdict.
+- **Fox speeds the targets are set against** (`src/config/rules/fox.ts`): cruise 8.5 m/s, pushed 10.5, dash peak 13.5; `FIRE.ROS_CAP` 14 m/s; heat radius 6 m; `FOX.HEAT_WARN` 0.75.
+- **Pressure today stops rising inside pine** (`DIRECTOR`): dryness reaches its floor at 2,400 m and wind its maximum at 3,500 m; only spotting keeps climbing. So at the reference pace the pressure the 5–10 and 10+ stages ask for has to come from biomes (every ~1.5 km, M17–M19) and weather (M20), not from the current ramps.
+- Metric definitions are in [M13 architecture §3](../milestones/m13/architecture.md) and the PM spec §3.C. The **Measured** column is filled by M13's sweep at the commit it names; until then it holds only the kickoff probe's facts.
+
+### Stage 1: the first minute (0–60 s)
+
+| ID | Metric | Target | Why | Measured |
+| --- | --- | --- | --- | --- |
+| `spread` | Fire head spread speed, jumps excluded (m/s) | 2.5–5.5 | Well under cruise (8.5), so a new player who stops for a rabbit or fluffs a jump still has room to learn | — |
+| `chase` | Chase ratio: fire head's net advance ÷ the fox's own (per run) | 0.40–0.80 | The gap opens in the first minute: the fire is a presence behind you, not yet a threat | — |
+| `gap` | Fire gap, fox to wild head (m): median · p10 | 30–80 · ≥ 15 | Smoke and glow at your back, never flames at your heels; p10 stays well outside the 6 m heat radius | — |
+| `spots` | Spot fires per run in the stage | ≤ 1 | Surprises come after the rules are learnt; spotting already fades in over 250 m | — |
+| `heatMean` | Heat, mean | ≤ 0.05 | A player who follows the rules barely sees the heat move | — |
+| `heatP90` | Heat, p90 | ≤ 0.15 | Even a mistake stays far from the warning | — |
+| `heatWarn` | Share of time at or above `HEAT_WARN` | ≤ 0.5 % | Nobody sees the heat warning in the first minute unless they run into flames | — |
+| `firstAnimal` | First joinable animal arrives (s) | ≤ 10 | Teaching order starts with someone to protect (M15: the frozen rabbit) | — |
+| `firstEmber` | First ember that matters arrives (s) | ≤ 25 | The tool comes second, once you have a reason to use it | — |
+| `firstRefuge` | First terrain refuge arrives (s) | 12–30 | Close enough to bank within the minute (M15's exit test), far enough for the lesson before it | — |
+| `allThree` | Seeds where an animal, an ember and a refuge all arrive in the stage | ≥ 90 % | The whole loop is on offer in every first minute | — |
+| `gapMedian` | Time between decisions, median (s) | 5–12 | One thing at a time: time to notice each choice before the next | — |
+| `gapP90` | Time between decisions, p90 (s) | ≤ 18 | No long empty stretch while the player is still learning what matters | — |
+| `gapMax` | Longest time between decisions (s) | ≤ 25 | A new player is never left running with nothing to do | — |
+| `perMin` | Decisions per minute | 4–8 | Enough to learn the loop, few enough to read each one | — |
+| `firstRefugeAt` | First terrain refuge's near edge, measured from the fox's start (m) | 120–200 | About 15–25 s of running: the first bank fits inside the minute | — |
+| `spacing` | Refuge spacing, edge to edge (m): median | 150–260 | Close enough that a failed first bank can be retried at once | — |
+| `alive60` | Autopilot runs alive at 60 s | ≥ 99 % | The first minute is learnable: following the rules never ends a run there | — |
+| `idle60` | Hands-off runs alive at 60 s | ≥ 90 % | The fox runs on its own; a hesitant first-time player shouldn't die before they've started (M15) | 78 % (kickoff, [decision 8](../milestones/m13/decisions.md)) |
+
+### Stage 2: minutes 2–5 (60–300 s)
+
+| ID | Metric | Target | Why | Measured |
+| --- | --- | --- | --- | --- |
+| `spread` | Fire head spread speed, jumps excluded (m/s) | 4.0–7.5 | Still under cruise: running keeps you ahead, and every stop to bank costs ground you can win back | — |
+| `chase` | Chase ratio | 0.85–1.00 | The director holds the fire with you: it matters, but it doesn't gain on a player who keeps moving | — |
+| `gap` | Fire gap (m): median · p10 | 20–50 · ≥ 8 | Close enough to see and hear, outside the heat radius except after a mistake | — |
+| `heatMean` | Heat, mean | 0.08–0.20 | Pressure is felt: heat moves on most refuge approaches, then cools | — |
+| `heatP90` | Heat, p90 | 0.30–0.55 | Brushes with the fire happen, each one readable | — |
+| `heatWarn` | Share of time at or above `HEAT_WARN` | 0.5–3 % | A warning is rare enough to teach something; close calls (0.85 → 0.5) become possible | — |
+| `gapMedian` | Time between decisions, median (s) | 5–10 | The core loop (30–90 s) holds three to six choices | — |
+| `gapP90` | Time between decisions, p90 (s) | ≤ 15 | The rhythm has no lulls long enough to autopilot through | — |
+| `gapMax` | Longest time between decisions (s) | ≤ 25 | Flow: never more than a breath without a choice | — |
+| `perMin` | Decisions per minute | 6–10 | Rising from the first minute, still one at a time | — |
+| `spacing` | Refuge spacing (m): median · p10 · p90 | 220–320 · ≥ 180 · ≤ 380 | One loop per refuge: gather, pick up, backburn and bank in about 20–40 s at the reference pace | — |
+| `alive300` | Autopilot runs alive at 300 s | 75–95 % | A rule-following player reaches the middle of a 5–15 minute run; a few don't | 46 % (kickoff: 92 of 200) |
+
+### Stage 3: minutes 5–10 (300–600 s)
+
+| ID | Metric | Target | Why | Measured |
+| --- | --- | --- | --- | --- |
+| `spread` | Fire head spread speed, jumps excluded (m/s) | 6.0–9.0 | Around cruise: you have to push to gain ground, and reading wind and slope starts to pay | — |
+| `chase` | Chase ratio | 0.90–1.00 | The fire keeps pace; losing ground is now possible, gaining it takes play | — |
+| `gap` | Fire gap (m): median · p10 | 15–35 · ≥ 5 | The fire is in view most of the time; p10 sits at the edge of the heat radius | — |
+| `heatMean` | Heat, mean | 0.15–0.30 | Heat is a constant companion, not a crisis | — |
+| `heatP90` | Heat, p90 | 0.45–0.70 | Most runs brush the warning now and then | — |
+| `heatWarn` | Share of time at or above `HEAT_WARN` | 2–6 % | Close calls are part of the game; the warning still means "act now" | — |
+| `gapMedian` | Time between decisions, median (s) | 4–8 | Pressure rises by asking more often, not only by burning faster | — |
+| `gapP90` | Time between decisions, p90 (s) | ≤ 12 | No stretch long enough to stop thinking | — |
+| `gapMax` | Longest time between decisions (s) | ≤ 20 | Under pressure, an empty stretch feels like a bug | — |
+| `perMin` | Decisions per minute | 8–12 | Dense enough to force trade-offs: not every choice can be taken | — |
+| `spacing` | Refuge spacing (m): median · p90 | 260–360 · ≤ 450 | Refuges spread out, so the ember and a self-made meadow matter; never more than about 45 s at the reference pace | — |
+| `alive600` | Autopilot runs alive at 600 s | 30–60 % | About half of rule-following runs reach the mastery stage; the median run is about 10 minutes | 0 % (kickoff: max 476 s) |
+
+### Stage 4: minute 10 on (600 s to the 15-minute cap)
+
+| ID | Metric | Target | Why | Measured |
+| --- | --- | --- | --- | --- |
+| `spread` | Fire head spread speed, jumps excluded (m/s) | 7.5–10.0 | At or above cruise but below a pushing fox (10.5): only play keeps you ahead, and play always can | — |
+| `chase` | Chase ratio | 0.95–1.00 | The fire matches you; every stop is paid for | — |
+| `gap` | Fire gap (m): median · p10 | 10–30 · ≥ 3 | Flames at the edge of the frame; a misjudged jump puts you in the heat | — |
+| `heatMean` | Heat, mean | 0.25–0.40 | Mastery means managing heat all the time | — |
+| `heatP90` | Heat, p90 | 0.60–0.85 | Regular brushes with the warning | — |
+| `heatWarn` | Share of time at or above `HEAT_WARN` | 5–12 % | Up to about one second in eight on the edge: a mastery stage, not a death sentence | — |
+| `gapMedian` | Time between decisions, median (s) | 3–7 | The densest stage; a 3 s floor keeps each choice readable ("simple to play") | — |
+| `gapP90` | Time between decisions, p90 (s) | ≤ 10 | Constant engagement | — |
+| `gapMax` | Longest time between decisions (s) | ≤ 15 | No rest except the ones the player makes (a banked refuge) | — |
+| `perMin` | Decisions per minute | 9–14 | More offers than a player can take; choosing what to skip is the skill | — |
+| `spacing` | Refuge spacing (m): median · p90 | 300–420 · ≤ 500 | Shelter is scarce, so backburned meadows and the carried ember earn their place; never more than about 50 s at the reference pace | — |
+| `aliveCap` | Autopilot runs alive at the 900 s cap | 5–25 % | The cap is reachable but rare: runs end, and the ones that don't are mastery | 0 % (kickoff) |
+
+### Decision variety (first 300 s)
+
+Two runs on different seeds should ask for different decisions, not just show different scenery (owner, 2026-12-27, from the outside review). Measured on the reference player's ordered decision sequence in its first 300 s, over its first six decisions, with the 11-token alphabet of [M13 decision 27](../milestones/m13/decisions.md) (stream and rock, each tagged *worth* and *pressed* or not; animal; owlet; ember). Seeds 1–200; the one-off 1,000-seed run confirms. M15 seeds only the first-ever run, which the sweep doesn't include.
+
+| ID | Metric | Target | Why | Measured |
+| --- | --- | --- | --- | --- |
+| `modal` | Share of seeds on the most common first-6 sequence | ≤ 10 % | At most one seed in ten opens the same way, so a player can't learn one opening | — |
+| `distinct` | Distinct first-6 sequences ÷ seeds | ≥ 60 % | Most seeds open differently | — |
+| `entropy` | Shannon entropy of first-6 sequences ÷ log2(min(N, 11^6)) | ≥ 0.80 | Variety is spread across many openings, not a few common ones plus noise | — |
+| `edit` | Mean pairwise edit distance between first-6 sequences (of 6) | ≥ 3.0 | Two seeds differ in at least half of their first six decisions: different choices, not reordered scenery | — |
