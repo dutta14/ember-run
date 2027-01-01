@@ -39,7 +39,7 @@ svg .target { stroke: var(--accent); stroke-linecap: butt; }
 details { margin: 0 0 1.5rem; }
 summary { cursor: pointer; }
 dt { font-weight: 600; margin-top: .75rem; }
-dd { margin-left: 0; }
+dd { margin-left: 0; overflow-wrap: anywhere; }
 code { font-size: .9em; }
 `;
 
