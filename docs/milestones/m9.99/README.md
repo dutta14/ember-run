@@ -70,7 +70,7 @@ The world digest holds, and `riders.pin` doesn't move. Re-pin after the owner's 
 
 `scripts/m999-shots.mjs` captures each kind before and after (stream seed 1, rock seed 6, meadow seed 3) at 0.4, 1.2, 2.4, 4 and 6 s after the escape; the studio close-ups come from `scripts/m9985-shots.mjs`. Both land in the gitignored `scripts/out/m999/` with an `index.html`.
 
-### Finish pass (`9145459`, `b6f469d`, `ebdc321`, `d116cfa`, `da15c32`, `13e66d5`)
+### Finish pass (`9145459`, `b6f469d`, `ebdc321`, `d116cfa`, `da15c32`, `13e66d5`, `d0f144a`, `f6d947f`)
 
 - **Criteria 16 and 17 at the rock** run from the outcrop's end ([decisions 36, 38](decisions.md), amending the pm spec). The face leg stays on the apron. Past the end, the leaver rounds an arc; from the arc's end it heads within ±35° of −z and makes ≥ 2.0 m × S of −z before its fade. `leavers.seeds.test.ts` `rockRule` checks every frame on seed 6 at S 1.9 and 2.2.
 - **Group exit** ([decision 37](decisions.md)). The sim escapes a refuge's animals on one step; the sparse stream came from the render's staggering. Leavers now gather and walk off as a loose group, held until the last shake ends (at most 1.5 s).
@@ -90,7 +90,8 @@ The world digest holds, and `riders.pin` doesn't move. Re-pin after the owner's 
 ### CI
 
 - First pass: run 53059598882 on `0e9e229`, green.
-- Finish pass: see below.
+- Finish pass: run 53070745215 on `d0f144a` failed two e2e specs: the inset test pinned the old 2.5 s hide, and the skeleton spec's owlet reached the next refuge ([decision 52](decisions.md)).
+- Run **53072487543** on `f6d947f` is green: unit, build and all e2e shards.
 
 ### Still weak
 
