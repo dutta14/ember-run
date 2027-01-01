@@ -43,25 +43,62 @@ Baseline `69df406`. `src/sim` and `src/agents` have no diff; GOLDEN and the sim,
 
 ### WP-5: studio and performance (`7cbe219`)
 
-Studio states `shakeDry`, `shakeRun`, `walkOff` (and `climbOut`) in `studio-api/states.ts`; tunables in the registry with `.meta.ts`. Perf via `scripts/m999-perf.mjs` (Apple M1 8 GB, headless Chromium 161, ANGLE Metal, 1280×720 DPR 2, rider on; best p95 of 2 rounds, alternating before/after pairs):
+Studio states `shakeDry`, `shakeRun`, `walkOff` (and `climbOut`) in `studio-api/states.ts`; tunables in the registry with `.meta.ts`. Perf via `scripts/m999-perf.mjs` (Apple M1 8 GB, headless Chromium 161, ANGLE Metal, 1280×720 DPR 2, rider on). Best p95 over three alternating before/after pairs; the third pair was run on `13e66d5`, with the finish pass's droplets on:
 
 | Scene / tier | Before p95 (ms) | After p95 (ms) | Draws before → after | Tris before → after | Leavers |
 | --- | --- | --- | --- | --- | --- |
-| Rock, High | 29.5 / 29.4 | 30.2 / 30.0 | 98 → 99 | 103,494 → 103,528 | 8 |
-| Rock, Medium | 22.4 / 22.6 | 23.7 / 23.3 | 86 → 87 | 75,202 → 75,238 | 8 |
-| Rock, Low | 16.8 / 16.5 | 16.3 / 16.5 | 69 → 66 | 47.2k → 44.5k | 6 |
-| Line, High | 27.2 | 27.8 | 65 → 65 | 132,456 → 132,330 | 0 |
-| Line, Medium | 20.1 | 20.4 | 59 → 59 | 83,684 → 83,684 | 0 |
-| Line, Low | 14.3 | 14.3 | 40 → 40 | 38,070 → 38,070 | 0 |
+| Rock, High | 29.4 | 30.0 | 98 → 99 | 103,494 → 103,542 | 8 |
+| Rock, Medium | 22.2 | 23.2 | 86 → 87 | 75,202 → 75,250 | 8 |
+| Rock, Low | 16.5 | 16.3 | 69 → 66 | 47,252 → 44,254 | 6 |
+| Line, High | 27.2 | 26.8 | 65 → 65 | 132,384 → 132,384 | 0 |
+| Line, Medium | 20.1 | 20.4 | 59 → 59 | 82,264 → 82,220 | 0 |
+| Line, Low | 14.2 | 14.3 | 40 → 40 | 38,070 → 38,134 | 0 |
 
-The rock scene is over the draw targets (84 / 71 / 47) on every tier at the baseline too; leavers add one draw ([decision 33](decisions.md)). Not done: a third pair, the phone, a per-frame allocation test.
+The rock scene was already over the draw targets (84 / 71 / 47) on every tier at `69df406`: a pre-existing condition for M24.4 ([decision 50](decisions.md), amending 33). Leavers add one draw. Low's 69 → 66 is its cap of 6: at the baseline all 8 escapers drew, 2 draws each at Low. With 6 banked on both builds, Low reads 65 → 66. Not measured on the owner's phone.
 
-Bundle (kB raw / gzip): `index` 303.28 / 97.52 → 303.27 / 97.51; `ThreeRenderer` 1001.74 / 302.62 → 1018.65 / 309.25 (+16.9 / +6.6).
+Bundle (kB raw / gzip) against `69df406`: `index` 303.28 / 97.52 → 303.29 / 97.52; `ThreeRenderer` 1001.74 / 302.62 → 1026.12 / 312.45, so **+24.4 / +9.8**. That's +6.6 from the first pass and +3.2 from the finish pass ([decision 51](decisions.md)).
 
 ### Pending re-pin
 
-`renderParity.test.ts` `PENDING_REPIN = {'tiers'}` ([decision 26](decisions.md)): phase hash `0b75b4e19b7d306d` → `d2b8b944e2be356e`, fox digest `914756785c7cb800` → `0ead29e3fc71e768`. The world digest holds. Re-pin after the owner's preview.
+`renderParity.test.ts` `PENDING_REPIN = {'tiers', 'over', 'restart'}`:
+- `tiers` ([decision 26](decisions.md)): phase hash `0b75b4e19b7d306d` → `d2b8b944e2be356e`, fox digest `914756785c7cb800` → `0ead29e3fc71e768`.
+- `over` and `restart` ([decision 48](decisions.md)): `bab1188d4ab686f2` → `549d1f738e882e86` and `0c64faaeddd105a5` → `96481278d40b748e`. Only the droplets' and puffs' fx calls moved them.
+
+The world digest holds, and `riders.pin` doesn't move. Re-pin after the owner's preview.
 
 ### WP-6 prep
 
 `scripts/m999-shots.mjs` captures each kind before and after (stream seed 1, rock seed 6, meadow seed 3) at 0.4, 1.2, 2.4, 4 and 6 s after the escape; the studio close-ups come from `scripts/m9985-shots.mjs`. Both land in the gitignored `scripts/out/m999/` with an `index.html`.
+
+### Finish pass (`9145459`, `b6f469d`, `ebdc321`, `d116cfa`, `da15c32`, `13e66d5`)
+
+- **Criteria 16 and 17 at the rock** run from the outcrop's end ([decisions 36, 38](decisions.md), amending the pm spec). The face leg stays on the apron. Past the end, the leaver rounds an arc; from the arc's end it heads within ±35° of −z and makes ≥ 2.0 m × S of −z before its fade. `leavers.seeds.test.ts` `rockRule` checks every frame on seed 6 at S 1.9 and 2.2.
+- **Group exit** ([decision 37](decisions.md)). The sim escapes a refuge's animals on one step; the sparse stream came from the render's staggering. Leavers now gather and walk off as a loose group, held until the last shake ends (at most 1.5 s).
+- **Criteria 11 and 12: stance slip per foot** (`view.m999.slip.test.ts`, on M9.985 criterion 18's measure, in xz). The first reading was 0.05–0.12 m × S. It's now ≤ 0.010 m × S for rabbit and deer through the shake, the pause, the hold and the walk-off ([decision 39](decisions.md); the deer's halt, [decision 45](decisions.md)).
+- **Criterion 71** (`view.m999.alloc.test.ts`). Over 600-frame cycles with leavers, no three object is created, and the heap kept after a collection is about 25 kB (≤ 64 kB) and falls with warm-up. The per-frame `Map` iterators are gone ([decision 40](decisions.md)).
+- **P21 complete:** the pitch lag, the fore-aft spring and the wing stubs, off at Low and under reduced motion. The feet test holds at S 1, 1.9 and 2.2 ([decision 41](decisions.md)).
+- **Design items** ([decisions 42–47, 49](decisions.md)):
+  - shake droplets (none in the pause);
+  - ash puffs at footfalls (off at Low and under reduced motion);
+  - glances back, about half and at most 2 per refuge, with a deer halting for its look;
+  - the rabbit's crouch;
+  - the owlet's waddle and stubs;
+  - the inset lingering up to 8 s while a refuge's animals leave;
+  - a Reduced motion toggle in the studio's toolbar.
+  - Tests: `leaverFx.test.ts`, `view.m999.test.ts` (glance, droplets), `leavers.test.ts` (deer halt) and `framing.test.ts` (linger).
+
+### CI
+
+- First pass: run 53059598882 on `0e9e229`, green.
+- Finish pass: see below.
+
+### Still weak
+
+- **Criterion 17 at the stream, deer:** a plain deer makes about 3.74 world units of −z before its fade against 2.0 m × S = 3.8 at S 1.9. Only the rock is tested strictly (decision 36).
+- **Stance slip** is tested at the stream's exit only. The rock's arc and the meadow's stand-up rely on the same foot plant.
+- **The rock:** leavers wait in front of the mouth during the file hold, where criterion 19's spacing is weakest. Rabbits bound fast at the rock's raised pace (up to 4.6 m/s).
+- **The owlet** walks at the group's pace, not the design's 0.8 m/s ([decision 46](decisions.md)). The riding owlet's legs don't extend 10% at take-off ([decision 41](decisions.md)).
+- **Pre-existing:** the followers' per-id memory isn't pruned within a run. The rock is over its draw targets at `69df406` ([decision 50](decisions.md)).
+- **Not yet done:**
+  - performance on the owner's phone;
+  - the re-pins (above), which wait for the owner's preview.
