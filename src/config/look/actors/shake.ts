@@ -27,6 +27,8 @@ export const SHAKE_3D = {
     EARS_BACK: 10,
     /** The settle's sniff: head pitch down (°) and back after the flick. */
     SNIFF: 6,
+    /** The set's crouch: the body drops this share of its leg length over `ON`, back up through the shiver's decay. */
+    CROUCH: 0.06,
   },
   /** Deer (§2.2): a slower ripple that travels head → body → hind → tail, each bone `LAG_S` after the one in front. */
   deer: {
@@ -87,6 +89,17 @@ export const SHAKE_3D = {
       EAR: 15,
       DRY: 0.35,
     },
+  },
+  /**
+   * Droplets flung off in a shake (design §2, §3, §8), from the shared fx pool (none when it is full, none under reduced
+   * motion): `N` of them spread evenly over `FROM`–`TO` s of the shake, sideways off the body at `V0`–`V1` m/s and up at
+   * `UP` m/s, each living `LIFE` s. A deer's run head to rump with its wave.
+   */
+  drops: {
+    rabbit: { N: 6, FROM: 0.15, TO: 0.4, V0: 1.5, V1: 2.2, UP: 1.5, LIFE: 0.45 },
+    deer: { N: 8, FROM: 0.15, TO: 1.05, V0: 1.2, V1: 1.8, UP: 1.5, LIFE: 0.55 },
+    fox: { N: 10, FROM: 0.1, TO: 0.8, V0: 1.8, V1: 2.6, UP: 1.5, LIFE: 0.5 },
+    foxRun: { N: 4, FROM: 0.05, TO: 0.3, V0: 1.5, V1: 2.2, UP: 1.5, LIFE: 0.4 },
   },
   /** Wet fur (§2.4, pm-spec criterion 38): soaked through the climb, `DAMP` left after the shake, dry over `DRY_S` of the walk. */
   wet: {

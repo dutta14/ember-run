@@ -36,7 +36,7 @@ export class FollowerMotion {
   /** M9.99: saved animals walking off (an `escaping` animal is drawn only as one). */
   readonly leavers: LeaverMotion;
   private readonly mem = new Map<number, FollowerMem>();
-  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake(), plant: null };
+  private readonly o: Placement = { x: 0, y: 0, z: 0, yaw: 0, hop: 0, sq: 1, ear: 0, shrink: 1, sink: 0, stride: 0, fold: 0, lean: 0, headPitch: 0, headYaw: 0, beak: 0, airK: 0, jumpK: 0.5, speed: 0, mode: 0, top: 0, wade: 0, shake: restShake(), plant: null, roll: 0, flap: 0 };
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
   private readonly e = new Euler();
@@ -170,7 +170,8 @@ export class FollowerMotion {
     if (!b.squash) o.sq = 1;
     const kx = 1 / Math.sqrt(o.sq);
     const scale = Sa * o.shrink;
-    this.e.set(0, o.yaw, o.lean);
+    // Yaw, then lean, then the roll about the body's own length (with no roll, the same turn as the plain yaw-lean).
+    this.e.set(o.roll, o.yaw, o.lean, 'YZX');
     this.q.setFromEuler(this.e);
     this.v.set(o.x, o.y + o.hop - b.foldDrop * o.fold * scale, o.z);
     this.s.set(scale * kx, scale * o.sq, scale * kx);
@@ -186,7 +187,7 @@ export class FollowerMotion {
     lp.headPitch = o.headPitch;
     lp.headYaw = o.headYaw;
     lp.call = o.beak;
-    lp.flap = 0;
+    lp.flap = o.flap;
     lp.speed = o.speed;
     lp.mode = o.mode;
     lp.top = o.top;
@@ -293,5 +294,7 @@ function place(o: Placement, x: number, y: number): Placement {
   o.wade = 0;
   scaleShake(o.shake, 0);
   o.plant = null;
+  o.roll = 0;
+  o.flap = 0;
   return o;
 }

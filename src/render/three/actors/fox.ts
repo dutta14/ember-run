@@ -282,6 +282,7 @@ export class FoxActor {
     }
     this.shake.step(p, dt, reduced);
     this.shake.apply(this.bones);
+    if (dt > 0) this.shake.fling(parts.fxs, p.x, p.y + FOX_ANIM_3D.update.setY3 * S * 0.5, PARTS_3D.FOX_Z, facingSign, FOX_ANIM_3D.update.setY3 * S, S);
     this.authored?.apply((out) => this.sample(out));
 
     // Feet / ear tip for the on-screen size check.

@@ -30,9 +30,10 @@ const rec = vi.hoisted(() => ({
 /**
  * M9.99 WP-3: the fox's shake overlay moves the fox subtree (and so the whole-scene hash) of the phases whose autopilot
  * leaves a stream on the run. Held, not re-pinned, until the owner's localhost preview (M9.985 precedent); the world
- * digest below still pins every phase.
+ * digest below still pins every phase. The finish pass's shake droplets and footfall ash puffs (fx pool calls) move
+ * `over` and `restart` too (checked: with the droplets and puffs off, both hashes hold); held the same way.
  */
-const PENDING_REPIN: ReadonlySet<string> = new Set(['tiers']);
+const PENDING_REPIN: ReadonlySet<string> = new Set(['tiers', 'over', 'restart']);
 const held = (o: Readonly<Record<string, string>>): Record<string, string> =>
   Object.fromEntries(Object.entries(o).filter(([k]) => !PENDING_REPIN.has(k)));
 

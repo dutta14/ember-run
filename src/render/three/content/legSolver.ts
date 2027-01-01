@@ -256,7 +256,8 @@ export function solveGait(p: LimbPose, g: GaitProfile, b: GaitBind, air: AirLegs
   if (n > 0) crouch = Math.min(crouch, (LEG_SOLVE_3D.crouchMax * legLen) / n);
   const sink = n > 0 ? (g.wade.sink * p.wade * legLen) / n : 0;
   bodyAt(g, u, on, hockFlex, OUT);
-  OUT.dy -= crouch + sink;
+  // M9.99: the rabbit's shake crouch (a share of leg length) lowers the body; the IK below keeps its feet planted.
+  OUT.dy -= crouch + sink + (p.shake.crouch * legLen) / Math.max(1, n);
   if (b.body) {
     set(b.body, OUT.pitch);
     b.body.bone.position.copy(b.bodyRest).addScaledVector(b.bodyUp, OUT.dy);

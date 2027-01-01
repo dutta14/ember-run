@@ -6,7 +6,8 @@ import { DEG } from './kit';
 /**
  * A follower's shake-dry channels (rad), added on top of its standing pose (M9.99 design-spec §2): rolls about the
  * animal's long axis per bone, the head's and tail's pitch, and each ear's roll and the ears' pitch. Legs are never
- * written; the pose layer counter-rolls the upper legs so the feet stay planted.
+ * written; the pose layer counter-rolls the upper legs so the feet stay planted. `crouch` is not a roll: the body's
+ * drop as a share of its leg length (the rabbit's set, design §2.1), which the leg solve takes up so the feet stay put.
  */
 export interface ShakeRolls {
   body: number;
@@ -18,9 +19,10 @@ export interface ShakeRolls {
   earPitch: number;
   earR: number;
   earL: number;
+  crouch: number;
 }
 
-export const restShake = (): ShakeRolls => ({ body: 0, hind: 0, head: 0, tail: 0, headPitch: 0, tailPitch: 0, earPitch: 0, earR: 0, earL: 0 });
+export const restShake = (): ShakeRolls => ({ body: 0, hind: 0, head: 0, tail: 0, headPitch: 0, tailPitch: 0, earPitch: 0, earR: 0, earL: 0, crouch: 0 });
 
 /** Every channel at `k` × itself (reduced motion's blend; 0 rests them). */
 export function scaleShake(s: ShakeRolls, k: number): ShakeRolls {
@@ -33,6 +35,7 @@ export function scaleShake(s: ShakeRolls, k: number): ShakeRolls {
   s.earPitch *= k;
   s.earR *= k;
   s.earL *= k;
+  s.crouch *= k;
   return s;
 }
 
@@ -72,7 +75,9 @@ function rabbit(t: number, out: ShakeRolls): void {
   out.body = R.BODY * DEG * env * Math.sin(w * tau);
   out.hind = R.HIND * DEG * envelope(tau - lag, R.RISE_S, R.DECAY_S, len) * Math.sin(w * (tau - lag));
   out.head = -R.HEAD * DEG * env * Math.sin(w * tau);
-  out.earPitch = -R.EARS_BACK * DEG * smoothstep(0, R.ON, t) * (1 - smoothstep(R.OFF - R.DECAY_S, R.OFF, t));
+  const set = smoothstep(0, R.ON, t) * (1 - smoothstep(R.OFF - R.DECAY_S, R.OFF, t));
+  out.earPitch = -R.EARS_BACK * DEG * set;
+  out.crouch = R.CROUCH * set;
   out.earR = R.EAR * DEG * bump(t, R.OFF, R.EAR_S);
   out.earL = R.EAR * DEG * bump(t, R.OFF + R.EAR_LEAD_S, R.EAR_S);
   const settle = R.OFF + R.EAR_LEAD_S + R.EAR_S;

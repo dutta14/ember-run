@@ -482,7 +482,7 @@ describe('water ring colour', () => {
     const real = ActorFx.prototype.add;
     const spy = vi.spyOn(ActorFx.prototype, 'add').mockImplementation(function (this: InstanceType<typeof ActorFx>, ...a) {
       if (a[0] === 'ring') rings++;
-      real.apply(this, a);
+      return real.apply(this, a);
     });
     const stage = await createStage(document.createElement('canvas'), { state: 'wade' });
     const leaves: string[] = [];

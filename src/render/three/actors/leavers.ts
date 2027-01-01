@@ -66,6 +66,14 @@ export interface Leaver {
   hi: number;
   /** No burnt ground within reach: it walks off over dry ground instead (criterion 13). */
   fallback: boolean;
+  /** Its glance back (design §1.6): seconds into the walk it starts, NaN for none; a deer's halt for it (s of walk lost, 0 for none). */
+  glanceIn: number;
+  halt: number;
+  /** Droplets flung so far in its shake; its feet down last frame (bit per foot), touchdowns counted, and its last two puffs' ages. */
+  drops: number;
+  feet: number;
+  steps: number;
+  readonly puffs: Float64Array;
   /** Last placed root (drawn x, y, z), its speed, the drawn ground under it, its fur soak and age, for diagnostics and the per-frame speed. */
   x: number;
   v: number;
@@ -161,7 +169,7 @@ export function createLeaver(id: number, kind: Species, refuge: RefugeKind, refu
   const p = new Float64Array(Slot.N);
   p[P0] = x - meander(z);
   p[P0 + 1] = z;
-  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, holdS: 0, walkS: 0, walkV: 0, need: 0, turn: 0, arc: 0, plant: footPlant(), fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, x, v: 0, y, z, ground: y, soak: 0, age: 0 };
+  return { id, kind, refuge, refugeId, t0, lane, mem, wet: false, shakeS: 0, still: false, shakeK: 1, delay: 0, climbS: 0, climbEnd: 0, shakeEnd: 0, walkEnd: 0, holdS: 0, walkS: 0, walkV: 0, need: 0, turn: 0, arc: 0, plant: footPlant(), fastAt: Number.NaN, p, y0: y, yaw0: yaw, dirX: 0, dirZ: -1, lo: -Infinity, hi: Infinity, fallback: false, glanceIn: Number.NaN, halt: 0, drops: 0, feet: 0, steps: 0, puffs: new Float64Array(EXIT_3D.puff.MAX).fill(-Infinity), x, v: 0, y, z, ground: y, soak: 0, age: 0 };
 }
 
 /** Lay out `l`'s route at its refuge and its phase times (`shakeS`: the bank shake or pause, 0 for none). */
@@ -190,12 +198,51 @@ const baseV = (S: number): number => (EXIT_3D.WALK_M * S) / (EXIT_3D.WALK_S - EX
 /** The longest walk-off, hold included (s): criterion 20's bound, or the rock's, whose face leg is exempt (decision 36). */
 const longest = (l: Leaver): number => (l.refuge === 'rock' ? EXIT_3D.ROCK_WALK_MAX_S : EXIT_3D.WALK_MAX_S);
 
-/** Walk `l.need` at pace `v` after its hold, at least `WALK_S`; the walk-off ends by `max` after the shake. */
+/**
+ * Walk `l.need` at pace `v` after its hold, at least `WALK_S`; the walk-off ends by `max` after the shake. A glancing
+ * deer off the rock halts for its look, its walk lengthened by the halt as far as `max` allows and its pace raised
+ * (to at most `WALK_V_MAX`) so it still walks as far as it would have; else it looks back without stopping.
+ */
 function pace(l: Leaver, v: number, max: number): void {
   const a = EXIT_3D.ACCEL_S / 2;
-  l.walkV = v;
-  l.walkS = Math.min(Math.max(l.need / v + a, EXIT_3D.WALK_S), max - l.holdS);
+  const walk = Math.max(l.need / v + a, EXIT_3D.WALK_S);
+  const halt = haltS(l);
+  const room = Math.min(walk + halt, max - l.holdS);
+  const fast = halt > 0 ? Math.max(v, (v * (walk - a)) / Math.max(Number.EPSILON, room - halt - a)) : v;
+  l.halt = halt > 0 && fast <= Math.max(v, EXIT_3D.WALK_V_MAX) ? halt : 0;
+  l.walkV = l.halt > 0 ? fast : v;
+  l.walkS = l.halt > 0 ? room : Math.min(walk, max - l.holdS);
   l.walkEnd = l.shakeEnd + l.holdS + l.walkS;
+}
+
+/** The walk a deer's halt would lose (s): eased to a stop and back over `EASE` each way, `LOOK` s stopped. */
+function haltS(l: Leaver): number {
+  const D = EXIT_3D.glance.deer;
+  return l.kind === 'deer' && l.refuge !== 'rock' && !Number.isNaN(l.glanceIn) ? D.EASE + D.LOOK : 0;
+}
+
+/** Whether a halted deer is easing down, stopped or easing back up at `tau` s into its walk. */
+export function halting(l: Leaver, tau: number): boolean {
+  const D = EXIT_3D.glance.deer;
+  return l.halt > 0 && tau >= l.glanceIn && tau <= l.glanceIn + 2 * D.EASE + D.LOOK;
+}
+
+/** Seconds of walking clock at `tau` s into the walk: a halted deer's clock stands still through its look. */
+function walkClock(l: Leaver, tau: number): number {
+  if (l.halt <= 0) return tau;
+  const E = EXIT_3D.glance.deer.EASE;
+  const L = EXIT_3D.glance.deer.LOOK;
+  const u = tau - l.glanceIn;
+  // Lost time under a pace falling linearly to 0 over E, held L, rising back over E.
+  let lost: number;
+  if (u <= 0) lost = 0;
+  else if (u < E) lost = (u * u) / (2 * E);
+  else if (u < E + L) lost = E / 2 + (u - E);
+  else if (u < 2 * E + L) {
+    const v = u - E - L;
+    lost = E / 2 + L + v - (v * v) / (2 * E);
+  } else lost = E + L;
+  return tau - lost;
 }
 
 /** Seconds from `t0` the walk itself starts (after the shake and the hold). */
@@ -305,7 +352,7 @@ export function routeAt(l: Leaver, age: number, out: Float64Array): number {
     yaw = lerpAngle(lerpAngle(l.yaw0, want, smoothstep(0, EXIT_3D.SETTLE, u)), goalYaw(l), smoothstep(EXIT_3D.CLIMB_TURN, 1, u));
     settle = smoothstep(0, EXIT_3D.SETTLE, u);
   } else {
-    const s = walked(age - walkStart(l), l.walkV);
+    const s = walked(walkClock(l, age - walkStart(l)), l.walkV);
     const a = dist(p, P2, W1);
     if (s < a) {
       const k = s / a;

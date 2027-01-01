@@ -111,6 +111,9 @@ export interface Placement {
   /** M9.99: a leaver's shake-dry (`followerShake`), reset to rest per animal; and its planted feet (null for the rest). */
   shake: ShakeRolls;
   plant: FootPlant | null;
+  /** M9.99: a body roll about its own length (rad; the owlet's waddle) and a bird's wing-stub spread (rad). */
+  roll: number;
+  flap: number;
 }
 
 /** What every state reads: the frame, the animal, its memory and motion spec, and its scales. */

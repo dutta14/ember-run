@@ -2,6 +2,7 @@ import { Mesh, Quaternion, type Bone, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXIT_3D } from '../../../config/look/actors/exit';
 import { SHAKE_3D } from '../../../config/look/actors/shake';
+import { PARTS_3D } from '../../../config/look/actors/stage';
 import { FOLLOWER } from '../../../config/rules/animals';
 import { FOX } from '../../../config/rules/fox';
 import { SIM } from '../../../config/rules/engine';
@@ -9,6 +10,7 @@ import { RENDER3D } from '../../../config/look/camera';
 import type { Rabbit } from '../../../sim/followers';
 import { FOLLOWER_MOTION } from '../species/motion';
 import { setValue, valueOf } from '../../../studio-api/registry';
+import { ActorFx } from '../actorsFx';
 import { MAX_RABBITS } from './parts';
 import { animal, copies, disposeRigs, REFUGE, rig, snapshot, step, type Rig } from './view.fixture';
 
@@ -147,8 +149,8 @@ function bones(r: Rig): Map<string, Quaternion> {
 const deg = (a: Quaternion, b: Quaternion): number => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * (180 / Math.PI);
 const worst = (a: Map<string, Quaternion>, b: Map<string, Quaternion>): number => Math.max(0, ...[...a].map(([n, q]) => (b.has(n) ? deg(q, b.get(n) as Quaternion) : 0)));
 const phaseOf = (r: Rig): string | undefined => r.view.leavers()[0]?.phase;
-/** The rabbit shake's angles (deg): zeroed, the bank shake draws the stand it rolls on top of. */
-const ANGLES = ['BODY', 'HIND', 'HEAD', 'EAR', 'EARS_BACK', 'SNIFF'].map((k) => `shake.rabbit.${k}`);
+/** The rabbit shake's angles (deg) and its crouch: zeroed, the bank shake draws the stand it rolls on top of. */
+const ANGLES = ['BODY', 'HIND', 'HEAD', 'EAR', 'EARS_BACK', 'SNIFF', 'CROUCH'].map((k) => `shake.rabbit.${k}`);
 
 /** Every pause (or shake) frame's bones of one rabbit leaver run start to end; `each` may flip reduced motion. */
 async function bankFrames(reduced: boolean, each?: (r: Rig, n: number) => void): Promise<{ frames: Map<string, Quaternion>[]; soaks: number[]; phases: Set<string> }> {
@@ -179,6 +181,49 @@ async function standFrames(): Promise<Map<string, Quaternion>[]> {
 }
 const furthest = (a: readonly Map<string, Quaternion>[], b: readonly Map<string, Quaternion>[]): number =>
   Math.max(...a.map((f, i) => worst(f, b[i] as Map<string, Quaternion>)));
+
+describe('the glance back (M9.99 design §1.6)', () => {
+  /** Each walking frame's head bone world rotation and the leaver's place, for the glancing rabbit id 7. */
+  async function walk(yaw: number): Promise<{ q: Quaternion; x: number; z: number }[]> {
+    const was = valueOf('exit.glance.YAW');
+    setValue('exit.glance.YAW', yaw);
+    try {
+      const r = await rig();
+      r.stream.on = true;
+      r.view.refugeBanked(REFUGE);
+      const a = [animal(7, 'rabbit', 'escaping', 0)];
+      const out: { q: Quaternion; x: number; z: number }[] = [];
+      run(r, a, 0, goneBy, () => {
+        const l = r.view.leavers()[0];
+        if (l?.phase !== 'walkOff') return;
+        let q = new Quaternion();
+        copies(r, 'rabbit')[0]?.traverse((o) => {
+          if ((o as Bone).isBone && o.name === 'head') q = o.getWorldQuaternion(new Quaternion());
+        });
+        out.push({ q, x: l.x - r.pose.x, z: l.z });
+      });
+      return out;
+    } finally {
+      setValue('exit.glance.YAW', was);
+    }
+  }
+
+  it("turns a glancing leaver's head toward the fox, then back", async () => {
+    const look = await walk(EXIT_3D.glance.YAW);
+    const none = await walk(0);
+    expect(look).toHaveLength(none.length);
+    const turns = look.map((f, i) => deg(f.q, (none[i] as { q: Quaternion }).q));
+    const at = turns.indexOf(Math.max(...turns));
+    expect(turns[at]).toBeGreaterThan(EXIT_3D.glance.YAW / 2);
+    expect(turns[turns.length - 1]).toBeLessThan(1);
+    // The turn moves the head's facing toward the fox (behind it, at +z).
+    const f = look[at] as { q: Quaternion; x: number; z: number };
+    const d = f.q.clone().multiply((none[at] as { q: Quaternion }).q.clone().invert());
+    const ahead = new Vector3(0, 0, -1);
+    const toFox = new Vector3(-f.x, 0, PARTS_3D.FOX_Z - f.z).normalize();
+    expect(ahead.clone().applyQuaternion(d).dot(toFox)).toBeGreaterThan(ahead.dot(toFox));
+  });
+});
 
 describe('the bank shake in the actor view (M9.99 WP-2)', () => {
   it('holds still through the pause under reduced motion, every bone within 1° of its stand, drying as it waits (criterion 41)', async () => {
@@ -214,6 +259,28 @@ describe('the bank shake in the actor view (M9.99 WP-2)', () => {
     });
     expect(phases.has('shake')).toBe(false);
     expect(furthest(frames, stand)).toBeLessThanOrEqual(1);
+  });
+
+  it("flings the shake's droplets, and none in the reduced-motion pause", async () => {
+    const drops = async (reduced: boolean): Promise<number> => {
+      let n = 0;
+      const spy = vi.spyOn(ActorFx.prototype, 'add').mockImplementation(function (this: ActorFx, ...a) {
+        if (a[0] === 'droplet') n++;
+        return true;
+      });
+      const r = await rig('high', reduced);
+      let seen = 0;
+      let mark = 0;
+      run(r, banked(r, 1), 0, goneBy, () => {
+        const ph = phaseOf(r);
+        if (ph === 'shake' || ph === 'pause') seen += n - mark;
+        mark = n;
+      });
+      spy.mockRestore();
+      return seen;
+    };
+    expect(await drops(false)).toBe(SHAKE_3D.drops.rabbit.N);
+    expect(await drops(true)).toBe(0);
   });
 
   it('darkens only the wet leaver: a dry follower of its species keeps the family look (criterion 37)', async () => {

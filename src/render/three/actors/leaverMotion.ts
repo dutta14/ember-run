@@ -1,5 +1,7 @@
 import { EXIT_3D } from '../../../config/look/actors/exit';
 import { SHAKE_3D } from '../../../config/look/actors/shake';
+import { PARTS_3D } from '../../../config/look/actors/stage';
+import { DEG } from '../species/kit';
 import { TERRAIN } from '../../../config/rules/world';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
@@ -7,13 +9,15 @@ import type { Species } from '../../../sim/species';
 import type { LeaverFact } from '../../diagnostics';
 import { tierOfCaps, type Frame } from '../frame';
 import { followerHz, followerStride } from '../species/gait';
+import { gaitTop } from '../species/followerGait';
 import { FOLLOWER_RIG } from '../species/followerRig';
 import { scaleShake, shakeAt, shakeSeconds } from '../species/followerShake';
 import { FOLLOWER_MOTION } from '../species/motion';
 import { floorY, meander } from '../terrain';
 import type { CopyTint } from './followerDraw';
 import { stepGait } from './followerStates';
-import { createLeaver, groupLeavers, leaverAlpha, leaverEnd, leaverFact, leaverPhase, leaverSoak, phaseAge, planLeaver, routeAt, type ExitGround, type Leaver } from './leavers';
+import { glance, pickGlance, puffs, spray } from './leaverFx';
+import { createLeaver, groupLeavers, halting, leaverAlpha, leaverEnd, leaverFact, leaverPhase, leaverSoak, phaseAge, planLeaver, routeAt, walkStart, type ExitGround, type Leaver } from './leavers';
 import type { ActorParts, FollowerMem, Placement } from './parts';
 
 /** Draws one placed animal (`FollowerMotion.draw`); false when its species' pool is full. */
@@ -55,6 +59,12 @@ export class LeaverMotion {
     return this.all.size;
   }
 
+  /** Some leaver of refuge `refugeId` is still on stage (the inset lingers on it, design §1.9). */
+  leaving(refugeId: number): boolean {
+    for (let i = 0; i < this.list.length; i++) if (this.list[i]?.refugeId === refugeId) return true;
+    return false;
+  }
+
   reset(): void {
     this.all.clear();
     this.list.length = 0;
@@ -73,6 +83,7 @@ export class LeaverMotion {
     let lane = 0;
     for (const l of this.list) if (l.refugeId === r.refugeId && l.t0 === r.stateT) lane++;
     const l = createLeaver(r.id, r.kind, ref.def.kind, r.refugeId, r.stateT, lane, m, m.lastX, m.lastY, m.lastZ, m.lastYaw);
+    pickGlance(l, this.list);
     planLeaver(l, ref.def, this.groundOf(f, S), shakeSeconds(r.kind));
     this.all.set(r.id, l);
     this.list.push(l);
@@ -90,6 +101,7 @@ export class LeaverMotion {
     const dt = Number.isNaN(this.lastTime) ? 0 : time - this.lastTime;
     this.lastTime = time;
     this.reduced = f.flags.reducedMotion;
+    const low = tierOfCaps(f.caps) === 'low';
     this.capTo(f);
     const t = f.world.terrain;
     const { water } = this.parts;
@@ -132,8 +144,15 @@ export class LeaverMotion {
       const wet = water.inStream(x);
       o.sink = wet && phase === 'climbOut' ? 1 : 0;
       const g = FOLLOWER_RIG[l.kind]?.gait;
-      if (g) stepGait(m, Sa, dt, o, g, v, wet ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, moving);
-      else {
+      if (g) {
+        stepGait(m, Sa, dt, o, g, v, wet ? Math.min(1, TERRAIN.WATER_DEPTH / (b.top * Sa)) : 0, moving);
+        // A halting deer keeps its walking stance (the cycle slows to a stop): easing the pose to a stand would drag its planted feet.
+        if (phase !== 'climbOut' && halting(l, age - walkStart(l))) {
+          o.speed = l.walkV / Sa;
+          o.stride = followerStride(l.walkV, 1, undefined, Sa);
+          o.top = gaitTop(g, l.walkV);
+        }
+      } else {
         // A bird (the owlet) bobs along on its hop, like its scatter.
         const hz = followerHz(b.cadence, v);
         if (moving) m.phase += dt * 2 * Math.PI * hz;
@@ -141,9 +160,19 @@ export class LeaverMotion {
         o.stride = moving ? followerStride(v, hz, b.strideM, Sa) * calm : 0;
       }
       this.kit.blend(m, o, dt);
+      if (!g && phase !== 'climbOut') {
+        // Design §1.6: an owlet waddles off, rolling side to side with each hop, its wing stubs out.
+        const W = EXIT_3D.owlet;
+        o.roll = this.reduced ? 0 : W.ROLL * DEG * Math.sin(m.phase) * calm;
+        o.flap = W.STUB * DEG;
+      }
+      if (phase === 'walkOff' || phase === 'fade') glance(l, age - walkStart(l), this.reduced, f.world.fox.x, PARTS_3D.FOX_Z, o);
       if (l.shakeS > 0 && (phase === 'shake' || phase === 'pause')) {
         l.shakeK = l.still ? Math.max(0, l.shakeK - dt / SHAKE_3D.BLEND_S) : 1;
         if (l.shakeK > 0) scaleShake(shakeAt(l.kind, phaseAge(l, age, phase), o.shake), l.shakeK);
+        // Droplets only in a real shake (none in the still pause, criterion 41).
+        const d = l.kind === 'deer' ? SHAKE_3D.drops.deer : SHAKE_3D.drops.rabbit;
+        if (phase === 'shake' && dt > 0) l.drops = spray(this.parts.fxs, d, phaseAge(l, age, phase), l.drops, l.id, o.x, o.y + b.top * Sa * 0.5, o.z, o.yaw, b.top * Sa, this.ground?.S ?? Sr);
       }
       m.lastX = l.x = o.x;
       m.lastY = l.y = o.y;
@@ -157,6 +186,7 @@ export class LeaverMotion {
       l.soak = this.tint.soak;
       // Criterion 24: live followers come first; a leaver the full pool can't take fades out instead of popping back.
       if (!draw(f, l.kind, l.id, m, Sa, o, this.tint) && Number.isNaN(l.fastAt)) l.fastAt = age;
+      if (o.plant) puffs(this.parts.fxs, l, o.plant.on, age, o.x, ground, o.z, this.ground?.S ?? Sr, dt > 0 && !low && !this.reduced && (phase === 'walkOff' || phase === 'fade'));
     }
   }
 

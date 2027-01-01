@@ -112,7 +112,7 @@ export class ActorsView {
     this.backdrops = new Batch({ cap: MAX_RABBITS + 4, facing: 'sph', shape: 'soft', additive: false, fog, time, renderOrder: 2 });
     this.batches = [this.glows, this.shadows, this.rings, this.backdrops];
     this.group.add(this.glows.mesh, this.shadows.mesh, this.rings.mesh, this.backdrops.mesh);
-    this.fxs = new ActorFx(this.glows, this.rings);
+    this.fxs = new ActorFx(this.glows, this.rings, this.shadows);
     this.water = new ActorWater(MAX_RABBITS + 1, this.fxs);
     const foxLook = this.fox.look;
     this.water.clipMaterials([foxLook.lit, foxLook.contour, halo?.fox ?? null, halo?.animal ?? null, ...SPECIES_ORDER.flatMap((k) => [this.looks[k].lit, this.looks[k].contour])]);
@@ -179,6 +179,11 @@ export class ActorsView {
   /** M9.98 diagnostics: each rock's sheltered followers and how many are drawn inside its mouth. */
   shelters(): ShelterFact[] {
     return this.followers.states.rock.facts();
+  }
+
+  /** M9.99: some saved animal of refuge `refugeId` is still walking off (the inset lingers on it). */
+  leaving(refugeId: number): boolean {
+    return this.followers.leavers.leaving(refugeId);
   }
 
   /** M9.99: every saved animal walking off (`diagnostics({ leavers: true })`). */

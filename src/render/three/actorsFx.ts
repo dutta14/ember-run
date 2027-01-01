@@ -6,6 +6,7 @@ import type { Batch } from './batch';
 import type { Frame } from './frame';
 import { PALETTE } from '../../config/look/palette';
 import { ACTOR_FX_COLORS_3D } from '../../config/look/actors/stage';
+import { EXIT_3D } from '../../config/look/actors/exit';
 import { liveColor } from './liveColor';
 
 const EC = FIRE_ART.EMBER_CARRY;
@@ -23,6 +24,7 @@ const driftGlowC = liveColor(() => PALETTE.FIXED.driftGlow);
 const splashC = liveColor(() => ACTOR_FX_COLORS_3D.splash);
 const dropC = liveColor(() => ACTOR_FX_COLORS_3D.drop);
 const ringC = liveColor(() => PALETTE.FIXED.rabbitTail);
+const ashC = liveColor(() => PALETTE.FIXED.ashTop);
 export const C = {
   get emberCore(): Color {
     return emberCoreC();
@@ -50,7 +52,8 @@ export const C = {
   },
 };
 
-type FxKind = 'ring' | 'drop' | 'splash' | 'droplet';
+/** `ash`: M9.99's puff at a leaver's footfall, drawn flat on the ground batch (no extra draw). */
+export type FxKind = 'ring' | 'drop' | 'splash' | 'droplet' | 'ash';
 
 interface Fx {
   active: boolean;
@@ -60,6 +63,7 @@ interface Fx {
   z: number;
   vx: number;
   vy: number;
+  vz: number;
   t: number;
   life: number;
 }
@@ -74,16 +78,24 @@ export class ActorFx {
   constructor(
     private readonly glows: Batch,
     private readonly rings: Batch,
+    private readonly ground: Batch,
   ) {
-    for (let i = 0; i < MAX_FX; i++) this.pool.push({ active: false, kind: 'ring', x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, life: 1 });
+    for (let i = 0; i < MAX_FX; i++) this.pool.push({ active: false, kind: 'ring', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1 });
+  }
+
+  /** Live effects of `kind` (tests and the studio read the pool). */
+  live(kind: FxKind): number {
+    let n = 0;
+    for (const f of this.pool) if (f.active && f.kind === kind) n++;
+    return n;
   }
 
   clear(): void {
     for (const f of this.pool) f.active = false;
   }
 
-  /** Start a one-shot effect in the first free slot (dropped when the pool is full). */
-  add(kind: FxKind, x: number, y: number, z: number, life: number, vx = 0, vy = 0): void {
+  /** Start a one-shot effect in the first free slot (dropped when the pool is full). False when dropped. */
+  add(kind: FxKind, x: number, y: number, z: number, life: number, vx = 0, vy = 0, vz = 0): boolean {
     for (const f of this.pool) {
       if (f.active) continue;
       f.active = true;
@@ -93,10 +105,12 @@ export class ActorFx {
       f.z = z;
       f.vx = vx;
       f.vy = vy;
+      f.vz = vz;
       f.t = 0;
       f.life = life;
-      return;
+      return true;
     }
+    return false;
   }
 
   /**
@@ -158,10 +172,15 @@ export class ActorFx {
         const ek = 1 - (1 - k) * (1 - k) * (1 - k);
         const r = 0.1 + 0.8 * ek;
         this.rings.pushC(e.x, e.y, e.z, r * 2, r * 2, C.splash, 0.8 * (1 - k), 0, 0.2, 1, 0);
+      } else if (e.kind === 'ash') {
+        // An ash puff carries its width in `vx` and its rise in `vy` (both already in world units).
+        const w = e.vx * (0.5 + 0.5 * Math.sqrt(k));
+        this.ground.pushC(e.x, e.y + e.vy * k, e.z, w, w, ashC(), EXIT_3D.puff.ALPHA * (1 - k), 0, 1, 0, 0);
       } else {
         e.vy -= 9.8 * dt;
         e.x += e.vx * dt;
         e.y += e.vy * dt;
+        e.z += e.vz * dt;
         this.glows.pushC(e.x, e.y, e.z, 0.08, 0.08, C.drop, 0.9 * (1 - k), 0, 1.4, 0, 5);
       }
     }

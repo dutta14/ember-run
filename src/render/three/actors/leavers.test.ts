@@ -52,6 +52,40 @@ interface Sample {
 }
 
 /** The route every 60 Hz frame from escape start until the leaver is gone. */
+/** Design §1.6: a glancing deer halts for its look (off the rock), its walk lengthened by exactly the halt. */
+describe('the deer halt', () => {
+  it('stands still through its look and ends where it would have, later', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    const D = EXIT_3D.glance.deer;
+    const plain = leaver(stream, g, 23, -0.3, 0, 'deer', SHAKE_3D.deer.S);
+    const l = createLeaver(100, 'deer', 'stream', stream.id, 0, 0, mem, 23, 0, -0.3, Math.PI);
+    l.glanceIn = EXIT_3D.glance.FROM;
+    planLeaver(l, stream, g, SHAKE_3D.deer.S);
+    expect(l.halt).toBeCloseTo(D.EASE + D.LOOK, 9);
+    // Lengthened by the halt as far as WALK_MAX_S lets it, the pace raised to walk as far.
+    expect(l.walkS).toBeCloseTo(Math.min(plain.walkS + D.EASE + D.LOOK, EXIT_3D.WALK_MAX_S), 9);
+    expect(l.walkV).toBeGreaterThanOrEqual(plain.walkV);
+    const a = new Float64Array(3);
+    const b = new Float64Array(3);
+    const still = walkStart(l) + l.glanceIn + D.EASE;
+    routeAt(l, still + 0.01, a);
+    routeAt(l, still + D.LOOK - 0.01, b);
+    expect(Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0))).toBeLessThan(1e-9);
+    routeAt(l, walkStart(l) + l.walkS, a);
+    routeAt(plain, walkStart(plain) + plain.walkS, b);
+    expect(Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0))).toBeLessThan(1e-6);
+  });
+
+  it('never halts at the rock, a rabbit, or a deer that does not glance', () => {
+    const g = ground({ water: [20, 26], burnt: [0, 20] });
+    const rabbit = createLeaver(100, 'rabbit', 'stream', stream.id, 0, 0, mem, 23, 0, -0.3, Math.PI);
+    rabbit.glanceIn = EXIT_3D.glance.FROM;
+    planLeaver(rabbit, stream, g, SHAKE_3D.rabbit.S);
+    expect(rabbit.halt).toBe(0);
+    expect(leaver(stream, g, 23, -0.3, 0, 'deer', SHAKE_3D.deer.S).halt).toBe(0);
+  });
+});
+
 function samples(l: Leaver, reduced = false): Sample[] {
   const out: Sample[] = [];
   const at = new Float64Array(3);

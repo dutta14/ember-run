@@ -66,4 +66,28 @@ export const EXIT_3D = {
   END_M: 1,
   /** Meadow: the stand-up's step forward (m × S). */
   STAND_M: 0.3,
+  /**
+   * Glances back (design §1.6): leavers with `h01(id)` under `SHARE` look toward the fox, at most `MAX` per refuge. The
+   * head turns `YAW` (°, clamped) toward the fox's drawn place `FROM`–`TO` s into the walk: `IN` s in, `HOLD` s, `OUT` s
+   * back. A deer also halts for it (over `EASE` s each way) and lifts its head `UP` (°). Under reduced motion one slower
+   * glance: `RM_IN`, `RM_HOLD`, `RM_OUT` (s).
+   */
+  glance: {
+    SHARE: 0.5,
+    MAX: 2,
+    YAW: 50,
+    FROM: 1,
+    TO: 1.4,
+    IN: 0.25,
+    HOLD: 0.4,
+    OUT: 0.3,
+    RM_IN: 0.5,
+    RM_HOLD: 0.6,
+    RM_OUT: 0.5,
+    deer: { EASE: 0.3, LOOK: 0.8, UP: 10 },
+  },
+  /** Ash puffs at footfalls (design §1.9): `W` (m) wide, rising `RISE` (m) over `LIFE` (s), at most `MAX` live per animal; a deer every other step. Off on Low and under reduced motion. */
+  puff: { W: 0.25, RISE: 0.15, LIFE: 0.4, MAX: 2, ALPHA: 0.55 },
+  /** An owlet waddles off (design §1.6): its body rolls `ROLL` (°) side to side with each hop and its wing stubs stand out `STUB` (°). */
+  owlet: { ROLL: 7, STUB: 18 },
 };

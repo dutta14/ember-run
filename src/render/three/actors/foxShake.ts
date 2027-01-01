@@ -1,9 +1,11 @@
 import type { Bone } from 'three';
 import { SHAKE_3D } from '../../../config/look/actors/shake';
 import type { FoxPose } from '../../shared/view3d';
+import type { ActorFx } from '../actorsFx';
 import { smoothstep } from '../colorMath';
 import { FOX_BONE, FOX_LIMB, FOX_TAIL_N } from '../species/foxSkeleton';
 import { DEG } from '../species/kit';
+import { spray } from './leaverFx';
 
 type Play = 'stand' | 'run';
 const LEGS = FOX_BONE.shin - FOX_BONE.leg;
@@ -25,13 +27,15 @@ export class FoxShake {
   /** The overlay's weight: 1 while playing, falling to 0 over `CANCEL_S` once cancelled. */
   private k = 0;
   private fading = false;
+  /** Droplets flung in the playing shake. */
+  private drops = 0;
   /** Share of the drawn soak shaken off since the fox last left the water (0 under reduced motion). */
   dry = 0;
 
   /** As built: nothing armed or playing, dry (P19). */
   reset(): void {
     this.wasIn = this.armStand = this.armRun = this.fading = false;
-    this.exitAge = this.stillT = this.t = this.k = this.dry = 0;
+    this.exitAge = this.stillT = this.t = this.k = this.dry = this.drops = 0;
     this.play = null;
   }
 
@@ -92,8 +96,19 @@ export class FoxShake {
     this.t = 0;
     this.k = 1;
     this.fading = false;
+    this.drops = 0;
     if (kind === 'run') this.armRun = false;
     else this.armStand = false;
+  }
+
+  /**
+   * The playing shake's droplets (design §3), flung sideways off the body centred at (`x`, `y`, `z`) facing `facing`
+   * (±1 along x), `len` long. None once it's cancelled; none under reduced motion (nothing plays).
+   */
+  fling(fxs: ActorFx, x: number, y: number, z: number, facing: number, len: number, S: number): void {
+    if (!this.play || this.fading) return;
+    const d = this.play === 'stand' ? SHAKE_3D.drops.fox : SHAKE_3D.drops.foxRun;
+    this.drops = spray(fxs, d, this.t, this.drops, this.play === 'stand' ? 1 : 2, x, y, z, facing < 0 ? Math.PI : 0, len, S);
   }
 
   /** Lays the overlay on the posed bones (indexed by `FOX_BONE`); every channel it owns is written, 0 when idle. */
