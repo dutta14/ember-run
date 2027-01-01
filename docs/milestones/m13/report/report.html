@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Run difficulty curve: sweep report</title>
+<style>
+:root { color-scheme: light dark; --text: #1a1a1a; --bg: #ffffff; --muted: #4d4d4d; --rule: #767676; --accent: #a3321a; --band: #f2f2f2; }
+@media (prefers-color-scheme: dark) { :root { --text: #e8e8e8; --bg: #121212; --muted: #b8b8b8; --rule: #8c8c8c; --accent: #ff9b85; --band: #1e1e1e; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .5rem; }
+h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; padding-top: .75rem; border-top: 1px solid var(--rule); }
+p, li, dd { max-width: 70ch; }
+.meta { color: var(--muted); }
+.banner { border: 2px solid var(--accent); padding: .75rem 1rem; overflow-wrap: anywhere; white-space: pre-line; }
+.scroll { overflow-x: auto; margin: 0 0 1.5rem; }
+.scroll:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+table { border-collapse: collapse; font-size: .9rem; }
+caption { text-align: left; font-weight: 600; padding: 0 0 .5rem; }
+th, td { padding: .35rem .6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th { text-align: right; white-space: nowrap; }
+thead th:first-child, th[scope="row"], th[scope="rowgroup"], td.text, thead th.text { text-align: left; }
+td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.text { white-space: normal; min-width: 14rem; }
+th[scope="rowgroup"] { background: var(--band); font-style: italic; }
+.off { color: var(--accent); font-weight: 600; }
+figure { margin: 0 0 1rem; }
+svg { width: 100%; height: auto; max-width: 48rem; display: block; color: var(--text); }
+svg text { fill: var(--text); font: 12px system-ui, sans-serif; }
+svg .axis, svg .stage { stroke: var(--rule); }
+svg .stage { stroke-dasharray: 4 4; }
+svg .line { fill: none; stroke: var(--text); stroke-width: 1.5; }
+svg .line.ref { stroke-width: 3.5; }
+svg .target { stroke: var(--accent); stroke-linecap: butt; }
+details { margin: 0 0 1.5rem; }
+summary { cursor: pointer; }
+dt { font-weight: 600; margin-top: .75rem; }
+dd { margin-left: 0; overflow-wrap: anywhere; }
+code { font-size: .9em; }
+</style>
+</head>
+<body><main>
+<h1>Ember Run difficulty curve: sweep report</h1>
+<p class="meta">Build 3b66583 · seeds 1–200 (200) · cap 15 min · policies autopilot, baseline, random, cautious, greedy, fast · definitions 10bcb61d</p>
+<p>Targets are provisional until the owner approves them (M13 decision 14).</p>
+<h2>Where the build sits</h2>
+<p>Verdicts on 60 target rows, judged on autopilot except idle60 (baseline): within 22 · above 11 · below 16 · too few runs 0 · no data 11.</p>
+<ul><li>The first minute, spread (Fire head spread speed, jumps excluded (m/s)): 7.6 vs 2.5–5.5</li>
+<li>The first minute, chase (Chase ratio: fire head's net advance ÷ the fox's own (per run)): 0.94 vs 0.40–0.80</li>
+<li>The first minute, spots (Spot fires per run in the stage): 7.0 vs ≤ 1</li>
+<li>The first minute, perMin (Decisions per minute): 10.0 vs 4–8</li>
+<li>The first minute, spacing (Refuge spacing, edge to edge (m): median): 300 vs 150–260</li></ul>
+<h2>How long runs last</h2>
+<div class="scroll" role="region" aria-label="Runs alive at each stage's end, of 200 seeds per policy" tabindex="0"><table><caption>Runs alive at each stage's end, of 200 seeds per policy</caption><thead><tr><th scope="col">Policy</th><th scope="col">Alive at 60 s</th><th scope="col">Alive at 300 s</th><th scope="col">Alive at 600 s</th><th scope="col">Alive at 900 s</th><th scope="col">Median end (s)</th><th scope="col">End causes</th></tr></thead><tbody>
+<tr><th scope="row">Target (autopilot)</th><td>≥ 99 %</td><td>75–95 %</td><td>30–60 %</td><td>5–25 %</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">autopilot</th><td>100.0 % (200 of 200)</td><td>46.0 % (92 of 200)</td><td>0.0 % (0 of 200)</td><td>0.0 % (0 of 200)</td><td>294.8</td><td>heat 200 · cap 0 · other 0</td></tr>
+<tr><th scope="row">baseline</th><td>78.0 % (156 of 200)</td><td>0.0 % (0 of 200)</td><td>0.0 % (0 of 200)</td><td>0.0 % (0 of 200)</td><td>91.7</td><td>heat 200 · cap 0 · other 0</td></tr>
+<tr><th scope="row">random</th><td>100.0 % (200 of 200)</td><td>44.5 % (89 of 200)</td><td>1.5 % (3 of 200)</td><td>0.0 % (0 of 200)</td><td>287.8</td><td>heat 200 · cap 0 · other 0</td></tr>
+<tr><th scope="row">cautious</th><td>100.0 % (200 of 200)</td><td>40.5 % (81 of 200)</td><td>0.0 % (0 of 200)</td><td>0.0 % (0 of 200)</td><td>290.0</td><td>heat 200 · cap 0 · other 0</td></tr>
+<tr><th scope="row">greedy</th><td>100.0 % (200 of 200)</td><td>15.5 % (31 of 200)</td><td>0.0 % (0 of 200)</td><td>0.0 % (0 of 200)</td><td>251.9</td><td>heat 200 · cap 0 · other 0</td></tr>
+<tr><th scope="row">fast</th><td>100.0 % (200 of 200)</td><td>13.0 % (26 of 200)</td><td>0.0 % (0 of 200)</td><td>0.0 % (0 of 200)</td><td>258.4</td><td>heat 200 · cap 0 · other 0</td></tr>
+</tbody></table></div>
+<figure><svg role="img" viewBox="0 0 640 280" aria-labelledby="curve-title" aria-describedby="curve-desc">
+<title id="curve-title">Share of runs alive over time, by policy</title>
+<line class="axis" x1="44" x2="544" y1="244.0" y2="244.0" stroke-opacity="1"/>
+<text x="38" y="248.0" text-anchor="end">0 %</text>
+<line class="axis" x1="44" x2="544" y1="187.0" y2="187.0" stroke-opacity="0.35"/>
+<text x="38" y="191.0" text-anchor="end">25 %</text>
+<line class="axis" x1="44" x2="544" y1="130.0" y2="130.0" stroke-opacity="0.35"/>
+<text x="38" y="134.0" text-anchor="end">50 %</text>
+<line class="axis" x1="44" x2="544" y1="73.0" y2="73.0" stroke-opacity="0.35"/>
+<text x="38" y="77.0" text-anchor="end">75 %</text>
+<line class="axis" x1="44" x2="544" y1="16.0" y2="16.0" stroke-opacity="0.35"/>
+<text x="38" y="20.0" text-anchor="end">100 %</text>
+<text x="44.0" y="262" text-anchor="middle">0 s</text>
+<text x="77.3" y="262" text-anchor="middle">60 s</text>
+<text x="210.7" y="262" text-anchor="middle">300 s</text>
+<text x="377.3" y="262" text-anchor="middle">600 s</text>
+<text x="544.0" y="262" text-anchor="middle">900 s</text>
+<line class="stage" x1="77.3" x2="77.3" y1="16" y2="244"/>
+<text x="81.3" y="29">2–5 min</text>
+<line class="stage" x1="210.7" x2="210.7" y1="16" y2="244"/>
+<text x="214.7" y="29">5–10 min</text>
+<line class="stage" x1="377.3" x2="377.3" y1="16" y2="244"/>
+<text x="381.3" y="29">10+ min</text>
+<line class="target" stroke-width="5" x1="77.3" x2="77.3" y1="16.0" y2="18.3"><title>Target at 60 s: 99–100 %</title></line>
+<line class="target" stroke-width="5" x1="210.7" x2="210.7" y1="27.4" y2="73.0"><title>Target at 300 s: 75–95 %</title></line>
+<line class="target" stroke-width="5" x1="377.3" x2="377.3" y1="107.2" y2="175.6"><title>Target at 600 s: 30–60 %</title></line>
+<line class="target" stroke-width="5" x1="544.0" x2="544.0" y1="187.0" y2="232.6"><title>Target at 900 s: 5–25 %</title></line>
+<polyline class="line" stroke-dasharray="8 4" points="44.0,16.0 49.6,16.0 55.1,19.4 60.7,20.6 66.2,32.0 71.8,42.2 77.3,66.2 82.9,85.5 88.4,106.1 94.0,126.6 99.6,140.3 105.1,160.8 110.7,189.3 116.2,216.6 121.8,224.6 127.3,231.5 132.9,237.2 138.4,239.4 144.0,240.6 149.6,244.0 155.1,244.0 160.7,244.0 166.2,244.0 171.8,244.0 177.3,244.0 182.9,244.0 188.4,244.0 194.0,244.0 199.6,244.0 205.1,244.0 210.7,244.0 216.2,244.0 221.8,244.0 227.3,244.0 232.9,244.0 238.4,244.0 244.0,244.0 249.6,244.0 255.1,244.0 260.7,244.0 266.2,244.0 271.8,244.0 277.3,244.0 282.9,244.0 288.4,244.0 294.0,244.0 299.6,244.0 305.1,244.0 310.7,244.0 316.2,244.0 321.8,244.0 327.3,244.0 332.9,244.0 338.4,244.0 344.0,244.0 349.6,244.0 355.1,244.0 360.7,244.0 366.2,244.0 371.8,244.0 377.3,244.0 382.9,244.0 388.4,244.0 394.0,244.0 399.6,244.0 405.1,244.0 410.7,244.0 416.2,244.0 421.8,244.0 427.3,244.0 432.9,244.0 438.4,244.0 444.0,244.0 449.6,244.0 455.1,244.0 460.7,244.0 466.2,244.0 471.8,244.0 477.3,244.0 482.9,244.0 488.4,244.0 494.0,244.0 499.6,244.0 505.1,244.0 510.7,244.0 516.2,244.0 521.8,244.0 527.3,244.0 532.9,244.0 538.4,244.0 544.0,244.0"/>
+<polyline class="line" stroke-dasharray="2 4" points="44.0,16.0 49.6,16.0 55.1,16.0 60.7,16.0 66.2,16.0 71.8,16.0 77.3,16.0 82.9,16.0 88.4,16.0 94.0,16.0 99.6,16.0 105.1,16.0 110.7,16.0 116.2,17.1 121.8,17.1 127.3,19.4 132.9,22.8 138.4,27.4 144.0,32.0 149.6,38.8 155.1,50.2 160.7,54.8 166.2,58.2 171.8,65.0 177.3,82.1 182.9,87.8 188.4,98.1 194.0,108.3 199.6,118.6 205.1,132.3 210.7,142.5 216.2,153.9 221.8,166.5 227.3,172.2 232.9,176.7 238.4,184.7 244.0,190.4 249.6,193.8 255.1,198.4 260.7,201.8 266.2,205.2 271.8,208.7 277.3,214.4 282.9,216.6 288.4,218.9 294.0,220.1 299.6,222.3 305.1,224.6 310.7,228.0 316.2,229.2 321.8,231.5 327.3,233.7 332.9,233.7 338.4,237.2 344.0,237.2 349.6,239.4 355.1,239.4 360.7,239.4 366.2,239.4 371.8,240.6 377.3,240.6 382.9,242.9 388.4,242.9 394.0,242.9 399.6,242.9 405.1,244.0 410.7,244.0 416.2,244.0 421.8,244.0 427.3,244.0 432.9,244.0 438.4,244.0 444.0,244.0 449.6,244.0 455.1,244.0 460.7,244.0 466.2,244.0 471.8,244.0 477.3,244.0 482.9,244.0 488.4,244.0 494.0,244.0 499.6,244.0 505.1,244.0 510.7,244.0 516.2,244.0 521.8,244.0 527.3,244.0 532.9,244.0 538.4,244.0 544.0,244.0"/>
+<polyline class="line" stroke-dasharray="12 4 2 4" points="44.0,16.0 49.6,16.0 55.1,16.0 60.7,16.0 66.2,16.0 71.8,16.0 77.3,16.0 82.9,16.0 88.4,16.0 94.0,17.1 99.6,17.1 105.1,17.1 110.7,17.1 116.2,17.1 121.8,17.1 127.3,17.1 132.9,17.1 138.4,18.3 144.0,21.7 149.6,21.7 155.1,21.7 160.7,24.0 166.2,24.0 171.8,32.0 177.3,42.2 182.9,61.6 188.4,83.3 194.0,94.7 199.6,107.2 205.1,131.1 210.7,151.7 216.2,168.8 221.8,177.9 227.3,200.7 232.9,209.8 238.4,220.1 244.0,223.5 249.6,230.3 255.1,234.9 260.7,239.4 266.2,240.6 271.8,241.7 277.3,241.7 282.9,242.9 288.4,242.9 294.0,244.0 299.6,244.0 305.1,244.0 310.7,244.0 316.2,244.0 321.8,244.0 327.3,244.0 332.9,244.0 338.4,244.0 344.0,244.0 349.6,244.0 355.1,244.0 360.7,244.0 366.2,244.0 371.8,244.0 377.3,244.0 382.9,244.0 388.4,244.0 394.0,244.0 399.6,244.0 405.1,244.0 410.7,244.0 416.2,244.0 421.8,244.0 427.3,244.0 432.9,244.0 438.4,244.0 444.0,244.0 449.6,244.0 455.1,244.0 460.7,244.0 466.2,244.0 471.8,244.0 477.3,244.0 482.9,244.0 488.4,244.0 494.0,244.0 499.6,244.0 505.1,244.0 510.7,244.0 516.2,244.0 521.8,244.0 527.3,244.0 532.9,244.0 538.4,244.0 544.0,244.0"/>
+<polyline class="line" stroke-dasharray="4 6" points="44.0,16.0 49.6,16.0 55.1,16.0 60.7,16.0 66.2,16.0 71.8,16.0 77.3,16.0 82.9,16.0 88.4,16.0 94.0,16.0 99.6,16.0 105.1,16.0 110.7,16.0 116.2,16.0 121.8,16.0 127.3,17.1 132.9,18.3 138.4,19.4 144.0,25.1 149.6,26.3 155.1,26.3 160.7,34.2 166.2,44.5 171.8,60.5 177.3,87.8 182.9,126.6 188.4,146.0 194.0,157.4 199.6,174.5 205.1,198.4 210.7,208.7 216.2,217.8 221.8,225.8 227.3,233.7 232.9,239.4 238.4,240.6 244.0,241.7 249.6,242.9 255.1,244.0 260.7,244.0 266.2,244.0 271.8,244.0 277.3,244.0 282.9,244.0 288.4,244.0 294.0,244.0 299.6,244.0 305.1,244.0 310.7,244.0 316.2,244.0 321.8,244.0 327.3,244.0 332.9,244.0 338.4,244.0 344.0,244.0 349.6,244.0 355.1,244.0 360.7,244.0 366.2,244.0 371.8,244.0 377.3,244.0 382.9,244.0 388.4,244.0 394.0,244.0 399.6,244.0 405.1,244.0 410.7,244.0 416.2,244.0 421.8,244.0 427.3,244.0 432.9,244.0 438.4,244.0 444.0,244.0 449.6,244.0 455.1,244.0 460.7,244.0 466.2,244.0 471.8,244.0 477.3,244.0 482.9,244.0 488.4,244.0 494.0,244.0 499.6,244.0 505.1,244.0 510.7,244.0 516.2,244.0 521.8,244.0 527.3,244.0 532.9,244.0 538.4,244.0 544.0,244.0"/>
+<polyline class="line" stroke-dasharray="16 6" points="44.0,16.0 49.6,16.0 55.1,16.0 60.7,16.0 66.2,16.0 71.8,16.0 77.3,16.0 82.9,16.0 88.4,16.0 94.0,16.0 99.6,16.0 105.1,16.0 110.7,16.0 116.2,16.0 121.8,16.0 127.3,17.1 132.9,17.1 138.4,20.6 144.0,21.7 149.6,26.3 155.1,35.4 160.7,52.5 166.2,62.7 171.8,77.6 177.3,93.5 182.9,114.0 188.4,133.4 194.0,149.4 199.6,172.2 205.1,192.7 210.7,214.4 216.2,220.1 221.8,228.0 227.3,232.6 232.9,233.7 238.4,237.2 244.0,238.3 249.6,238.3 255.1,238.3 260.7,240.6 266.2,242.9 271.8,242.9 277.3,242.9 282.9,242.9 288.4,242.9 294.0,242.9 299.6,244.0 305.1,244.0 310.7,244.0 316.2,244.0 321.8,244.0 327.3,244.0 332.9,244.0 338.4,244.0 344.0,244.0 349.6,244.0 355.1,244.0 360.7,244.0 366.2,244.0 371.8,244.0 377.3,244.0 382.9,244.0 388.4,244.0 394.0,244.0 399.6,244.0 405.1,244.0 410.7,244.0 416.2,244.0 421.8,244.0 427.3,244.0 432.9,244.0 438.4,244.0 444.0,244.0 449.6,244.0 455.1,244.0 460.7,244.0 466.2,244.0 471.8,244.0 477.3,244.0 482.9,244.0 488.4,244.0 494.0,244.0 499.6,244.0 505.1,244.0 510.7,244.0 516.2,244.0 521.8,244.0 527.3,244.0 532.9,244.0 538.4,244.0 544.0,244.0"/>
+<polyline class="line ref" points="44.0,16.0 49.6,16.0 55.1,16.0 60.7,16.0 66.2,16.0 71.8,16.0 77.3,16.0 82.9,16.0 88.4,16.0 94.0,16.0 99.6,16.0 105.1,16.0 110.7,16.0 116.2,16.0 121.8,16.0 127.3,16.0 132.9,16.0 138.4,17.1 144.0,17.1 149.6,18.3 155.1,18.3 160.7,18.3 166.2,20.6 171.8,30.8 177.3,42.2 182.9,59.3 188.4,71.9 194.0,86.7 199.6,102.6 205.1,120.9 210.7,139.1 216.2,155.1 221.8,169.9 227.3,181.3 232.9,198.4 238.4,203.0 244.0,206.4 249.6,215.5 255.1,224.6 260.7,229.2 266.2,232.6 271.8,236.0 277.3,236.0 282.9,236.0 288.4,238.3 294.0,238.3 299.6,239.4 305.1,241.7 310.7,244.0 316.2,244.0 321.8,244.0 327.3,244.0 332.9,244.0 338.4,244.0 344.0,244.0 349.6,244.0 355.1,244.0 360.7,244.0 366.2,244.0 371.8,244.0 377.3,244.0 382.9,244.0 388.4,244.0 394.0,244.0 399.6,244.0 405.1,244.0 410.7,244.0 416.2,244.0 421.8,244.0 427.3,244.0 432.9,244.0 438.4,244.0 444.0,244.0 449.6,244.0 455.1,244.0 460.7,244.0 466.2,244.0 471.8,244.0 477.3,244.0 482.9,244.0 488.4,244.0 494.0,244.0 499.6,244.0 505.1,244.0 510.7,244.0 516.2,244.0 521.8,244.0 527.3,244.0 532.9,244.0 538.4,244.0 544.0,244.0"/>
+<text x="550" y="183.0">autopilot</text>
+<text x="550" y="196.0">baseline</text>
+<text x="550" y="209.0">cautious</text>
+<text x="550" y="222.0">fast</text>
+<text x="550" y="235.0">greedy</text>
+<text x="550" y="248.0">random</text>
+</svg>
+<figcaption id="curve-desc">Autopilot: 46 % alive at 300 s, 0 % at 600 s; targets 75–95 % and 30–60 %. Lines are told apart by dash pattern and the label at each line's end; autopilot is the thick solid line. Bars mark the survival targets.</figcaption></figure>
+<details><summary>Show the data</summary><div class="scroll" role="region" aria-label="Share of runs alive (%), every 60 s" tabindex="0"><table><caption>Share of runs alive (%), every 60 s</caption><thead><tr><th scope="col">Time (s)</th><th scope="col">autopilot</th><th scope="col">baseline</th><th scope="col">random</th><th scope="col">cautious</th><th scope="col">greedy</th><th scope="col">fast</th></tr></thead><tbody>
+<tr><th scope="row">0</th><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td></tr>
+<tr><th scope="row">60</th><td>100.0 %</td><td>78.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td></tr>
+<tr><th scope="row">120</th><td>100.0 %</td><td>24.0 %</td><td>100.0 %</td><td>99.5 %</td><td>100.0 %</td><td>100.0 %</td></tr>
+<tr><th scope="row">180</th><td>99.5 %</td><td>1.5 %</td><td>93.0 %</td><td>97.5 %</td><td>96.0 %</td><td>97.5 %</td></tr>
+<tr><th scope="row">240</th><td>88.5 %</td><td>0.0 %</td><td>71.0 %</td><td>88.5 %</td><td>68.5 %</td><td>66.0 %</td></tr>
+<tr><th scope="row">300</th><td>46.0 %</td><td>0.0 %</td><td>44.5 %</td><td>40.5 %</td><td>15.5 %</td><td>13.0 %</td></tr>
+<tr><th scope="row">360</th><td>16.5 %</td><td>0.0 %</td><td>23.5 %</td><td>9.0 %</td><td>1.0 %</td><td>2.5 %</td></tr>
+<tr><th scope="row">420</th><td>3.5 %</td><td>0.0 %</td><td>13.0 %</td><td>1.0 %</td><td>0.0 %</td><td>0.5 %</td></tr>
+<tr><th scope="row">480</th><td>0.0 %</td><td>0.0 %</td><td>7.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">540</th><td>0.0 %</td><td>0.0 %</td><td>3.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">600</th><td>0.0 %</td><td>0.0 %</td><td>1.5 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">660</th><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">720</th><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">780</th><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">840</th><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">900</th><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+</tbody></table></div></details>
+<div class="scroll" role="region" aria-label="Distance at each stage's entry (m): median (p10–p90), over the runs that entered it" tabindex="0"><table><caption>Distance at each stage's entry (m): median (p10–p90), over the runs that entered it</caption><thead><tr><th scope="col">Policy</th><th scope="col">The first minute</th><th scope="col">Minutes 2–5</th><th scope="col">Minutes 5–10</th><th scope="col">Minute 10 on</th></tr></thead><tbody>
+<tr><th scope="row">autopilot</th><td>20 (20–20)</td><td>636 (622–652)</td><td>3306 (3262–3358)</td><td>—</td></tr>
+<tr><th scope="row">baseline</th><td>20 (20–20)</td><td>515 (511–522)</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">random</th><td>20 (20–20)</td><td>708 (686–729)</td><td>3504 (3452–3557)</td><td>7021 (6953–7047)</td></tr>
+<tr><th scope="row">cautious</th><td>20 (20–20)</td><td>610 (566–647)</td><td>3187 (3093–3300)</td><td>—</td></tr>
+<tr><th scope="row">greedy</th><td>20 (20–20)</td><td>620 (605–628)</td><td>3217 (3168–3253)</td><td>—</td></tr>
+<tr><th scope="row">fast</th><td>20 (20–20)</td><td>797 (793–801)</td><td>3896 (3879–3909)</td><td>—</td></tr>
+</tbody></table></div>
+<h2>The first minute (0–60 s)</h2>
+<div class="scroll" role="region" aria-label="The first minute (0–60 s): 200 of 200 autopilot runs entered; distance at entry 20 (20–20) m" tabindex="0"><table><caption>The first minute (0–60 s): 200 of 200 autopilot runs entered; distance at entry 20 (20–20) m</caption><thead><tr><th scope="col">ID</th><th scope="col" class="text">Metric</th><th scope="col" class="text">Target</th><th scope="col">autopilot</th><th scope="col">Verdict</th><th scope="col">n</th><th scope="col">baseline</th><th scope="col">random</th><th scope="col">cautious</th><th scope="col">greedy</th><th scope="col">fast</th></tr></thead><tbody>
+<tr><th scope="row">spread</th><td class="text">Fire head spread speed, jumps excluded (m/s)</td><td class="text">2.5–5.5</td><td>7.6</td><td class="off">▲ above</td><td>200</td><td>7.6</td><td>7.3</td><td>7.4</td><td>7.6</td><td>8.4</td></tr>
+<tr><th scope="row">chase</th><td class="text">Chase ratio: fire head's net advance ÷ the fox's own (per run)</td><td class="text">0.40–0.80</td><td>0.94</td><td class="off">▲ above</td><td>189</td><td>1.02</td><td>0.94</td><td>0.94</td><td>0.94</td><td>0.94</td></tr>
+<tr><th scope="row">gap</th><td class="text">Fire gap, fox to wild head (m): median · p10</td><td class="text">30–80 · ≥ 15</td><td>54 · 29</td><td>✓ within</td><td>200</td><td>24 · 12</td><td>63 · 33</td><td>47 · 25</td><td>49 · 25</td><td>68 · 47</td></tr>
+<tr><th scope="row">spots</th><td class="text">Spot fires per run in the stage</td><td class="text">≤ 1</td><td>7.0</td><td class="off">▲ above</td><td>200</td><td>5.0</td><td>6.0</td><td>7.0</td><td>7.0</td><td>7.0</td></tr>
+<tr><th scope="row">heatMean</th><td class="text">Heat, mean</td><td class="text">≤ 0.05</td><td>0.00</td><td>✓ within</td><td>719800</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+<tr><th scope="row">heatP90</th><td class="text">Heat, p90</td><td class="text">≤ 0.15</td><td>0.00</td><td>✓ within</td><td>719800</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+<tr><th scope="row">heatWarn</th><td class="text">Share of time at or above HEAT_WARN</td><td class="text">≤ 0.5 %</td><td>0.0 %</td><td>✓ within</td><td>719800</td><td>0.1 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="row">firstAnimal</th><td class="text">First joinable animal arrives (s)</td><td class="text">≤ 10</td><td>1.9</td><td>✓ within</td><td>200</td><td>2.2</td><td>1.9</td><td>1.9</td><td>1.9</td><td>1.3</td></tr>
+<tr><th scope="row">firstEmber</th><td class="text">First ember that matters arrives (s)</td><td class="text">≤ 25</td><td>8.0</td><td>✓ within</td><td>200</td><td>8.1</td><td>7.9</td><td>7.9</td><td>7.9</td><td>7.9</td></tr>
+<tr><th scope="row">firstRefuge</th><td class="text">First terrain refuge arrives (s)</td><td class="text">12–30</td><td>12.3</td><td>✓ within</td><td>200</td><td>15.0</td><td>11.2</td><td>12.3</td><td>13.0</td><td>9.6</td></tr>
+<tr><th scope="row">allThree</th><td class="text">Seeds where an animal, an ember and a refuge all arrive in the stage</td><td class="text">≥ 90 %</td><td>100.0 %</td><td>✓ within</td><td>200</td><td>99.5 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td></tr>
+<tr><th scope="row">gapMedian</th><td class="text">Time between decisions, median (s)</td><td class="text">5–12</td><td>5.3</td><td>✓ within</td><td>1807</td><td>6.5</td><td>4.5</td><td>5.3</td><td>5.4</td><td>4.0</td></tr>
+<tr><th scope="row">gapP90</th><td class="text">Time between decisions, p90 (s)</td><td class="text">≤ 18</td><td>10.2</td><td>✓ within</td><td>1807</td><td>11.7</td><td>9.4</td><td>10.6</td><td>9.8</td><td>8.7</td></tr>
+<tr><th scope="row">gapMax</th><td class="text">Longest time between decisions (s)</td><td class="text">≤ 25</td><td>17.3</td><td>✓ within</td><td>1807</td><td>19.3</td><td>18.1</td><td>19.3</td><td>17.9</td><td>17.9</td></tr>
+<tr><th scope="row">perMin</th><td class="text">Decisions per minute</td><td class="text">4–8</td><td>10.0</td><td class="off">▲ above</td><td>200</td><td>8.9</td><td>11.8</td><td>10.0</td><td>9.9</td><td>12.9</td></tr>
+<tr><th scope="row">firstRefugeAt</th><td class="text">First terrain refuge's near edge, measured from the fox's start (m)</td><td class="text">120–200</td><td>160</td><td>✓ within</td><td>200</td><td>160</td><td>160</td><td>160</td><td>160</td><td>160</td></tr>
+<tr><th scope="row">spacing</th><td class="text">Refuge spacing, edge to edge (m): median</td><td class="text">150–260</td><td>300</td><td class="off">▲ above</td><td>401</td><td>300</td><td>300</td><td>300</td><td>300</td><td>300</td></tr>
+<tr><th scope="row">alive60</th><td class="text">Autopilot runs alive at 60 s</td><td class="text">≥ 99 %</td><td>100.0 %</td><td>✓ within</td><td>200</td><td>78.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td></tr>
+<tr><th scope="row">idle60</th><td class="text">Hands-off runs alive at 60 s</td><td class="text">≥ 90 %</td><td>78.0 % (baseline)</td><td class="off">▼ below</td><td>200</td><td>78.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td><td>100.0 %</td></tr>
+<tr><th scope="rowgroup" colspan="11">Reported, no target</th></tr><tr><th scope="row">chaseSpeed</th><td class="text">Chase speed, fire head net advance (m/s, median per run)</td><td class="text">—</td><td>9.7</td><td></td><td>189</td><td>8.5</td><td>10.8</td><td>9.4</td><td>9.4</td><td>12.2</td></tr>
+<tr><th scope="row">rubberBands</th><td class="text">Rubber-band ignitions per run (median)</td><td class="text">—</td><td>2.0</td><td></td><td>200</td><td>0.0</td><td>3.0</td><td>2.0</td><td>2.0</td><td>8.0</td></tr>
+<tr><th scope="row">noFire</th><td class="text">No-fire seconds (all runs)</td><td class="text">—</td><td>299.0</td><td></td><td>200</td><td>460.0</td><td>1511.0</td><td>441.0</td><td>282.0</td><td>5.0</td></tr>
+<tr><th scope="row">quietTail</th><td class="text">Quiet tail, last decision to the run's end (s): median · longest</td><td class="text">—</td><td>— · —</td><td></td><td>0</td><td>5.2 · 14.6</td><td>— · —</td><td>— · —</td><td>— · —</td><td>— · —</td></tr>
+</tbody></table></div>
+<h2>Minutes 2–5 (60–300 s)</h2>
+<div class="scroll" role="region" aria-label="Minutes 2–5 (60–300 s): 200 of 200 autopilot runs entered; distance at entry 636 (622–652) m" tabindex="0"><table><caption>Minutes 2–5 (60–300 s): 200 of 200 autopilot runs entered; distance at entry 636 (622–652) m</caption><thead><tr><th scope="col">ID</th><th scope="col" class="text">Metric</th><th scope="col" class="text">Target</th><th scope="col">autopilot</th><th scope="col">Verdict</th><th scope="col">n</th><th scope="col">baseline</th><th scope="col">random</th><th scope="col">cautious</th><th scope="col">greedy</th><th scope="col">fast</th></tr></thead><tbody>
+<tr><th scope="row">spread</th><td class="text">Fire head spread speed, jumps excluded (m/s)</td><td class="text">4.0–7.5</td><td>9.5</td><td class="off">▲ above</td><td>200</td><td>7.7</td><td>8.1</td><td>9.0</td><td>9.3</td><td>10.4</td></tr>
+<tr><th scope="row">chase</th><td class="text">Chase ratio</td><td class="text">0.85–1.00</td><td>1.02</td><td class="off">▲ above</td><td>182</td><td>1.07</td><td>1.03</td><td>1.02</td><td>1.03</td><td>1.03</td></tr>
+<tr><th scope="row">gap</th><td class="text">Fire gap (m): median · p10</td><td class="text">20–50 · ≥ 8</td><td>23 · 12</td><td>✓ within</td><td>200</td><td>25 · 6</td><td>54 · 13</td><td>23 · 12</td><td>22 · 11</td><td>51 · 12</td></tr>
+<tr><th scope="row">heatMean</th><td class="text">Heat, mean</td><td class="text">0.08–0.20</td><td>0.00</td><td class="off">▼ below</td><td>2631574</td><td>0.02</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+<tr><th scope="row">heatP90</th><td class="text">Heat, p90</td><td class="text">0.30–0.55</td><td>0.00</td><td class="off">▼ below</td><td>2631574</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td></tr>
+<tr><th scope="row">heatWarn</th><td class="text">Share of time at or above HEAT_WARN</td><td class="text">0.5–3 %</td><td>0.1 %</td><td class="off">▼ below</td><td>2631574</td><td>0.7 %</td><td>0.2 %</td><td>0.1 %</td><td>0.1 %</td><td>0.2 %</td></tr>
+<tr><th scope="row">gapMedian</th><td class="text">Time between decisions, median (s)</td><td class="text">5–10</td><td>4.6</td><td class="off">▼ below</td><td>7802</td><td>7.1</td><td>4.0</td><td>4.6</td><td>4.8</td><td>4.6</td></tr>
+<tr><th scope="row">gapP90</th><td class="text">Time between decisions, p90 (s)</td><td class="text">≤ 15</td><td>12.5</td><td>✓ within</td><td>7802</td><td>17.5</td><td>11.0</td><td>12.7</td><td>13.1</td><td>12.9</td></tr>
+<tr><th scope="row">gapMax</th><td class="text">Longest time between decisions (s)</td><td class="text">≤ 25</td><td>19.4</td><td>✓ within</td><td>7802</td><td>24.2</td><td>19.3</td><td>24.5</td><td>21.4</td><td>29.2</td></tr>
+<tr><th scope="row">perMin</th><td class="text">Decisions per minute</td><td class="text">6–10</td><td>10.7</td><td class="off">▲ above</td><td>200</td><td>6.9</td><td>12.2</td><td>10.5</td><td>10.2</td><td>10.1</td></tr>
+<tr><th scope="row">spacing</th><td class="text">Refuge spacing (m): median · p10 · p90</td><td class="text">220–320 · ≥ 180 · ≤ 380</td><td>298 · 237 · 366</td><td>✓ within</td><td>1510</td><td>298 · 237 · 366</td><td>298 · 237 · 366</td><td>298 · 237 · 366</td><td>298 · 237 · 366</td><td>298 · 237 · 366</td></tr>
+<tr><th scope="row">alive300</th><td class="text">Autopilot runs alive at 300 s</td><td class="text">75–95 %</td><td>46.0 %</td><td class="off">▼ below</td><td>200</td><td>0.0 %</td><td>44.5 %</td><td>40.5 %</td><td>15.5 %</td><td>13.0 %</td></tr>
+<tr><th scope="rowgroup" colspan="11">Reported, no target</th></tr><tr><th scope="row">chaseSpeed</th><td class="text">Chase speed, fire head net advance (m/s, median per run)</td><td class="text">—</td><td>11.4</td><td></td><td>182</td><td>8.9</td><td>12.0</td><td>11.0</td><td>11.0</td><td>13.2</td></tr>
+<tr><th scope="row">spots</th><td class="text">Spot fires per run (median)</td><td class="text">—</td><td>46.0</td><td></td><td>200</td><td>5.0</td><td>33.0</td><td>50.0</td><td>35.0</td><td>47.0</td></tr>
+<tr><th scope="row">rubberBands</th><td class="text">Rubber-band ignitions per run (median)</td><td class="text">—</td><td>5.0</td><td></td><td>200</td><td>1.0</td><td>8.5</td><td>4.0</td><td>4.0</td><td>9.0</td></tr>
+<tr><th scope="row">noFire</th><td class="text">No-fire seconds (all runs)</td><td class="text">—</td><td>2179.0</td><td></td><td>200</td><td>405.0</td><td>13443.0</td><td>2976.0</td><td>2017.0</td><td>329.0</td></tr>
+<tr><th scope="row">quietTail</th><td class="text">Quiet tail, last decision to the run's end (s): median · longest</td><td class="text">—</td><td>3.6 · 15.4</td><td></td><td>108</td><td>6.0 · 21.9</td><td>4.6 · 16.5</td><td>3.9 · 18.1</td><td>3.3 · 16.2</td><td>3.9 · 22.2</td></tr>
+</tbody></table></div>
+<h2>Minutes 5–10 (300–600 s)</h2>
+<div class="scroll" role="region" aria-label="Minutes 5–10 (300–600 s): 92 of 200 autopilot runs entered; distance at entry 3306 (3262–3358) m" tabindex="0"><table><caption>Minutes 5–10 (300–600 s): 92 of 200 autopilot runs entered; distance at entry 3306 (3262–3358) m</caption><thead><tr><th scope="col">ID</th><th scope="col" class="text">Metric</th><th scope="col" class="text">Target</th><th scope="col">autopilot</th><th scope="col">Verdict</th><th scope="col">n</th><th scope="col">baseline</th><th scope="col">random</th><th scope="col">cautious</th><th scope="col">greedy</th><th scope="col">fast</th></tr></thead><tbody>
+<tr><th scope="row">spread</th><td class="text">Fire head spread speed, jumps excluded (m/s)</td><td class="text">6.0–9.0</td><td>11.7</td><td class="off">▲ above</td><td>76</td><td>—</td><td>8.9</td><td>11.0</td><td>11.9</td><td>11.8</td></tr>
+<tr><th scope="row">chase</th><td class="text">Chase ratio</td><td class="text">0.90–1.00</td><td>1.04</td><td class="off">▲ above</td><td>71</td><td>—</td><td>1.03</td><td>1.04</td><td>1.08</td><td>1.07</td></tr>
+<tr><th scope="row">gap</th><td class="text">Fire gap (m): median · p10</td><td class="text">15–35 · ≥ 5</td><td>12 · 5</td><td class="off">▼ below</td><td>92</td><td>— · —</td><td>22 · 5</td><td>13 · 4</td><td>12 · 3</td><td>12 · 4</td></tr>
+<tr><th scope="row">heatMean</th><td class="text">Heat, mean</td><td class="text">0.15–0.30</td><td>0.02</td><td class="off">▼ below</td><td>273919</td><td>—</td><td>0.01</td><td>0.02</td><td>0.04</td><td>0.02</td></tr>
+<tr><th scope="row">heatP90</th><td class="text">Heat, p90</td><td class="text">0.45–0.70</td><td>0.00</td><td class="off">▼ below</td><td>273919</td><td>—</td><td>0.00</td><td>0.00</td><td>0.01</td><td>0.00</td></tr>
+<tr><th scope="row">heatWarn</th><td class="text">Share of time at or above HEAT_WARN</td><td class="text">2–6 %</td><td>0.7 %</td><td class="off">▼ below</td><td>273919</td><td>—</td><td>0.5 %</td><td>1.0 %</td><td>1.3 %</td><td>1.0 %</td></tr>
+<tr><th scope="row">gapMedian</th><td class="text">Time between decisions, median (s)</td><td class="text">4–8</td><td>4.7</td><td>✓ within</td><td>836</td><td>—</td><td>4.2</td><td>4.7</td><td>5.5</td><td>4.1</td></tr>
+<tr><th scope="row">gapP90</th><td class="text">Time between decisions, p90 (s)</td><td class="text">≤ 12</td><td>11.6</td><td>✓ within</td><td>836</td><td>—</td><td>11.2</td><td>11.8</td><td>11.7</td><td>12.7</td></tr>
+<tr><th scope="row">gapMax</th><td class="text">Longest time between decisions (s)</td><td class="text">≤ 20</td><td>17.3</td><td>✓ within</td><td>836</td><td>—</td><td>18.0</td><td>21.8</td><td>18.1</td><td>21.2</td></tr>
+<tr><th scope="row">perMin</th><td class="text">Decisions per minute</td><td class="text">8–12</td><td>11.0</td><td>✓ within</td><td>92</td><td>—</td><td>11.8</td><td>10.5</td><td>10.1</td><td>10.4</td></tr>
+<tr><th scope="row">spacing</th><td class="text">Refuge spacing (m): median · p90</td><td class="text">260–360 · ≤ 450</td><td>290 · 358</td><td>✓ within</td><td>116</td><td>290 · 358</td><td>290 · 358</td><td>290 · 358</td><td>290 · 358</td><td>290 · 358</td></tr>
+<tr><th scope="row">alive600</th><td class="text">Autopilot runs alive at 600 s</td><td class="text">30–60 %</td><td>0.0 %</td><td class="off">▼ below</td><td>200</td><td>0.0 %</td><td>1.5 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="rowgroup" colspan="11">Reported, no target</th></tr><tr><th scope="row">chaseSpeed</th><td class="text">Chase speed, fire head net advance (m/s, median per run)</td><td class="text">—</td><td>12.4</td><td></td><td>71</td><td>—</td><td>12.1</td><td>11.8</td><td>12.4</td><td>13.5</td></tr>
+<tr><th scope="row">spots</th><td class="text">Spot fires per run (median)</td><td class="text">—</td><td>9.5</td><td></td><td>92</td><td>—</td><td>14.0</td><td>9.0</td><td>4.0</td><td>7.0</td></tr>
+<tr><th scope="row">rubberBands</th><td class="text">Rubber-band ignitions per run (median)</td><td class="text">—</td><td>0.0</td><td></td><td>92</td><td>—</td><td>2.0</td><td>0.0</td><td>0.0</td><td>0.0</td></tr>
+<tr><th scope="row">noFire</th><td class="text">No-fire seconds (all runs)</td><td class="text">—</td><td>305.0</td><td></td><td>92</td><td>0.0</td><td>3834.0</td><td>272.0</td><td>21.0</td><td>10.0</td></tr>
+<tr><th scope="row">quietTail</th><td class="text">Quiet tail, last decision to the run's end (s): median · longest</td><td class="text">—</td><td>3.5 · 14.1</td><td></td><td>92</td><td>— · —</td><td>3.3 · 13.3</td><td>3.3 · 13.5</td><td>3.4 · 11.5</td><td>4.5 · 14.0</td></tr>
+</tbody></table></div>
+<h2>Minute 10 on (600 s to the cap)</h2>
+<div class="scroll" role="region" aria-label="Minute 10 on (600 s to the cap): no run reached 600 s (0 of 200 autopilot runs)" tabindex="0"><table><caption>Minute 10 on (600 s to the cap): no run reached 600 s (0 of 200 autopilot runs)</caption><thead><tr><th scope="col">ID</th><th scope="col" class="text">Metric</th><th scope="col" class="text">Target</th><th scope="col">autopilot</th><th scope="col">Verdict</th><th scope="col">n</th><th scope="col">baseline</th><th scope="col">random</th><th scope="col">cautious</th><th scope="col">greedy</th><th scope="col">fast</th></tr></thead><tbody>
+<tr><th scope="row">spread</th><td class="text">Fire head spread speed, jumps excluded (m/s)</td><td class="text">7.5–10.0</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>11.1</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">chase</th><td class="text">Chase ratio</td><td class="text">0.95–1.00</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">gap</th><td class="text">Fire gap (m): median · p10</td><td class="text">10–30 · ≥ 3</td><td>— · —</td><td>— no data</td><td>0</td><td>— · —</td><td>6 · −2</td><td>— · —</td><td>— · —</td><td>— · —</td></tr>
+<tr><th scope="row">heatMean</th><td class="text">Heat, mean</td><td class="text">0.25–0.40</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>0.05</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">heatP90</th><td class="text">Heat, p90</td><td class="text">0.60–0.85</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>0.02</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">heatWarn</th><td class="text">Share of time at or above HEAT_WARN</td><td class="text">5–12 %</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>2.5 %</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">gapMedian</th><td class="text">Time between decisions, median (s)</td><td class="text">3–7</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>3.6</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">gapP90</th><td class="text">Time between decisions, p90 (s)</td><td class="text">≤ 10</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>11.3</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">gapMax</th><td class="text">Longest time between decisions (s)</td><td class="text">≤ 15</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>14.4</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">perMin</th><td class="text">Decisions per minute</td><td class="text">9–14</td><td>—</td><td>— no data</td><td>0</td><td>—</td><td>10.6</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">spacing</th><td class="text">Refuge spacing (m): median · p90</td><td class="text">300–420 · ≤ 500</td><td>— · —</td><td>— no data</td><td>0</td><td>— · —</td><td>— · —</td><td>— · —</td><td>— · —</td><td>— · —</td></tr>
+<tr><th scope="row">aliveCap</th><td class="text">Autopilot runs alive at the 900 s cap</td><td class="text">5–25 %</td><td>0.0 %</td><td class="off">▼ below</td><td>200</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td><td>0.0 %</td></tr>
+<tr><th scope="rowgroup" colspan="11">Reported, no target</th></tr><tr><th scope="row">chaseSpeed</th><td class="text">Chase speed, fire head net advance (m/s, median per run)</td><td class="text">—</td><td>—</td><td></td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">spots</th><td class="text">Spot fires per run (median)</td><td class="text">—</td><td>—</td><td></td><td>0</td><td>—</td><td>2.0</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">rubberBands</th><td class="text">Rubber-band ignitions per run (median)</td><td class="text">—</td><td>—</td><td></td><td>0</td><td>—</td><td>0.0</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><th scope="row">noFire</th><td class="text">No-fire seconds (all runs)</td><td class="text">—</td><td>0.0</td><td></td><td>0</td><td>0.0</td><td>19.0</td><td>0.0</td><td>0.0</td><td>0.0</td></tr>
+<tr><th scope="row">quietTail</th><td class="text">Quiet tail, last decision to the run's end (s): median · longest</td><td class="text">—</td><td>— · —</td><td></td><td>0</td><td>— · —</td><td>7.8 · 9.3</td><td>— · —</td><td>— · —</td><td>— · —</td></tr>
+</tbody></table></div>
+<h2>Refuge spacing by distance</h2>
+<div class="scroll" role="region" aria-label="Terrain refuge spacing, edge to edge (m), per 500 m band of the earlier refuge; the same for every policy" tabindex="0"><table><caption>Terrain refuge spacing, edge to edge (m), per 500 m band of the earlier refuge; the same for every policy</caption><thead><tr><th scope="col">Band (m)</th><th scope="col">Pairs</th><th scope="col">Median</th><th scope="col">p10</th><th scope="col">p90</th></tr></thead><tbody>
+<tr><th scope="row">0–500</th><td>305</td><td>300</td><td>233</td><td>366</td></tr>
+<tr><th scope="row">500–1000</th><td>314</td><td>297</td><td>236</td><td>366</td></tr>
+<tr><th scope="row">1000–1500</th><td>336</td><td>298</td><td>234</td><td>366</td></tr>
+<tr><th scope="row">1500–2000</th><td>315</td><td>298</td><td>239</td><td>364</td></tr>
+<tr><th scope="row">2000–2500</th><td>320</td><td>305</td><td>236</td><td>368</td></tr>
+<tr><th scope="row">2500–3000</th><td>289</td><td>296</td><td>237</td><td>366</td></tr>
+<tr><th scope="row">3000–3500</th><td>218</td><td>295</td><td>235</td><td>363</td></tr>
+<tr><th scope="row">3500–4000</th><td>127</td><td>287</td><td>235</td><td>362</td></tr>
+<tr><th scope="row">4000–4500</th><td>67</td><td>293</td><td>237</td><td>368</td></tr>
+<tr><th scope="row">4500–5000</th><td>44</td><td>291</td><td>245</td><td>358</td></tr>
+<tr><th scope="row">5000–5500</th><td>27</td><td>272</td><td>238</td><td>335</td></tr>
+<tr><th scope="row">5500–6000</th><td>13</td><td>283</td><td>244</td><td>328</td></tr>
+<tr><th scope="row">6000–6500</th><td>4</td><td>340</td><td>301</td><td>357</td></tr>
+<tr><th scope="row">6500–7000</th><td>4</td><td>300</td><td>256</td><td>357</td></tr>
+<tr><th scope="row">7000–7500</th><td>1</td><td>237</td><td>237</td><td>237</td></tr>
+</tbody></table></div>
+<h2>Heat at the end of a run</h2>
+<div class="scroll" role="region" aria-label="Runs that end in heat: the fox's heat over their last 10 s, by the stage they ended in" tabindex="0"><table><caption>Runs that end in heat: the fox's heat over their last 10 s, by the stage they ended in</caption><thead><tr><th scope="col">Policy</th><th scope="col" class="text">Ended in</th><th scope="col">Heat deaths</th><th scope="col">Mean heat</th><th scope="col">p90 heat</th><th scope="col">At or above warning</th><th scope="col">Warning time (s), median</th><th scope="col">p10–p90</th></tr></thead><tbody>
+<tr><th scope="row">autopilot</th><td class="text">Minutes 2–5</td><td>108</td><td>0.07</td><td>0.29</td><td>3.5 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">autopilot</th><td class="text">Minutes 5–10</td><td>92</td><td>0.08</td><td>0.35</td><td>3.7 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">autopilot</th><td class="text">All stages</td><td>200</td><td>0.08</td><td>0.32</td><td>3.6 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">baseline</th><td class="text">The first minute</td><td>44</td><td>0.07</td><td>0.30</td><td>3.5 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">baseline</th><td class="text">Minutes 2–5</td><td>156</td><td>0.07</td><td>0.28</td><td>3.4 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">baseline</th><td class="text">All stages</td><td>200</td><td>0.07</td><td>0.29</td><td>3.4 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">random</th><td class="text">Minutes 2–5</td><td>111</td><td>0.10</td><td>0.47</td><td>4.6 %</td><td>0.3</td><td>0.2–0.6</td></tr>
+<tr><th scope="row">random</th><td class="text">Minutes 5–10</td><td>86</td><td>0.09</td><td>0.42</td><td>4.1 %</td><td>0.3</td><td>0.3–0.5</td></tr>
+<tr><th scope="row">random</th><td class="text">Minute 10 on</td><td>3</td><td>0.09</td><td>0.42</td><td>4.8 %</td><td>0.3</td><td>0.3–0.7</td></tr>
+<tr><th scope="row">random</th><td class="text">All stages</td><td>200</td><td>0.09</td><td>0.45</td><td>4.4 %</td><td>0.3</td><td>0.3–0.6</td></tr>
+<tr><th scope="row">cautious</th><td class="text">Minutes 2–5</td><td>119</td><td>0.07</td><td>0.24</td><td>3.1 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">cautious</th><td class="text">Minutes 5–10</td><td>81</td><td>0.08</td><td>0.34</td><td>3.3 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">cautious</th><td class="text">All stages</td><td>200</td><td>0.07</td><td>0.29</td><td>3.2 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">greedy</th><td class="text">Minutes 2–5</td><td>169</td><td>0.07</td><td>0.29</td><td>3.2 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">greedy</th><td class="text">Minutes 5–10</td><td>31</td><td>0.09</td><td>0.42</td><td>3.2 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">greedy</th><td class="text">All stages</td><td>200</td><td>0.08</td><td>0.32</td><td>3.2 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">fast</th><td class="text">Minutes 2–5</td><td>174</td><td>0.08</td><td>0.37</td><td>3.4 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="row">fast</th><td class="text">Minutes 5–10</td><td>26</td><td>0.08</td><td>0.38</td><td>3.5 %</td><td>0.3</td><td>0.3–0.4</td></tr>
+<tr><th scope="row">fast</th><td class="text">All stages</td><td>200</td><td>0.08</td><td>0.37</td><td>3.4 %</td><td>0.3</td><td>0.2–0.3</td></tr>
+<tr><th scope="rowgroup" colspan="8">Judged</th></tr><tr><th scope="row">Target (autopilot)</th><td class="text">All stages</td><td></td><td></td><td></td><td></td><td>warnS ≥ 3</td><td></td></tr>
+<tr><th scope="row">Verdict (autopilot)</th><td class="text">All stages</td><td></td><td></td><td></td><td></td><td class="off">▼ below</td><td></td></tr>
+</tbody></table></div>
+<h2>Decision variety (first 300 s)</h2>
+<div class="scroll" role="region" aria-label="Decision variety over each policy's first-6 openings (first 300 s)" tabindex="0"><table><caption>Decision variety over each policy's first-6 openings (first 300 s)</caption><thead><tr><th scope="col">Policy</th><th scope="col">N</th><th scope="col">Modal share</th><th scope="col">Distinct share</th><th scope="col">Entropy</th><th scope="col">Edit distance</th><th scope="col">Fewer than 6</th></tr></thead><tbody>
+<tr><th scope="row">Target (autopilot)</th><td>—</td><td>≤ 10 %</td><td>≥ 60 %</td><td>≥ 0.80</td><td>≥ 3.0</td><td>—</td></tr>
+<tr><th scope="row">autopilot</th><td>200</td><td>55.0 %</td><td>7.5 %</td><td>0.29</td><td>0.86</td><td>0</td></tr>
+<tr><th scope="row">random</th><td>200</td><td>55.0 %</td><td>7.0 %</td><td>0.28</td><td>0.93</td><td>0</td></tr>
+<tr><th scope="row">baseline</th><td>200</td><td>50.0 %</td><td>10.5 %</td><td>0.36</td><td>1.30</td><td>14</td></tr>
+<tr><th scope="row">Verdict (autopilot)</th><td></td><td class="off">▲ above</td><td class="off">▼ below</td><td class="off">▼ below</td><td class="off">▼ below</td><td></td></tr>
+</tbody></table></div>
+<h3>Most common openings</h3>
+<div class="scroll" role="region" aria-label="Most common openings: autopilot" tabindex="0"><table><caption>Most common openings: autopilot</caption><thead><tr><th scope="col">Rank</th><th scope="col" class="text">Opening</th><th scope="col">Seeds</th><th scope="col">Share</th></tr></thead><tbody>
+<tr><th scope="row">1</th><td class="text">animal → ember → stream → animal → owlet → animal</td><td>110</td><td>55.0 %</td></tr>
+<tr><th scope="row">2</th><td class="text">animal → ember → stream+worth → animal → owlet → animal</td><td>37</td><td>18.5 %</td></tr>
+<tr><th scope="row">3</th><td class="text">animal → ember → stream+pressed → animal → owlet → animal</td><td>22</td><td>11.0 %</td></tr>
+<tr><th scope="row">4</th><td class="text">animal → ember → stream → animal → owlet → ember</td><td>7</td><td>3.5 %</td></tr>
+<tr><th scope="row">5</th><td class="text">animal → ember → stream+worth → animal → owlet → ember</td><td>6</td><td>3.0 %</td></tr>
+</tbody></table></div>
+<div class="scroll" role="region" aria-label="Most common openings: random" tabindex="0"><table><caption>Most common openings: random</caption><thead><tr><th scope="col">Rank</th><th scope="col" class="text">Opening</th><th scope="col">Seeds</th><th scope="col">Share</th></tr></thead><tbody>
+<tr><th scope="row">1</th><td class="text">animal → ember → stream → animal → owlet → animal</td><td>110</td><td>55.0 %</td></tr>
+<tr><th scope="row">2</th><td class="text">animal → ember → stream → animal → owlet → ember</td><td>40</td><td>20.0 %</td></tr>
+<tr><th scope="row">3</th><td class="text">animal → ember → stream+worth → animal → owlet → animal</td><td>20</td><td>10.0 %</td></tr>
+<tr><th scope="row">4</th><td class="text">animal → ember → stream+worth → animal → owlet → ember</td><td>7</td><td>3.5 %</td></tr>
+<tr><th scope="row">5</th><td class="text">animal → ember → stream+pressed → animal → owlet → animal</td><td>6</td><td>3.0 %</td></tr>
+</tbody></table></div>
+<div class="scroll" role="region" aria-label="Most common openings: baseline" tabindex="0"><table><caption>Most common openings: baseline</caption><thead><tr><th scope="col">Rank</th><th scope="col" class="text">Opening</th><th scope="col">Seeds</th><th scope="col">Share</th></tr></thead><tbody>
+<tr><th scope="row">1</th><td class="text">animal → ember → stream+worth+pressed → animal → owlet → animal</td><td>100</td><td>50.0 %</td></tr>
+<tr><th scope="row">2</th><td class="text">animal → ember → stream+worth → animal → owlet → animal</td><td>19</td><td>9.5 %</td></tr>
+<tr><th scope="row">3</th><td class="text">animal → ember → stream+worth+pressed → animal → owlet → ember</td><td>19</td><td>9.5 %</td></tr>
+<tr><th scope="row">4</th><td class="text">animal → ember → stream+pressed → animal → owlet → animal</td><td>18</td><td>9.0 %</td></tr>
+<tr><th scope="row">5</th><td class="text">animal → ember → ember → stream+pressed → animal → owlet</td><td>8</td><td>4.0 %</td></tr>
+</tbody></table></div>
+<h3>Token legend</h3>
+<dl><dt>stream, rock</dt><dd>A terrain refuge comes into view (35 m ahead). Meadows are made by the player and never count.</dd>
+<dt>+worth</dt><dd>Followers in line plus a carried ember reach 2: the refuge is worth a backburn.</dd>
+<dt>+pressed</dt><dd>The fire gap is smaller than the distance to the refuge: the fire is closer behind than the refuge is ahead.</dd>
+<dt>animal</dt><dd>A rabbit or deer not yet following comes into view and could join the line.</dd>
+<dt>owlet</dt><dd>An owlet calls from behind. It slows the fox when carried, so the type carries the cost.</dd>
+<dt>ember</dt><dd>A drift comes into view with the mouth empty and an idle terrain refuge within 119 m ahead of it (ember life × cruise).</dd>
+<dt>Alphabet</dt><dd>stream, stream+worth, stream+pressed, stream+worth+pressed, rock, rock+worth, rock+pressed, rock+worth+pressed, animal, owlet, ember</dd></dl>
+<h2>How play style moves the curve</h2>
+<div class="scroll" role="region" aria-label="R4 personas against the reference player (medians per run unless noted)" tabindex="0"><table><caption>R4 personas against the reference player (medians per run unless noted)</caption><thead><tr><th scope="col">Policy</th><th scope="col">Alive at 300 s</th><th scope="col">Alive at 600 s</th><th scope="col">Median end (s)</th><th scope="col">Distance (m)</th><th scope="col">Animals saved</th><th scope="col">Refuges protected</th><th scope="col">Spread, The first minute (m/s)</th><th scope="col">Spread, Minutes 2–5 (m/s)</th><th scope="col">Spread, Minutes 5–10 (m/s)</th><th scope="col">Spread, Minute 10 on (m/s)</th><th scope="col">Heat mean, The first minute</th><th scope="col">Heat mean, Minutes 2–5</th><th scope="col">Heat mean, Minutes 5–10</th><th scope="col">Heat mean, Minute 10 on</th><th scope="col">Gap median, The first minute (s)</th><th scope="col">Gap median, Minutes 2–5 (s)</th><th scope="col">Gap median, Minutes 5–10 (s)</th><th scope="col">Gap median, Minute 10 on (s)</th></tr></thead><tbody>
+<tr><th scope="row">autopilot</th><td>46.0 %</td><td>0.0 %</td><td>294.8</td><td>3243</td><td>16.0</td><td>4.0</td><td>7.6</td><td>9.5</td><td>11.7</td><td>—</td><td>0.00</td><td>0.00</td><td>0.02</td><td>—</td><td>5.3</td><td>4.6</td><td>4.7</td><td>—</td></tr>
+<tr><th scope="row">cautious</th><td>40.5 %</td><td>0.0 %</td><td>290.0</td><td>3074</td><td>14.0</td><td>3.0</td><td>7.4</td><td>9.0</td><td>11.0</td><td>—</td><td>0.00</td><td>0.00</td><td>0.02</td><td>—</td><td>5.3</td><td>4.6</td><td>4.7</td><td>—</td></tr>
+<tr><th scope="row">greedy</th><td>15.5 %</td><td>0.0 %</td><td>251.9</td><td>2660</td><td>14.0</td><td>3.0</td><td>7.6</td><td>9.3</td><td>11.9</td><td>—</td><td>0.00</td><td>0.00</td><td>0.04</td><td>—</td><td>5.4</td><td>4.8</td><td>5.5</td><td>—</td></tr>
+<tr><th scope="row">fast</th><td>13.0 %</td><td>0.0 %</td><td>258.4</td><td>3332</td><td>11.0</td><td>0.0</td><td>8.4</td><td>10.4</td><td>11.8</td><td>—</td><td>0.00</td><td>0.00</td><td>0.02</td><td>—</td><td>4.0</td><td>4.6</td><td>4.1</td><td>—</td></tr>
+</tbody></table></div>
+<h2>How each number is measured</h2>
+<dl><dt>Run and stages</dt><dd>One seed under one policy, capped at 54,000 steps (15 min). Stages are [0, 60), [60, 300), [300, 600) and [600, 900] s; a step at a boundary belongs to the later stage. Stage values are over the runs alive at the stage's start.</dd>
+<dt>Survival</dt><dd>Alive at b if the run's last step came after b, or it reached the cap. A run ending exactly at b is not alive at b.</dd>
+<dt>Fire head</dt><dd>wildFrontX: the rightmost column burning as wildfire. Backburns never count.</dd>
+<dt>Spread speed</dt><dd>Per whole second, the head's advance. Seconds with an advance above FIRE.ROS_CAP, a spot fire or a rubber-band ignition are jumps, excluded; seconds with no wild fire are excluded and counted. Mean per run, with at least 10 seconds counted; the target is on the median run.</dd>
+<dt>Chase ratio and speed</dt><dd>The head's net advance over the stage ÷ the fox's own (ratio), or ÷ the time lived in it (m/s). No value when the run lived under 10 s in the stage, the fox didn't advance, or there was no wild fire at either end.</dd>
+<dt>Fire gap</dt><dd>fox.x − wildFrontX per step: median and p10 per run, over steps with wild fire; the target is on the median run.</dd>
+<dt>Heat</dt><dd>fox.heat every step, pooled over every lived step in the stage: mean, p90 (readings rounded to 0.001), and the share of steps at or above FOX.HEAT_WARN.</dd>
+<dt>End-of-run heat</dt><dd>Runs that end in heat only, by the stage they ended in: fox.heat over the last 10 s of lived steps (fewer if the run was shorter), pooled like stage heat. Warning time: from the first step of the last unbroken stretch at or above FOX.HEAT_WARN to the last step, per run; 0 if the last step was below it. The target is on the median run over all stages; fewer than 20 heat deaths gets no verdict.</dd>
+<dt>Decisions</dt><dd>An option arriving: an entity's first step within 35 m ahead of the fox, once per id. Arrivals on one step are one moment; a gap is between consecutive moments, in the later moment's stage, pooled. Per minute: arrivals ÷ minutes lived, pooled. The quiet tail is from the last moment to the run's end.</dd>
+<dt>First arrivals</dt><dd>Time of the first animal, ember and terrain refuge arrival in the first minute, per run. allThree: the share of seeds with all three.</dd>
+<dt>Refuge spacing</dt><dd>next.x0 − prev.x1 over consecutive stream and rock refuges generated up to the furthest any policy reached on the seed, pooled. A pair is in the stage in which the autopilot fox first reached the earlier refuge.</dd>
+<dt>Variety</dt><dd>Each seed's arrival tokens before 300 s; the first six are its opening. Modal and distinct shares, Shannon entropy ÷ log2(min(N, 11^6)), and mean pairwise edit distance.</dd>
+<dt>Verdicts</dt><dd>Bounds are inclusive and compared at display precision. Fewer than 20 entrants, or values, gets no verdict, except survival.</dd>
+<dt>Definitions object</dt><dd>{&quot;RECORD_VERSION&quot;:3,&quot;CAP_STEPS&quot;:54000,&quot;STAGE_STARTS&quot;:[0,60,300,600],&quot;SURVIVAL_AT&quot;:[60,300,600,900],&quot;MIN_ENTRANTS&quot;:20,&quot;MIN_SPREAD_SECONDS&quot;:10,&quot;MIN_CHASE_S&quot;:10,&quot;WORTH_K&quot;:2,&quot;VARIETY_WINDOW_S&quot;:300,&quot;VARIETY_PREFIX&quot;:6,&quot;HEAT_BIN&quot;:0.001,&quot;END_HEAT_S&quot;:10,&quot;HALF_Q&quot;:0.5,&quot;LOW_Q&quot;:0.1,&quot;HIGH_Q&quot;:0.9,&quot;BAND_M&quot;:500,&quot;CURVE_STEP_S&quot;:10,&quot;CURVE_TABLE_STEP_S&quot;:60,&quot;TOP_OPENINGS&quot;:5,&quot;HEADLINE_GAPS&quot;:5,&quot;DIGITS&quot;:{&quot;pct&quot;:1,&quot;speed&quot;:1,&quot;ratio&quot;:2,&quot;heat&quot;:2,&quot;s&quot;:1,&quot;m&quot;:0,&quot;count&quot;:1,&quot;perMin&quot;:1,&quot;entropy&quot;:2,&quot;edit&quot;:2},&quot;PCT&quot;:100,&quot;MINUTE_S&quot;:60}</dd></dl>
+<ul><li><code>docs/design/systems.md §3.11 (the targets)</code></li>
+<li><code>docs/milestones/m13/pm-spec.md (criteria and layout)</code></li>
+<li><code>docs/milestones/m13/architecture.md §3 (definitions)</code></li></ul>
+</main></body>
+</html>

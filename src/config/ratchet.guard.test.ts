@@ -98,7 +98,13 @@ const COUNTED: readonly string[] = [];
 
 const ALLOW: Readonly<Record<string, string>> = {
   'agents/contract.ts:CONTRACT_VERSION': 'protocol version',
+  'agents/ember/difficulty/definitions.ts:DIFFICULTY': 'measurement definitions, not game tuning (M13 decision 5)',
+  'agents/ember/difficulty/definitions.ts:END_HEAT_TARGETS': 'provisional difficulty targets, parity-tested against systems.md §3.11 (M13 decisions 26, 46)',
+  'agents/ember/difficulty/definitions.ts:STAGE_TARGETS': 'provisional difficulty targets, parity-tested against systems.md §3.11 (M13 decision 26)',
+  'agents/ember/difficulty/definitions.ts:VARIETY_TARGETS': 'provisional difficulty targets, parity-tested against systems.md §3.11 (M13 decision 26)',
   'agents/ember/env.ts:EMBER_MAX_STEPS': 'agent episode cap (bots, not players)',
+  'agents/ember/personas.ts:AUTOPILOT_PARAMS': 'bot policy (agents, not players)',
+  'agents/ember/personas.ts:PERSONAS': 'bot policy (agents, not players)',
   'agents/ember/policies.ts:DASH_NEAR': 'bot policy (agents, not players)',
   'agents/ember/policies.ts:DASH_SPARE': 'bot policy (agents, not players)',
   'agents/ember/policies.ts:DROP_AGAIN': 'bot policy (agents, not players)',

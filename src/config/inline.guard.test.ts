@@ -171,6 +171,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   'content/contract.ts': 'asset contract facts (budgets, tolerances), each named and allowed in ratchet.guard and held to docs/design/asset-contract.md by contract.test.ts (M9.982 decision 14)',
   'render/three/actors/view.fixture.ts': 'the actors-view test fixture shared by view.m9985 and view.m999 tests, imported only by tests (M9.99)',
   'studio-api/settings.ts': "the Character Studio's own stage numbers, never in the game's bundle (S1 decision 10)",
+  'agents/ember/difficulty/definitions.ts': 'measurement definitions and provisional targets, not game tuning; parity-tested against docs/design/systems.md §3.11 (M13 decisions 5, 26)',
 };
 
 /** Per-file inline literal counts (decision 21). Counts may only go down; lower the pin when one does. */

@@ -104,7 +104,7 @@ describe('agents CLI', { timeout: 60_000 }, () => {
   it.each([
     [['--game', 'forager', '--policy', 'greedy', '--seeds', '1-4294967295'], 'too many seeds "1-4294967295"'],
     [['--game', 'forager', '--policy', 'greedy', '--seeds', '9-2'], 'bad seeds "9-2"'],
-    [['--game', 'ember', '--policy', 'greedy'], '--policy must be one of autopilot, random, got "greedy"'],
+    [['--game', 'ember', '--policy', 'hoarder'], '--policy must be one of autopilot, baseline, cautious, fast, greedy, random, got "hoarder"'],
     [['--game', 'forager'], 'give either --policy or --external'],
     [['--game', 'forager', '--policy', 'greedy', '--max-steps', '0'], '--max-steps must be a positive number'],
     [['--game', 'forager', '--policy', 'greedy', '--wat'], "Unknown option '--wat'"],

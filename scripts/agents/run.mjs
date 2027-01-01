@@ -5,7 +5,7 @@
  *   node scripts/agents/run.mjs --game forager --external "python3 scripts/agents/sample_agent.py" --seeds 1-20
  *
  *   --game      forager | ember (required)
- *   --policy    in-process policy: forager autopilot | random | greedy; ember autopilot | random (or use --external)
+ *   --policy    in-process policy: forager autopilot | random | greedy; ember autopilot | random | baseline | cautious | greedy | fast (or use --external)
  *   --seeds     numbers and inclusive ranges, such as 1-1000,2000 (default 1-100; at most 1,000,000 seeds)
  *   --max-steps end a run after this many 1/60 s steps (default: forager 7200, 2 min; ember 18000, 5 min)
  *   --build     commit to record in every row (default: git rev-parse --short HEAD)

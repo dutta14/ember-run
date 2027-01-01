@@ -6,6 +6,8 @@ Tools and coded data for the research lane ([docs/research/](../docs/research/RE
 | --- | --- |
 | [tools/extract-decisions.mjs](tools/extract-decisions.mjs) | Extracts every decision unit from `docs/milestones/*/decisions.md` (read-only) into `data/`. Deterministic and judgment-free |
 | [tools/extract-decisions.check.mjs](tools/extract-decisions.check.mjs) | Its checks |
+| [tools/repoint-duplicates.mjs](tools/repoint-duplicates.mjs) | Re-points owner-level `duplicate` codes under codebook v1.5's R-v ([RD20](../docs/research/decisions.md)): joins only units the v1.4 codes already joined, picks each set's canonical unit by date, source and line, and logs every change. Mechanical, no coder; `node research/tools/repoint-duplicates.mjs` |
+| [tools/repoint-duplicates.check.mjs](tools/repoint-duplicates.check.mjs) | Its checks |
 | [data/](data/README.md) | Extracted and coded data |
 
 ## Commands
