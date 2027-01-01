@@ -119,7 +119,7 @@ async function main() {
         }),
       );
       const runs = seeds.length * policies.length;
-      console.error(`${runs} runs (${seeds.length} seeds × ${policies.length} policies) in ${((performance.now() - start) / 1000).toFixed(1)} s on ${workers} workers`);
+      console.error(`${runs} runs (${seeds.length} seeds × ${policies.length} policies) in ${((performance.now() - start) / 1000).toFixed(1)} s on ${workers} worker${workers === 1 ? '' : 's'}`);
     }
     const summary = summarise(agents, out);
     console.log(`build ${summary.build} · seeds ${summary.seeds.first}–${summary.seeds.last} (${summary.seeds.count}) · ${summary.policies.join(', ')} → ${path.relative(root, out) || '.'}/report.html`);
