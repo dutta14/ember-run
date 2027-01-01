@@ -7,6 +7,9 @@ import { NO_INPUT, type Input, type RefugeKind } from '../../../sim/types';
 import type { RefugeDef } from '../../../sim/terrain';
 import { World } from '../../../sim/world';
 import { ROCK_OUTCROP_3D } from '../../../config/look/three/refuges';
+import { FOLLOWERS_VIEW_3D } from '../../../config/look/actors/motion';
+import type { Species } from '../../../sim/species';
+import { FOLLOWER_MOTION } from '../species/motion';
 import type { LeaverFact } from '../../diagnostics';
 import { createFoxPose } from '../../shared/view3d';
 import { meander } from '../terrain/shared';
@@ -156,6 +159,30 @@ function rockRule(run: Run, S: number): void {
   for (const [id, dz] of away) expect(dz, `rock leaver ${id} walked −z past the end`).toBeGreaterThanOrEqual(2 * S);
 }
 
+/** A drawn body's length at actor scale `S` (m): its look row's length at its render scale. */
+const bodyLen = (k: Species, S: number): number => (FOLLOWER_MOTION[k].look?.length ?? 0) * S * FOLLOWERS_VIEW_3D.update.sr * FOLLOWER_MOTION[k].scale;
+
+/** Criterion 19: the closest two walking-off leavers of one refuge on any frame, over the larger body's length. */
+function closest(run: Run, S: number): { gap: number; at: string } {
+  let gap = Infinity;
+  let at = '';
+  for (const fr of run.frames) {
+    const w = fr.leavers.filter((l) => l.phase === 'walkOff');
+    for (let p = 0; p < w.length; p++) {
+      for (let q = p + 1; q < w.length; q++) {
+        const u = w[p] as LeaverFact;
+        const v = w[q] as LeaverFact;
+        const g = Math.hypot(u.x - v.x, u.z - v.z) / Math.max(bodyLen(u.species, S), bodyLen(v.species, S));
+        if (g < gap) {
+          gap = g;
+          at = `t ${fr.t.toFixed(3)}: ${u.species} ${u.id} (${u.phaseAge.toFixed(2)} s, ${u.x.toFixed(2)}, ${u.z.toFixed(2)}) and ${v.species} ${v.id} (${v.phaseAge.toFixed(2)} s, ${v.x.toFixed(2)}, ${v.z.toFixed(2)})`;
+        }
+      }
+    }
+  }
+  return { gap, at };
+}
+
 describe('leavers on the fixed seeds, headless (M9.99 criterion 11)', () => {
   for (const [kind, seed] of SEEDS) {
     for (const S of [RENDER3D.ACTOR_SCALE, RENDER3D.ACTOR_SCALE_SMALL]) {
@@ -186,6 +213,8 @@ describe('leavers on the fixed seeds, headless (M9.99 criterion 11)', () => {
         }
         expect(seen.size, 'every escaped animal became a leaver').toBe(Math.min(run.escaped, EXIT_3D.CAP.high));
         expect(run.frames.at(-1)?.leavers ?? [], 'gone by 9 s after escape start').toEqual([]);
+        const near = closest(run, S);
+        expect(near.gap, `criterion 19, closest pair at ${near.at}`).toBeGreaterThanOrEqual(0.5);
         if (kind !== 'rock') for (const [id, dz] of walked) expect(dz, `leaver ${id} walked −z`).toBeGreaterThanOrEqual(2 * S);
         else rockRule(run, S);
       }, 60_000);

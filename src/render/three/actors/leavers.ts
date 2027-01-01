@@ -1,5 +1,6 @@
 import { LAYER } from '../../../config/rules/engine';
 import { EXIT_3D } from '../../../config/look/actors/exit';
+import { FOLLOWERS_VIEW_3D } from '../../../config/look/actors/motion';
 import { SHAKE_3D } from '../../../config/look/actors/shake';
 import { ROCK_OUTCROP_3D, ROCK_SHELTER_3D } from '../../../config/look/three/refuges';
 import { CELL_BURNT, type FireGrid } from '../../../sim/fire';
@@ -10,6 +11,7 @@ import type { LeaverFact, LeaverPhase } from '../../diagnostics';
 import { smoothstep } from '../colorMath';
 import { h01 } from '../frame';
 import { DEG } from '../species/kit';
+import { FOLLOWER_MOTION } from '../species/motion';
 import { footPlant, type FootPlant } from '../species/types';
 import { meander } from '../terrain';
 import type { FollowerMem } from './parts';
@@ -155,14 +157,19 @@ export const EXITS: { readonly [K in RefugeKind]: ExitRow<K> } = {
     plan(l, _d, g) {
       region(l, g, l.p[P0] ?? 0, -1);
       heading(l, -1);
-      const x = clamp((l.p[P0] ?? 0) + l.dirX * EXIT_3D.STAND_M * g.S, l.lo, l.hi);
-      const z = (l.p[P0 + 1] ?? 0) + l.dirZ * EXIT_3D.STAND_M * g.S;
-      setP(l, P1, x, z);
-      setP(l, P2, x, z);
-      setP(l, W1, x, z);
+      standSpot(l, g.S);
     },
   },
 };
+
+/** Meadow: the stand-up's step forward along the heading, kept in `[lo, hi]`. */
+function standSpot(l: Leaver, S: number): void {
+  const x = clamp((l.p[P0] ?? 0) + l.dirX * EXIT_3D.STAND_M * S, l.lo, l.hi);
+  const z = (l.p[P0 + 1] ?? 0) + l.dirZ * EXIT_3D.STAND_M * S;
+  setP(l, P1, x, z);
+  setP(l, P2, x, z);
+  setP(l, W1, x, z);
+}
 
 /** A new leaver from an animal drawn at (x, y, z) with `yaw` on the previous frame; its route is laid out by `plan`. */
 export function createLeaver(id: number, kind: Species, refuge: RefugeKind, refugeId: number, t0: number, lane: number, mem: FollowerMem, x: number, y: number, z: number, yaw: number): Leaver {
@@ -175,21 +182,26 @@ export function createLeaver(id: number, kind: Species, refuge: RefugeKind, refu
 /** Lay out `l`'s route at its refuge and its phase times (`shakeS`: the bank shake or pause, 0 for none). */
 export function planLeaver<K extends RefugeKind>(l: Leaver, def: RefugeDefOf<K>, g: ExitGround, shakeS: number): void {
   const row = EXITS[def.kind as K];
-  const E = EXIT_3D;
   row.plan(l, def, g);
   l.wet = row.wet;
   l.shakeS = row.wet ? shakeS : 0;
+  l.holdS = 0;
+  lay(l, g.S);
+  pace(l, baseV(g.S), longest(l));
+}
+
+/** The climb's times and the walk's length off the route's points (again after a rock spot moves, `spreadFile`). */
+function lay(l: Leaver, S: number): void {
+  const E = EXIT_3D;
   l.climbS = clamp((dist(l.p, P0, P1) + dist(l.p, P1, P2)) / E.CLIMB_V, E.CLIMB_S, E.CLIMB_MAX_S);
   l.delay = Math.min(E.DELAY_S * (l.lane % E.DELAY_LANES), E.CLIMB_MAX_S - l.climbS);
   l.climbEnd = l.delay + l.climbS;
   l.shakeEnd = l.climbEnd + l.shakeS;
   const face = dist(l.p, P2, W1);
-  l.turn = E.TURN_M * g.S;
+  l.turn = E.TURN_M * S;
   // The arc from the face's heading (±x) onto the walk's: 90° less the heading's angle off −z.
   l.arc = face > 0 ? Math.PI / 2 - Math.asin(Math.min(1, Math.abs(l.dirX))) : 0;
-  l.need = def.kind === 'rock' ? face + l.turn * l.arc + E.AWAY_M * g.S : E.WALK_M * g.S;
-  l.holdS = 0;
-  pace(l, baseV(g.S), longest(l));
+  l.need = l.refuge === 'rock' ? face + l.turn * l.arc + E.AWAY_M * S : E.WALK_M * S;
 }
 
 /** The default walk's steady pace (m/s): `WALK_M` × S over `WALK_S`, less half the ease up. */
@@ -250,31 +262,153 @@ export const walkStart = (l: Leaver): number => l.shakeEnd + l.holdS;
 
 /**
  * Decision 37 (finish pass): one refuge's leavers leave as a loose group. Every leaver of it not yet walking at sim time
- * `now` (and not fast-fading) waits on its bank spot until the last of them has finished its climb and shake, or
- * `GROUP_S` at most, then starts `STAGGER_S` × its lane after that, so the group never moves in lockstep. At the rock
- * they also file along the face nearest-the-end first, `FILE_S` apart, at one shared pace so no one closes on the one
- * ahead. Render only: the sim escapes them all on one step; called on every spawn, in spawn order (replays repeat).
+ * `now` (and not fast-fading) waits on its spot until the last of them has finished its climb and shake, or `GROUP_S`
+ * at most. Decision 56: they then set off front first (the rock: nearest the end, `FILE_S` apart; else furthest along
+ * the walk, the group's `STAGGER_S` × (`DELAY_LANES` − 1) shared out), so no one walks into the one ahead; at the rock
+ * at one shared pace, their spots along the face spread to `GAP` apart first. `keepApart` then checks the walks and
+ * holds back whoever would still come within `GAP`. Render only: the sim escapes them all on one step; called on every
+ * spawn, in spawn order (replays repeat).
  */
 export function groupLeavers(all: Iterable<Leaver>, refugeId: number, now: number, S: number): void {
   const E = EXIT_3D;
   const group: Leaver[] = [];
   for (const l of all) if (l.refugeId === refugeId && Number.isNaN(l.fastAt) && now - l.t0 < walkStart(l)) group.push(l);
   if (group.length === 0) return;
+  const rock = group[0]?.refuge === 'rock';
+  if (rock) {
+    group.sort((a, b) => dist(a.p, P2, W1) - dist(b.p, P2, W1) || a.id - b.id);
+    spreadFile(group, S);
+  } else {
+    let dx = 0;
+    let dz = 0;
+    for (const l of group) {
+      dx += l.dirX;
+      dz += l.dirZ;
+    }
+    const along = (l: Leaver): number => (l.p[P2] ?? 0) * dx + (l.p[P2 + 1] ?? 0) * dz;
+    group.sort((a, b) => along(b) - along(a) || a.id - b.id);
+    fanOut(group, S);
+  }
   let last = -Infinity;
   for (const l of group) last = Math.max(last, l.t0 + l.shakeEnd);
-  const rock = group[0]?.refuge === 'rock';
-  if (rock) group.sort((a, b) => dist(a.p, P2, W1) - dist(b.p, P2, W1) || a.id - b.id);
+  const step = rock ? E.FILE_S : (E.STAGGER_S * (E.DELAY_LANES - 1)) / Math.max(1, group.length - 1);
+  // The rock's two ends are two files, each started front first; a stream or meadow group is one.
+  for (const end of rock ? [-1, 1] : [0]) {
+    const file = rock ? group.filter((l) => fileOf(l) === end) : group;
+    let prev = -Infinity;
+    for (const l of file) {
+      const ready = l.t0 + l.shakeEnd;
+      prev = Math.max(ready, Math.min(ready + longest(l) - E.WALK_S, Math.max(Math.min(last, ready + E.GROUP_S), prev + step)));
+      l.holdS = prev - ready;
+    }
+    // A start held to its walk's bound before the one in front's: that one goes no later (if it is out by then).
+    for (let i = file.length - 2; i >= 0; i--) {
+      const l = file[i] as Leaver;
+      const next = file[i + 1] as Leaver;
+      l.holdS = Math.max(0, Math.min(l.holdS, next.t0 + walkStart(next) - l.t0 - l.shakeEnd));
+    }
+  }
   const a = E.ACCEL_S / 2;
   let v = baseV(S);
-  group.forEach((l, i) => {
-    const gather = Math.min(last - (l.t0 + l.shakeEnd), E.GROUP_S);
-    const file = rock ? i * E.FILE_S : 0;
-    l.holdS = Math.min(Math.max(0, gather, file) + E.STAGGER_S * (l.lane % E.DELAY_LANES), longest(l) - E.WALK_S);
-    v = Math.max(v, l.need / Math.max(1e-6, longest(l) - l.holdS - a));
-  });
+  for (const l of group) v = Math.max(v, l.need / Math.max(Number.EPSILON, longest(l) - l.holdS - a));
   // Past the rock's fastest pace a leaver fades short of its turn (QA flags such a rock).
   v = Math.min(v, Math.max(baseV(S), E.WALK_V_MAX));
   for (const l of group) pace(l, rock ? v : baseV(S), longest(l));
+  keepApart(group, S);
+}
+
+/** A drawn body's length (m) at actor scale `S`: its look's length at the followers' render scale. */
+const bodyM = (k: Species, S: number): number => (FOLLOWER_MOTION[k].look?.length ?? 0) * S * FOLLOWERS_VIEW_3D.update.sr * FOLLOWER_MOTION[k].scale;
+
+/** The root spacing two leavers keep through the walk-off (m): `GAP` × the larger body (criterion 19). */
+const gapM = (a: Leaver, b: Leaver, S: number): number => EXIT_3D.GAP * Math.max(bodyM(a.kind, S), bodyM(b.kind, S));
+
+/**
+ * The rock's files, one per end, each nearest the end first: a file's spots on the face close up toward its end until
+ * each stands `GAP` ahead of the one behind it (two animals sheltered at one x would stand on one spot), the back one
+ * staying put; only if that puts the front one past the end does the file move back. Spots of leavers from an earlier
+ * escape, whose climbs have been drawn, stay put.
+ */
+function spreadFile(file: readonly Leaver[], S: number): void {
+  let t0 = -Infinity;
+  for (const l of file) t0 = Math.max(t0, l.t0);
+  for (const end of [-1, 1]) {
+    const mine = file.filter((l) => fileOf(l) === end);
+    const u = mine.map((l) => dist(l.p, P2, W1));
+    for (let i = mine.length - 2; i >= 0; i--) if (mine[i]?.t0 === t0) u[i] = Math.min(u[i] ?? 0, (u[i + 1] ?? 0) - gapM(mine[i] as Leaver, mine[i + 1] as Leaver, S));
+    for (let i = 0; i < mine.length; i++) if (mine[i]?.t0 === t0) u[i] = Math.max(u[i] ?? 0, 0, i > 0 ? (u[i - 1] ?? 0) + gapM(mine[i] as Leaver, mine[i - 1] as Leaver, S) : 0);
+    mine.forEach((l, i) => {
+      const d = u[i] ?? 0;
+      if (d === dist(l.p, P2, W1)) return;
+      l.p[P2] = (l.p[W1] ?? 0) - end * d;
+      lay(l, S);
+    });
+  }
+}
+
+/** The rock: which end (−1: −x, 1: +x) a leaver files off toward (its W1 from its first spot; −x at W1 itself). */
+const fileOf = (l: Leaver): number => (l.p[W1] ?? 0) > (l.p[P0] ?? 0) ? 1 : -1;
+
+/** Sampled walk-off roots (drawn x, z; NaN off the walk) of a group for `keepApart`, reused. */
+let track = new Float64Array(0);
+const at = new Float64Array(3);
+
+/** Fill `l`'s row `i` of `track` over `n` samples from sim time `from`. */
+function trackOf(l: Leaver, i: number, n: number, from: number): void {
+  const dt = 1 / EXIT_3D.GAP_HZ;
+  for (let k = 0; k < n; k++) {
+    const age = from + k * dt - l.t0;
+    const o = 2 * (i * n + k);
+    if (age < l.shakeEnd || age >= l.walkEnd) {
+      track[o] = Number.NaN;
+      continue;
+    }
+    routeAt(l, age, at);
+    track[o] = at[0] ?? 0;
+    track[o + 1] = at[1] ?? 0;
+  }
+}
+
+/**
+ * Criterion 19 (decision 56): walk the group's routes `GAP_HZ` times a second and hold back (a sample at a time, up to its
+ * walk's bound) each leaver that would come within `GAP` of one ahead of it in the file. Spawn-time only.
+ */
+function keepApart(group: readonly Leaver[], S: number): void {
+  const E = EXIT_3D;
+  let from = Infinity;
+  let to = -Infinity;
+  for (const l of group) {
+    from = Math.min(from, l.t0 + l.shakeEnd);
+    to = Math.max(to, l.t0 + l.shakeEnd + longest(l));
+  }
+  const dt = 1 / E.GAP_HZ;
+  const n = Math.ceil((to - from) / dt) + 1;
+  if (track.length < 2 * n * group.length) track = new Float64Array(2 * n * group.length);
+  group.forEach((l, i) => trackOf(l, i, n, from));
+  for (let j = 1; j < group.length; j++) {
+    const l = group[j] as Leaver;
+    while (close(group, j, n, from, S) && l.holdS + dt <= longest(l) - E.WALK_S) {
+      l.holdS += dt;
+      pace(l, l.walkV, longest(l));
+      trackOf(l, j, n, from);
+    }
+  }
+}
+
+/** Whether leaver `j`, once walking (holding it back can't part two standing spots), comes within `GAP` of any leaver before it in `group`. */
+function close(group: readonly Leaver[], j: number, n: number, from: number, S: number): boolean {
+  const l = group[j] as Leaver;
+  const k0 = Math.max(0, Math.ceil((l.t0 + walkStart(l) - from) / (1 / EXIT_3D.GAP_HZ)));
+  for (let i = 0; i < j; i++) {
+    // Spots laid exactly `GAP` apart (`spreadFile`) pass: float slack only.
+    const g = gapM(l, group[i] as Leaver, S) - 1e-9;
+    for (let k = k0; k < n; k++) {
+      const a = 2 * (i * n + k);
+      const b = 2 * (j * n + k);
+      if (Math.hypot((track[a] ?? 0) - (track[b] ?? 0), (track[a + 1] ?? 0) - (track[b + 1] ?? 0)) < g) return true;
+    }
+  }
+  return false;
 }
 
 /** Seconds from `t0` the leaver is gone (its fade, or its fast fade, finished). */
@@ -363,7 +497,7 @@ export function routeAt(l: Leaver, age: number, out: Float64Array): number {
       // Round the end on an arc of radius `turn` (no turn on the spot, criterion 12), then straight on the heading.
       const r = s - a;
       const arc = l.turn * l.arc;
-      const phi = Math.min(r, arc) / Math.max(1e-9, l.turn);
+      const phi = Math.min(r, arc) / Math.max(Number.EPSILON, l.turn);
       const sx = p[W1] ?? 0;
       const sz = p[W1 + 1] ?? 0;
       const fx = Math.sign(sx - (p[P2] ?? 0));
@@ -463,16 +597,45 @@ function region(l: Leaver, g: ExitGround, want: number, away: number): void {
   if (l.lo > l.hi) l.lo = l.hi = (l.lo + l.hi) / 2;
 }
 
-/** The walk's heading (pm-spec §4): `HEADING` from −z toward `away`, fanned by lane and jittered by id, capped. */
-function heading(l: Leaver, away: number): void {
+/** The walk's heading (pm-spec §4): `HEADING` from −z toward `away`, fanned by `fan` (°) and jittered by id up to `jitter` (°), capped. */
+function heading(l: Leaver, away: number, fan = EXIT_3D.SPREAD * ((l.lane % EXIT_3D.DELAY_LANES) / Math.max(1, EXIT_3D.DELAY_LANES - 1) - 0.5), jitter = EXIT_3D.JITTER): void {
   const E = EXIT_3D;
-  const fan = E.SPREAD * ((l.lane % E.DELAY_LANES) / Math.max(1, E.DELAY_LANES - 1) - 0.5);
-  const jitter = E.JITTER * (2 * h01(l.id, 41) - 1);
-  const deg = clamp(E.HEADING + fan + jitter, -E.MAX_HEADING, E.MAX_HEADING);
+  const deg = clamp(E.HEADING + fan + jitter * (2 * h01(l.id, 41) - 1), -E.MAX_HEADING, E.MAX_HEADING);
   l.dirX = away * Math.sin(deg * DEG);
   l.dirZ = -Math.cos(deg * DEG);
 }
 
+/**
+ * Decision 56: a stream or meadow group's headings fan out across it. Ranked from the trail side to the far side (across
+ * the walk; front first within a file), each heads `SPREAD` / (n − 1) further away than the one before, its id's jitter
+ * kept under half that step, so no two walks close in on each other. Only the newest escape's leavers turn: an earlier
+ * one's climb has been drawn.
+ */
+function fanOut(group: readonly Leaver[], S: number): void {
+  const E = EXIT_3D;
+  let t0 = -Infinity;
+  let dx = 0;
+  let dz = 0;
+  for (const l of group) {
+    t0 = Math.max(t0, l.t0);
+    dx += l.dirX;
+    dz += l.dirZ;
+  }
+  const away = Math.sign(dx) || -1;
+  const across = (l: Leaver): number => away * (dx * (l.p[P2 + 1] ?? 0) - dz * (l.p[P2] ?? 0));
+  // `group` is front first: a stable sort keeps that order within a file.
+  const ranked = [...group].sort((a, b) => across(a) - across(b));
+  const n = ranked.length;
+  const step = E.SPREAD / Math.max(1, n - 1);
+  ranked.forEach((l, i) => {
+    if (l.t0 !== t0) return;
+    // One leaver keeps its lane's fan and the full jitter, as before decision 56.
+    if (n > 1) heading(l, away, step * i - E.SPREAD / 2, Math.min(E.JITTER, E.FAN_JITTER * step));
+    else heading(l, away);
+    if (l.refuge === 'meadow') standSpot(l, S);
+    lay(l, S);
+  });
+}
 /** A heading in meander-adjusted x turned to the drawn world's (the meander bends the path; feet slip if the body doesn't follow it). */
 function worldYaw(yaw: number, z: number): number {
   const slope = (meander(z + EXIT_3D.SLOPE_DZ) - meander(z - EXIT_3D.SLOPE_DZ)) / (2 * EXIT_3D.SLOPE_DZ);

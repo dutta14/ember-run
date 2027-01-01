@@ -313,10 +313,9 @@ describe('the group walks off spaced (criterion 19)', () => {
     for (const u of ids) for (const v of ids) if (u < v && starts.get(u) === starts.get(v)) expect(Math.abs((heading.get(u) ?? 0) - (heading.get(v) ?? 0)), `${u} and ${v}`).toBeGreaterThan(1e-3);
   });
 
-  // Known defect (decision 56): the fanned headings close up over the walk (about 0.27 here, 0.01 at seed 6's rock).
-  // This fails until the walk keeps its spacing; then drop `.fails`.
-  it.fails('keeps every two walking leavers at least half the larger body length apart through the whole walk off', async () => {
-    expect((await spacing()).walk).toBeGreaterThanOrEqual(0.5);
+  it('keeps every two walking leavers at least half the larger body length apart through the whole walk off', async () => {
+    const { walk } = await spacing();
+    expect(walk).toBeGreaterThanOrEqual(0.5);
   });
 });
 

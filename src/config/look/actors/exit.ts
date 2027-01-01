@@ -32,16 +32,22 @@ export const EXIT_3D = {
   SLOPE_DZ: 0.05,
   /**
    * Decision 37: one refuge's leavers leave as a loose group. Each waits on its spot until the last is out and shaken,
-   * `GROUP_S` (s) at most, then starts `STAGGER_S` (s) × its lane later; at the rock they file off `FILE_S` (s) apart.
+   * `GROUP_S` (s) at most, then the group starts front first, `STAGGER_S` (s) × (lanes − 1) shared out across it
+   * (decision 56); at the rock each end's file goes nearest-the-end first, `FILE_S` (s) apart.
    */
   GROUP_S: 1.5,
   STAGGER_S: 0.18,
   FILE_S: 0.25,
+  /** Criterion 19 (decision 56): two walking leavers' roots stay `GAP` × the larger body's length apart, checked `GAP_HZ` times a second when a group is laid out. */
+  GAP: 0.52,
+  GAP_HZ: 30,
   /** The walk's heading: `HEADING` (°) from −z away from the water (toward −x at a near bank), fanned over `SPREAD` (°) across a group, ± `JITTER` (°) per animal, never past `MAX_HEADING` (°). */
   HEADING: 20,
   SPREAD: 25,
   JITTER: 6,
   MAX_HEADING: 30,
+  /** Decision 56: across a stream or meadow group the fan steps evenly, each id's jitter held to `FAN_JITTER` × the step (under half, so no two walks close in). */
+  FAN_JITTER: 0.45,
   /** Fade while still walking (s); a replaced or blocked leaver fades over `FAST_FADE_S`. */
   FADE_S: 0.6,
   FAST_FADE_S: 0.25,
@@ -55,7 +61,7 @@ export const EXIT_3D = {
   BANK_M: 0.45,
   BANK_Z: -0.5,
   BANK_ROWS: 4,
-  ROW_M: 0.45,
+  ROW_M: 0.5,
   COL_M: 0.55,
   /** The climb's first share eases the body down from its swimming height onto the bed. */
   SETTLE: 0.3,

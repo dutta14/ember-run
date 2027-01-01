@@ -234,10 +234,12 @@ describe('the exit per refuge kind (M9.99 WP-1)', () => {
 
   it('files a rock group off nearest-the-end first, never a leaver already walking, at one pace', () => {
     const g = ground({ burnt: [0, 40] });
-    const group = [43, 44, 45].map((x, i) => leaver(rock, g, x, -2.4, i));
+    // 42.5, 43 and 43.5 leave round the −x end; 45.5 round the +x end, a file of its own (decision 56).
+    const group = [43.5, 42.5, 45.5, 43].map((x, i) => leaver(rock, g, x, -2.4, i));
     groupLeavers(group, rock.id, 0, S);
-    const byStart = [...group].sort((a, b) => walkStart(a) - walkStart(b));
-    expect(byStart.map((l) => l.p[0])).toEqual([43, 44, 45].map((x) => x - meander(-2.4)));
+    const left = group.filter((l) => l.dirX < 0).sort((a, b) => walkStart(a) - walkStart(b));
+    expect(left.map((l) => l.p[0])).toEqual([42.5, 43, 43.5].map((x) => x - meander(-2.4)));
+    for (let i = 1; i < left.length; i++) expect(walkStart(left[i] as Leaver) - walkStart(left[i - 1] as Leaver)).toBeGreaterThanOrEqual(EXIT_3D.FILE_S - 1e-9);
     expect(new Set(group.map((l) => l.walkV)).size).toBe(1);
     const held = group.map((l) => l.holdS);
     groupLeavers(group, rock.id, 10, S);
