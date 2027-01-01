@@ -56,6 +56,17 @@ describe('the difficulty recorder is read-only (M13 decisions 3–4; criteria gr
     }
   }, 60_000);
 
+  /** Criterion 6 asks for whole runs; 20 s each keeps the unit suite quick (seeds 1–2 run 70 s above). */
+  it('leaves run rows byte-identical with the observer across seeds 1–20 (criterion 6)', () => {
+    const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
+    for (const name of ['autopilot', 'baseline'] as const) {
+      const plain = runBatch(new EmberEnv(1200), policies[name](), seeds, BUILD);
+      const recorder = new DifficultyRecorder();
+      const watched = runBatch(new EmberEnv(1200, (w, e) => recorder.see(w, e)), policies[name](), seeds, BUILD);
+      expect(JSON.stringify(watched)).toBe(JSON.stringify(plain));
+    }
+  }, 60_000);
+
   it('leaves the world digest the same as a run with an observer that reads nothing', () => {
     for (const seed of SEEDS) {
       const end = (observe: (w: World) => void): string => {

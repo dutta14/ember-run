@@ -1,6 +1,6 @@
 import { WORLD } from '../../../config/rules/world';
 import { firstRefugeAt, spacingPairs, terrainSpans } from './spacing';
-import { editDistance, variety } from './variety';
+import { editDistance, prefixKey, variety } from './variety';
 import type { Token } from './definitions';
 
 describe('refuge spacing (PM criterion 21)', () => {
@@ -70,6 +70,30 @@ describe('decision variety (PM criteria 28–29)', () => {
     expect(v.distinct).toBe(0.5);
     expect(v.tokens.ember).toBe(1);
     expect(v.short).toBe(0);
+  });
+
+  it('shares the modal count across a tie and ranks the tied openings by token string', () => {
+    const v = variety([seq('rock'), seq('ember'), seq('rock'), seq('ember'), seq('animal')]);
+    expect(v.modal).toBe(2 / 5);
+    expect(v.top).toEqual([{ prefix: 'ember', count: 2 }, { prefix: 'rock', count: 2 }, { prefix: 'animal', count: 1 }]);
+  });
+
+  it('gives entropy 1 and every share distinct when no two seeds open alike', () => {
+    const v = variety([seq('rock'), seq('ember'), seq('animal'), seq('owlet')]);
+    expect(v).toMatchObject({ modal: 0.25, distinct: 1, entropy: 1, edit: 1 });
+  });
+
+  it('counts seeds with no arrival as one empty opening, six edits from a full one', () => {
+    const full = seq('rock rock rock rock rock rock');
+    const v = variety([[], [], full]);
+    expect(v).toMatchObject({ short: 2, modal: 2 / 3, top: [{ prefix: '', count: 2 }, { prefix: prefixKey(full), count: 1 }] });
+    expect(v.edit).toBeCloseTo((0 + 6 + 6) / 3);
+  });
+
+  it('keeps only the top five openings', () => {
+    const v = variety(['rock', 'ember', 'animal', 'owlet', 'stream', 'rock', 'ember'].map(seq));
+    expect(v.top.map((t) => t.prefix)).toEqual(['ember', 'rock', 'animal', 'owlet', 'stream']);
+    expect(variety(['rock', 'ember', 'animal', 'owlet', 'stream', 'rock+worth'].map(seq)).top).toHaveLength(5);
   });
 
   it('gives entropy 0 and no edit distance for one seed, and nothing for none', () => {

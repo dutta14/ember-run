@@ -1,8 +1,10 @@
 import { FOX } from '../../../config/rules/fox';
+import { WORLD } from '../../../config/rules/world';
 import { DIFFICULTY } from './definitions';
 import { heatBin } from './heat';
+import { stageOfStep, stepsAt } from './stage';
 import { mergeShards, partVerdict, summarize, type Shard } from './summary';
-import { measureRun, type SweepRecord } from './sweep';
+import { isError, measureRun, type RunRecord, type SweepRecord } from './sweep';
 
 const BUILD = 'abc1234';
 /** Short runs: every one reaches this cap inside the first stage. */
@@ -118,5 +120,100 @@ describe('partVerdict (PM criterion 31)', () => {
     expect(partVerdict(range, 'speed', stat(4, 19), 30, false).verdict).toBe('tooFew');
     expect(partVerdict(range, 'speed', stat(null), 30, false).verdict).toBe('noData');
     expect(partVerdict({ value: 'alive', min: 99 }, 'pct', stat(100, 3), 3, true).verdict).toBe('within');
+  });
+});
+
+describe('summarize at the edges (QA, PM §5)', () => {
+  const runs = records(['autopilot']).filter((r): r is RunRecord => !isError(r));
+  /** A run that reached the cap, reading like its first stage in every stage. */
+  const toCap = (r: RunRecord): RunRecord => ({
+    ...r,
+    endSteps: DIFFICULTY.CAP_STEPS,
+    endS: DIFFICULTY.CAP_STEPS / 60,
+    cause: 'cap',
+    endStage: stageOfStep(DIFFICULTY.CAP_STEPS),
+    stages: r.stages.map(() => r.stages[0] as RunRecord['stages'][number]),
+  });
+  const verdictOf = (sum: ReturnType<typeof summarize>, s: number, id: string): string | undefined => sum.verdicts.stages[s]?.find((v) => v.id === id)?.verdict;
+
+  it('gives a later stage with fewer than 20 entrants too few runs for its values, but still judges its survival', () => {
+    const sum = summarize(runs.map((r, i) => (i < 5 ? toCap(r) : r)));
+    expect(sum.byPolicy.autopilot?.stages.map((x) => x.entrants)).toEqual([21, 5, 5, 5]);
+    expect(verdictOf(sum, 1, 'heatMean')).toBe('tooFew');
+    expect(verdictOf(sum, 1, 'perMin')).toBe('tooFew');
+    expect(sum.verdicts.stages[1]?.find((v) => v.id === 'alive300')?.parts[0]).toMatchObject({ v: (5 / 21) * 100, n: 21, verdict: 'below' });
+    expect(verdictOf(sum, 3, 'aliveCap')).toBe('within');
+  });
+
+  it('judges an empty last stage: no data for every value, and survival at 0 % below its target', () => {
+    const sum = summarize(runs);
+    expect(sum.byPolicy.autopilot?.stages[3]?.entrants).toBe(0);
+    const rows = sum.verdicts.stages[3] ?? [];
+    expect(rows.filter((v) => v.id !== 'aliveCap').every((v) => v.verdict === 'noData')).toBe(true);
+    expect(rows.find((v) => v.id === 'aliveCap')?.parts[0]).toMatchObject({ v: 0, n: 21, verdict: 'below' });
+  });
+
+  it('gives a run with no refuge in the first minute no first-refuge time, and counts it against allThree', () => {
+    const firsts = (r: RunRecord): RunRecord => ({ ...r, firsts: { animal: 1, ember: 2, refuge: r.seed === 1 ? null : 3 } });
+    const s0 = summarize(runs.map(firsts)).byPolicy.autopilot?.stages[0]?.values;
+    expect(s0?.firstRefuge).toMatchObject({ v: 3, n: 20 });
+    expect(s0?.allThree).toMatchObject({ v: (20 / 21) * 100, n: 21 });
+  });
+
+  it('measures the first refuge’s distance only over seeds that have one, and shows that n', () => {
+    const sum = summarize(runs.map((r): RunRecord => ({ ...r, refuges: r.seed <= 3 ? [] : [[300, 310, 'stream']] })));
+    expect(sum.spacing.firstRefugeAt).toMatchObject({ median: 300 - WORLD.FOX_START_X, n: 18 });
+    expect(sum.verdicts.stages[0]?.find((v) => v.id === 'firstRefugeAt')?.verdict).toBe('tooFew');
+  });
+
+  it('gives a two-part row the verdict of its first part that misses', () => {
+    const gap = (median: number, p10: number) => (r: RunRecord): RunRecord => ({
+      ...r,
+      stages: r.stages.map((st, i) => (i === 0 ? { ...st, fire: { ...st.fire, gapMedian: median, gapP10: p10 } } : st)),
+    });
+    const row = (median: number, p10: number) => summarize(runs.map(gap(median, p10))).verdicts.stages[0]?.find((v) => v.id === 'gap');
+    expect(row(50, 20)?.verdict).toBe('within');
+    expect(row(50, 5)).toMatchObject({ verdict: 'below', parts: [{ verdict: 'within' }, { verdict: 'below' }] });
+    expect(row(100, 5)).toMatchObject({ verdict: 'above', parts: [{ verdict: 'above' }, { verdict: 'below' }] });
+  });
+
+  /**
+   * BUG (QA): a heat death on a boundary step (endSteps = stepsAt(300)) gets endStage = stageOfStep(endSteps) = 2
+   * (recorder.ts:124), but the run never entered that stage. summary.ts:216 files its end-of-run heat under a stage it
+   * didn't enter, and summary.ts:157 drops its quiet tail from every stage, against decision 35 ("a death on a
+   * boundary step never lands in the next stage"). Flip to `it` once fixed.
+   */
+  it.fails('files a heat death on a boundary step, and its quiet tail, in the stage the run was in', () => {
+    const endSteps = stepsAt(300);
+    const boundary = (r: RunRecord): RunRecord => ({
+      ...r,
+      endSteps,
+      endS: 300,
+      cause: 'heat',
+      endStage: stageOfStep(endSteps),
+      quietTail: 7,
+      endHeat: { sum: 1, steps: 1, warn: 1, hist: [[heatBin(1), 1]], warnS: 4 },
+    });
+    const a = summarize(runs.map((r, i) => (i === 0 ? boundary(r) : r))).byPolicy.autopilot;
+    expect(a?.stages[1]?.entrants).toBe(1);
+    expect(a?.stages[2]?.entrants).toBe(0);
+    expect(a?.endHeat.stages.map((x) => x.deaths)).toEqual([0, 1, 0, 0]);
+    expect(a?.stages[1]?.values.quietTail).toMatchObject({ v: 7, n: 1 });
+  });
+});
+
+describe('partVerdict at the bounds (QA, PM criterion 39)', () => {
+  it('treats a value exactly on either bound of a range, or on a one-sided bound, as within', () => {
+    expect(partVerdict({ value: 'spread', min: 2.5, max: 5.5 }, 'speed', { v: 2.5, n: 20 }, 20, false).verdict).toBe('within');
+    expect(partVerdict({ value: 'spread', min: 2.5, max: 5.5 }, 'speed', { v: 5.5, n: 20 }, 20, false).verdict).toBe('within');
+    expect(partVerdict({ value: 'heatMean', max: 0.05 }, 'heat', { v: 0.0549, n: 20 }, 20, false).verdict).toBe('within');
+    expect(partVerdict({ value: 'heatMean', max: 0.05 }, 'heat', { v: 0.0551, n: 20 }, 20, false).verdict).toBe('above');
+    expect(partVerdict({ value: 'allThree', min: 90 }, 'pct', { v: 89.95, n: 20 }, 20, false).verdict).toBe('within');
+  });
+
+  it('judges a stage at exactly 20 entrants, and gives too few at 19', () => {
+    const part = { value: 'spread', min: 2.5 } as const;
+    expect(partVerdict(part, 'speed', { v: 3, n: 20 }, 20, false).verdict).toBe('within');
+    expect(partVerdict(part, 'speed', { v: 3, n: 20 }, 19, false).verdict).toBe('tooFew');
   });
 });
