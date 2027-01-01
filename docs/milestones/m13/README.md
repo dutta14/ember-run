@@ -43,6 +43,8 @@ Write down how hard a run should feel over time, so M17–M20 tune every biome a
 
 Machine: macOS, Node, 7 worker threads, shared and busy (load average 30–45), so times are upper bounds. Outputs are local under `scripts/out/m13/` and `scripts/out/m13-1000/` (gitignored); preview with `python3 -m http.server 8013 --directory scripts/out/m13` and open `report.html`.
 
+**Frozen report:** [report.md](report/report.md) and [report.html](report/report.html) are the owner-previewed report from the default sweep at `3b66583` (record version 3), committed as the milestone's record (decision 56). `scripts/out/` stays ignored; `node scripts/m13-sweep.mjs` at that commit regenerates both byte for byte.
+
 ### The game lane (WP-1 to WP-3)
 
 | Check | Result |
