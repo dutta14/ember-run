@@ -116,6 +116,11 @@ export class SpeciesInstances {
     return onScreen(this.body.lit) ? this.n : 0;
   }
 
+  /** Animals a push can still add this frame (the instance buffers are fixed, so nothing draws past the cap). */
+  get room(): number {
+    return this.cap - this.n;
+  }
+
   begin(): void {
     this.n = 0;
   }

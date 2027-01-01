@@ -175,6 +175,23 @@ describe("the fox's shake under reduced motion (M9.99 WP-3, criterion 50)", () =
     expect(s.every((x) => x.kind === null && x.body === 0 && x.head === 0)).toBe(true);
     expect(r.view.fox.shake.dry).toBe(0);
   });
+
+  it('eases a shake already playing out over BLEND_S when reduced motion turns on mid-shake, never a snap (decision 19)', async () => {
+    const r = await rig();
+    const at = F.STAND_HOLD + 0.3;
+    const s = play(r, Math.round(2 / SIM.DT), (t) => {
+      if (t >= at) r.f.flags.reducedMotion = true;
+      return still();
+    });
+    const from = s.findIndex((x) => x.t >= at);
+    expect(s[from]?.kind, 'still easing out on the first reduced frame').toBe('stand');
+    for (let i = Math.max(1, from); i < s.length; i++) {
+      for (const k of ['body', 'head'] as const) expect(Math.abs((s[i]?.[k] ?? 0) - (s[i - 1]?.[k] ?? 0)) / DEG, `${k}, frame ${i}`).toBeLessThanOrEqual(30);
+    }
+    const rest = s.slice(from + Math.ceil(SHAKE_3D.BLEND_S / SIM.DT) + 1);
+    expect(rest.every((x) => x.kind === null && x.body === 0 && x.head === 0)).toBe(true);
+    expect(r.view.fox.shake.dry).toBe(0);
+  });
 });
 
 describe('the fox shake module (criterion 48)', () => {

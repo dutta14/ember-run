@@ -28,12 +28,15 @@ export interface FollowerDraw {
   readonly count: number;
   /** Of those, the animals the renderer drew (reached from the scene with a visible mesh; debug `content.drawn`). */
   readonly shown: number;
+  /** Animals a plain push can still add this frame: the cap less the plain pushes since `begin`. */
+  readonly room: number;
   begin(): void;
   /**
    * Add one animal at `world` (its feet; scale and yaw included). False when the species is at its cap. `tint` (M9.99
-   * leavers) draws this one copy at its own opacity and soak; without it the copy draws with its family's look.
+   * leavers) draws this one copy at its own opacity and soak; without it the copy draws with its family's look. `over`
+   * (a fast-fading leaver, M9.99 decision 55) draws past the cap and takes no room, where the draw can grow.
    */
-  push(world: Matrix4, pose: LimbPose, tint?: CopyTint): boolean;
+  push(world: Matrix4, pose: LimbPose, tint?: CopyTint, over?: boolean): boolean;
   end(): void;
   dispose(): void;
   /** The copies drawn this frame (skinned draws only; debug `content.drawn`). */
@@ -91,6 +94,8 @@ export class SkinnedFollowers implements FollowerDraw {
   private readonly pool: Copy[] = [];
   private fit: number;
   private n = 0;
+  /** Of `n`, the plain pushes (the ones the cap counts). */
+  private within = 0;
 
   constructor(
     private handle: ModelHandle,
@@ -120,12 +125,20 @@ export class SkinnedFollowers implements FollowerDraw {
     return k;
   }
 
-  begin(): void {
-    this.n = 0;
+  get room(): number {
+    return this.cap - this.within;
   }
 
-  push(world: Matrix4, pose: LimbPose, tint?: CopyTint): boolean {
-    if (this.n >= this.cap) return false;
+  begin(): void {
+    this.n = 0;
+    this.within = 0;
+  }
+
+  push(world: Matrix4, pose: LimbPose, tint?: CopyTint, over = false): boolean {
+    if (!over) {
+      if (this.within >= this.cap) return false;
+      this.within++;
+    }
     const copy = this.pool[this.n] ?? this.grow();
     this.n++;
     const r = copy.inst.root;
@@ -184,6 +197,7 @@ export class SkinnedFollowers implements FollowerDraw {
     this.meshes.length = 0;
     // The swap lands between frames: until the next `begin`, nothing is drawn, so a diagnostics read sees no copies.
     this.n = 0;
+    this.within = 0;
     this.handle = next;
     this.fit = this.fitOf(next);
   }

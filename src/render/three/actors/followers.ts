@@ -12,7 +12,7 @@ import { FOLLOWER_MOTION } from '../species/motion';
 import type { LimbPose } from '../species/types';
 import { floorY } from '../terrain';
 import type { CopyTint, FollowerDraw } from './followerDraw';
-import { LeaverMotion } from './leaverMotion';
+import { LeaverMotion, type LeaverPools } from './leaverMotion';
 import { FollowerStates } from './followerStates';
 import { ACTOR_C, type ActorParts, type FollowerMem, type Placement, type StateCtx } from './parts';
 import type { Riders } from './riders';
@@ -45,6 +45,11 @@ export class FollowerMotion {
   private readonly air = { scale: 1, alpha: 1 };
   private readonly opaque: CopyTint = { alpha: 1, soak: 0 };
   private ctx: StateCtx | null = null;
+  /** The species pools as the leavers see them: made once, so no closure a frame. */
+  private readonly pools: LeaverPools = {
+    draw: (f, kind, id, m, Sa, o, tint, over) => this.draw(f, kind, id, m, Sa, o, tint, over),
+    room: (kind) => this.species[kind].room,
+  };
 
   constructor(
     private readonly species: Readonly<Record<Species, FollowerDraw>>,
@@ -139,7 +144,7 @@ export class FollowerMotion {
       this.draw(f, r.kind, r.id, m, Sa, o, this.opaque);
     }
     // Leavers after the live followers, so a full species pool is never taken from a live one (criterion 24).
-    this.leavers.update(f, Sr, calm, (fr, kind, id, m, Sa, o, tint) => this.draw(fr, kind, id, m, Sa, o, tint));
+    this.leavers.update(f, Sr, calm, this.pools);
     for (const k of SPECIES_ORDER) this.species[k].end();
     for (const set of this.extras) set.end();
     this.parentMat.opacity = this.riders.parentFade;
@@ -163,9 +168,10 @@ export class FollowerMotion {
 
   /**
    * One placed animal: its transform and pose to its species' draw, then its probe quad, nearness, shadow and stage;
-   * `tint` fades and wets a leaver's own copy. False when its species' pool is full.
+   * `tint` fades and wets a leaver's own copy; `over` draws a fading leaver past the cap (decision 55). False when its
+   * species' pool is full.
    */
-  private draw(f: Frame, kind: Species, id: number, m: FollowerMem, Sa: number, o: Placement, tint: CopyTint): boolean {
+  private draw(f: Frame, kind: Species, id: number, m: FollowerMem, Sa: number, o: Placement, tint: CopyTint, over = false): boolean {
     const b = FOLLOWER_MOTION[kind];
     if (!b.squash) o.sq = 1;
     const kx = 1 / Math.sqrt(o.sq);
@@ -194,7 +200,7 @@ export class FollowerMotion {
     lp.wade = o.wade;
     Object.assign(lp.shake, o.shake);
     lp.plant = o.plant;
-    if (!this.species[kind].push(this.m4, lp, tint === this.opaque ? undefined : tint)) return false;
+    if (!this.species[kind].push(this.m4, lp, tint === this.opaque ? undefined : tint, over)) return false;
     const { x, y, z, hop } = o;
     this.pts.push(x, y, z, y + hop + b.top * scale);
     this.kinds.push(kind);

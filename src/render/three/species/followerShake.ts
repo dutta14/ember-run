@@ -87,17 +87,18 @@ function rabbit(t: number, out: ShakeRolls): void {
 /** §2.2: a wave that travels head → body → hind → tail, ears lagging the head, then a tail flag. */
 function deer(t: number, out: ShakeRolls): void {
   const D = SHAKE_3D.deer;
-  const len = D.OFF - D.ON;
-  const w = 2 * Math.PI * D.HZ;
-  const bone = (amp: number, i: number, extra = 0): number => {
-    const tau = t - D.ON - i * D.LAG_S - extra;
-    return amp * DEG * envelope(tau, D.RISE_S, D.DECAY_S, len) * Math.sin(w * tau);
-  };
-  out.head = bone(D.HEAD, 0);
-  out.body = bone(D.BODY, 1);
-  out.hind = bone(D.HIND, 2);
-  out.tail = bone(D.TAIL, 3);
-  out.earR = out.earL = bone(D.EAR, 0, D.EAR_LAG_S);
+  out.head = deerBone(t, D.HEAD, 0);
+  out.body = deerBone(t, D.BODY, 1);
+  out.hind = deerBone(t, D.HIND, 2);
+  out.tail = deerBone(t, D.TAIL, 3);
+  out.earR = out.earL = deerBone(t, D.EAR, 0, D.EAR_LAG_S);
   out.headPitch = -D.HEAD_DOWN * DEG * smoothstep(0, D.ON, t) * (1 - smoothstep(D.OFF, D.S, t));
   out.tailPitch = D.FLAG * DEG * bump(t, D.OFF, D.S - D.OFF);
+}
+
+/** The deer's wave at bone `i` (head 0 → tail 3), `extra` s further behind (a plain function: no closure a frame). */
+function deerBone(t: number, amp: number, i: number, extra = 0): number {
+  const D = SHAKE_3D.deer;
+  const tau = t - D.ON - i * D.LAG_S - extra;
+  return amp * DEG * envelope(tau, D.RISE_S, D.DECAY_S, D.OFF - D.ON) * Math.sin(2 * Math.PI * D.HZ * tau);
 }

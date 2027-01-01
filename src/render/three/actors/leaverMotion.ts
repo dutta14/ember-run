@@ -5,7 +5,7 @@ import { DEG } from '../species/kit';
 import { TERRAIN } from '../../../config/rules/world';
 import type { Rabbit } from '../../../sim/followers';
 import type { RefugeLookup } from '../../../sim/refugeRegistry';
-import type { Species } from '../../../sim/species';
+import { SPECIES_ORDER, type Species } from '../../../sim/species';
 import type { LeaverFact } from '../../diagnostics';
 import { tierOfCaps, type Frame } from '../frame';
 import { followerHz, followerStride } from '../species/gait';
@@ -20,8 +20,16 @@ import { glance, pickGlance, puffs, spray } from './leaverFx';
 import { createLeaver, groupLeavers, halting, leaverAlpha, leaverEnd, leaverFact, leaverPhase, leaverSoak, phaseAge, planLeaver, routeAt, walkStart, type ExitGround, type Leaver } from './leavers';
 import type { ActorParts, FollowerMem, Placement } from './parts';
 
-/** Draws one placed animal (`FollowerMotion.draw`); false when its species' pool is full. */
-export type DrawPlaced = (f: Frame, kind: Species, id: number, m: FollowerMem, Sa: number, o: Placement, tint: CopyTint) => boolean;
+/** The followers' species pools as the leavers see them, after the live followers have drawn (criterion 24). */
+export interface LeaverPools {
+  /**
+   * Draws one placed animal (`FollowerMotion.draw`); false when its species' pool is full. `over`: a fast-fading
+   * leaver, drawn past the pool's cap for its fade (decision 55), so it never vanishes in one frame.
+   */
+  draw(f: Frame, kind: Species, id: number, m: FollowerMem, Sa: number, o: Placement, tint: CopyTint, over: boolean): boolean;
+  /** Animals a plain draw of `kind` can still add this frame. */
+  room(kind: Species): number;
+}
 
 /** The placement reset and the state blend (`FollowerMotion`'s), so a leaver eases out of its banked pose. */
 export interface PlaceKit {
@@ -92,7 +100,7 @@ export class LeaverMotion {
   }
 
   /** Place and draw every leaver (after the live followers). `Sr`: the followers' base render scale. */
-  update(f: Frame, Sr: number, calm: number, draw: DrawPlaced): void {
+  update(f: Frame, Sr: number, calm: number, pools: LeaverPools): void {
     const time = f.world.time;
     if (time < this.lastTime) {
       this.all.clear();
@@ -103,6 +111,7 @@ export class LeaverMotion {
     this.reduced = f.flags.reducedMotion;
     const low = tierOfCaps(f.caps) === 'low';
     this.capTo(f);
+    this.fitPools(time, pools);
     const t = f.world.terrain;
     const { water } = this.parts;
     for (let i = 0; i < this.list.length; i++) {
@@ -184,8 +193,12 @@ export class LeaverMotion {
       this.tint.alpha = leaverAlpha(l, age);
       this.tint.soak = leaverSoak(l, age);
       l.soak = this.tint.soak;
-      // Criterion 24: live followers come first; a leaver the full pool can't take fades out instead of popping back.
-      if (!draw(f, l.kind, l.id, m, Sa, o, this.tint) && Number.isNaN(l.fastAt)) l.fastAt = age;
+      // Criterion 24: live followers come first (`fitPools` has already faded the oldest a full pool can't hold). A
+      // fading leaver draws past the cap; should a plain draw still miss, it fades from here rather than popping.
+      if (!pools.draw(f, l.kind, l.id, m, Sa, o, this.tint, !Number.isNaN(l.fastAt))) {
+        l.fastAt = age;
+        pools.draw(f, l.kind, l.id, m, Sa, o, this.tint, true);
+      }
       if (o.plant) puffs(this.parts.fxs, l, o.plant.on, age, o.x, ground, o.z, this.ground?.S ?? Sr, dt > 0 && !low && !this.reduced && (phase === 'walkOff' || phase === 'fade'));
     }
   }
@@ -207,6 +220,25 @@ export class LeaverMotion {
       if (!Number.isNaN(l.fastAt)) continue;
       l.fastAt = Math.max(0, f.world.time - l.t0);
       live--;
+    }
+  }
+
+  /**
+   * Criterion 24: where a species' pool has less room than it has unfaded leavers, the oldest of them start a fast fade
+   * (drawn past the cap while they fade), so the youngest keep their copies. Off-screen leavers count too, so the room
+   * always holds every plain draw.
+   */
+  private fitPools(time: number, pools: LeaverPools): void {
+    for (const k of SPECIES_ORDER) {
+      let live = 0;
+      for (const l of this.list) if (l.kind === k && Number.isNaN(l.fastAt)) live++;
+      let over = live - pools.room(k);
+      for (let i = 0; over > 0 && i < this.list.length; i++) {
+        const l = this.list[i];
+        if (!l || l.kind !== k || !Number.isNaN(l.fastAt)) continue;
+        l.fastAt = Math.max(0, time - l.t0);
+        over--;
+      }
     }
   }
 

@@ -49,15 +49,21 @@ export class FoxShake {
     return this.play ? { kind: this.play, t: this.t, k: this.k } : null;
   }
 
-  /** One drawn frame of `dt` s: the triggers off the pose, then the clock. Reduced motion plays neither shake. */
+  /** One drawn frame of `dt` s: the triggers off the pose, then the clock. Reduced motion starts neither shake. */
   step(p: FoxPose, dt: number, reduced: boolean): void {
     const F = SHAKE_3D.fox;
     const speed = Math.abs(p.vx);
     if (reduced) {
-      this.play = null;
       this.armStand = this.armRun = false;
-      this.dry = 0;
       this.wasIn = p.inWater;
+      // On mid-shake, the overlay and its dry ease out over `BLEND_S` (decision 19, as the followers'), never a snap.
+      if (this.play) {
+        this.fading = true;
+        this.t += dt;
+        this.k -= dt / SHAKE_3D.BLEND_S;
+        if (this.k <= 0) this.play = null;
+      }
+      this.dry = Math.max(0, this.dry - dt / SHAKE_3D.BLEND_S);
       return;
     }
     if (p.inWater) {

@@ -124,10 +124,16 @@ describe('leavers in the actor view (M9.99 WP-1)', () => {
     const all = [...leavers, ...line];
     for (let i = 0; i < 60; i++) {
       step(r, i, all, 0);
-      expect(r.view.drawnOf('rabbit').copies).toHaveLength(MAX_RABBITS);
+      const copies = r.view.drawnOf('rabbit').copies ?? [];
+      // Every live follower keeps its copy; the leavers with no room fade fast, drawn past the cap meanwhile (decision 55).
+      // (Frame 0 draws the banked group as live escaping animals, before they are handed to the leavers.)
+      if (i > 0) expect(copies.slice(0, MAX_RABBITS).every((c) => c.x < -19), `frame ${i}`).toBe(true);
+      expect(copies).toHaveLength(MAX_RABBITS + r.view.leavers().length);
+      // A fast fade starts at full alpha: from its second frame on, none waits for a copy to pop in later.
+      if (i > 1) expect(r.view.leavers().every((l) => l.alpha < 1), `frame ${i}`).toBe(true);
     }
-    // None of the leavers got a copy, so each fades rather than popping in later.
-    expect(r.view.leavers().every((l) => l.alpha < 1)).toBe(true);
+    expect(r.view.leavers()).toEqual([]);
+    expect(r.view.drawnOf('rabbit').copies).toHaveLength(MAX_RABBITS);
   });
 
   it('disposes cleanly with leavers alive', async () => {
