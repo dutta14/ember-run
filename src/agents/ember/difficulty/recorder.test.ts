@@ -122,6 +122,21 @@ describe('measureRun (PM criteria 30, 33)', () => {
     expect(JSON.stringify(measureRun(2, 'baseline', 'abc1234'))).toBe(JSON.stringify(a));
   }, 60_000);
 
+  it('sees the same terrain refuges on seed 1 under every policy, up to the shorter reach (criterion 21)', () => {
+    const spans = (p: string) => {
+      const r = measureRun(1, p, BUILD.build);
+      if (!('refuges' in r)) throw new Error(r.error);
+      return r.refuges;
+    };
+    const reference = spans('autopilot');
+    for (const [p, least] of [['baseline', 2], ['random', 8]] as const) {
+      const other = spans(p);
+      const shorter = Math.min(reference.length, other.length);
+      expect(shorter).toBeGreaterThanOrEqual(least);
+      expect(other.slice(0, shorter)).toEqual(reference.slice(0, shorter));
+    }
+  }, 60_000);
+
   it('writes an error record instead of throwing for a policy it doesn’t know', () => {
     expect(measureRun(5, 'nope', 'abc1234', 60)).toMatchObject({ seed: 5, policy: 'nope', error: expect.stringMatching(/unknown policy/) });
   });
