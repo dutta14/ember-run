@@ -41,8 +41,61 @@ Write down how hard a run should feel over time, so M17–M20 tune every biome a
 
 ## Evidence
 
+Machine: macOS, Node, 7 worker threads, shared and busy (load average 30–45), so times are upper bounds. Outputs are local under `scripts/out/m13/` and `scripts/out/m13-1000/` (gitignored); preview with `python3 -m http.server 8013 --directory scripts/out/m13` and open `report.html`.
+
+### The game lane (WP-1 to WP-3)
+
 | Check | Result |
 | --- | --- |
+| Default sweep (`node scripts/m13-sweep.mjs`, seeds 1–200 × autopilot, baseline, random, cautious, greedy, fast; `f8d6ab3`) | 1,200 runs, 0 errors, 102–160 s on 7 workers (350 s on 1); `SUMMARY.json` `b1a89c16`, `report.md` `d7ad1b95`, `report.html` `9844cd1c` (sha1) |
+| Determinism (criterion 34; at `61604b7`) | Two 7-worker sweeps, a 1-worker sweep and a `--summary` re-merge: `SUMMARY.json`, `report.md` and `report.html` byte-identical across all four (`d4d9207f`, `79bacc62`, `7bdeb64d`). No clock, host or worker count in any output |
+| Variety run (`--seeds 1-1000 --policies autopilot,random,baseline --out scripts/out/m13-1000`; `f8d6ab3`) | 3,000 runs, 0 errors, 237 s on 7 workers. Table below |
+| Read-only (group B) | Unit tests: run rows byte-identical with and without the recorder (autopilot and baseline); world digest (snapshot, RNG state, fox, score, director) identical to a run with an observer that reads nothing; a recorder handed a deep write-trapping proxy of the world over a seed-1 run never writes. `git diff 9b7a945 -- src/sim src/config/rules src/biomes src/kernel src/render src/audio src/game` is empty; GOLDEN (`src/sim/world.test.ts`) passes unchanged |
+| M9.95 run rows (`node scripts/agents/run.mjs --game ember --policy <autopilot or random> --seeds 1-10`) | sha1 `0d948298` (autopilot) and `21b26a69` (random) before the milestone and at `f8d6ab3` |
+| Bundle (decision 15) | `npm run build`: every `dist/**/*.js` byte-identical (same hashes; `index-CmrGzlmf.js` 303.29 kB, `ThreeRenderer-aC8BKeWt.js` 1,029.06 kB); `dist/` 7,656,079 B before and after: **0 B** |
+| Checks | `npm run typecheck`, `npm run typecheck:e2e`, `npm run knip`, `npm run build` pass; unit suite 191 files, 3,861 tests (M13 adds 9 test files); under load one existing 5 s timeout (`foxShake.proof.test.ts`) can trip and passes alone. There is no lint script. No E2E change (nothing player-facing) |
+
+**Where the build sits (autopilot, seeds 1–200, `f8d6ab3`).** Verdicts: within 22 · above 11 · below 15 · too few runs 0 · no data 11 (the 10+ stage: no autopilot run reaches 600 s). ✓ within, ▲ above, ▼ below; "—" is no data.
+
+| Metric | 0–60 s | 60–300 s | 300–600 s | 600 s on |
+| --- | --- | --- | --- | --- |
+| `spread` | 7.6 vs 2.5–5.5 ▲ | 9.5 vs 4.0–7.5 ▲ | 11.7 vs 6.0–9.0 ▲ | — vs 7.5–10.0 |
+| `chase` | 0.94 vs 0.40–0.80 ▲ | 1.02 vs 0.85–1.00 ▲ | 1.04 vs 0.90–1.00 ▲ | — vs 0.95–1.00 |
+| `gap` | 54 · 29 vs 30–80 · ≥ 15 ✓ | 23 · 12 vs 20–50 · ≥ 8 ✓ | 12 · 5 vs 15–35 · ≥ 5 ▼ | — vs 10–30 · ≥ 3 |
+| `spots` | 7.0 vs ≤ 1 ▲ |  |  |  |
+| `heatMean` | 0.00 vs ≤ 0.05 ✓ | 0.00 vs 0.08–0.20 ▼ | 0.02 vs 0.15–0.30 ▼ | — vs 0.25–0.40 |
+| `heatP90` | 0.00 vs ≤ 0.15 ✓ | 0.00 vs 0.30–0.55 ▼ | 0.00 vs 0.45–0.70 ▼ | — vs 0.60–0.85 |
+| `heatWarn` | 0.0 % vs ≤ 0.5 % ✓ | 0.1 % vs 0.5–3 % ▼ | 0.7 % vs 2–6 % ▼ | — vs 5–12 % |
+| `firstAnimal` | 1.9 vs ≤ 10 ✓ |  |  |  |
+| `firstEmber` | 8.0 vs ≤ 25 ✓ |  |  |  |
+| `firstRefuge` | 12.3 vs 12–30 ✓ |  |  |  |
+| `allThree` | 100.0 % vs ≥ 90 % ✓ |  |  |  |
+| `gapMedian` | 5.3 vs 5–12 ✓ | 4.6 vs 5–10 ▼ | 4.7 vs 4–8 ✓ | — vs 3–7 |
+| `gapP90` | 10.2 vs ≤ 18 ✓ | 12.5 vs ≤ 15 ✓ | 11.6 vs ≤ 12 ✓ | — vs ≤ 10 |
+| `gapMax` | 17.3 vs ≤ 25 ✓ | 19.4 vs ≤ 25 ✓ | 17.3 vs ≤ 20 ✓ | — vs ≤ 15 |
+| `perMin` | 10.0 vs 4–8 ▲ | 10.7 vs 6–10 ▲ | 11.0 vs 8–12 ✓ | — vs 9–14 |
+| `firstRefugeAt` | 160 vs 120–200 ✓ |  |  |  |
+| `spacing` | 300 vs 150–260 ▲ | 298 · 237 · 366 vs 220–320 · ≥ 180 · ≤ 380 ✓ | 290 · 358 vs 260–360 · ≤ 450 ✓ | — vs 300–420 · ≤ 500 |
+| `alive60` | 100.0 % vs ≥ 99 % ✓ |  |  |  |
+| `idle60` | 78.0 % vs ≥ 90 % ▼ |  |  |  |
+| `alive300` |  | 46.0 % vs 75–95 % ▼ |  |  |
+| `alive600` |  |  | 0.0 % vs 30–60 % ▼ |  |
+| `aliveCap` |  |  |  | 0.0 % vs 5–25 % ▼ |
+
+**Headline gaps.** (1) The fire is too fast from the first minute: head speed 7.6 / 9.5 / 11.7 m/s against 2.5–5.5 / 4.0–7.5 / 6.0–9.0, and the chase ratio is already 0.94 in the first minute (target 0.40–0.80), so the gap never opens. (2) Runs are too short: 46 % alive at 300 s (75–95 %), 0 % at 600 s (30–60 %); every run of every policy ends in heat, median 295 s. (3) Yet heat is near zero while alive: mean 0.00 and 0.02 in the two stages with data, against 0.08–0.20 and 0.15–0.30, so death comes as a cliff, not a climb. (4) The first minute is too busy and too spotty: 7 spot fires (≤ 1) and 10 decisions a minute (4–8). (5) The first refuge sits right (160 m), but spacing is flat at about 300 m from start to 7 km, too far for the first minute and too close for the 10+ target. (6) Hands-off dies too early: 78 % alive at 60 s (≥ 90 %).
+
+**Decision variety (first 300 s, first six decisions).**
+
+| Seeds | Policy | Modal share (≤ 10 %) | Distinct share (≥ 60 %) | Entropy (≥ 0.80) | Edit distance (≥ 3.0) | Fewer than 6 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1–200 | autopilot | 55.0 % ▲ | 7.5 % ▼ | 0.29 ▼ | 0.86 ▼ | 0 |
+| 1–1,000 | autopilot | 52.2 % ▲ | 2.3 % ▼ | 0.24 ▼ | 0.90 ▼ | 0 |
+| 1–1,000 | random | 56.5 % | 3.1 % | 0.21 | 0.84 | 0 |
+| 1–1,000 | baseline | 54.3 % | 4.4 % | 0.28 | 1.27 | 76 |
+
+The 1,000-seed run confirms the 200: about half of all seeds open *animal → ember → stream → animal → owlet → animal*, and the top five openings cover 90 % of seeds. Survival at 1,000 seeds: autopilot 50.3 % at 300 s, 0.2 % at 600 s; baseline 79.0 % at 60 s.
+
+**Personas (seeds 1–200).** Alive at 300 s: autopilot 46.0 %, cautious 40.5 %, greedy 15.5 %, fast 13.0 %; none reaches 600 s. Fast covers the most ground (median 3,332 m) but saves the fewest (11 animals, 0 refuges protected); greedy loses most by waiting for animals. Play style moves survival far more than it moves the fire: spread per stage varies by at most 1.4 m/s across personas.
 
 ## Defect ledger (R2)
 
@@ -61,3 +114,10 @@ Write down how hard a run should feel over time, so M17–M20 tune every biome a
 | --- | --- |
 
 ## Still weak
+
+- **Variety is driven by the world, not the player.** The token stream is what arrives within 35 m ahead; arrivals depend on the fox's position, not its choices, so autopilot and random open identically on most seeds (both 55 % on the same modal opening). The metric can't yet tell "different choices" from "different timing", and the alphabet's *worth* and *pressed* tags are the only play-dependent part.
+- **The 10+ stage has no data.** No autopilot run reaches 600 s (2 of 1,000 at the variety run), so every 10+ target reads "no data" and its spacing is measured only by distance band. The verdicts there wait for M17–M20 pressure changes.
+- **Heat reads near zero, then runs end in heat.** Pooled heat is dominated by safe steps; death is a short spike. The samplers report it faithfully, but the heat targets may need a "last 10 s before the end" view to be useful for tuning; that's a definition change for the owner's review.
+- **Autopilot is the reference and isn't a human.** It decides on the observation only, but it never hesitates; `idle60` and the personas bracket it, nothing more.
+- **Times were taken on a shared, busy machine** (load 30–45), so sweep times are upper bounds; the outputs are byte-identical regardless.
+- **Targets are provisional** until the owner previews the report (WP-4).
