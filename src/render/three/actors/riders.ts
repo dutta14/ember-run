@@ -2,7 +2,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { OWLET } from '../../../config/rules/animals';
 import type { Rabbit } from '../../../sim/followers';
 import type { Species } from '../../../sim/species';
-import type { Frame } from '../frame';
+import { tierOfCaps, type Frame } from '../frame';
 import { FOLLOWER_MOTION } from '../species/motion';
 import { callPose, lookYaw, RIDE_SEATS, RIDE_STEADY, swoopPose, type CallPose } from '../species/owlMotion';
 import type { LimbPose } from '../species/types';
@@ -12,7 +12,7 @@ import { ACTOR_C, type ActorParts, type FollowerMem } from './parts';
 import { RIDERS_3D, RIDER_POSES_3D } from '../../../config/look/actors/stage';
 import { OWL_MOTION_3D, OWLET_POSE_3D } from '../../../config/look/actors/owlet';
 import { DEG } from '../species/kit';
-import { RiderSpring } from './riderSpring';
+import { RiderSpring, type SeatIn, type SeatOut } from './riderSpring';
 
 /**
  * Animals off their own feet (architecture §3.5): owlets riding the fox, the parent owl's fetch swoop, and a caller's
@@ -33,6 +33,8 @@ export class Riders {
   /** The frame each seat was last drawn on (a seat drawn after a gap starts its spring at rest). */
   private readonly drawnAt = RIDE_SEATS.map(() => -1);
   private frameNo = 0;
+  private readonly seatIn: SeatIn = { rel: 0, fore: 0, pitch: 0, S: 1, grounded: true, landImpact: 0, shake: 0, dt: 0, rigid: true, cont: false };
+  private readonly seatOut: SeatOut = { dy: 0, dx: 0, pitch: 0, stub: 0 };
 
   constructor(
     private readonly fox: FoxActor,
@@ -65,7 +67,9 @@ export class Riders {
     const cam = Math.cos(this.fox.root.rotation.y);
     const pitch = B.rotation.z;
     const run = this.fox.run;
-    const bodyPitch = -pitch * RIDE_STEADY.body - RIDE_STEADY.lean * run;
+    const S = this.fox.root.scale;
+    const sway = this.sway(f, i, S.x, pitch, cam);
+    const bodyPitch = -pitch * RIDE_STEADY.body - RIDE_STEADY.lean * run + sway.pitch;
     // The seat is in the body's rest frame; back.matrixWorld · seatFrame puts that frame on the socket (decision 34).
     this.frame.multiplyMatrices(back.matrixWorld, this.fox.seatFrame);
     this.seat.set(seat.x, seat.y, seat.z * cam);
@@ -73,31 +77,44 @@ export class Riders {
     this.q.setFromEuler(this.e);
     // Undo the fox's squash (seatFrame already undid an authored model's fit) so the chick keeps its own shape.
     this.v.setFromMatrixScale(this.frame);
-    const S = this.fox.root.scale;
     this.s.set((seat.scale * S.x) / this.v.x, (seat.scale * S.y) / this.v.y, (seat.scale * S.z) / this.v.z);
     this.m4.compose(this.seat, this.q, this.s).premultiply(this.frame);
-    this.m4.elements[13] += this.sway(f, i, S.x);
+    this.m4.elements[12] += sway.dx * cam;
+    this.m4.elements[13] += sway.dy;
     const lp = this.limbPose;
     lp.ear = 0;
     lp.stride = 0;
     lp.fold = 0;
     lp.call = 0;
-    lp.flap = OWLET_POSE_3D.rideWing * DEG;
+    lp.flap = (OWLET_POSE_3D.rideWing + sway.stub) * DEG;
     lp.headPitch = -(pitch + bodyPitch) * RIDE_STEADY.head;
     // M4.5 N7: the face rests 40° toward the camera so the disc, eyes and tufts read (edge-on it was a beige ball).
     lp.headYaw = (RIDER_POSES_3D.drawRider.headYaw + (f.flags.reducedMotion ? 0 : 0.5 * lookYaw(f.time, r.id, 0))) * cam;
     riders.push(this.m4, lp);
     lp.flap = 0;
   }
-  /** Seat `i`'s spring offset this frame: the socket's height above the fox's root, sprung. */
-  private sway(f: Frame, i: number, S: number): number {
+  /**
+   * Seat `i`'s spring offsets this frame: the socket's height above the fox's root, its place ahead of it along the
+   * facing (`cam`) and the back's `pitch`, each sprung; rigid under reduced motion and at Low (design §7).
+   */
+  private sway(f: Frame, i: number, S: number, pitch: number, cam: number): SeatOut {
+    const out = this.seatOut;
     const spring = this.springs[i];
-    if (!spring) return 0;
-    const cont = this.drawnAt[i] === this.frameNo - 1;
+    if (!spring) return Object.assign(out, { dy: 0, dx: 0, pitch: 0, stub: 0 });
+    const p = this.seatIn;
+    p.cont = this.drawnAt[i] === this.frameNo - 1;
     this.drawnAt[i] = this.frameNo;
     this.v.copy(this.fox.backAt).applyMatrix4(this.fox.back.matrixWorld);
-    const rel = this.v.y - this.fox.root.position.y;
-    return spring.step(rel, S, this.fox.grounded, this.fox.landImpact, f.dt, f.flags.reducedMotion, cont);
+    p.rel = this.v.y - this.fox.root.position.y;
+    p.fore = (this.v.x - this.fox.root.position.x) * cam;
+    p.pitch = pitch;
+    p.S = S;
+    p.grounded = this.fox.grounded;
+    p.landImpact = this.fox.landImpact;
+    p.shake = this.fox.shake.weight;
+    p.dt = f.dt;
+    p.rigid = f.flags.reducedMotion || tierOfCaps(f.caps) === 'low';
+    return spring.step(p, out);
   }
 
   /** As built (P19), and every seat spring at rest. */

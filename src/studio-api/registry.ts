@@ -394,6 +394,7 @@ export const EXCLUDED: Readonly<Record<string, string>> = {
   'deerPose.neck.setZ': 'the old run\'s neck bob; the planted-feet gait steadies the head instead (followerGait.deer.head), decision 19',
   'followerMotion.rabbit.hop': PLANTED,
   'followerMotion.deer.hop': PLANTED,
+  'owletRide.spring.STUB_SHAKE': 'the rider\'s stubs in the fox\'s shake; no stage state shakes the fox with a rider on (M9.99 decision 41)',
   'owletRide.steady.bob': 'the old seat\'s lift against the fox\'s bob; the seat follows socket_back since P15, so the feet stay on it (decision 22)',
   'followerGait.rabbit.blendS': GAIT_BLEND,
   'followerGait.deer.blendS': GAIT_BLEND,

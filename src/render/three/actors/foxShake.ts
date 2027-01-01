@@ -35,6 +35,11 @@ export class FoxShake {
     this.play = null;
   }
 
+  /** The overlay's weight now (0 when nothing plays); allocation-free, for per-frame readers. */
+  get weight(): number {
+    return this.play ? this.k : 0;
+  }
+
   /** What is playing now, and how far in (s); null when nothing is. */
   get playing(): { kind: Play; t: number; k: number } | null {
     return this.play ? { kind: this.play, t: this.t, k: this.k } : null;

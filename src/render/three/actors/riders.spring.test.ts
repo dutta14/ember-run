@@ -6,6 +6,8 @@ import { OWLET_RIDE_3D } from '../../../config/look/actors/owlet';
 import { RENDER3D } from '../../../config/look/camera';
 import type { Rabbit } from '../../../sim/followers';
 import { RIDE_SEATS } from '../species/owlMotion';
+import { DEG } from '../species/kit';
+import type { Tier } from '../../../content/contract';
 import { animal, copies, disposeRigs, rig, type Rig } from './view.fixture';
 
 /**
@@ -47,12 +49,13 @@ function drive(r: Rig, i: number, a: readonly Rabbit[], b: Beat, S: number = S0,
   p.inWater = b.inWater ?? false;
   p.soakT = b.soakT ?? 0;
   r.stream.on = p.inWater;
-  const max = OWLET_RIDE_3D.spring.MAX;
-  if (rigid) OWLET_RIDE_3D.spring.MAX = 0;
+  const c = OWLET_RIDE_3D.spring;
+  const was = { MAX: c.MAX, FORE_MAX: c.FORE_MAX, PITCH_MAX: c.PITCH_MAX };
+  if (rigid) Object.assign(c, { MAX: 0, FORE_MAX: 0, PITCH_MAX: 0 });
   try {
     r.view.update(r.f, { pose: p, foxVisible: true, carried: -1, scale: S, base: S }, a, r.refuges, []);
   } finally {
-    OWLET_RIDE_3D.spring.MAX = max;
+    Object.assign(c, was);
   }
   r.view.group.updateMatrixWorld(true);
 }
@@ -68,17 +71,26 @@ function jumpScript(jumpAt: number, vx: number = FOX.RUN_SPEED): (i: number) => 
   };
 }
 
+/** The copy's pitch (rad): its world up axis's lean in the xy plane. */
+function angleOf(o: Object3D | undefined): number {
+  if (!o) return Number.NaN;
+  const e = o.matrixWorld.elements;
+  return Math.atan2(-(e[4] ?? 0), e[5] ?? 1);
+}
+
 const riders = (): Rabbit[] => RIDE_SEATS.map((_, i) => animal(1 + i, 'owlet', 'carried'));
 const seatY = (r: Rig): number[] => copies(r, 'owlet').map((o) => new Vector3().setFromMatrixPosition(o.matrixWorld).y);
 
 /** Each seat's sprung minus rigid height per step, from two rigs stepped in lockstep. */
-async function offsets(n: number, script: (i: number) => Beat, reduced = false): Promise<{ off: number[][]; rigid: number[][] }> {
-  const sprung = await rig('high', reduced);
-  const stiff = await rig('high', reduced);
+async function offsets(n: number, script: (i: number) => Beat, reduced = false, tier: Tier = 'high'): Promise<{ off: number[][]; rigid: number[][]; tilt: number[][]; fore: number[][] }> {
+  const sprung = await rig(tier, reduced);
+  const stiff = await rig(tier, reduced);
   const a = riders();
   const b = riders();
   const off: number[][] = [];
   const rigid: number[][] = [];
+  const tilt: number[][] = [];
+  const fore: number[][] = [];
   for (let i = 0; i < n; i++) {
     drive(sprung, i, a, script(i));
     drive(stiff, i, b, script(i), S0, true);
@@ -86,8 +98,12 @@ async function offsets(n: number, script: (i: number) => Beat, reduced = false):
     const yr = seatY(stiff);
     off.push(ys.map((y, k) => y - (yr[k] ?? Number.NaN)));
     rigid.push(yr);
+    const ps = copies(sprung, 'owlet');
+    const pr = copies(stiff, 'owlet');
+    tilt.push(ps.map((o, k) => angleOf(o) - angleOf(pr[k])));
+    fore.push(ps.map((o, k) => new Vector3().setFromMatrixPosition(o.matrixWorld).x - (pr[k] ? new Vector3().setFromMatrixPosition(pr[k].matrixWorld).x : Number.NaN)));
   }
-  return { off, rigid };
+  return { off, rigid, tilt, fore };
 }
 
 describe('P21: the riders sit on a sprung seat (M9.99 WP-4)', () => {
@@ -130,6 +146,21 @@ describe('P21: the riders sit on a sprung seat (M9.99 WP-4)', () => {
       for (let i = 1; i < swings.length; i++) if (swings[i] !== swings[i - 1]) flips++;
       expect(flips, `seat ${seat} overshoots`).toBeLessThanOrEqual(1);
     }
+  });
+
+  it('lags the back\'s pitch (≤ 8°) and slides along it (≤ 0.005 m × S) at a run and over a jump (design §4)', async () => {
+    const { tilt, fore } = await offsets(200, jumpScript(120));
+    const t = tilt.slice(20).flat().map(Math.abs);
+    const x = fore.slice(20).flat().map((v) => Math.abs(v) / S0);
+    expect(Math.max(...t), 'pitch lag').toBeGreaterThan(0.2 * DEG);
+    expect(Math.max(...t), 'pitch lag').toBeLessThanOrEqual(8 * DEG + 1e-6);
+    expect(Math.max(...x), 'slide').toBeGreaterThan(0.0005);
+    expect(Math.max(...x), 'slide').toBeLessThanOrEqual(0.005 + 1e-6);
+  });
+
+  it('is the rigid seat at Low: no sway, no pitch lag, no slide (design §7)', async () => {
+    const { off, tilt, fore } = await offsets(160, jumpScript(60), false, 'low');
+    for (const a of [off, tilt, fore]) for (const x of a) for (const o of x) expect(Math.abs(o)).toBeLessThan(1e-9);
   });
 
   it('is exactly the rigid seat on every frame under reduced motion, take-off and landing included (criterion 60)', async () => {
