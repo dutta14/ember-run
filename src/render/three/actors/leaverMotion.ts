@@ -33,6 +33,8 @@ export interface PlaceKit {
  */
 export class LeaverMotion {
   private readonly all = new Map<number, Leaver>();
+  /** The same leavers, oldest first: the per-frame passes walk it by index (no iterator a frame, criterion 71). */
+  private readonly list: Leaver[] = [];
   private readonly at = new Float64Array(3);
   private readonly tint: CopyTint = { alpha: 1, soak: 0 };
   private lastTime = Number.NaN;
@@ -55,6 +57,7 @@ export class LeaverMotion {
 
   reset(): void {
     this.all.clear();
+    this.list.length = 0;
     this.lastTime = Number.NaN;
     this.ground = null;
   }
@@ -68,28 +71,35 @@ export class LeaverMotion {
     const ref = refuges.get(r.refugeId);
     if (!ref) return;
     let lane = 0;
-    for (const l of this.all.values()) if (l.refugeId === r.refugeId && l.t0 === r.stateT) lane++;
+    for (const l of this.list) if (l.refugeId === r.refugeId && l.t0 === r.stateT) lane++;
     const l = createLeaver(r.id, r.kind, ref.def.kind, r.refugeId, r.stateT, lane, m, m.lastX, m.lastY, m.lastZ, m.lastYaw);
     planLeaver(l, ref.def, this.groundOf(f, S), shakeSeconds(r.kind));
     this.all.set(r.id, l);
-    groupLeavers(this.all.values(), r.refugeId, f.world.time, S);
+    this.list.push(l);
+    groupLeavers(this.list, r.refugeId, f.world.time, S);
     this.capTo(f);
   }
 
   /** Place and draw every leaver (after the live followers). `Sr`: the followers' base render scale. */
   update(f: Frame, Sr: number, calm: number, draw: DrawPlaced): void {
     const time = f.world.time;
-    if (time < this.lastTime) this.all.clear();
+    if (time < this.lastTime) {
+      this.all.clear();
+      this.list.length = 0;
+    }
     const dt = Number.isNaN(this.lastTime) ? 0 : time - this.lastTime;
     this.lastTime = time;
     this.reduced = f.flags.reducedMotion;
     this.capTo(f);
     const t = f.world.terrain;
     const { water } = this.parts;
-    for (const l of this.all.values()) {
+    for (let i = 0; i < this.list.length; i++) {
+      const l = this.list[i];
+      if (!l) continue;
       const age = time - l.t0;
       if (age >= leaverEnd(l)) {
         this.all.delete(l.id);
+        this.list.splice(i--, 1);
         continue;
       }
       const settle = routeAt(l, age, this.at);
@@ -154,15 +164,15 @@ export class LeaverMotion {
   facts(): LeaverFact[] {
     const g = this.ground;
     if (!g) return [];
-    return [...this.all.values()].map((l) => leaverFact(l, g, this.reduced));
+    return this.list.map((l) => leaverFact(l, g, this.reduced));
   }
 
   /** The tier's cap: past it, the oldest leavers not yet fading start a fast fade (criteria 23, 28). */
   private capTo(f: Frame): void {
     const cap = EXIT_3D.CAP[tierOfCaps(f.caps)];
     let live = 0;
-    for (const l of this.all.values()) if (Number.isNaN(l.fastAt)) live++;
-    for (const l of this.all.values()) {
+    for (const l of this.list) if (Number.isNaN(l.fastAt)) live++;
+    for (const l of this.list) {
       if (live <= cap) break;
       if (!Number.isNaN(l.fastAt)) continue;
       l.fastAt = Math.max(0, f.world.time - l.t0);
