@@ -49,12 +49,13 @@ Machine: macOS, Node, 7 worker threads, shared and busy (load average 30–45), 
 | --- | --- |
 | Default sweep (`node scripts/m13-sweep.mjs`, seeds 1–200 × autopilot, baseline, random, cautious, greedy, fast; `f8d6ab3`) | 1,200 runs, 0 errors, 102–160 s on 7 workers (350 s on 1); `SUMMARY.json` `b1a89c16`, `report.md` `d7ad1b95`, `report.html` `9844cd1c` (sha1) |
 | Default sweep again with the end-of-run heat view (decision 46b; `a6aee48`, record version 2) | 1,200 runs, 0 errors, 118 s on 7 workers; `SUMMARY.json` `4b67cfaf`, `report.md` `3521facb`, `report.html` `19c6120b` (sha1), the same from a `--summary` re-merge and a 3-worker sweep. Every stage and variety value as at `f8d6ab3`; the one new verdict is `warnS` (below) |
+| Default sweep after the fix pass (decisions 49–55; `3b66583`, record version 3) | 1,200 runs, 0 errors, 114 s on 7 workers; `SUMMARY.json` `0993a113`, `report.md` `6b04e2ec`, `report.html` `8ed7efa0` (sha1), the same from a `--summary` re-merge. **No number moved:** `SUMMARY.json` differs from `a6aee48`'s only in `recordVersion`, `build` and `definitions`; the report only in its header, the verdict-count label (decision 54) and the definitions object. No seed dies on a boundary step or has an arrival on its first step, so decisions 51 and 53 change nothing measured |
 | Determinism (criterion 34; at `61604b7`) | Two 7-worker sweeps, a 1-worker sweep and a `--summary` re-merge: `SUMMARY.json`, `report.md` and `report.html` byte-identical across all four (`d4d9207f`, `79bacc62`, `7bdeb64d`). No clock, host or worker count in any output |
 | Variety run (`--seeds 1-1000 --policies autopilot,random,baseline --out scripts/out/m13-1000`; `f8d6ab3`) | 3,000 runs, 0 errors, 237 s on 7 workers. Table below |
 | Read-only (group B) | Unit tests: run rows byte-identical with and without the recorder (autopilot and baseline); world digest (snapshot, RNG state, fox, score, director) identical to a run with an observer that reads nothing; a recorder handed a deep write-trapping proxy of the world over a seed-1 run never writes. `git diff 9b7a945 -- src/sim src/config/rules src/biomes src/kernel src/render src/audio src/game` is empty; GOLDEN (`src/sim/world.test.ts`) passes unchanged |
 | M9.95 run rows (`node scripts/agents/run.mjs --game ember --policy <autopilot or random> --seeds 1-10`) | sha1 `0d948298` (autopilot) and `21b26a69` (random) before the milestone, at `f8d6ab3` and at `a6aee48` |
 | Bundle (decision 15) | `npm run build` (at `f8d6ab3` and again at `a6aee48`): every `dist/**/*.js` byte-identical (same hashes; `index-CmrGzlmf.js` 303.29 kB, `ThreeRenderer-aC8BKeWt.js` 1,029.06 kB); `dist/` 7,656,079 B before and after: **0 B** |
-| Checks | `npm run typecheck`, `npm run typecheck:e2e`, `npm run knip`, `npm run build` pass; unit suite 191 files, 3,861 tests (M13 adds 9 test files); 3,868 at `a6aee48`; under load one existing 5 s timeout (`foxShake.proof.test.ts`) can trip and passes alone. There is no lint script. No E2E change (nothing player-facing) |
+| Checks | `npm run typecheck`, `npm run typecheck:e2e`, `npm run knip`, `npm run build` pass; unit suite 191 files, 3,861 tests (M13 adds 9 test files); 3,868 at `a6aee48`; 192 files, 3,901 tests at `3b66583` (the fix pass adds `scripts/m13-sweep.test.ts`, and QA's three `it.fails` now pass as `it`); under load one existing 5 s timeout (`foxShake.proof.test.ts`) can trip and passes alone. There is no lint script. No E2E change (nothing player-facing) |
 
 **Where the build sits (autopilot, seeds 1–200, `f8d6ab3`).** Verdicts: within 22 · above 11 · below 15 · too few runs 0 · no data 11 (the 10+ stage: no autopilot run reaches 600 s); `a6aee48` adds `warnS` (below), so the report reads below 16. ✓ within, ▲ above, ▼ below; "—" is no data.
 
@@ -115,6 +116,13 @@ Heat deaths are sudden for every policy: the fox is cool for most of its last 10
 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M13 | code-review | code review | Major | tooling | engineer | A worker failure rejected the sweep while other workers kept writing shards; old `SUMMARY.json` and reports survived; `--summary` merged a partial shard set silently (decision 49) | `3b66583` |
+| 2 | M13 | qa | QA | Major | tooling | engineer | `--workers 2.5` dropped seeds; `0` and text silently ran on one worker (decision 50) | `3b66583` |
+| 3 | M13 | qa | QA | Minor | metrics | engineer | A heat death on a boundary step filed its end-of-run heat in a stage it never entered and dropped its quiet tail (decision 51) | `3b66583` |
+| 4 | M13 | qa | QA | Minor | report | engineer | A multi-line error broke `report.md`'s Errors quote (decision 52) | `3b66583` |
+| 5 | M13 | qa | QA | Minor | report | engineer | The HTML error banner didn't wrap a long token, scrolling the page sideways at 390 px (decision 52) | `3b66583` |
+| 6 | M13 | qa | QA | Trivial | metrics | engineer | First-step arrivals stamped t = 0 while later steps used `w.steps × DT` (decision 53) | `3b66583` |
+| 7 | M13 | code-review | code review | Trivial | report | engineer | `summarize`'s `reference` parameter was ignored by the report; "Autopilot verdicts" counted the baseline's `idle60` row (decision 54) | `3b66583` |
 
 ## Effort (R3)
 
