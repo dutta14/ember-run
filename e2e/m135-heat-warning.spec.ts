@@ -42,7 +42,8 @@ test.describe('M13.5 heat warning', () => {
     }, 180_000, 'the run-over screen');
 
     test.info().annotations.push({ type: 'warning lead', description: `warning at ${rec.warnAt ?? 'never seen'} s, run over at ${rec.overAt} s` });
-    await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
+    // A heat death (the heading reads the run's result, e.g. "8 safe. Well run", once animals were saved).
+    expect(await page.evaluate(() => window.__ember!.world.fox.heat), 'the run ended in heat').toBeGreaterThanOrEqual(1);
     expect(rec.warnAt, 'the heat meter showed its warning state').not.toBeNull();
     expect((rec.overAt ?? 0) - (rec.warnAt ?? 0), 'sim seconds from the warning to the run-over screen').toBeGreaterThanOrEqual(3);
     watch.expectClean();
