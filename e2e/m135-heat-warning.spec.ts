@@ -18,7 +18,7 @@ test.describe('M13.5 heat warning', () => {
     const watch = new ConsoleWatch(page);
     await open(page, { seed: SEED });
     await startRun(page);
-    await fastForwardUntil(page, (w) => w.time >= DEATH_S - 8 || w.over !== null, { max: 150, label: '8 s before the heat death' });
+    await fastForwardUntil(page, (w, d) => w.time >= d - 8 || w.over !== null, { max: 150, args: DEATH_S, label: '8 s before the heat death' });
     expect(await page.evaluate(() => window.__ember!.world.over), 'still running 8 s before the death').toBeNull();
     expect(DEATH_S - (await page.evaluate(() => window.__ember!.world.time))).toBeGreaterThan(7);
 
