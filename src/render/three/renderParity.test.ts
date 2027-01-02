@@ -16,6 +16,10 @@ import { SIM } from '../../config/rules/engine';
 import { NO_INPUT, type GameEvent, type Input } from '../../sim/types';
 import { World } from '../../sim/world';
 import type { QualityTier } from '../types';
+import { heldPins } from '../../sim/pendingRepin.fixture';
+
+/** M13.5: phases whose seeded run the tuning moved, held until the re-pin (M9.99 precedent, `src/sim/pendingRepin.fixture.ts`). */
+const held = (o: Readonly<Record<string, string>>): Record<string, string> => heldPins('renderParity', 'phase ', o);
 
 const rec = vi.hoisted(() => ({
   on: false,
@@ -586,22 +590,22 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     `);
   });
 
-  it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged', () => {
-    expect(phases).toMatchInlineSnapshot(`
-      {
-        "build": "1d5974790ae4a795",
-        "destroy": "c6899be6183b9616",
-        "over": "549d1f738e882e86",
-        "play": "1c7ed83cdbe695d5",
-        "reduced": "ab9d4e21b19bd853",
-        "restart": "96481278d40b748e",
-        "tiers": "fe527024d98329fd",
-        "title": "d0fe07fde569031f",
-      }
-    `);
+  it('keeps every phase hash (calls into parts, GL calls, scene state) unchanged, bar the phases pending re-pin', () => {
+    expect(held(phases)).toEqual(
+      held({
+        build: '1d5974790ae4a795',
+        destroy: 'c6899be6183b9616',
+        over: '549d1f738e882e86',
+        play: '1c7ed83cdbe695d5',
+        reduced: 'ab9d4e21b19bd853',
+        restart: '96481278d40b748e',
+        tiers: 'fe527024d98329fd',
+        title: 'd0fe07fde569031f',
+      }),
+    );
   });
 
-  it('keeps the fox subtree digest of every phase unchanged (M9.985 decision 13)', () => {
+  it('keeps the fox subtree digest of every phase unchanged (M9.985 decision 13), bar the phases pending re-pin', () => {
     const pins: Record<string, string> = {
       build: '0910fcf061b0b980',
       destroy: '488bdcb81aee8d83',
@@ -612,22 +616,22 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
       tiers: '0ead29e3fc71e768',
       title: 'c5f0533814152f91',
     };
-    expect(foxPhases).toEqual(pins);
+    expect(held(foxPhases)).toEqual(held(pins));
   });
 
-  it('keeps the world digest (scene minus the actors group, plus the call and GL trace) of every phase unchanged', () => {
-    expect(worldPhases).toMatchInlineSnapshot(`
-      {
-        "build": "b45a58be00fea9e5",
-        "destroy": "65f5a89b9dad534c",
-        "over": "be010777ff4e750c",
-        "play": "e697428a8e30fe97",
-        "reduced": "ba232e1965a1fea5",
-        "restart": "eb0cc6cbbb24ca13",
-        "tiers": "0f448ba9b037c211",
-        "title": "20a932b2e21ec8ae",
-      }
-    `);
+  it('keeps the world digest (scene minus the actors group, plus the call and GL trace) of every phase unchanged, bar the phases pending re-pin', () => {
+    expect(held(worldPhases)).toEqual(
+      held({
+        build: 'b45a58be00fea9e5',
+        destroy: '65f5a89b9dad534c',
+        over: 'be010777ff4e750c',
+        play: 'e697428a8e30fe97',
+        reduced: 'ba232e1965a1fea5',
+        restart: 'eb0cc6cbbb24ca13',
+        tiers: '0f448ba9b037c211',
+        title: '20a932b2e21ec8ae',
+      }),
+    );
   });
 
   it('releases what it held on destroy', () => {

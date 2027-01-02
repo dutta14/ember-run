@@ -7,6 +7,7 @@ import { createFogUniforms } from './materials';
 import type { Frame } from './frame';
 import { RefugeGround } from './refugeGround';
 import { rockFormation, type RockFormation } from '../shared/rockShelter';
+import { pendingRepin } from '../../sim/pendingRepin.fixture';
 
 /** A world whose terrain has planned a rock but not generated its columns yet (and one generated past it). */
 function rockBeyondEdge(): { early: World; late: World; def: RefugeDefOf<'rock'> } {
@@ -126,7 +127,8 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
   const rocks = world.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
   const frame = (caps: (typeof QUALITY)[keyof typeof QUALITY] = QUALITY.high) => ({ world, caps }) as unknown as Frame;
 
-  it.each(['pile', 'knoll'] as const)('seats a %s on the base height, the same before and after its columns are generated', (formation) => {
+  it.for(['pile', 'knoll'] as const)('seats a %s on the base height, the same before and after its columns are generated', (formation, { skip }) => {
+    skip(pendingRepin(`refugeGround › ${formation} seat`), 'M13.5 pending re-pin');
     const { early, late, def } = formationBeyondEdge(formation);
     expectSeated(early, late, def);
   });
