@@ -4,6 +4,7 @@ import { wildBurning } from './burnKind';
 // FireGrid, not Hazard: the meadow rules read burn provenance (`wildBurning`) and the fire clock (smoulder floor).
 import type { FireGrid } from './fire';
 import type { FoxState } from './fox';
+import type { Refuge } from './refuges';
 import type { RefugeDef, RefugeDefOf } from './terrain';
 import type { RefugeKind } from './types';
 
@@ -162,4 +163,17 @@ export const REFUGE_RULES: { readonly [K in RefugeKind]: RefugeRules<K> } = {
 /** The rules row for `def`, typed so its def-taking rules accept that def. */
 export function rulesOf<K extends RefugeKind>(def: RefugeDefOf<K>): RefugeRules<K> {
   return REFUGE_RULES[def.kind];
+}
+
+/**
+ * True while `x` stands in the shelter zone of a refuge that hasn't failed: the same `[x0, x1)` where its animals count
+ * as sheltered. Gives the fox cover from the radiant pre-heat (M13.5 decision 41).
+ */
+export function inShelter(refuges: Iterable<Refuge>, x: number): boolean {
+  for (const r of refuges) {
+    if (r.state === 'failed') continue;
+    const z = rulesOf(r.def).shelterZone(r.def);
+    if (x >= z.x0 && x < z.x1) return true;
+  }
+  return false;
 }

@@ -115,6 +115,7 @@ export function preHeat(gap: number): number {
 /** Heat, soak and stamina regen from the fire and water around the fox. */
 /** `smoke` is the smoothed visibility smoke at the fox (sim/smoke.ts); it drives `smoky`. */
 /** `wildFront` is the wildfire head (`wildFrontX`, −Infinity with none); it drives the pre-heat. */
+/** `sheltered`: the fox stands in a refuge's shelter zone (`inShelter`), which covers it from the pre-heat (decision 41). */
 export function exposeFox(
   fox: FoxState,
   terrain: Terrain,
@@ -124,6 +125,7 @@ export function exposeFox(
   events: GameEvent[],
   smoke: number,
   wildFront: number,
+  sheltered: boolean,
 ): void {
   const inWater = wadingAt(terrain, fox.x, fox.y, FOX.WADE_TOLERANCE);
   if (inWater) {
@@ -144,7 +146,7 @@ export function exposeFox(
   }
   if (fox.soakT <= 0) {
     fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT + inFire) * dt;
-    const pre = preHeat(fox.x - wildFront);
+    const pre = sheltered ? 0 : preHeat(fox.x - wildFront);
     if (pre > 0 && fox.heat < FOX.PRE_HEAT_CEIL) fox.heat = Math.min(FOX.PRE_HEAT_CEIL, fox.heat + pre * dt);
   }
   if (exposure < FOX.COOL_EXPOSURE) fox.heat -= FOX.HEAT_COOL * dt;
