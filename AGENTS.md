@@ -149,7 +149,7 @@ Started by the owner on 2026-12-26. The plan, papers and decisions live in [docs
 3. **Disagreements are argued in writing.** If the Architect or game engineer disagrees with a request, the exchange is recorded in the milestone's `decisions.md` as a numbered thread: each side's position and evidence, numbered challenges, a reply to every challenge, concessions, and the outcome. The discussion is part of the record the papers study.
 4. **Research closeout,** the last pipeline step, after the engineer's fix pass and before the ROADMAP row is ticked ✅. On the milestone branch and in its pull request, research commits:
    - re-extract decisions and owner-level units (`research/tools/extract-*.mjs`) so the dataset includes this milestone;
-   - code the new units with both coders (blind, fixed models, below) and adjudicate;
+   - code the new units with both coders (blind, fixed models, below) and adjudicate, following [research/tools/closeout/README.md](research/tools/closeout/README.md) (packet builder, coder and adjudicator instructions, assembly script);
    - code the milestone's R2 defect ledger rows;
    - do the research work the ROADMAP row names, and refresh each paper's data status.
 

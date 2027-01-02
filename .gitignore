@@ -15,3 +15,6 @@ scripts/out/
 
 # Legacy E2E screenshot-baseline path; visual E2E uses report attachments, not baselines
 e2e/__screenshots__/
+
+# Research closeout scratch (packets, coder and adjudicator files; local only)
+research/.closeout/
