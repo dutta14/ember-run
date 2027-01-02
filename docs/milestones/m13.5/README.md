@@ -1,6 +1,6 @@
 # M13.5: Tune the first minutes to the curve
 
-**Status:** 🚧 WP-3, owner preview of candidate `1c9696e` (the values of `212efce` plus the radiant pre-heat rule, [decision 36](decisions.md), with refuge cover, [decision 41](decisions.md)) · **Branch / merge:** `game/m13.5` (from `main` 95f43c2); merge waits for the owner (preview and re-pin) · **Record:** full, without a design spec or copy doc ([decision 1](decisions.md))
+**Status:** 🚧 WP-4, owner approved the preview of candidate `1c9696e` (the values of `212efce` plus the radiant pre-heat rule, [decision 36](decisions.md), with refuge cover, [decision 41](decisions.md); [decision 42](decisions.md)); re-pinned at `c33fe62` (CI [53259444218](https://github.com/dutta14/ember-run/actions/runs/53259444218) green) · **Branch / merge:** `game/m13.5` (from `main` 95f43c2); merge waits for the owner's explicit OK · **Record:** full, without a design spec or copy doc ([decision 1](decisions.md))
 
 ## Scope
 
@@ -52,7 +52,7 @@ The 300–600 s stage is reported, not targeted ([decision 4](decisions.md)), an
 2. **PM spec** (`pm-spec.md`): numbered criteria for each targeted row, the named-miss rule, and what the owner checks at the preview.
 3. **WP-2: iterate.** Work one lever family per iteration, in the order from the architecture: fire speed, spots, heat warning, then `perMin` and `spacing`. Each candidate runs the 200-seed sweep and adds one row to the iteration log below. Pins that fail are listed, not edited ([decision 8](decisions.md)).
 4. **WP-3: owner preview.** Run `npm run dev -- --port 5199` in this checkout, and show the candidate's report (`scripts/out/m13.5`) beside M13's ([decision 9](decisions.md)). The owner approves the values, accepts or rejects each named miss, and may edit targets ([decision 13](decisions.md)).
-5. **WP-4: re-pin** in its own commit: GOLDEN, value pins, parity and scenario tests, with old → new values in R5.
+5. **WP-4: re-pin** in its own commit: GOLDEN, value pins, parity and scenario tests, with old → new values in R5. Done: `c33fe62` (CI 53259444218).
 6. **QA ∥ code review**, then the engineer's fix pass. QA audits the E2E seeded scenarios in CI.
 7. **Research closeout**: the usual units, plus Paper 4's before and after hashes ([decision 15](decisions.md)).
 8. README closeout, architecture log row, ROADMAP ✅, PR, CI, then merge on the owner's OK.
@@ -249,7 +249,7 @@ Closed by the pre-heat rule (decision 36): `warnS` 0.3 → 5.8 s, and stage-2 `h
 | Studio | Studio tests (shown-means-drawn included) pass in the unit suite; `npm run typecheck:studio` is clean |
 | Variety (decision 20) | M13 55.0 % · 7.5 % · 0.29 · 0.86 → candidate 53.0 % · 5.0 % · 0.29 · 1.05 vs tolerance ≤ 60 % · ≥ 5.0 % · ≥ 0.24 · ≥ 0.71: within, with distinct on the edge |
 | Rubber bands (decision 22) | 2 / 5 → 4 / 6 per run (ceilings 4 / 10): within |
-| Scenario tests (decision 24) | `refuges.test.ts` and the `world.test.ts` rules pass unchanged at the candidate. Five single-seed fixtures moved seed and are held (decision 31) |
+| Scenario tests (decision 24) | `refuges.test.ts` and the `world.test.ts` rules pass unchanged at the candidate. Five single-seed fixtures moved seed (decision 31); re-pinned at `c33fe62` with every threshold kept (R5) |
 | Persona order at 300 s | A 46 > R 44.5 > C 40.5 > G 15.5 > F 13 % (M13) → A 89 > C 88.5 > G 73.5 > R 69.5 > F 56 % (values only) → A 88.5 > C 87 > G 71.5 > R 60 > F 51 % (candidate). Random stays below the autopilot |
 | Stage 3 (reported) | `spread` 11.7 → 10.5, `alive600` 0 → 1.0 %, `perMin` 11.7 → 11.8 ✓. Heat with the pre-heat: `heatMean` 0.38 ▲, `heatP90` 0.80 ▲, `heatWarn` 22.0 % ▲ (values only: 0.01 · 0.00 · 0.3 %, all ▼) |
 | Hands-off alive at 60 s | 78 % → 100 % (median baseline end 170.8 s values only, 167.0 s candidate) |
@@ -274,14 +274,14 @@ M13's recorded hashes don't reproduce (decision 27). "Stripped" is the sha1 of t
 
 | Check | Result |
 | --- | --- |
-| Unit suite | 3,873 passed, 38 skipped (the held set); 193 files (at `1c9696e`; `foxShake.proof` timed out once under sweep load and passes alone). 41 held tests in all (decision 29): the cruise-pace probe left the set (decision 36b) |
+| Unit suite | 3,911 passed, 0 skipped; 193 files (at `c33fe62`, the re-pin: the 41 held tests (decision 29) move to current output and `pendingRepin.fixture.ts` is gone; old → new in [R5](decisions.md#pinned-test-failures-r5)). At `1c9696e`: 3,873 passed, 38 skipped (the held set) |
 | Pre-heat rule tests | `src/sim/fox.test.ts` › "radiant pre-heat (M13.5 decision 36)", 6 tests: no pre-heat at or beyond `PRE_HEAT_RANGE` or with the head ahead; a monotone ramp to the full gain at contact; capped at `PRE_HEAT_CEIL` (still at or above `HEAT_WARN`, one warning event, never lethal); cools by exactly `HEAT_COOL` per second out of range; none while soaked; deterministic. Decision 41 adds 2: a sheltered fox with the head inside the range gains no pre-heat while the same fox in the open does, and `inShelter` counts seed 6's rock mouth but not the outcrop's near end or a failed rock |
 | Warning-lead unit test | `src/agents/ember/heatWarning.test.ts` (moved from `src/sim/`, decision 39): autopilot seeds 1–5 all end in heat with a median lead of at least 3.0 s (measured 6.87, 8.43, 4.47, 3.35, 9.03), and seed 2 hands-off ends in heat with at least 3.0 s (3.88). A normal test now; decision 34's expected failure is gone |
 | Cruise-pace probe | `src/sim/fireBehaviour.test.ts` "keeps calibration-wind head ROS at the fox cruise pace" probes wind 2.5 as a literal (decision 36b): a test change, not a re-pin |
-| Held E2E | 4 seeded scenarios that no longer happen on their seed (`m15-camera` inset, `m4-refuges` and `m999-exit` seed-3 meadow, `m9982-rock-kit` seed-7 pile) are skipped by the same fixture, to move seed at the re-pin (criterion 55, decision 31). `m998-rock-shelter` was held for a run (decision 40) and passes unchanged again with refuge cover (decision 41) |
+| Held E2E | 4 seeded scenarios that no longer happened on their seed were skipped by the same fixture until the re-pin `c33fe62` moved their seeds (criterion 55, decision 31): `m15-camera` inset 16 → 1, `m4-refuges` and `m999-exit` meadow 3 → 2, `m9982-rock-kit` pile 7 → 12; all pass in 53259444218. `m998-rock-shelter` was held for a run (decision 40) and passes unchanged again with refuge cover (decision 41) |
 | Warning-lead E2E | `e2e/m135-heat-warning.spec.ts`: seed 2 hands-off (sweep death 153.1 s), at least 3 sim seconds from the warning state to run-over. A normal test now (decision 39); it checks the death in the sim (`fox.heat` ≥ 1), since the run-over heading reads the score. CI only; passes in 53243503363 |
 | typecheck, typecheck:e2e, typecheck:studio, knip, build | Clean. The repo has no lint script |
-| CI | [53246378634](https://github.com/dutta14/ember-run/actions/runs/53246378634) (green on e5c3338, the refuge-cover candidate; `m998-rock-shelter` passes unchanged). Before that: 53243503363 (green on 2b555dd, pre-heat without cover). Earlier runs on the pre-heat: 53239069789 (the E2E predicate missed its argument; `m998-rock-shelter` ended in heat, decision 40), 53240571933 (the frame hook went in 6.7 s before the death; CI frames step the sim between evaluates), 53242306165 (the heading reads the score, not the cause). Values-only candidate: [53233588364](https://github.com/dutta14/ember-run/actions/runs/53233588364) (green on 74994d7) |
+| CI | [53259444218](https://github.com/dutta14/ember-run/actions/runs/53259444218) (green on c33fe62, the re-pin; all 8 E2E shards). Before that: [53246378634](https://github.com/dutta14/ember-run/actions/runs/53246378634) (green on e5c3338, the refuge-cover candidate; `m998-rock-shelter` passes unchanged), then 53243503363 (green on 2b555dd, pre-heat without cover). Earlier runs on the pre-heat: 53239069789 (the E2E predicate missed its argument; `m998-rock-shelter` ended in heat, decision 40), 53240571933 (the frame hook went in 6.7 s before the death; CI frames step the sim between evaluates), 53242306165 (the heading reads the score, not the cause). Values-only candidate: [53233588364](https://github.com/dutta14/ember-run/actions/runs/53233588364) (green on 74994d7) |
 
 ## Defect ledger (R2)
 
