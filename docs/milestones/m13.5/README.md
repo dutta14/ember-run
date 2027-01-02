@@ -341,7 +341,12 @@ The four E2E seeded scenarios that moved in CI 53232158077 are stale pins, not d
 
 ## Research closeout
 
-Pending (orchestrator).
+| Item | Record |
+| --- | --- |
+| Units extracted | 48 decision units (M13.5's 47 plus M13's late decision 56) and 2 new owner-level units (the M13.5 ROADMAP row and its decision-log entry); other owner-level changes were line shifts only. 9 R2 rows. Two retired, never-coded roadmap units left out (RD17) |
+| Coded | Batches A31 (50 units) and B15 (9 rows) on codebook v1.5, both pinned coders, blind. Decisions κ origin 1.00, trigger 0.79, kind 0.64, authority 0.77, level 0.80, multi 0.46, supersedes 0.91, duplicate 1.00. Defects κ found_by 0.82, escaped −0.10 (4 of 9 agree: CI ran on the branch before QA and review, v1.6 gap 55), every other dimension 1.00. D20 (seed 20261266): 41 codes on 30 units adjudicated blind by gemini-4-neon, 27 matched coder 1 and 14 coder 2; no abstain left. Data: `research/data/*.v1.5-m13.5.jsonl` |
+| Roadmap research work | None for this row |
+| Paper data status | Papers 1 and 2 have M13.5 closeout rows; v1.6 gaps 55–58 ([recode plan](../../research/v1.5-recode-plan.md)) |
 
 ## Still weak
 
