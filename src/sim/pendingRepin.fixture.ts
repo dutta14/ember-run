@@ -56,8 +56,6 @@ const PENDING_REPIN_M135: ReadonlySet<string> = new Set([
   'e2e m999-exit › seed 3 meadow',
   // Probe distance inside the longer spot ramp (the rule is unchanged: spotting passes 1 after the ramp).
   'director › spotScale at 1000 m',
-  // Owner decision, not a re-pin: asserts head ROS at DIRECTOR.WIND_START is the fox's cruise pace (engineer decision 30).
-  'fireBehaviour › base-wind ROS at cruise',
 ]);
 
 export const pendingRepin = (id: string): boolean => PENDING_REPIN_M135.has(id);
