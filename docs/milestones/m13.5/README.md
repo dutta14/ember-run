@@ -246,7 +246,7 @@ M13's recorded hashes don't reproduce (decision 27).
 | Held E2E | 4 seeded scenarios that no longer happen on their seed (`m15-camera` inset, `m4-refuges` and `m999-exit` seed-3 meadow, `m9982-rock-kit` seed-7 pile) are skipped by the same fixture, to move seed at the re-pin (criterion 55, decision 31) |
 | New E2E | `e2e/m135-heat-warning.spec.ts`: seed 1 hands-off, at least 2.5 sim seconds from the warning state to run-over, as a `test.fail()` expected failure (decision 34). CI only |
 | typecheck, typecheck:e2e, typecheck:studio, knip, build | Clean. The repo has no lint script |
-| CI | CI_RUN_PLACEHOLDER |
+| CI | [53233588364](https://github.com/dutta14/ember-run/actions/runs/53233588364) (green on 74994d7) |
 
 ## Defect ledger (R2)
 
