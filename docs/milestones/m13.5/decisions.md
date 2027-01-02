@@ -72,3 +72,4 @@
 | `e2e/m4-refuges.spec.ts` | seed 3 backburned meadow never qualifies | seeded run | scenario moved seed (decision 31), E2E |
 | `e2e/m9982-rock-kit.spec.ts` | seed 7's first rock is no longer a pile | `STREAM_GAP_*` | scenario moved seed (decision 31), E2E |
 | `e2e/m999-exit.spec.ts` | seed 3 meadow shelter never reached | seeded run | scenario moved seed (decision 31), E2E |
+| 42 | **The owner approves the preview** (2027-01-01: *"looks good"*), after playing on :5199 and the M13.5 and M13 reports on :4985. This approves together: the tuned values; the radiant pre-heat rule (decision 36a) with refuge cover (decision 41); the cruise-pace probe change (36b); the re-pin of every held pin (41 unit tests, 4 E2E specs, listed in `src/sim/pendingRepin.fixture.ts`) as its own commit (decision 8); the named misses and the 23 iterations (decision 38). The merge still needs his explicit OK | — | Owner preview | owner | design | — |
