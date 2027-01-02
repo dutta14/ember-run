@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { ConsoleWatch, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 import { t } from '../src/copy';
-import { pendingRepin } from '../src/sim/pendingRepin.fixture';
 
 /**
  * M4 A5–A9: rock shelters and burnt meadows, end to end.
- * Seeds: on seed 6 the third refuge (id 2, x0 ≈ 730, crack mouth ≈ 738–742 since M9.98) is a rock that the autopilot
- * reaches with 6 animals in line; since M9.98 a rock has no capacity, so all of them shelter (decision 4). On seed 3 a backburn 30 m before stream 1 qualifies a
- * meadow at ≈ 423–439 m; braking on it commits the line and it banks (checked headless after M4.9).
+ * Seeds: on seed 6 the third refuge (id 2, x0 ≈ 674, crack mouth ≈ 682–686 since M13.5) is a rock that the autopilot
+ * reaches with 6 animals in line; since M9.98 a rock has no capacity, so all of them shelter (decision 4). On seed 2 a backburn 30 m before stream 1 qualifies a
+ * meadow at ≈ 474–489 m; braking on it commits the line and it banks (checked headless after M13.5; seed 3 until its
+ * tuning, decision 42, whose backburn no longer qualifies one).
  */
 test.describe('M4 refuges', () => {
   test('a rock shelter takes the whole line, shows its pill and banks', async ({ page }) => {
@@ -72,9 +72,8 @@ test.describe('M4 refuges', () => {
   });
 
   test('a backburn leaves burnt ground that is labelled, sheltered on and banked as saved by the backburn', async ({ page }) => {
-    test.skip(pendingRepin('e2e m4-refuges › seed 3 meadow'), 'M13.5 pending re-pin (src/sim/pendingRepin.fixture.ts)');
     const watch = new ConsoleWatch(page);
-    await open(page, { seed: 3 });
+    await open(page, { seed: 2 });
 
     // The "Burnt ground" label fades in when the meadow qualifies and out 8 s later on the renderer clock, which
     // under ?catchup=1 jumps by the whole frame (up to 4 s on CI): it can be up for a single drawn frame, so a
@@ -98,8 +97,8 @@ test.describe('M4 refuges', () => {
     // Once the ember is down, take over: hold just ahead of the backburn, then brake back onto the meadow.
     // All in one per-step tap (onStep), so the takeover happens on the step the backburn lands: after M4.9 the fox
     // runs 8.5 m/s, and a Node-side poll a frame late (up to 4 s on CI) leaves it 30+ m past, where no meadow
-    // qualifies. Seed 3, checked headless: backburn ≈ 38.3 s at x ≈ 425, meadow 423–439 qualifies ≈ 46.5 s,
-    // shelters ≈ 47.3 s and banks ≈ 48.5 s. Sheltering lasts ≈ 1.2 s (under one drawn frame on CI), so it and
+    // qualifies. Seed 2, checked headless (M13.5): backburn ≈ 43.4 s at x ≈ 476, meadow 474–489 qualifies ≈ 50.5 s,
+    // shelters ≈ 51.0 s and banks ≈ 53.3 s. Sheltering lasts ≈ 2.3 s (under one drawn frame on CI), so it and
     // the outcome are recorded per step and asserted from that record. Installed on the title (Play keeps it), so it
     // runs from the first step and the takeover is the same sim step every run.
     await page.evaluate(() => {

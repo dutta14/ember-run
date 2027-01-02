@@ -25,7 +25,6 @@ import {
   type Stinger,
 } from './scene';
 import type { SoundId, SoundParams } from './soundBank';
-import { pendingRepin } from '../sim/pendingRepin.fixture';
 
 /**
  * M9.97 audio parity (step 0). Drives the real audio engine on the fake context through every cue, the lifecycle, the
@@ -313,7 +312,7 @@ describe('audio parity (M9.97 step 0)', () => {
     expect(`${r.hash.hex}/${r.hash.entries}`).toBe('9a4850e9/4132');
   });
 
-  it.skipIf(pendingRepin('audioParity › seeded run'))('a seeded run (footsteps, follower foley, stingers, scene and ambience) is unchanged', () => {
+  it('a seeded run (footsteps, follower foley, stingers, scene and ambience) is unchanged', () => {
     const r = rig();
     const e = r.engine;
     e.setVolumes({ master: 100, effects: 100, ambience: 100, music: 0 });
@@ -429,6 +428,6 @@ describe('audio parity (M9.97 step 0)', () => {
       cues,
       steps: world.steps,
       audio: `${r.hash.hex}/${r.hash.entries}`,
-    }).toEqual({ cues: 36, steps: 4800, audio: '8f2f9e47/131021' });
+    }).toEqual({ cues: 31, steps: 4800, audio: '74ef471d/124141' }); // M13.5 decision 42: 36 cues, 8f2f9e47/131021 before the tuning
   });
 });

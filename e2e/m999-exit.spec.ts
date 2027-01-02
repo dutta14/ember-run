@@ -2,11 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import type { World } from '../src/sim/world';
 import type { AdvanceResult } from '../src/game/debugHook';
 import { ConsoleWatch, STAY, fastForwardUntil, nextFrames, open, sampleLeavers, startRun, type LeaverRow } from './helpers';
-import { pendingRepin } from '../src/sim/pendingRepin.fixture';
 
 /**
  * M9.99 "Saved animals leave over the burnt ground" (pm-spec criterion 67): at the rock (seed 6) and the backburned
- * meadow (seed 3) every leaver climbs out, walks off with z never rising, is never in the water and walks only over
+ * meadow (seed 2) every leaver climbs out, walks off with z never rising, is never in the water and walks only over
  * burnt ground, and is gone by 9 s after escape start; at seed 1's stream under reduced motion no leaver shakes. Each
  * run fast-forwards to the escape start, then samples the leavers densely in sim time (`sampleLeavers`). State only.
  */
@@ -93,12 +92,11 @@ test.describe('M9.99 saved animals leave over the burnt ground', () => {
     watch.expectClean();
   });
 
-  test('the backburned meadow (seed 3): up from the huddle and away, over burnt ground, gone by 9 s', async ({ page }) => {
-    test.skip(pendingRepin('e2e m999-exit › seed 3 meadow'), 'M13.5 pending re-pin (src/sim/pendingRepin.fixture.ts)');
+  test('the backburned meadow (seed 2): up from the huddle and away, over burnt ground, gone by 9 s', async ({ page }) => {
     test.setTimeout(300_000);
     const watch = new ConsoleWatch(page);
-    await open(page, { seed: 3 });
-    // m4-refuges' seed-3 takeover: once the backburn is down, hover over the meadow (braking) until the walk is done.
+    await open(page, { seed: 2 });
+    // m4-refuges' seed-2 takeover (seed 3 until M13.5 decision 42): once the backburn is down, hover over the meadow (braking) until the walk is done.
     await page.evaluate(() => {
       const e = window.__ember!;
       let hover = Number.NaN;

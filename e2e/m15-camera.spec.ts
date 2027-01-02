@@ -2,20 +2,20 @@ import { expect, test, type Page } from '@playwright/test';
 import { INSET } from '../src/config/look/framing';
 import type { AutopilotPlan } from '../src/game/autopilot';
 import { fastForwardUntil, nextFrames, open, recordings, startRecorder, startRun, until, type FrameRow, type TimelineRow } from './helpers';
-import { pendingRepin } from '../src/sim/pendingRepin.fixture';
 
 /** FRAMING.FIRE_FRAME_DIST and the calm zoom at 1280×720 (FRAMING.ZOOM_CALM). */
 const FIRE_FRAME_DIST = 45;
 const ZOOM_CALM = 1.65;
 /**
- * Shelter in refuge 1 without a backburn and run straight on. With seed 16 (headless) the rabbits shelter at
- * 45.5 s, the fox is 103 m past the refuge when it banks at 57.8 s and 113 m past when they escape, so it is off
+ * Shelter in refuge 1 without a backburn and run straight on. With seed 1 (headless, M13.5) the rabbits shelter at
+ * 41.5 s, the fox is 118 m past the refuge when it banks at 55.4 s and 126 m past when they escape (seed 16 until
+ * M13.5's tuning, decision 42: its refuge 1 now fails undefended), so it is off
  * screen for about 5 s while sheltering and stays off screen through the payoff. With a backburn (the old
  * seed 4 plan) the fox is only ~29 m past at the bank, and the fireStopped and rabbitsEscaping camera cues pull
  * back far enough to bring the refuge on screen, which correctly hides the inset before the linger ends.
  */
 const DROP_AND_GO: AutopilotPlan = { refuge: 1, backburnOffset: null, mode: 'runOn', holdS: 0.3 };
-const INSET_SEED = 16;
+const INSET_SEED = 1;
 /**
  * Since M4.9 the fire head keeps pace with the fox's 8.5 m/s cruise, so a hands-off run holds the fire under
  * ~25 m almost throughout and never sits 30–42 m or > 55 m behind long enough to judge. The camera test steers
@@ -183,14 +183,13 @@ test.describe('M1.5 camera and refuge inset', () => {
   });
 
   test('the refuge inset appears while a sheltering refuge is off screen and hides 2.5–8 s after it resolves, once its animals have left', async ({ page }) => {
-    test.skip(pendingRepin('e2e m15-camera › inset seed refuge 1 banks'), 'M13.5 pending re-pin (src/sim/pendingRepin.fixture.ts)');
     test.setTimeout(120_000);
     // Low draws about 3× more frames than High on CI's software WebGL, so the hide is bracketed more tightly.
     await open(page, { seed: INSET_SEED, settings: { quality: 'low' } });
     await startRun(page, DROP_AND_GO);
     await startRecorder(page);
     // Shelter the rabbits in refuge 1 and run straight on, so it is off screen well before the fire reaches it.
-    // Fast-forward to the shelter (~45.5 s); the inset and its hold are then watched over drawn frames.
+    // Fast-forward to the shelter (~41.5 s); the inset and its hold are then watched over drawn frames.
     await fastForwardUntil(page, (w) => w.refuges.get(1)?.state === 'sheltering', { label: 'refuge 1 sheltering' });
     await until(page, () => window.__ember!.world.refuges.get(1)?.state === 'banked', 60_000, 'refuge 1 to bank');
     await until(page, () => window.__ember!.info()!.inset === -1, 30_000, 'the inset to hide');

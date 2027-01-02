@@ -14,7 +14,6 @@ import type { LeaverFact } from '../../diagnostics';
 import { createFoxPose } from '../../shared/view3d';
 import { meander } from '../terrain/shared';
 import { buildView, disposeRigs } from './view.fixture';
-import { pendingRepin } from '../../../sim/pendingRepin.fixture';
 
 /**
  * M9.99 pm-spec criterion 11 (and 13, 14, 16, 17, 20): each fixed seed's refuge kind, headless. The real sim runs
@@ -32,7 +31,7 @@ interface Run {
   def: RefugeDef | null;
 }
 
-/** Hover the fox over the first meadow once its backburn is down (the e2e's seed-3 takeover, `m4-refuges.spec.ts`). */
+/** Hover the fox over the first meadow once its backburn is down (the e2e's seed-2 takeover, `m4-refuges.spec.ts`). */
 function meadowPilot(plan: AutopilotPlan): { next(w: World): Input } {
   const auto = new Autopilot(plan);
   let hover = Number.NaN;
@@ -107,7 +106,8 @@ function waterGap(x: number, z: number, water: (c: number) => boolean): number {
 const SEEDS: readonly [RefugeKind, number][] = [
   ['stream', 1],
   ['rock', 6],
-  ['meadow', 3],
+  // Seed 3 until M13.5's tuning (decision 42): its backburn no longer qualifies a meadow; seed 2's does and banks.
+  ['meadow', 2],
 ];
 
 /**
@@ -187,7 +187,7 @@ function closest(run: Run, S: number): { gap: number; at: string } {
 describe('leavers on the fixed seeds, headless (M9.99 criterion 11)', () => {
   for (const [kind, seed] of SEEDS) {
     for (const S of [RENDER3D.ACTOR_SCALE, RENDER3D.ACTOR_SCALE_SMALL]) {
-      it.skipIf(pendingRepin(`leavers.seeds › seed ${seed} ${kind}`))(`seed ${seed}'s ${kind}, S ${S}: out of the water after the climb, on burnt ground, never into fire, away from the trail and gone by 9 s`, async () => {
+      it(`seed ${seed}'s ${kind}, S ${S}: out of the water after the climb, on burnt ground, never into fire, away from the trail and gone by 9 s`, async () => {
         const run = await play(seed, kind, S);
         expect(run.escaped).toBeGreaterThan(0);
         const seen = new Set<number>();

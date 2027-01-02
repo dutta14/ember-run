@@ -3,7 +3,7 @@ import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun } fro
 
 /**
  * M9.98 "A rock refuge that makes sense" (pm-spec criterion 67): the line ends inside the crack, in the sim and as
- * drawn, and the rock banks when the front passes. Seed 6, Low: the third refuge (id 2, x0 ≈ 730, mouth ≈ 738–742)
+ * drawn, and the rock banks when the front passes. Seed 6, Low: the third refuge (id 2, x0 ≈ 674, mouth ≈ 682–686)
  * is a rock the autopilot reaches with 6 animals and no backburn; the front reaches its x1 ≈ 9 s after they shelter
  * and it banks on that step (checked headless). State waits only, no screenshots.
  */

@@ -6,7 +6,6 @@ import { createEmbers } from './embers';
 import { FireGrid } from './fire';
 import { createRng } from '../kernel/rng';
 import { flatTerrain } from './testHelpers';
-import { pendingRepin } from './pendingRepin.fixture';
 
 const DT = 1 / 60;
 
@@ -20,12 +19,12 @@ function setup() {
 }
 
 describe('director', () => {
-  it.skipIf(pendingRepin('director › spotScale at 1000 m'))('raises wind and spotting and dries fuel as distance grows, within caps', () => {
+  it('raises wind and spotting and dries fuel as distance grows, within caps', () => {
     const d = createDirector(0, createRng(1));
     updatePressure(d, 0, 1);
     expect(d.wind).toBe(DIRECTOR.WIND_START);
     expect(d.spotScale).toBe(0);
-    updatePressure(d, 1000, 1);
+    updatePressure(d, 3000, 1); // past SPOT_RAMP_M (M13.5 decision 32)
     expect(d.wind).toBeGreaterThan(DIRECTOR.WIND_START);
     expect(d.spotScale).toBeGreaterThan(1);
     expect(d.dryness).toBeLessThan(1);

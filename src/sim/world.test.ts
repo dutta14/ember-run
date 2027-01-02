@@ -7,7 +7,6 @@ import type { RefugeDef } from './terrain';
 import { KIND_BACKBURN, KIND_WILD } from './fire';
 import { NO_INPUT, type GameEvent, type Input } from './types';
 import { World } from './world';
-import { pendingRepin } from './pendingRepin.fixture';
 
 function scripted(i: number): Input {
   if (i % 240 === 30) return press({ right: true, jumpPressed: true, jumpHeld: true });
@@ -396,14 +395,14 @@ describe('World late arrivals', () => {
 describe('M4 weather and smoke in the world', () => {
   // Re-pinned on M4.9 (physics pass: faster fox 8.5 m/s, wind curve, backing fire, slope, crown ladder, in-fire heat).
   // Fewer steps to 340 m because the fox is faster. Weather still draws only from its own RNG stream.
+  // Re-pinned on M13.5 (decision 42: WIND_START, rubber band and stream gaps tuned); steps are unchanged.
   const GOLDEN = [
-    { seed: 1, steps: 2013, rng: 3580176378, front: 346 },
-    { seed: 7, steps: 1999, rng: 1426488495, front: 288 },
-    { seed: 42, steps: 1988, rng: 3953831132, front: 299 },
+    { seed: 1, steps: 2013, rng: 2856838429, front: 293 },
+    { seed: 7, steps: 1999, rng: 2657438544, front: 290 },
+    { seed: 42, steps: 1988, rng: 3342308271, front: 275 },
   ];
 
-  it.for(GOLDEN)('keeps seed $seed identical before 350 m', ({ seed, steps, rng, front }, { skip }) => {
-    skip(pendingRepin(`world › GOLDEN seed ${seed}`), 'M13.5 pending re-pin');
+  it.each(GOLDEN)('keeps seed $seed identical before 350 m', ({ seed, steps, rng, front }) => {
     const w = new World({ seed });
     while (w.score.distance < 340 && !w.over && w.time < 400) w.step(RIGHT);
     expect(w.steps).toBe(steps);

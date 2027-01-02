@@ -13,7 +13,6 @@ import * as ember from './ember/policies';
 import { ForagerEnv, type ForagerObs } from './forager/env';
 import * as forager from './forager/policies';
 import { OBS_WINDOW } from './observation';
-import { pendingRepin } from '../sim/pendingRepin.fixture';
 
 /** Long enough on seeds 1 and 5 for an ember pickup, a protected refuge with saves, the front and a wind trend. */
 const EMBER_STEPS = 3600;
@@ -152,7 +151,7 @@ describe('EmberEnv', () => {
     });
   });
 
-  it.skipIf(pendingRepin('env › contract v1 fields'))('shows the fields of contract v1 and nothing else, so no seed, timer or raw wind leaks', () => {
+  it('shows the fields of contract v1 and nothing else, so no seed, timer or raw wind leaks', () => {
     const env = new EmberEnv(EMBER_STEPS);
     const fields = new Set<string>();
     const walk = (value: unknown, path: string): void => {
@@ -160,13 +159,14 @@ describe('EmberEnv', () => {
       else if (typeof value === 'object' && value !== null) for (const [k, v] of Object.entries(value)) walk(v, path ? `${path}.${k}` : k);
       else if (value !== null) fields.add(path);
     };
-    play(env, ember.random(), 1, (obs) => {
+    // M13.5 decision 42: seed 1 no longer sees the front within EMBER_STEPS; seed 6 sees every field, a rock's mouth included.
+    play(env, ember.random(), 6, (obs) => {
       walk(obs, '');
       expect([1, 2, 3]).toContain(obs.wind.band);
     });
     expect([...fields].sort()).toEqual([
       'entities[].dx', 'entities[].dxEnd', 'entities[].dy', 'entities[].kind', 'entities[].landed', 'entities[].refuge',
-      'entities[].species', 'entities[].state', 'front', 'ground.dx', 'ground.height[]', 'ground.water[]', 'self.dashing',
+      'entities[].shelterDx', 'entities[].shelterDxEnd', 'entities[].species', 'entities[].state', 'front', 'ground.dx', 'ground.height[]', 'ground.water[]', 'self.dashing',
       'self.ember', 'self.grounded', 'self.heat', 'self.owlets', 'self.stamina', 'self.vx', 'self.vy', 'wind.band',
       'wind.trend.kind', 'wind.trend.phase',
     ]);
@@ -251,18 +251,20 @@ describe('EmberEnv at a rock (M9.98 decision 12)', () => {
     expect(bedPeak).toBeGreaterThan(1);
   }, 60_000);
 
-  it.skipIf(pendingRepin('env › rock line seed 1'))('loses a line that crawls in with the fire alongside the mouth and banks one that got in ahead of it (seed 1, criterion 28)', () => {
+  it('loses a line that crawls in with the fire alongside the mouth and banks one that got in ahead of it (seed 7, criterion 28)', () => {
+    // M13.5 decision 42: seed 1 now banks every rock (5 of 5); seed 7 banks 2 and loses 1 in the crawl.
     const env = new EmberEnv();
-    play(env, ember.autopilot(), 1, () => undefined);
+    play(env, ember.autopilot(), 7, () => undefined);
     const rock = env.refugeOutcomes(REFUGE_KINDS.rock.CRAWL_S).rock;
     expect(rock.banked).toBeGreaterThanOrEqual(1);
     expect(rock.failed).toBeGreaterThanOrEqual(1);
     expect(rock.failedInCrawl).toBe(rock.failed);
   }, 30_000);
 
-  it.skipIf(pendingRepin('env › stretch before the first rock'))('plays the stretch before the first rock exactly as before M9.98, so its stream actions are unchanged', () => {
-    // Action hashes recorded on main c320d8f, up to the first step a rock enters the window.
-    const PINNED: Record<number, string> = { 1: 'acb7ccd3', 2: 'ff31dfe1', 42: 'b7b30ad5' };
+  it('plays the stretch before the first rock exactly as before M9.98, so its stream actions are unchanged', () => {
+    // Action hashes recorded on main c320d8f, up to the first step a rock enters the window. Re-pinned in M13.5
+    // (decision 42: the tuning moves the stretch itself; was 1 acb7ccd3, 2 ff31dfe1, 42 b7b30ad5).
+    const PINNED: Record<number, string> = { 1: '479b1368', 2: '9d4f4338', 42: '8fcfc26f' };
     for (const [seed, pin] of Object.entries(PINNED)) {
       const env = new EmberEnv(20000);
       const p = ember.autopilot();

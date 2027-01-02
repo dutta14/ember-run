@@ -17,7 +17,6 @@ import { UI } from './ui/hud';
 import { FRAMING, INSET } from './look/framing';
 import { RENDER, RENDER3D } from './look/camera';
 import { DEER, LEVEL_1_OBJECTIVES, SCORE, TERRAIN, WORLD } from './rules/world';
-import { pendingRepin } from '../sim/pendingRepin.fixture';
 
 /**
  * M9.97 step 0 (architecture §5, §6): every value a config module exported at kickoff (`bb4d245`), two levels deep,
@@ -230,15 +229,15 @@ const VALUES: readonly (readonly [string, unknown, string])[] = [
   ['engine:SIM.MAX_STEPS_PER_FRAME', SIM.MAX_STEPS_PER_FRAME, '300ca0d0'],
   ['engine:SIM.CATCHUP_MAX_STEPS_PER_FRAME', SIM.CATCHUP_MAX_STEPS_PER_FRAME, '2bdd6db9'],
   ['engine:SIM.CATCHUP_MAX_FRAME_S', SIM.CATCHUP_MAX_FRAME_S, '310ca263'],
-  ['fire:DIRECTOR.WIND_START', DIRECTOR.WIND_START, '2b1e137c'],
+  ['fire:DIRECTOR.WIND_START', DIRECTOR.WIND_START, 'a005b7d2'],
   ['fire:DIRECTOR.WIND_PER_M', DIRECTOR.WIND_PER_M, '670e14ce'],
   ['fire:DIRECTOR.WIND_MAX', DIRECTOR.WIND_MAX, '330ca589'],
   ['fire:DIRECTOR.DRYNESS_PER_M', DIRECTOR.DRYNESS_PER_M, 'd610a194'],
   ['fire:DIRECTOR.DRYNESS_MIN', DIRECTOR.DRYNESS_MIN, '5580b665'],
   ['fire:DIRECTOR.SPOT_ESCALATION_PER_M', DIRECTOR.SPOT_ESCALATION_PER_M, '7509e521'],
-  ['fire:DIRECTOR.SPOT_RAMP_M', DIRECTOR.SPOT_RAMP_M, '25db25b0'],
-  ['fire:DIRECTOR.RUBBER_BAND_GAP', DIRECTOR.RUBBER_BAND_GAP, '8d01a276'],
-  ['fire:DIRECTOR.RUBBER_BAND_BEHIND', DIRECTOR.RUBBER_BAND_BEHIND, '15e8e23b'],
+  ['fire:DIRECTOR.SPOT_RAMP_M', DIRECTOR.SPOT_RAMP_M, 'd22ea097'],
+  ['fire:DIRECTOR.RUBBER_BAND_GAP', DIRECTOR.RUBBER_BAND_GAP, '08fe9413'],
+  ['fire:DIRECTOR.RUBBER_BAND_BEHIND', DIRECTOR.RUBBER_BAND_BEHIND, '89e388a9'],
   ['fire:DIRECTOR.RUBBER_BAND_IDLE', DIRECTOR.RUBBER_BAND_IDLE, '330ca589'],
   ['fire:DIRECTOR.RUBBER_BAND_COOLDOWN', DIRECTOR.RUBBER_BAND_COOLDOWN, '370cabd5'],
   ['fire:DIRECTOR.REIGNITE_AFTER', DIRECTOR.REIGNITE_AFTER, '360caa42'],
@@ -495,7 +494,7 @@ describe('M9.97 value pins', () => {
   });
 
   for (const [path, value, pin] of VALUES) {
-    it.skipIf(pendingRepin(`valuePins › ${path}`))(`${path} is unchanged`, () => {
+    it(`${path} is unchanged`, () => {
       expect(hash(value)).toBe(pin);
     });
   }

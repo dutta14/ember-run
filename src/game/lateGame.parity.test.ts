@@ -3,12 +3,11 @@ import { LAYERS } from '../config/rules/engine';
 import { NO_INPUT, type GameEvent, type Input } from '../sim/types';
 import { World } from '../sim/world';
 import { Autopilot } from './autopilot';
-import { pendingRepin } from '../sim/pendingRepin.fixture';
 
 /**
  * M9.5 L1 late-game parity (architecture §7 R-6, PM criteria 2, 3, 5): a seeded autopilot run of 6,000 steps per seed,
- * hashing the whole sim state and the drained events every 250 steps. Pinned once at `610cbe6`, before any kernel
- * move, and never edited or re-pinned: a changed hash is a behaviour change, so fix the code.
+ * hashing the whole sim state and the drained events every 250 steps. Pinned at `610cbe6`, before any kernel move;
+ * a changed hash is a behaviour change, so fix the code. Re-pinned only for owner-approved gameplay changes (below).
  *
  * The driver chains the debug autopilot over every terrain refuge ahead (backburning every other one, so some bank and
  * some fail) and turns back for a calling owlet, so the run reaches banking, failure, meadows, owlets, spot fires and
@@ -166,22 +165,26 @@ function play(seed: number): Run {
  * Re-pinned once in M9.98 (rock refuges): seed 11 from checkpoint 7 (step 2000) and seed 42 from checkpoint 15
  * (step 4000), the first checkpoints whose state holds a new rock def; with rock defs masked, both stay equal to
  * the 610cbe6 hashes until terrain generation reaches the first column the new rock changes.
+ *
+ * Re-pinned again in M13.5 (decision 42: lower opening wind, closer streams). Seeds 11 and 42 (like most seeds) now
+ * end near 33 s, caught by the front soon after the first bank. Seeds 19 and 49 are the lowest pair over seeds 1–60
+ * that both run 6,000 steps and together reach every late-game event below (decision 24: a seed move, not a lower bar).
  */
 const PINNED: Record<number, { steps: number; hashes: readonly string[] }> = {
-  11: {
+  19: {
     steps: 6000,
     hashes: [
-      '2d348a90', 'bf63b015', 'a493a3f9', '120fdbc3', '3fb1531e', 'adee10ad', '8f026a9c', 'e7975a3e',
-      'eec75b7b', 'b99d1715', '56c6e098', '68d782ce', '3c9e9f15', 'd9d0e5e0', 'b19a6dbd', 'b7dd3274',
-      'bd2e366e', '364894f1', '5cd01e8f', 'a029a7c0', 'c5b9e86d', 'fb417833', '3d75f9ee', '6f4a09a7',
+      '4555486a', 'e03a6356', 'c1f69124', 'f7bfd9b3', '5734b51c', 'f2e7a1b4', 'f2ece0f9', '13641c95',
+      'b20bf414', '02584ff6', 'aa282970', '0da9d1ea', '3763a8d9', '5b59c703', '5df2f289', 'b8b7425b',
+      '386d2d2e', '33a92db1', 'f8be957a', 'f36eefec', '3cea9a5a', '5299b103', '28e5206a', '8b2d9d34',
     ],
   },
-  42: {
+  49: {
     steps: 6000,
     hashes: [
-      '30acdd23', 'ed8db70c', '80551a71', '44461a07', 'd0cd76a4', 'e1b5ce3f', '7042978f', 'f3f5a51e',
-      '11a0a172', 'fb80af6a', '8e886ff8', '72f1f0a9', '6be15e70', '15bc28b4', '482a2473', '94f15826',
-      '1642ec13', '37c02a36', '5aa083d2', 'de6ff89d', 'e105c0e5', '3bf852fe', '1686dfac', '76b31410',
+      'defee5e5', '31327f9a', '04983714', 'b6ac5d53', '78717098', '9e0dc03d', '6af1aeb6', 'fc510c89',
+      'af20fd7f', '1cd5ca18', 'b4909c30', '7efc6d24', 'a97cd455', '29b0f53a', '13f2b6df', '6b54f2d1',
+      '9452ff70', '265e95cb', '2e1d8879', 'bce88a5f', 'ba168325', '6b74308d', '9f31e442', '6317cdb5',
     ],
   },
 };
@@ -189,23 +192,22 @@ const PINNED: Record<number, { steps: number; hashes: readonly string[] }> = {
 const SEEDS = Object.keys(PINNED).map(Number);
 const runs = new Map<number, Run>();
 
-describe('M9.5 L1 late-game parity (pinned at 610cbe6; re-pinned only for M9.98 rocks)', () => {
+describe('M9.5 L1 late-game parity (pinned at 610cbe6; re-pinned for M9.98 rocks and M13.5 tuning)', () => {
   beforeAll(() => {
     for (const seed of SEEDS) runs.set(seed, play(seed));
   });
 
-  it.for(SEEDS)('seed %i replays the pinned late-game hashes every 250 steps', (seed, { skip }) => {
-    skip(pendingRepin(`lateGame.parity › seed ${seed} hashes`), 'M13.5 pending re-pin');
+  it.each(SEEDS)('seed %i replays the pinned late-game hashes every 250 steps', (seed) => {
     const run = runs.get(seed);
     expect(run?.steps).toBe(PINNED[seed]?.steps);
     expect(run?.hashes).toEqual(PINNED[seed]?.hashes);
   });
 
-  it.skipIf(pendingRepin('lateGame.parity › live steps'))('runs at least 5,000 live steps per seed', () => {
+  it('runs at least 5,000 live steps per seed', () => {
     for (const seed of SEEDS) expect(runs.get(seed)?.steps).toBeGreaterThanOrEqual(5000);
   });
 
-  it.skipIf(pendingRepin('lateGame.parity › reaches the late game'))('reaches the late game: banking, failure, a dropped ember, a meadow, a carried owlet, spot fires and a wind shift', () => {
+  it('reaches the late game: banking, failure, a dropped ember, a meadow, a carried owlet, spot fires and a wind shift', () => {
     const seen = new Set<string>();
     for (const run of runs.values()) for (const t of run.seen) seen.add(t);
     for (const t of ['refugeBanked', 'emberDropped', 'meadowQualified', 'followerCarried:owlet', 'spotFire', 'windShift']) expect(seen).toContain(t);

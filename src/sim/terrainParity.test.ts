@@ -2,12 +2,12 @@ import { PINE_GAMEPLAY } from '../biomes/pine/gameplay';
 import { createDirector, updatePressure } from './director';
 import { deriveRng } from './rng';
 import { World } from './world';
-import { pendingRepin } from './pendingRepin.fixture';
 
 /**
  * M7 P3 (architecture §6): terrain parity far past GOLDEN's 350 m. Written and pinned on the untouched M6 code;
  * the pins are never edited during M7. A changed hash means a moved draw or a changed float operation order.
  * M9.98 re-pinned them once (decision 6) for the new rock defs; everything before each seed's first rock is unchanged.
+ * M13.5 re-pinned them (decision 42) for the closer stream gaps and the lower opening wind.
  */
 
 const SEEDS = [1, 7, 42, 1234] as const;
@@ -67,24 +67,24 @@ function terrainHash(seed: number): string {
 
 describe('M7 P3: terrain parity to 6 km', () => {
   const PINS: Record<(typeof SEEDS)[number], string> = {
-    1: '6084:20:1013:bee1a738',
-    7: '6084:20:1021:a34ca226',
-    42: '6084:20:1031:153bf05b',
-    1234: '6084:21:1036:d9d23c2b',
+    1: '6084:23:1008:51f59bf9',
+    7: '6084:22:1036:e4cbf32a',
+    42: '6084:25:999:ef2b6b8f',
+    1234: '6084:25:1027:bf1efe00',
   };
   for (const seed of SEEDS) {
-    it.skipIf(pendingRepin(`terrainParity › seed ${seed}`))(`seed ${seed}: every per-column array, refuge, tree, spawn and base height is unchanged`, () => {
+    it(`seed ${seed}: every per-column array, refuge, tree, spawn and base height is unchanged`, () => {
       expect(terrainHash(seed)).toBe(PINS[seed]);
     });
   }
 
-  it.skipIf(pendingRepin('terrainParity › director wind and dryness'))('director wind and dryness at 0, 500, 1000 and 3000 m are unchanged', () => {
+  it('director wind and dryness at 0, 500, 1000 and 3000 m are unchanged', () => {
     const d = createDirector(0, deriveRng(1, 'runtime'));
     const out: string[] = [];
     for (const m of [0, 500, 1000, 3000]) {
       updatePressure(d, m, PINE_GAMEPLAY.wind.MULT);
       out.push(`${m}:${d.wind}:${d.dryness}:${d.spotScale}`);
     }
-    expect(out).toEqual(['0:2.5:1:0', '500:3:0.875:1.3333333333333333', '1000:3.5:0.75:1.6666666666666665', '3000:5.5:0.4:3']);
+    expect(out).toEqual(['0:1.75:1:0', '500:2.25:0.875:0.3333333333333333', '1000:2.75:0.75:0.8333333333333333', '3000:4.75:0.4:3']);
   });
 });

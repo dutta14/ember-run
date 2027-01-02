@@ -6,7 +6,6 @@ import type { Species } from '../../sim/species';
 import type { RefugeDefOf } from '../../sim/terrain';
 import { World } from '../../sim/world';
 import { crackRise, mouthHeight, planRockSlots, rockApronAt, rockFormation, type RockSlot } from './rockShelter';
-import { pendingRepin } from '../../sim/pendingRepin.fixture';
 
 const R = REFUGE_KINDS.rock;
 
@@ -137,11 +136,13 @@ describe('rockFormation over the sim’s own rocks (M9.98 decision 57, QA 2026-1
     for (const seed of [3, 6, 7, 11, 42]) expect(plannedRocks(seed).map(rockFormation)).toEqual(plannedRocks(seed).map(rockFormation));
   });
 
-  it.skipIf(pendingRepin('rockShelter › debug fixtures'))('keeps the debug fixtures: seed 6 opens on a knoll at 730 m, seeds 7 and 11 on a pile', () => {
+  // M13.5's stream gaps (decision 42) moved seed 6's rock from 730 m and turned seeds 7 and 11 to knolls: the piles
+  // are now seeds 2 and 12, the two lowest that open on one (decision 31).
+  it('keeps the debug fixtures: seed 6 opens on a knoll at 674 m, seeds 2 and 12 on a pile', () => {
     const first = (seed: number) => plannedRocks(seed)[0] as RefugeDefOf<'rock'>;
-    expect([first(6).x0, rockFormation(first(6))]).toEqual([730, 'knoll']);
-    expect(rockFormation(first(7))).toBe('pile');
-    expect(rockFormation(first(11))).toBe('pile');
+    expect([first(6).x0, rockFormation(first(6))]).toEqual([674, 'knoll']);
+    expect(rockFormation(first(2))).toBe('pile');
+    expect(rockFormation(first(12))).toBe('pile');
   });
 
   it('picks from the mass seed only, so the sim’s span, mouth and mass size never change the drawn formation', () => {
