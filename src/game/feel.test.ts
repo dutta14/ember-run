@@ -3,7 +3,7 @@ import { LAYER } from '../config/rules/engine';
 import { FEEL } from '../config/ui/feel';
 import { FRAMING } from '../config/look/framing';
 import { CELL_BURNT, FireGrid, KIND_BACKBURN } from '../sim/fire';
-import { createFox, type FoxState } from '../sim/fox';
+import { createFox, exposeFox, type FoxState } from '../sim/fox';
 import { createRng } from '../kernel/rng';
 import { flatTerrain, setColumn } from '../sim/testHelpers';
 import type { RefugeDef, Terrain } from '../sim/terrain';
@@ -162,6 +162,23 @@ describe('feel cues', () => {
     expect(feel.update(w, [], DT).heatHigh).toBe(true);
     w.fox.heat = FEEL.HEAT_OFF - 0.01;
     expect(feel.update(w, [], DT).heatHigh).toBe(false);
+  });
+
+  it('keeps heat-critical (heartbeat and tunnel) latched for a fox held just ahead of the wildfire head by the pre-heat alone (M13.5)', () => {
+    const w = fakeWorld();
+    const feel = ready(w);
+    const t = flatTerrain();
+    const fire = new FireGrid(t, PINE_FIRE);
+    fire.setWindow(-60, 300);
+    const fox = createFox(t, 120);
+    let high = false;
+    for (let i = 0; i < 60 * 20; i++) {
+      exposeFox(fox, t, fire, 0, DT, [], 0, fox.x - 1, false);
+      w.fox.heat = fox.heat;
+      high = feel.update(w, [], DT).heatHigh;
+    }
+    expect(fox.heat).toBeLessThan(1);
+    expect(high).toBe(true);
   });
 
   it('reports full speed level while dashing and zero at run speed', () => {

@@ -6,6 +6,7 @@ import { FireGrid, KIND_BACKBURN } from './fire';
 import { createFox, exposeFox, preHeat } from './fox';
 import { createRng } from '../kernel/rng';
 import { inShelter } from './refugeKinds';
+import { createRefuge, type Refuge } from './refuges';
 import { World } from './world';
 import { flatTerrain, pineTerrain } from './testHelpers';
 import type { GameEvent } from './types';
@@ -215,5 +216,166 @@ describe('radiant pre-heat (M13.5 decision 36)', () => {
       return out;
     };
     expect(trace()).toEqual(trace());
+  });
+});
+
+describe('radiant pre-heat edge cases (M13.5 QA)', () => {
+  /** Flat ground; optionally a fire at col 50 of `kind`. The fox sits at `x`; every step passes the head `front`. */
+  function setup(x: number, lit: 'wild' | 'backburn' | null = null) {
+    const t = flatTerrain();
+    const fire = new FireGrid(t, PINE_FIRE);
+    fire.setWindow(-60, 300);
+    if (lit) fire.ignite(50, LAYER.GROUND, lit === 'backburn' ? KIND_BACKBURN : undefined);
+    fire.step(DT, 0, 1, createRng(1), 0);
+    return { t, fire, fox: createFox(t, x) };
+  }
+
+  function heatAfter(x: number, heat: number, front: number, sheltered: boolean, n = 30, lit: 'wild' | 'backburn' | null = null): number {
+    const { t, fire, fox } = setup(x, lit);
+    fox.heat = heat;
+    for (let i = 0; i < n; i++) exposeFox(fox, t, fire, 0, DT, [], 0, front, sheltered);
+    return fox.heat;
+  }
+
+  /** The same start stepped `n` ticks in the open and under cover: any difference is the pre-heat's alone. */
+  function openVsCovered(x: number, heat: number, front: number, n = 30, lit: 'wild' | 'backburn' | null = null) {
+    return { open: heatAfter(x, heat, front, false, n, lit), covered: heatAfter(x, heat, front, true, n, lit) };
+  }
+
+  const FAR = 50 + FOX.HEAT_RADIUS + 4; // radiant exposure there is under COOL_EXPOSURE
+
+  it('adds nothing for a fox behind the head (the head has passed it)', () => {
+    for (const gap of [-0.01, -1, -FOX.PRE_HEAT_RANGE / 2]) {
+      const { open, covered } = openVsCovered(FAR, 0.3, FAR - gap);
+      expect(open).toBe(covered);
+    }
+  });
+
+  it('gives the full gain with the head exactly level with the fox (decision 37: 0 ≤ gap)', () => {
+    const { open, covered } = openVsCovered(FAR, 0.3, FAR, 1);
+    expect(open - covered).toBeCloseTo(FOX.PRE_HEAT_GAIN * DT, 12);
+  });
+
+  it('adds nothing with no wildfire at all (front −Infinity), even beside a burning backburn', () => {
+    const none = openVsCovered(FAR, 0.3, -Infinity);
+    expect(none.open).toBe(none.covered);
+    const { fire } = setup(FAR, 'backburn');
+    expect(wildFrontX(fire)).toBe(-Infinity);
+    const back = openVsCovered(54, 0.3, wildFrontX(fire), 30, 'backburn');
+    expect(back.open).toBe(back.covered);
+  });
+
+  it('switches on just inside PRE_HEAT_RANGE and off at it', () => {
+    const at = openVsCovered(FAR, 0.3, FAR - FOX.PRE_HEAT_RANGE, 1);
+    expect(at.open).toBe(at.covered);
+    const inside = openVsCovered(FAR, 0.3, FAR - (FOX.PRE_HEAT_RANGE - 0.5), 1);
+    expect(inside.open - inside.covered).toBeCloseTo(FOX.PRE_HEAT_GAIN * (0.5 / FOX.PRE_HEAT_RANGE) * DT, 12);
+  });
+
+  it('neither raises nor lowers heat already at or above PRE_HEAT_CEIL', () => {
+    for (const heat of [FOX.PRE_HEAT_CEIL, FOX.PRE_HEAT_CEIL + 0.05, 0.95]) {
+      const { open, covered } = openVsCovered(FAR, heat, FAR - 1, 1);
+      expect(open).toBe(covered);
+      expect(open).toBeCloseTo(heat - FOX.HEAT_COOL * DT, 12);
+    }
+  });
+
+  it('stops at PRE_HEAT_CEIL from just below it, never overshooting in one step', () => {
+    const { open } = openVsCovered(FAR, FOX.PRE_HEAT_CEIL - 0.001, FAR - 0.1, 1);
+    expect(open).toBeCloseTo(FOX.PRE_HEAT_CEIL - FOX.HEAT_COOL * DT, 12);
+  });
+
+  it('holds a fox kept close at or above HEAT_WARN (the HUD\'s warning state) and short of a close call, never at 1', () => {
+    const { open } = openVsCovered(FAR, 0, FAR - 1, 60 * 20);
+    expect(open).toBeGreaterThanOrEqual(FOX.HEAT_WARN);
+    expect(open).toBeLessThan(FOX.CLOSE_CALL_HIGH);
+    expect(open).toBeLessThan(1);
+  });
+
+  it('adds nothing while soaked, even with the head level with the fox', () => {
+    const { t, fire, fox } = setup(FAR);
+    fox.soakT = FOX.SOAK_TIME;
+    fox.heat = 0.3;
+    exposeFox(fox, t, fire, 0, DT, [], 0, FAR, false);
+    expect(fox.heat).toBeCloseTo(0.3 - FOX.HEAT_COOL * DT, 12);
+  });
+
+  it('is step-size independent below the ceiling: two half steps equal one full step', () => {
+    const step = (n: number, dt: number) => {
+      const { t, fire, fox } = setup(FAR);
+      fox.heat = 0.2;
+      for (let i = 0; i < n; i++) exposeFox(fox, t, fire, 0, dt, [], 0, FAR - 5, false);
+      return fox.heat;
+    };
+    expect(step(2, DT / 2)).toBeCloseTo(step(1, DT), 12);
+    expect(step(20, DT / 2)).toBeCloseTo(step(10, DT), 12);
+  });
+
+  it('lets a fox that escapes out of range cool below HEAT_WARN within a second, rearming the warning for the next approach', () => {
+    const { t, fire, fox } = setup(FAR);
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 60 * 5; i++) exposeFox(fox, t, fire, 0, DT, events, 0, FAR - 2, false);
+    expect(fox.heat).toBeGreaterThanOrEqual(FOX.HEAT_WARN);
+    expect(events.filter((e) => e.type === 'heatWarning')).toHaveLength(1);
+    let steps = 0;
+    while (fox.heat >= FOX.HEAT_WARN && steps < 600) {
+      exposeFox(fox, t, fire, 0, DT, events, 0, FAR - FOX.PRE_HEAT_RANGE - 5, false);
+      steps++;
+    }
+    expect(steps * DT).toBeLessThanOrEqual(1);
+    for (let i = 0; i < 60 * 2; i++) exposeFox(fox, t, fire, 0, DT, events, 0, FAR - FOX.PRE_HEAT_RANGE - 5, false);
+    expect(fox.heat).toBeLessThan(FOX.HEAT_WARN - 0.05);
+    for (let i = 0; i < 60 * 5; i++) exposeFox(fox, t, fire, 0, DT, events, 0, FAR - 2, false);
+    expect(events.filter((e) => e.type === 'heatWarning')).toHaveLength(2);
+  });
+
+  describe('cover in each refuge kind (decision 41)', () => {
+    /** The first terrain refuge of `kind` on seed 6 (stream and rock); a meadow is a runtime refuge (burnt ground), so
+     * one is built over seed 6's first stream span as `findMeadow` would register it. */
+    function firstOf(kind: 'stream' | 'rock' | 'meadow'): Refuge {
+      const w = new World({ seed: 6 });
+      w.terrain.ensure(1200);
+      w.refuges.sync(w.terrain);
+      const r = w.refuges.all().find((q) => q.def.kind === (kind === 'meadow' ? 'stream' : kind));
+      if (!r) throw new Error(`no ${kind} on seed 6`);
+      return kind === 'meadow' ? createRefuge({ ...r.def, kind: 'meadow', burntAt: 0 }) : r;
+    }
+
+    it.each(['stream', 'rock', 'meadow'] as const)('covers a fox in a %s’s shelter zone, and not once that refuge has failed', (kind) => {
+      const r = firstOf(kind);
+      const z = r.def.kind === 'rock' ? r.def.shelter : r.def;
+      const mid = (z.x0 + z.x1) / 2;
+      expect(inShelter([r], z.x0)).toBe(true);
+      expect(inShelter([r], mid)).toBe(true);
+      expect(inShelter([r], z.x1)).toBe(false);
+      expect(inShelter([r], z.x0 - 0.01)).toBe(false);
+      const { open, covered } = openVsCovered(FAR, 0.3, FAR - 3);
+      expect(open).toBeGreaterThan(covered);
+      expect(heatAfter(FAR, 0.3, FAR - 3, inShelter([r], mid))).toBe(covered);
+      r.state = 'failed';
+      expect(inShelter([r], mid)).toBe(false);
+      expect(heatAfter(FAR, 0.3, FAR - 3, inShelter([r], mid))).toBe(open);
+    });
+
+    it('with several refuges, covers only inside a live one', () => {
+      const w = new World({ seed: 1 });
+      w.terrain.ensure(2000);
+      w.refuges.sync(w.terrain);
+      const rs = w.refuges.all();
+      const [a, b] = rs;
+      if (!a || !b) throw new Error('fewer than two refuges on seed 1');
+      const zone = (r: typeof a) => (r.def.kind === 'rock' ? r.def.shelter : r.def);
+      const za = zone(a);
+      const zb = zone(b);
+      const midB = (zb.x0 + zb.x1) / 2;
+      expect(inShelter(rs, (za.x1 + zb.x0) / 2)).toBe(false);
+      a.state = 'failed';
+      expect(inShelter(rs, midB)).toBe(true);
+      b.state = 'banked';
+      expect(inShelter(rs, midB)).toBe(true);
+      b.state = 'failed';
+      expect(inShelter(rs, midB)).toBe(false);
+      expect(inShelter([], midB)).toBe(false);
+    });
   });
 });
