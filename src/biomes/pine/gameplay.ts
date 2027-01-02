@@ -24,7 +24,7 @@ export const PINE_GAMEPLAY = {
   /** `RIPARIAN_MOISTURE`: columns within `TERRAIN.RIPARIAN_ZONE` of water are a little damper. */
   moisture: { MOISTURE_MIN: 0.08, MOISTURE_MAX: 0.3, RIPARIAN_MOISTURE: 0.45 },
   /** `ROCK_CHANCE`: rocks replace about 1 in 3 streams from `REFUGE_KINDS.rock.FROM_X` on, never twice in a row. */
-  refuges: { STREAM_GAP_MIN: 220, STREAM_GAP_MAX: 380, STREAM_W_MIN: 5, STREAM_W_MAX: 8, ROCK_CHANCE: 1 / 3 },
+  refuges: { STREAM_GAP_MIN: 180, STREAM_GAP_MAX: 320, STREAM_W_MIN: 5, STREAM_W_MAX: 8, ROCK_CHANCE: 1 / 3 },
   wildlife: { RABBIT_GAP_MIN: 120, RABBIT_GAP_MAX: 200 },
   wind: { MULT: 1 },
   fire: PINE_FIRE,

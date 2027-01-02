@@ -15,7 +15,7 @@ export const FIRE = {
 } as const;
 
 export const DIRECTOR = {
-  WIND_START: 2.5,
+  WIND_START: 1.75,
   WIND_PER_M: 0.5 / 500,
   WIND_MAX: 6,
   /** Moisture multiplier falls with distance (fuel dries out), floored. */
@@ -23,9 +23,9 @@ export const DIRECTOR = {
   DRYNESS_MIN: 0.4,
   SPOT_ESCALATION_PER_M: 1 / 1500,
   /** Crown spotting fades in over the first metres so the opening is fair. */
-  SPOT_RAMP_M: 250,
-  RUBBER_BAND_GAP: 85,
-  RUBBER_BAND_BEHIND: 60,
+  SPOT_RAMP_M: 2000,
+  RUBBER_BAND_GAP: 95,
+  RUBBER_BAND_BEHIND: 40,
   RUBBER_BAND_IDLE: 6,
   RUBBER_BAND_COOLDOWN: 2,
   REIGNITE_AFTER: 3,
