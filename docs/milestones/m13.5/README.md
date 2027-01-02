@@ -276,9 +276,9 @@ M13's recorded hashes don't reproduce (decision 27). "Stripped" is the sha1 of t
 | Warning-lead unit test | `src/agents/ember/heatWarning.test.ts` (moved from `src/sim/`, decision 39): autopilot seeds 1–5 all end in heat with a median lead of at least 3.0 s (measured 6.87, 8.43, 4.47, 3.37, 9.03), and seed 2 hands-off ends in heat with at least 3.0 s (3.88). A normal test now; decision 34's expected failure is gone |
 | Cruise-pace probe | `src/sim/fireBehaviour.test.ts` "keeps calibration-wind head ROS at the fox cruise pace" probes wind 2.5 as a literal (decision 36b): a test change, not a re-pin |
 | Held E2E | 4 seeded scenarios that no longer happen on their seed (`m15-camera` inset, `m4-refuges` and `m999-exit` seed-3 meadow, `m9982-rock-kit` seed-7 pile) are skipped by the same fixture, to move seed at the re-pin (criterion 55, decision 31). A fifth, `m998-rock-shelter` (the fox waits at seed 6's rock), is held for the owner's call on the pre-heat's missing cover (decision 40) |
-| Warning-lead E2E | `e2e/m135-heat-warning.spec.ts`: seed 2 hands-off (sweep death 153.1 s), at least 3 sim seconds from the warning state to run-over. A normal test now (decision 39). CI only |
+| Warning-lead E2E | `e2e/m135-heat-warning.spec.ts`: seed 2 hands-off (sweep death 153.1 s), at least 3 sim seconds from the warning state to run-over. A normal test now (decision 39); it checks the death in the sim (`fox.heat` ≥ 1), since the run-over heading reads the score. CI only; passes in 53243503363 |
 | typecheck, typecheck:e2e, typecheck:studio, knip, build | Clean. The repo has no lint script |
-| CI | [53233588364](https://github.com/dutta14/ember-run/actions/runs/53233588364) (green on 74994d7) |
+| CI | [53243503363](https://github.com/dutta14/ember-run/actions/runs/53243503363) (green on 2b555dd; the pre-heat candidate). Earlier runs on the pre-heat: 53239069789 (the E2E predicate missed its argument; `m998-rock-shelter` ended in heat, decision 40), 53240571933 (the frame hook went in 6.7 s before the death; CI frames step the sim between evaluates), 53242306165 (the heading reads the score, not the cause). Values-only candidate: [53233588364](https://github.com/dutta14/ember-run/actions/runs/53233588364) (green on 74994d7) |
 
 ## Defect ledger (R2)
 
