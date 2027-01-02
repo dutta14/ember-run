@@ -54,8 +54,6 @@ const PENDING_REPIN_M135: ReadonlySet<string> = new Set([
   'e2e m4-refuges › seed 3 meadow',
   'e2e m9982-rock-kit › seed 7 pile',
   'e2e m999-exit › seed 3 meadow',
-  // Gameplay change from the radiant pre-heat (decision 40): a fox that waits in a rock's crack dies as the front passes.
-  'e2e m998-rock-shelter › fox stays at the seed 6 rock',
   // Probe distance inside the longer spot ramp (the rule is unchanged: spotting passes 1 after the ramp).
   'director › spotScale at 1000 m',
 ]);

@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import { ConsoleWatch, diag3, fastForwardUntil, nextFrames, open, startRun } from './helpers';
-import { pendingRepin } from '../src/sim/pendingRepin.fixture';
 
 /**
  * M9.98 "A rock refuge that makes sense" (pm-spec criterion 67): the line ends inside the crack, in the sim and as
@@ -10,7 +9,6 @@ import { pendingRepin } from '../src/sim/pendingRepin.fixture';
  */
 test.describe('M9.98 rock shelter', () => {
   test('the line ends inside the crack, drawn there, and the rock banks as the front passes', async ({ page }) => {
-    test.skip(pendingRepin('e2e m998-rock-shelter › fox stays at the seed 6 rock'), 'M13.5 pending owner call (src/sim/pendingRepin.fixture.ts, decision 40)');
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 6 });
     const rock = await page.evaluate(() => {
