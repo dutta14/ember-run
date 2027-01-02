@@ -16,7 +16,7 @@ export const DIRECTOR_META = defineMeta<typeof DIRECTOR>('director', {
   DRYNESS_PER_M: { label: 'Dryness per m', unit: 'per m', tunable: false, note: 'Computed: 1 / 4000' },
   DRYNESS_MIN: { label: 'Dryness min', range: [0.2, 0.8] },
   SPOT_ESCALATION_PER_M: { label: 'Spot escalation per m', unit: 'per m', tunable: false, note: 'Computed: 1 / 1500' },
-  SPOT_RAMP_M: { label: 'Spot ramp m', unit: 'm', range: [125, 500] },
+  SPOT_RAMP_M: { label: 'Spot ramp m', unit: 'm', range: [125, 4000] },
   RUBBER_BAND_GAP: { label: 'Rubber band gap', range: [42.5, 170] },
   RUBBER_BAND_BEHIND: { label: 'Rubber band behind', range: [30, 120] },
   RUBBER_BAND_IDLE: { label: 'Rubber band idle', range: [3, 12] },

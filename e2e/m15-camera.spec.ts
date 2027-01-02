@@ -7,14 +7,15 @@ import { fastForwardUntil, nextFrames, open, recordings, startRecorder, startRun
 const FIRE_FRAME_DIST = 45;
 const ZOOM_CALM = 1.65;
 /**
- * Shelter in refuge 1 without a backburn and run straight on. With seed 16 (headless) the rabbits shelter at
- * 45.5 s, the fox is 103 m past the refuge when it banks at 57.8 s and 113 m past when they escape, so it is off
+ * Shelter in refuge 1 without a backburn and run straight on. With seed 1 (headless, M13.5) the rabbits shelter at
+ * 41.5 s, the fox is 118 m past the refuge when it banks at 55.4 s and 126 m past when they escape (seed 16 until
+ * M13.5's tuning, decision 42: its refuge 1 now fails undefended), so it is off
  * screen for about 5 s while sheltering and stays off screen through the payoff. With a backburn (the old
  * seed 4 plan) the fox is only ~29 m past at the bank, and the fireStopped and rabbitsEscaping camera cues pull
  * back far enough to bring the refuge on screen, which correctly hides the inset before the linger ends.
  */
 const DROP_AND_GO: AutopilotPlan = { refuge: 1, backburnOffset: null, mode: 'runOn', holdS: 0.3 };
-const INSET_SEED = 16;
+const INSET_SEED = 1;
 /**
  * Since M4.9 the fire head keeps pace with the fox's 8.5 m/s cruise, so a hands-off run holds the fire under
  * ~25 m almost throughout and never sits 30–42 m or > 55 m behind long enough to judge. The camera test steers
@@ -188,7 +189,7 @@ test.describe('M1.5 camera and refuge inset', () => {
     await startRun(page, DROP_AND_GO);
     await startRecorder(page);
     // Shelter the rabbits in refuge 1 and run straight on, so it is off screen well before the fire reaches it.
-    // Fast-forward to the shelter (~45.5 s); the inset and its hold are then watched over drawn frames.
+    // Fast-forward to the shelter (~41.5 s); the inset and its hold are then watched over drawn frames.
     await fastForwardUntil(page, (w) => w.refuges.get(1)?.state === 'sheltering', { label: 'refuge 1 sheltering' });
     await until(page, () => window.__ember!.world.refuges.get(1)?.state === 'banked', 60_000, 'refuge 1 to bank');
     await until(page, () => window.__ember!.info()!.inset === -1, 30_000, 'the inset to hide');

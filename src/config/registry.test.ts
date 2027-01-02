@@ -182,6 +182,24 @@ describe('M9.97 registry', () => {
     expect(entries.flatMap((e) => Object.keys(e).filter((k) => !allowed.has(k)))).toEqual([]);
   });
 
+  it('registers the M13.5 pre-heat keys as tunable rules whose whole range keeps pre-heat finite and short of lethal', () => {
+    const pre = entries.filter((e) => /^fox\.PRE_HEAT_/.test(e.key));
+    expect(pre.map((e) => e.key).sort()).toEqual(['fox.PRE_HEAT_CEIL', 'fox.PRE_HEAT_GAIN', 'fox.PRE_HEAT_RANGE']);
+    for (const e of pre) {
+      expect(e.group, e.key).toBe('rules');
+      expect(e.tunable, e.key).toBe(true);
+      const [lo, hi] = e.range ?? [NaN, NaN];
+      expect(e.value, e.key).toBeGreaterThanOrEqual(lo);
+      expect(e.value, e.key).toBeLessThanOrEqual(hi);
+      expect(locate(e.key).module, e.key).toBe('rules/fox');
+    }
+    const range = (k: string) => pre.find((e) => e.key === k)?.range ?? [NaN, NaN];
+    // The ramp divides by the range, and only contact may kill (decisions 11, 37): ceiling under 1, gain never negative.
+    expect(range('fox.PRE_HEAT_RANGE')[0]).toBeGreaterThan(0);
+    expect(range('fox.PRE_HEAT_CEIL')[1]).toBeLessThan(1);
+    expect(range('fox.PRE_HEAT_GAIN')[0]).toBeGreaterThanOrEqual(0);
+  });
+
   it('reports a live value after a table changes (sliders change config in place)', () => {
     const e = entries.find((x) => x.tunable && x.kind === 'number' && locate(x.key).path.includes('.'));
     expect(e).toBeDefined();

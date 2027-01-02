@@ -591,11 +591,11 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
       {
         "build": "1d5974790ae4a795",
         "destroy": "c6899be6183b9616",
-        "over": "549d1f738e882e86",
-        "play": "1c7ed83cdbe695d5",
-        "reduced": "ab9d4e21b19bd853",
-        "restart": "96481278d40b748e",
-        "tiers": "fe527024d98329fd",
+        "over": "b7be5cee96af9d1b",
+        "play": "5ab674dfe2ce97da",
+        "reduced": "1b5fe706bde88a36",
+        "restart": "fc51c7241cb62cfb",
+        "tiers": "149c57db70e30df4",
         "title": "d0fe07fde569031f",
       }
     `);
@@ -605,11 +605,11 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
     const pins: Record<string, string> = {
       build: '0910fcf061b0b980',
       destroy: '488bdcb81aee8d83',
-      over: 'beac991ef99622dc',
-      play: 'aa5329a9db3ed363',
-      reduced: '914445590cd244cb',
-      restart: 'eff194296e220a3a',
-      tiers: '0ead29e3fc71e768',
+      over: 'd03c385deb650fd8',
+      play: 'fe86bbd8cf4df1ee',
+      reduced: '237ee7dfff7ee300',
+      restart: '72269acc96dea0f3',
+      tiers: '75a9cc09c39564da',
       title: 'c5f0533814152f91',
     };
     expect(foxPhases).toEqual(pins);
@@ -620,11 +620,11 @@ describe('ThreeRenderer render parity (M6 WP-0, pinned before any move)', () => 
       {
         "build": "b45a58be00fea9e5",
         "destroy": "65f5a89b9dad534c",
-        "over": "be010777ff4e750c",
-        "play": "e697428a8e30fe97",
-        "reduced": "ba232e1965a1fea5",
-        "restart": "eb0cc6cbbb24ca13",
-        "tiers": "0f448ba9b037c211",
+        "over": "d1165f63a7f6ccd2",
+        "play": "f08b71305083fa75",
+        "reduced": "df016c3e23d1827d",
+        "restart": "e5a5576a71b3ffe8",
+        "tiers": "e7aa7145907f1a28",
         "title": "20a932b2e21ec8ae",
       }
     `);

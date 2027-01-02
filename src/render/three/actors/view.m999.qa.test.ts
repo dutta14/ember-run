@@ -321,8 +321,9 @@ describe('the group walks off spaced (criterion 19)', () => {
 
 describe('the pools settle after each bank (criterion 25)', () => {
   it('draws exactly the live followers again within 8 s of each bank\'s last escape over a 120 s run with two banks, with no copy left over', async () => {
-    // Seed 12, the autopilot sheltering at each refuge ahead in turn and running on: refuges 1 and 2 bank and escape.
-    const world = new World({ seed: 12, completedObjectives: [], feel: true });
+    // Seed 1, the autopilot sheltering at each refuge ahead in turn and running on: refuges 1, 2 and 3 bank and escape
+    // (seed 12 until M13.5's tuning, decision 42: it now escapes one; seed 1 is the lowest with two or more).
+    const world = new World({ seed: 1, completedObjectives: [], feel: true });
     world.terrain.ensure(1200);
     world.refuges.sync(world.terrain);
     const { view, f } = await buildView('high');

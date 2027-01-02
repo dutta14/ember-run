@@ -428,6 +428,6 @@ describe('audio parity (M9.97 step 0)', () => {
       cues,
       steps: world.steps,
       audio: `${r.hash.hex}/${r.hash.entries}`,
-    }).toEqual({ cues: 36, steps: 4800, audio: '8f2f9e47/131021' });
+    }).toEqual({ cues: 31, steps: 4800, audio: '74ef471d/124141' }); // M13.5 decision 42: 36 cues, 8f2f9e47/131021 before the tuning
   });
 });

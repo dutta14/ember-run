@@ -3,8 +3,8 @@ import { NO_INPUT } from '../sim/types';
 import { World } from '../sim/world';
 import { Autopilot, type AutopilotPlan } from './autopilot';
 
-function drive(plan: AutopilotPlan, untilS = 120): { w: World; sheltered: number; leftAt: number; enteredX: number } {
-  const w = new World({ seed: 1 });
+function drive(plan: AutopilotPlan, untilS = 120, seed = 1): { w: World; sheltered: number; leftAt: number; enteredX: number } {
+  const w = new World({ seed });
   const ap = new Autopilot(plan);
   let sheltered = 0;
   let leftAt = -1;
@@ -29,8 +29,11 @@ describe('Autopilot (debug scripted play)', () => {
     expect(w.fox.x).toBeGreaterThan((w.refuges.get(1)?.def.x1 ?? 0) + 25);
   });
 
+  // Seed 3 (seed 1 until M13.5's tuning, decision 42: its refuge 1 now banks undefended; decision 31's seed 3 fails).
   it('without a backburn the same refuge fails', () => {
-    const { w } = drive({ refuge: 1, backburnOffset: null, mode: 'runOn', holdS: 2.5 });
+    const plan: AutopilotPlan = { refuge: 1, backburnOffset: 12, mode: 'runOn', holdS: 2.5 };
+    expect(drive(plan, 120, 3).w.refuges.get(1)?.state).toBe('banked');
+    const { w } = drive({ ...plan, backburnOffset: null }, 120, 3);
     expect(w.refuges.get(1)?.state).toBe('failed');
   });
 

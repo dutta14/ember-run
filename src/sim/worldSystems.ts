@@ -10,7 +10,7 @@ import { exposeFox, moveFox } from './fox';
 import { stepMeadows } from './meadow';
 import { stepOwlets } from './owlets';
 import { stepCommit } from './refugeCommit';
-import { rulesOf } from './refugeKinds';
+import { inShelter, rulesOf } from './refugeKinds';
 import { arrive, REFUGE_ZONE } from './refugeZone';
 import { distanceFrom, newlyCompleted } from './scoring';
 import { stepSmoke } from './smoke';
@@ -85,7 +85,7 @@ const smoke: WorldSystem = {
 
 const exposure: WorldSystem = {
   id: 'exposure',
-  step: ({ w, wind, smoke }, dt) => exposeFox(w.fox, w.terrain, w.fire, wind, dt, w.events, smoke),
+  step: ({ w, wind, smoke }, dt) => exposeFox(w.fox, w.terrain, w.fire, wind, dt, w.events, smoke, wildFrontX(w.fire), inShelter(w.refuges, w.fox.x)),
 };
 
 const embers: WorldSystem = {

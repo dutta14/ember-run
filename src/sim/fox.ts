@@ -102,9 +102,32 @@ const IN_FIRE_KINDS: readonly (readonly [FireKind, keyof typeof FOX.IN_FIRE_BASE
   [KIND_BACKBURN, 'BACKBURN'],
 ];
 
+/**
+ * Radiant pre-heat (M13.5 decision 36): heat per second from the wildfire head `gap` m behind the fox. 0 at or beyond
+ * `FOX.PRE_HEAT_RANGE` and for a head past the fox (gap < 0; contact rules take over), rising linearly to the full
+ * `FOX.PRE_HEAT_GAIN` for a head level with the fox (gap 0, decision 37). A spot fire ahead of the fox is the rightmost
+ * wild column, so it makes the gap negative and the main head behind adds none (accepted, M13.5 decision 43).
+ */
+export function preHeat(gap: number): number {
+  if (!(gap >= 0) || gap >= FOX.PRE_HEAT_RANGE) return 0;
+  return FOX.PRE_HEAT_GAIN * (1 - gap / FOX.PRE_HEAT_RANGE);
+}
+
 /** Heat, soak and stamina regen from the fire and water around the fox. */
 /** `smoke` is the smoothed visibility smoke at the fox (sim/smoke.ts); it drives `smoky`. */
-export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind: number, dt: number, events: GameEvent[], smoke: number): void {
+/** `wildFront` is the wildfire head (`wildFrontX`, −Infinity with none); it drives the pre-heat. */
+/** `sheltered`: the fox stands in a refuge's shelter zone (`inShelter`), which covers it from the pre-heat (decision 41). */
+export function exposeFox(
+  fox: FoxState,
+  terrain: Terrain,
+  fire: FireGrid,
+  wind: number,
+  dt: number,
+  events: GameEvent[],
+  smoke: number,
+  wildFront: number,
+  sheltered: boolean,
+): void {
   const inWater = wadingAt(terrain, fox.x, fox.y, FOX.WADE_TOLERANCE);
   if (inWater) {
     if (!fox.inWater) events.push({ type: 'soaked' });
@@ -122,7 +145,11 @@ export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind:
   if (fox.grounded && inFlames > 0) {
     for (const [kind, key] of IN_FIRE_KINDS) if (fire.burningKindAt(fox.x, kind)) inFire = Math.max(inFire, FOX.IN_FIRE_BASE[key]);
   }
-  if (fox.soakT <= 0) fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT + inFire) * dt;
+  if (fox.soakT <= 0) {
+    fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT + inFire) * dt;
+    const pre = sheltered ? 0 : preHeat(fox.x - wildFront);
+    if (pre > 0 && fox.heat < FOX.PRE_HEAT_CEIL) fox.heat = Math.min(FOX.PRE_HEAT_CEIL, fox.heat + pre * dt);
+  }
   if (exposure < FOX.COOL_EXPOSURE) fox.heat -= FOX.HEAT_COOL * dt;
   fox.heat = Math.min(1, Math.max(0, fox.heat));
 

@@ -214,6 +214,6 @@ describe('GameController call trace (M6 parity proof)', () => {
       haptics: count('haptics.'),
       storage: count('storage'),
       hash: fnv1a(JSON.stringify(trace)),
-    }).toEqual({ entries: 19494, store: 5749, renderer: 8617, audio: 5044, haptics: 60, storage: 22, hash: 'ecab0173' }); // M9.98: a02c2884; only 7 audio.update waterPan signs moved (rock 2 is longer). Then b3d5069b: the rock pill counts to the crack (+13 m), so the run ends before "Rocks ahead" fires and "followersDanger" takes its slot
+    }).toEqual({ entries: 23261, store: 7436, renderer: 9369, audio: 6344, haptics: 84, storage: 26, hash: 'a3d9b331' }); // M9.98: a02c2884; only 7 audio.update waterPan signs moved (rock 2 is longer). Then b3d5069b: the rock pill counts to the crack (+13 m), so the run ends before "Rocks ahead" fires and "followersDanger" takes its slot. Then ecab0173 (19,494 entries): M13.5 decision 42's tuning (lower opening wind, closer streams) lets the scripted run go on longer
   }, 60_000);
 });

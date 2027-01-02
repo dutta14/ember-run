@@ -74,8 +74,10 @@ describe('fire behaviour calibration (M4.9, flat grass probe)', { timeout: 20_00
     expect(r.back).toBeCloseTo(back, 1);
   });
 
-  it('keeps base-wind head ROS at the fox cruise pace, 8.5 ± 0.5 m/s', () => {
-    expect(Math.abs(measure({ wind: DIRECTOR.WIND_START }).head - 8.5)).toBeLessThanOrEqual(0.5);
+  // M13.5 decision 36 (b): probed at the calibration wind 2.5 as a literal, not DIRECTOR.WIND_START (1.75 since M13.5),
+  // so this pins the ROS model's calibration to the fox's cruise, not the opening's pace.
+  it('keeps calibration-wind head ROS at the fox cruise pace, 8.5 ± 0.5 m/s', () => {
+    expect(Math.abs(measure({ wind: 2.5 }).head - 8.5)).toBeLessThanOrEqual(0.5);
   });
 
   it('caps the max-wind gust below ROS_CAP and MOVE.MAX_SPEED − 1.5', () => {

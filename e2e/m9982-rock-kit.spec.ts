@@ -56,10 +56,10 @@ async function placedFact(page: Page, rock: Rock): Promise<RockFact | undefined>
  * Low, no screenshots. Runs at first push (never run locally).
  */
 test.describe('M9.982 the rock, authored', () => {
-  // pm-spec 27: seed 6's first rock is a knoll, seed 7's a pile.
+  // pm-spec 27: seed 6's first rock is a knoll, seed 12's a pile (seed 7 until M13.5 decision 42; `rockShelter.test.ts`).
   for (const [seed, formation] of [
     [6, 'knoll'],
-    [7, 'pile'],
+    [12, 'pile'],
   ] as const) {
     test(`seed ${seed}: the first rock draws from the ${formation} kit, its mouth sockets on the shelter, with a clean console`, async ({ page }) => {
       test.setTimeout(180_000);

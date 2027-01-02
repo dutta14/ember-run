@@ -70,8 +70,8 @@ describe('RefugeGround (M9.98 review: an outcrop is built once, maybe before its
 });
 
 /** A planned rock of `formation` whose columns aren't generated yet, and the same world generated past it. */
-function formationBeyondEdge(formation: RockFormation): { early: World; late: World; def: RefugeDefOf<'rock'> } {
-  for (let seed = 1; seed <= 200; seed++) {
+function formationBeyondEdge(formation: RockFormation, from = 1): { early: World; late: World; def: RefugeDefOf<'rock'> } {
+  for (let seed = from; seed <= 200; seed++) {
     const early = new World({ seed });
     for (let x = 512; x < 4000; x += 256) {
       early.terrain.ensure(x);
@@ -126,8 +126,12 @@ describe('RefugeGround with both formations (M9.98 QA, formation rework 2026-12-
   const rocks = world.terrain.refuges.filter((d): d is RefugeDefOf<'rock'> => d.kind === 'rock');
   const frame = (caps: (typeof QUALITY)[keyof typeof QUALITY] = QUALITY.high) => ({ world, caps }) as unknown as Frame;
 
+  // M13.5 decision 42 moved seed 1's first pile beyond the edge (1678 m) onto a dip mid-span: its core sits on the crack
+  // floor, 0.14 m over the dip, so the pile fixture starts at seed 2 (decision 31; R5 records the finding).
+  const FROM = { pile: 2, knoll: 1 } as const;
+
   it.each(['pile', 'knoll'] as const)('seats a %s on the base height, the same before and after its columns are generated', (formation) => {
-    const { early, late, def } = formationBeyondEdge(formation);
+    const { early, late, def } = formationBeyondEdge(formation, FROM[formation]);
     expectSeated(early, late, def);
   });
 

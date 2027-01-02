@@ -24,7 +24,7 @@ describe('director', () => {
     updatePressure(d, 0, 1);
     expect(d.wind).toBe(DIRECTOR.WIND_START);
     expect(d.spotScale).toBe(0);
-    updatePressure(d, 1000, 1);
+    updatePressure(d, 3000, 1); // past SPOT_RAMP_M (M13.5 decision 32)
     expect(d.wind).toBeGreaterThan(DIRECTOR.WIND_START);
     expect(d.spotScale).toBeGreaterThan(1);
     expect(d.dryness).toBeLessThan(1);

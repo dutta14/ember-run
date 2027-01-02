@@ -31,7 +31,7 @@ interface Run {
   def: RefugeDef | null;
 }
 
-/** Hover the fox over the first meadow once its backburn is down (the e2e's seed-3 takeover, `m4-refuges.spec.ts`). */
+/** Hover the fox over the first meadow once its backburn is down (the e2e's seed-2 takeover, `m4-refuges.spec.ts`). */
 function meadowPilot(plan: AutopilotPlan): { next(w: World): Input } {
   const auto = new Autopilot(plan);
   let hover = Number.NaN;
@@ -106,7 +106,8 @@ function waterGap(x: number, z: number, water: (c: number) => boolean): number {
 const SEEDS: readonly [RefugeKind, number][] = [
   ['stream', 1],
   ['rock', 6],
-  ['meadow', 3],
+  // Seed 3 until M13.5's tuning (decision 42): its backburn no longer qualifies a meadow; seed 2's does and banks.
+  ['meadow', 2],
 ];
 
 /**

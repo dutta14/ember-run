@@ -41,6 +41,15 @@ export const FOX = {
   CLOSE_CALL_HIGH: 0.85,
   CLOSE_CALL_LOW: 0.5,
   HEAT_WARN: 0.75,
+  /**
+   * M13.5 decision 36, radiant pre-heat: within `PRE_HEAT_RANGE` m ahead of the wildfire head (`wildFrontX`; backburns
+   * never count) the fox gains `PRE_HEAT_GAIN × (1 − gap / PRE_HEAT_RANGE)` heat per second, a linear ramp from 0 at the
+   * range to the full gain at contact. It never lifts heat past `PRE_HEAT_CEIL`, so only contact kills (decision 11);
+   * the normal cooling still runs, so a fox that pulls away cools off.
+   */
+  PRE_HEAT_RANGE: 14,
+  PRE_HEAT_GAIN: 1.7,
+  PRE_HEAT_CEIL: 0.8,
   /** Water surface tolerance for "in the water". */
   WADE_TOLERANCE: 0.15,
   /** M4.9 wading (physics audit §2.4): target speed, acceleration and jump launch multipliers in a stream. */
