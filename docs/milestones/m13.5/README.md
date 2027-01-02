@@ -77,7 +77,7 @@ One row per candidate (seeds 1–200, all six policies; autopilot except `idle60
 | 8 | wt `5a0a80c` | perMin · spacing | on 6: pine `STREAM_GAP_MIN`/`MAX` 220/380 → 180/320; pine `RABBIT_GAP_MIN`/`MAX` 120/200 → 160/260 | 5.2 ✓ / 8.2 ▲ | 0.94 ▲ / 1.02 ▲ | 66 ✓ / 35 ✓ | 1.0 ✓ | 0.00 · 0.00 ▼ | 0.0 % ✓ / 0.0 % ▼ | 5.3 ✓ / 4.6 ▼ | 9.6 ▲ / 10.3 ▲ | 255 ✓ / 248 ✓ | 100.0 % ✓ | 97.0 % ▲ | 0.3 s ▼ | 20 | not run | reverted (broke a hold row: stage-2 `gapMax` 25.2 ▲) |
 | 9 | wt `5a0a80c` | perMin · spacing | on 6: pine `STREAM_GAP_MIN`/`MAX` 220/380 → 180/320 | 5.2 ✓ / 8.1 ▲ | 0.94 ▲ / 1.02 ▲ | 66 ✓ / 35 ✓ | 1.0 ✓ | 0.00 · 0.00 ▼ | 0.0 % ✓ / 0.0 % ▼ | 5.3 ✓ / 4.4 ▼ | 10.6 ▲ / 11.2 ▲ | 253 ✓ / 250 ✓ | 100.0 % ✓ | 94.0 % ✓ | 0.3 s ▼ | 22 | `refuges.test` (undefended fails 8/12), `world.test` ×2 (stopped fox, hands-off fox), plus the value and digest pins | reverted (broke scenario rules, decisions 24, 28) |
 | 10 | wt `5a0a80c` | fire speed | on 9: `DIRECTOR.WIND_START` 1.5 → 1.75 | 6.0 ▲ / 8.4 ▲ | 0.94 ▲ / 1.02 ▲ | 66 ✓ / 30 ✓ | 2.0 ▲ | 0.00 · 0.00 ▼ | 0.0 % ✓ / 0.0 % ▼ | 5.3 ✓ / 4.4 ▼ | 10.6 ▲ / 11.3 ▲ | 253 ✓ / 250 ✓ | 100.0 % ✓ | 93.0 % ✓ | 0.3 s ▼ | 20 | not run | kept (`spots` 2.0 ▲ fixed next) |
-| 11 | `212efce` | spots | `DIRECTOR.SPOT_RAMP_M` 1000 → 2000 | 6.0 ▲ / 8.4 ▲ | 0.94 ▲ / 1.02 ▲ | 67 ✓ / 35 ✓ | 1.0 ✓ | 0.00 · 0.00 ▼ | 0.0 % ✓ / 0.0 % ▼ | 5.3 ✓ / 4.4 ▼ | 10.6 ▲ / 11.3 ▲ | 253 ✓ / 250 ✓ | 100.0 % ✓ | 89.0 % ✓ | 0.3 s ▼ | 21 | 42 held, listed in [R5](decisions.md#pinned-test-failures-r5) (decision 29) | kept: **candidate** |
+| 11 | `212efce` | spots | `DIRECTOR.SPOT_RAMP_M` 1000 → 2000 | 6.0 ▲ / 8.4 ▲ | 0.94 ▲ / 1.02 ▲ | 67 ✓ / 35 ✓ | 1.0 ✓ | 0.00 · 0.00 ▼ | 0.0 % ✓ / 0.0 % ▼ | 5.3 ✓ / 4.4 ▼ | 10.6 ▲ / 11.3 ▲ | 253 ✓ / 250 ✓ | 100.0 % ✓ | 89.0 % ✓ | 0.3 s ▼ | 21 | 42 unit + 4 E2E held, listed in [R5](decisions.md#pinned-test-failures-r5) (decision 29) | kept: **candidate** |
 
 **Guard rails** (tolerances: variety modal ≤ 60 %, distinct ≥ 5.0 %, entropy ≥ 0.24, edit ≥ 0.71, decision 20; rubber bands ≤ 4 / 10, decision 22):
 
@@ -243,6 +243,7 @@ M13's recorded hashes don't reproduce (decision 27).
 | --- | --- |
 | Unit suite | 3,867 passed, 1 expected failure, 39 skipped (the held set); 197 files, 2 of them wholly held. The other 3 held tests still run in renderParity with the moved phases filtered out, making 42 in all (decision 29) |
 | New unit test | `src/sim/heatWarning.test.ts`: seed 1 hands-off ends in heat, and the ≥ 3.0 s lead is an `it.fails` expected failure (decision 34) |
+| Held E2E | 4 seeded scenarios that no longer happen on their seed (`m15-camera` inset, `m4-refuges` and `m999-exit` seed-3 meadow, `m9982-rock-kit` seed-7 pile) are skipped by the same fixture, to move seed at the re-pin (criterion 55, decision 31) |
 | New E2E | `e2e/m135-heat-warning.spec.ts`: seed 1 hands-off, at least 2.5 sim seconds from the warning state to run-over, as a `test.fail()` expected failure (decision 34). CI only |
 | typecheck, typecheck:e2e, typecheck:studio, knip, build | Clean. The repo has no lint script |
 | CI | CI_RUN_PLACEHOLDER |

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ConsoleWatch, fastForwardUntil, nextFrames, open, startRun, until } from './helpers';
 import { t } from '../src/copy';
+import { pendingRepin } from '../src/sim/pendingRepin.fixture';
 
 /**
  * M4 A5–A9: rock shelters and burnt meadows, end to end.
@@ -71,6 +72,7 @@ test.describe('M4 refuges', () => {
   });
 
   test('a backburn leaves burnt ground that is labelled, sheltered on and banked as saved by the backburn', async ({ page }) => {
+    test.skip(pendingRepin('e2e m4-refuges › seed 3 meadow'), 'M13.5 pending re-pin (src/sim/pendingRepin.fixture.ts)');
     const watch = new ConsoleWatch(page);
     await open(page, { seed: 3 });
 

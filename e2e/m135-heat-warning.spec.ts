@@ -42,6 +42,7 @@ test.describe('M13.5 heat warning', () => {
       return r.overAt !== null ? r : null;
     }, 180_000, 'the run-over screen');
 
+    test.info().annotations.push({ type: 'warning lead', description: `warning at ${rec.warnAt ?? 'never seen'} s, run over at ${rec.overAt} s` });
     await expect(page.locator('#runover-heading')).toHaveText('The heat turned you back');
     expect(rec.warnAt, 'the heat meter showed its warning state').not.toBeNull();
     expect((rec.overAt ?? 0) - (rec.warnAt ?? 0), 'sim seconds from the warning to the run-over screen').toBeGreaterThanOrEqual(2.5);
