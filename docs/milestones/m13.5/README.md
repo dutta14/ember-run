@@ -292,7 +292,7 @@ QA (`9fb3bb6`) tested the build after the re-pin and added 17 tests:
 - `feel.test.ts`: the pre-heat alone keeps the heat-critical latch (heartbeat and tunnel) on.
 - `config/registry.test.ts`: the three `PRE_HEAT_*` keys are tunable rules, and their whole range keeps the pre-heat finite and non-lethal. `studio-api/registry.test.ts`: no rules key is shown under any animal.
 
-QA found one minor bug: a spot fire ahead of the fox hides the main head from the pre-heat (R2 #1). The architect accepted it without a fix (decision 43). The code review found no significant issues; its three documentation findings are R2 #2–4.
+QA found one minor bug: a spot fire ahead of the fox hides the main head from the pre-heat (R2 #1). The architect accepted it without a fix (decision 43). QA's three documentation findings are R2 #2–4. The code review found no significant issues.
 
 ## R2 fix pass
 
@@ -318,9 +318,9 @@ The closeout then records decisions 43–47, closes the evidence gaps (criteria 
 | # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | M13.5 | qa | QA | Minor | sim | none | A spot fire ahead of the fox is the rightmost wild column, so the pre-heat gap goes negative and the main head behind adds nothing; at most 0.13 s less pre-heat in the last 6 s before a heat death over 40 + 40 seeds. Accepted, not fixed; handed to M20 (decision 43) | — (accepted, decision 43) |
-| 2 | M13.5 | code-review | code review | Trivial | docs | engineer | `preHeat`'s comment said a head level with the fox gives no pre-heat; the code gives the full gain there (decisions 37, 44) | `61a1dbf` |
-| 3 | M13.5 | code-review | code review | Minor | docs | engineer | The README guard-rails row for criterion 38 said no other source changes, missing `61e7752`'s `refugeKinds.ts`, `worldSystems.ts` and `fox.ts` changes (decision 45) | `61a1dbf` |
-| 4 | M13.5 | code-review | code review | Minor | docs | engineer | systems.md §3.11's status note still said M13.5 changed registry values only, and §3.6 and refuges.md didn't describe the pre-heat or refuge cover (decision 45) | `61a1dbf` |
+| 2 | M13.5 | qa | QA | Trivial | docs | engineer | `preHeat`'s comment said a head level with the fox gives no pre-heat; the code gives the full gain there (decisions 37, 44) | `61a1dbf` |
+| 3 | M13.5 | qa | QA | Minor | docs | engineer | The README guard-rails row for criterion 38 said no other source changes, missing `61e7752`'s `refugeKinds.ts`, `worldSystems.ts` and `fox.ts` changes (decision 45) | `61a1dbf` |
+| 4 | M13.5 | qa | QA | Minor | docs | engineer | systems.md §3.11's status note still said M13.5 changed registry values only, and §3.6 and refuges.md didn't describe the pre-heat or refuge cover (decision 45) | `61a1dbf` |
 | 5 | M13.5 | engineer | re-pin | Minor | render | none | Seed 1's first pile past the edge (1678 m) spans a ground dip and its core floats 0.14 m (`refugeGround`); logged as polish P23 for M16 (decision 47) | — (P23) |
 | 6 | M13.5 | ci | CI | Minor | tests | ci: 53239069789 | The heat-warning E2E's fast-forward predicate missed its death-time argument | `cdcdbf7` |
 | 7 | M13.5 | ci | CI | Major | sim | ci: 53239069789 | The pre-heat killed a fox waiting in a rock's crack (`m998-rock-shelter`, seed 6, heat death at 71.9 s): the rule ignored cover (decisions 40, 41) | `61e7752` |
