@@ -4,7 +4,7 @@ import { ConsoleWatch, fastForwardUntil, open, startRun, until } from './helpers
 /**
  * M13.5 criterion 54: the player sees the heat warning before a heat death. Seed 2, hands-off (the sim test's seed and
  * policy, `src/agents/ember/heatWarning.test.ts`): with the radiant pre-heat (decision 36) the heat holds at or above the
- * warning line from about 149.2 s and the front overtakes the fox at 153.1 s. Fast-forward to 8 s before it, then
+ * warning line from about 149.2 s and the front overtakes the fox at 153.1 s. Fast-forward to 10 s before it, then
  * watch real frames: note the sim time the heat meter first shows its warning state (`data-state="warn"`, the
  * `flameAlert` icon, aria value text "Too hot") and the sim time the run-over dialog appears.
  */
@@ -18,9 +18,10 @@ test.describe('M13.5 heat warning', () => {
     const watch = new ConsoleWatch(page);
     await open(page, { seed: SEED });
     await startRun(page);
-    await fastForwardUntil(page, (w, d) => w.time >= d - 8 || w.over !== null, { max: 150, args: DEATH_S, label: '8 s before the heat death' });
-    expect(await page.evaluate(() => window.__ember!.world.over), 'still running 8 s before the death').toBeNull();
-    expect(DEATH_S - (await page.evaluate(() => window.__ember!.world.time))).toBeGreaterThan(7);
+    await fastForwardUntil(page, (w, d) => w.time >= d - 10 || w.over !== null, { max: 150, args: DEATH_S, label: '10 s before the heat death' });
+    expect(await page.evaluate(() => window.__ember!.world.over), 'still running before the death').toBeNull();
+    // Real frames keep stepping the sim between evaluates (about 1.3 s on CI), so only require the hook to go in before the warning.
+    expect(DEATH_S - (await page.evaluate(() => window.__ember!.world.time)), 'sim seconds left when the frame hook goes in').toBeGreaterThan(5);
 
     await page.evaluate(() => {
       const rec: WarnRec = { warnAt: null, overAt: null };
