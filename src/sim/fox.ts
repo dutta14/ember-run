@@ -104,8 +104,9 @@ const IN_FIRE_KINDS: readonly (readonly [FireKind, keyof typeof FOX.IN_FIRE_BASE
 
 /**
  * Radiant pre-heat (M13.5 decision 36): heat per second from the wildfire head `gap` m behind the fox. 0 at or beyond
- * `FOX.PRE_HEAT_RANGE` and for a head level with or past the fox (contact rules take over), rising linearly to
- * `FOX.PRE_HEAT_GAIN` as the gap closes.
+ * `FOX.PRE_HEAT_RANGE` and for a head past the fox (gap < 0; contact rules take over), rising linearly to the full
+ * `FOX.PRE_HEAT_GAIN` for a head level with the fox (gap 0, decision 37). A spot fire ahead of the fox is the rightmost
+ * wild column, so it makes the gap negative and the main head behind adds none (accepted, M13.5 decision 43).
  */
 export function preHeat(gap: number): number {
   if (!(gap >= 0) || gap >= FOX.PRE_HEAT_RANGE) return 0;
