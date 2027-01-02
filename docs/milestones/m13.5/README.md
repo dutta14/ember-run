@@ -1,6 +1,6 @@
 # M13.5: Tune the first minutes to the curve
 
-**Status:** 🚧 WP-4, owner approved the preview of candidate `1c9696e` (the values of `212efce` plus the radiant pre-heat rule, [decision 36](decisions.md), with refuge cover, [decision 41](decisions.md); [decision 42](decisions.md)); re-pinned at `c33fe62` (CI [53259444218](https://github.com/dutta14/ember-run/actions/runs/53259444218) green) · **Branch / merge:** `game/m13.5` (from `main` 95f43c2); merge waits for the owner's explicit OK · **Record:** full, without a design spec or copy doc ([decision 1](decisions.md))
+**Status:** ✅ Closed out 2027-01-01: the owner approved the preview of candidate `1c9696e` (the values of `212efce` plus the radiant pre-heat rule, [decision 36](decisions.md), with refuge cover, [decision 41](decisions.md); [decision 42](decisions.md)); re-pinned at `c33fe62` (CI [53259444218](https://github.com/dutta14/ember-run/actions/runs/53259444218) green); QA `9fb3bb6`, fix pass `61a1dbf` · **Branch / merge:** `game/m13.5` (from `main` 95f43c2); merge waits for the owner's explicit OK · **Record:** full, without a design spec or copy doc ([decision 1](decisions.md))
 
 ## Scope
 
@@ -14,7 +14,7 @@ Targets ([decision 3](decisions.md)):
 
 The 300–600 s stage is reported, not targeted ([decision 4](decisions.md)), and decision variety stays with M17–M20 ([decision 5](decisions.md)). Each candidate is measured with the M13 sweep and logged below ([decision 6](decisions.md)). See the [ROADMAP row](../../ROADMAP.md) and the [architecture](architecture.md).
 
-**Exit test** (ROADMAP): the reference autopilot's 0–60 s and 60–300 s rows and the warning-time row read "within", or the owner accepts each named miss. At the preview, the owner confirms the first minutes feel fair and heat deaths are seen coming. No sim rule or control changed: only registry values differ from `main`. → *pending*
+**Exit test** (ROADMAP): the reference autopilot's 0–60 s and 60–300 s rows and the warning-time row read "within", or the owner accepts each named miss. At the preview, the owner confirms the first minutes feel fair and heat deaths are seen coming. No sim rule or control changed: only registry values differ from `main` (amended by decision 36: one named sim rule, the radiant pre-heat, with refuge cover, decision 41). → **met**, see [Exit test](#exit-test)
 
 ## Kickoff checks
 
@@ -181,7 +181,7 @@ Every run above ends in heat, about 1 s earlier than at `212efce` (a fox already
 
 **Machine and outputs:** macOS (8 cores, shared; load average about 17–27 during the final sweep), Node 22.21.0, 7 workers. Outputs are in `scripts/out/m13.5-baseline`, `scripts/out/m13.5-i1` … `m13.5-i22`, `scripts/out/m13.5-values-055fe99` (the values-only final), `scripts/out/m13.5-d8dec66` (the pre-heat without cover) and `scripts/out/m13.5` (final), all git-ignored.
 
-**Frozen report:** pending. After the re-pin, `report/report.md` and `report.html` come from the sweep at the re-pin commit (decision 25), beside [M13's](../m13/report/report.md) (`3b66583`).
+**Frozen report:** [report/report.md](report/report.md) and [report.html](report/report.html), the owner-previewed sweep at `1c9696e` (decision 46: the re-pin commit's and HEAD's sweeps equal it byte for byte once the build id is normalised), beside [M13's](../m13/report/report.md) (`3b66583`). [systems.md §3.11](../../design/systems.md#311-difficulty-curve) links it.
 
 | Check | Result |
 | --- | --- |
@@ -253,8 +253,10 @@ Closed by the pre-heat rule (decision 36): `warnS` 0.3 → 5.8 s, and stage-2 `h
 | Persona order at 300 s | A 46 > R 44.5 > C 40.5 > G 15.5 > F 13 % (M13) → A 89 > C 88.5 > G 73.5 > R 69.5 > F 56 % (values only) → A 88.5 > C 87 > G 71.5 > R 60 > F 51 % (candidate). Random stays below the autopilot |
 | Stage 3 (reported) | `spread` 11.7 → 10.5, `alive600` 0 → 1.0 %, `perMin` 11.7 → 11.8 ✓. Heat with the pre-heat: `heatMean` 0.38 ▲, `heatP90` 0.80 ▲, `heatWarn` 22.0 % ▲ (values only: 0.01 · 0.00 · 0.3 %, all ▼) |
 | Hands-off alive at 60 s | 78 % → 100 % (median baseline end 170.8 s values only, 167.0 s candidate) |
-| Determinism | The final sweep equals row 22's `SUMMARY.json` in every number except the build; the pre-heat's determinism test passes |
-| Bundle | 7 numbers changed, plus the pre-heat (one small function and 3 numbers); not measured separately |
+| Determinism (criterion 51) | At `9fb3bb6`: 7 workers (270 s, shared with the 1-worker run), 1 worker (1,027 s) and a `--summary` re-merge of the 7-worker shards give byte-identical `SUMMARY.json` · `report.md` · `report.html`, sha1 `76218b13` · `6ddc15f8` · `89306f65`. The final sweep also equals row 22's `SUMMARY.json` in every number except the build; the pre-heat's determinism test passes (decision 46) |
+| Re-pin sweep equals the candidate (criterion 62) | `scripts/out/m13.5` (`1c9696e`: `924c43ad` · `32d0aeef` · `4536f080`) and the `9fb3bb6` sweep differ only in the build id, which appears once in each file; normalised, both hash `d105ba70` · `f32e66d9` · `a72d1d83`. Only tests, docs and the removed fixture changed after `1c9696e` |
+| Bundle (criterion 52) | `npm run build` at `95f43c2` and HEAD, gzip per chunk (node zlib): `index` 96,771 → 96,926 B (+155; raw 303,290 → 303,699, +409: the pre-heat, `inShelter` and the values); `ThreeRenderer` 310,903 → 310,906 (+3), `diagnostics` 3,695 → 3,697, `perimeter` 1,580 → 1,578, `gltf` 15,917 and `budgetProbe` 1,800 unchanged. Raw sizes of every other chunk are identical; their names move only because they import the main chunk. 6 JS chunks both sides, no new chunk. The comment fix leaves `index-Dpjw7R5E.js` byte-identical |
+| tech.md (criterion 66) | Reviewed §5.3 (system list) and §5.11 (module map): the exposure system still owns fox heat and reads `wildFrontX` and `inShelter` itself, so no system, order or boundary changes; no update needed (decision 45) |
 
 ### Paper 4 hashes
 
@@ -274,7 +276,7 @@ M13's recorded hashes don't reproduce (decision 27). "Stripped" is the sha1 of t
 
 | Check | Result |
 | --- | --- |
-| Unit suite | 3,911 passed, 0 skipped; 193 files (at `c33fe62`, the re-pin: the 41 held tests (decision 29) move to current output and `pendingRepin.fixture.ts` is gone; old → new in [R5](decisions.md#pinned-test-failures-r5)). At `1c9696e`: 3,873 passed, 38 skipped (the held set) |
+| Unit suite | 3,928 tests in 193 files at `61a1dbf` (QA `9fb3bb6` adds 17): 3,927 passed and one load timeout (`foxShake.proof.test.ts`, load average above 200 with the 1-worker sweep) that passes alone with `view.m999.qa.test.ts` (15/15). At `c33fe62`: 3,911 passed, 0 skipped ( the re-pin: the 41 held tests (decision 29) move to current output and `pendingRepin.fixture.ts` is gone; old → new in [R5](decisions.md#pinned-test-failures-r5)). At `1c9696e`: 3,873 passed, 38 skipped (the held set) |
 | Pre-heat rule tests | `src/sim/fox.test.ts` › "radiant pre-heat (M13.5 decision 36)", 6 tests: no pre-heat at or beyond `PRE_HEAT_RANGE` or with the head ahead; a monotone ramp to the full gain at contact; capped at `PRE_HEAT_CEIL` (still at or above `HEAT_WARN`, one warning event, never lethal); cools by exactly `HEAT_COOL` per second out of range; none while soaked; deterministic. Decision 41 adds 2: a sheltered fox with the head inside the range gains no pre-heat while the same fox in the open does, and `inShelter` counts seed 6's rock mouth but not the outcrop's near end or a failed rock |
 | Warning-lead unit test | `src/agents/ember/heatWarning.test.ts` (moved from `src/sim/`, decision 39): autopilot seeds 1–5 all end in heat with a median lead of at least 3.0 s (measured 6.87, 8.43, 4.47, 3.35, 9.03), and seed 2 hands-off ends in heat with at least 3.0 s (3.88). A normal test now; decision 34's expected failure is gone |
 | Cruise-pace probe | `src/sim/fireBehaviour.test.ts` "keeps calibration-wind head ROS at the fox cruise pace" probes wind 2.5 as a literal (decision 36b): a test change, not a re-pin |
@@ -283,18 +285,71 @@ M13's recorded hashes don't reproduce (decision 27). "Stripped" is the sha1 of t
 | typecheck, typecheck:e2e, typecheck:studio, knip, build | Clean. The repo has no lint script |
 | CI | [53259444218](https://github.com/dutta14/ember-run/actions/runs/53259444218) (green on c33fe62, the re-pin; all 8 E2E shards). Before that: [53246378634](https://github.com/dutta14/ember-run/actions/runs/53246378634) (green on e5c3338, the refuge-cover candidate; `m998-rock-shelter` passes unchanged), then 53243503363 (green on 2b555dd, pre-heat without cover). Earlier runs on the pre-heat: 53239069789 (the E2E predicate missed its argument; `m998-rock-shelter` ended in heat, decision 40), 53240571933 (the frame hook went in 6.7 s before the death; CI frames step the sim between evaluates), 53242306165 (the heading reads the score, not the cause). Values-only candidate: [53233588364](https://github.com/dutta14/ember-run/actions/runs/53233588364) (green on 74994d7) |
 
+## QA
+
+QA (`9fb3bb6`) tested the build after the re-pin and added 17 tests:
+- `fox.test.ts`: the pre-heat's edges: a head behind or level with the fox, no wildfire (only a backburn burning), the `PRE_HEAT_RANGE` boundary, heat at or above `PRE_HEAT_CEIL` left alone and never overshot, soaked, step-size independence, and an escaping fox cooling below `HEAT_WARN` within 1 s. Cover in a stream, rock and meadow, none once failed, and several refuges.
+- `feel.test.ts`: the pre-heat alone keeps the heat-critical latch (heartbeat and tunnel) on.
+- `config/registry.test.ts`: the three `PRE_HEAT_*` keys are tunable rules, and their whole range keeps the pre-heat finite and non-lethal. `studio-api/registry.test.ts`: no rules key is shown under any animal.
+
+QA found one minor bug: a spot fire ahead of the fox hides the main head from the pre-heat (R2 #1). The architect accepted it without a fix (decision 43). The code review found no significant issues; its three documentation findings are R2 #2–4.
+
+## R2 fix pass
+
+`61a1dbf`:
+- **`preHeat` comment** (`src/sim/fox.ts`): a head level with the fox gives the full gain (decision 37); the spot-fire case is named (decisions 43, 44). Comment only: no pin moves and the main chunk is byte-identical.
+- **Criterion-38 guard-rails row** now lists `61e7752`'s source changes (`refugeKinds.ts` `inShelter`, `worldSystems.ts`, `fox.ts`).
+- **systems.md**: §3.6 describes the pre-heat and refuge cover; the §3.11 status note says "registry values plus one sim rule" and links the frozen report.
+- **refuges.md**: §3.5.1 adds cover from the pre-heat to the shared rules; the stream gap reads 180–320 m.
+
+The closeout then records decisions 43–47, closes the evidence gaps (criteria 51, 52, 62, 63–66), freezes the report and logs polish P23.
+
+## Exit test
+
+| Part | Result |
+| --- | --- |
+| The reference autopilot's 0–60 s and 60–300 s rows and `warnS` read "within", or the owner accepts each named miss | **Met:** 25 of 32 targeted rows within, `warnS` 5.8 s ✓; the owner accepted the [named misses](#named-misses) at the preview (decision 42) |
+| At the preview the owner confirms the first minutes feel fair and heat deaths are seen coming | **Met:** *"looks good"* (2027-01-01, decision 42) after playing on :5199 and reading both reports |
+| No sim rule or control changed; only registry values differ from `main` | **Met as amended:** registry values plus one named sim rule, the radiant pre-heat (decision 36), with refuge cover (decision 41), both approved at the preview; no control changed |
+| CI | CI: pending final run |
+
 ## Defect ledger (R2)
 
-*Pending.*
+| # | Milestone | Finder | Stage found | Severity | Area | Escaped-to | Description | Fix commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | M13.5 | qa | QA | Minor | sim | none | A spot fire ahead of the fox is the rightmost wild column, so the pre-heat gap goes negative and the main head behind adds nothing; at most 0.13 s less pre-heat in the last 6 s before a heat death over 40 + 40 seeds. Accepted, not fixed; handed to M20 (decision 43) | — (accepted, decision 43) |
+| 2 | M13.5 | code-review | code review | Trivial | docs | engineer | `preHeat`'s comment said a head level with the fox gives no pre-heat; the code gives the full gain there (decisions 37, 44) | `61a1dbf` |
+| 3 | M13.5 | code-review | code review | Minor | docs | engineer | The README guard-rails row for criterion 38 said no other source changes, missing `61e7752`'s `refugeKinds.ts`, `worldSystems.ts` and `fox.ts` changes (decision 45) | `61a1dbf` |
+| 4 | M13.5 | code-review | code review | Minor | docs | engineer | systems.md §3.11's status note still said M13.5 changed registry values only, and §3.6 and refuges.md didn't describe the pre-heat or refuge cover (decision 45) | `61a1dbf` |
+| 5 | M13.5 | engineer | re-pin | Minor | render | none | Seed 1's first pile past the edge (1678 m) spans a ground dip and its core floats 0.14 m (`refugeGround`); logged as polish P23 for M16 (decision 47) | — (P23) |
+| 6 | M13.5 | ci | CI | Minor | tests | ci: 53239069789 | The heat-warning E2E's fast-forward predicate missed its death-time argument | `cdcdbf7` |
+| 7 | M13.5 | ci | CI | Major | sim | ci: 53239069789 | The pre-heat killed a fox waiting in a rock's crack (`m998-rock-shelter`, seed 6, heat death at 71.9 s): the rule ignored cover (decisions 40, 41) | `61e7752` |
+| 8 | M13.5 | ci | CI | Minor | tests | ci: 53240571933 | The heat-warning E2E's frame hook went in 6.7 s before the death because CI frames step the sim between evaluates | `2a7aa2d` |
+| 9 | M13.5 | ci | CI | Minor | tests | ci: 53242306165 | The heat-warning E2E read the run-over heading, which reflects the score, not the cause of death | `2b555dd` |
+
+The four E2E seeded scenarios that moved in CI 53232158077 are stale pins, not defects (R5, decision 31).
 
 ## Effort (R3)
 
-*Pending.*
+| Item | Record |
+| --- | --- |
+| Dates | 2027-01-01 kickoff → 2027-01-01 closeout |
+| Commits | 29 on `game/m13.5` from `95f43c2`, this closeout included (none research-only) |
+| Agents | Orchestrator and Architect: Auto mode (harness-selected). Kickoff, PM, engineer, QA and fix pass: general-purpose agents (Auto, harness-selected). Code review: the code-review agent |
+| Iterations | 23 logged sweep rows (decision 38), each a 1,200-run sweep |
+| Owner time | Not measured; one preview (game on :5199, reports on :4985) |
 
 ## Research closeout
 
-*Pending.*
+Pending (orchestrator).
 
 ## Still weak
 
-*Pending.*
+- **Hand-off to M17–M20 (M20, weather and spot fires): a spot fire ahead of the fox hides the main head from the pre-heat** (decision 43). The rule reads the rightmost wild column, so a spot ahead makes the gap negative. Impact today is at most 0.13 s in the last 6 s before a heat death. M20 should make the pre-heat read the nearest wild head behind the fox when it tunes spot fires.
+- **The pre-heat alone never arms a close call.** `PRE_HEAT_CEIL` 0.8 is under `CLOSE_CALL_HIGH` 0.85, so a fox that only feels the head approaching, then escapes, logs no close call. That may be right (no contact, no close call), but nobody decided it; M17–M20 tuning should.
+- **Seed 1's first pile floats 0.14 m over a ground dip** (polish P23, M16). The core sits on the crack floor while the wings follow the lowest ground; M16's authored rocks refit placement.
+- **The hands-off warning lead is short:** median 2.3 s against the autopilot's 5.8 s. The target is on the autopilot; a player who stops dead gets less warning.
+- **Variety sits on its edge:** distinct openings 5.0 % against a floor of 5.0 % (decision 20). Any later change that narrows openings fails it.
+- **Stage 3 runs hot with the pre-heat:** `heatMean` 0.38, `heatP90` 0.80 and `heatWarn` 22.0 % all read above target. The stage is reported, not targeted (decision 4), and goes to M17–M20.
+- **Five named misses stay** (stage-1 and stage-2 `spread`, stage-1 `chase`, `perMin`, stage-2 `gapMedian`): values alone can't close them without breaking other rows (see [Named misses](#named-misses)).
+- **Sweep times were taken on a shared, busy machine** (load average 17–27 for the final sweep, above 200 during the closeout), so they are upper bounds; the outputs are byte-identical regardless.
