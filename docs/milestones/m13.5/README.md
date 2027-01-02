@@ -311,7 +311,7 @@ The closeout then records decisions 43–47, closes the evidence gaps (criteria 
 | The reference autopilot's 0–60 s and 60–300 s rows and `warnS` read "within", or the owner accepts each named miss | **Met:** 25 of 32 targeted rows within, `warnS` 5.8 s ✓; the owner accepted the [named misses](#named-misses) at the preview (decision 42) |
 | At the preview the owner confirms the first minutes feel fair and heat deaths are seen coming | **Met:** *"looks good"* (2027-01-01, decision 42) after playing on :5199 and reading both reports |
 | No sim rule or control changed; only registry values differ from `main` | **Met as amended:** registry values plus one named sim rule, the radiant pre-heat (decision 36), with refuge cover (decision 41), both approved at the preview; no control changed |
-| CI | CI: pending final run |
+| CI | CI green: run 53270191912 on `5b20d1d` (build, e2e 1–8, e2e-studio, asset-plan) |
 
 ## Defect ledger (R2)
 
