@@ -85,7 +85,7 @@ const smoke: WorldSystem = {
 
 const exposure: WorldSystem = {
   id: 'exposure',
-  step: ({ w, wind, smoke }, dt) => exposeFox(w.fox, w.terrain, w.fire, wind, dt, w.events, smoke),
+  step: ({ w, wind, smoke }, dt) => exposeFox(w.fox, w.terrain, w.fire, wind, dt, w.events, smoke, wildFrontX(w.fire)),
 };
 
 const embers: WorldSystem = {

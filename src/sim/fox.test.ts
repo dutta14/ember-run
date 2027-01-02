@@ -1,8 +1,9 @@
 import { PINE_FIRE } from '../biomes/pine/fire';
 import { LAYER } from '../config/rules/engine';
 import { FOX } from '../config/rules/fox';
+import { wildFrontX } from './burnKind';
 import { FireGrid, KIND_BACKBURN } from './fire';
-import { createFox, exposeFox } from './fox';
+import { createFox, exposeFox, preHeat } from './fox';
 import { createRng } from '../kernel/rng';
 import { flatTerrain, pineTerrain } from './testHelpers';
 import type { GameEvent } from './types';
@@ -17,12 +18,12 @@ describe('fox exposure', () => {
     for (let c = 18; c < 22; c++) fire.ignite(c, LAYER.GROUND);
     fire.step(DT, 2.5, 1, createRng(1), 0);
     const fox = createFox(t, 23);
-    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, [], 0);
+    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, [], 0, wildFrontX(fire));
     const hot = fox.heat;
     expect(hot).toBeGreaterThan(0.05);
     const far = createFox(t, 200);
     far.heat = 0.5;
-    for (let i = 0; i < 60; i++) exposeFox(far, t, fire, 2.5, DT, [], 0);
+    for (let i = 0; i < 60; i++) exposeFox(far, t, fire, 2.5, DT, [], 0, wildFrontX(fire));
     expect(far.heat).toBeLessThan(0.5);
   });
 
@@ -40,10 +41,10 @@ describe('fox exposure', () => {
     const fox = createFox(t, r.x0 + 1);
     fox.y = r.waterY;
     const events: GameEvent[] = [];
-    exposeFox(fox, t, fire, 2.5, DT, events, 0);
+    exposeFox(fox, t, fire, 2.5, DT, events, 0, wildFrontX(fire));
     expect(events).toContainEqual({ type: 'soaked' });
     expect(fox.inWater).toBe(true);
-    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, events, 0);
+    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 2.5, DT, events, 0, wildFrontX(fire));
     expect(fox.heat).toBe(0);
     expect(fox.soakT).toBe(FOX.SOAK_TIME);
   });
@@ -62,10 +63,11 @@ describe('fox exposure', () => {
       fox.grounded = false;
       fox.y += 0.3;
     }
-    exposeFox(fox, t, fire, 0, DT, [], 0);
+    exposeFox(fox, t, fire, 0, DT, [], 0, wildFrontX(fire));
     const exposure = fire.exposureAt(fox.x, FOX.HEAT_RADIUS, 0);
     const cool = exposure < FOX.COOL_EXPOSURE ? FOX.HEAT_COOL : 0;
-    const terms = (exposure * FOX.HEAT_GAIN + fire.intensityAt(fox.x) * FOX.IN_FIRE_HEAT - cool) * DT;
+    const pre = preHeat(fox.x - wildFrontX(fire));
+    const terms = (exposure * FOX.HEAT_GAIN + fire.intensityAt(fox.x) * FOX.IN_FIRE_HEAT + pre - cool) * DT;
     return { gain: fox.heat - 0.5, terms };
   }
 
@@ -94,7 +96,7 @@ describe('fox exposure', () => {
     const fox = createFox(t, 21);
     fox.heat = FOX.HEAT_WARN - 0.01;
     const events: GameEvent[] = [];
-    for (let i = 0; i < 30; i++) exposeFox(fox, t, fire, 2.5, DT, events, 0);
+    for (let i = 0; i < 30; i++) exposeFox(fox, t, fire, 2.5, DT, events, 0, wildFrontX(fire));
     expect(events.filter((e) => e.type === 'heatWarning')).toHaveLength(1);
   });
 
@@ -105,9 +107,86 @@ describe('fox exposure', () => {
     const fox = createFox(t, 200);
     fox.heat = 0.9;
     const events: GameEvent[] = [];
-    exposeFox(fox, t, fire, 2.5, DT, events, 0);
+    exposeFox(fox, t, fire, 2.5, DT, events, 0, wildFrontX(fire));
     fox.heat = 0.45;
-    exposeFox(fox, t, fire, 2.5, DT, events, 0);
+    exposeFox(fox, t, fire, 2.5, DT, events, 0, wildFrontX(fire));
     expect(events.find((e) => e.type === 'closeCall')).toBeDefined();
+  });
+});
+
+describe('radiant pre-heat (M13.5 decision 36)', () => {
+  /** A wildfire head at col 50 (`wildFrontX` 50) on flat ground, and a fox `gap` m ahead of it. */
+  function nearHead(gap: number) {
+    const t = flatTerrain();
+    const fire = new FireGrid(t, PINE_FIRE);
+    fire.setWindow(-60, 300);
+    fire.ignite(50, LAYER.GROUND);
+    fire.step(DT, 0, 1, createRng(1), 0);
+    const fox = createFox(t, 50 + gap);
+    return { t, fire, fox };
+  }
+
+  it('adds nothing at or beyond the range, or with the head level with or past the fox', () => {
+    expect(preHeat(FOX.PRE_HEAT_RANGE)).toBe(0);
+    expect(preHeat(FOX.PRE_HEAT_RANGE + 10)).toBe(0);
+    expect(preHeat(-0.5)).toBe(0);
+    expect(preHeat(-Infinity)).toBe(0);
+    expect(preHeat(Infinity)).toBe(0);
+    const { t, fire, fox } = nearHead(FOX.PRE_HEAT_RANGE + 1);
+    expect(fire.exposureAt(fox.x, FOX.HEAT_RADIUS, 0)).toBeLessThan(FOX.COOL_EXPOSURE);
+    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 0, DT, [], 0, wildFrontX(fire));
+    expect(fox.heat).toBe(0);
+  });
+
+  it('rises steadily as the head closes in, to the full gain at contact', () => {
+    let prev = 0;
+    for (let gap = FOX.PRE_HEAT_RANGE - 0.5; gap >= 0; gap -= 0.5) {
+      const r = preHeat(gap);
+      expect(r).toBeGreaterThan(prev);
+      prev = r;
+    }
+    expect(preHeat(0)).toBe(FOX.PRE_HEAT_GAIN);
+  });
+
+  it('warms a fox standing inside the range but never lifts it past the ceiling on its own', () => {
+    const { t, fire, fox } = nearHead(FOX.HEAT_RADIUS + 2);
+    expect(fire.exposureAt(fox.x, FOX.HEAT_RADIUS, 0)).toBeLessThan(FOX.COOL_EXPOSURE);
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 60 * 30; i++) exposeFox(fox, t, fire, 0, DT, events, 0, 50);
+    // Held at the ceiling, less one tick of the normal cooling (the exposure there is below COOL_EXPOSURE).
+    expect(fox.heat).toBeCloseTo(FOX.PRE_HEAT_CEIL - FOX.HEAT_COOL * DT, 9);
+    expect(fox.heat).toBeGreaterThanOrEqual(FOX.HEAT_WARN);
+    expect(events.filter((e) => e.type === 'heatWarning')).toHaveLength(1);
+  });
+
+  it('cools a fox that pulls away out of range', () => {
+    const { t, fire, fox } = nearHead(FOX.HEAT_RADIUS + 2);
+    for (let i = 0; i < 60 * 5; i++) exposeFox(fox, t, fire, 0, DT, [], 0, 50);
+    const hot = fox.heat;
+    expect(hot).toBeGreaterThanOrEqual(FOX.HEAT_WARN);
+    fox.x = 50 + FOX.PRE_HEAT_RANGE + 5;
+    for (let i = 0; i < 60; i++) exposeFox(fox, t, fire, 0, DT, [], 0, 50);
+    expect(fox.heat).toBeCloseTo(hot - FOX.HEAT_COOL, 6);
+  });
+
+  it('takes no pre-heat while soaked', () => {
+    const { t, fire, fox } = nearHead(FOX.HEAT_RADIUS + 2);
+    fox.soakT = FOX.SOAK_TIME;
+    exposeFox(fox, t, fire, 0, DT, [], 0, 50);
+    expect(fox.heat).toBe(0);
+  });
+
+  it('is deterministic: the same gaps give the same heat, tick for tick', () => {
+    const trace = () => {
+      const { t, fire, fox } = nearHead(FOX.PRE_HEAT_RANGE);
+      const out: number[] = [];
+      for (let i = 0; i < 240; i++) {
+        fox.x = 50 + FOX.PRE_HEAT_RANGE * (1 - i / 240);
+        exposeFox(fox, t, fire, 0, DT, [], 0, 50);
+        out.push(fox.heat);
+      }
+      return out;
+    };
+    expect(trace()).toEqual(trace());
   });
 });

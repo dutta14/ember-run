@@ -102,9 +102,29 @@ const IN_FIRE_KINDS: readonly (readonly [FireKind, keyof typeof FOX.IN_FIRE_BASE
   [KIND_BACKBURN, 'BACKBURN'],
 ];
 
+/**
+ * Radiant pre-heat (M13.5 decision 36): heat per second from the wildfire head `gap` m behind the fox. 0 at or beyond
+ * `FOX.PRE_HEAT_RANGE` and for a head level with or past the fox (contact rules take over), rising linearly to
+ * `FOX.PRE_HEAT_GAIN` as the gap closes.
+ */
+export function preHeat(gap: number): number {
+  if (!(gap >= 0) || gap >= FOX.PRE_HEAT_RANGE) return 0;
+  return FOX.PRE_HEAT_GAIN * (1 - gap / FOX.PRE_HEAT_RANGE);
+}
+
 /** Heat, soak and stamina regen from the fire and water around the fox. */
 /** `smoke` is the smoothed visibility smoke at the fox (sim/smoke.ts); it drives `smoky`. */
-export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind: number, dt: number, events: GameEvent[], smoke: number): void {
+/** `wildFront` is the wildfire head (`wildFrontX`, −Infinity with none); it drives the pre-heat. */
+export function exposeFox(
+  fox: FoxState,
+  terrain: Terrain,
+  fire: FireGrid,
+  wind: number,
+  dt: number,
+  events: GameEvent[],
+  smoke: number,
+  wildFront: number,
+): void {
   const inWater = wadingAt(terrain, fox.x, fox.y, FOX.WADE_TOLERANCE);
   if (inWater) {
     if (!fox.inWater) events.push({ type: 'soaked' });
@@ -122,7 +142,11 @@ export function exposeFox(fox: FoxState, terrain: Terrain, fire: FireGrid, wind:
   if (fox.grounded && inFlames > 0) {
     for (const [kind, key] of IN_FIRE_KINDS) if (fire.burningKindAt(fox.x, kind)) inFire = Math.max(inFire, FOX.IN_FIRE_BASE[key]);
   }
-  if (fox.soakT <= 0) fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT + inFire) * dt;
+  if (fox.soakT <= 0) {
+    fox.heat += (exposure * FOX.HEAT_GAIN + inFlames * FOX.IN_FIRE_HEAT + inFire) * dt;
+    const pre = preHeat(fox.x - wildFront);
+    if (pre > 0 && fox.heat < FOX.PRE_HEAT_CEIL) fox.heat = Math.min(FOX.PRE_HEAT_CEIL, fox.heat + pre * dt);
+  }
   if (exposure < FOX.COOL_EXPOSURE) fox.heat -= FOX.HEAT_COOL * dt;
   fox.heat = Math.min(1, Math.max(0, fox.heat));
 
